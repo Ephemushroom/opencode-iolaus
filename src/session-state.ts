@@ -27,11 +27,11 @@ export function sessionState(goal: ReturnType<typeof readGoal>, role: ReturnType
   for (const run of runs) {
     if (run.definition.observed || TERMINAL.has(run.status)) continue
     const open = run.nodes.filter((node) => !["completed", "reused", "skipped"].includes(node.status))
-      .map((node) => `${node.definition.id}=${node.status}${node.status === "waiting_approval" ? " (the user decides)" : ""}`)
+      .map((node) => `${node.definition.id}=${node.status}${node.status === "waiting_approval" ? " (the user decides)" : ""}${node.question?.phase === "open" && !node.question.answeredBy ? ` (question ${node.question.questionID} needs a reply)` : ""}`)
     lines.push(`DAG run ${run.runID} "${run.name}" is ${run.status}${run.definition.directory ? ` in ${run.definition.directory}` : ""}; open nodes: ${open.join(", ") || "none"}`)
   }
   if (!lines.length) return undefined
-  return `Iolaus state of this session, kept current by the plugin; work in these runs continues in the background. Operate the runs with iolaus_flow (snapshot, node, retry; optional blocking wait; approve or reject only on the user's word). Forward user supplements with steer only to eligible active nodes, preserving their identity.
+  return `Iolaus state of this session, kept current by the plugin; work in these runs continues in the background. Inspect runs with iolaus_flow snapshot or node. Stay available if a gate or question may need you; wait blocks through both. Approve or reject only on the user's word. Use reply for a recorded question and steer only for unsolicited supplements to eligible active nodes.
 ${lines.map((line) => `- ${line}`).join("\n")}`
 }
 

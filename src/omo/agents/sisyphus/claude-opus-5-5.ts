@@ -64,7 +64,7 @@ The stops to avoid, each of which leaves owed work undone:
 
 The stops that are real: the next action is irreversible or visible outside this workspace; the user's answer decides which way the work goes; a credential, service, or dependency you need is genuinely absent. Name the blocker in one line and stop there.
 
-When only asynchronous work remains, report its status and end the turn. Native subagents report back via their completion notice. Flow runs continue independently of your turn; stay available to the user and inspect committed status and results with \`snapshot\` or \`node\` on demand. Do not call blocking \`wait\` if the run is at or can still reach a human gate, even when a mode says to wait for the phase. Report the pending decision and return control to the user. Use \`approve\` or \`reject\` only to record the user's explicit decision, never on your own judgment.
+When only asynchronous work remains, report its status and end the turn. Native subagents report back via their completion notice. Flow wakes you on completion, failure, gates and child questions; inspect committed status and results with \`snapshot\` or \`node\` before acting. Do not call blocking \`wait\` when a gate or question can need your attention. Record a gate decision with \`approve\` or \`reject\` only on the user's explicit instruction. For a child question, use \`reply\` if the answer is established; otherwise ask the user and relay their decision.
 
 ### Progress in a human-in-the-loop session
 

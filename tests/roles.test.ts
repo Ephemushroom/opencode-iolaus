@@ -6,6 +6,8 @@ import { Deferred, Effect, Fiber, Queue, Stream } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { Agent } from "@opencode/plugin"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
+import type { SessionIdleBackground } from "@opencode/plugin/effect/session"
+import { Session } from "@opencode/schema/session"
 import { loadPlan, resolvePlan, PLANNING_MARKER, ticketMarker } from "../src/roles/plan"
 import { compilePlan } from "../src/roles/startwork"
 import { denial, inheritPlanning, resolvePolicy } from "../src/roles/guard"
@@ -151,18 +153,19 @@ test("goal loop continues an idle active goal, stops on completion, stagnation a
     for (let i = 0; i < toolCalls; i++) await Effect.runPromise(runtime.toolCalled(sessionID))
     await Effect.runPromise(runtime.idle(sessionID))
   }
-  setGoal(dir, "s", "make tests green")
-  await turn("s", 2)
-  expect(dispatched).toEqual(["s"])
-  expect(readGoal(dir, "s")?.continuations).toBe(1)
-  expect(readGoal(dir, "s")?.stagnant).toBe(0)
+  const owner = Session.ID.make("ses_owner")
+  setGoal(dir, owner, "make tests green")
+  await turn(owner, 2)
+  expect(dispatched).toEqual([owner])
+  expect(readGoal(dir, owner)?.continuations).toBe(1)
+  expect(readGoal(dir, owner)?.stagnant).toBe(0)
   // A subagent still running in the session wakes it with a report; the loop decides on that turn instead.
-  await Effect.runPromise(runtime.idle("s", [{ kind: "subagent", sessionID: "s" }]))
-  expect(dispatched).toEqual(["s"])
-  expect(readGoal(dir, "s")?.continuations).toBe(1)
-  saveGoal(dir, { ...readGoal(dir, "s")!, status: "complete" })
-  await turn("s", 1)
-  expect(dispatched).toEqual(["s"])
+  await Effect.runPromise(runtime.idle(owner, [{ kind: "subagent", sessionID: owner, childSessionID: Session.ID.make("ses_child"), agent: "explore", description: "scan" }]))
+  expect(dispatched).toEqual([owner])
+  expect(readGoal(dir, owner)?.continuations).toBe(1)
+  saveGoal(dir, { ...readGoal(dir, owner)!, status: "complete" })
+  await turn(owner, 1)
+  expect(dispatched).toEqual([owner])
 
   setGoal(dir, "idle", "x")
   for (let i = 0; i < GOAL_STAGNATION_LIMIT + 1; i++) await turn("idle", 0)
@@ -289,6 +292,37 @@ test("goal accounting belongs only to the current eligible goal and successful r
   } finally { state.close() }
 })
 
+test("the goal waits for its own Code Mode and video jobs, not descendant jobs or shells", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-goal-jobs-"))
+  const state = new SessionStateStore(join(directory, "iolaus.db"))
+  const owner = Session.ID.make("ses_owner")
+  const child = Session.ID.make("ses_child")
+  const jobs = [
+    { kind: "codemode", sessionID: owner, jobID: "script" },
+    { kind: "video", sessionID: owner, path: "video.mp4" },
+  ] satisfies SessionIdleBackground[]
+  const dispatched: string[] = []
+  const runtime = createGoalRuntime({
+    read: (sessionID) => readGoal(state, sessionID), save: (goal) => saveGoal(state, goal),
+    isGoalSession: () => Effect.succeed(true), dispatch: (sessionID) => Effect.sync(() => { dispatched.push(sessionID) }),
+  })
+  try {
+    for (const job of jobs) {
+      dispatched.length = 0
+      setGoal(state, owner, "ship")
+      await Effect.runPromise(runtime.toolCalled(owner))
+      await Effect.runPromise(runtime.idle(owner, [job]))
+      expect(dispatched).toEqual([])
+      expect(readGoal(state, owner)).toMatchObject({ continuations: 0, stagnant: 0 })
+      await Effect.runPromise(runtime.idle(owner, [
+        { ...job, sessionID: child }, { kind: "shell", sessionID: owner, shellID: "shell", command: "sleep 1" },
+      ]))
+      expect(dispatched).toEqual([owner])
+      expect(readGoal(state, owner)).toMatchObject({ continuations: 1, stagnant: 0 })
+    }
+  } finally { state.close() }
+})
+
 test("goal hooks remove cleared goals and discard failed or interrupted round accounting", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-goal-hooks-"))
   const state = new SessionStateStore(join(directory, "iolaus.db"))
@@ -314,7 +348,7 @@ test("goal hooks remove cleared goals and discard failed or interrupted round ac
       })
       for (const type of ["session.execution.failed", "session.execution.interrupted"]) {
         setGoal(state, "s", "ship")
-        yield* hooks.get("execute.before")!({ sessionID: "s", agent: "hephaestus", tool: "read", input: {} })
+        yield* hooks.get("execute.before")!({ id: "call", messageID: "assistant", sessionID: "s", agent: "hephaestus", tool: "read", codemode: false, input: {} })
         yield* Queue.offer(events, { type, data: { sessionID: "s" } })
         yield* Effect.yieldNow
         yield* hooks.get("experimental.idle")!({ sessionID: "s", background: [] })

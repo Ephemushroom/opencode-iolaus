@@ -10,13 +10,14 @@ import {
   categorizeTools, metisPromptMetadata, momusPromptMetadata, type AgentPromptMetadata,
 } from "./omo/agents"
 import { trace } from "./trace"
-import { DAG_CHILD_MARKER, DAG_MODE_TEMPLATES, modeDagInstruction } from "./prompts/mode-dag"
-import { ROLE_CONTRACTS } from "./roles/contract"
+import { DAG_MODE_TEMPLATES, modeDagInstruction } from "./prompts/mode-dag"
+import { flowChildContract, ROLE_CONTRACTS } from "./roles/contract"
 import { isTopLevel } from "./roles/tier"
+import { ASK_TOOL_NAME, type FlowChildContext } from "./dag/ask"
 
 export function lastUserText(messages: SessionContext["messages"]): string {
   for (const message of [...messages].reverse()) {
-    if (message.role !== "user") continue
+    if (message.role !== "user" || typeof message.metadata?.iolaus_flow_notice === "string") continue
     if (typeof message.content === "string") return message.content
     return message.content.filter((part) => part.type === "text").map((part) => part.text).join("\n")
   }
@@ -57,19 +58,26 @@ const SPECIALIST_METADATA: Partial<Record<AgentName, AgentPromptMetadata>> = {
 
 export function composeContext(
   event: SessionContext,
-  ctx: { agent: Pick<Context["agent"], "list">; skill: Pick<Context["skill"], "list">; session: Pick<Context["session"], "get"> },
+  ctx: { agent: Pick<Context["agent"], "list">; skill: Pick<Context["skill"], "list">; session: Pick<Context["session"], "get">; flowChild?: FlowChildContext },
   options: Options,
   homeText?: string,
 ): Effect.Effect<void> {
   return Effect.gen(function* () {
+  const session = ctx.flowChild?.scheduledChild ? undefined : yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => undefined))
+  const metadata = session?.metadata
+  const scheduledChild = ctx.flowChild?.scheduledChild ||
+    (typeof metadata?.iolaus_dag_run === "string" && typeof metadata.iolaus_dag_node === "string")
+  const drainingQuestion = ctx.flowChild?.drainingQuestion ?? false
+  if (scheduledChild) delete event.tools.question
+  if (!scheduledChild || drainingQuestion || ctx.flowChild?.askAvailable === false) delete event.tools[ASK_TOOL_NAME]
   const name = agentName(event.agent)
   const category = categoryName(event.agent)
-  const mode = explicitMode(lastUserText(event.messages))
+  const mode = scheduledChild ? undefined : explicitMode(lastUserText(event.messages))
   const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
   const marker = name && options.agents.includes(name) ? agentMarker(name)
     : category && options.categories.includes(category) ? categoryMarker(category) : undefined
   const index = marker ? event.system.findIndex((part) => part.type === "text" && part.text === marker) : -1
-  if (index === -1 && !selectedMode) return
+  if (index === -1 && !selectedMode && !scheduledChild) return
   const model = `${event.model.providerID}/${event.model.id}`
   if (category && index !== -1) {
     event.system[index] = { type: "text", text: bindNative(renderCategory(category, model), homeText, { delegation: false }) }
@@ -95,16 +103,18 @@ export function composeContext(
     })
     const contract = ROLE_CONTRACTS[name]
     const routing = name === "sisyphus" && !selectedMode && "iolaus_flow" in event.tools &&
-      (yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.map(isTopLevel), Effect.catch(() => Effect.succeed(false))))
+      !scheduledChild && session !== undefined && isTopLevel(session)
     event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation: name !== "sisyphus-junior" && name !== "oracle" }) }
     trace("iolaus.agent.rendered", { agent: name, model, sessionID: event.sessionID })
   }
   if (selectedMode) {
     const removed = dropNativeDefaultPrompt(event.system)
-    const child = lastUserText(event.messages).includes(DAG_CHILD_MARKER)
-    const instruction = child ? undefined : modeDagInstruction(selectedMode)
+    const instruction = modeDagInstruction(selectedMode)
     event.system.push({ type: "text", text: bindNative(`${renderMode(selectedMode, model, name)}${instruction ? `\n\n${instruction}` : ""}`, homeText) })
     trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null })
   }
+  if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
+    askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, deepLow: category === "deep-low",
+  }) })
   })
 }

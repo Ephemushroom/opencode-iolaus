@@ -1,0 +1,115 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "staticChecks": [
+    {
+      "command": "bun run typecheck",
+      "exitCode": 0,
+      "output": "$ tsc --noEmit"
+    },
+    {
+      "command": "bun test",
+      "exitCode": 0,
+      "passed": 493,
+      "failed": 0,
+      "assertions": 3727,
+      "files": 31
+    },
+    {
+      "command": "bun run check:package",
+      "exitCode": 0,
+      "activeFiles": 93,
+      "packageFiles": 6,
+      "verdict": "PASS"
+    },
+    {
+      "command": "bun run check:reference",
+      "exitCode": 0,
+      "verifiedFiles": 800,
+      "sourceCommit": "598cb66580bebaf39c5ea20ee4bef6cb7a906777",
+      "verdict": "PASS"
+    }
+  ],
+  "liveSuitesPassed": 10,
+  "namedLiveChecksPassed": 179,
+  "rerunForMomusBlockers": ["flow-communication", "flow-steering", "dag-recover", "tui"],
+  "rerunNamedLiveChecksPassed": 55,
+  "earlierLiveReceiptsRetained": 6,
+  "runs": [
+    {
+      "suite": "flow-communication",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 13,
+      "receipt": "flow-communication/receipt.json"
+    },
+    {
+      "suite": "flow-steering",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 37,
+      "receipt": "flow-steering/receipt.json"
+    },
+    {
+      "suite": "tui",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 1,
+      "verification": "Interactive tmux assertions include waiting_input reply and a session-form fixture through the production form collector and native dialogs; host form visibility is covered by a dedicated unit regression",
+      "receipt": "tui/receipt.json"
+    },
+    {
+      "suite": "roles",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 47,
+      "receipt": "roles/receipt.json"
+    },
+    {
+      "suite": "borrows",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 13,
+      "receipt": "borrows/receipt.json"
+    },
+    {
+      "suite": "dag-recover",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 4,
+      "receipt": "dag-recover/receipt.json"
+    },
+    {
+      "suite": "owner-rescue",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 3,
+      "receipt": "owner-rescue/receipt.json"
+    },
+    {
+      "suite": "live",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 30,
+      "receipt": "live/receipt.json"
+    },
+    {
+      "suite": "flow-session-fixes",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 21,
+      "receipt": "flow-session-fixes/receipt.json"
+    },
+    {
+      "suite": "subagent-batches",
+      "verdict": "PASS",
+      "exitCode": 0,
+      "checksPassed": 10,
+      "receipt": "subagent-batches/receipt.json"
+    }
+  ],
+  "cleanup": {
+    "sandboxOpenCodeProcesses": 0,
+    "sandboxTmuxProcesses": 0
+  }
+}

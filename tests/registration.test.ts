@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import { Session } from "@opencode/schema/session"
-import { registerAgents, registerModes, agentMarker, modeDispatchText } from "../src/registration"
+import { registerAgents, registerModes, agentMarker, categoryMarker, modeDispatchText } from "../src/registration"
 import { evaluate } from "../src/ast-grep/permissions"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
 import { parseOptions } from "../src/options"
@@ -120,6 +120,7 @@ test("Sisyphus lists the delegable specialists with OMO's prompt metadata and ot
   const subagent = (id: string) => ({ ...Agent.Info.default(Agent.ID.make(id)), mode: "subagent" as const, description: `${id} agent.` })
   const listed = ["oracle", "explore", "librarian", "metis", "momus", "multimodal-looker", "general"].map(subagent)
   const live = {
+    ...catalogs,
     agent: { list: () => Effect.succeed({ location: { directory: "/test" }, data: listed }) },
     skill: { list: () => Effect.succeed({ location: { directory: "/test" }, data: [] }) },
   } as never as Parameters<typeof composeContext>[1]
@@ -169,8 +170,15 @@ test("mode requires explicit marker and resets with the next user request", asyn
   const { modeDagInstruction } = await import("../src/prompts/mode-dag")
   const ultraworkSystem = bindNative(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`)
   expect(event.system.at(-1)?.text).toBe(ultraworkSystem)
+  const wake = context("build")
+  wake.messages = [...event.messages, {
+    role: "user", content: [{ type: "text", text: "Iolaus Flow notice: The run completed." }],
+    metadata: { iolaus_flow_notice: "event-id" },
+  }]
+  await Effect.runPromise(composeContext(wake, catalogs, parseOptions({})))
+  expect(wake.system.at(-1)?.text).toBe(ultraworkSystem)
   const next = context("build")
-  next.messages = [...event.messages, { role: "user", content: [{ type: "text", text: "A different request" }] }]
+  next.messages = [...wake.messages, { role: "user", content: [{ type: "text", text: "A different request" }] }]
   const before = structuredClone(next)
   await Effect.runPromise(composeContext(next, catalogs, parseOptions({})))
   expect(next).toEqual(before)
@@ -205,16 +213,81 @@ test("omitted agent and mode selections disable their context paths", async () =
   expect(event).toEqual(before)
 })
 
-test("ultrawork, hyperplan and team render a DAG instruction for the commanding session but not for DAG children", async () => {
+test("owner modes launch a Flow but scheduled work and loop fixes never receive their mode body", async () => {
   const { modeDagInstruction, DAG_CHILD_MARKER } = await import("../src/prompts/mode-dag")
   const { expandTemplate } = await import("../src/dag/templates")
   expect(modeDagInstruction("ultrawork")).toContain('"template": "ultrawork"')
   expect(modeDagInstruction("hyperplan")).toContain('"template": "hyperplan"')
   expect(modeDagInstruction("team")).toContain('"template": "team"')
-  const work = expandTemplate({ template: "ultrawork", task: "t" }).nodes.find((n) => n.id === "work")!
-  expect(work.prompt.startsWith(`${modeMarker("ultrawork")}\n${DAG_CHILD_MARKER}`)).toBe(true)
-  expect(explicitMode(work.prompt)).toBe("ultrawork")
+  const definition = expandTemplate({ template: "ultrawork", task: "t" })
+  for (const prompt of [definition.nodes.find((node) => node.id === "work")!.prompt, definition.loop!.executorPrompt]) {
+    expect(prompt).toContain(DAG_CHILD_MARKER)
+    const child = context("build")
+    child.system[0] = { type: "text", text: NATIVE_DEFAULT_PROMPT_PREFIX }
+    child.messages = [{ role: "user", content: [{ type: "text", text: prompt }] }]
+    await Effect.runPromise(composeContext(child, {
+      ...catalogs, flowChild: { scheduledChild: true, askAvailable: false, drainingQuestion: false },
+    }, parseOptions({})))
+    expect(child.system).toHaveLength(3)
+    expect(child.system[0].text).toBe(NATIVE_DEFAULT_PROMPT_PREFIX)
+    expect(child.system.at(-1)?.text).toContain("<iolaus-flow-child>")
+    expect(child.system.some((part) => part.text.includes("<iolaus-mode-dag"))).toBe(false)
+  }
   expect(modeDispatchText("ultrawork", "x")).toBe(`${modeMarker("ultrawork")}\nx`)
+})
+
+test("the Flow child contract filters tools before rendering even for a read-only specialist", async () => {
+  const child = context("oracle")
+  child.tools.question = child.tools.iolaus_ask = child.tools.read
+  const host = { ...catalogs, session: { get: () => Effect.succeed({ metadata: {
+    iolaus_dag_run: "run", iolaus_dag_node: "oracle",
+  } }) } } as never as typeof catalogs
+  await Effect.runPromise(composeContext(child, host, parseOptions({})))
+  expect(Object.keys(child.tools).sort()).toEqual(["iolaus_ask", "read"])
+  const contract = child.system.at(-1)?.text
+  expect(contract).toContain("<iolaus-flow-child>")
+  expect(contract).toContain("<iolaus-dag-inputs>")
+  expect(contract).toMatch(/never end .*plain-text question/i)
+  expect(contract).toMatch(/iolaus_ask.*context.*options.*end your turn immediately.*same session/i)
+})
+
+test("outside a scheduled Flow, native question survives and a pasted marker does not grant ask access", async () => {
+  const { DAG_CHILD_MARKER } = await import("../src/prompts/mode-dag")
+  const sessions = [
+    catalogs.session,
+    { get: () => Effect.succeed({ parentID: "ses_parent", metadata: {} }) },
+    { get: () => Effect.succeed({ metadata: { iolaus_dag_run: "run" } }) },
+    { get: () => Effect.fail("unavailable") },
+  ] as never as (typeof catalogs.session)[]
+  for (const session of sessions) {
+    const event = context("build")
+    event.tools.question = event.tools.iolaus_ask = event.tools.read
+    event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\n${DAG_CHILD_MARKER}\nDo the work` }] }]
+    await Effect.runPromise(composeContext(event, { ...catalogs, session }, parseOptions({})))
+    expect(Object.keys(event.tools).sort()).toEqual(["question", "read"])
+    expect(event.system.some((part) => part.text.includes("<iolaus-flow-child>"))).toBe(false)
+    expect(event.system.at(-1)?.text).toContain('<iolaus-mode-dag template="ultrawork">')
+  }
+})
+
+test("each deep-low Flow turn distinguishes external questions, escalation and an already recorded ask", async () => {
+  const options = parseOptions({})
+  for (const [askAvailable, drainingQuestion] of [[true, false], [false, true], [false, false]]) {
+    const event = { ...context(), agent: Agent.ID.make("deep-low"), system: [{ type: "text" as const, text: categoryMarker("deep-low") }] }
+    event.messages = [{ role: "user", content: [{ type: "text", text: "<iolaus-input-reply>Continue the original task</iolaus-input-reply>" }] }]
+    if (askAvailable) event.tools.iolaus_ask = event.tools.read
+    await Effect.runPromise(composeContext(event, { ...catalogs, flowChild: { scheduledChild: true, askAvailable, drainingQuestion } }, options))
+    const contract = event.system.at(-1)?.text
+    expect(contract).toContain("<iolaus-flow-child>")
+    if (drainingQuestion) {
+      expect(contract).toMatch(/end this turn now without another tool call/i)
+      expect(contract).not.toContain("ESCALATE: deep-high")
+    } else {
+      expect(contract).toMatch(/ESCALATE: deep-high.*not for a missing external requirement/i)
+    }
+    expect(contract?.includes("iolaus_ask")).toBe(askAvailable)
+    expect("iolaus_ask" in event.tools).toBe(askAvailable)
+  }
 })
 
 test("ids and display names are the bare lane names; explore replaces the host agent with its own rules", async () => {

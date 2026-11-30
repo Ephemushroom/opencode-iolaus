@@ -68,7 +68,7 @@ A flow earns its cost when the work has one of these shapes, whatever its size:
 
 - **Work → review → fix.** Something must be judged and a FAIL must send the work back. A \`loop\` grows the next fix/review round by itself when the review settles FAIL; a subagent cannot act on a verdict.
 - **A step consumes another's result as input.** Declare \`dependsOn\` and bind the upstream with \`inputs: [{"node": "<id>"}]\`; the payload arrives with its provenance instead of being pasted into the next prompt by hand.
-- **A human decides mid-way.** A \`kind: "gate"\` node pauses the run in \`waiting_approval\` until the user answers.
+- **A human decides mid-way.** A \`kind: "gate"\` node enters \`waiting_approval\` until the user decides.
 - **A step needs recovery.** Retry resets the node and its dependents, preserving unaffected branches. Native calls are observed, not scheduled: their records cannot be retried, resumed, amended or rescued by Flow.
 - **The parts need different lanes.** Reading, implementing, reviewing and escalating are different jobs with different lane contracts and, usually, different models. One flow composes them; a sequence of subagent calls makes you carry each result across by hand.
 
@@ -96,6 +96,8 @@ Give a node the completion condition of the step it owns, so the child can tell 
 
 ${FLOW_EXAMPLE}
 
-Read \`snapshot\` or \`wait\` before reporting a node's outcome, and report what the node actually returned. A gate is the user's decision: approve or reject only on their word.
+After creation, report the run ID and stay available. Completion, failure, gates and child questions wake the owner automatically (queued if busy); cancellation and owner-model rescue do not wake it. Use \`snapshot\` or \`node\` to inspect committed outcomes. Do not block on \`wait\` when a gate or question can need your attention. A gate is the user's decision: approve or reject only on their word.
+
+For a child question (\`waiting_input\`), inspect \`node\` and skip it if already answered. Otherwise answer from established context or ask the user and relay their decision through \`iolaus_flow action="reply"\` with \`run_id\`, \`node_id\`, \`question_id\` and \`answer\`. The user can answer directly in the TUI. A reply resumes the same child session.
 </Iolaus_Flow>`;
 }

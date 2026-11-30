@@ -1,6 +1,46 @@
 import { expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
-import { activityLine, borderTitle, connector, depths, dialogLayers, dialogNodes, elapsed, kindMark, labelColor, liveGlyph, nodeResult, orderNodes, partitionRuns, progressBar, resultLabel, rowStart, runActivity, runClock, runHeadline, statusLabel, waves, settledCount, statusColor, statusGlyph, summarize, topologyNodes, type DagViewRun } from "../src/tui/view"
+import {
+  activityLine,
+  borderTitle,
+  calibrateColor,
+  calibratedTheme,
+  cardBorderColor,
+  connector,
+  contrastRatio,
+  depths,
+  dialogLayers,
+  dialogNodes,
+  elapsed,
+  hasActionableRun,
+  isFormFieldVisible,
+  kindMark,
+  labelColor,
+  liveGlyph,
+  mergeNodeHostPrompts,
+  nodeResult,
+  orderNodes,
+  parseQuestionOptions,
+  partitionRuns,
+  progressBar,
+  questionPhaseLabel,
+  relativeLuminance,
+  resultLabel,
+  rowStart,
+  runActivity,
+  runClock,
+  runHeadline,
+  settledCount,
+  statusColor,
+  statusGlyph,
+  statusLabel,
+  summarize,
+  topologyNodes,
+  validateFormFieldValue,
+  waves,
+  type DagTheme,
+  type DagViewRun,
+} from "../src/tui/view"
 
 const theme = { text: {
   base: RGBA.fromHex("#202020"), muted: RGBA.fromHex("#666666"),
@@ -141,5 +181,298 @@ test("composer status names the gate, the running node, or the queue", () => {
 
 test("dialog waves group nodes by dependency depth and label statuses for people", () => {
   expect(waves(run).map((wave) => wave.map((n) => n.id))).toEqual([["plan"], ["review"], ["revise", "approve"], ["execute"]])
-  expect(statusLabel("waiting_approval")).toBe("Waiting approval"); expect(statusLabel("completed")).toBe("Done"); expect(statusLabel("cancelled")).toBe("Cancelled")
+  expect(statusLabel("waiting_approval")).toBe("Waiting approval"); expect(statusLabel("waiting_input")).toBe("Waiting reply"); expect(statusLabel("completed")).toBe("Done"); expect(statusLabel("cancelled")).toBe("Cancelled")
+})
+
+test("light-mode contrast calibration deepens neon green and washed-out amber to WCAG AA >= 4.5 without mutating inputs", () => {
+  const lightBg = RGBA.fromHex("#f5f5f5")
+  const neonGreen = RGBA.fromHex("#00ff44")
+  const brightAmber = RGBA.fromHex("#facc15")
+  const originalGreenInts = neonGreen.toInts()
+  const originalAmberInts = brightAmber.toInts()
+
+  const lightTheme: DagTheme = {
+    text: {
+      base: RGBA.fromHex("#18181b"),
+      muted: RGBA.fromHex("#52525b"),
+      action: { primary: { base: RGBA.fromHex("#0055aa") } },
+      feedback: {
+        success: { base: neonGreen },
+        warning: { base: brightAmber },
+        error: { base: RGBA.fromHex("#dc2626") },
+        info: { base: RGBA.fromHex("#0284c7") },
+      },
+    },
+    background: { base: lightBg },
+    border: { base: RGBA.fromHex("#d4d4d8") },
+  }
+
+  expect(contrastRatio(neonGreen, lightBg)).toBeLessThan(2)
+  expect(contrastRatio(brightAmber, lightBg)).toBeLessThan(2)
+
+  const calibrated = calibratedTheme(lightTheme, "light")
+  const calmGreen = calibrated.text.feedback.success.base
+  const calmAmber = calibrated.text.feedback.warning.base
+
+  expect(neonGreen.toInts()).toEqual(originalGreenInts)
+  expect(brightAmber.toInts()).toEqual(originalAmberInts)
+  expect(contrastRatio(calmGreen, lightBg)).toBeGreaterThanOrEqual(4.5)
+  expect(contrastRatio(calmAmber, lightBg)).toBeGreaterThanOrEqual(4.5)
+  // Hue-preserving darkening: green stays green-dominant, amber stays warm red+green dominant.
+  const [gr, gg, gb] = calmGreen.toInts()
+  expect(gg).toBeGreaterThan(gr)
+  expect(gg).toBeGreaterThan(gb)
+  const [ar, ag, ab] = calmAmber.toInts()
+  expect(ar).toBeGreaterThan(ab)
+  expect(ag).toBeGreaterThan(ab)
+  // Repeated calibration with the same theme/mode is memoized.
+  expect(calibratedTheme(lightTheme, "light")).toBe(calibrated)
+})
+
+test("hue-scale calibration detects darker direction regardless of 100->900 or 900->100 ordering", () => {
+  const lightBg = RGBA.fromHex("#ffffff")
+  const greenScale = [
+    RGBA.fromHex("#dcfce7"), // 100 (lightest)
+    RGBA.fromHex("#bbf7d0"), // 200
+    RGBA.fromHex("#86efac"), // 300
+    RGBA.fromHex("#4ade80"), // 400 (base neon)
+    RGBA.fromHex("#22c55e"), // 500
+    RGBA.fromHex("#16a34a"), // 600
+    RGBA.fromHex("#15803d"), // 700 (first >= 4.5 on white: 5.01:1)
+    RGBA.fromHex("#166534"), // 800
+    RGBA.fromHex("#14532d"), // 900 (darkest)
+  ]
+  const indexOf = (color: RGBA) => greenScale.findIndex((c) => c.equals(color))
+
+  // Case A: increase() moves 100->900 (light-to-dark)
+  const lightToDark: DagTheme = {
+    text: {
+      base: RGBA.fromHex("#111111"),
+      muted: RGBA.fromHex("#666666"),
+      action: { primary: { base: RGBA.fromHex("#0055aa") } },
+      feedback: {
+        success: { base: greenScale[3] },
+        warning: { base: RGBA.fromHex("#92400e") },
+        error: { base: RGBA.fromHex("#b91c1c") },
+      },
+    },
+    background: { base: lightBg },
+    increase: (c, d = 1) => {
+      const i = indexOf(c)
+      return i < 0 ? c : greenScale[Math.min(greenScale.length - 1, i + d)]
+    },
+    decrease: (c, d = 1) => {
+      const i = indexOf(c)
+      return i < 0 ? c : greenScale[Math.max(0, i - d)]
+    },
+  }
+  const pickedA = calibrateColor(greenScale[3], lightToDark, "light")
+  expect(pickedA.equals(greenScale[6])).toBe(true)
+  expect(contrastRatio(pickedA, lightBg)).toBeGreaterThanOrEqual(4.5)
+
+  // Case B: reversed scale where decrease() moves darker (like OpenCode v1-migrated themes where 100 is darkest, 900 is lightest)
+  const darkToLight: DagTheme = {
+    ...lightToDark,
+    increase: (c, d = 1) => {
+      const i = indexOf(c)
+      return i < 0 ? c : greenScale[Math.max(0, i - d)]
+    },
+    decrease: (c, d = 1) => {
+      const i = indexOf(c)
+      return i < 0 ? c : greenScale[Math.min(greenScale.length - 1, i + d)]
+    },
+  }
+  const pickedB = calibrateColor(greenScale[3], darkToLight, "light")
+  expect(pickedB.equals(greenScale[6])).toBe(true)
+  expect(contrastRatio(pickedB, lightBg)).toBeGreaterThanOrEqual(4.5)
+})
+
+test("dark theme keeps crisp balanced colors and lifts unreadable low-contrast colors", () => {
+  const darkBg = RGBA.fromHex("#141417")
+  const crispGreen = RGBA.fromHex("#4ade80")
+  const dimGreen = RGBA.fromHex("#14331d")
+  const darkTheme: DagTheme = {
+    text: {
+      base: RGBA.fromHex("#f4f4f5"),
+      muted: RGBA.fromHex("#a1a1aa"),
+      action: { primary: { base: RGBA.fromHex("#60a5fa") } },
+      feedback: {
+        success: { base: crispGreen },
+        warning: { base: RGBA.fromHex("#fbbf24") },
+        error: { base: RGBA.fromHex("#f87171") },
+      },
+    },
+    background: { base: darkBg },
+  }
+  expect(statusColor("completed", darkTheme, "dark")).toBe(crispGreen)
+  expect(contrastRatio(crispGreen, darkBg)).toBeGreaterThanOrEqual(4.5)
+
+  const lifted = calibrateColor(dimGreen, darkTheme, "dark")
+  expect(contrastRatio(lifted, darkBg)).toBeGreaterThanOrEqual(4.5)
+  expect(relativeLuminance(lifted)).toBeGreaterThan(relativeLuminance(dimGreen))
+})
+
+test("cardBorderColor separates calm completed/pending cards from selected and attention cards", () => {
+  const calibrated: DagTheme = {
+    ...theme,
+    background: { base: RGBA.fromHex("#ffffff") },
+    border: { base: RGBA.fromHex("#cbd5e1") },
+    text: {
+      ...theme.text,
+      feedback: {
+        ...theme.text.feedback,
+        info: { base: RGBA.fromHex("#0369a1") },
+      },
+    },
+  }
+  expect(cardBorderColor(node("done", "completed"), true, calibrated, "light")).toBe(calibrated.text.action.primary.base)
+  expect(cardBorderColor(node("done", "completed"), false, calibrated, "light")).toBe(calibrated.border!.base)
+  expect(cardBorderColor(node("reused", "reused"), false, calibrated, "light")).toBe(calibrated.border!.base)
+  expect(cardBorderColor(node("skip", "skipped"), false, calibrated, "light")).toBe(calibrated.border!.base)
+  expect(cardBorderColor(node("pend", "pending"), false, calibrated, "light")).toBe(calibrated.border!.base)
+  expect(cardBorderColor(node("run", "running"), false, calibrated, "light")).toBe(calibrated.text.feedback.warning.base)
+  expect(cardBorderColor(node("gate", "waiting_approval"), false, calibrated, "light")).toBe(calibrated.text.action.primary.base)
+  expect(cardBorderColor(node("ask", "waiting_input"), false, calibrated, "light")).toBe(calibrated.text.feedback.info!.base)
+  expect(cardBorderColor(node("fail", "failed"), false, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(cardBorderColor(node("retry", "needs_retry"), false, calibrated, "light")).toBe(calibrated.text.feedback.warning.base)
+  expect(cardBorderColor(node("intr", "interrupted"), false, calibrated, "light")).toBe(calibrated.text.feedback.warning.base)
+  expect(
+    cardBorderColor(
+      node("perm", "completed", [], { hostPrompts: [{ kind: "permission", id: "p1", sessionID: "s1", directory: "/p", action: "bash", resources: ["ls"] }] }),
+      false,
+      calibrated,
+      "light",
+    ),
+  ).toBe(calibrated.text.feedback.warning.base)
+})
+
+test("waiting_input glyph, color, ordering, activity, headline, and summary distinguish replies and host prompts", () => {
+  const withInfo: DagTheme = {
+    ...theme,
+    text: { ...theme.text, feedback: { ...theme.text.feedback, info: { base: RGBA.fromHex("#0369a1") } } },
+  }
+  expect(statusGlyph("waiting_input")).toBe("?")
+  expect(statusLabel("waiting_input")).toBe("Waiting reply")
+  expect(statusColor("waiting_input", withInfo)).toBe(withInfo.text.feedback.info!.base)
+  expect(statusColor("waiting_input", theme)).toBe(theme.text.action.primary.base)
+
+  const askRun: DagViewRun = {
+    runID: "r-ask",
+    name: "feature-build",
+    generation: 1,
+    status: "paused",
+    createdAt: 1_000,
+    updatedAt: 11_000,
+    nodes: [
+      node("step1", "completed"),
+      node("step2", "running", ["step1"]),
+      node("ask", "waiting_input", ["step1"], {
+        question: { id: "q1", text: "Choose target?\n1. SQLite\n2. Postgres", phase: "awaiting_answer", createdAt: 5_000 },
+      }),
+    ],
+  }
+  expect(orderNodes(askRun).map((n) => n.id)).toEqual(["ask", "step2", "step1"])
+  expect(runActivity(askRun)).toBe("awaiting reply: ask")
+  expect(runHeadline(askRun, 21_000)).toBe("waiting reply · 10s")
+  expect(summarize([askRun]).text).toBe("Flow · 1 run · 1 waiting reply")
+  expect(hasActionableRun(askRun)).toBe(true)
+
+  const promptRun: DagViewRun = {
+    runID: "r-prompt",
+    name: "prompt-flow",
+    generation: 1,
+    status: "running",
+    createdAt: 1_000,
+    updatedAt: 6_000,
+    nodes: [
+      node("plan", "completed"),
+      node("exec", "running", ["plan"], {
+        hostPrompts: [{ kind: "permission", id: "req1", sessionID: "ses_1", directory: "/proj", action: "edit", resources: ["src/a.ts"] }],
+      }),
+    ],
+  }
+  expect(orderNodes(promptRun).map((n) => n.id)).toEqual(["exec", "plan"])
+  expect(runActivity(promptRun)).toBe("awaiting 1 host prompt: exec")
+  expect(runHeadline(promptRun, 11_000)).toBe("waiting prompt · 10s")
+  expect(summarize([promptRun]).text).toBe("Flow · 1 run · 1 running · 1 host prompt")
+  expect(hasActionableRun(promptRun)).toBe(true)
+})
+
+test("question parsing, phase labels, host form sync merge, and form field validation", () => {
+  expect(parseQuestionOptions("Pick a database:\n1. SQLite\n2. PostgreSQL")).toEqual({
+    body: "Pick a database:",
+    options: ["SQLite", "PostgreSQL"],
+  })
+  expect(parseQuestionOptions("Single question without options?")).toEqual({
+    body: "Single question without options?",
+    options: [],
+  })
+  expect(questionPhaseLabel("awaiting_answer")).toBe("Awaiting reply")
+  expect(questionPhaseLabel("answer_received", "user")).toBe("Answer recorded (user)")
+  expect(questionPhaseLabel("resuming", "owner")).toBe("Resuming (owner)")
+  expect(questionPhaseLabel("unresolved")).toBe("Delivery unresolved")
+
+  const baseNode = node("exec", "running", [], {
+    hostPrompts: [
+      { kind: "permission", id: "perm1", sessionID: "s1", directory: "/p", action: "bash", resources: ["echo hi"] },
+      { kind: "form", id: "old-form", sessionID: "s1", directory: "/p", title: "Stale" },
+    ],
+    promptSessions: [{ sessionID: "s1", directory: "/p" }, { sessionID: "s2", directory: "/p" }],
+  })
+  const synced = new Map([
+    ["s1", []], // authoritative empty for s1 drops old-form while keeping perm1
+    ["s2", [{ id: "new-form", title: "Auth token" }]],
+  ])
+  expect(mergeNodeHostPrompts(baseNode, synced)).toEqual([
+    { kind: "permission", id: "perm1", sessionID: "s1", directory: "/p", action: "bash", resources: ["echo hi"] },
+    { kind: "form", id: "new-form", sessionID: "s2", directory: "/p", title: "Auth token" },
+  ])
+
+  expect(isFormFieldVisible({ hidden: true }, {})).toBe(false)
+  expect(isFormFieldVisible({ when: [{ key: "mode", op: "eq", value: "custom" }] }, { mode: "auto" })).toBe(false)
+  expect(isFormFieldVisible({ when: [{ key: "mode", op: "eq", value: "custom" }] }, { mode: "custom" })).toBe(true)
+  expect(validateFormFieldValue({ type: "integer", minimum: 1, maximum: 5 }, "3")).toEqual({ ok: true, value: 3 })
+  expect(validateFormFieldValue({ type: "integer", minimum: 1, maximum: 5 }, "3.5").ok).toBe(false)
+  expect(validateFormFieldValue({ type: "string", required: true }, "   ").ok).toBe(false)
+})
+
+test("host form conditions stay inactive when a referenced field is skipped", () => {
+  const fieldB = { when: [{ key: "a", op: "eq", value: "yes" }] } as const
+  const equal = { when: [{ key: "b", op: "eq", value: "x" }] } as const
+  const notEqual = { when: [{ key: "b", op: "neq", value: "x" }] } as const
+  const skipped = { a: "no" }
+  expect(isFormFieldVisible(fieldB, skipped)).toBe(false)
+  expect(isFormFieldVisible(equal, skipped)).toBe(false)
+  expect(isFormFieldVisible(notEqual, skipped)).toBe(false)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: undefined })).toBe(false)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: "y" })).toBe(true)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: "x" })).toBe(false)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: [] })).toBe(true)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: ["y"] })).toBe(true)
+  expect(isFormFieldVisible(notEqual, { a: "yes", b: ["x", "y"] })).toBe(false)
+})
+
+test("host form submission omits blank optional numeric and constrained string fields", () => {
+  const fields = [
+    { key: "quantity", type: "number", required: false, raw: "" },
+    { key: "weight", type: "number", raw: "   " },
+    { key: "count", type: "integer", raw: "" },
+    { key: "code", type: "string", minLength: 2, pattern: "^[A-Z]+$", raw: "" },
+  ] as const
+  const answer: Record<string, unknown> = { name: "kept" }
+  for (const field of fields) {
+    const checked = validateFormFieldValue(field, field.raw)
+    expect(checked).toEqual({ ok: true, omit: true })
+    if (checked.ok && !checked.omit) answer[field.key] = checked.value
+  }
+  expect(answer).toEqual({ name: "kept" })
+})
+
+test("host form keeps required and invalid numeric values from submitting", () => {
+  for (const type of ["number", "integer"] as const) {
+    for (const raw of ["", "   "]) {
+      expect(validateFormFieldValue({ type, required: true }, raw)).toEqual({ ok: false, error: "A numeric value is required." })
+    }
+  }
+  expect(validateFormFieldValue({ type: "number", required: false }, "abc")).toEqual({ ok: false, error: "Enter a finite number." })
 })

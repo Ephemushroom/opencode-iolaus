@@ -1,0 +1,34 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "command": "node script/qa-flow-session-fixes.mjs <evidence-dir>",
+  "checksPassed": 21,
+  "checks": [
+    "Flow continuation refused before any observed node creation",
+    "Native followup succeeded and reopened only its existing observed node; repeated Flow misuse left it untouched",
+    "Failed attempt A ses_dd3f03f0bffe2gtx7XuTDsotG0 refused after explicit retry B ses_dd3f03c6bffewxswcmDLLMdW6Y, with no observed-state changes and no unverified ownership claim",
+    "on-Native-Enter navigated exact session ses_dd3f046afffebG7Jb6TZOwYViD",
+    "on-Native-o navigated exact session ses_dd3f046afffebG7Jb6TZOwYViD",
+    "on-Scheduled-Enter navigated exact session ses_dd3f04beaffenjJ0VYko41EK9J",
+    "on-Scheduled-o navigated exact session ses_dd3f04beaffenjJ0VYko41EK9J",
+    "on-Unavailable QA explains unavailable session and stays in details",
+    "on-Judge QA explains unavailable session and stays in details",
+    "on-Future QA explains unavailable session and stays in details",
+    "on-Running-native-Enter navigated exact active child ses_dd3efdf8effeS8pIRcck4054wM while its node remained running",
+    "on-Running-native-o navigated exact active child ses_dd3efdf8effeS8pIRcck4054wM while its node remained running",
+    "off-Native-Enter navigated exact session ses_dd3f046afffebG7Jb6TZOwYViD",
+    "off-Native-o navigated exact session ses_dd3f046afffebG7Jb6TZOwYViD",
+    "off-Scheduled-Enter navigated exact session ses_dd3f04beaffenjJ0VYko41EK9J",
+    "off-Scheduled-o navigated exact session ses_dd3f04beaffenjJ0VYko41EK9J",
+    "off-Unavailable QA explains unavailable session and stays in details",
+    "off-Judge QA explains unavailable session and stays in details",
+    "off-Future QA explains unavailable session and stays in details",
+    "off-Running-native-Enter navigated exact active child ses_dd3ef653effdY1EMuL5ae2VSQM while its node remained running",
+    "off-Running-native-o navigated exact active child ses_dd3ef653effdY1EMuL5ae2VSQM while its node remained running"
+  ],
+  "hostConfigUnchanged": true,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true
+  }
+}

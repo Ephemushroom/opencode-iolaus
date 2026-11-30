@@ -200,6 +200,25 @@ test("a restarted controller settles a child that finished while nobody waited, 
   second.close()
 })
 
+test("a replacement host controller recovers work even when the old scope is still open", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-overlapping-reload-"))
+  const entered = Promise.withResolvers<void>()
+  const stalled = stalledRunner("wait")
+  const first = createDagController({ directory, runner: { ...stalled, wait(ref) { entered.resolve(); return stalled.wait(ref) } } })
+  const run = await first.create(definition([node("a")]), "caller")
+  await entered.promise
+  const reattached: string[] = []
+  const next = createDagController({ directory, replaceExisting: true, runner: {
+    ...fakeRunner(), async reattach(ref) { reattached.push(ref.sessionID); return { payload: { text: "recovered" } } },
+  } })
+  first.close()
+  const shared = createDagController({ directory, runner: fakeRunner() })
+  expect((await shared.wait(run.runID, "caller")).status).toBe("completed")
+  expect(reattached).toEqual(["session-a"])
+  shared.close()
+  next.close()
+})
+
 test("a restarted controller interrupts nodes whose prompt never reached a child, and retry runs them again", async () => {
   for (const stage of ["start", "wait"] as const) {
     const runID = await stalledRun(stage)

@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto"
+import { basename, dirname, join } from "node:path"
 import { Cause, Deferred, Effect, Exit, Fiber, Scope } from "effect"
 import { evaluateCondition } from "./condition"
 import { DagRunnerError, DagValidationError, errorMessage } from "./errors"
 import { dependencyState, isGate, validateDefinition } from "./graph"
 import { growLoop, shrinkLoop } from "./loop"
 import { fingerprint, graphFingerprint, nodeFingerprint } from "./fingerprint"
-import type { DagRunner } from "./runner"
-import { DagStore, resolveDagDatabasePath, type ListRunsOptions } from "./store"
+import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
+import { DagStore, DagWriteConflict, resolveDagDatabasePath, type ListRunsOptions, type QuestionMutation } from "./store"
 import { createKeyedLock } from "../keyed-lock"
-import { sameRepository } from "./worktree"
+import { nodeWorktree, sameRepository } from "./worktree"
 import { canonicalProject } from "../database"
 import type { DagNotifier } from "./notices"
 import { normalizedModel, type NodeRecovery } from "./rescue"
-import type { DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagResolvedInput, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, JsonValue } from "./types"
+import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagQuestion, DagReply, DagResolvedInput, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
 
 export { DagValidationError }
 
@@ -22,6 +23,12 @@ export { DagValidationError }
  */
 export interface DagController {
   readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagRunRecord | undefined>
+  readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; owned: boolean; directoryDrift?: string } | undefined>
+  readonly recordTurnDelivery: (identity: DagChildIdentity, messageID: string, deliveredAt: number) => Effect.Effect<void>
+  readonly turnDeliveredAt: (turn: DagTurnIdentity) => number | undefined
+  readonly ask: (input: DagAsk) => Effect.Effect<DagQuestion, DagValidationError>
+  readonly guardChildTool: (identity: DagChildIdentity, messageID: string, tool: string, callID: string) => Effect.Effect<void, DagValidationError>
+  readonly reply: (runID: string, ownerSessionID: string, nodeID: string, answer: string, answeredBy: "owner" | "user", questionID?: string, generation?: number) => Effect.Effect<DagReply, DagValidationError>
   readonly create: (definition: DagDefinition, ownerSessionID: string, authorizedPlan?: string) => Effect.Effect<DagRunRecord, DagValidationError>
   /** Newest first. `open` leaves out finished runs; `limit` bounds how much history is read. */
   readonly list: (ownerSessionID?: string, options?: ListRunsOptions) => Effect.Effect<readonly DagRunRecord[]>
@@ -48,6 +55,8 @@ export interface DagControllerOptions {
   readonly directory: string
   readonly databasePath?: string
   readonly runner: DagRunner
+  /** A new host plugin scope must recover against its own services, even before the old scope is finalized. */
+  readonly replaceExisting?: boolean
   /** Global opt-in: after a node's fallbacks and attempts are spent on model failures, continue it once on the owner's model. */
   readonly rescue?: { readonly ownerModel: boolean }
   /** Restart recovery starts after this, so the nodes it settles and launches see every hook, tool and RPC the plugin registers. */
@@ -60,6 +69,7 @@ export interface DagControllerOptions {
   readonly directoryAllowed?: (directory: string) => boolean
   readonly admit?: (ownerSessionID: string, definition: DagDefinition, authorizedPlan?: string) => Effect.Effect<void, DagValidationError>
   readonly admitSteer?: (ownerSessionID: string, node: DagNodeRecord) => Effect.Effect<void, DagValidationError>
+  readonly admitReply?: (run: DagRunRecord, node: DagNodeRecord) => Effect.Effect<void, DagValidationError>
   /** Whether a session's role permits an owner-model rescue (planning and plan-execution sessions do not). */
   readonly rescueRoleAllowed?: (sessionID: string) => Effect.Effect<boolean, DagValidationError>
   readonly notifier?: DagNotifier
@@ -70,10 +80,38 @@ export interface DagControllerOptions {
 }
 
 type SharedController = { readonly controller: DagController; refs: number }
-const sharedControllers = new Map<string, SharedController>()
+const registryKey = Symbol.for("iolaus.dag.controllers.v1")
+const processRegistry: typeof globalThis & { [registryKey]?: Map<string, SharedController> } = globalThis
+const sharedControllers = processRegistry[registryKey] ??= new Map()
 
-function terminal(status: DagRunRecord["status"]): boolean {
+function terminal(status: DagRunRecord["status"]): status is "completed" | "failed" | "cancelled" {
   return status === "completed" || status === "failed" || status === "cancelled"
+}
+
+function activeQuestion(question: DagQuestion): boolean {
+  return question.phase === "open" || question.phase === "reserved"
+}
+
+function matchesQuestion(node: DagNodeRecord, question: DagQuestion): boolean {
+  return node.definition.id === question.nodeID && node.fingerprint === question.fingerprint && node.attempt === question.attempt
+    && node.runtime?.identity.token === question.token && node.execution?.sessionID === question.sessionID
+}
+
+function sameExecution(node: DagNodeRecord, expected: DagNodeRecord): boolean {
+  return node.fingerprint === expected.fingerprint && node.attempt === expected.attempt && node.execution?.sessionID === expected.execution?.sessionID
+    && node.runtime?.identity.token === expected.runtime?.identity.token && node.runtime?.turnMessageID === expected.runtime?.turnMessageID
+    && node.runtime?.inputRevision === expected.runtime?.inputRevision
+}
+
+function activeExecution(run: DagRunRecord | undefined, expected: DagNodeRecord): DagNodeRecord | undefined {
+  const node = run?.nodes.find((candidate) => candidate.definition.id === expected.definition.id)
+  return run && !terminal(run.status) && node && (node.status === "starting" || node.status === "running") && sameExecution(node, expected) ? node : undefined
+}
+
+function retryConflict<A>(compute: () => A): A {
+  for (;;) {
+    try { return compute() } catch (error) { if (!(error instanceof DagWriteConflict)) throw error }
+  }
 }
 
 function jsonText(value: unknown): string {
@@ -144,13 +182,17 @@ function validated<A>(compute: () => A): Effect.Effect<A, DagValidationError> {
 }
 
 export function createDagController(options: DagControllerOptions): DagController {
-  const databasePath = options.databasePath ?? resolveDagDatabasePath(options.directory)
+  const path = options.databasePath ?? resolveDagDatabasePath(options.directory)
+  const databasePath = canonicalProject(join(canonicalProject(dirname(path)), basename(path)))
   const project = canonicalProject(options.directory)
   const key = JSON.stringify([databasePath, project])
   const existing = sharedControllers.get(key)
   if (existing) {
-    existing.refs += 1
-    return { ...existing.controller, close: Effect.sync(() => releaseSharedController(key, existing)) }
+    if (!options.replaceExisting) {
+      existing.refs += 1
+      return { ...existing.controller, close: Effect.sync(() => releaseSharedController(key, existing)) }
+    }
+    Effect.runSync(existing.controller.close)
   }
   const store = new DagStore(databasePath, project)
   const runner = options.runner
@@ -176,25 +218,34 @@ export function createDagController(options: DagControllerOptions): DagControlle
     if (result && typeof result === "object" && "then" in result) void (result as Promise<void>).catch(() => undefined)
     else if (result && Effect.isEffect(result)) Effect.runFork(Effect.ignore(result as Effect.Effect<void, unknown>))
   }
-  const event = (run: DagRunRecord, type: DagEvent["type"], nodeID?: string, payload?: JsonValue) => {
-    const created = store.saveRun(run, [{ schemaVersion: 1, runID: run.runID, generation: run.generation, type, createdAt: now(), ...(nodeID ? { nodeID } : {}), ...(payload === undefined ? {} : { payload }) }], [], options.notifier !== undefined)[0]!
-    trace(`iolaus.dag.${type}`, { runID: run.runID, generation: run.generation, ...(nodeID ? { nodeID } : {}), sequence: created.sequence })
-    emit(created, run.ownerSessionID)
-    if (options.notifier) Effect.runFork(Effect.forkIn(deliverNotice(created.eventID), scope))
+  type RunEvent = Pick<DagEvent, "type" | "nodeID" | "payload">
+  const eventRows = (run: DagRunRecord, events: readonly RunEvent[]) => events.map((event) => ({ schemaVersion: 1 as const, runID: run.runID, generation: run.generation, createdAt: now(), ...event }))
+  const publishEvents = (run: DagRunRecord, committed: readonly DagEvent[], foreign = false) => {
+    for (const created of committed) {
+      trace(`iolaus.dag.${created.type}`, { runID: run.runID, generation: run.generation, ...(created.nodeID ? { nodeID: created.nodeID } : {}), sequence: created.sequence, ...(foreign ? { foreignChild: true } : {}) })
+      if (!foreign) emit(created, run.ownerSessionID)
+      if (options.notifier) Effect.runFork(Effect.forkIn(deliverNotice(created.eventID, foreign ? run.runID : undefined), scope))
+    }
   }
+  const commitEvents = (run: DagRunRecord, events: readonly RunEvent[], questions: readonly QuestionMutation[], foreign = false, steering: readonly DagSteerRequest[] = []) =>
+    publishEvents(run, store.saveRun(run, eventRows(run, events), steering, options.notifier !== undefined, questions, foreign), foreign)
+  const createWithEvents = (run: DagRunRecord, events: readonly RunEvent[]) =>
+    publishEvents(run, store.createRun(run, eventRows(run, events), options.notifier !== undefined))
+  const event = (run: DagRunRecord, type: DagEvent["type"], nodeID?: string, payload?: JsonValue, questions: readonly QuestionMutation[] = []) =>
+    commitEvents(run, [{ type, ...(nodeID ? { nodeID } : {}), ...(payload === undefined ? {} : { payload }) }], questions)
   /** Per-run critical section. Each run has one permit, so state transitions never interleave. */
   const locked = <A, E>(runID: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> => locks.withLock(runID, task)
   const operating = <A, E>(runID: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> => locked(`operation:${runID}`, task)
-  const deliverNotice = (eventID: string): Effect.Effect<void> => locked(`notice:${eventID}`, Effect.gen(function* () {
+  const deliverNotice = (eventID: string, foreignRunID?: string): Effect.Effect<void> => locked(`notice:${eventID}`, Effect.gen(function* () {
     if (closed || !options.notifier) return
-    const notice = store.notice(eventID)
+    const notice = store.notice(eventID, foreignRunID)
     if (!notice || notice.state === "admitted") return
     const fresh = notice.state === "pending"
-    store.saveNotice({ ...notice, state: "reserved" })
+    if (fresh && !store.transitionNotice({ ...notice, state: "reserved" }, foreignRunID)) return
     const result = yield* Effect.exit(fresh ? options.notifier.send(notice) : options.notifier.reconcile(notice))
     if (closed) return
-    const receipt = Exit.isSuccess(result) ? result.value : undefined
-    store.saveNotice({ ...notice, state: receipt ? "admitted" : "unresolved", ...(receipt ? { receipt } : { error: Exit.isFailure(result) ? errorMessage(Cause.squash(result.cause)) : "Notice admission is unresolved; nothing was replayed" }) })
+    const receipt = Exit.isSuccess(result) && result.value?.messageID === notice.messageID ? result.value : undefined
+    store.transitionNotice({ ...notice, error: undefined, state: receipt ? "admitted" : "unresolved", ...(receipt ? { receipt } : { error: Exit.isFailure(result) ? errorMessage(Cause.squash(result.cause)) : "Notice admission is unresolved; nothing was replayed" }) }, foreignRunID)
   }))
   const owned = (runID: string, ownerSessionID: string): Effect.Effect<DagRunRecord, DagValidationError> => Effect.suspend(() => {
     if (closed) return Effect.fail(new DagValidationError("Iolaus DAG controller closed"))
@@ -211,13 +262,22 @@ export function createDagController(options: DagControllerOptions): DagControlle
     for (const waiter of pending) Deferred.doneUnsafe(waiter, Exit.succeed(run))
   }
   const save = (run: DagRunRecord): DagRunRecord => { store.saveRun(run); return run }
+  const questionFor = (runID: string, node: DagNodeRecord, foreign = false) => store.questions(runID, node.definition.id, foreign).findLast((question) => matchesQuestion(node, question) && activeQuestion(question))
+  const showQuestions = (run: DagRunRecord, questions = store.questions(run.runID)): DagRunRecord => ({ ...run, nodes: run.nodes.map((node) => {
+    const question = questions.findLast((value) => matchesQuestion(node, value))
+    return question ? { ...node, question } : node
+  }) })
   /** The run is cancelled either way, but a child that kept running is still editing and spending: say so on its node. */
-  const cancelFailed = (run: DagRunRecord, ref: DagExecutionRef, cause: Cause.Cause<unknown>): DagRunRecord => {
+  const cancelFailed = (runID: string, node: DagNodeRecord, ref: DagExecutionRef, cause: Cause.Cause<unknown>): void => {
     const message = `Cancelled, but its session could not be stopped: ${errorMessage(Cause.squash(cause))}`
-    trace("iolaus.dag.cancel-failed", { runID: run.runID, nodeID: ref.nodeID, sessionID: ref.sessionID, error: message })
-    const updated = updateNode(run, ref.nodeID, (value) => ({ ...value, error: message, updatedAt: now() }))
-    event(updated, "node.failed", ref.nodeID, { message, status: "cancelled" })
-    return updated
+    trace("iolaus.dag.cancel-failed", { runID, nodeID: ref.nodeID, sessionID: ref.sessionID, error: message })
+    retryConflict(() => {
+      const run = store.getRun(runID)
+      const live = run?.nodes.find((value) => value.definition.id === ref.nodeID)
+      if (!run || run.status !== "cancelled" || live?.status !== "cancelled" || !sameExecution(live, node)) return
+      const updated = updateNode(run, ref.nodeID, (value) => ({ ...value, error: message, updatedAt: now() }))
+      event(updated, "node.failed", ref.nodeID, { message, status: "cancelled" })
+    })
   }
   const activeCount = (run: DagRunRecord): number => run.nodes.filter((node) => node.status === "starting" || node.status === "running").length
   const updateNode = (run: DagRunRecord, nodeID: string, update: (node: DagNodeRecord) => DagNodeRecord): DagRunRecord => ({
@@ -225,41 +285,54 @@ export function createDagController(options: DagControllerOptions): DagControlle
     updatedAt: now(),
     nodes: run.nodes.map((node) => node.definition.id === nodeID ? update(node) : node),
   })
-  const updateRunStatus = (run: DagRunRecord): DagRunRecord => {
+  const deriveRunStatus = (run: DagRunRecord): DagRunRecord["status"] => {
     const active = run.nodes.some((node) => node.status === "starting" || node.status === "running" || node.status === "ready" || node.status === "needs_retry")
     const pending = run.nodes.some((node) => node.status === "pending")
-    const waiting = run.nodes.some((node) => node.status === "waiting_approval")
-    if (waiting && !active) {
-      if (run.status === "paused") return run
-      const paused = { ...run, status: "paused" as const, updatedAt: now() }
-      event(paused, "run.paused")
-      return paused
-    }
-    if (active || pending) return run.status === "paused" ? { ...run, status: "running", updatedAt: now() } : run
-    const status: DagRunRecord["status"] = run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped") ? "completed" : run.status === "cancelled" ? "cancelled" : "failed"
-    if (run.status === status) return run
-    const updated = { ...run, status, updatedAt: now() }
-    event(updated, status === "completed" ? "run.completed" : status === "cancelled" ? "run.cancelled" : "run.failed")
+    const waiting = run.nodes.some((node) => node.status === "waiting_approval" || node.status === "waiting_input")
+    if (waiting && !active) return "paused"
+    if (active || pending) return run.status === "paused" ? "running" : run.status
+    return run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped") ? "completed" : run.status === "cancelled" ? "cancelled" : "failed"
+  }
+  const commitStatus = (run: DagRunRecord, events: readonly RunEvent[], questions: readonly QuestionMutation[] = [], steering: readonly DagSteerRequest[] = []): DagRunRecord => {
+    const status = deriveRunStatus(run)
+    const updated = status === run.status ? run : { ...run, status, updatedAt: now() }
+    const nextEvents = updated !== run && (status === "paused" || terminal(status)) ? [...events, { type: `run.${status}` } as const] : events
+    commitEvents(updated, nextEvents, questions, false, steering)
     notify(updated)
     return updated
   }
 
   /** Advances the dependency frontier: blocks, skips, gates and launches; returns the nodes to start. */
   const advance = (runID: string): DagNodeRecord[] => {
-    let run = store.getRun(runID)
-    if (!run || closed || terminal(run.status)) return []
-    const records = new Map(run.nodes.map((node) => [node.definition.id, node]))
     const launches: DagNodeRecord[] = []
+    let run = store.getRun(runID)
+    if (!run || closed || terminal(run.status)) return launches
+    const events: RunEvent[] = []
+    const questions: QuestionMutation[] = []
+    const records = new Map(run.nodes.map((node) => [node.definition.id, node]))
     // A skip or block settled in this pass may unblock a node visited earlier in it; repeat until the frontier is stable.
     let settled = true
     do {
       settled = true
       for (const node of run.nodes) {
+        if (node.status === "waiting_input" && node.execution && node.runtime) {
+          const question = questionFor(runID, node)
+          if (question?.phase !== "open" || question.parkedAt === undefined || question.answer === undefined
+            || activeCount(run) >= Math.min(maxParallel, run.definition.maxParallel ?? maxParallel)) continue
+          const previous = question
+          const next: DagQuestion = { ...question, phase: "reserved" }
+          const turnMessageID = question.continuationMessageID
+          run = updateNode(run, node.definition.id, (value) => ({ ...value, status: "starting", updatedAt: now(),
+            runtime: { ...node.runtime!, turnMessageID }, execution: { ...node.execution!, turnMessageID, questionID: question.questionID } }))
+          questions.push({ previous, next })
+          launches.push({ ...run.nodes.find((candidate) => candidate.definition.id === node.definition.id)!, question: next })
+          continue
+        }
         if (node.status !== "pending" && node.status !== "needs_retry") continue
         const state = dependencyState(node.definition, records)
         if (state === "blocked") {
           run = updateNode(run, node.definition.id, (current) => ({ ...current, status: "blocked", error: "A dependency did not complete successfully", updatedAt: now() }))
-          event(run, "node.blocked", node.definition.id)
+          events.push({ type: "node.blocked", nodeID: node.definition.id })
           records.set(node.definition.id, run.nodes.find((candidate) => candidate.definition.id === node.definition.id)!)
           settled = false
           continue
@@ -267,33 +340,34 @@ export function createDagController(options: DagControllerOptions): DagControlle
         if (state !== "ready") continue
         if (node.definition.when && !evaluateCondition(node.definition.when, conditionSource(run))) {
           run = updateNode(run, node.definition.id, (current) => ({ ...current, status: "skipped", error: undefined, updatedAt: now() }))
-          event(run, "node.skipped", node.definition.id, { reason: "condition_false" })
+          events.push({ type: "node.skipped", nodeID: node.definition.id, payload: { reason: "condition_false" } })
           records.set(node.definition.id, run.nodes.find((candidate) => candidate.definition.id === node.definition.id)!)
           settled = false
           continue
         }
         if (isGate(node.definition)) {
           run = updateNode(run, node.definition.id, (current) => ({ ...current, status: "waiting_approval", attempt: current.attempt + 1, error: undefined, updatedAt: now() }))
-          event(run, "node.waiting", node.definition.id, { message: node.definition.prompt, inputs: jsonText(resolveInputs(node, run)) })
+          events.push({ type: "node.waiting", nodeID: node.definition.id, payload: { message: node.definition.prompt, inputs: jsonText(resolveInputs(node, run)) } })
           continue
         }
         // run already marks this pass's launches as starting, so activeCount includes them.
         if (activeCount(run) >= Math.min(maxParallel, run.definition.maxParallel ?? maxParallel)) continue
+        const token = randomUUID()
         const next = updateNode(run, node.definition.id, (current) => ({ ...current, status: "starting", attempt: current.attempt + 1, execution: undefined,
-          runtime: { identity: { token: randomUUID(), agent: current.definition.agent!, model: current.definition.model! }, initial: "pending", inputRevision: 0 }, updatedAt: now() }))
+          runtime: { identity: { token, agent: current.definition.agent!, model: current.definition.model! }, initial: "pending", inputRevision: 0, turnMessageID: initialMessageID(token) }, updatedAt: now() }))
         run = next
+        events.push({ type: "node.ready", nodeID: node.definition.id })
         launches.push(next.nodes.find((candidate) => candidate.definition.id === node.definition.id)!)
-        event(run, "node.ready", node.definition.id)
       }
     } while (!settled)
-    save(updateRunStatus(run))
+    if (events.length || questions.length || deriveRunStatus(run) !== run.status) commitStatus(run, events, questions)
     return launches
   }
 
   const schedule = (runID: string): Effect.Effect<void> => Effect.suspend(() => {
     if (closed) return Effect.void
-    return locked(runID, Effect.sync(() => advance(runID))).pipe(
-      Effect.flatMap((launches) => Effect.forEach(launches, (node) => Effect.forkIn(launch(runID, node), scope), { discard: true })),
+    return locked(runID, Effect.sync(() => retryConflict(() => advance(runID)))).pipe(
+      Effect.flatMap((launches) => Effect.forEach(launches, (node) => Effect.forkIn(Effect.interruptible(node.question ? continueQuestion(runID, node, node.question) : launch(runID, node)), scope), { discard: true })),
     )
   })
 
@@ -305,31 +379,35 @@ export function createDagController(options: DagControllerOptions): DagControlle
   const closedRecovery = (recovery: NodeRecovery | undefined): NodeRecovery | undefined => recovery
     ? { failedModels: recovery.failedModels, ...(recovery.rescue ? { rescue: { ...recovery.rescue, settled: true } } : {}) } : undefined
 
-  const settle = (runID: string, nodeID: string, node: DagNodeRecord, outcome: Exit.Exit<{ ref: import("./types").DagExecutionRef; payload: JsonValue }, DagRunnerError>): Effect.Effect<void> =>
-    locked(runID, Effect.gen(function* () {
+  type SettlementOutcome = Exit.Exit<{ ref: DagExecutionRef; payload: JsonValue }, DagRunnerError>
+  const publishSettlement = (runID: string, node: DagNodeRecord, outcome: SettlementOutcome, decision?: Exit.Exit<string, DagRunnerError>) =>
+    retryConflict(() => {
+      const nodeID = node.definition.id
       const current = store.getRun(runID)
-      // A cancelled run already settled its nodes; the interrupted child's late outcome must not reopen them.
-      if (!current || current.status === "cancelled") return
-      // Settle each attempt once: a node already settled (or retried) keeps its newer state.
-      const live = current.nodes.find((candidate) => candidate.definition.id === nodeID)
-      if (!live || (live.status !== "starting" && live.status !== "running") || live.attempt !== node.attempt || live.runtime?.identity.token !== node.runtime?.identity.token) return
-      if ((live.runtime?.inputRevision ?? 0) !== (node.runtime?.inputRevision ?? 0)) return
+      const live = activeExecution(current, node)
+      if (!current || !live) return
       const requests = executionRequests(runID, live)
-      const steered = store.steering(runID).some((request) => request.nodeID === nodeID)
       if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return
-      if (live.execution && runner.verify) {
-        const checked = yield* Effect.exit(runner.verify(live.execution))
-        if (Exit.isFailure(checked)) outcome = Exit.failCause(checked.cause)
-      }
-      if (requests.length) {
-        const checked = yield* Effect.exit(authorizeSteer(current, live))
-        if (Exit.isFailure(checked)) outcome = Exit.fail(new DagRunnerError({ message: errorMessage(Cause.squash(checked.cause)), nodeID }))
-      }
+      const steered = store.steering(runID).some((request) => request.nodeID === nodeID)
       // A failed model turn that already received a supplement leaves it in the session's history, so it is delivered.
       const failed = Exit.isFailure(outcome) ? Cause.squash(outcome.cause) : undefined
       const reached = (request: DagSteerRequest) => Exit.isSuccess(outcome)
         || (failed instanceof DagRunnerError && failed.model === true && failed.deliveredRequests?.includes(request.requestID) === true)
-      for (const request of requests) store.saveSteering({ ...request, state: reached(request) ? "delivered" : "unresolved", ...(reached(request) ? {} : { error: errorMessage(failed) }) })
+      const steering: DagSteerRequest[] = requests.map((request) => reached(request) ? { ...request, state: "delivered" } : { ...request, state: "unresolved", error: errorMessage(failed) })
+      const events: RunEvent[] = []
+      const commit = (updated: DagRunRecord, type: DagEvent["type"], payload: JsonValue, questions: readonly QuestionMutation[] = []) => {
+        commitStatus(updated, [...events, { type, nodeID, payload }], questions, steering)
+      }
+      const question = questionFor(runID, live)
+      if (question?.phase === "open") {
+        const parked = Exit.isSuccess(outcome) && live.execution !== undefined
+        const error = parked ? undefined : `Question turn did not quiesce cleanly: ${errorMessage(failed)}`
+        const updated = updateNode(current, nodeID, (value) => ({ ...value, status: parked ? "waiting_input" : "interrupted", result: undefined, error,
+          recovery: parked ? { failedModels: [], ...value.recovery, continueFrom: live.execution } : closedRecovery(value.recovery), updatedAt: now() }))
+        return commit(updated, parked ? "node.input_parked" : "node.failed", { questionID: question.questionID, ...(error ? { message: error } : {}) },
+          [{ previous: question, next: parked ? { ...question, parkedAt: now() } : { ...question, phase: "unresolved", error } }])
+      }
+      const answered = store.questions(runID, nodeID).some((item) => item.answer !== undefined)
       const rescue = live.recovery?.rescue
       const rescued = rescue !== undefined && !rescue.settled && normalizedModel(live.definition.model ?? "") === rescue.model
       const emptyReply = Exit.isSuccess(outcome) && (outcome.value.payload === null || replyText(outcome.value.payload)?.trim() === "")
@@ -337,27 +415,22 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const { ref, payload } = outcome.value
         const text = replyText(payload)
         const escalated = live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? options.defaultModel?.("deep-high") : undefined
-        if (escalated && !steered && !rescued) {
+        if (escalated && !steered && !rescued && !answered) {
           // The goal's central decision needs the escalation lane: rerun it there with the findings so far.
           const fallbacks = options.fallbackModels?.("deep-high") ?? []
           const definition: DagNodeDefinition = { ...live.definition, agent: "deep-high", model: escalated, fallbackModels: fallbacks.length ? fallbacks : undefined,
             prompt: `${live.definition.prompt}\n\n<iolaus-escalation from="deep-low">\nA deep-low attempt escalated this goal because its central decision cannot be settled from evidence alone. Its findings follow; build on them, settle the decision, and deliver.\n${text}\n</iolaus-escalation>` }
           const updated = updateNode(current, nodeID, (value) => ({ ...value, definition, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), status: "needs_retry", error: undefined, updatedAt: now() }))
-          event(updated, "node.escalated", nodeID, { from: "deep-low", to: "deep-high", model: escalated })
-          save(updateRunStatus(updated))
-          return
+          return commit(updated, "node.escalated", { from: "deep-low", to: "deep-high", model: escalated })
         }
         const envelope: DagResultEnvelope = { schemaVersion: 1, runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "", ...(rescued ? { rescue: { decisionID: rescue.decisionID, model: rescue.model, from: rescue.from } } : {}) }, createdAt: now() }
-        let updated = updateNode(current, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: now() }))
-        event(updated, "node.completed", nodeID, envelope.payload)
-        save(updateRunStatus(updated))
-        return
+        const updated = updateNode(current, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: now() }))
+        return commit(updated, "node.completed", envelope.payload)
       }
-      const failure = Exit.isFailure(outcome) ? Cause.squash(outcome.cause) : undefined
-      const message = emptyReply ? "The child finished with an empty reply" : errorMessage(failure)
-      const modelFailure = emptyReply || (failure instanceof DagRunnerError && failure.model === true)
+      const message = emptyReply ? "The child finished with an empty reply" : errorMessage(failed)
+      const modelFailure = emptyReply || (failed instanceof DagRunnerError && failed.model === true)
       const [next, ...rest] = live.definition.fallbackModels ?? []
-      const nonRetryable = failure instanceof DagRunnerError && failure.nonRetryable === true
+      const nonRetryable = failed instanceof DagRunnerError && failed.nonRetryable === true
       // Every supplement reached the session's history, so continuing that session on another model keeps them.
       const delivered = requests.every(reached)
       // A session-backed model failure continues in the same session: switch its model and tell it to continue.
@@ -367,13 +440,12 @@ export function createDagController(options: DagControllerOptions): DagControlle
       // taking the session over (the model switch itself failed), the one it was meant to continue.
       const session = (live.definition.kind ?? "agent") === "agent" && runner.continues
         ? live.execution && live.runtime?.initial === "admitted" ? live.execution : live.recovery?.continueFrom : undefined
-      const continuable = modelFailure && !nonRetryable && delivered && (session !== undefined || !steered)
+      const continuable = modelFailure && !nonRetryable && delivered && (session !== undefined || (!steered && !answered))
       const failedModels = live.definition.model ? [...new Set([...(live.recovery?.failedModels ?? []), normalizedModel(live.definition.model)])] : live.recovery?.failedModels ?? []
       const retryRecovery: NodeRecovery = { failedModels, ...(session ? { continueFrom: session } : {}), ...(rescue ? { rescue } : {}) }
       const retry = (definition: DagNodeDefinition, type: "node.fallback" | "node.rescued", payload: JsonValue, recovery: NodeRecovery = retryRecovery) => {
         const updated = updateNode(current, nodeID, (value) => ({ ...value, definition, recovery, status: "needs_retry", error: message, updatedAt: now() }))
-        event(updated, type, nodeID, payload)
-        save(updateRunStatus(updated))
+        commit(updated, type, payload)
       }
       if (continuable && !rescued && next !== undefined) {
         // A model failure moves to the next model in the lane's chain; the chain, not maxAttempts, bounds it.
@@ -383,42 +455,65 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (continuable && !rescued && live.attempt < maxAttempts) {
         // Remaining attempts stay on the last model and continue in the same session too.
         const updated = updateNode(current, nodeID, (value) => ({ ...value, recovery: retryRecovery, status: "needs_retry", error: message, updatedAt: now() }))
-        event(updated, "node.failed", nodeID, { message, status: "needs_retry", ...(session ? { continued: true } : {}) })
-        return save(updateRunStatus(updated))
+        return commit(updated, "node.failed", { message, status: "needs_retry", ...(session ? { continued: true } : {}) })
       }
       if (options.rescue?.ownerModel && continuable && !rescued && inRescueDomain(current, live)) {
-        const decision = yield* Effect.exit(Effect.gen(function* () {
-          if (rescue) return yield* new DagRunnerError({ message: "owner_rescue_spent" })
-          if (!runner.ownerModel) return yield* new DagRunnerError({ message: "owner_model_unavailable" })
-          if (options.rescueRoleAllowed) {
-            const ownerAllowed = yield* options.rescueRoleAllowed(current!.ownerSessionID).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message })))
-            const childAllowed = session ? yield* options.rescueRoleAllowed(session.sessionID).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message }))) : true
-            if (!ownerAllowed || !childAllowed) return yield* new DagRunnerError({ message: "rescue_role_excluded" })
+        let reason = "owner_rescue_spent"
+        if (!rescue) {
+          if (!decision) return { ownerSessionID: current.ownerSessionID, session }
+          if (Exit.isFailure(decision)) reason = errorMessage(Cause.squash(decision.cause))
+          else if (failedModels.includes(normalizedModel(decision.value))) reason = "owner_model_already_failed"
+          else {
+            const model = decision.value
+            const reserved: NonNullable<NodeRecovery["rescue"]> = { decisionID: randomUUID(), model: normalizedModel(model), from: live.definition.model ?? "", preRescueDefinition: live.definition, settled: false, decidedAt: now() }
+            return retry({ ...live.definition, model, fallbackModels: undefined }, "node.rescued", { decisionID: reserved.decisionID, from: reserved.from, to: model, message, ...(session ? { continued: true } : {}) }, { ...retryRecovery, rescue: reserved })
           }
-          const model = yield* runner.ownerModel(current!.ownerSessionID)
-          if (failedModels.includes(normalizedModel(model))) return yield* new DagRunnerError({ message: "owner_model_already_failed" })
-          return model
-        }))
-        if (Exit.isSuccess(decision)) {
-          const model = decision.value
-          const reserved: NonNullable<NodeRecovery["rescue"]> = { decisionID: randomUUID(), model: normalizedModel(model), from: live.definition.model ?? "", preRescueDefinition: live.definition, settled: false, decidedAt: now() }
-          return retry({ ...live.definition, model, fallbackModels: undefined }, "node.rescued", { decisionID: reserved.decisionID, from: reserved.from, to: model, message, ...(session ? { continued: true } : {}) }, { ...retryRecovery, rescue: reserved })
         }
-        event(current, "node.rescue-skipped", nodeID, { reason: errorMessage(Cause.squash(decision.cause)) })
+        events.push({ type: "node.rescue-skipped", nodeID, payload: { reason } })
       }
-      const status: DagNodeRecord["status"] = requests.length && !delivered ? "interrupted"
-        : !modelFailure && !nonRetryable && !steered && live.attempt < maxAttempts ? "needs_retry" : "failed"
+      const status: DagNodeRecord["status"] = (requests.length && !delivered) || (live.execution?.questionID && message.startsWith("question_delivery_unresolved:")) ? "interrupted"
+        : !modelFailure && !nonRetryable && !steered && !answered && live.attempt < maxAttempts ? "needs_retry" : "failed"
       const recovery = live.recovery || failedModels.length ? { ...closedRecovery(live.recovery ?? { failedModels }), failedModels } : undefined
       const updated = updateNode(current, nodeID, (value) => ({ ...value, status, error: message, ...(recovery ? { recovery } : {}), updatedAt: now() }))
-      event(updated, "node.failed", nodeID, { message, status })
-      save(updateRunStatus(updated))
+      return commit(updated, "node.failed", { message, status })
+    })
+
+  const settle = (runID: string, nodeID: string, node: DagNodeRecord, outcome: SettlementOutcome): Effect.Effect<void> =>
+    locked(runID, Effect.gen(function* () {
+      const current = store.getRun(runID)
+      const live = activeExecution(current, node)
+      if (!current || !live) return
+      const requests = executionRequests(runID, live)
+      if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return
+      if (live.execution && runner.verify) {
+        const checked = yield* Effect.exit(runner.verify(live.execution))
+        if (Exit.isFailure(checked)) outcome = Exit.failCause(checked.cause)
+      }
+      if (requests.length) {
+        const checked = yield* Effect.exit(authorizeSteer(current, live))
+        if (Exit.isFailure(checked)) outcome = Exit.fail(new DagRunnerError({ message: errorMessage(Cause.squash(checked.cause)), nodeID }))
+      }
+      const rescue = publishSettlement(runID, node, outcome)
+      if (!rescue) return
+      const decision = yield* Effect.exit(Effect.gen(function* () {
+        if (!runner.ownerModel) return yield* new DagRunnerError({ message: "owner_model_unavailable" })
+        const rescueRoleAllowed = options.rescueRoleAllowed
+        if (rescueRoleAllowed) {
+          const allowed = (sessionID: string) => rescueRoleAllowed(sessionID).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message })))
+          const ownerAllowed = yield* allowed(rescue.ownerSessionID)
+          const childAllowed = rescue.session ? yield* allowed(rescue.session.sessionID) : true
+          if (!ownerAllowed || !childAllowed) return yield* new DagRunnerError({ message: "rescue_role_excluded" })
+        }
+        return yield* runner.ownerModel(rescue.ownerSessionID)
+      }))
+      publishSettlement(runID, node, outcome, decision)
     }))
 
   const launch = (runID: string, node: DagNodeRecord): Effect.Effect<void> => Effect.gen(function* () {
     const nodeID = node.definition.id
     const run = store.getRun(runID)
-    const live = run?.nodes.find((candidate) => candidate.definition.id === nodeID)
-    if (!run || live?.status !== "starting" || live.runtime?.identity.token !== node.runtime?.identity.token) return
+    if (!run || activeExecution(run, node)?.status !== "starting") return
+    let executionRef: DagExecutionRef | undefined
     const execution = Effect.gen(function* () {
       // Atlas authorization covers the node as planned; a fallback model does not change what the node is.
       const planned = run.definition.nodes.find((candidate) => candidate.id === nodeID) ?? node.definition
@@ -427,80 +522,127 @@ export function createDagController(options: DagControllerOptions): DagControlle
         Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID })))
       const continueFrom = node.recovery?.continueFrom
       const started = yield* runner.start({ node: node.definition, prompt: buildPrompt(node, run), attempt: node.attempt, identity: node.runtime?.identity, runID, ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}) })
-      const ref = { ...started, identity: node.runtime?.identity }
-      const published = yield* locked(runID, Effect.sync(() => {
+      const ref = { ...started, identity: node.runtime?.identity, turnMessageID: node.runtime?.turnMessageID }
+      const published = yield* locked(runID, Effect.sync(() => retryConflict(() => {
         const current = store.getRun(runID)
-        const live = current?.nodes.find((value) => value.definition.id === nodeID)
-        if (!current || current.status === "cancelled" || live?.status !== "starting" || live.runtime?.identity.token !== node.runtime?.identity.token) return false
+        if (!current || activeExecution(current, node)?.status !== "starting") return false
         // The continuation is consumed: this execution owns the session now, and a later failure continues from it.
         const updated = updateNode(current, nodeID, (value) => ({ ...value, status: "running", execution: ref, ...(value.recovery?.continueFrom ? { recovery: { ...value.recovery, continueFrom: undefined } } : {}), updatedAt: now() }))
-        save(updated); event(updated, "node.started", nodeID)
+        event(updated, "node.started", nodeID)
         return true
-      }))
+      })))
       if (!published) {
         // The child was created after the run stopped waiting for it, so nobody else knows its session.
         const stopped = yield* Effect.exit(runner.cancel(ref))
-        if (Exit.isFailure(stopped)) yield* locked(runID, Effect.sync(() => {
-          const current = store.getRun(runID)
-          const live = current?.nodes.find((value) => value.definition.id === nodeID)
-          // Only the attempt that was cancelled is marked; a retry since then owns the node's state.
-          if (current && live?.status === "cancelled" && live.attempt === node.attempt && live.runtime?.identity.token === node.runtime?.identity.token) cancelFailed(current, ref, stopped.cause)
-          else trace("iolaus.dag.cancel-failed", { runID, nodeID, sessionID: ref.sessionID, error: errorMessage(Cause.squash(stopped.cause)) })
-        }))
+        if (Exit.isFailure(stopped)) yield* locked(runID, Effect.sync(() => cancelFailed(runID, node, ref, stopped.cause)))
         return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
       }
+      executionRef = ref
+      const expected = { ...node, execution: ref }
       yield* operating(runID, Effect.gen(function* () {
         const admitted = yield* locked(runID, Effect.gen(function* () {
           const current = store.getRun(runID)
-          const live = current?.nodes.find((value) => value.definition.id === nodeID)
-          if (!current || current.status === "cancelled" || live?.status !== "running" || live.runtime?.identity.token !== node.runtime?.identity.token) return false
+          const live = activeExecution(current, expected)
+          if (!current || live?.status !== "running" || live.runtime?.initial !== "pending") return false
           if (options.admit) yield* options.admit(current.ownerSessionID, { ...current.definition, nodes: [live.definition] }, current.authorizedPlan).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID, nonRetryable: true })))
-          return true
+          return activeExecution(store.getRun(runID), expected)?.runtime?.initial === "pending"
         }))
         if (!admitted) return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
-        if (runner.admit) {
-          const admission = yield* Effect.exit(runner.admit(ref))
-          if (Exit.isFailure(admission)) {
-            yield* locked(runID, Effect.sync(() => {
-              const current = store.getRun(runID)!
-              save(updateNode(current, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, initial: "unresolved" } })))
-            }))
-            yield* runner.cancel(ref).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.initial.cancel-failed", { runID, nodeID, error: error.message }))))
-            return yield* new DagRunnerError({ message: `Initial prompt admission unresolved: ${errorMessage(Cause.squash(admission.cause))}. Nothing will be replayed.`, nodeID, nonRetryable: true })
-          }
+        const admission = yield* Effect.exit(runner.admit?.(ref) ?? Effect.void)
+        const initial = Exit.isFailure(admission) ? "unresolved" : "admitted"
+        const recorded = yield* locked(runID, Effect.sync(() => retryConflict(() => {
+          const current = store.getRun(runID)
+          const live = activeExecution(current, expected)
+          if (!current || live?.status !== "running") return false
+          if (live.runtime?.initial === "pending") save(updateNode(current, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, initial } })))
+          return true
+        })))
+        if (Exit.isFailure(admission)) {
+          yield* runner.cancel(ref).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.initial.cancel-failed", { runID, nodeID, error: error.message }))))
+          return yield* new DagRunnerError({ message: `Initial prompt admission unresolved: ${errorMessage(Cause.squash(admission.cause))}. Nothing will be replayed.`, nodeID, nonRetryable: true })
         }
-        yield* locked(runID, Effect.sync(() => {
-          const current = store.getRun(runID)!
-          save(updateNode(current, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, initial: "admitted" } })))
-        }))
+        if (!recorded) return yield* new DagRunnerError({ message: "Execution changed during initial admission", nodeID, nonRetryable: true })
       }))
       const result = yield* runner.wait(ref)
       return { ref, payload: result.payload }
     })
-    yield* finish(runID, nodeID, node, yield* Effect.exit(execution))
+    const outcome = yield* Effect.exit(execution)
+    yield* finish(runID, nodeID, { ...node, execution: executionRef }, outcome)
   })
 
-  const finish = (runID: string, nodeID: string, node: DagNodeRecord, outcome: Exit.Exit<{ ref: import("./types").DagExecutionRef; payload: JsonValue }, DagRunnerError>): Effect.Effect<void> => Effect.gen(function* () {
+  const finish = (runID: string, nodeID: string, node: DagNodeRecord, outcome: SettlementOutcome): Effect.Effect<void> => Effect.gen(function* () {
     yield* settle(runID, nodeID, node, outcome)
-    yield* grow(runID, nodeID).pipe(Effect.catch((error) => locked(runID, Effect.sync(() => {
+    yield* grow(runID, nodeID).pipe(Effect.catch((error) => locked(runID, Effect.sync(() => retryConflict(() => {
       const current = store.getRun(runID)
       if (!current || terminal(current.status)) return
       const failed: DagRunRecord = { ...current, status: "failed", updatedAt: now(), nodes: current.nodes.map((value) =>
         value.status === "pending" || value.status === "needs_retry" ? { ...value, status: "blocked", error: error.message, updatedAt: now() } : value) }
-      save(failed); event(failed, "run.failed", nodeID, { message: error.message }); notify(failed)
-    }))))
+      event(failed, "run.failed", nodeID, { message: error.message }); notify(failed)
+    })))))
     yield* schedule(runID)
   })
 
-  const interrupt = (runID: string, node: DagNodeRecord, message: string): Effect.Effect<void> => locked(runID, Effect.sync(() => {
+  const resumeQuestionNode = (run: DagRunRecord, nodeID: string) =>
+    updateNode(run, nodeID, (value) => ({ ...value, status: "running", updatedAt: now(),
+      ...(value.recovery?.continueFrom ? { recovery: { ...value.recovery, continueFrom: undefined } } : {}) }))
+  const promoteQuestion = (run: DagRunRecord, node: DagNodeRecord, question: DagQuestion): void =>
+    event(resumeQuestionNode(run, node.definition.id), "node.input_resumed", node.definition.id, { questionID: question.questionID }, [{ previous: question, next: { ...question, phase: "admitted" } }])
+
+  const continueQuestion = (runID: string, node: DagNodeRecord, question: DagQuestion): Effect.Effect<void> => Effect.gen(function* () {
+    const ref = node.execution!
+    const admission = yield* operating(runID, Effect.gen(function* () {
+      const outcome = yield* Effect.exit(Effect.gen(function* () {
+        const run = store.getRun(runID)
+        if (!run || !stranded(runID, node)) return false
+        const planned = run.definition.nodes.find((candidate) => candidate.id === node.definition.id)!
+        yield* checkAtlas(run, { ...run.definition, nodes: [planned] })
+        if (options.admit) yield* options.admit(run.ownerSessionID, { ...run.definition, nodes: [node.definition] }, run.authorizedPlan)
+        if (options.admitReply) yield* options.admitReply(run, node)
+        if (!runner.reply) return yield* new DagRunnerError({ message: "Runner cannot resume a question" })
+        const receipt = yield* runner.reply(ref, question)
+        if (receipt.messageID !== question.continuationMessageID) return yield* new DagRunnerError({ message: "Host returned a different reply message ID" })
+        return true
+      }))
+      if (Exit.isSuccess(outcome) && !outcome.value) return false
+      const confirmed = Exit.isSuccess(outcome) || (runner.verifyTurn ? yield* runner.verifyTurn(ref).pipe(Effect.orElseSucceed(() => false)) : false)
+      if (closed) return false
+      const disposition = yield* locked(runID, Effect.sync(() => retryConflict(() => {
+        const run = store.getRun(runID)
+         const live = activeExecution(run, node)
+        const recorded = store.questions(runID, ref.nodeID).find((value) => value.questionID === question.questionID)
+         if (!run || !live || !recorded) return "ignore"
+        if (recorded.phase === "admitted") return "admitted"
+        if (confirmed && recorded.phase === "reserved" && live.status === "starting") {
+          promoteQuestion(run, live, recorded)
+          return "admitted"
+        }
+        return recorded.phase === "reserved" ? "failed" : "ignore"
+      })))
+      if (disposition === "failed") {
+        const interrupted = yield* interrupt(runID, node, `question_delivery_unresolved: ${Exit.isFailure(outcome) ? errorMessage(Cause.squash(outcome.cause)) : "no matching receipt"}. Nothing was replayed.`, "reserved")
+        if (interrupted) yield* runner.cancel(ref).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.question.cancel-failed", { runID, nodeID: ref.nodeID, error: error.message }))))
+        else return store.questions(runID, ref.nodeID).some((item) => item.questionID === question.questionID && item.phase === "admitted")
+      }
+      return disposition === "admitted"
+    }))
+    if (!admission) return yield* schedule(runID)
+    const outcome = yield* Effect.exit(runner.wait(ref).pipe(Effect.map((result) => ({ ref, payload: result.payload }))))
+    yield* finish(runID, ref.nodeID, node, outcome)
+  })
+
+  const interrupt = (runID: string, node: DagNodeRecord, message: string, expectedQuestionPhase?: DagQuestion["phase"], initialUnresolved = false): Effect.Effect<boolean> => locked(runID, Effect.sync(() => retryConflict(() => {
     const current = store.getRun(runID)
-    const live = current?.nodes.find((candidate) => candidate.definition.id === node.definition.id)
-    if (!current || terminal(current.status) || !live || (live.status !== "starting" && live.status !== "running") || live.attempt !== node.attempt || live.runtime?.identity.token !== node.runtime?.identity.token) return
-    if ((live.runtime?.inputRevision ?? 0) !== (node.runtime?.inputRevision ?? 0) || live.execution?.sessionID !== node.execution?.sessionID) return
-    const updated = updateNode(current, node.definition.id, (value) => ({ ...value, status: "interrupted", error: message, updatedAt: now() }))
-    event(updated, "node.failed", node.definition.id, { message, status: "interrupted" })
-    save(updateRunStatus(updated))
-  }))
+    const live = activeExecution(current, node)
+    if (!current || !live) return false
+    if (expectedQuestionPhase && !store.questions(runID, node.definition.id).some((item) => item.questionID === node.execution?.questionID && item.phase === expectedQuestionPhase)) return false
+    const updated = updateNode(current, node.definition.id, (value) => ({ ...value, status: "interrupted", error: message,
+      ...(initialUnresolved && value.runtime?.initial === "pending" ? { runtime: { ...value.runtime, initial: "unresolved" as const } } : {}),
+      ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: now() }))
+    const question = questionFor(runID, live)
+    commitStatus(updated, [{ type: "node.failed", nodeID: node.definition.id, payload: { message, status: "interrupted" } }],
+      question ? [{ previous: question, next: { ...question, phase: "unresolved", error: message } }] : [])
+    return true
+  })))
 
   /**
    * Whether a node read when the controller was built is still that same stranded execution. Recovery runs later
@@ -511,9 +653,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const run = store.getRun(runID)
     if (!run || terminal(run.status)) return false
     const live = run.nodes.find((candidate) => candidate.definition.id === node.definition.id)
-    return live !== undefined && live.status === node.status && live.attempt === node.attempt
-      && live.runtime?.inputRevision === node.runtime?.inputRevision
-      && live.runtime?.identity.token === node.runtime?.identity.token && live.execution?.sessionID === node.execution?.sessionID
+    return live !== undefined && live.status === node.status && sameExecution(live, node)
   }
 
   /**
@@ -524,7 +664,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     for (const node of run.nodes) {
       if (node.status !== "running" || !stranded(run.runID, node)) continue
       // The live observer may follow the call up while recovery waits; its newer state wins over the stranded one.
-      const settle = (update: DagObservedUpdate) => Effect.sync(() => { if (stranded(run.runID, node)) observed(run.runID, node.definition.id, update) })
+      const settle = (update: DagObservedUpdate) => Effect.sync(() => observed(run.runID, node.definition.id, update, node))
       const ref = node.execution
       if (!ref) {
         trace("iolaus.dag.recovered", { runID: run.runID, nodeID: node.definition.id, outcome: "interrupted" })
@@ -550,8 +690,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
    */
   const recover = (run: DagRunRecord): Effect.Effect<void> => Effect.gen(function* () {
     if (run.definition.observed) return yield* recoverObserved(run)
-    for (const node of run.nodes) {
-      if ((node.status !== "starting" && node.status !== "running") || !stranded(run.runID, node)) continue
+    for (const captured of run.nodes) {
+      if (captured.status !== "starting" && captured.status !== "running") continue
+      const node = activeExecution(store.getRun(run.runID), captured)
+      if (!node) continue
       const ref = node.execution
       if (!ref) {
         trace("iolaus.dag.recovered", { runID: run.runID, nodeID: node.definition.id, outcome: "interrupted" })
@@ -562,14 +704,40 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* Effect.forkIn(Effect.gen(function* () {
         const requests = executionRequests(run.runID, node)
         const outcome = yield* Effect.exit(runner.reattach(ref, requests))
+        if (ref.questionID) {
+          const delivered = (Exit.isSuccess(outcome) && outcome.value !== undefined)
+            || (runner.verifyTurn ? yield* runner.verifyTurn(ref).pipe(Effect.orElseSucceed(() => false)) : false)
+          const reconciled = yield* locked(run.runID, Effect.sync(() => retryConflict(() => {
+            const latest = store.getRun(run.runID)
+            const live = activeExecution(latest, node)
+            if (!latest || !live) return undefined
+             const question = store.questions(run.runID, ref.nodeID).find((value) => value.questionID === ref.questionID)
+            if (question?.phase === "admitted") return "admitted"
+            if (question?.phase !== "reserved" || live.status !== "starting") return undefined
+            if (!delivered) return "reserved"
+            promoteQuestion(latest, live, question)
+            return "admitted"
+          })))
+          if (reconciled !== "admitted" || !delivered) {
+            if (reconciled) yield* interrupt(run.runID, node, "question_delivery_unresolved: reply admission could not be reconciled; nothing was replayed", reconciled)
+            return yield* schedule(run.runID)
+          }
+        }
         if (requests.length) {
-          const recovered = Exit.isSuccess(outcome) && outcome.value !== undefined
-          const current = yield* locked(run.runID, Effect.sync(() => {
-            if (!stranded(run.runID, node)) return false
-            for (const request of requests) store.saveSteering({ ...request, state: recovered ? "admitted" : "unresolved",
-              ...(recovered ? { receipt: request.receipt ?? { messageID: request.messageID } } : { error: "Host delivery or resulting execution could not be reconciled; nothing was replayed" }) })
+          const failure = Exit.isFailure(outcome) ? Cause.squash(outcome.cause) : undefined
+          const recovered = (Exit.isSuccess(outcome) && outcome.value !== undefined)
+            || (failure instanceof DagRunnerError && failure.model && requests.every((request) => failure.deliveredRequests?.includes(request.requestID)))
+          const current = yield* locked(run.runID, Effect.sync(() => retryConflict(() => {
+            const latest = store.getRun(run.runID)
+            const live = activeExecution(latest, node)
+            if (!latest || !live) return false
+            const updates: DagSteerRequest[] = executionRequests(run.runID, live).filter((request) => request.state === "reserved" || (!recovered && request.state === "admitted"))
+              .map((request) => ({ ...request, state: recovered ? "admitted" : "unresolved",
+                ...(recovered ? { receipt: request.receipt ?? { messageID: request.messageID } } : { error: "Host delivery or resulting execution could not be reconciled; nothing was replayed" }) }))
+            if (updates.length) commitEvents(latest, updates.map((request) => ({ type: "node.steering", nodeID: request.nodeID,
+              payload: { requestID: request.requestID, state: request.state, ...(request.error ? { error: request.error } : {}) } })), [], false, updates)
             return true
-          }))
+          })))
           if (!current) return
           if (!recovered) {
             yield* interrupt(run.runID, node, "Steering delivery unresolved after recovery; nothing was replayed")
@@ -577,14 +745,9 @@ export function createDagController(options: DagControllerOptions): DagControlle
           }
         }
         if (Exit.isSuccess(outcome) && outcome.value === undefined) {
-          if (node.runtime?.initial === "pending") yield* locked(run.runID, Effect.sync(() => {
-            const current = store.getRun(run.runID)!
-            const live = current.nodes.find((value) => value.definition.id === node.definition.id)
-            if (live?.runtime?.initial === "pending" && stranded(run.runID, node)) save(updateNode(current, node.definition.id, (value) => ({ ...value, runtime: { ...value.runtime!, initial: "unresolved" } })))
-          }))
           yield* interrupt(run.runID, node, node.runtime?.initial === "pending"
             ? "Initial prompt admission is unresolved after recovery; nothing was replayed"
-            : "The controller stopped before the child session received its prompt; retry it to run again")
+            : "The controller stopped before the child session received its prompt; retry it to run again", undefined, true)
           return yield* schedule(run.runID)
         }
         yield* finish(run.runID, node.definition.id, node, Exit.isSuccess(outcome) ? Exit.succeed({ ref, payload: outcome.value!.payload }) : Exit.failCause(outcome.cause))
@@ -602,18 +765,23 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const definition = yield* validated(() => prepare(next))
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
-    const previousByID = new Map(run.nodes.map((node) => [node.definition.id, node]))
-    const fingerprints = fingerprintNodes(definition)
-    const nodes = definition.nodes.map((node) => {
-      const old = previousByID.get(node.id)
-      if (old && old.fingerprint === fingerprints.get(node.id)) return old
-      // Existing nodes with a changed definition (the loop tail rewired to the newest review) keep their status if untouched.
-      if (old) return { ...old, definition: node, fingerprint: fingerprints.get(node.id)!, updatedAt: now() }
-      return { definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending" as const, attempt: 0, createdAt: now(), updatedAt: now() }
+    retryConflict(() => {
+      const latest = store.getRun(runID)
+      if (!latest || latest.generation !== run.generation || terminal(latest.status)) return
+      const remaining = growLoop(latest, nodeID)
+      if (!remaining || graphFingerprint(remaining) !== graphFingerprint(next)) return
+      const previousByID = new Map(latest.nodes.map((node) => [node.definition.id, node]))
+      const fingerprints = fingerprintNodes(definition)
+      const nodes = definition.nodes.map((node) => {
+        const old = previousByID.get(node.id)
+        if (old && old.fingerprint === fingerprints.get(node.id)) return old
+        // Existing nodes with a changed definition (the loop tail rewired to the newest review) keep their status if untouched.
+        if (old) return { ...old, definition: node, fingerprint: fingerprints.get(node.id)!, updatedAt: now() }
+        return { definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending" as const, attempt: 0, createdAt: now(), updatedAt: now() }
+      })
+      const grown: DagRunRecord = { ...latest, definition, fingerprint: graphFingerprint(definition), generation: latest.generation + 1, status: "running", nodes, updatedAt: now() }
+      event(grown, "loop.grown", nodeID, { round: definition.nodes.filter((node) => node.id.startsWith(`${run.definition.loop!.fix}`)).length })
     })
-    const grown: DagRunRecord = { ...run, definition, fingerprint: graphFingerprint(definition), generation: run.generation + 1, status: "running", nodes, updatedAt: now() }
-    save(grown)
-    event(grown, "loop.grown", nodeID, { round: definition.nodes.filter((node) => node.id.startsWith(`${run.definition.loop!.fix}`)).length })
   }))
 
   /** A node's fingerprint covers everything upstream of it, wherever its dependencies sit in the node list. */
@@ -632,20 +800,33 @@ export function createDagController(options: DagControllerOptions): DagControlle
     return fingerprints
   }
 
-  const checkGeneration = (run: DagRunRecord, expected: number | undefined): Effect.Effect<void, DagValidationError> =>
-    expected !== undefined && run.generation !== expected ? Effect.fail(new DagValidationError("DAG generation has changed")) : Effect.void
+  const writable = (runID: string, ownerSessionID: string, expectedGeneration?: number): DagRunRecord => {
+    if (closed) throw new DagValidationError("Iolaus DAG controller closed")
+    const run = store.getRun(runID)
+    if (!run) throw new DagValidationError(`Unknown Iolaus DAG run: ${runID}`)
+    if (run.ownerSessionID !== ownerSessionID) throw new DagValidationError("Iolaus DAG run belongs to another session")
+    if (expectedGeneration !== undefined && run.generation !== expectedGeneration) throw new DagValidationError("DAG generation has changed")
+    return run
+  }
 
-  const gateNode = (run: DagRunRecord, nodeID: string): Effect.Effect<DagNodeRecord, DagValidationError> => Effect.suspend(() => {
+  const gateNode = (run: DagRunRecord, nodeID: string): DagNodeRecord => {
     const gate = run.nodes.find((node) => node.definition.id === nodeID)
-    if (!gate || !isGate(gate.definition)) return Effect.fail(new DagValidationError(`Not a gate node: ${nodeID}`))
-    if (gate.status !== "waiting_approval") return Effect.fail(new DagValidationError(`Gate is not waiting for approval: ${nodeID}`))
-    return Effect.succeed(gate)
-  })
+    if (!gate || !isGate(gate.definition)) throw new DagValidationError(`Not a gate node: ${nodeID}`)
+    if (gate.status !== "waiting_approval") throw new DagValidationError(`Gate is not waiting for approval: ${nodeID}`)
+    return gate
+  }
 
   const current = (runID: string): Effect.Effect<DagRunRecord> => Effect.sync(() => store.getRun(runID)!)
 
-  const executionRequests = (runID: string, node: DagNodeRecord): readonly DagSteerRequest[] => store.steering(runID).filter((request) =>
-    request.execution.identity?.token === node.runtime?.identity.token && request.nodeID === node.definition.id)
+  const executionRequests = (runID: string, node: DagNodeRecord, foreign = false): readonly DagSteerRequest[] => store.steering(runID, foreign).filter((request) =>
+    request.execution.identity?.token === node.runtime?.identity.token && request.nodeID === node.definition.id
+    && request.execution.turnMessageID === node.execution?.turnMessageID)
+  const steeringTarget = (run: DagRunRecord, expected: DagNodeRecord, request: DagSteerRequest): DagNodeRecord | undefined => {
+    const node = run.nodes.find((value) => value.definition.id === request.nodeID)
+    // An unrelated retry may advance the generation; the reservation still belongs to this exact execution.
+    return run.generation >= request.generation && !terminal(run.status) && node?.status === "running" && node.runtime?.initial === "admitted"
+      && node.runtime.inputRevision >= request.revision && sameExecution(node, { ...expected, runtime: { ...expected.runtime!, inputRevision: node.runtime.inputRevision } }) ? node : undefined
+  }
 
   const authorizeSteer = (run: DagRunRecord, node: DagNodeRecord): Effect.Effect<void, DagValidationError> => Effect.gen(function* () {
     if (run.definition.observed) return yield* Effect.fail(new DagValidationError("Steering observed native subagent runs is not supported"))
@@ -661,6 +842,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     if (terminal(run.status)) return yield* Effect.fail(new DagValidationError(`Steering requires an active flow; this flow is ${run.status}`))
     if (isGate(node.definition) || node.definition.kind === "judge") return yield* Effect.fail(new DagValidationError("Steering requires a session-backed agent node, not a gate or judge"))
     if (node.status !== "running" || !node.execution) return yield* Effect.fail(new DagValidationError(`Steering requires an active running node; ${nodeID} is ${node.status}`))
+    if (questionFor(run.runID, node)) return yield* Effect.fail(new DagValidationError("A Flow question is pending; use reply instead of steer"))
     if (!node.runtime || node.runtime.initial !== "admitted") return yield* Effect.fail(new DagValidationError("Steering is unavailable before initial prompt admission or for legacy unpinned executions"))
     if (!runner.admit || !runner.verify || !runner.steer) return yield* Effect.fail(new DagValidationError("This runner does not support steering"))
     yield* runner.verify(node.execution).pipe(Effect.mapError((error) => new DagValidationError(error.message)))
@@ -681,12 +863,149 @@ export function createDagController(options: DagControllerOptions): DagControlle
 
   const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "subagent"
 
+  const activeChild = (identity: DagChildIdentity) => {
+    if (closed) return undefined
+    const run = store.getRun(identity.runID, true)
+    const node = run?.nodes.find((value) => value.definition.id === identity.nodeID)
+    if (!run || terminal(run.status) || run.definition.observed || !node || (node.definition.kind ?? "agent") !== "agent"
+      || !["running", "starting", "waiting_input"].includes(node.status) || node.execution?.sessionID !== identity.sessionID
+      || node.runtime?.identity.token !== identity.token || node.execution.identity?.token !== identity.token) return undefined
+    const ownerProject = store.ownerProject(identity.runID)!
+    const base = run.definition.directory ?? ownerProject
+    const expected = node.execution.directory ?? (node.definition.worktree ? nodeWorktree(base, run.runID, node.definition.id).path : base)
+    const directoryDrift = canonicalProject(expected) !== canonicalProject(identity.directory)
+      ? `Execution directory drift for ${identity.nodeID}; expected ${expected}, got ${identity.directory}. Stop this turn.` : undefined
+    return { run, node, ownerProject, directoryDrift }
+  }
+  const ownerController = (identity: DagChildIdentity) => {
+    const owner = activeChild(identity)?.ownerProject
+    return owner === project ? controller : sharedControllers.get(JSON.stringify([databasePath, owner]))?.controller
+  }
+  const validateText = (text: string, name: string) => validated(() => {
+    const value = text.trim()
+    if (!value || value.length > 4000) throw new DagValidationError(`${name} must contain 1 to 4000 characters`)
+    return value
+  })
+  const questionWrite = <A>(op: () => A) => validated(() => retryConflict(op))
+  const proof = (run: DagRunRecord, node: DagNodeRecord, messageID: string, foreign: boolean) => Effect.gen(function* () {
+    const requests = executionRequests(run.runID, node, foreign)
+    if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return false
+    if (!runner.verifyTurn) return node.runtime?.initial === "admitted" && !node.execution?.questionID && requests.length === 0
+    return yield* runner.verifyTurn(node.execution!, messageID, requests).pipe(Effect.orElseSucceed(() => false))
+  })
+
   const controller: DagController = {
+    recordTurnDelivery: (identity, messageID, deliveredAt) => Effect.sync(() => {
+      const child = activeChild(identity)
+      const execution = child && !child.directoryDrift ? child.node.execution : undefined
+      const turn = execution && turnIdentity(execution)
+      if (turn?.messageID === messageID && store.turnDeliveredAt(turn) === undefined) store.recordTurnDelivery(identity.runID, turn, deliveredAt)
+    }),
+    turnDeliveredAt: (turn) => closed ? undefined : store.turnDeliveredAt(turn),
+    activeChild: (identity) => Effect.suspend(() => {
+      const owner = ownerController(identity)
+      if (owner && owner !== controller) return owner.activeChild(identity).pipe(Effect.map((found) => found && { ...found, owned: false }))
+      const found = activeChild(identity)
+      if (!found) return Effect.succeed(undefined)
+      const owned = found.ownerProject === project
+      const question = store.questions(identity.runID, identity.nodeID, !owned).findLast((item) => matchesQuestion(found.node, item))
+      return Effect.succeed({ run: found.run, node: question ? { ...found.node, question } : found.node, owned, directoryDrift: found.directoryDrift })
+    }),
+    guardChildTool: (identity, messageID, tool, callID) => Effect.suspend(() => {
+      const owner = ownerController(identity)
+      if (owner && owner !== controller) return owner.guardChildTool(identity, messageID, tool, callID)
+      return locked(identity.runID, Effect.gen(function* () {
+        const binding = activeChild(identity)
+        if (!binding) return
+        if (binding.directoryDrift) return yield* Effect.fail(new DagValidationError(binding.directoryDrift))
+        if (tool === "question") return yield* Effect.fail(new DagValidationError("Scheduled Flow children cannot use question; call iolaus_ask instead."))
+        const { run, node } = binding
+        const question = questionFor(run.runID, node, binding.ownerProject !== project)
+        if (question?.phase === "open") {
+          if (tool === "iolaus_ask" && question.askingMessageID === messageID && question.callID === callID) return
+          return yield* Effect.fail(new DagValidationError("A Flow question was recorded. End this turn immediately without calling another tool."))
+        }
+        if (node.execution?.questionID && (!runner.verifyTurn || !(yield* runner.verifyTurn(node.execution, messageID).pipe(Effect.orElseSucceed(() => false))))) {
+          return yield* Effect.fail(new DagValidationError("Tool call does not belong to the active Flow turn. End this turn immediately."))
+        }
+      }))
+    }),
+    ask: (input) => Effect.suspend(() => {
+      const owner = ownerController(input)
+      if (owner && owner !== controller) return owner.ask(input)
+      return locked(input.runID, Effect.gen(function* () {
+        const found = activeChild(input)
+        if (found?.directoryDrift) return yield* Effect.fail(new DagValidationError(found.directoryDrift))
+        if (!found || !runner.reply) return yield* Effect.fail(new DagValidationError("iolaus_ask requires an active scheduled Flow child"))
+        const text = yield* validateText(input.question, "question")
+        const { run, node } = found
+        const foreign = found.ownerProject !== project
+        const prior = store.questions(run.runID, input.nodeID, foreign).find((item) => matchesQuestion(node, item) && item.askingMessageID === input.messageID && item.callID === input.callID)
+        if (prior && prior.question !== text) return yield* Effect.fail(new DagValidationError("This tool call already recorded a different question"))
+        if (prior) return prior
+        if (node.status === "waiting_input" || !(yield* proof(run, node, input.messageID, foreign))) return yield* Effect.fail(new DagValidationError("This call is not from the admitted Flow turn, or a supplement is still being delivered"))
+        return yield* questionWrite(() => {
+          const latest = activeChild(input)
+          if (latest?.directoryDrift) throw new DagValidationError(latest.directoryDrift)
+          if (!latest || latest.node.runtime?.turnMessageID !== node.runtime?.turnMessageID || latest.node.runtime?.inputRevision !== node.runtime?.inputRevision) throw new DagValidationError("Flow turn changed before the question could be recorded")
+          const questions = store.questions(input.runID, input.nodeID, foreign)
+          const previous = questions.find((item) => matchesQuestion(latest.node, item) && item.askingMessageID === input.messageID && item.callID === input.callID)
+          if (previous && previous.question !== text) throw new DagValidationError("This tool call already recorded a different question")
+          if (previous) return previous
+          if (latest.node.status === "waiting_input") throw new DagValidationError("Flow turn changed before the question could be recorded")
+          const pending = questions.findLast((item) => matchesQuestion(latest.node, item) && activeQuestion(item))
+          if (pending?.phase === "open") throw new DagValidationError("A question is already pending. End this turn immediately.")
+          const identity = latest.node.runtime!.identity
+          const question: DagQuestion = { questionID: randomUUID(), runID: input.runID, nodeID: input.nodeID, generation: latest.run.generation,
+            fingerprint: latest.node.fingerprint, attempt: latest.node.attempt, token: identity.token, sessionID: input.sessionID, agent: identity.agent, model: identity.model,
+            askingMessageID: input.messageID, callID: input.callID, question: text, createdAt: now(), phase: "open", continuationMessageID: initialMessageID(randomUUID()) }
+          const events: Array<Pick<DagEvent, "type" | "nodeID" | "payload">> = []
+          const mutations: QuestionMutation[] = []
+          let currentRun = latest.run
+          if (pending?.phase === "reserved") {
+            currentRun = resumeQuestionNode(currentRun, input.nodeID)
+            events.push({ type: "node.input_resumed", nodeID: input.nodeID, payload: { questionID: pending.questionID } })
+            mutations.push({ previous: pending, next: { ...pending, phase: "admitted" } })
+          }
+          if (latest.node.runtime?.initial === "pending") currentRun = updateNode(currentRun, input.nodeID,
+            (value) => ({ ...value, runtime: { ...value.runtime!, initial: "admitted" } }))
+          events.push({ type: "node.waiting_input", nodeID: input.nodeID, payload: { questionID: question.questionID } })
+          mutations.push({ next: question })
+          commitEvents(currentRun, events, mutations, foreign)
+          return question
+        })
+      }))
+    }),
+    reply: (runID, ownerSessionID, nodeID, answer, answeredBy, questionID, generation) => Effect.gen(function* () {
+      const text = yield* validateText(answer, "answer")
+      const result = yield* locked(runID, questionWrite((): DagReply => {
+        const run = store.getRun(runID)
+        if (!run || run.ownerSessionID !== ownerSessionID) throw new DagValidationError("question_not_owned: No matching Flow belongs to this session")
+        if (generation !== undefined && run.generation !== generation) throw new DagValidationError("stale_generation: DAG generation has changed")
+        const questions = store.questions(runID, nodeID)
+        if (questionID === undefined && questions.length > 1) throw new DagValidationError("question_id_required: This node has asked more than one question")
+        const question = questionID === undefined ? questions[0] : questions.find((item) => item.questionID === questionID)
+        if (!question) throw new DagValidationError("question_not_found: No matching Flow question")
+        if (question.answeredBy) {
+          if (question.answer !== text) throw new DagValidationError(`question_already_answered: The ${question.answeredBy} already answered this question`)
+          return { question_id: question.questionID, status: "already_answered", answered_by: question.answeredBy }
+        }
+        const node = run.nodes.find((value) => value.definition.id === nodeID)
+        if (!node || terminal(run.status) || question.phase !== "open" || !matchesQuestion(node, question)) throw new DagValidationError("question_not_open: The question no longer belongs to an active execution")
+        event(run, "node.input_replied", nodeID, { questionID: question.questionID, answeredBy }, [{ previous: question,
+          next: { ...question, answer: text, answeredBy, answeredAt: now() } }])
+        return { question_id: question.questionID, status: "accepted", answered_by: answeredBy }
+      }))
+      if (result.status === "accepted") yield* schedule(runID)
+      return result
+    }).pipe(Effect.uninterruptible),
     lineage: (runID, nodeID, sessionID) => Effect.sync(() => {
       // A child of a run whose directory is this project (a /start-work worktree) is served by this project's plugin
       // instance, while the run belongs to the project that started it; that run is its lineage too.
       const foreign = store.getRun(runID) ? undefined : store.getRun(runID, true)
-      const run = foreign ? (foreign.definition.directory !== undefined && canonicalProject(foreign.definition.directory) === project ? foreign : undefined) : store.getRun(runID)
+      const candidate = foreign?.nodes.find((node) => node.definition.id === nodeID)
+      const directory = candidate?.execution?.directory ?? candidate?.result?.provenance.execution?.directory ?? foreign?.definition.directory
+      const run = foreign ? (directory !== undefined && canonicalProject(directory) === project ? foreign : undefined) : store.getRun(runID)
       if (!run || run.definition.observed) return undefined
       const node = run.nodes.find((candidate) => candidate.definition.id === nodeID)
       return node?.execution?.sessionID === sessionID || node?.result?.provenance.execution?.sessionID === sessionID ? run : undefined
@@ -698,14 +1017,17 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const runID = randomUUID()
       const fingerprints = fingerprintNodes(definition)
       const run: DagRunRecord = { runID, ownerSessionID, ...(authorizedPlan ? { authorizedPlan, authorizedAtlasNodes: Object.fromEntries(definition.nodes.filter((node) => node.agent === "atlas").map((node) => [node.id, nodeFingerprint(node)])) } : {}), name: definition.name, definition, fingerprint: graphFingerprint(definition), generation: 1, status: "running", nodes: definition.nodes.map((node) => ({ definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending", attempt: 0, createdAt, updatedAt: createdAt })), createdAt, updatedAt: createdAt }
-      store.createRun(run); event(run, "run.started")
+      createWithEvents(run, [{ type: "run.started" }])
       yield* schedule(runID)
       return yield* current(runID)
     }),
-    list: (ownerSessionID, listing) => Effect.sync(() => store.listRuns(ownerSessionID, listing)),
-    snapshot: (runID, ownerSessionID) => owned(runID, ownerSessionID).pipe(Effect.map((run) => ({ run, events: store.events(runID), steering: store.steering(runID), notices: store.notices(runID) }))),
+    list: (ownerSessionID, listing) => Effect.sync(() => store.listRuns(ownerSessionID, listing).map((run) => showQuestions(run))),
+    snapshot: (runID, ownerSessionID) => owned(runID, ownerSessionID).pipe(Effect.map((run) => {
+      const questions = store.questions(runID)
+      return { run: showQuestions(run, questions), events: store.events(runID), steering: store.steering(runID), notices: store.notices(runID), questions }
+    })),
     node: (runID, ownerSessionID, nodeID) => owned(runID, ownerSessionID).pipe(Effect.flatMap((run) => {
-      const record = run.nodes.find((candidate) => candidate.definition.id === nodeID)
+      const record = showQuestions(run).nodes.find((candidate) => candidate.definition.id === nodeID)
       return record ? Effect.succeed(record) : Effect.fail(new DagValidationError(`Unknown DAG node: ${nodeID}`))
     })),
     // The waiter is registered and its removal installed with interruption masked: a caller that stops waiting,
@@ -722,34 +1044,43 @@ export function createDagController(options: DagControllerOptions): DagControlle
       })))
     })),
     cancel: (runID, ownerSessionID, expectedGeneration) => operating(runID, locked(runID, Effect.gen(function* () {
-      let run = yield* owned(runID, ownerSessionID)
-      yield* checkGeneration(run, expectedGeneration)
-      if (terminal(run.status)) return run
-      const refs = run.nodes.filter((node) => node.execution && (node.status === "starting" || node.status === "running")).map((node) => node.execution!)
-      // A cancelled node continues nothing, and a reserved rescue it held is spent.
-      run = { ...run, status: "cancelled", updatedAt: now(), nodes: run.nodes.map((node) => node.status === "pending" || node.status === "ready" || node.status === "starting" || node.status === "running" || node.status === "needs_retry" || node.status === "waiting_approval"
-        ? { ...node, status: "cancelled", ...(node.recovery ? { recovery: closedRecovery(node.recovery) } : {}), updatedAt: now() } : node) }
-      save(run); event(run, "run.cancelled")
-      for (const ref of refs) {
+      const committed = yield* questionWrite(() => {
+        if (closed) throw new DagValidationError("Iolaus DAG controller closed")
+        const live = store.getRun(runID)
+        if (!live || live.ownerSessionID !== ownerSessionID) throw new DagValidationError("No matching Flow belongs to this session")
+        if (expectedGeneration !== undefined && live.generation !== expectedGeneration) throw new DagValidationError("DAG generation has changed")
+        if (terminal(live.status)) return { run: live, refs: [] }
+        const cancellable = ["pending", "ready", "starting", "running", "needs_retry", "waiting_approval", "waiting_input"]
+        const refs = live.nodes.flatMap((node) => node.execution && ["starting", "running", "waiting_input"].includes(node.status) ? [{ node, ref: node.execution }] : [])
+        const questions = store.questions(runID).filter(activeQuestion).map((previous): QuestionMutation => ({ previous, next: { ...previous, phase: "cancelled" } }))
+        const run: DagRunRecord = { ...live, status: "cancelled", updatedAt: now(), nodes: live.nodes.map((node) => cancellable.includes(node.status)
+          ? { ...node, status: "cancelled", ...(node.recovery ? { recovery: closedRecovery(node.recovery) } : {}), updatedAt: now() } : node) }
+        event(run, "run.cancelled", undefined, undefined, questions)
+        return { run, refs }
+      })
+      for (const { node, ref } of committed.refs) {
         const stopped = yield* Effect.exit(runner.cancel(ref))
-        if (Exit.isFailure(stopped)) run = cancelFailed(run, ref, stopped.cause)
+        if (Exit.isFailure(stopped)) cancelFailed(runID, node, ref, stopped.cause)
       }
+      const run = store.getRun(runID)!
       notify(run)
       return run
     }))),
     retry: (runID, ownerSessionID, nodeID, expectedGeneration) => Effect.gen(function* () {
       yield* operating(runID, locked(runID, Effect.gen(function* () {
-      let run = yield* owned(runID, ownerSessionID)
-      yield* schedulable(run)
-      yield* checkAtlas(run, run.definition)
-      if (options.admit) yield* options.admit(ownerSessionID, run.definition, run.authorizedPlan)
-      yield* checkGeneration(run, expectedGeneration)
-      if (nodeID !== undefined && !run.nodes.some((node) => node.definition.id === nodeID)) return yield* Effect.fail(new DagValidationError(`Unknown DAG node: ${nodeID}`))
-      if (!terminal(run.status) && !run.nodes.some((node) => node.status === "needs_retry" || node.status === "interrupted")) return yield* Effect.fail(new DagValidationError("Retry requires a terminal run or a node needing retry"))
+      const authorized = yield* owned(runID, ownerSessionID)
+      yield* schedulable(authorized)
+      yield* checkAtlas(authorized, authorized.definition)
+      if (options.admit) yield* options.admit(ownerSessionID, authorized.definition, authorized.authorizedPlan)
+      yield* questionWrite(() => {
+      let run = writable(runID, ownerSessionID, expectedGeneration ?? authorized.generation)
+      if (run.generation !== authorized.generation) throw new DagValidationError("DAG generation has changed")
+      if (nodeID !== undefined && !run.nodes.some((node) => node.definition.id === nodeID)) throw new DagValidationError(`Unknown DAG node: ${nodeID}`)
+      if (!terminal(run.status) && !run.nodes.some((node) => node.status === "needs_retry" || node.status === "interrupted")) throw new DagValidationError("Retry requires a terminal run or a node needing retry")
       // Without a node id: whatever did not finish, which for a cancelled run is what the cancel stopped.
       const unfinished = (node: DagNodeRecord) => node.status === "failed" || node.status === "interrupted" || node.status === "needs_retry" || (run.status === "cancelled" && node.status === "cancelled")
       const selected = nodeID !== undefined ? new Set([nodeID]) : new Set(run.nodes.filter(unfinished).map((node) => node.definition.id))
-      if (!selected.size) return yield* Effect.fail(new DagValidationError("Nothing to retry: no node of this run failed, was interrupted or was cancelled"))
+      if (!selected.size) throw new DagValidationError("Nothing to retry: no node of this run failed, was interrupted or was cancelled")
       // Whatever ran on a retried node's previous result is stale, so everything downstream of it runs again too.
       for (let grew = true; grew;) {
         grew = false
@@ -758,10 +1089,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
           selected.add(node.definition.id); grew = true
         }
       }
-      if (run.nodes.some((node) => selected.has(node.definition.id) && (node.status === "starting" || node.status === "running"))) return yield* Effect.fail(new DagValidationError("Cannot retry a live execution"))
+      if (run.nodes.some((node) => selected.has(node.definition.id) && (node.status === "starting" || node.status === "running"))) throw new DagValidationError("Cannot retry a live execution")
       // Fix rounds grown for a review that runs again answered a verdict that no longer exists; its new verdict decides.
       const shrunk = shrinkLoop(run.definition, selected)
-      const definition = shrunk ? yield* validated(() => prepare(shrunk)) : run.definition
+      const definition = shrunk ? prepare(shrunk) : run.definition
       const kept = new Set(definition.nodes.map((node) => node.id))
       // A restarted node runs in a fresh session, which would not have the supplements an earlier execution of it was
       // given: any steering in the node's history refuses the retry, whichever execution finished it.
@@ -769,8 +1100,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const steered = new Set(store.steering(runID).map((request) => request.nodeID))
       // A dropped review round may be grown again under the same ID. Dropping it must not bypass the replay guard.
       const invalidated = (node: DagNodeRecord) => selected.has(node.definition.id) || restarted(node)
-      if (run.nodes.some((node) => invalidated(node) && steered.has(node.definition.id))) return yield* Effect.fail(new DagValidationError("Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task"))
-      if (run.nodes.some((node) => invalidated(node) && node.runtime?.initial === "unresolved")) return yield* Effect.fail(new DagValidationError("Initial prompt admission is unresolved; refusing to replay the original task"))
+      if (store.questions(runID).some((item) => (activeQuestion(item) || item.phase === "unresolved" || item.answer !== undefined)
+        && run.nodes.some((node) => node.definition.id === item.nodeID && invalidated(node)))) throw new DagValidationError("Cannot retry a node with pending, answered, or unresolved Flow input. Create a new Flow with complete context.")
+      if (run.nodes.some((node) => invalidated(node) && steered.has(node.definition.id))) throw new DagValidationError("Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task")
+      if (run.nodes.some((node) => invalidated(node) && node.runtime?.initial === "unresolved")) throw new DagValidationError("Initial prompt admission is unresolved; refusing to replay the original task")
       // Blocked nodes return to pending too; the frontier blocks them again if another dependency still failed.
       // A retried node starts again from its planned model chain; an escalated node stays on its escalation lane.
       const planned = new Map(definition.nodes.map((node) => [node.id, node]))
@@ -787,33 +1120,31 @@ export function createDagController(options: DagControllerOptions): DagControlle
         nodes: run.nodes.filter((node) => kept.has(node.definition.id)).map((node) => restarted(node)
           ? { ...node, definition: restart(node), ...(fingerprints ? { fingerprint: fingerprints.get(node.definition.id)! } : {}), ...(node.recovery ? { recovery: { ...closedRecovery(node.recovery)!, failedModels: [] } } : {}),
               status: "pending", error: undefined, execution: undefined, result: undefined, runtime: undefined, updatedAt: now() } : node) }
-      save(run); event(run, "node.retrying", nodeID)
+      event(run, "node.retrying", nodeID)
+      })
       })))
       yield* schedule(runID)
       return yield* current(runID)
     }),
     resume: (runID, ownerSessionID) => controller.retry(runID, ownerSessionID),
     approve: (runID, ownerSessionID, nodeID, note, expectedGeneration) => Effect.gen(function* () {
-      yield* locked(runID, Effect.gen(function* () {
-        const run = yield* owned(runID, ownerSessionID)
-        yield* checkGeneration(run, expectedGeneration)
-        const gate = yield* gateNode(run, nodeID)
+      yield* locked(runID, questionWrite(() => {
+        const run = writable(runID, ownerSessionID, expectedGeneration)
+        const gate = gateNode(run, nodeID)
         const payload: JsonValue = { decision: "approved", ...(note === undefined ? {} : { note }) }
         const envelope: DagResultEnvelope = { schemaVersion: 1, runID, nodeID, generation: run.generation, attempt: gate.attempt, status: "completed", payload, provenance: { parentNodeIDs: gate.definition.dependsOn, agent: "human", model: "gate" }, createdAt: now() }
-        let updated = updateNode(run, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, updatedAt: now() }))
-        event(updated, "node.approved", nodeID, payload)
-        save(updateRunStatus(updated))
+        const updated = updateNode(run, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, updatedAt: now() }))
+        commitStatus(updated, [{ type: "node.approved", nodeID, payload }])
       }))
       yield* schedule(runID)
       return yield* current(runID)
     }),
-    reject: (runID, ownerSessionID, nodeID, note, expectedGeneration) => locked(runID, Effect.gen(function* () {
-      const run = yield* owned(runID, ownerSessionID)
-      yield* checkGeneration(run, expectedGeneration)
-      yield* gateNode(run, nodeID)
+    reject: (runID, ownerSessionID, nodeID, note, expectedGeneration) => locked(runID, questionWrite(() => {
+      const run = writable(runID, ownerSessionID, expectedGeneration)
+      gateNode(run, nodeID)
       const message = note?.trim() ? `Rejected by approver: ${note.trim()}` : "Rejected by approver"
       let updated = updateNode(run, nodeID, (value) => ({ ...value, status: "failed", error: message, updatedAt: now() }))
-      event(updated, "node.rejected", nodeID, { decision: "rejected", ...(note === undefined ? {} : { note }) })
+      const events: RunEvent[] = [{ type: "node.rejected", nodeID, payload: { decision: "rejected", ...(note === undefined ? {} : { note }) } }]
       // Everything downstream of the rejected gate is blocked, not only its direct dependents: a node left pending keeps the run open forever.
       const records = new Map(updated.nodes.map((node) => [node.definition.id, node]))
       for (let settled = false; !settled;) {
@@ -822,26 +1153,30 @@ export function createDagController(options: DagControllerOptions): DagControlle
           if (node.status !== "pending" && node.status !== "needs_retry") continue
           if (dependencyState(node.definition, records) !== "blocked") continue
           updated = updateNode(updated, node.definition.id, (value) => ({ ...value, status: "blocked", error: "A dependency did not complete successfully", updatedAt: now() }))
-          event(updated, "node.blocked", node.definition.id)
+          events.push({ type: "node.blocked", nodeID: node.definition.id })
           records.set(node.definition.id, updated.nodes.find((candidate) => candidate.definition.id === node.definition.id)!)
           settled = false
         }
       }
-      return save(updateRunStatus(updated))
+      return commitStatus(updated, events)
     })),
     amend: (runID, ownerSessionID, input) => Effect.gen(function* () {
       yield* operating(runID, locked(runID, Effect.gen(function* () {
-      const previous = yield* owned(runID, ownerSessionID)
-      yield* schedulable(previous)
-      if (activeCount(previous) > 0) return yield* Effect.fail(new DagValidationError("Cannot amend while live executions exist"))
-      if (previous.nodes.some((node) => node.runtime?.initial === "unresolved")) return yield* Effect.fail(new DagValidationError("Cannot amend with unresolved initial prompt admission"))
-      if (store.steering(runID).some((request) => request.state !== "delivered")) return yield* Effect.fail(new DagValidationError("Cannot amend with unresolved steering deliveries"))
+      const authorized = yield* owned(runID, ownerSessionID)
+      yield* schedulable(authorized)
       const definition = yield* validated(() => prepare(input))
-      yield* checkAtlas(previous, definition)
-      if (options.admit) yield* options.admit(ownerSessionID, definition, previous.authorizedPlan)
+      yield* checkAtlas(authorized, definition)
+      if (options.admit) yield* options.admit(ownerSessionID, definition, authorized.authorizedPlan)
+      yield* questionWrite(() => {
+      const previous = writable(runID, ownerSessionID, authorized.generation)
+      if (activeCount(previous) > 0) throw new DagValidationError("Cannot amend while live executions exist")
+      if (previous.nodes.some((node) => node.runtime?.initial === "unresolved")) throw new DagValidationError("Cannot amend with unresolved initial prompt admission")
+      if (store.steering(runID).some((request) => request.state !== "delivered")) throw new DagValidationError("Cannot amend with unresolved steering deliveries")
+      const questions = store.questions(runID)
+      if (questions.some((item) => activeQuestion(item) || item.phase === "unresolved")) throw new DagValidationError("Cannot amend with pending or unresolved Flow questions")
       const previousByID = new Map(previous.nodes.map((node) => [node.definition.id, node]))
       const fingerprints = fingerprintNodes(definition)
-      const affected = new Set(store.steering(runID).map((request) => request.nodeID))
+      const affected = new Set([...store.steering(runID).map((request) => request.nodeID), ...questions.filter((item) => item.answer !== undefined).map((item) => item.nodeID)])
       let changed = true
       while (changed) {
         changed = false
@@ -860,6 +1195,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       })
       const next: DagRunRecord = { ...previous, definition, fingerprint: graphFingerprint(definition), generation: previous.generation + 1, status: "running", nodes: nextNodes, updatedAt: now() }
       save(next)
+      })
       })))
       yield* schedule(runID)
       return yield* current(runID)
@@ -874,15 +1210,25 @@ export function createDagController(options: DagControllerOptions): DagControlle
           const node = run.nodes.find((value) => value.definition.id === nodeID)
           if (!node) return yield* Effect.fail(new DagValidationError("The steering target was removed"))
           yield* authorizeSteer(run, node)
-          return { request: previous, fresh: false }
+          return { request: previous, fresh: false } as const
         }
         const node = yield* steeringNode(run, nodeID)
-        if (executionRequests(runID, node).some((request) => request.state === "unresolved")) return yield* Effect.fail(new DagValidationError("Steering delivery is unresolved; no additional input can be admitted"))
-        const revision = node.runtime!.inputRevision + 1
-        const request: DagSteerRequest = { runID, nodeID, requestID, text, execution: node.execution!, generation: run.generation, revision, messageID: `msg_${randomUUID().replaceAll("-", "")}`, state: "reserved", createdAt: now() }
-        const next = updateNode(run, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, inputRevision: revision } }))
-        store.saveRun(next, [], [request])
-        return { request, fresh: true }
+        return yield* questionWrite(() => {
+          const latest = writable(runID, ownerSessionID, run.generation)
+          const existing = store.steering(runID).find((request) => request.requestID === requestID)
+          if (existing) {
+            if (existing.nodeID !== nodeID || existing.text !== text) throw new DagValidationError("request_id already identifies a different steering request")
+            return { request: existing, fresh: false } as const
+          }
+          const live = activeExecution(latest, node)
+          if (live?.status !== "running" || live.runtime?.initial !== "admitted" || questionFor(runID, live)) throw new DagValidationError("Steering execution changed before reservation")
+          if (executionRequests(runID, live).some((request) => request.state === "unresolved")) throw new DagValidationError("Steering delivery is unresolved; no additional input can be admitted")
+          const revision = live.runtime.inputRevision + 1
+          const request: DagSteerRequest = { runID, nodeID, requestID, text, execution: live.execution!, generation: latest.generation, revision, messageID: `msg_${randomUUID().replaceAll("-", "")}`, state: "reserved", createdAt: now() }
+          const next = updateNode(latest, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, inputRevision: revision } }))
+          store.saveRun(next, [], [request])
+          return { request, node: live, fresh: true } as const
+        })
       }))
       if (!reserved.fresh) return reserved.request
       return yield* operating(runID, Effect.gen(function* () {
@@ -890,21 +1236,29 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const admission = yield* Effect.exit(Effect.gen(function* () {
           yield* locked(runID, Effect.gen(function* () {
             const run = yield* owned(runID, ownerSessionID)
-            const node = yield* steeringNode(run, nodeID)
-            if (node.runtime!.identity.token !== request.execution.identity?.token) return yield* Effect.fail(new DagValidationError("Steering execution changed before admission"))
+            yield* steeringNode(run, nodeID)
+            const latest = yield* owned(runID, ownerSessionID)
+            const node = steeringTarget(latest, reserved.node, request)
+            if (!node || questionFor(runID, node) || !executionRequests(runID, node).some((item) => item.requestID === requestID && item.state === "reserved"))
+              return yield* Effect.fail(new DagValidationError("Steering execution changed before admission"))
           }))
           return yield* runner.steer!(request.execution, request).pipe(Effect.mapError((error) => new DagValidationError(error.message)))
         }))
         const finalized = yield* locked(runID, Effect.gen(function* () {
           const run = yield* owned(runID, ownerSessionID)
           const checked = yield* Effect.exit(steeringNode(run, nodeID))
-          const error = Exit.isFailure(admission) ? errorMessage(Cause.squash(admission.cause))
-            : Exit.isFailure(checked) ? errorMessage(Cause.squash(checked.cause))
-            : checked.value.runtime!.identity.token !== request.execution.identity?.token ? "Steering execution changed during admission" : undefined
-          const updated: DagSteerRequest = { ...request, state: error ? "unresolved" : "admitted", ...(Exit.isSuccess(admission) ? { receipt: admission.value } : {}), ...(error ? { error } : {}) }
-          store.saveSteering(updated)
-          event(run, "node.steering", nodeID, { requestID, state: updated.state, ...(error ? { error } : {}) })
-          return { request: updated, node: Exit.isSuccess(checked) ? checked.value : run.nodes.find((node) => node.definition.id === nodeID) }
+          return yield* questionWrite(() => {
+            const latest = writable(runID, ownerSessionID)
+            const saved = store.steering(runID).find((item) => item.requestID === requestID)!
+            if (saved.state !== "reserved") return { request: saved }
+            const node = steeringTarget(latest, reserved.node, request)
+            const error = Exit.isFailure(admission) ? errorMessage(Cause.squash(admission.cause))
+              : Exit.isFailure(checked) ? errorMessage(Cause.squash(checked.cause))
+              : !node || questionFor(runID, node) ? "Steering execution changed during admission" : undefined
+            const updated: DagSteerRequest = { ...saved, state: error ? "unresolved" : "admitted", ...(Exit.isSuccess(admission) ? { receipt: admission.value } : {}), ...(error ? { error } : {}) }
+            commitEvents(latest, [{ type: "node.steering", nodeID, payload: { requestID, state: updated.state, ...(error ? { error } : {}) } }], [], false, [updated])
+            return { request: updated, node }
+          })
         }))
         if (finalized.node) {
           if (finalized.request.state === "unresolved") {
@@ -926,8 +1280,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const fiber = yield* Effect.forkIn(restore(dispatch), scope)
       return yield* restore(Fiber.join(fiber))
     }))),
-    // Both bodies are synchronous against the store, so they never interleave with other controller state transitions.
-    observe: (input) => Effect.sync(() => {
+    // These writes are synchronous in this controller and retry revisions changed by another connection.
+    observe: (input) => Effect.sync(() => retryConflict(() => {
       const at = now()
       const batch = input.batch ?? { kind: "call" as const, id: randomUUID() }
       const run = input.runID ? store.getRun(input.runID) : store.observedRun(input.ownerSessionID, batch)
@@ -939,20 +1293,21 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (!run) {
         const created: DagDefinition = { schemaVersion: 1, name: "Subagent calls", observed: true, observedBatch: batch, nodes: [definition] }
         const next: DagRunRecord = { runID: randomUUID(), ownerSessionID: input.ownerSessionID, name: created.name, definition: created, fingerprint: graphFingerprint(created), generation: 1, status: "running", nodes: [record], createdAt: at, updatedAt: at }
-        store.createRun(next); event(next, "run.started"); event(next, "node.started", nodeID)
+        createWithEvents(next, [{ type: "run.started" }, { type: "node.started", nodeID }])
         return { runID: next.runID, nodeID }
       }
       const grown: DagDefinition = { ...run.definition, nodes: [...run.definition.nodes, definition] }
       const next: DagRunRecord = { ...run, definition: grown, fingerprint: graphFingerprint(grown), status: "running", nodes: [...run.nodes, record], updatedAt: at }
-      save(next); event(next, "node.started", nodeID)
+      event(next, "node.started", nodeID)
       return { runID: run.runID, nodeID }
-    }),
+    })),
     observed: (runID, nodeID, update) => Effect.sync(() => observed(runID, nodeID, update)),
     observedChild: (sessionID) => Effect.sync(() => {
       const found = store.observedNode(sessionID)
       return found ? { runID: found.runID, nodeID: found.nodeID, owner: found.ownerSessionID } : undefined
     }),
     close: Effect.sync(() => {
+      if (closed) return
       closed = true
       Effect.runFork(Scope.close(scope, Exit.void))
       for (const set of waiters.values()) for (const waiter of set) Deferred.doneUnsafe(waiter, Exit.fail(new DagValidationError("Iolaus DAG controller closed")) as never)
@@ -960,10 +1315,12 @@ export function createDagController(options: DagControllerOptions): DagControlle
       store.close()
     }),
   }
-  function observed(runID: string, nodeID: string, update: DagObservedUpdate): void {
+  function observed(runID: string, nodeID: string, update: DagObservedUpdate, expected?: DagNodeRecord): void {
+    retryConflict(() => {
       const run = store.getRun(runID)
       const node = run?.nodes.find((candidate) => candidate.definition.id === nodeID)
       if (!run || !node || !run.definition.observed) return
+      if (expected && (node.status !== expected.status || !sameExecution(node, expected))) return
       if (update.status === "running" && update.woke && (node.status !== "completed" || run.status === "cancelled")) return
       const at = now()
       // A child's settle can arrive twice (its idle event and the tool result); the first one wins, a later one only fills a missing model.
@@ -998,17 +1355,19 @@ export function createDagController(options: DagControllerOptions): DagControlle
         : nodes.some((candidate) => candidate.status === "failed" || candidate.status === "interrupted") ? "failed" : "completed"
       const definition = definitionNodes === run.definition.nodes ? run.definition : { ...run.definition, nodes: definitionNodes }
       const updated: DagRunRecord = { ...run, definition, nodes, status, updatedAt: at }
-      save(updated)
-      event(updated, update.status === "running" ? "node.started" : update.status === "completed" ? "node.completed" : "node.failed", nodeID,
-        update.status === "completed" ? { text: update.text } : update.status === "running" ? undefined : { message: update.error, status: update.status })
-      if (status !== run.status && (status === "completed" || status === "failed")) event(updated, status === "completed" ? "run.completed" : "run.failed")
+      const events: RunEvent[] = [{ type: update.status === "running" ? "node.started" : update.status === "completed" ? "node.completed" : "node.failed", nodeID,
+        payload: update.status === "completed" ? { text: update.text } : update.status === "running" ? undefined : { message: update.error, status: update.status } }]
+      if (status !== run.status && (status === "completed" || status === "failed")) events.push({ type: `run.${status}` })
+      commitEvents(updated, events, [])
       notify(updated)
+    })
   }
   const shared: SharedController = { controller, refs: 1 }
   sharedControllers.set(key, shared)
-  if (options.notifier) Effect.runFork(Effect.forkIn(Effect.forEach(store.undeliveredNotices(), (notice) => deliverNotice(notice.eventID), { discard: true }), scope))
+  if (options.notifier) Effect.runFork(Effect.forkIn(Effect.andThen(options.recoveryReady ?? Effect.void,
+    Effect.suspend(() => Effect.forEach(store.undeliveredNotices(), (notice) => deliverNotice(notice.eventID), { discard: true }))), scope))
   // Read now, recovered later: a run created while recovery waits is this controller's own live work, not a stray,
-  // and `stranded` leaves alone any node that changed in the meantime.
+   // and recovery only reattaches the executions already present in this startup snapshot.
   const open = store.listRuns(undefined, { open: true })
   Effect.runFork(Effect.forkIn(Effect.andThen(options.recoveryReady ?? Effect.void, Effect.forEach(open, recover, { discard: true })), scope))
   return { ...controller, close: Effect.sync(() => releaseSharedController(key, shared)) }
@@ -1017,7 +1376,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
 function releaseSharedController(path: string, shared: SharedController): void {
   shared.refs -= 1
   if (shared.refs > 0) return
-  sharedControllers.delete(path)
+  if (sharedControllers.get(path) === shared) sharedControllers.delete(path)
   Effect.runSync(shared.controller.close)
 }
 

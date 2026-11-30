@@ -144,6 +144,70 @@ test("restart reconciles a reserved exact-execution request without replaying or
   expect((await restored.snapshot(run.runID, "owner")).steering?.[0]?.state).toBe("delivered")
 })
 
+test.each(["reservation", "finalization"])("steering retries SQLite conflicts during %s without redispatching or stranding the result", async (phase) => {
+  const waiting = deferred<void>()
+  const oldResult = deferred<{ payload: string }>()
+  const resumed = deferred<void>()
+  const newResult = deferred<{ payload: string }>()
+  let dispatches = 0, steeredWaits = 0, verifications = 0
+  let beforeCommit: (() => void) | undefined
+  let writes = 0
+  let bumpRevision: () => void
+  let checkAdmission: () => void
+  const { controller, directory } = setup({
+    async start(input) { return { nodeID: input.node.id, attempt: input.attempt, sessionID: input.node.id } },
+    async admit() {},
+    async verify() {
+      verifications++
+      if ((phase === "reservation" && verifications === 1) || (phase === "finalization" && verifications === 3)) {
+        bumpRevision()
+        beforeCommit = bumpRevision
+      }
+    },
+    async steer(_ref, request) { dispatches++; return { messageID: request.messageID } },
+    async wait(_ref, requests) {
+      if (!requests?.length) { waiting.resolve(); return oldResult.promise }
+      steeredWaits++
+      checkAdmission()
+      resumed.resolve()
+      return newResult.promise
+    },
+    async cancel() {},
+  }, { now() {
+    const write = beforeCommit
+    beforeCommit = undefined
+    write?.()
+    return Date.now()
+  } })
+  const run = await controller.create({ ...graph, nodes: [graph.nodes[0]!] }, "owner")
+  await waiting.promise
+  const other = new DagStore(join(directory, "state.db"), directory)
+  try {
+    bumpRevision = () => {
+      const latest = other.getRun(run.runID)!
+      if (writes === 1) expect(other.steering(run.runID).map((request) => request.state)).toEqual(phase === "reservation" ? [] : ["reserved"])
+      other.saveRun({ ...latest, updatedAt: latest.updatedAt + 1 })
+      writes++
+    }
+    checkAdmission = () => {
+      expect(other.steering(run.runID)).toEqual([expect.objectContaining({ state: "admitted", revision: 1 })])
+      expect(other.events(run.runID).filter((event) => event.type === "node.steering")).toEqual([
+        expect.objectContaining({ payload: { requestID: "conflict", state: "admitted" } }),
+      ])
+    }
+    expect((await controller.steer(run.runID, "owner", "implement", "fontsource", "conflict")).state).toBe("admitted")
+    await resumed.promise
+    oldResult.resolve({ payload: "stale" })
+    newResult.resolve({ payload: "supplement applied" })
+    const done = await controller.wait(run.runID, "owner")
+    expect(done.nodes[0]).toMatchObject({ status: "completed", result: { payload: "supplement applied", inputRevision: 1 } })
+    expect([dispatches, steeredWaits, verifications]).toEqual([1, 1, 4])
+    expect(writes).toBe(2)
+  } finally {
+    other.close()
+  }
+}, 1500)
+
 test("a reserved supplement fences idle results until admission and the resulting execution finish", async () => {
   const waiting = deferred<void>()
   const oldResult = deferred<{ payload: string }>()
@@ -349,16 +413,17 @@ test("owner authorization drift during admission keeps the receipt, stops the ch
   await expect(controller.amend(run.runID, "owner", graph)).rejects.toThrow("unresolved steering")
 })
 
-test("notices use queued non-resuming synthetic input and reconcile by the stable event message id", async () => {
+test("notices queue with their persisted wake policy and reconcile by message identity", async () => {
   const calls: unknown[] = []
-  const notice = { eventID: "event", runID: "run", ownerSessionID: "ses_owner", messageID: "msg_event", text: "completed", state: "pending" as const }
+  const notice = { eventID: "event", runID: "run", ownerSessionID: "ses_owner", messageID: "msg_event", text: "completed", state: "pending" as const, resume: true }
+  const metadata = { iolaus_flow_notice: "event", iolaus_dag_run: "run" }
   const notifier = createOpenCodeDagNotifier({
     synthetic: (input: unknown) => { calls.push(input); return Effect.succeed({ id: notice.messageID }) },
-    context: () => Effect.succeed([{ id: notice.messageID, type: "synthetic", text: notice.text }]),
+    context: () => Effect.succeed([{ id: notice.messageID, type: "synthetic", metadata }]),
   } as never)
   expect(await Effect.runPromise(notifier.send(notice))).toEqual({ messageID: "msg_event" })
   expect(await Effect.runPromise(notifier.reconcile(notice))).toEqual({ messageID: "msg_event" })
-  expect(calls).toEqual([{ sessionID: "ses_owner", id: "msg_event", text: "completed", delivery: "queue", resume: false, metadata: { iolaus_flow_notice: "event", iolaus_dag_run: "run" } }])
+  expect(calls).toEqual([{ sessionID: "ses_owner", id: "msg_event", text: "completed", delivery: "queue", resume: true, metadata }])
 })
 
 test("same request ids are idempotent while in flight and cannot change node or text", async () => {

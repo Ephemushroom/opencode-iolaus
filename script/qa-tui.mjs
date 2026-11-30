@@ -21,6 +21,9 @@ const project = join(sandbox, "project")
 const localPackage = join(sandbox, "iolaus-package")
 const home = join(sandbox, "home")
 const config = join(sandbox, "config")
+const formFixture = join(sandbox, "qa-form-entry.ts")
+const formPlugin = join(sandbox, "qa-form-plugin")
+const formResult = join(sandbox, "qa-form-result.json")
 const tracePath = join(evidence, "trace.ndjson")
 const tmuxLog = join(evidence, "tmux.log")
 mkdirSync(project, { recursive: true })
@@ -32,6 +35,24 @@ mkdirSync(join(config, "opencode/plugins/iolaus"), { recursive: true })
 symlinkSync(root, join(project, "node_modules/opencode-iolaus"), "dir")
 symlinkSync(join(packageRoot, "dist"), join(localPackage, "dist"), "dir")
 writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
+mkdirSync(formPlugin)
+writeFileSync(join(formPlugin, "package.json"), JSON.stringify({ name: "iolaus-qa-form", type: "module", exports: { "./tui": "./tui.js" } }))
+writeFileSync(formFixture, `
+import { writeFileSync } from "node:fs"
+import { Plugin } from "@opencode/plugin/tui"
+import { collectFormOutcome } from ${JSON.stringify(join(packageRoot, "src/tui/dialog.tsx"))}
+export default Plugin.define({ id: "iolaus.qa.form", setup(context) {
+  context.keymap.layer(() => ({ commands: [{ bind: "f7", run: async () => {
+    const result = await collectFormOutcome(context, { id: "frm_qa", sessionID: "ses_qa", title: "QA optional numeric fields", fields: [
+      { key: "amount", type: "number", title: "Optional amount", required: false },
+      { key: "count", type: "integer", title: "Optional count" },
+      { key: "name", type: "string", title: "Required name", required: true },
+    ] })
+    writeFileSync(${JSON.stringify(formResult)}, JSON.stringify(result))
+  } }] }))
+} })
+`)
+execFileSync("bun", ["build", formFixture, "--target=node", "--packages=external", `--outfile=${join(formPlugin, "tui.js")}`], { cwd: packageRoot })
 
 const realHome = homedir()
 const realConfig = join(realHome, ".config/opencode/opencode.json")
@@ -86,10 +107,19 @@ const mock = http.createServer(async (req, res) => {
   const chunks = []; for await (const chunk of req) chunks.push(chunk)
   const body = JSON.parse(Buffer.concat(chunks).toString())
   const tools = (body.tools ?? []).map((t) => t.name ?? t.function?.name)
-  const messageText = (body.input ?? []).filter((item) => item?.type === "message").map((item) => JSON.stringify(item)).join("\n")
+  const input = body.input ?? []
+  const messageText = input.filter((item) => item?.type === "message").map((item) => JSON.stringify(item)).join("\n")
+  const lastUser = input.findLastIndex((item) => item.role === "user")
   requests.push({ tools, hasInstructions: Boolean(body.instructions), text: messageText.slice(0, 200) })
   let text = "IOLAUS_TUI_QA_DONE", call
-  if (messageText.includes("You are the reviewer node")) {
+  if (messageText.includes("IOLAUS_TUI_QUESTION_CHILD")) {
+    if (messageText.includes("IOLAUS_TUI_REPLY_GREEN")) text = "IOLAUS_TUI_QUESTION_ANSWERED"
+    else if (tools.includes("iolaus_ask")) call = { name: "iolaus_ask", args: { question: "Which color should the live TUI test use?" } }
+  } else if (JSON.stringify(input[lastUser] ?? "").includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("iolaus_flow")) {
+    if (!input.slice(lastUser).some((item) => item.type === "function_call_output")) call = { name: "iolaus_flow", args: { action: "create", definition: {
+      schemaVersion: 1, name: "TUI question", nodes: [{ id: "ask", title: "Pick a color", agent: "sisyphus", prompt: "IOLAUS_TUI_QUESTION_CHILD" }],
+    } } }
+  } else if (messageText.includes("You are the reviewer node")) {
     // Slow the judge a little so the sidebar has time to show the running node; then FAIL once, PASS on the revised plan.
     await new Promise((done) => setTimeout(done, 1500))
     text = /this is the revised plan/i.test(messageText) ? "Looks right.\nVERDICT: PASS" : "Step 2 has no verification.\nVERDICT: FAIL"
@@ -124,7 +154,8 @@ writeFileSync(join(config, "opencode/plugins/iolaus/package.json"), JSON.stringi
 writeFileSync(join(config, "opencode/plugins/iolaus/tui.ts"), `export { default } from ${JSON.stringify(join(packageRoot, "dist/tui.js"))}\n`)
 
 const env = {
-  ...process.env,
+  PATH: process.env.PATH,
+  TMPDIR: sandbox,
   HOME: home,
   USERPROFILE: home,
   PWD: project,
@@ -137,7 +168,7 @@ const env = {
   OPENCODE_DISABLE_MODELS_FETCH: "1",
   IOLAUS_TRACE: tracePath,
   IOLAUS_HOME: join(home, ".iolaus"),
-  OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage], keybinds: { "theme.switch_mode": "f6" } }),
+  OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage, formPlugin], keybinds: { "theme.switch_mode": "f6" } }),
 }
 
 const session = `iolaus-tui-${process.pid}`
@@ -177,6 +208,8 @@ const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "")
 const isolation = { standalone: true, home, config, data: env.XDG_DATA_HOME, project, databasePaths: [], databasePathsAtEnd: [] }
 let failure
 let colors = [], nodeOrder = [], presence
+let questionReply = false
+let optionalFormReply
 tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
   await waitFor(/iolaus\.tui\.loaded/, 20000, "tui load")
@@ -408,7 +441,6 @@ try {
   isolation.databasePathsAtEnd = sandboxDatabases(panePID)
   assert.ok(isolation.databasePathsAtEnd.some((path) => path === join(env.XDG_DATA_HOME, "opencode/opencode.db")), "standalone process lost its sandbox DB")
   assert.ok(isolation.databasePathsAtEnd.every((path) => path.startsWith(`${sandbox}/`)), "standalone process opened a DB outside sandbox at the end of the run")
-  keys("C-c"); await sleep(500)
 const trace = existsSync(tracePath) ? readFileSync(tracePath, "utf8") : ""
 assert.match(trace, /iolaus\.tui\.loaded/)
 assert.match(screens.agents, /\bSisyphus · GPT-5\.5/, `agent cycle did not show "Sisyphus": ${screens.agents}`)
@@ -463,7 +495,7 @@ assert.doesNotMatch(strip(screens.returned), /╌/, "completed run must not keep
 assert.doesNotMatch(strip(screens.returned), COMPOSER_STATUS, "composer status must disappear once the run finishes")
 assert.match(strip(screens.returned), /Recent/, "completed run must move to the history list")
 colors = []
-for (const [file, label, expectedMode] of [["02-running.ansi", "Iolaus", mode], ["05-opened-child.ansi", "No active flows", mode], ["05-theme-switched.ansi", "No active flows", mode === "light" ? "dark" : "light"]]) {
+for (const [file, label, expectedMode] of [["02-running.ansi", "Iolaus", mode], ["05-opened-child.ansi", "Iolaus", mode], ["05-theme-switched.ansi", "Iolaus", mode === "light" ? "dark" : "light"]]) {
   const line = readFileSync(join(evidence, file), "utf8").split("\n").find((line) => strip(line).includes(label))
   assert.ok(line, `missing ${label}`)
   let fg
@@ -494,6 +526,50 @@ nodeOrder = [...trace.matchAll(/iolaus\.dag\.node\.(?:completed|approved)[^\n]*"
 assert.deepEqual(nodeOrder, ["plan", "review", "plan1", "review1", "approve", "execute"], `unexpected node order ${nodeOrder}`)
 assert.ok(!/iolaus\.agent\.rendered[^\n]*"agent":"momus"/.test(trace), "judge review opened a momus child session")
 assert.equal([...trace.matchAll(/"event":"iolaus\.dag\.run\.started"/g)].length, 1, "popup Enter must not submit the background draft")
+keys("-l", "IOLAUS_TUI_QUESTION_OWNER"); keys("Enter")
+await waitFor(/iolaus\.dag\.node\.waiting_input.*"nodeID":"ask"/, 15000, "child question")
+await sleep(700)
+assert.doesNotMatch(capture("07-question-no-popup"), /Flow · TUI question.*esc close/)
+keys("C-x"); await sleep(150); keys("d"); await sleep(450)
+screens.question = capture("07-question-dialog")
+assert.match(screens.question, /Flow · TUI question.*esc close/)
+assert.match(screens.question, /Waiting reply/)
+assert.match(screens.question, /Agent question/)
+assert.match(screens.question, /Which color should the live TUI test use\?/)
+keys("i"); await sleep(400)
+assert.match(capture("07-reply-prompt"), /Reply to ask/)
+keys("-l", "IOLAUS_TUI_REPLY_GREEN"); keys("Enter")
+await waitFor(/iolaus\.tui\.action.*"action":"reply".*"nodeID":"ask"/, 10000, "reply via dialog RPC")
+await waitFor(/iolaus\.dag\.node\.completed.*"nodeID":"ask"/, 15000, "same question child completion")
+await sleep(600)
+screens.questionCompleted = capture("07-reply-completed")
+assert.match(screens.questionCompleted, /Flow · TUI question.*esc close/)
+assert.match(screens.questionCompleted, /IOLAUS_TUI_QUESTION_ANSWERED/)
+questionReply = true
+keys("Escape"); await sleep(300)
+keys("F7")
+const waitForScreen = async (name, pattern) => {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const screen = capture(name)
+    if (pattern.test(screen)) return screen
+    await sleep(300)
+  }
+  assert.match(capture(name), pattern)
+}
+await waitForScreen("08-optional-number", /Optional amount/)
+keys("-l", "abc"); keys("Enter")
+await waitForScreen("08-invalid-number", /Enter a finite number/)
+keys("End", "BSpace", "BSpace", "BSpace", "Enter")
+await waitForScreen("08-optional-integer", /Optional count/)
+keys("-l", "   "); keys("Enter")
+await waitForScreen("08-required-name", /Required name/)
+keys("-l", "qa-name"); keys("Enter")
+await waitForScreen("08-submit-form", /1 field\(s\) ready/)
+keys("Enter")
+for (let attempt = 0; attempt < 30 && !existsSync(formResult); attempt++) await sleep(300)
+optionalFormReply = JSON.parse(readFileSync(formResult, "utf8"))
+assert.deepEqual(optionalFormReply, { action: "submit", answer: { name: "qa-name" } })
+keys("Escape", "C-c"); await sleep(500)
 } catch (error) {
   failure = error
   if (tmux("has-session", "-t", session).status === 0) capture("99-failure")
@@ -523,6 +599,8 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   screens: Object.keys(screens),
   nodeOrder,
   sidebarPresence: presence,
+  questionReply,
+  optionalFormReply,
   requestCount: requests.length,
   realBefore,
   realAfter,

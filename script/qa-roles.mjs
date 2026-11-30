@@ -79,9 +79,8 @@ async function reply(body, instructions, input, session) {
       : { call: { name: "iolaus_flow", args: { action: "create", definition: { ...tierGraph("sisyphus"), name: "cancel QA", nodes: [{ ...tierGraph("sisyphus").nodes[0], prompt: "CANCEL_NODE" }] } } } }
   }
   if (active === "observe") {
-    // 2.3.0: every call returns at once; a child's answer arrives later as a <subagent> report that wakes its caller.
-    const lastUser = JSON.stringify([...items].reverse().find((item) => item?.type === "message" && item.role === "user" && !JSON.stringify(item).includes("<subagent ")) ?? "")
-    const reported = (text) => new RegExp(`<subagent sessionID=\\\\"ses_\\w+\\\\" state=\\\\"completed\\\\"[^>]*>\\\\n${text}`).test(input)
+    const lastUser = JSON.stringify([...items].reverse().find((item) => item?.type === "message" && item.role === "user" && !JSON.stringify(item).includes("<background-result ")) ?? "")
+    const reported = (text) => new RegExp(`<background-result kind=\\\\"subagent\\\\" sessionID=\\\\"ses_\\w+\\\\" state=\\\\"completed\\\\"[^>]*>\\\\n${text}`).test(input)
     if (first.includes("OBS_NESTED")) { await sleep(1500); return { text: "OBS_NESTED_DONE" } }
     if (first.includes("OBS_SCAN")) { await sleep(1500); return { text: "OBS_SCAN_DONE" } }
     if (first.includes("OBS_CHECK")) {
@@ -234,7 +233,7 @@ const mock = http.createServer(async (req, res) => {
   try {
     const chunks = []; for await (const chunk of req) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks).toString())
-    const instructions = body.instructions ?? ""
+    const instructions = [body.instructions, ...(body.input ?? []).filter((item) => item.type === "message" && item.role === "developer").map((item) => item.content)].filter(Boolean).join("\n")
     const input = JSON.stringify(body.input ?? [])
     // Host 2.0.24 sends the session's own ID in x-opencode-session-id and its root (parentID ?? id, for cache affinity)
     // in x-opencode-session; 2.0.20 sent the session itself in x-opencode-session; older hosts put it in the instructions.
@@ -243,7 +242,7 @@ const mock = http.createServer(async (req, res) => {
     const record = { scenario: active, session, model: body.model, tools: (body.tools ?? []).map((t) => t.name), call: result.call ?? null, text: result.text ?? null,
       outputs: (body.input ?? []).filter((i) => /^(function|custom_tool)_call_output$/.test(i?.type)).map((i) => String(i.output).slice(0, 400)),
       roles: ["<iolaus-planner>", "<iolaus-atlas>", "<iolaus-goal-loop>", "<iolaus-mode-dag template=\"ultrawork\">", "You are Hephaestus", "Sisyphus Junior"].filter((m) => instructions.includes(m)),
-      input: input.slice(0, 20000) }
+      input }
     requests.push(record)
     appendFileSync(join(evidence, "requests.ndjson"), `${JSON.stringify({ ...record, input: undefined })}\n`)
     assert.ok(requests.length < 260, "Unexpected model loop")

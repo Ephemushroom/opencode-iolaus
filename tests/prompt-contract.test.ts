@@ -4,6 +4,8 @@ import { buildSisyphusPromptForModel } from "../src/prompts/sisyphus-route"
 import { buildDynamicHephaestusPrompt } from "../src/omo/agents/hephaestus/prompt-router"
 import { buildSisyphusJuniorPrompt } from "../src/omo/agents"
 import { renderAgent, renderMode } from "../src/prompts/render"
+import { nativeBindings } from "../src/prompts/native-bindings"
+import { modeDagInstruction } from "../src/prompts/mode-dag"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -57,6 +59,22 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
     const prompt = buildSisyphusPromptForModel(model, [], [], [], [], false)
     expectNoAbsentTools(prompt, model)
     expect({ model, flow: prompt.includes("iolaus_flow") }).toEqual({ model, flow: true })
+  }
+})
+
+test("owner contracts distinguish waking notices from silent ones and reply from steering", () => {
+  for (const contract of [nativeBindings(true), buildIolausFlowSection()]) {
+    expect(contract).toMatch(/completion, failure, gates.*child questions.*wake.*owner/i)
+    expect(contract).toMatch(/cancellation and owner-model rescue.*(?:without waking|do not wake)/i)
+    expect(contract).toContain("waiting_input")
+    expect(contract).toMatch(/reply.*run_id.*node_id.*question_id.*answer/i)
+    expect(contract).toContain("TUI")
+    expect(contract).toContain("same child session")
+  }
+  for (const mode of ["ultrawork", "hyperplan", "team", "mass-ulw"] as const) {
+    const instruction = modeDagInstruction(mode)
+    expect(instruction).toMatch(/wake notice.*inspect the existing run/i)
+    expect(instruction).not.toMatch(/then wait for it|queued without waking this conversation/i)
   }
 })
 

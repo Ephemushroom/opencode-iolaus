@@ -27,7 +27,7 @@ test("real observer groups parallel and sequential calls by delivered user reque
   try {
     await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       yield* registerSubagentObserver(ctx, controller, () => {})
-      const call = (index: number, messageID: string) => hooks.get("execute.before")!({ id: `call-${index}`, sessionID: "owner", messageID, tool: "subagent", input: { agent: "quick", description: `Work ${index}`, prompt: "work" } })
+      const call = (index: number, messageID: string) => hooks.get("execute.before")!({ id: `call-${index}`, sessionID: "owner", messageID, agent: "sisyphus", tool: "subagent", codemode: false, input: { agent: "quick", description: `Work ${index}`, prompt: "work" } })
       yield* Effect.all([call(1, "assistant-one"), call(2, "assistant-one")], { concurrency: "unbounded" })
       messages.push({ id: "notice", type: "synthetic" }, { id: "assistant-two", type: "assistant" })
       for (let index = 3; index <= 12; index++) yield* call(index, "assistant-two")
@@ -77,8 +77,9 @@ test("source flows, nested lineage, later followups, reload and historical recor
     event: { subscribe: () => Stream.empty },
   } as unknown as Context
   const call = (id: string, caller: string, child: string, followed = false) => Effect.gen(function* () {
-    yield* hooks.get("execute.before")!({ id, sessionID: caller, messageID: "assistant", tool: "subagent", input: { agent: "quick", description: id, prompt: "work", ...(followed ? { sessionID: child } : {}) } })
-    yield* hooks.get("execute.after")!({ id, sessionID: caller, tool: "subagent", status: "success", result: { output: { sessionID: child, status: "completed", output: "done" } } })
+    const event = { id, sessionID: caller, messageID: "assistant", agent: "sisyphus", tool: "subagent", codemode: false, input: { agent: "quick", description: id, prompt: "work", ...(followed ? { sessionID: child } : {}) } }
+    yield* hooks.get("execute.before")!(event)
+    yield* hooks.get("execute.after")!({ ...event, status: "completed", result: { content: [], output: { sessionID: child, status: "completed", output: "done" } } })
   })
   try {
     const sources: DagRunRecord[] = []

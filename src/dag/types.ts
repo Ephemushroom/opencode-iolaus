@@ -25,6 +25,7 @@ export type DagNodeStatus =
   | "needs_retry"
   | "skipped"
   | "waiting_approval"
+  | "waiting_input"
 
 /**
  * Deterministic predicate over settled upstream results. `node` must be a
@@ -167,6 +168,9 @@ export interface DagExecutionRef {
   readonly attempt: number
   readonly sessionID: string
   readonly identity?: DagExecutionIdentity
+  readonly directory?: string
+  readonly turnMessageID?: string
+  readonly questionID?: string
 }
 
 export interface DagExecutionIdentity {
@@ -175,10 +179,61 @@ export interface DagExecutionIdentity {
   readonly model: string
 }
 
+export interface DagTurnIdentity {
+  readonly sessionID: string
+  readonly token: string
+  readonly messageID: string
+}
+
 export interface DagExecutionState {
   readonly identity: DagExecutionIdentity
   readonly initial: "pending" | "admitted" | "unresolved"
   readonly inputRevision: number
+  readonly turnMessageID?: string
+}
+
+export interface DagQuestion {
+  readonly questionID: string
+  readonly runID: string
+  readonly nodeID: string
+  readonly generation: number
+  readonly fingerprint: string
+  readonly attempt: number
+  readonly token: string
+  readonly sessionID: string
+  readonly agent: string
+  readonly model: string
+  readonly askingMessageID: string
+  readonly callID: string
+  readonly question: string
+  readonly createdAt: number
+  readonly parkedAt?: number
+  readonly answer?: string
+  readonly answeredBy?: "owner" | "user"
+  readonly answeredAt?: number
+  readonly phase: "open" | "reserved" | "admitted" | "cancelled" | "unresolved"
+  readonly continuationMessageID: string
+  readonly error?: string
+}
+
+export interface DagChildIdentity {
+  readonly runID: string
+  readonly nodeID: string
+  readonly sessionID: string
+  readonly token: string
+  readonly directory: string
+}
+
+export interface DagAsk extends DagChildIdentity {
+  readonly messageID: string
+  readonly callID: string
+  readonly question: string
+}
+
+export interface DagReply {
+  readonly question_id: string
+  readonly status: "accepted" | "already_answered"
+  readonly answered_by: "owner" | "user"
 }
 
 export interface DagSteerRequest {
@@ -226,6 +281,7 @@ export interface DagNodeRecord {
   readonly execution?: DagExecutionRef
   readonly runtime?: DagExecutionState
   readonly recovery?: NodeRecovery
+  readonly question?: DagQuestion
   readonly createdAt?: number
   readonly updatedAt?: number
 }
@@ -266,6 +322,10 @@ export interface DagEvent {
     | "node.reused"
     | "node.skipped"
     | "node.waiting"
+    | "node.waiting_input"
+    | "node.input_parked"
+    | "node.input_replied"
+    | "node.input_resumed"
     | "node.approved"
     | "node.rejected"
     | "loop.grown"
@@ -294,6 +354,7 @@ export interface DagSnapshot {
   readonly events: readonly DagEvent[]
   readonly steering?: readonly DagSteerRequest[]
   readonly notices?: readonly DagNotice[]
+  readonly questions?: readonly DagQuestion[]
 }
 
 export interface DagNotice {
@@ -302,6 +363,7 @@ export interface DagNotice {
   readonly ownerSessionID: string
   readonly messageID: string
   readonly text: string
+  readonly resume: boolean
   readonly state: "pending" | "reserved" | "admitted" | "unresolved"
   readonly receipt?: { readonly messageID: string }
   readonly error?: string

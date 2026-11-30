@@ -1,0 +1,26 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "command": "node script/qa-borrows.mjs <evidence-dir>",
+  "checksPassed": 13,
+  "checks": [
+    "a node whose model fails (provider error or empty reply) moves to the lane's next configured model; a pinned model does not",
+    "a deep-low node ending with ESCALATE: deep-high is rerun on deep-high with its findings",
+    "team: members build in their own worktrees, the lead integrates on a branch, the user's tree is untouched",
+    "a run directory outside the project's repository is refused at create",
+    "/start-work rejects an unknown option",
+    "/start-work --make-pr works the tickets in a new worktree and opens the PR there after the accept gate",
+    "the orchestrator's requests carry its role and paused run as session context",
+    "compaction keeps the session context in the summary request",
+    "a fork does not inherit the parent's session state",
+    "approving the gate runs the PR node in the worktree",
+    "host state isolation",
+    "cleanup",
+    "mock protocol"
+  ],
+  "hostConfigUnchanged": true,
+  "cleanup": {
+    "sandboxRemoved": true
+  },
+  "requestCount": 40
+}

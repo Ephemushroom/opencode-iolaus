@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite"
 import { randomUUID } from "node:crypto"
 import { canonicalProject, databasePath, openDatabase } from "../database"
 import { canonicalJson } from "./canonical-json"
-import type { DagAction, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagRunRecord, DagSteerRequest, JsonValue } from "./types"
+import type { DagAction, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
 import { noticeFor } from "./notices"
 
 type RunRow = { run_id: string; owner_session_id: string; name: string; definition_json: string; fingerprint: string; generation: number; status: DagRunRecord["status"]; created_at: number; updated_at: number }
@@ -17,6 +17,29 @@ type NodeRow = { run_id: string; node_id: string; node_json: string; fingerprint
 const OPEN = new Set<DagRunRecord["status"]>(["running", "paused"])
 const BASE_REVISION = Symbol("dag.baseRevision")
 type PersistedRun = DagRunRecord & { [BASE_REVISION]?: number }
+export class DagWriteConflict extends Error {}
+export type QuestionMutation = { readonly next: DagQuestion; readonly previous?: DagQuestion }
+type QuestionRow = {
+  question_id: string; run_id: string; node_id: string; generation: number; fingerprint: string; attempt: number; token: string;
+  session_id: string; agent: string; model: string; asking_message_id: string; call_id: string; question: string; created_at: number;
+  parked_at: number | null; answer: string | null; answered_by: DagQuestion["answeredBy"] | null; answered_at: number | null;
+  phase: DagQuestion["phase"]; continuation_message_id: string; error: string | null
+}
+
+function readQuestion(row: QuestionRow): DagQuestion {
+  return { questionID: row.question_id, runID: row.run_id, nodeID: row.node_id, generation: row.generation,
+    fingerprint: row.fingerprint, attempt: row.attempt, token: row.token, sessionID: row.session_id, agent: row.agent, model: row.model,
+    askingMessageID: row.asking_message_id, callID: row.call_id, question: row.question, createdAt: row.created_at,
+    phase: row.phase, continuationMessageID: row.continuation_message_id,
+    ...(row.parked_at === null ? {} : { parkedAt: row.parked_at }),
+    ...(row.answer === null ? {} : { answer: row.answer, answeredBy: row.answered_by!, answeredAt: row.answered_at! }),
+    ...(row.error === null ? {} : { error: row.error }) }
+}
+
+function readNotice(value: string): DagNotice {
+  const notice = parse<DagNotice>(value)
+  return { ...notice, resume: notice.resume ?? false }
+}
 
 function parse<T>(value: string): T {
   return JSON.parse(value) as T
@@ -49,37 +72,40 @@ export class DagStore {
 
   close(): void { this.db.close() }
 
-  createRun(run: DagRunRecord): void {
-    this.transaction(() => {
+  createRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], notices = false): readonly DagEvent[] {
+    const committed = this.transaction(() => {
       this.db.run("INSERT INTO dag_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [run.runID, this.project, run.ownerSessionID, run.name, canonicalJson(run.definition), run.fingerprint, run.generation, run.status, run.createdAt, run.updatedAt])
       if (run.authorizedPlan && run.authorizedAtlasNodes) this.db.run("INSERT INTO dag_authorizations VALUES (?, ?, ?)", [run.runID, run.authorizedPlan, canonicalJson(run.authorizedAtlasNodes)])
       for (const node of run.nodes) this.writeNode(run.runID, node)
+      return this.writeEvents(run, events, notices)
     })
     ;(run as PersistedRun)[BASE_REVISION] = 0
     this.remember(run, true, run.nodes)
+    return committed
   }
 
-  saveRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], steering: readonly DagSteerRequest[] = [], notices = false): readonly DagEvent[] {
-    if (!this.owns(run.runID)) throw new Error("Unknown DAG run in this project")
+  saveRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], steering: readonly DagSteerRequest[] = [], notices = false, questions: readonly QuestionMutation[] = [], anyProject = false): readonly DagEvent[] {
     const committed: DagEvent[] = []
     const written: DagNodeRecord[] = []
     let fresh = true
     this.transaction(() => {
+      const project = anyProject ? this.ownerProject(run.runID) : this.owns(run.runID) ? this.project : undefined
+      if (project === undefined) throw new Error("Unknown DAG run in this project")
       // Inside the write transaction nobody else can commit, so what is known now stays true until this commits.
       this.sync()
       const base = (run as PersistedRun)[BASE_REVISION]
       const changed = base === undefined ? 0 : this.db.run("UPDATE dag_run_revisions SET revision = revision + 1 WHERE run_id = ? AND revision = ?", [run.runID, base]).changes
-      if (changed !== 1) throw new Error("Stale DAG run: read the current run before saving")
+      if (changed !== 1) throw new DagWriteConflict("Stale DAG run: read the current run before saving")
       const known = this.rows.get(run.runID)
       fresh = known?.definition === undefined || this.stamps.get(run.definition) !== known.definition
       if (fresh) {
-        this.db.run("UPDATE dag_runs SET definition_json = ?, fingerprint = ?, generation = ?, status = ?, updated_at = ? WHERE run_id = ? AND project = ?", [canonicalJson(run.definition), run.fingerprint, run.generation, run.status, run.updatedAt, run.runID, this.project])
+        this.db.run("UPDATE dag_runs SET definition_json = ?, fingerprint = ?, generation = ?, status = ?, updated_at = ? WHERE run_id = ? AND project = ?", [canonicalJson(run.definition), run.fingerprint, run.generation, run.status, run.updatedAt, run.runID, project])
         // Removing a node is the definition's business; an unchanged definition keeps the same node ids.
         const ids = canonicalJson(run.nodes.map((node) => node.definition.id))
         this.db.run("DELETE FROM dag_nodes WHERE run_id = ? AND node_id NOT IN (SELECT value FROM json_each(?))", [run.runID, ids])
         this.db.run("DELETE FROM dag_node_runtime WHERE run_id = ? AND node_id NOT IN (SELECT value FROM json_each(?))", [run.runID, ids])
       } else {
-        this.db.run("UPDATE dag_runs SET fingerprint = ?, generation = ?, status = ?, updated_at = ? WHERE run_id = ? AND project = ?", [run.fingerprint, run.generation, run.status, run.updatedAt, run.runID, this.project])
+        this.db.run("UPDATE dag_runs SET fingerprint = ?, generation = ?, status = ?, updated_at = ? WHERE run_id = ? AND project = ?", [run.fingerprint, run.generation, run.status, run.updatedAt, run.runID, project])
       }
       for (const node of run.nodes) {
         const stamp = this.stamps.get(node)
@@ -88,21 +114,63 @@ export class DagStore {
         written.push(node)
       }
       for (const request of steering) this.saveSteering(request)
-      for (const event of events) {
-        const entry = this.appendEvent(event)
-        this.appendAction({ runID: run.runID, nodeID: event.nodeID, kind: event.type,
-          idempotencyKey: entry.eventID, payload: event.payload, createdAt: event.createdAt })
-        const notice = notices ? noticeFor(entry, run) : undefined
-        if (notice) this.saveNotice(notice)
-        committed.push(entry)
-      }
+      for (const mutation of questions) this.writeQuestion(run.runID, mutation)
+      committed.push(...this.writeEvents(run, events, notices, questions.find(({ previous }) => !previous)?.next))
     })
     ;(run as PersistedRun)[BASE_REVISION] = (run as PersistedRun)[BASE_REVISION]! + 1
     this.remember(run, fresh, written)
     return committed
   }
 
-  /** `anyProject` reads a run another project's controller owns; only lineage uses it, for runs working in this project. */
+  private writeEvents(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[], notices: boolean, question?: DagQuestion): DagEvent[] {
+    return events.map((event) => {
+      if (event.runID !== run.runID) throw new Error("Event belongs to a different DAG run")
+      const entry = this.writeEvent(event)
+      this.writeAction({ runID: run.runID, nodeID: event.nodeID, kind: event.type,
+        idempotencyKey: entry.eventID, payload: event.payload, createdAt: event.createdAt })
+      const notice = notices ? noticeFor(entry, run, question) : undefined
+      if (notice) this.db.run("INSERT INTO dag_notices VALUES (?, ?, ?)", [notice.eventID, notice.runID, canonicalJson(notice)])
+      return entry
+    })
+  }
+
+  ownerProject(runID: string): string | undefined {
+    return this.db.query<{ project: string }, [string]>("SELECT project FROM dag_runs WHERE run_id = ?").get(runID)?.project
+  }
+
+  recordTurnDelivery(runID: string, turn: DagTurnIdentity, deliveredAt: number): void {
+    this.db.run("INSERT OR IGNORE INTO dag_turn_deliveries VALUES (?, ?, ?, ?, ?)", [runID, turn.sessionID, turn.token, turn.messageID, deliveredAt])
+  }
+
+  turnDeliveredAt(turn: DagTurnIdentity): number | undefined {
+    return this.db.query<{ delivered_at: number }, [string, string, string]>("SELECT delivered_at FROM dag_turn_deliveries WHERE session_id = ? AND token = ? AND message_id = ?")
+      .get(turn.sessionID, turn.token, turn.messageID)?.delivered_at
+  }
+
+  questions(runID: string, nodeID?: string, anyProject = false): readonly DagQuestion[] {
+    if (!anyProject && !this.owns(runID)) return []
+    return this.db.query<QuestionRow, [string, string | null, string | null]>(
+      "SELECT * FROM dag_questions WHERE run_id = ? AND (? IS NULL OR node_id = ?) ORDER BY rowid",
+    ).all(runID, nodeID ?? null, nodeID ?? null).map(readQuestion)
+  }
+
+  private writeQuestion(runID: string, { next, previous }: QuestionMutation): void {
+    if (runID !== next.runID) throw new Error("Question belongs to a different DAG run")
+    if (!previous) {
+      this.db.run("INSERT INTO dag_questions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [next.questionID, runID, next.nodeID, next.generation, next.fingerprint, next.attempt, next.token, next.sessionID,
+          next.agent, next.model, next.askingMessageID, next.callID, next.question, next.createdAt, next.parkedAt ?? null,
+          next.answer ?? null, next.answeredBy ?? null, next.answeredAt ?? null, next.phase, next.continuationMessageID, next.error ?? null])
+      return
+    }
+    const changed = this.db.run(`UPDATE dag_questions SET parked_at = ?, answer = ?, answered_by = ?, answered_at = ?, phase = ?, error = ?
+      WHERE run_id = ? AND question_id = ? AND phase = ? AND parked_at IS ? AND answer IS ?`,
+      [next.parkedAt ?? null, next.answer ?? null, next.answeredBy ?? null, next.answeredAt ?? null, next.phase, next.error ?? null,
+        runID, previous.questionID, previous.phase, previous.parkedAt ?? null, previous.answer ?? null]).changes
+    if (changed !== 1) throw new DagWriteConflict("Question changed before commit")
+  }
+
+  /** Foreign reads are for verified child lineage and active child operations. */
   getRun(runID: string, anyProject = false): DagRunRecord | undefined {
     return this.db.transaction(() => this.readRun(runID, anyProject))()
   }
@@ -177,8 +245,8 @@ export class DagStore {
     return row ? parse<NonNullable<DagNodeRecord["recovery"]>>(row.value_json) : undefined
   }
 
-  steering(runID: string): readonly DagSteerRequest[] {
-    if (!this.owns(runID)) return []
+  steering(runID: string, anyProject = false): readonly DagSteerRequest[] {
+    if (!anyProject && !this.owns(runID)) return []
     const rows = this.db.query("SELECT value_json FROM dag_steering WHERE run_id = ? ORDER BY rowid").all(runID) as Array<{ value_json: string }>
     return rows.map((row) => parse<DagSteerRequest>(row.value_json))
   }
@@ -191,25 +259,33 @@ export class DagStore {
   notices(runID?: string): readonly DagNotice[] {
     const rows = this.db.query(`SELECT n.value_json FROM dag_notices n JOIN dag_runs r ON r.run_id = n.run_id
       WHERE r.project = ? AND (? IS NULL OR n.run_id = ?) ORDER BY n.rowid`).all(this.project, runID ?? null, runID ?? null) as Array<{ value_json: string }>
-    return rows.map((row) => parse<DagNotice>(row.value_json))
+    return rows.map((row) => readNotice(row.value_json))
   }
 
-  notice(eventID: string): DagNotice | undefined {
-    const row = this.db.query("SELECT n.value_json FROM dag_notices n JOIN dag_runs r ON r.run_id = n.run_id WHERE r.project = ? AND n.event_id = ?").get(this.project, eventID) as { value_json: string } | null
-    return row ? parse<DagNotice>(row.value_json) : undefined
+  notice(eventID: string, foreignRunID?: string): DagNotice | undefined {
+    const row = this.db.query(`SELECT n.value_json FROM dag_notices n JOIN dag_runs r ON r.run_id = n.run_id
+      WHERE n.event_id = ? AND (r.project = ? OR n.run_id = ?)`).get(eventID, this.project, foreignRunID ?? null) as { value_json: string } | null
+    return row ? readNotice(row.value_json) : undefined
   }
 
   /** Notices a restart still has to deliver or reconcile. */
   undeliveredNotices(): readonly DagNotice[] {
     const rows = this.db.query(`SELECT n.value_json FROM dag_notices n JOIN dag_runs r ON r.run_id = n.run_id
       WHERE r.project = ? AND json_extract(n.value_json, '$.state') <> 'admitted' ORDER BY n.rowid`).all(this.project) as Array<{ value_json: string }>
-    return rows.map((row) => parse<DagNotice>(row.value_json))
+    return rows.map((row) => readNotice(row.value_json))
   }
 
-  saveNotice(notice: DagNotice): void {
-    if (!this.owns(notice.runID)) throw new Error("Unknown DAG run in this project")
-    this.db.run("INSERT INTO dag_notices VALUES (?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET value_json = excluded.value_json", [notice.eventID, notice.runID, canonicalJson(notice)])
-    if (notice.state === "admitted") this.db.run("UPDATE dag_events SET delivered_at = ? WHERE event_id = ? AND run_id = ?", [Date.now(), notice.eventID, notice.runID])
+  transitionNotice(notice: DagNotice, foreignRunID?: string): boolean {
+    let changed = false
+    this.transaction(() => {
+      if ((notice.runID !== foreignRunID && !this.owns(notice.runID)) || notice.state === "pending") return
+      const previous = notice.state === "reserved" ? ["pending"] : notice.state === "admitted" ? ["reserved", "unresolved"] : ["reserved"]
+      changed = this.db.run(`UPDATE dag_notices SET value_json = ? WHERE event_id = ? AND run_id = ?
+        AND json_extract(value_json, '$.state') IN (SELECT value FROM json_each(?))`,
+        [canonicalJson(notice), notice.eventID, notice.runID, JSON.stringify(previous)]).changes === 1
+      if (changed && notice.state === "admitted") this.db.run("UPDATE dag_events SET delivered_at = ? WHERE event_id = ? AND run_id = ?", [Date.now(), notice.eventID, notice.runID])
+    })
+    return changed
   }
 
   /** The observed-run node whose child is this session, newest first. */
@@ -220,14 +296,12 @@ export class DagStore {
     return row ? { runID: row.run_id, nodeID: row.node_id, ownerSessionID: row.owner_session_id } : undefined
   }
 
-  appendAction(action: Omit<DagAction, "actionID">): boolean {
-    if (!this.owns(action.runID)) return false
+  private writeAction(action: Omit<DagAction, "actionID">): boolean {
     const result = this.db.run("INSERT OR IGNORE INTO dag_actions VALUES (?, ?, ?, ?, ?, ?, ?)", [randomUUID(), action.runID, action.nodeID ?? null, action.kind, action.idempotencyKey, action.payload === undefined ? null : canonicalJson(action.payload), action.createdAt])
     return result.changes > 0
   }
 
-  appendEvent(event: Omit<DagEvent, "eventID" | "sequence">): DagEvent {
-    if (!this.owns(event.runID)) throw new Error("Unknown DAG run in this project")
+  private writeEvent(event: Omit<DagEvent, "eventID" | "sequence">): DagEvent {
     const row = this.db.query("SELECT COALESCE(MAX(sequence), 0) AS sequence FROM dag_events WHERE run_id = ?").get(event.runID) as { sequence: number }
     const full = { ...event, eventID: randomUUID(), sequence: row.sequence + 1 }
     this.db.run("INSERT INTO dag_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)", [full.eventID, full.runID, full.sequence, full.type, full.nodeID ?? null, full.generation, full.payload === undefined ? null : canonicalJson(full.payload), full.createdAt])
@@ -240,7 +314,6 @@ export class DagStore {
     return rows.map((row) => ({ schemaVersion: 1, eventID: row.event_id, runID: row.run_id, sequence: row.sequence, type: row.event_type, generation: row.generation, createdAt: row.created_at, ...(row.node_id ? { nodeID: row.node_id } : {}), ...(row.payload_json ? { payload: parse<JsonValue>(row.payload_json) } : {}) }))
   }
 
-  /** Every run read or write is limited to this store's project. */
   private owns(runID: string): boolean {
     return this.db.query("SELECT 1 FROM dag_runs WHERE run_id = ? AND project = ?").get(runID, this.project) !== null
   }
@@ -282,8 +355,8 @@ export class DagStore {
     }
   }
 
-  private transaction(fn: () => void): void {
+  private transaction<Value>(fn: () => Value): Value {
     this.db.exec("BEGIN IMMEDIATE")
-    try { fn(); this.db.exec("COMMIT") } catch (error) { this.db.exec("ROLLBACK"); throw error }
+    try { const value = fn(); this.db.exec("COMMIT"); return value } catch (error) { this.db.exec("ROLLBACK"); throw error }
   }
 }

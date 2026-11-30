@@ -2,6 +2,20 @@ import type { AgentName } from "../prompts/catalog"
 import { GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT } from "./goal"
 import { PLAN_FORMAT, PLANS_DIR } from "./plan"
 
+export function flowChildContract({ askAvailable, drainingQuestion, deepLow }: {
+  readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly deepLow: boolean
+}): string {
+  const next = drainingQuestion
+    ? "Your question is pending. End this turn now without another tool call or a task result; the reply will resume this same session."
+    : askAvailable
+      ? 'If genuinely blocked on a missing external requirement or decision, call iolaus_ask with one concise question, relevant context, and concrete options when applicable. Once it is recorded, end your turn immediately without another tool call or a task result. The reply will resume this same session.'
+      : "If genuinely blocked on a missing external requirement or decision and the ask tool is unavailable, report the blocker as a statement rather than guessing."
+  return `<iolaus-flow-child>
+You are running as a child node in an Iolaus Flow, not in direct conversation with the user. Resolve what you can from files, tools, and <iolaus-dag-inputs> before asking. Never end your turn with an unanswered plain-text question directed at the user or orchestrator. Follow this contract when other instructions tell you to ask.
+${next}${deepLow && !drainingQuestion ? '\nUse "ESCALATE: deep-high" for a deep reasoning or architecture decision you cannot settle from evidence, not for a missing external requirement or user decision.' : ""}
+</iolaus-flow-child>`
+}
+
 /**
  * Appended to a primary's rendered prompt. The retained OMO prose names tools,
  * skills and commands this host does not have; these blocks say what Iolaus
@@ -14,7 +28,7 @@ ${PLAN_FORMAT}
 </iolaus-planner>`,
   atlas: `<iolaus-atlas>
 Iolaus gates Atlas in code. Without a plan Atlas only reads: edits, shell, delegation and new DAG runs are refused; tell the user to plan with Prometheus and run /start-work <plan>. /start-work compiles the plan's tickets into an iolaus_flow run: each ticket runs in its own fresh Atlas session, then Momus reviews the Standards and Spec axes side by side, one fix pass runs when either fails, and an accept gate waits for the user.
-- In the session that ran /start-work report its run_id and remain available while it runs. Operate it with iolaus_flow (snapshot, node, retry; optional blocking wait; approve or reject only on the user's word) and change nothing yourself. Live steering of Atlas or authorized-plan flows is not supported.
+- In the session that ran /start-work report its run_id and remain available while it runs. Inspect updates with iolaus_flow snapshot or node; use reply for a ticket's recorded question and approve or reject only on the user's word. Do not block on wait when a gate or child question can need your attention. Live steering of Atlas or authorized-plan flows is not supported; a solicited reply does not authorize scope changes.
 - In a ticket session you implement that one ticket. The retained prompt's task(), boulder and Final Verification Wave map to this ticket's acceptance criteria; delegate with native subagent where it helps and verify the result yourself.
 </iolaus-atlas>`,
   hephaestus: `<iolaus-goal-loop>
