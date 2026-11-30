@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Context } from "@opencode/plugin/effect/plugin"
+import { Session } from "@opencode/schema/session"
 import { SessionStateStore } from "../src/database"
 import { createDagController } from "../src/dag/controller"
 import { registerSubagentObserver } from "../src/dag/observe"
@@ -121,9 +122,9 @@ test("an observed call settles with its child's final answer and reopens when th
   try {
     await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       yield* registerSubagentObserver(ctx, controller, () => {})
-      yield* hooks.get("execute.before")!({ id: "call", sessionID: "owner", messageID: "assistant", tool: "subagent", input: { agent: "metis", description: "Analyse", prompt: "go" } })
-      // 2.3.0: the tool returns at once with the child running.
-      yield* hooks.get("execute.after")!({ id: "call", sessionID: "owner", tool: "subagent", status: "completed", result: { output: { sessionID: "ses_child", status: "running", output: "The subagent is working in the background" } } })
+      const call = { id: "call", sessionID: "owner", messageID: "assistant", agent: "sisyphus", tool: "subagent", codemode: false, input: { agent: "metis", description: "Analyse", prompt: "go" } }
+      yield* hooks.get("execute.before")!(call)
+      yield* hooks.get("execute.after")!({ ...call, status: "completed", result: { content: [], output: { sessionID: "ses_child", status: "running", output: "The subagent is working in the background" } } })
       yield* Effect.promise(async () => {
         expect((await node()).status).toBe("running")
         // The child goes idle while its own subagent still works: not the answer yet.
@@ -156,22 +157,23 @@ test("an observed call settles with its child's final answer and reopens when th
 test("the goal loop waits for running subagents and counts the delegating turn's tool calls", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-goal-wait-"))
   const state = new SessionStateStore(join(directory, "iolaus.db"))
+  const owner = Session.ID.make("ses_owner")
   const dispatched: string[] = []
   const runtime = createGoalRuntime({
     read: (s) => readGoal(state, s), save: (g) => saveGoal(state, g), isGoalSession: () => Effect.succeed(true),
     dispatch: (s) => Effect.sync(() => { dispatched.push(s) }),
   })
-  const idle = (background: NonNullable<Parameters<typeof runtime.idle>[1]>) => Effect.runPromise(runtime.idle("s", background))
-  setGoal(state, "s", "ship it")
+  const idle = (background: NonNullable<Parameters<typeof runtime.idle>[1]>) => Effect.runPromise(runtime.idle(owner, background))
+  setGoal(state, owner, "ship it")
   for (let round = 1; round <= 4; round++) {
     // A turn that delegated and went idle: the subagent is still running, so nothing continues yet.
-    await Effect.runPromise(runtime.toolCalled("s"))
-    await idle([{ kind: "subagent", sessionID: "s", childSessionID: "ses_child", agent: "explore", description: "scan" }])
+    await Effect.runPromise(runtime.toolCalled(owner))
+    await idle([{ kind: "subagent", sessionID: owner, childSessionID: Session.ID.make("ses_child"), agent: "explore", description: "scan" }])
     expect(dispatched).toHaveLength(round - 1)
     // Its report wakes the session; that turn only reads the report, but the delegating turn's call still counts.
     await idle([])
     expect(dispatched).toHaveLength(round)
   }
-  expect(readGoal(state, "s")).toMatchObject({ status: "active", continuations: 4, stagnant: 0 })
+  expect(readGoal(state, owner)).toMatchObject({ status: "active", continuations: 4, stagnant: 0 })
   state.close()
 })

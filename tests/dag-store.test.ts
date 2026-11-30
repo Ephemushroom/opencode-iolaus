@@ -167,11 +167,15 @@ test("runs are listed open-only or newest-first up to a limit, and a batch or no
   expect(store.observedRun("x", { kind: "request", id: "msg_1" })).toBeUndefined()
   expect(store.observedRun("o", { kind: "flow", id: "msg_1" })).toBeUndefined()
 
-  const notice = (eventID: string, state: "pending" | "admitted") => ({ eventID, runID: "live", ownerSessionID: "o", messageID: `msg_${eventID}`, text: eventID, state })
-  store.saveNotice(notice("e1", "admitted")); store.saveNotice(notice("e2", "pending"))
-  expect(store.notice("e2")?.state).toBe("pending")
+  const live = store.getRun("live")!
+  const event = { schemaVersion: 1, runID: "live", generation: 1, type: "run.completed", createdAt: 0 } as const
+  const [first, second] = store.saveRun(live, [event, event], [], true)
+  const notice = store.notice(first!.eventID)!
+  expect(store.transitionNotice({ ...notice, state: "reserved" })).toBe(true)
+  expect(store.transitionNotice({ ...notice, state: "admitted" })).toBe(true)
+  expect(store.notice(second!.eventID)?.state).toBe("pending")
   expect(store.notice("nope")).toBeUndefined()
-  expect(store.undeliveredNotices().map((value) => value.eventID)).toEqual(["e2"])
+  expect(store.undeliveredNotices().map((value) => value.eventID)).toEqual([second!.eventID])
   store.close()
 })
 

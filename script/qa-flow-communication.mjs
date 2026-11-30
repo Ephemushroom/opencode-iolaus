@@ -1,0 +1,439 @@
+import assert from "node:assert/strict"
+import { execFileSync, spawn } from "node:child_process"
+import { createHash } from "node:crypto"
+import { once } from "node:events"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import http from "node:http"
+import { homedir, tmpdir } from "node:os"
+import { join, relative, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const root = fileURLToPath(new URL("../", import.meta.url))
+const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/opencode-2.4/flow-communication"))
+assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/"))
+mkdirSync(evidence, { recursive: true })
+const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
+const model = "openai/gpt-5.5"
+const ownerAnswer = "QA_OWNER_BLUE"
+const userAnswer = "QA_USER_GREEN"
+const questionText = "Which QA color should I use?"
+const gateText = "QA_GATE: user decision required"
+const fixture = "QA_WORKTREE_READ_OK"
+const readFixture = { name: "read", args: { path: "fixture.txt" } }
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const checks = [], requests = [], errors = [], holds = new Map(), seenNotices = new Set()
+let activePlan, compactPhase
+const hostState = () => [".iolaus/iolaus.json", ".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/cli.json"].map((path) => {
+  const file = join(homedir(), path)
+  return existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex") : "absent"
+})
+const before = hostState()
+const until = async (read, label, timeout = 30000) => {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) { const value = await read(); if (value) return value; await sleep(40) }
+  throw new Error(`timed out: ${label}`)
+}
+const passed = (name, detail = {}) => checks.push({ name, verdict: "PASS", ...detail })
+const flowCall = (action, args) => ({ name: "iolaus_flow", args: { action, ...args } })
+const node = (id, marker, dependencies = []) => ({ id, title: id, agent: "visual-engineering", model, prompt: `QA_CHILD:${marker}`, dependsOn: dependencies })
+
+function stream(response, id, text, call) {
+  const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
+  response.writeHead(200, { "content-type": "text/event-stream" })
+  send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: "gpt-5.5" } })
+  const item = call ? { type: "function_call", id, call_id: id, name: call.name, arguments: "" } : { type: "message", id }
+  send({ type: "response.output_item.added", output_index: 0, item })
+  if (call) {
+    const args = JSON.stringify(call.args)
+    send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
+    send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
+  } else {
+    send({ type: "response.output_text.delta", item_id: id, output_index: 0, delta: text })
+    send({ type: "response.output_item.done", output_index: 0, item })
+  }
+  send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
+  response.end("data: [DONE]\n\n")
+}
+
+const mock = http.createServer(async (request, response) => {
+  if (request.method !== "POST" || request.url !== "/v1/responses") return response.writeHead(404).end()
+  try {
+    const chunks = []; for await (const chunk of request) chunks.push(chunk)
+    const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
+    const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
+    const users = input.filter((entry) => entry.role === "user").map((entry) => entry.content.map((part) => part.text).join("\n"))
+    const system = [body.instructions ?? "", ...input.filter((entry) => ["system", "developer"].includes(entry.role)).map((entry) =>
+      typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n"))].join("\n")
+    const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
+    const marker = users[0]?.match(/QA_CHILD:([a-z-]+)/)?.[1]
+    const owner = users[0]?.includes("QA_COMM_OWNER") && !users[0].includes("Here is the first message")
+    const notice = owner && [...users].reverse().find((text) => /^Iolaus Flow notice /.test(text))
+    const noticeID = notice && /^Iolaus Flow notice (\S+):/.exec(notice)?.[1]
+    const record = { owner, marker, tools, system, outputs, users, noticeID }
+    requests.push(record)
+    assert.ok(requests.length < 150, "unexpected provider loop")
+    const reply = (text, call) => stream(response, `qa_${requests.indexOf(record)}`, text, call)
+    if (owner) {
+      const plan = activePlan
+      const command = users.at(-1)?.match(/QA_COMM_COMMAND:([a-z-]+)/)?.[1]
+      if (plan && command === plan.name && !plan.sent) { plan.sent = true; return reply("", plan.call) }
+      if (plan && command === plan.name && !plan.output && outputs.length) plan.output = outputs.at(-1)
+      if (noticeID && !seenNotices.has(noticeID)) {
+        seenNotices.add(noticeID)
+        const runID = /\(([\da-f-]+)\)\./.exec(notice)?.[1]
+        if (notice.includes("The run completed") || notice.includes("The run failed")) {
+          record.followup = "snapshot"
+          return reply("", flowCall("snapshot", { run_id: runID }))
+        }
+        if (notice.includes(gateText)) return reply("QA_GATE_PRESENTED_TO_USER")
+        if (notice.includes(questionText) && notice.includes('"owner question"')) {
+          const questionID = /asks question ([\da-f-]+):/.exec(notice)?.[1]
+          record.followup = "reply"
+          await new Promise((done) => holds.set("owner-answer", done))
+          return reply("", flowCall("reply", { run_id: runID, node_id: "work", question_id: questionID, answer: ownerAnswer }))
+        }
+      }
+      return reply("QA_OWNER_IDLE")
+    }
+    if (users[0]?.includes("Here is the first message")) return reply("QA_TITLE")
+    const wire = JSON.stringify(input)
+    record.compaction = `${system}\n${wire}`.includes("You MUST use this format for your response")
+    record.compactSummary = wire.match(/QA_COMPACT_SUMMARY_(?:INITIAL|REPLY)/)?.[0]
+    if (marker === "compact" || wire.includes("QA_COMPACT_SUMMARY")) {
+      const answered = users.some((text) => text.includes(userAnswer))
+      const afterReply = wire.includes("QA_COMPACT_SUMMARY_REPLY")
+      if (record.compaction) {
+        return reply(`## Objective\n- ${answered ? "QA_COMPACT_SUMMARY_REPLY" : "QA_COMPACT_SUMMARY_INITIAL"}`)
+      }
+      if (afterReply) {
+        assert.ok(tools.includes("read") && tools.includes("iolaus_ask") && !tools.includes("question"), "delivered reply lost its tools after compaction")
+        return outputs.some((output) => output.includes(fixture)) ? reply("QA_POST_COMPACTION_RESULT") : reply("", readFixture)
+      }
+      if (answered) {
+        assert.equal(compactPhase, "initial-parked", "expected the exact reply marker to be compacted before the next model step")
+        compactPhase = "reply-started"
+        await new Promise((done) => holds.set("compact-reply", done))
+        return reply("", readFixture)
+      }
+      if (wire.includes("QA_COMPACT_SUMMARY_INITIAL")) {
+        compactPhase = "initial-parked"
+        return tools.length ? reply("", { name: "iolaus_ask", args: { question: questionText } }) : reply("QA_COMPACT_PARKED")
+      }
+      if (compactPhase) return reply("QA_UNEXPECTED_COMPACTION_REPLAY")
+      compactPhase = "initial-started"
+      await new Promise((done) => holds.set("compact-initial", done))
+      return reply("", readFixture)
+    }
+    if (!marker) return reply("QA_TITLE")
+    if (marker === "worktree") {
+      const answered = users.some((text) => text.includes(userAnswer))
+      if (answered) return reply("QA_WORKTREE_RESUMED")
+      if (outputs.some((output) => output.includes('"status":"recorded"'))) return reply("QA_WORKTREE_PARKED")
+      if (outputs.length) {
+        assert.ok(outputs.some((output) => output.includes(fixture)), JSON.stringify(outputs))
+        assert.ok(tools.includes("iolaus_ask") && !tools.includes("question"))
+        return reply("", { name: "iolaus_ask", args: { question: questionText } })
+      }
+      await new Promise((done) => holds.set(marker, done))
+      return reply("", readFixture)
+    }
+    if (["complete", "failure", "cancel", "gate"].includes(marker)) {
+      await new Promise((done) => holds.set(marker, done))
+      if (marker === "failure") return response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "QA intentional provider failure", code: "invalid_api_key" } }))
+      return reply("QA_WORK_DONE")
+    }
+    if (marker === "permission") return outputs.length ? reply(`QA_PERMISSION_DONE ${outputs.at(-1)}`) : reply("", { name: "shell", args: { command: "printf QA_PERMISSION_EFFECT", description: "QA permission test" } })
+    if (marker === "downstream") return reply(users[0].includes("QA_ANSWERED") ? "QA_DOWNSTREAM_DONE" : "QA_DOWNSTREAM_MISSING_INPUT")
+    if (marker === "ask-owner" || marker === "ask-user") {
+      const answer = users.find((text) => text.includes("<iolaus-input-reply")) ?? users.find((text) => text.includes(ownerAnswer) || text.includes(userAnswer))
+      if (answer) return reply(`QA_ANSWERED ${answer.includes(ownerAnswer) ? ownerAnswer : userAnswer} HISTORY=${outputs.some((output) => output.includes('"status":"recorded"'))}`)
+      if (!outputs.length && tools.includes("iolaus_ask")) {
+        if (marker === "ask-owner") await new Promise((done) => holds.set(marker, done))
+        return reply("", { name: "iolaus_ask", args: { question: questionText } })
+      }
+      return reply("QA_DRAINED_FOR_QUESTION")
+    }
+    throw new Error(`unhandled marker ${marker}`)
+  } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
+})
+
+let sandbox, server, exited, startupError, version, failure, log = ""
+const cleanup = { sandboxRemoved: false, processGone: false, mockClosed: false }
+try {
+  sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-communication-qa-")))
+  const home = join(sandbox, "home"), project = join(sandbox, "project"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus"), plugin = join(sandbox, "plugin")
+  const worktree = join(sandbox, "worktree"), tracePath = join(sandbox, "trace.ndjson")
+  const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus,
+    XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
+    OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1", IOLAUS_TRACE: tracePath }
+  for (const path of [home, project, join(config, "opencode"), iolaus, plugin]) mkdirSync(path, { recursive: true })
+  const git = (...args) => execFileSync("git", args, { cwd: project, env, stdio: "ignore" })
+  git("init", "-q")
+  writeFileSync(join(project, "fixture.txt"), `${fixture}\n`)
+  git("add", "fixture.txt")
+  git("-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "Sandbox fixture")
+  git("worktree", "add", "--detach", worktree)
+  cpSync(join(root, "dist"), join(plugin, "dist"), { recursive: true })
+  symlinkSync(join(root, "node_modules"), join(plugin, "node_modules"), "dir")
+  writeFileSync(join(plugin, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js" }))
+  mock.listen(0, "127.0.0.1"); await once(mock, "listening")
+  writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false,
+    models: { agents: { sisyphus: model }, categories: { "visual-engineering": model } } }))
+  writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(plugin, "dist") }], model, default_agent: "build",
+    permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "shell", resource: "*", effect: "ask" }],
+    provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
+  version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
+  assert.equal(version, "opencode v2.4.3")
+  server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+  exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
+  server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
+  const base = await until(() => { if (startupError) throw startupError; return log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] }, "server")
+  const password = await until(() => log.match(/server password (\S+)/)?.[1], "server password")
+  const api = async (method, path, body) => {
+    const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(35000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
+      .catch((error) => { throw new Error(`${method} ${path}: ${error.message}`, { cause: error }) })
+    const text = await response.text()
+    assert.ok(response.ok, `${method} ${path} ${response.status}: ${text}`)
+    return text ? JSON.parse(text) : undefined
+  }
+  const owner = (await api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
+  const wait = (id = owner) => api("POST", `/api/experimental/session/${id}/wait`)
+  const context = async (id = owner) => (await api("GET", `/api/session/${id}/context`)).data
+  const inbox = async () => (await api("GET", `/api/session/${owner}/inbox`)).data
+  const userPrompt = (text) => api("POST", `/api/session/${owner}/prompt`, { text, delivery: "queue" })
+  const rpc = (method, input) => api("POST", `/api/rpc/iolaus-dag/${method}?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner, ...input } })
+  const view = async (runID) => (await rpc("snapshot")).output.runs.find((run) => run.runID === runID)
+  const status = (runID, expected) => until(async () => { const run = await view(runID); return run?.status === expected && run }, `${runID} ${expected}`)
+  const action = (run, name, input = {}) => rpc("action", { action: name, runID: run.runID, generation: run.generation, ...input })
+  const reload = async () => {
+    await api("POST", "/api/location/reload")
+    await until(() => rpc("snapshot").then(() => true, (error) => { if (/rpc\.unavailable/.test(String(error))) return false; throw error }), "replacement Flow RPC")
+  }
+  const create = async (key, name, nodes, ultrawork = false, directory) => {
+    const workers = ultrawork ? nodes.map((item) => ({ ...item, prompt: `<iolaus-mode:ultrawork>\n<iolaus-dag-child>\n${item.prompt}` })) : nodes
+    const plan = { name: key, call: flowCall("create", { definition: { schemaVersion: 1, name, nodes: workers, directory } }) }
+    activePlan = plan
+    await userPrompt(`${ultrawork ? "/ultrawork " : ""}QA_COMM_COMMAND:${key}`)
+    const result = JSON.parse(await until(() => plan.output, `${name} create receipt`))
+    assert.ok(result.runID, JSON.stringify(result)); await wait()
+    return result.runID
+  }
+  const ownerCount = () => requests.filter((entry) => entry.owner).length
+  const noticeMessages = async (runID, pattern) => (await context()).filter((entry) => entry.type === "synthetic" && entry.metadata?.iolaus_dag_run === runID && pattern.test(entry.text))
+  const woke = async (runID, pattern, awaitIdle = true) => {
+    const notice = await until(async () => (await noticeMessages(runID, pattern))[0], `notice ${pattern}`)
+    const record = await until(() => requests.find((entry) => entry.noticeID === notice.metadata.iolaus_flow_notice), `provider received ${pattern}`)
+    if (awaitIdle) await wait()
+    return { notice, record }
+  }
+  const release = async (key) => { (await until(() => holds.get(key), `held provider request ${key}`))(); holds.delete(key) }
+  const assertQuiet = async (count) => { await sleep(350); assert.equal(ownerCount(), count, "owner unexpectedly woke") }
+
+  await userPrompt("QA_COMM_OWNER"); await wait()
+  const catalog = requests.find((entry) => entry.owner)?.tools ?? []
+  assert.ok(catalog.includes("question") && !catalog.includes("iolaus_ask"), JSON.stringify(catalog))
+  passed("owner catalog keeps native question and hides iolaus_ask")
+
+  const complete = await create("complete", "completion", [node("work", "complete")])
+  const completeCount = ownerCount()
+  await release("complete"); await status(complete, "completed")
+  const completion = await woke(complete, /The run completed/)
+  assert.equal(completion.record.followup, "snapshot")
+  const completionOutput = requests.filter((entry) => entry.noticeID === completion.record.noticeID).at(-1).outputs.at(-1)
+  assert.match(completionOutput, /QA_WORK_DONE/)
+  assert.ok(JSON.parse(completionOutput).notices.some((notice) => notice.messageID === completion.notice.id && notice.resume))
+  assert.ok(ownerCount() > completeCount)
+  const afterComplete = ownerCount(); await reload(); await assertQuiet(afterComplete)
+  assert.deepEqual((await noticeMessages(complete, /The run completed/)).map((notice) => notice.id), [completion.notice.id])
+  passed("idle owner inspects committed completion; reload neither redelivers nor wakes again")
+
+  const failed = await create("failure", "failure", [node("work", "failure")])
+  const failureCount = ownerCount()
+  await release("failure"); await status(failed, "failed")
+  assert.equal((await woke(failed, /The run failed/)).record.followup, "snapshot")
+  assert.ok(ownerCount() > failureCount)
+  passed("provider failure wakes the idle owner to inspect failure")
+
+  const cancelled = await create("cancel", "silent cancellation", [node("work", "cancel")])
+  const cancelCount = ownerCount()
+  await until(() => holds.has("cancel"), "running cancellation child")
+  await action(await view(cancelled), "cancel"); await release("cancel"); await status(cancelled, "cancelled")
+  const silent = await until(async () => (await inbox()).find((item) => item.payload?.metadata?.iolaus_dag_run === cancelled), "queued cancellation")
+  assert.equal(silent.delivery, "queue")
+  await assertQuiet(cancelCount); await reload(); await assertQuiet(cancelCount)
+  assert.equal((await inbox()).filter((item) => item.id === silent.id).length, 1)
+  passed("cancellation is queued without waking the owner, including across reload")
+
+  const gate = await create("gate", "approval", [node("work", "gate"), { id: "approve", kind: "gate", title: "approve", prompt: gateText, dependsOn: ["work"] }, node("tail", "downstream", ["approve"])])
+  await release("gate")
+  const approval = await status(gate, "paused")
+  await woke(gate, /waiting for the user's decision/)
+  assert.ok((await context()).some((entry) => entry.content?.some?.((part) => part.text === "QA_GATE_PRESENTED_TO_USER")))
+  assert.equal((await view(gate)).nodes.find((entry) => entry.id === "approve").status, "waiting_approval")
+  assert.equal((await view(gate)).nodes.find((entry) => entry.id === "tail").status, "pending")
+  await action(approval, "reject", { nodeID: "approve", note: "QA explicit user rejection" })
+  assert.equal((await status(gate, "failed")).nodes.find((entry) => entry.id === "tail").status, "blocked")
+  await woke(gate, /The run failed/)
+  passed("gate wakes owner to present to user, stays pending, and only explicit rejection blocks successor")
+
+  const downstream = { ...node("after", "downstream", ["work"]), inputs: [{ node: "work" }] }
+  const userRun = await create("user", "user question", [node("work", "ask-user"), downstream], true)
+  const pendingQuestion = async (id) => until(async () => {
+    const run = await view(id), work = run?.nodes.find((entry) => entry.id === "work")
+    assert.ok(run?.status !== "completed" && run?.status !== "failed", `expected question, got ${JSON.stringify(work)}`)
+    return work?.status === "waiting_input" && work.question?.phase === "awaiting_answer" && { run, work }
+  }, "waiting_input question")
+  const pending = await pendingQuestion(userRun)
+  assert.equal(pending.work.question.text, questionText)
+  assert.equal(pending.run.nodes.find((entry) => entry.id === "after").status, "pending")
+  const childCatalog = requests.find((entry) => entry.marker === "ask-user" && entry.tools.includes("iolaus_ask"))
+  assert.ok(childCatalog && !childCatalog.tools.includes("question"))
+  assert.match(childCatalog.system, /<iolaus-flow-child>/)
+  assert.doesNotMatch(childCatalog.system, /<iolaus-mode-dag|<ultrawork-mode>/i)
+  assert.ok(requests.some((entry) => entry.owner && entry.system.includes('<iolaus-mode-dag template="ultrawork">')))
+  passed("scheduled ultrawork child has iolaus_ask but no native question or parent mode")
+  await woke(userRun, /Which QA color/)
+  const questionWakeCount = ownerCount(); await reload(); await assertQuiet(questionWakeCount)
+  const recovered = await pendingQuestion(userRun)
+  assert.equal(recovered.work.sessionID, pending.work.sessionID)
+  assert.equal(recovered.work.question.id, pending.work.question.id)
+  const target = { nodeID: "work", questionID: pending.work.question.id }
+  await action(recovered.run, "reply", { ...target, answer: userAnswer })
+  await assert.rejects(action(recovered.run, "reply", { ...target, answer: "QA_LATE_CONFLICT" }), /question_already_answered/)
+  await action(recovered.run, "reply", { ...target, answer: userAnswer })
+  const verifyAnswer = async (id, answer, sessionID) => {
+    const run = await status(id, "completed"), work = run.nodes.find((entry) => entry.id === "work")
+    assert.equal(work.sessionID, sessionID)
+    assert.ok(work.result.includes(`QA_ANSWERED ${answer} HISTORY=true`), work.result)
+    assert.ok(run.nodes.find((entry) => entry.id === "after").result.includes("QA_DOWNSTREAM_DONE"))
+    const messages = await context(sessionID)
+    assert.equal(messages.filter((entry) => entry.type === "synthetic" && entry.text?.includes(answer)).length, 1)
+    assert.equal(messages.filter((entry) => entry.text?.includes("QA_LATE_CONFLICT")).length, 0)
+    await woke(id, /The run completed/)
+  }
+  await verifyAnswer(userRun, userAnswer, pending.work.sessionID)
+  passed("RPC replies after waiting_input reload; same answer is idempotent, conflict loses, same child context and downstream succeed")
+
+  const agentRun = await create("agent", "owner question", [node("work", "ask-owner"), downstream])
+  await release("ask-owner")
+  const ask = await woke(agentRun, /Which QA color/, false)
+  assert.equal(ask.record.followup, "reply")
+  const parked = await pendingQuestion(agentRun)
+  assert.equal(parked.run.nodes.find((entry) => entry.id === "after").status, "pending")
+  await release("owner-answer")
+  await verifyAnswer(agentRun, ownerAnswer, parked.work.sessionID)
+  assert.ok(requests.some((entry) => entry.noticeID === ask.record.noticeID && entry.outputs.some((output) => output.includes('"status":"accepted"'))))
+  passed("question text wakes owner; its iolaus_flow reply resumes child with prior tool history and unblocks successor")
+
+  const compacted = await create("compact", "compacted turns", [node("work", "compact")])
+  const compactChild = (await until(async () => (await view(compacted)).nodes[0].sessionID, "compaction child session"))
+  const compactDuring = async (phase) => {
+    await until(() => holds.has(phase), `provider before ${phase}`)
+    const marker = (await context(compactChild)).find((item) => phase === "compact-initial" ? item.type === "user" : item.metadata?.iolaus_input_question)
+    assert.ok(marker?.id)
+    await api("POST", `/api/session/${compactChild}/compact`, {})
+    await release(phase)
+    return marker.id
+  }
+  const initialMarker = await compactDuring("compact-initial")
+  const compactQuestion = await pendingQuestion(compacted).catch(async (error) => {
+    console.error((await context(compactChild)).map(({ type, status, reason, summary, error }) => ({ type, status, reason, summary, error })))
+    throw error
+  })
+  const initialWindow = await context(compactChild)
+  assert.ok(initialWindow.some((item) => item.type === "compaction" && item.status === "completed"))
+  assert.ok(!initialWindow.some((item) => item.id === initialMarker))
+  await woke(compacted, /Which QA color/)
+  passed("initial turn compaction evicts the marker; post-compaction ask is verified and parked")
+  await action(compactQuestion.run, "reply", { nodeID: "work", questionID: compactQuestion.work.question.id, answer: userAnswer })
+  const replyMarker = await compactDuring("compact-reply")
+  const compactDone = await status(compacted, "completed")
+  const replyWindow = await context(compactChild)
+  assert.equal(compactDone.nodes[0].sessionID, compactChild)
+  assert.match(compactDone.nodes[0].result, /QA_POST_COMPACTION_RESULT/)
+  assert.ok(replyWindow.some((item) => item.type === "compaction" && item.status === "completed" && item.summary.includes("QA_COMPACT_SUMMARY_REPLY")))
+  assert.ok(!replyWindow.some((item) => item.id === replyMarker))
+  await woke(compacted, /The run completed/)
+  passed("reply compaction evicts the exact reply marker; resumed read and result succeed in the same session")
+
+  const foreign = await create("worktree", "child-first worktree", [node("work", "worktree")], false, worktree)
+  await until(() => holds.has("worktree"), "worktree child running")
+  const foreignChild = (await view(foreign)).nodes[0].sessionID
+  assert.equal((await api("GET", `/api/session/${foreignChild}`)).data.location.directory, worktree)
+  const locations = () => api("GET", "/api/debug/location")
+  await api("DELETE", `/api/debug/location?location[directory]=${encodeURIComponent(project)}`)
+  const loaded = await locations()
+  assert.ok(loaded.some((entry) => entry.directory === worktree) && !loaded.some((entry) => entry.directory === project), JSON.stringify(loaded))
+  await release("worktree")
+  await until(() => readFileSync(tracePath, "utf8").split("\n").filter(Boolean).map(JSON.parse).find((entry) =>
+    entry.event === "iolaus.dag.node.waiting_input" && entry.runID === foreign && entry.foreignChild), "SQLite question from child-first controller")
+  const worktreeWake = await woke(foreign, /Which QA color/)
+  const worktreeQuestion = await pendingQuestion(foreign)
+  assert.equal(worktreeQuestion.work.sessionID, foreignChild)
+  assert.deepEqual((await noticeMessages(foreign, /Which QA color/)).map((notice) => notice.id), [worktreeWake.notice.id])
+  assert.equal((await context(foreignChild)).filter((item) => item.type === "user" && item.text.includes("QA_CHILD:worktree")).length, 1)
+  await action(worktreeQuestion.run, "reply", { nodeID: "work", questionID: worktreeQuestion.work.question.id, answer: userAnswer })
+  const worktreeDone = await status(foreign, "completed")
+  assert.equal(worktreeDone.nodes[0].sessionID, foreignChild)
+  assert.match(worktreeDone.nodes[0].result, /QA_WORKTREE_RESUMED/)
+  await woke(foreign, /The run completed/)
+  passed("owner location eviction leaves child first: real read, question, single owner wake, park and same-session reply all succeed")
+
+  const permission = await create("permission", "native permission", [node("work", "permission")])
+  const permissionCount = ownerCount()
+  const prompt = await until(async () => (await view(permission)).nodes[0].hostPrompts?.find((entry) => entry.kind === "permission"), "native permission in DagView")
+  const permissionView = await view(permission)
+  assert.equal(prompt.sessionID, permissionView.nodes[0].sessionID)
+  await assertQuiet(permissionCount)
+  await action(permissionView, "permissionReply", { nodeID: "work", promptSessionID: prompt.sessionID, requestID: prompt.id, decision: "once" })
+  const permissionDone = await status(permission, "completed")
+  assert.ok(permissionDone.nodes[0].result.includes("QA_PERMISSION_EFFECT"))
+  assert.equal(permissionDone.nodes[0].hostPrompts, undefined)
+  await woke(permission, /The run completed/)
+  assert.equal((await context()).filter((entry) => entry.metadata?.iolaus_dag_run === permission).length, 1)
+  passed("native shell permission appears in DagView, stays silent, and Allow once resolves it")
+
+  const processTable = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
+  const pids = [server.pid]
+  for (const parent of pids) for (const [pid, ppid] of processTable) if (ppid === parent) pids.push(pid)
+  const files = execFileSync("lsof", ["-Fn", "-p", pids.join(",")], { encoding: "utf8" })
+  const databasePaths = files.split("\n").filter((line) => /^n.*\.db(?:-(?:wal|shm))?$/.test(line)).map((line) => line.slice(1))
+  assert.ok(databasePaths.includes(join(env.XDG_DATA_HOME, "opencode/opencode.db")))
+  assert.ok(databasePaths.includes(join(iolaus, "iolaus.db")))
+  assert.ok(databasePaths.every((path) => path.startsWith(`${sandbox}/`)))
+  assert.deepEqual(hostState(), before)
+  assert.deepEqual(errors, [])
+  passed("sandbox host opened only sandbox databases; real config unchanged", { databases: [...new Set(databasePaths.map((path) => relative(sandbox, path)))].sort() })
+} catch (error) {
+  failure = String(error.stack ?? error)
+  console.error(requests.slice(-10).map(({ owner, marker, tools, compaction, compactSummary, outputs }) => ({ owner, marker, tools: tools.length, compaction, compactSummary, outputs: outputs.length })))
+}
+finally {
+  for (const release of holds.values()) release()
+  const signal = (name) => {
+    if (!server?.pid) return false
+    try { process.kill(-server.pid, name); return true } catch (error) { if (error.code !== "ESRCH") throw error; return false }
+  }
+  try {
+    signal("SIGTERM")
+    if (server?.pid) {
+      const watchdog = setTimeout(() => signal("SIGKILL"), 5000)
+      let deadline
+      try { await Promise.race([exited, new Promise((_, reject) => {
+        deadline = setTimeout(() => reject(new Error("server cleanup timed out")), 10000)
+      })]) } finally { clearTimeout(watchdog); clearTimeout(deadline) }
+    }
+    signal("SIGKILL")
+    cleanup.processGone = await until(() => !signal(0), "process group cleanup", 5000)
+  } catch (error) { failure ??= String(error.stack ?? error) }
+  mock.closeAllConnections()
+  if (mock.listening) await new Promise((done) => mock.close(done))
+  cleanup.mockClosed = !mock.listening
+  if (sandbox) rmSync(sandbox, { recursive: true, force: true })
+  cleanup.sandboxRemoved = !sandbox || !existsSync(sandbox)
+}
+if (!Object.values(cleanup).every(Boolean)) failure ??= "sandbox cleanup failed"
+const receipt = { verdict: failure ? "FAIL" : "PASS", version, checks, requestCount: requests.length, cleanup, failure, errors }
+writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n")
+console.log(JSON.stringify({ ...receipt, checks: checks.length }, null, 2))
+process.exitCode = failure ? 1 : 0

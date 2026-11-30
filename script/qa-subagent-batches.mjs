@@ -43,7 +43,8 @@ const mock = http.createServer(async (req, res) => {
   if (req.url !== "/v1/responses" || req.method !== "POST") return res.writeHead(404).end()
   const chunks = []; for await (const chunk of req) chunks.push(chunk)
   const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
-  const lastUser = input.findLastIndex((item) => item.type === "message" && item.role === "user" && !/Iolaus Flow notice|<subagent /.test(JSON.stringify(item)))
+  const isReport = (item) => /<subagent sessionID=|<background-result kind=\\"subagent/.test(JSON.stringify(item))
+  const lastUser = input.findLastIndex((item) => item.type === "message" && item.role === "user" && !isReport(item) && !/Iolaus Flow notice/.test(JSON.stringify(item)))
   const text = JSON.stringify(input[lastUser] ?? "")
   if (body.tools?.length && text.includes("CHILD_FAIL")) return res.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "QA old failed batch", type: "invalid_request_error", code: "invalid_api_key" } }))
   const encoded = text.match(/QA_PLAN:([A-Za-z0-9+/=]+)/)?.[1]
@@ -52,12 +53,15 @@ const mock = http.createServer(async (req, res) => {
   if (body.tools?.length && encoded) {
     let offset = 0
     // Subagent calls return at once. A `{ reports: n }` step ends the turn until n child reports have woken this session.
-    const reports = input.slice(lastUser).filter((item) => /<subagent sessionID=/.test(JSON.stringify(item))).length
+    const reports = input.slice(lastUser).filter(isReport).length
     for (const step of JSON.parse(Buffer.from(encoded, "base64").toString())) {
       if (!Array.isArray(step)) { if (outputs.length === offset && reports < step.reports) { waiting = true; break } continue }
       if (outputs.length === offset) { calls = step; break }
       offset += step.length
     }
+  }
+  if (calls?.some((call) => call.args.description === "Independent")) {
+    await until(() => observed().some((run) => run.definition.nodes.some((node) => node.title === "Grandchild")), "grandchild recorded before independent call")
   }
   requests.push({ encoded, outputs: outputs.map((item) => item.output), done: !calls && !waiting })
   res.writeHead(200, { "content-type": "text/event-stream" })

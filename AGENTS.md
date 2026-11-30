@@ -37,8 +37,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Runtime
 
-- Iolaus is written against `@opencode/plugin/effect` targeting OpenCode 2.3.0
-  (`@opencode/plugin: 2.3.0`, `@opencode/schema: 2.3.0`). The entry is
+- Iolaus is written against `@opencode/plugin/effect` targeting OpenCode 2.4.3
+  (`@opencode/plugin: 2.4.3`, `@opencode/schema: 2.4.3`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
   `command.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
   `tool.hook`, `rpc.register`) is an Effect in the plugin's `Scope`, and the
@@ -52,7 +52,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `src/effect-bridge.ts` lifts the Promise-authored ast_grep and gh tools into
   the Effect editor. `effect@4.1.0` is an exact peer and dependency pinned to the
   host's version and client peer contract, with
-  `@opentui/core` and `@opentui/solid` `>=0.8.4` (the host's OpenTUI 0.8 line). `Tool` is imported from
+  `@opentui/core` and `@opentui/solid` `>=0.9.9` (the host's OpenTUI 0.9 line). `Tool` is imported from
   `@opencode/plugin/effect` (exported since 2.3.0), so `Tool.Error` is the host's class, not a bundled copy. Bundled builds externalize
   `effect`, `effect/*`, `@opencode/plugin`, and `@opentui/core` so runtime execution
   consumes the host's singleton instances and avoids symbol/type mismatches across packages.
@@ -130,14 +130,20 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   interaction without forcing session switching. Calling `wait` is optional and
   blocks until terminal state (`completed`, `failed`, `cancelled`), including across
   human gates; `snapshot` and `node` inspect execution state and results on demand without blocking.
-- Committed gate and terminal notices (`src/dag/notices.ts`): when a gate pauses
-  for review (`node.waiting`) or a flow reaches a terminal state (`run.completed`,
-  `run.failed`, `run.cancelled`), Iolaus enqueues a synthetic notice to the owner
-  session via `session.synthetic` with `delivery: "queue"` and `resume: false`.
-  These notices are admitted to the owner session's durable inbox without waking
-  the model or triggering an unwanted continuation turn (they do not immediately
-  write to persisted conversation history or claim the queued input is already consumed).
-  Observed native subagent runs do not send notices.
+- Committed Flow notices (`src/dag/notices.ts`) use `session.synthetic` with
+  `delivery: "queue"`. Completion, failure, gates and child questions wake the
+  owner (`resume: true`); cancellation and owner-model rescue stay queued without
+  waking. Durable IDs prevent duplicate wakeups on reload. Observed native calls
+  send no Flow notice; only the user decides gates.
+- Scheduled Flow children receive `iolaus_ask`, not native `question` or the
+  owner's mode body. A recorded question parks the child in `waiting_input`
+  without settling its dependents. The owner can call `iolaus_flow reply`, or
+  the user can reply in the TUI (`i`); the first answer wins, identical repeats
+  are idempotent, and recovery continues the same child session.
+- Host permission and form prompts on verified Flow children or descendants
+  appear in the RPC view without waking the owner. Use `p` in the TUI; permissions
+  offer Allow once or Reject. Flow colors are calibrated against the active theme
+  surface; settled cards use neutral borders and only the success glyph is tinted.
 - Live steering (`action: "steer"` in `src/dag/controller.ts`, schema in `src/dag/tool.ts`,
   runner dispatch in `src/dag/runner.ts`, authorization in `src/roles/steering.ts`):
   allows the owner session to supplement an active child task without switching sessions
@@ -337,7 +343,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   configured model.
 - Restart recovery never replays a prompt. It starts once the plugin has finished
   registering (`recoveryReady`, resolved at the end of setup, so settled and launched
-  nodes see every hook, tool and RPC), on the runs that were open when the controller was
+  nodes see every hook, tool and RPC). A replacement host scope takes over the canonical
+  controller even when the old scope is still finalizing. Recovery uses runs open when the controller was
   built. When a controller starts (plugin
   reload or restart) it reattaches every starting/running node whose child
   session already received its prompt (`runner.reattach`, no new prompt) and
@@ -397,9 +404,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   pausing after 3 tool-less turns or 50 continuations; DAG nodes and subagents never
   loop. No timer drives continuation: the hook runs when the host would
   let the session go idle with nothing pending, and input it admits continues the same
-  execution. A session whose own subagent or image job is still running is not
-  continued (`iolaus.goal.waiting`): that job's report wakes it, the loop decides at the
-  end of that turn, and the delegating turn's tool calls count for it. `/goal` takes the
+  execution. The loop waits for the session's own running subagent, image, Code Mode,
+  and video jobs (`iolaus.goal.waiting`), not for descendant jobs or background shells.
+  The job's live report wakes the owner and the tool calls from before the wait still count. `/goal` takes the
   host's `pause`/`resume`/`clear` words as well as an objective (a resume starts a fresh
   continuation budget). Iolaus's `/goal` replaces the host's `opencode.goal` command of the
   same name (the later registration wins). It operates on Iolaus state, not the host's
@@ -459,6 +466,6 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 Use Bun for development. Verify model routing, registration, configuration, native tool contracts, and shipped-copy equality. Do not test authored prose wording, section order, or length. Standard test checks include `bun test` (unit and steering regression suites), `bun run typecheck`, `bun run check:package` (build and active manifest hashes), and `bun run check:reference` (800 snapshot files).
 
-Runtime changes require a real OpenCode session in an isolated HOME/XDG sandbox with a local mock model. Record both positive and negative cases, host-state isolation and process cleanup under `.iolaus/evidence/`. Reusable live validation is executed via `node script/qa-flow-steering.mjs <evidence-dir>`. Shipped verification evidence lives in `.iolaus/evidence/flow-steering-sdk/` (`owner-interruption-final` recording 35 checks, alongside `dependencies-live-final` and `runtime-final`), verifying nonblocking creation, live supplement delivery, child response capture, unchanged agent/model, queued non-waking terminal notices, host-state isolation, and sandbox process cleanup. Same-session fallback and owner-model rescue run on stock OpenCode 2.0.28 with no host patch: `node script/qa-owner-rescue.mjs <evidence-dir>` (evidence `.iolaus/evidence/owner-rescue/same-session-live`), host contract probe `.iolaus/evidence/owner-rescue/same-session-probe/run3`. The `host-contract/`, `upstream-inbox/` and `implementation-smoke/` directories record the superseded fresh-session handoff design and its `session.inbox.list` patch; they are historical only. Claims of live compatibility are strictly bounded to verified evidence. The OpenCode 2.3.0 runs of the live QA scripts (`qa-roles`, `qa-live`, `qa-borrows`, `qa-flow-steering`, `qa-flow-session-fixes`, `qa-subagent-batches`, `qa-dag-recover`, `qa-tui`, `qa-owner-rescue`) are under `.iolaus/evidence/opencode-2.3/`; `qa-roles` carries the always-background subagent cases (a delegating Flow node settles with its post-report reply, cancel stops a node's subagents, the goal loop waits for a report).
+Runtime changes require a real OpenCode session in an isolated HOME/XDG sandbox with a local mock model. Record positive and negative cases, host-state isolation and process cleanup as compact receipts in `.iolaus/evidence/`. Run `node script/qa-flow-communication.mjs <evidence-dir>` for wake, reply and host-prompt recovery, `qa-flow-steering.mjs` for admission races, and `qa-tui.mjs` for interactive dialogs. OpenCode 2.4.3 receipts are indexed in `.iolaus/evidence/opencode-2.4/`; `opencode-2.3/` and `flow-steering-sdk/` describe earlier host and notice behavior.
 
 Deliver changes through task-owned worktrees and pull requests. Preserve user changes and merge using merge commits after the relevant checks pass.

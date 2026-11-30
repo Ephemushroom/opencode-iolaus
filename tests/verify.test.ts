@@ -100,14 +100,14 @@ test("hook appends the report to completed mutations only", async () => {
   const traces: unknown[] = []
   await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never,
     { directory: async () => dir, trace: (event, data) => traces.push({ event, ...data }), config: { checkers: [] } })))
-  const event = { tool: "edit", status: "completed", sessionID: "ses_1", agent: "sisyphus", input: { filePath: "src/a.ts" }, result: { output: "ok", content: "Edited." } }
+  const event = { id: "call", messageID: "assistant", tool: "edit", status: "completed", sessionID: "ses_1", agent: "sisyphus", codemode: false, input: { filePath: "src/a.ts" }, result: { output: "ok", content: "Edited." } }
   await Effect.runPromise(handler!(event))
   expect(event.result.content).toContain("[iolaus verify] 1 issue")
   expect(event.result.content).toContain("comment-check: src/a.ts:1")
-  const read = { tool: "read", status: "completed", sessionID: "ses_1", agent: "x", input: { filePath: "src/a.ts" }, result: { content: "text" } }
+  const read = { ...event, tool: "read", result: { content: "text" } }
   await Effect.runPromise(handler!(read))
   expect(read.result.content).toBe("text")
-  const failed = { tool: "edit", status: "error", sessionID: "ses_1", agent: "x", input: { filePath: "src/a.ts" }, error: {} }
+  const failed = { ...event, status: "error", error: { message: "Edit failed" } }
   await Effect.runPromise(handler!(failed))
   expect(traces.filter((t) => (t as { event: string }).event === "iolaus.verify.ran")).toHaveLength(1)
   rmSync(dir, { recursive: true, force: true })
@@ -339,7 +339,7 @@ test("interrupting the registered hook stops its checker and suppresses late pos
   const body = `const fs = require('node:fs'); process.on('SIGTERM', () => { fs.writeFileSync(${JSON.stringify(stopped)}, 'stopped'); process.exit(2) }); fs.writeFileSync(${JSON.stringify(ready)}, String(process.pid)); console.log('other.ts(1,1): error: unrelated'); setInterval(() => {}, 1000)`
   await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never,
     { directory: async () => dir, trace: (event) => traces.push(event), config: { checkers: [{ name: "waiting", argv: ["node", "-e", body] }], timeoutMs: 10_000 } })))
-  const event = { tool: "patch", status: "completed", sessionID: "ses_cancel", agent: "sisyphus", input: { path: "a.ts" }, result: { content: "Edited." } }
+  const event = { id: "call", messageID: "assistant", tool: "patch", status: "completed", sessionID: "ses_cancel", agent: "sisyphus", codemode: false, input: { path: "a.ts" }, result: { content: "Edited." } }
   const fiber = Effect.runFork(handler(event))
   const waitFor = async (path: string) => {
     const deadline = Date.now() + 1000
@@ -372,7 +372,7 @@ test("an interrupted hook does not resume after directory lookup finishes", asyn
   const traces: string[] = []
   await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never,
     { directory: () => { enteredDirectory(); return directory }, trace: (event) => traces.push(event), config: { checkers: [] } })))
-  const event = { tool: "write", status: "completed", sessionID: "ses_lookup", agent: "sisyphus", input: { path: "a.ts" }, result: { content: "Written." } }
+  const event = { id: "call", messageID: "assistant", tool: "write", status: "completed", sessionID: "ses_lookup", agent: "sisyphus", codemode: false, input: { path: "a.ts" }, result: { content: "Written." } }
   const fiber = Effect.runFork(handler(event))
   try {
     await entered

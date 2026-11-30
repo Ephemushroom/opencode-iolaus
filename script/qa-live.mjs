@@ -74,8 +74,9 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse(Buffer.concat(chunks).toString())
     const tools = (body.tools ?? []).map((t) => t.name ?? t.function?.name)
     const input = JSON.stringify(body.input)
-    // generate.text (judge nodes) sends no instructions; keep the field a string so assertions can call .includes on it.
-    const record = { scenario: active.name, model: body.model, reasoning: body.reasoning ?? null, service_tier: body.service_tier ?? null, tools, input, instructions: body.instructions ?? "" }
+    const instructions = [body.instructions ?? "", ...(body.input ?? []).filter((item) => ["system", "developer"].includes(item.role)).map((item) =>
+      typeof item.content === "string" ? item.content : item.content.map((part) => part.text).join("\n"))].join("\n")
+    const record = { scenario: active.name, model: body.model, reasoning: body.reasoning ?? null, service_tier: body.service_tier ?? null, tools, input, instructions }
     requests.push(record)
     appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify(record) + "\n")
     assert.ok(requests.length < 200, "Unexpected model loop")
@@ -479,7 +480,7 @@ try {
          const children = captured.filter((r) => JSON.parse(r.input).some((item) => item?.type === "message" && JSON.stringify(item).includes("<iolaus-dag-child>")))
          assert.ok(children.length >= 3, `DAG worker children were not prompted with the child marker (${children.length})`)
          assert.ok(children.every((r) => !r.instructions.includes("<iolaus-mode-dag")), "a DAG worker child was told to create another run")
-         assert.ok(children.every((r) => r.instructions.includes("<ultrawork-mode>")), "DAG worker children did not get the ultrawork prompt")
+          assert.ok(children.every((r) => !r.instructions.includes("<ultrawork-mode>") && r.instructions.includes("<iolaus-flow-child>")), "DAG worker children inherited the owner mode or lacked the child contract")
          const order = traces.filter((t) => t.event === "iolaus.dag.node.completed").map((t) => t.nodeID)
          assert.deepEqual(order, ["work", "review", "work1", "review1", "work2", "review2"], `loop rounds ran out of order: ${order}`)
          // Dynamic loop: the graph started as work/review/accept and grew one pair per FAIL; reviews are judge nodes (no child session).
@@ -494,7 +495,6 @@ try {
          const work = texts.find((t) => t.includes("Achieve this goal end to end"))
          assert.ok((work ?? "").includes("<iolaus-mode:ultrawork>"), "work child prompt lacks the ultrawork marker")
          assert.ok(traces.some((t) => t.event === "iolaus.mode.rendered" && t.dag === "ultrawork"), "commanding session did not render the DAG instruction")
-         assert.ok(traces.filter((t) => t.event === "iolaus.mode.rendered" && t.dag === null).length >= 3, "ultrawork prompt was not rendered for the loop's worker children")
          const fix2 = texts.find((t) => t.includes("Round 2: the reviewer rejected"))
          assert.ok(fix2 && fix2.includes("IOLAUS_ULTRAWORK_FIX1") && fix2.includes("Scenario 3 lacks evidence"), "work2 prompt lacks the previous fix and review inputs")
        }

@@ -47,6 +47,11 @@ export function openDatabase(path: string): Database {
       run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       node_id TEXT NOT NULL, value_json TEXT NOT NULL, PRIMARY KEY (run_id, node_id)
     );
+    CREATE TABLE IF NOT EXISTS dag_turn_deliveries (
+      run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
+      session_id TEXT NOT NULL, token TEXT NOT NULL, message_id TEXT NOT NULL, delivered_at INTEGER NOT NULL,
+      PRIMARY KEY (session_id, token, message_id)
+    );
     CREATE TABLE IF NOT EXISTS dag_node_recovery (
       run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       node_id TEXT NOT NULL, value_json TEXT NOT NULL, PRIMARY KEY (run_id, node_id)
@@ -59,6 +64,21 @@ export function openDatabase(path: string): Database {
       event_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       value_json TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS dag_questions (
+      question_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
+      node_id TEXT NOT NULL, generation INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+      attempt INTEGER NOT NULL, token TEXT NOT NULL, session_id TEXT NOT NULL,
+      agent TEXT NOT NULL, model TEXT NOT NULL, asking_message_id TEXT NOT NULL, call_id TEXT NOT NULL,
+      question TEXT NOT NULL, created_at INTEGER NOT NULL, parked_at INTEGER,
+      answer TEXT, answered_by TEXT CHECK (answered_by IN ('owner','user')), answered_at INTEGER,
+      phase TEXT NOT NULL CHECK (phase IN ('open','reserved','admitted','cancelled','unresolved')),
+      continuation_message_id TEXT NOT NULL UNIQUE, error TEXT,
+      UNIQUE(session_id, asking_message_id, call_id),
+      CHECK ((answer IS NULL AND answered_by IS NULL AND answered_at IS NULL)
+        OR (answer IS NOT NULL AND answered_by IS NOT NULL AND answered_at IS NOT NULL))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS dag_questions_one_open ON dag_questions(run_id,node_id) WHERE phase IN ('open','reserved');
+    CREATE INDEX IF NOT EXISTS dag_questions_run_node ON dag_questions(run_id,node_id,created_at);
     CREATE TABLE IF NOT EXISTS dag_actions (
       action_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT,
       kind TEXT NOT NULL, idempotency_key TEXT NOT NULL, payload_json TEXT,

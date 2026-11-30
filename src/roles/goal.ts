@@ -1,4 +1,5 @@
 import { Cause, Effect, Exit } from "effect"
+import type { SessionIdleBackground } from "@opencode/plugin/effect/session"
 import type { Tool } from "@opencode/schema/tool"
 import type { SessionStateStore } from "../database"
 import { randomUUID } from "node:crypto"
@@ -117,21 +118,7 @@ export function continuationPrompt(goal: Goal): string {
   ].join("\n")
 }
 
-/**
- * The part of the host's `experimental.idle` background list the loop reads: a `subagent` or `image` job
- * owned by the session itself wakes it when it finishes. Other fields are the host's and are not read.
- */
-export interface IdleBackground {
-  readonly kind: string
-  readonly sessionID: string
-  readonly childSessionID?: string
-  readonly agent?: string
-  readonly description?: string
-  readonly model?: string
-  readonly path?: string
-  readonly shellID?: string
-  readonly command?: string
-}
+const GOAL_WAIT_JOBS = new Set<SessionIdleBackground["kind"]>(["subagent", "image", "codemode", "video"])
 
 export interface GoalRuntimePorts {
   readonly read: (sessionID: string) => Goal | null
@@ -153,7 +140,7 @@ export function createGoalRuntime(ports: GoalRuntimePorts) {
   const inflight = new Set<string>()
   const fingerprint = (goal: Goal | null) => JSON.stringify(goal)
 
-  const decide = (sessionID: string, background: readonly IdleBackground[]) => Effect.gen(function* () {
+  const decide = (sessionID: string, background: readonly SessionIdleBackground[]) => Effect.gen(function* () {
     if (!(yield* ports.isGoalSession(sessionID))) {
       calls.delete(sessionID)
       return
@@ -163,7 +150,7 @@ export function createGoalRuntime(ports: GoalRuntimePorts) {
       calls.delete(sessionID)
       return
     }
-    if (background.some((work) => (work.kind === "subagent" || work.kind === "image") && work.sessionID === sessionID)) {
+    if (background.some((work) => work.sessionID === sessionID && GOAL_WAIT_JOBS.has(work.kind))) {
       ports.trace?.("iolaus.goal.waiting", { sessionID })
       return
     }
@@ -205,10 +192,10 @@ export function createGoalRuntime(ports: GoalRuntimePorts) {
       })
     },
     /**
-     * Runs when the host would let the session go idle. The session's own running subagent or image job
-     * wakes it with a report, so the loop leaves the decision to that turn instead of continuing now.
+     * Runs when the host would let the session go idle. For jobs the goal waits on, the host's
+     * completion report wakes their owner and the loop decides at the end of that turn.
      */
-    idle(sessionID: string, background: readonly IdleBackground[] = []): Effect.Effect<void> {
+    idle(sessionID: string, background: readonly SessionIdleBackground[] = []): Effect.Effect<void> {
       return Effect.suspend(() => {
         if (inflight.has(sessionID)) return Effect.void
         const goal = fingerprint(ports.read(sessionID))

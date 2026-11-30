@@ -1,15 +1,133 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
-import { IOLAUS_DAG_RPC } from "../dag/rpc"
+import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
 import { trace } from "../trace"
-import { createDagQuery, dagTarget, matchesDagEvent, type DagState } from "./data"
+import { createDagQuery, dagTarget, matchesDagEvent, type DagState, type DagTarget } from "./data"
+import type { DagViewRun } from "./view"
+
+const RECENT_EVENT_WINDOW_MS = 5_000
+
+export interface DagNotifier {
+  readonly onUpdated: (sessionID: string, event: { readonly runID: string; readonly sequence: number; readonly type: string }, now?: number) => void
+  readonly onHostPromptChanged: (sessionID: string, event: HostPromptChanged) => void
+  readonly reconcile: (sessionID: string, runs: readonly DagViewRun[], now?: number) => void
+}
+
+export function createDagNotifier(
+  notify: Context["attention"]["notify"],
+  onError: (error: unknown) => void = (error) => trace("iolaus.tui.notification.failed", { error: String(error) }),
+): DagNotifier {
+  const seen = new Set<string>()
+  const recentEventAt = new Map<string, number>()
+
+  const emit = (message: string, sound: "question" | "permission") => {
+    void notify({
+      title: "Iolaus Flow",
+      message,
+      notification: { when: "always" },
+      sound: { name: sound, when: "always" },
+    }).catch(onError)
+  }
+
+  const remember = (key: string): boolean => {
+    if (seen.has(key)) return false
+    if (seen.size > 1000) seen.clear()
+    seen.add(key)
+    return true
+  }
+
+  return {
+    onUpdated(sessionID, event, now = Date.now()) {
+      if (event.type === "node.waiting") {
+        if (!remember(`updated:${sessionID}:${event.runID}:${event.sequence}:waiting`)) return
+        recentEventAt.set(`${sessionID}:${event.runID}:waiting`, now)
+        emit("A gate is waiting for your decision", "question")
+        return
+      }
+      if (event.type === "node.waiting_input") {
+        if (!remember(`updated:${sessionID}:${event.runID}:${event.sequence}:waiting_input`)) return
+        recentEventAt.set(`${sessionID}:${event.runID}:waiting_input`, now)
+        emit("A Flow agent is waiting for your reply", "question")
+      }
+    },
+    onHostPromptChanged(sessionID, event) {
+      if (event.change !== "added") return
+      if (!remember(`prompt:${sessionID}:${event.kind}:${event.promptSessionID}:${event.id}`)) return
+      emit(
+        event.kind === "permission" ? "A Flow agent needs permission" : "A Flow agent has a pending form",
+        event.kind === "permission" ? "permission" : "question",
+      )
+    },
+    reconcile(sessionID, runs, now = Date.now()) {
+      for (const run of runs) {
+        const recentGate = now - (recentEventAt.get(`${sessionID}:${run.runID}:waiting`) ?? -Infinity) < RECENT_EVENT_WINDOW_MS
+        const recentInput = now - (recentEventAt.get(`${sessionID}:${run.runID}:waiting_input`) ?? -Infinity) < RECENT_EVENT_WINDOW_MS
+        for (const node of run.nodes) {
+          if (node.question?.phase === "awaiting_answer") {
+            const key = `question:${sessionID}:${node.question.id}`
+            if (remember(key) && !recentInput) {
+              emit("A Flow agent is waiting for your reply", "question")
+            }
+          }
+          if (run.status === "paused" && node.status === "waiting_approval") {
+            const key = `gate:${sessionID}:${run.runID}:${run.generation}:${node.id}`
+            if (remember(key) && !recentGate) {
+              emit("A gate is waiting for your decision", "question")
+            }
+          }
+          for (const prompt of node.hostPrompts ?? []) {
+            const key = `prompt:${sessionID}:${prompt.kind}:${prompt.sessionID}:${prompt.id}`
+            if (remember(key)) {
+              emit(
+                prompt.kind === "permission" ? "A Flow agent needs permission" : "A Flow agent has a pending form",
+                prompt.kind === "permission" ? "permission" : "question",
+              )
+            }
+          }
+        }
+      }
+    },
+  }
+}
+
+export function useDagAttention(context: Context) {
+  const rpc = context.client.rpc(IOLAUS_DAG_RPC)
+  const notifier = createDagNotifier((options) => context.attention.notify(options))
+  const activeTarget = (): DagTarget | undefined => {
+    const route = context.ui.router.current()
+    return route.type === "session" ? dagTarget(context, route.sessionID) : undefined
+  }
+  onMount(() => {
+    const offUpdated = rpc.events.on("updated", (event) => {
+      const target = activeTarget()
+      if (!target || !matchesDagEvent(target, event)) return
+      notifier.onUpdated(target.sessionID, event.data)
+    })
+    const offPrompt = rpc.events.on("hostPromptChanged", (event) => {
+      const target = activeTarget()
+      if (!target || !matchesDagEvent(target, event)) return
+      notifier.onHostPromptChanged(target.sessionID, event.data)
+    })
+    onCleanup(() => {
+      offUpdated()
+      offPrompt()
+    })
+  })
+}
 
 export function useDagData(props: { readonly sessionID: string; readonly context: Context }, notify = false) {
   const { context } = props
   const rpc = context.client.rpc(IOLAUS_DAG_RPC)
   const target = createMemo(() => dagTarget(context, props.sessionID))
   const [state, setState] = createSignal<DagState>({ status: "loading", runs: [] })
-  const query = createDagQuery((input, options) => rpc.snapshot(input, options), setState)
+  const notifier = notify ? createDagNotifier((options) => context.attention.notify(options)) : undefined
+  const query = createDagQuery(
+    (input, options) => rpc.snapshot(input, options),
+    (next) => {
+      setState(next)
+      if (notifier && next.status === "ready") notifier.reconcile(target().sessionID, next.runs)
+    },
+  )
   const refresh = () => query.refresh(target())
   createEffect(on(target, () => { void refresh() }))
   onCleanup(() => query.dispose())
@@ -24,16 +142,24 @@ export function useDagData(props: { readonly sessionID: string; readonly context
       void refresh()
     }, 1000)
     onCleanup(() => clearInterval(poll))
-    const off = rpc.events.on("updated", (event) => {
-      if (!matchesDagEvent(target(), event)) return
+    const offUpdated = rpc.events.on("updated", (event) => {
+      const current = target()
+      if (!matchesDagEvent(current, event)) return
       last = Date.now()
+      notifier?.onUpdated(current.sessionID, event.data)
       void refresh()
-      if (notify && event.data.type === "node.waiting") {
-        void context.attention.notify({ title: "Iolaus Flow", message: "A gate is waiting for your decision", notification: { when: "always" } })
-          .catch((error) => trace("iolaus.tui.notification.failed", { error: String(error) }))
-      }
     })
-    onCleanup(off)
+    const offPrompt = rpc.events.on("hostPromptChanged", (event) => {
+      const current = target()
+      if (!matchesDagEvent(current, event)) return
+      last = Date.now()
+      notifier?.onHostPromptChanged(current.sessionID, event.data)
+      void refresh()
+    })
+    onCleanup(() => {
+      offUpdated()
+      offPrompt()
+    })
   })
   return { rpc, target, state, refresh, runs: () => state().runs }
 }

@@ -22,7 +22,8 @@ import { effectTool } from "./effect-bridge"
 import { homeContract, provisionHome, resolveHome } from "./home"
 import { loadGlobalConfig } from "./global-config"
 import { SessionStateStore } from "./database"
-import { registerRoles } from "./roles/register"
+import { readRole, registerRoles } from "./roles/register"
+import { loadPlan } from "./roles/plan"
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./session-state"
@@ -30,6 +31,8 @@ import { DagValidationError } from "./dag/errors"
 import { admitTier, tierSource, type TierSession } from "./roles/tier"
 import { admitSteering, rescueRoleAllowed } from "./roles/steering"
 import { createOpenCodeDagNotifier } from "./dag/notices"
+import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
+import { createHostPromptObserver, type HostPromptObserver } from "./dag/host-prompts"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -71,20 +74,20 @@ export default Plugin.define({
       const lane = agentName(agent) ?? categoryName(agent)
       return lane ? laneFallbacks(lane, models) : []
     }
-    yield* ctx.session.hook("context", (event) => composeContext(event, ctx, options, homeContract(home)))
-
     // The RPC registration is created after the controller, so events emitted before it exists are dropped.
     let emit: ((sessionID: string, runID: string, sequence: number, type: string) => Effect.Effect<void, unknown>) | undefined
+    let hostPrompts: HostPromptObserver | undefined
     const state = new SessionStateStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => state.close()))
     const getTierSession = (sessionID: string): Effect.Effect<TierSession, DagValidationError> => ctx.session.get({ sessionID: sessionID as never }).pipe(
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
     const recoveryReady = yield* Deferred.make<void>()
-    const controller = createDagController({
+    const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
-      runner: createOpenCodeDagRunner(ctx),
+      runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn)),
+      replaceExisting: true,
       rescue: options.rescue,
       recoveryReady: Deferred.await(recoveryReady),
       defaultModel,
@@ -97,17 +100,39 @@ export default Plugin.define({
       }),
       trace,
       admitSteer: (owner, node) => admitSteering(ctx, state, owner, node),
+      admitReply: (run, node) => Effect.gen(function* () {
+        if (!run.authorizedPlan || node.definition.agent !== "atlas") return
+        const sessionID = node.execution!.sessionID
+        const role = readRole(state, sessionID)
+        const directory = yield* sessionDirectory(ctx, sessionID)
+        if (role?.role !== "ticket" || role.plan !== run.authorizedPlan || !loadPlan(directory, run.authorizedPlan).ok) {
+          return yield* Effect.fail(new DagValidationError("Atlas ticket authorization is no longer valid"))
+        }
+      }),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       notifier: createOpenCodeDagNotifier(ctx.session),
-      onEvent: (event, sessionID) => Effect.andThen(stateSync.refresh(sessionID), emit?.(sessionID, event.runID, event.sequence, event.type) ?? Effect.void),
+      onEvent: (event, sessionID) => Effect.gen(function* () {
+        yield* stateSync.refresh(sessionID)
+        yield* emit?.(sessionID, event.runID, event.sequence, event.type) ?? Effect.void
+        yield* hostPrompts?.prune() ?? Effect.void
+      }),
     })
+    yield* Effect.addFinalizer(() => controller.close)
+    yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
+      const flowChild = yield* flowChildContext(controller, ctx.session, event)
+      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild }
+      yield* composeContext(event, renderHost, options, homeContract(home))
+    }))
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
     state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
     // The host copies the parent's instruction entries into a fork, but the goal, role and runs they describe stay
     // with the parent: the fork owns none of them, so its entry is recomputed (and normally removed).
     yield* ctx.session.hook("fork", (event) => stateSync.refresh(String(event.sessionID)))
-    yield* Effect.addFinalizer(() => controller.close)
-    yield* ctx.tool.transform((editor) => editor.add(createDagTool(controller)))
+    yield* ctx.tool.transform((editor) => {
+      editor.add(createDagTool(controller))
+      editor.add(createDagAskTool(controller, ctx.session))
+    })
+    yield* registerDagQuestionGuard(ctx, controller)
     yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace })
     yield* registerFlowContinuationGuard(ctx, controller)
     // After the role guard, so a refused subagent call is not recorded.
@@ -146,8 +171,10 @@ export default Plugin.define({
     }
     trace("iolaus.verify.registered", { enabled: options.verify !== false, configured: typeof options.verify === "object" })
 
-    const rpc = yield* registerDagRpc(ctx, controller).pipe(Effect.orDie)
+    hostPrompts = createHostPromptObserver(ctx, controller, (change) => rpc.events.emit("hostPromptChanged", change), trace)
+    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
     emit = (sessionID, runID, sequence, type) => rpc.events.emit("updated", { sessionID, runID, sequence, type })
+    yield* hostPrompts.start
     // Everything is registered: recovery may settle and launch nodes now. The host publishes `plugin.updated` only
     // when its plugin inventory changes, which a hot reload of this plugin does not, so that event cannot be the signal.
     yield* Deferred.succeed(recoveryReady, undefined)

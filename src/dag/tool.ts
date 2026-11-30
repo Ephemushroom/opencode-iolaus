@@ -17,6 +17,8 @@ type DagInput = {
   readonly note?: unknown
   readonly text?: unknown
   readonly request_id?: unknown
+  readonly question_id?: unknown
+  readonly answer?: unknown
   readonly definition?: unknown
   readonly template?: unknown
 }
@@ -86,12 +88,15 @@ const DEFINITION_SCHEMA = {
 const inputSchema = {
   type: "object",
   properties: {
-    action: { type: "string", enum: ["create", "template", "snapshot", "node", "wait", "cancel", "retry", "resume", "approve", "reject", "amend", "steer"] },
+    action: { type: "string", enum: ["create", "template", "snapshot", "node", "wait", "cancel", "retry", "resume", "approve", "reject", "amend", "steer", "reply"],
+      description: "Reply answers a child's recorded question and resumes that same session. Wait blocks through gates and questions; stay available instead if you expect to handle them." },
     run_id: { type: "string" },
     node_id: { type: "string" },
     note: { type: "string" },
     text: { type: "string", minLength: 1, description: "Supplemental task information for an active scheduled child; never changes its agent or model." },
     request_id: { type: "string", minLength: 1, description: "Required for steer. A stable unique request id; reuse only for the same node and text to inspect its durable delivery state without resending." },
+    question_id: { type: "string", minLength: 1, description: "For reply, use the exact question ID from the notice or node inspection." },
+    answer: { type: "string", minLength: 1, maxLength: 4000, description: "For reply, the answer to a child's recorded question. Only answer from established context or the user's decision." },
     definition: DEFINITION_SCHEMA,
     template: {
       type: "object",
@@ -178,6 +183,7 @@ export function createDagTool(controller: DagController): Tool.Info {
           case "reject": return controller.reject(runID(), sessionID, nodeID(), note)
           case "amend": return controller.amend(runID(), sessionID, definition(input.definition))
           case "steer": return controller.steer(runID(), sessionID, nodeID(), requiredString(input.text, "text"), requiredString(input.request_id, "request_id"))
+          case "reply": return controller.reply(runID(), sessionID, nodeID(), requiredString(input.answer, "answer"), "owner", input.question_id === undefined ? undefined : requiredString(input.question_id, "question_id"))
           default: return Effect.fail(new Error(`Unknown DAG action: ${action}`))
         }
       })

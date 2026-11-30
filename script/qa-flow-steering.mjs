@@ -50,7 +50,7 @@ const mock = http.createServer(async (request, response) => {
   try {
     const chunks = []; for await (const chunk of request) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
-    const lastUser = input.findLastIndex((item) => item.type === "message" && item.role === "user" && !/Iolaus Flow notice|<subagent /.test(JSON.stringify(item)))
+    const lastUser = input.findLastIndex((item) => item.type === "message" && item.role === "user" && !/Iolaus Flow notice|<subagent |<background-result /.test(JSON.stringify(item)))
     const last = JSON.stringify(input[lastUser] ?? ""), all = JSON.stringify(input)
     const command = last.match(/QA_COMMAND:([A-Za-z0-9+/=]+)/)?.[1]
     const first = JSON.stringify(input.find((item) => item.type === "message" && item.role === "user") ?? "")
@@ -122,7 +122,7 @@ try {
   const inbox = async (id) => (await api("GET", `/api/session/${id}/inbox`)).data
   const command = async (id, args, name = "iolaus_flow") => {
     const encoded = Buffer.from(JSON.stringify({ name, args })).toString("base64")
-    await api("POST", `/api/session/${id}/prompt`, { text: `QA_COMMAND:${encoded}` }); await wait(id)
+    await api("POST", `/api/session/${id}/prompt`, { text: `QA_COMMAND:${encoded}`, delivery: "queue" }); await wait(id)
     const request = requests.findLast((item) => item.command === encoded && item.input.some((entry) => entry.type === "function_call_output"))
     if (!request) {
       const messages = await context(id)
@@ -133,6 +133,13 @@ try {
   }
   const runs = async (id = owner) => (await api("POST", `/api/rpc/iolaus-dag/snapshot?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: id } })).output.runs
   const run = async (runID) => (await runs()).find((item) => item.runID === runID)
+  const deliveredNotice = async (runID, pattern) => (await context(owner)).filter((item) => item.type === "synthetic" && item.metadata?.iolaus_dag_run === runID && pattern.test(item.text))
+  const wokeOwner = async (runID, pattern) => {
+    const notice = await until(async () => (await deliveredNotice(runID, pattern))[0], `delivered notice for ${runID}`)
+    await until(() => requests.some((item) => JSON.stringify(item.input).includes(notice.metadata.iolaus_flow_notice)), `owner provider turn for ${runID}`)
+    await wait(owner)
+    return notice
+  }
   // The host answers the reload before the replacement location has activated its plugins, so wait for the Flow RPC to return.
   const reloadHost = async () => {
     await api("POST", "/api/location/reload")
@@ -189,30 +196,29 @@ try {
   assert.equal(childContext.filter((item) => item.id === receipt.messageID).length, 1)
   writeFileSync(join(evidence, "identity-ordering.json"), JSON.stringify({ infoBefore, infoAfter, receipt, childContext, completed }, null, 2))
   passed("same agent/model, one supplement, stale idle/result fenced from downstream")
-  await until(async () => (await inbox(owner)).some((item) => item.payload?.metadata?.iolaus_dag_run === first.runID), "queued terminal notice")
-  const terminalCount = requests.length; await sleep(250); assert.equal(requests.length, terminalCount)
-  passed("terminal notice present in inbox without an owner provider turn")
+  await wokeOwner(first.runID, /The run completed/)
+  passed("completion notice wakes the owner")
   await reject("settled target", () => steer(first.runID, "implement", "settled"), /active flow|running node/)
   const gate = await create("human gate", [node("before", "gate-before"), { id: "gate", title: "human decision", kind: "gate", prompt: "Do not approve automatically", dependsOn: ["before"] }, node("pending", "pending", ["gate"]), node("tail", "must-not-run", ["pending"])])
   await until(() => holds.has("gate-before:old"), "before gate child"); release("gate-before:old")
   await until(async () => (await run(gate.runID)).status === "paused", "gate")
-  await until(async () => (await inbox(owner)).some((item) => item.payload?.metadata?.iolaus_dag_run === gate.runID), "queued gate notice")
-  const noticesBefore = (await inbox(owner)).filter((item) => item.payload?.metadata?.iolaus_flow_notice)
-  assert.ok(noticesBefore.length > 0)
-  const count = requests.length; await sleep(350); assert.equal(requests.length, count)
+  const gateNotice = await wokeOwner(gate.runID, /waiting for the user's decision/)
+  const count = requests.length
   assert.equal((await run(gate.runID)).status, "paused")
   await reloadHost()
-  const noticesAfter = (await inbox(owner)).filter((item) => item.payload?.metadata?.iolaus_flow_notice)
-  assert.deepEqual(noticesAfter.map((item) => item.id), noticesBefore.map((item) => item.id))
+  await sleep(350)
+  assert.equal(requests.length, count)
+  assert.deepEqual((await deliveredNotice(gate.runID, /waiting for the user's decision/)).map((item) => item.id), [gateNotice.id])
   assert.equal((await run(gate.runID)).status, "paused")
-  passed("gate/terminal notices queue without owner wake, reload dedupes, gate stays human-controlled", { noticeIDs: noticesAfter.map((item) => item.id) })
+  passed("gate notice wakes the owner once across reload and leaves the gate human-controlled", { noticeID: gateNotice.id })
   await reject("gate target", () => steer(gate.runID, "gate", "gate"), /gate or judge/)
   await reject("pending initial target", () => steer(gate.runID, "pending", "pending"), /pending/)
   await command(owner, { action: "reject", run_id: gate.runID, node_id: "gate", note: "explicit QA human rejection" })
   const rejected = await run(gate.runID)
   assert.equal(rejected.status, "failed")
   assert.equal(rejected.nodes.find((n) => n.id === "tail").status, "blocked")
-  passed("gate rejection blocks the transitive tail and settles the flow")
+  await wokeOwner(gate.runID, /The run failed/)
+  passed("gate rejection blocks the transitive tail, settles the flow, and wakes the owner")
   const foreign = await session()
   const active = await create("refusals", [node("implement", "refusals")])
   await until(() => holds.has("refusals:old"), "refusal child")
@@ -241,6 +247,8 @@ try {
   await until(() => holds.has("judge"), "judge request")
   await reject("judge target", () => steer(judge.runID, "judge", "judge"), /gate or judge/)
   release("judge"); release("observed"); release("refusals:old")
+  await wokeOwner(judge.runID, /The run completed/)
+  await wokeOwner(active.runID, /The run completed/)
   passed("authorization refusals precede supplemental host/provider admission")
   const reload = await create("lost receipt reload", [node("implement", "reload"), { id: "after", title: "after", agent: "visual-engineering", model, prompt: "QA_DOWNSTREAM reload", dependsOn: ["implement"], inputs: [{ node: "implement" }] }])
   await until(() => holds.has("reload:old"), "reload child")
@@ -253,6 +261,7 @@ try {
   assert.equal((await steer(reload.runID, "implement", "reload-request")).messageID, reloadReceipt.messageID)
   release("reload:old"); release("reload:new")
   await until(async () => (await run(reload.runID)).status === "completed", "reload recovered result")
+  await wokeOwner(reload.runID, /The run completed/)
   const recoveredContext = await context((await run(reload.runID)).nodes.find((item) => item.id === "implement").sessionID)
   assert.equal(recoveredContext.filter((item) => item.id === reloadReceipt.messageID).length, 1)
   assert.equal(requests.filter((item) => item.marker === "reload" && item.supplement).length, 1)
@@ -262,9 +271,16 @@ try {
   const racing = steer(cancel.runID, "implement", "cancel-request")
   await racing; release("cancel:old")
   await until(() => holds.has("cancel:new"), "cancel supplement admitted")
-  const cancelled = command(owner, { action: "cancel", run_id: cancel.runID })
-  await racing; await cancelled; release("cancel:old"); release("cancel:new")
+  const beforeCancellation = requests.length
+  await api("POST", `/api/rpc/iolaus-dag/action?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner, action: "cancel", runID: cancel.runID, generation: cancel.generation } })
+  release("cancel:old"); release("cancel:new")
   assert.equal((await run(cancel.runID)).status, "cancelled")
+  const silent = await until(async () => (await inbox(owner)).find((item) => item.payload?.metadata?.iolaus_dag_run === cancel.runID), "silent cancellation in inbox")
+  assert.equal(silent.delivery, "queue")
+  await reloadHost(); await sleep(350)
+  assert.equal(requests.length, beforeCancellation)
+  assert.equal((await inbox(owner)).filter((item) => item.id === silent.id).length, 1)
+  passed("RPC cancellation queues exactly one notice without an owner wake, including across reload")
   await reject("steered execution cannot retry", () => command(owner, { action: "retry", run_id: cancel.runID }), /steered execution/)
   await reject("steered execution cannot resume", () => command(owner, { action: "resume", run_id: cancel.runID }), /steered execution/)
   await reloadHost()
@@ -302,11 +318,15 @@ try {
   passed("unsteered retry allocates a fresh child and execution token", { before: retryBefore.execution, after: retryAfter.execution })
   const notification = await create("notice lost ack", [{ id: "gate", title: "gate", kind: "gate", prompt: "explicit human only", dependsOn: [] }])
   await until(async () => (await run(notification.runID)).status === "paused", "notice gate")
+  await wokeOwner(notification.runID, /waiting for the user's decision/)
   const notificationSnapshot = await command(owner, { action: "snapshot", run_id: notification.runID })
   const notice = notificationSnapshot.notices[0]
   assert.equal(notice.state, "admitted")
   execFileSync("sqlite3", [db, `UPDATE dag_notices SET value_json=json_set(value_json,'$.state','reserved') WHERE run_id='${notification.runID}'`])
+  const countBeforeNoticeReload = requests.length
   await reloadHost()
+  await sleep(350)
+  assert.equal(requests.length, countBeforeNoticeReload)
   const afterNotice = await command(owner, { action: "snapshot", run_id: notification.runID })
   assert.equal(afterNotice.notices[0].state, "admitted")
   assert.equal((await context(owner)).filter((item) => item.id === notice.messageID).length, 1)
@@ -346,13 +366,18 @@ try {
     ["    pendingPrompts.delete(ref.sessionID);", `    if (ref.nodeID === 'initial-pause') yield* ${effectName}.promise(() => __qaPause('initial', ref.sessionID));\n    pendingPrompts.delete(ref.sessionID);`],
     ["    const text = assistantText(messages.slice(after + 1));", `    if (ref.nodeID === 'final-pause' && !requests.length) yield* ${effectName}.promise(() => __qaPause('final', ref.sessionID));\n    const text = assistantText(messages.slice(after + 1));`],
     ["      pendingPrompts.set(String(session.id), prompt);", `      if (input.node.id === 'starting-pause' && input.attempt === 1) yield* ${effectName}.promise(() => __qaPause('starting', String(session.id)));\n      pendingPrompts.set(String(session.id), prompt);`],
-    ["      const receipt = yield* ctx.session.synthetic({", `      if (ref.nodeID === 'cancel-pause') yield* ${effectName}.promise(() => __qaPause('cancel', ref.sessionID));\n      const receipt = yield* ctx.session.synthetic({`],
-    ["      const receipt = yield* ctx.session.synthetic({", `      if (ref.nodeID === 'owner-before') yield* ${effectName}.promise(() => __qaPause('owner-before', ref.sessionID));\n      const receipt = yield* ctx.session.synthetic({`],
-    ["      return { messageID: String(receipt.id) };", `      if (ref.nodeID === 'owner-after') yield* ${effectName}.promise(() => __qaPause('owner-after', ref.sessionID));\n      return { messageID: String(receipt.id) };`],
   ]
   for (const [match, replacement] of injections) { assert.ok(bundle.includes(match), `QA injection seam missing: ${match}`); bundle = bundle.replace(match, replacement) }
-  writeFileSync(bundlePath, bundle)
-  writeFileSync(join(evidence, "fault-injection.json"), JSON.stringify({ scope: "sandbox plugin copy only, after all unmodified-plugin scenarios", effectName, injections }, null, 2))
+  const steeringBlock = bundle.match(/    steer: \(ref, request\) => \w+\.gen\(function\* \(\) \{[\s\S]*?\n    \}\),/g)
+  assert.equal(steeringBlock?.length, 1, "missing or ambiguous steering admission seam")
+  const beforeAdmission = "      const receipt = yield* ctx.session.synthetic({"
+  const afterAdmission = "      return { messageID: String(receipt.id) };"
+  assert.ok(steeringBlock[0].includes(beforeAdmission) && steeringBlock[0].includes(afterAdmission))
+  const instrumentedSteering = steeringBlock[0]
+    .replace(beforeAdmission, `      if (ref.nodeID === 'cancel-pause') yield* ${effectName}.promise(() => __qaPause('cancel', ref.sessionID));\n      if (ref.nodeID === 'owner-before') yield* ${effectName}.promise(() => __qaPause('owner-before', ref.sessionID));\n${beforeAdmission}`)
+    .replace(afterAdmission, `      if (ref.nodeID === 'owner-after') yield* ${effectName}.promise(() => __qaPause('owner-after', ref.sessionID));\n${afterAdmission}`)
+  writeFileSync(bundlePath, bundle.replace(steeringBlock[0], instrumentedSteering))
+  writeFileSync(join(evidence, "fault-injection.json"), JSON.stringify({ scope: "sandbox plugin copy only, after all unmodified-plugin scenarios", effectName, injections, steering: ["cancel-pause", "owner-before", "owner-after"] }, null, 2))
   await reloadHost()
   const pauseHit = (key) => until(() => existsSync(join(pauses, `${key}.hit`)), `${key} pause`)
   const pauseRelease = (key) => writeFileSync(join(pauses, `${key}.release`), "release")

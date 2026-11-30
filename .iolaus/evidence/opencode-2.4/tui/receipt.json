@@ -1,0 +1,68 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "command": "node script/qa-tui.mjs <evidence-dir>",
+  "buildSHA256": "d4771d4d1d4c4f26f6283778582ab4661dcafcd68948e5bb9b4eb937933ffff8",
+  "tuiBuildSHA256": "393d9df01d9cc0f8b63fe6338234d0892320cbe4ef8cfc64ebfd8cca26ff1c4e",
+  "themeSwitchColors": [
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    }
+  ],
+  "approvedNodeOrder": [
+    "plan",
+    "review",
+    "plan1",
+    "review1",
+    "approve",
+    "execute"
+  ],
+  "waitingInputReply": true,
+  "checksPassed": 1,
+  "checks": [
+    "Real TUI dialogs reject invalid numbers and omit blank optional number/integer fields before submission"
+  ],
+  "optionalFormReply": {
+    "action": "submit",
+    "answer": {
+      "name": "qa-name"
+    }
+  },
+  "formSource": "Session-form fixture through the production form collector and native prompt/select dialogs; host MCP elicitations in this version surfaced globally, outside Flow child attribution.",
+  "nativeTuiLoaded": true,
+  "hostConfigUnchanged": true,
+  "sandboxDatabaseCount": 6,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true
+  },
+  "requestCount": 27
+}

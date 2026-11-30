@@ -38,6 +38,14 @@ export function defaultWorktreePath(root: string, name: string): string {
   return join(dirname(root), `${basename(root)}-wt`, name)
 }
 
+/** Branch and path of a worktree node: one per run and node, reused by its retries. */
+export function nodeWorktree(directory: string, runID: string, nodeID: string): { readonly branch: string; readonly path: string } {
+  const root = repositoryRoot(directory)
+  if (!root) throw new Error(`Node ${nodeID} asks for a worktree, but ${directory} is not a git repository`)
+  const name = `iolaus-${runID.slice(0, 8)}-${nodeID.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`
+  return { branch: `iolaus/${name.slice("iolaus-".length)}`, path: defaultWorktreePath(root, name) }
+}
+
 /**
  * Creates (or reuses) the worktree at `path` on `branch`, cut from `base`'s HEAD.
  * An existing worktree of the same repository on that branch is reused as is.

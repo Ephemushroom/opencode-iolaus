@@ -35,7 +35,7 @@ test("continuation preflight refuses scheduled sessions before creating or reope
     yield* registerFlowContinuationGuard(ctx, controller)
     yield* registerSubagentObserver(ctx, controller, () => {})
     const call = (sessionID: string, caller = "owner") => Effect.gen(function* () {
-      for (const hook of hooks) yield* hook({ id: sessionID, tool: "subagent", sessionID: caller, input: { sessionID, agent: "quick", prompt: "follow up" } })
+      for (const hook of hooks) yield* hook({ id: sessionID, tool: "subagent", sessionID: caller, messageID: "assistant", agent: "sisyphus", codemode: false, input: { sessionID, agent: "quick", prompt: "follow up" } })
     })
     const refused = yield* Effect.exit(call("scheduled"))
     expect(refused._tag).toBe("Failure")
@@ -95,7 +95,7 @@ test("failed attempt A stays refused before observation after actual controller 
       yield* registerFlowContinuationGuard(ctx, controller)
       yield* registerSubagentObserver(ctx, controller, () => {})
       const call = (sessionID: string) => Effect.gen(function* () {
-        for (const hook of hooks) yield* hook({ id: sessionID, tool: "subagent", sessionID: "owner", input: { sessionID, agent: "quick", prompt: "followup" } })
+        for (const hook of hooks) yield* hook({ id: sessionID, tool: "subagent", sessionID: "owner", messageID: "assistant", agent: "sisyphus", codemode: false, input: { sessionID, agent: "quick", prompt: "followup" } })
       })
       const before = yield* controller.list("owner")
       const stale = yield* Effect.exit(call("attempt-A"))

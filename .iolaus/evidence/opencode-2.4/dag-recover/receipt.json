@@ -1,0 +1,23 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "command": "node script/qa-dag-recover.mjs <evidence-dir>",
+  "buildSHA256": "d4771d4d1d4c4f26f6283778582ab4661dcafcd68948e5bb9b4eb937933ffff8",
+  "checksPassed": 4,
+  "checksFailed": 0,
+  "checks": [
+    "plugin reloaded mid-run",
+    "running node reattached and run completed",
+    "cancel keybind declines and confirms",
+    "observed subagent node reattached after reload"
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true
+  },
+  "tuiBuildSHA256": "393d9df01d9cc0f8b63fe6338234d0892320cbe4ef8cfc64ebfd8cca26ff1c4e",
+  "hostConfigUnchanged": true,
+  "sandboxDatabaseCount": 6,
+  "requestCount": 14
+}

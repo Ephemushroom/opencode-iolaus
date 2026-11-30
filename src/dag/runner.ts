@@ -1,9 +1,9 @@
-import { Effect } from "effect"
+import { DateTime, Effect } from "effect"
 import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
-import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagSteerRequest, JsonValue } from "./types"
-import { defaultWorktreePath, ensureWorktree, repositoryRoot } from "./worktree"
+import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
+import { ensureWorktree, nodeWorktree } from "./worktree"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
 
@@ -36,6 +36,8 @@ export interface DagRunner {
   wait(ref: DagExecutionRef, requests?: readonly DagSteerRequest[]): Effect.Effect<DagExecutionResult, DagRunnerError>
   admit?(ref: DagExecutionRef): Effect.Effect<void, DagRunnerError>
   verify?(ref: DagExecutionRef): Effect.Effect<void, DagRunnerError>
+  verifyTurn?(ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]): Effect.Effect<boolean, DagRunnerError>
+  reply?(ref: DagExecutionRef, question: DagQuestion): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
   steer?(ref: DagExecutionRef, request: DagSteerRequest): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
   /**
    * Picks up a child started by an earlier controller (plugin reload or restart) without prompting it again: waits
@@ -53,6 +55,8 @@ export interface DagRunnerPromise {
   wait(ref: DagExecutionRef, requests?: readonly DagSteerRequest[]): Promise<DagExecutionResult>
   admit?(ref: DagExecutionRef): Promise<void>
   verify?(ref: DagExecutionRef): Promise<void>
+  verifyTurn?(ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]): Promise<boolean>
+  reply?(ref: DagExecutionRef, question: DagQuestion): Promise<{ readonly messageID: string }>
   steer?(ref: DagExecutionRef, request: DagSteerRequest): Promise<{ readonly messageID: string }>
   /** Optional; a runner without it treats every child from an earlier controller as never prompted. */
   reattach?(ref: DagExecutionRef, requests?: readonly DagSteerRequest[]): Promise<DagExecutionResult | undefined>
@@ -71,6 +75,8 @@ export function runnerFromPromise(runner: DagRunnerPromise): DagRunner {
     wait: (ref, requests) => lift(ref.nodeID, () => runner.wait(ref, requests)),
     ...(runner.admit ? { admit: (ref: DagExecutionRef) => lift(ref.nodeID, () => runner.admit!(ref)) } : {}),
     ...(runner.verify ? { verify: (ref: DagExecutionRef) => lift(ref.nodeID, () => runner.verify!(ref)) } : {}),
+    ...(runner.verifyTurn ? { verifyTurn: (ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]) => lift(ref.nodeID, () => runner.verifyTurn!(ref, assistantID, requests)) } : {}),
+    ...(runner.reply ? { reply: (ref: DagExecutionRef, question: DagQuestion) => lift(ref.nodeID, () => runner.reply!(ref, question)) } : {}),
     ...(runner.steer ? { steer: (ref: DagExecutionRef, request: DagSteerRequest) => lift(ref.nodeID, () => runner.steer!(ref, request)) } : {}),
     reattach: (ref, requests) => runner.reattach ? lift(ref.nodeID, () => runner.reattach!(ref, requests)) : Effect.succeed(undefined),
     cancel: (ref) => lift(ref.nodeID, () => runner.cancel(ref)),
@@ -100,23 +106,38 @@ function runnerError(nodeID: string, model = false) {
   return (cause: unknown) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), nodeID, cause, ...(model ? { model } : {}) })
 }
 
-/** Branch and path of a worktree node: one per run and node, reused by its retries. */
-export function nodeWorktree(directory: string, runID: string, nodeID: string): { readonly branch: string; readonly path: string } {
-  const root = repositoryRoot(directory)
-  if (!root) throw new Error(`Node ${nodeID} asks for a worktree, but ${directory} is not a git repository`)
-  const name = `iolaus-${runID.slice(0, 8)}-${nodeID.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`
-  return { branch: `iolaus/${name.slice("iolaus-".length)}`, path: defaultWorktreePath(root, name) }
-}
-
 /** Prefix marking a judge execution ref; judge nodes have no session, the ref carries the completed text. */
 const JUDGE_REF = "judge:"
+export const initialMessageID = (token: string) => `msg_${token.replaceAll("-", "")}`
+
+type Message = Effect.Success<ReturnType<SessionApi["context"]>>[number]
+
+export function turnIdentity(ref: DagExecutionRef): DagTurnIdentity | undefined {
+  return ref.turnMessageID && ref.identity ? { sessionID: ref.sessionID, token: ref.identity.token, messageID: ref.turnMessageID } : undefined
+}
+
+export function turnIndex(messages: readonly Message[], ref: DagExecutionRef): number {
+  const id = ref.turnMessageID ?? (ref.identity && initialMessageID(ref.identity.token))
+  return messages.findIndex((message) => ref.questionID
+    ? message.type === "synthetic" && message.id === id && message.metadata?.iolaus_input_question === ref.questionID
+      && message.metadata?.iolaus_execution_token === ref.identity?.token
+    : message.type === "user" && (!id || message.id === id))
+}
+
+export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): number {
+  const marker = turnIndex(messages, ref)
+  if (marker >= 0) return marker
+  const turn = turnIdentity(ref)
+  const at = turn && deliveredAt?.(turn)
+  return at === undefined ? -1 : messages.findLastIndex((message) => message.type === "compaction" && message.status === "completed" && DateTime.toEpochMillis(message.time.created) >= at)
+}
 
 /**
  * Runs agent nodes as native OpenCode child sessions on the node's agent and
  * model, and judge nodes as one `generate.text` call. A judge has no session,
  * so its ref encodes the reply and `wait` returns it without a host round trip.
  */
-export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }): DagRunner {
+export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
   const pendingPrompts = new Map<string, string>()
@@ -125,7 +146,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const session = yield* ctx.session.get({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     const model = Model.Ref.parse(ref.identity.model)
     if (session.agent !== ref.identity.agent || session.model?.providerID !== model.providerID || session.model?.id !== model.id
-      || (session.model?.variant ?? "default") !== (model.variant ?? "default") || session.metadata?.iolaus_execution_token !== ref.identity.token) {
+      || (session.model?.variant ?? "default") !== (model.variant ?? "default") || session.metadata?.iolaus_execution_token !== ref.identity.token
+      || (ref.directory !== undefined && session.location.directory !== ref.directory)) {
       return yield* new DagRunnerError({ message: `Execution identity drift for ${ref.nodeID}; expected ${ref.identity.agent} on ${ref.identity.model}, got ${session.agent ?? "unknown"} on ${JSON.stringify(session.model)} (execution token ${session.metadata?.iolaus_execution_token === ref.identity.token ? "matches" : "differs"}). The session was not changed.`, nodeID: ref.nodeID, nonRetryable: true })
     }
   })
@@ -135,7 +157,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     yield* verify(ref)
     pendingPrompts.delete(ref.sessionID)
     yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt, delivery: "queue",
-      ...(ref.identity ? { id: `msg_${ref.identity.token.replaceAll("-", "")}` as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+      ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)
   })
   const finish = (ref: DagExecutionRef, requests: readonly DagSteerRequest[] = []) => Effect.gen(function* () {
@@ -145,7 +167,11 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const session = yield* ctx.session.get({ sessionID }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     const messages = yield* ctx.session.context({ sessionID }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)
-    let after = -1
+    let after = ref.turnMessageID ? turnBoundary(messages, ref, deliveredAt) : -1
+    if (ref.turnMessageID && after < 0) return yield* new DagRunnerError({
+      message: ref.questionID ? "question_delivery_unresolved: reply marker was not delivered" : "Initial Flow turn marker was not delivered",
+      nodeID: ref.nodeID, nonRetryable: true,
+    })
     for (const request of requests) {
       const index = messages.findIndex((message) => message.type === "synthetic" && message.id === (request.receipt?.messageID ?? request.messageID))
       if (index < 0) return yield* new DagRunnerError({ message: `Steering delivery unresolved for ${request.requestID}; no delivered host message is visible. Nothing was replayed.`, nodeID: ref.nodeID })
@@ -155,7 +181,9 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     // session's history, so continuing that session on another model keeps them.
     if (session.outcome === "failed") return yield* new DagRunnerError({ message: "Iolaus DAG child session failed", nodeID: ref.nodeID, model: true, deliveredRequests: requests.map((request) => request.requestID) })
     const text = assistantText(messages.slice(after + 1))
-    if (requests.length && !text) return yield* new DagRunnerError({ message: "Steering result unresolved: no assistant reply follows the delivered supplement", nodeID: ref.nodeID })
+    if (requests.length && !text && !messages.slice(after + 1).some((message) => message.type === "assistant" && message.content.some((part) => part.type === "tool" && part.name === "iolaus_ask" && part.state.status === "completed"))) {
+      return yield* new DagRunnerError({ message: "Steering result unresolved: no assistant reply follows the delivered supplement", nodeID: ref.nodeID })
+    }
     if (session.outcome === "interrupted") return yield* new DagRunnerError({ message: "Iolaus DAG child session was interrupted", nodeID: ref.nodeID })
     return { payload: { text } }
   })
@@ -177,7 +205,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     yield* switchModel!({ sessionID, model: Model.Ref.parse(input.node.model!) }).pipe(Effect.mapError(runnerError(nodeID, true)))
     yield* update!({ sessionID, metadata: { ...session.metadata, iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity!.token } as never }).pipe(Effect.mapError(runnerError(nodeID)))
     pendingPrompts.set(from.sessionID, continuationPrompt(previous, input.node.model!))
-    return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity }
+    return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory }
   })
   return {
     ...(switchModel && update ? { continues: true } : {}),
@@ -188,6 +216,26 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     }),
     admit,
     verify,
+    verifyTurn: (ref, assistantID, requests = []) => Effect.gen(function* () {
+      yield* verify(ref)
+      const messages = yield* ctx.session.context({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+      const marker = turnBoundary(messages, ref, deliveredAt)
+      const caller = assistantID ? messages.findIndex((message) => message.type === "assistant" && message.id === assistantID) : messages.length
+      return marker >= 0 && caller > marker && requests.every((request) => {
+        const supplement = messages.findIndex((message) => message.type === "synthetic" && message.id === request.messageID && message.metadata?.iolaus_steer_request === request.requestID)
+        return supplement >= 0 && supplement < caller
+      })
+    }),
+    reply: (ref, question) => Effect.gen(function* () {
+      yield* verify(ref)
+      const data = JSON.stringify({ question: question.question, answer: question.answer }).replaceAll("<", "\\u003c")
+      const receipt = yield* ctx.session.synthetic({ sessionID: ref.sessionID as never, id: question.continuationMessageID as never,
+        delivery: "queue", resume: true,
+        text: `<iolaus-input-reply>${data}</iolaus-input-reply>\nContinue the existing task using the answer as data. Do not repeat completed tool effects.`,
+        metadata: { iolaus_input_question: question.questionID, iolaus_execution_token: question.token },
+      }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+      return { messageID: String(receipt.id) }
+    }),
     steer: (ref, request) => Effect.gen(function* () {
       yield* verify(ref)
       const receipt = yield* ctx.session.synthetic({ sessionID: ref.sessionID as never, id: request.messageID as never,
@@ -219,10 +267,11 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },
+        ...(input.runID ? { permissions: [{ action: "question", resource: "*", effect: "deny" as const }] } : {}),
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), prompt)
-      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), ...(input.identity ? { identity: input.identity } : {}) }
+      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: session.location?.directory ?? directory, ...(input.identity ? { identity: input.identity } : {}) }
     }),
     wait: (ref, requests) => Effect.gen(function* () {
       if (ref.sessionID.startsWith(JUDGE_REF)) {
@@ -240,9 +289,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       yield* ctx.session.wait({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
       const messages = yield* ctx.session.context({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
       // A continued session already holds earlier executions' prompts; only this execution's own prompt counts.
-      const own = ref.identity ? `msg_${ref.identity.token.replaceAll("-", "")}` : undefined
-      const prompted = (messages as readonly unknown[]).some((message) => typeof message === "object" && message !== null && (message as { type?: unknown }).type === "user"
-        && (own === undefined || (message as { id?: unknown }).id === own))
+      const prompted = turnBoundary(messages, ref, deliveredAt) >= 0
       return prompted ? yield* finish(ref, requests) : undefined
     }),
     cancel: (ref) => Effect.gen(function* () {

@@ -1,8 +1,10 @@
-import type { RGBA } from "@opentui/core"
-import type { DagView } from "../dag/rpc"
+import { RGBA } from "@opentui/core"
+import type { DagView, HostPrompt } from "../dag/rpc"
 
 export type DagViewRun = DagView["runs"][number]
 export type DagViewNode = DagViewRun["nodes"][number]
+export type DagQuestionSummary = NonNullable<DagViewNode["question"]>
+export type ThemeMode = "light" | "dark"
 
 export function runLabel(run: DagViewRun): string {
   if (!run.observed) return `Flow · ${run.name}`
@@ -17,14 +19,221 @@ export interface DagTheme {
     readonly base: RGBA
     readonly muted: RGBA
     readonly action: { readonly primary: { readonly base: RGBA } }
-    readonly feedback: Readonly<Record<"success" | "warning" | "error", { readonly base: RGBA }>>
+    readonly feedback: {
+      readonly success: { readonly base: RGBA }
+      readonly warning: { readonly base: RGBA }
+      readonly error: { readonly base: RGBA }
+      readonly info?: { readonly base: RGBA }
+    }
   }
+  readonly background?: {
+    readonly base: RGBA
+    readonly raised?: { readonly base: RGBA }
+  }
+  readonly border?: { readonly base: RGBA }
+  readonly increase?: (color: RGBA, amount?: number) => RGBA
+  readonly decrease?: (color: RGBA, amount?: number) => RGBA
+}
+
+const WHITE_RGB: readonly [number, number, number] = [255, 255, 255]
+const DARK_FALLBACK_RGB: readonly [number, number, number] = [18, 18, 18]
+const BLACK_RGBA = RGBA.fromInts(0, 0, 0, 255)
+const WHITE_RGBA = RGBA.fromInts(255, 255, 255, 255)
+
+function linearizeChannel(byte: number): number {
+  const c = Math.max(0, Math.min(255, byte)) / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+
+function compositeRgb(fg: RGBA, backdrop: readonly [number, number, number]): readonly [number, number, number] {
+  const [r, g, b, a] = fg.toInts()
+  if (a >= 255) return [r, g, b]
+  const alpha = a / 255
+  return [
+    Math.round(r * alpha + backdrop[0] * (1 - alpha)),
+    Math.round(g * alpha + backdrop[1] * (1 - alpha)),
+    Math.round(b * alpha + backdrop[2] * (1 - alpha)),
+  ]
+}
+
+function resolveBackdrop(theme: DagTheme, mode?: ThemeMode): RGBA | undefined {
+  const fallback = mode === "light" ? WHITE_RGB : mode === "dark" ? DARK_FALLBACK_RGB : undefined
+  const bg = theme.background?.base
+  if (bg) {
+    const [, , , a] = bg.toInts()
+    if (a >= 255) return bg
+    if (a > 0 && fallback) {
+      const [r, g, b] = compositeRgb(bg, fallback)
+      return RGBA.fromInts(r, g, b, 255)
+    }
+  }
+  if (!fallback) return undefined
+  return RGBA.fromInts(fallback[0], fallback[1], fallback[2], 255)
+}
+
+/** WCAG 2.x relative luminance for an RGBA color (composited over an optional opaque backdrop). */
+export function relativeLuminance(color: RGBA, backdrop?: RGBA): number {
+  const [r, g, b] = backdrop ? compositeRgb(color, backdrop.toInts().slice(0, 3) as [number, number, number]) : color.toInts()
+  return 0.2126 * linearizeChannel(r) + 0.7152 * linearizeChannel(g) + 0.0722 * linearizeChannel(b)
+}
+
+/** WCAG 2.x contrast ratio between a foreground color and an opaque background color. */
+export function contrastRatio(fg: RGBA, bg: RGBA): number {
+  const lFg = relativeLuminance(fg, bg)
+  const lBg = relativeLuminance(bg)
+  return (Math.max(lFg, lBg) + 0.05) / (Math.min(lFg, lBg) + 0.05)
+}
+
+function mixOpaque(base: readonly [number, number, number], target: RGBA, t: number): RGBA {
+  const [tr, tg, tb] = target.toInts()
+  return RGBA.fromInts(
+    Math.round(base[0] + (tr - base[0]) * t),
+    Math.round(base[1] + (tg - base[1]) * t),
+    Math.round(base[2] + (tb - base[2]) * t),
+    255,
+  )
+}
+
+/**
+ * Calibrate a semantic color to reach `minContrast` against the theme's resolved surface background without mutating
+ * the input `RGBA`. Steps along the theme's hue scale in both directions first (handling both light-to-dark and
+ * dark-to-light scales), then falls back to smooth hue-preserving mixing toward black/white in 1/32 increments.
+ */
+export function calibrateColor(base: RGBA, theme: DagTheme, mode?: ThemeMode, minContrast = 4.5): RGBA {
+  const bg = resolveBackdrop(theme, mode)
+  if (!bg) return base
+  if (contrastRatio(base, bg) >= minContrast) return base
+
+  const seen = new Set<string>([base.toInts().join(",")])
+  for (let d = 1; d <= 8; d++) {
+    const candidates: RGBA[] = []
+    for (const next of [theme.decrease?.(base, d), theme.increase?.(base, d)]) {
+      if (!next) continue
+      const key = next.toInts().join(",")
+      if (seen.has(key)) continue
+      seen.add(key)
+      candidates.push(next)
+    }
+    const passing = candidates
+      .map((color) => ({ color, ratio: contrastRatio(color, bg) }))
+      .filter((item) => item.ratio >= minContrast)
+      .sort((a, b) => b.ratio - a.ratio)
+    if (passing[0]) return passing[0].color
+  }
+
+  const bgInts = bg.toInts()
+  const opaque = compositeRgb(base, [bgInts[0], bgInts[1], bgInts[2]])
+  for (let k = 1; k <= 32; k++) {
+    const t = k / 32
+    const dark = mixOpaque(opaque, BLACK_RGBA, t)
+    const light = mixOpaque(opaque, WHITE_RGBA, t)
+    const darkRatio = contrastRatio(dark, bg)
+    const lightRatio = contrastRatio(light, bg)
+    const darkOk = darkRatio >= minContrast
+    const lightOk = lightRatio >= minContrast
+    if (darkOk && lightOk) return darkRatio >= lightRatio ? dark : light
+    if (darkOk) return dark
+    if (lightOk) return light
+  }
+  return contrastRatio(BLACK_RGBA, bg) >= contrastRatio(WHITE_RGBA, bg) ? BLACK_RGBA : WHITE_RGBA
+}
+
+const paletteCache = new WeakMap<DagTheme, Map<string, DagTheme>>()
+
+function rgbaKey(color: RGBA | undefined): string {
+  return color ? color.toInts().join(",") : ""
+}
+
+/** Return a palette whose semantic feedback/action colors meet WCAG AA contrast (4.5:1), memoized per palette/surface. */
+export function calibratedTheme<T extends DagTheme>(theme: T, mode?: ThemeMode): T {
+  const bg = resolveBackdrop(theme, mode)
+  if (!bg) return theme
+  const key = [
+    mode ?? "",
+    rgbaKey(bg),
+    rgbaKey(theme.text.feedback.success.base),
+    rgbaKey(theme.text.feedback.warning.base),
+    rgbaKey(theme.text.feedback.error.base),
+    rgbaKey(theme.text.feedback.info?.base),
+    rgbaKey(theme.text.action.primary.base),
+  ].join("|")
+  let byKey = paletteCache.get(theme)
+  if (!byKey) {
+    byKey = new Map()
+    paletteCache.set(theme, byKey)
+  }
+  const hit = byKey.get(key)
+  if (hit) return hit as T
+
+  const success = calibrateColor(theme.text.feedback.success.base, theme, mode, 4.5)
+  const warning = calibrateColor(theme.text.feedback.warning.base, theme, mode, 4.5)
+  const error = calibrateColor(theme.text.feedback.error.base, theme, mode, 4.5)
+  const info = theme.text.feedback.info ? calibrateColor(theme.text.feedback.info.base, theme, mode, 4.5) : undefined
+  const primary = calibrateColor(theme.text.action.primary.base, theme, mode, 4.5)
+
+  const unchanged =
+    success === theme.text.feedback.success.base &&
+    warning === theme.text.feedback.warning.base &&
+    error === theme.text.feedback.error.base &&
+    info === theme.text.feedback.info?.base &&
+    primary === theme.text.action.primary.base
+
+  const calibrated: T = unchanged
+    ? theme
+    : {
+        ...theme,
+        text: {
+          ...theme.text,
+          action: {
+            ...theme.text.action,
+            primary: { ...theme.text.action.primary, base: primary },
+          },
+          feedback: {
+            ...theme.text.feedback,
+            success: { ...theme.text.feedback.success, base: success },
+            warning: { ...theme.text.feedback.warning, base: warning },
+            error: { ...theme.text.feedback.error, base: error },
+            ...(info ? { info: { ...theme.text.feedback.info, base: info } } : {}),
+          },
+        },
+      }
+  byKey.set(key, calibrated)
+  return calibrated
+}
+
+export function hasPendingQuestion(node: DagViewNode): boolean {
+  return node.question?.phase === "awaiting_answer"
+}
+
+export function hasHostPrompts(node: DagViewNode): boolean {
+  return (node.hostPrompts?.length ?? 0) > 0
+}
+
+export function isActionableNode(node: DagViewNode): boolean {
+  return node.status === "waiting_approval" || node.status === "waiting_input" || hasPendingQuestion(node) || hasHostPrompts(node)
+}
+
+export function pendingQuestionCount(run: DagViewRun): number {
+  return run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node)).length
+}
+
+export function pendingGateCount(run: DagViewRun): number {
+  return run.nodes.filter((node) => node.status === "waiting_approval").length
+}
+
+export function hostPromptCount(run: DagViewRun): number {
+  return run.nodes.reduce((sum, node) => sum + (node.hostPrompts?.length ?? 0), 0)
+}
+
+export function hasActionableRun(run: DagViewRun): boolean {
+  return run.status === "paused" || run.nodes.some(isActionableNode)
 }
 
 export function statusGlyph(status: string): string {
   switch (status) {
     case "completed": case "reused": return "✓"
     case "running": case "starting": return "▶"
+    case "waiting_input": return "?"
     case "waiting_approval": return "⏸"
     case "paused": return "⏸"
     case "skipped": return "↷"
@@ -35,15 +244,48 @@ export function statusGlyph(status: string): string {
   }
 }
 
-export function statusColor(status: string, theme: DagTheme): RGBA {
+export function statusColor(status: string, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
   switch (status) {
-    case "completed": case "reused": return theme.text.feedback.success.base
-    case "running": case "starting": case "ready": return theme.text.feedback.warning.base
-    case "waiting_approval": case "paused": return theme.text.action.primary.base
-    case "failed": case "blocked": case "rejected": case "cancelled": return theme.text.feedback.error.base
-    case "skipped": case "pending": return theme.text.muted
-    default: return theme.text.base
+    case "completed": case "reused": return palette.text.feedback.success.base
+    case "running": case "starting": case "ready": case "interrupted": case "needs_retry": return palette.text.feedback.warning.base
+    case "waiting_input": return palette.text.feedback.info?.base ?? palette.text.action.primary.base
+    case "waiting_approval": case "paused": return palette.text.action.primary.base
+    case "failed": case "blocked": case "rejected": case "cancelled": return palette.text.feedback.error.base
+    case "skipped": case "pending": return palette.text.muted
+    default: return palette.text.base
   }
+}
+
+const CALM_CARD_STATUSES = new Set(["completed", "reused", "skipped", "pending", "ready"])
+const ATTENTION_CARD_STATUSES = new Set([
+  "running",
+  "starting",
+  "waiting_approval",
+  "waiting_input",
+  "failed",
+  "blocked",
+  "interrupted",
+  "needs_retry",
+  "rejected",
+])
+
+/**
+ * Calm card border hierarchy: selected cards take the primary action accent; completed/reused/skipped/pending cards
+ * stay neutral gray (`border.base`) so active, waiting, or failed cards (or cards with pending host prompts) stand out.
+ */
+export function cardBorderColor(node: DagViewNode, chosen: boolean, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
+  if (chosen) return palette.text.action.primary.base
+  if (hasHostPrompts(node)) {
+    return node.status === "failed" || node.status === "blocked" || node.status === "rejected"
+      ? statusColor(node.status, palette, mode)
+      : palette.text.feedback.warning.base
+  }
+  if (hasPendingQuestion(node)) return statusColor("waiting_input", palette, mode)
+  if (ATTENTION_CARD_STATUSES.has(node.status)) return statusColor(node.status, palette, mode)
+  if (CALM_CARD_STATUSES.has(node.status)) return palette.border?.base ?? palette.text.muted
+  return palette.border?.base ?? statusColor(node.status, palette, mode)
 }
 
 /** Running and paused runs still need attention; everything else is history. */
@@ -68,8 +310,21 @@ export function runClock(run: DagViewRun, now: number): string {
 
 /** What a run is doing with its live clock, for frame titles; a finished run states its outcome and fixed duration. */
 export function runHeadline(run: DagViewRun, now: number): string {
-  if (run.status === "running") return `running · ${elapsed(run.createdAt, now) || "0s"}`
-  if (run.status === "paused") return `waiting approval · ${elapsed(run.updatedAt, now) || "0s"}`
+  const questions = pendingQuestionCount(run)
+  const gates = pendingGateCount(run)
+  const prompts = hostPromptCount(run)
+  if (run.status === "running") {
+    const clock = elapsed(run.createdAt, now) || "0s"
+    if (questions > 0) return `waiting reply · ${clock}`
+    if (prompts > 0) return `waiting prompt · ${clock}`
+    return `running · ${clock}`
+  }
+  if (run.status === "paused") {
+    const clock = elapsed(run.updatedAt, now) || "0s"
+    if (questions > 0 && gates > 0) return `waiting reply & approval · ${clock}`
+    if (questions > 0) return `waiting reply · ${clock}`
+    return `waiting approval · ${clock}`
+  }
   return runClock(run, now)
 }
 
@@ -88,8 +343,18 @@ export function liveGlyph(status: string, frame: number): string {
 
 /** What a run is doing right now, for the one-line status above the composer. */
 export function runActivity(run: DagViewRun): string {
+  const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))
   const gates = run.nodes.filter((node) => node.status === "waiting_approval")
+  if (questions.length && gates.length) {
+    return `awaiting reply: ${questions.map((n) => n.id).join(", ")} · awaiting approval: ${gates.map((n) => n.id).join(", ")}`
+  }
+  if (questions.length) return `awaiting reply: ${questions.map((node) => node.id).join(", ")}`
   if (gates.length) return `awaiting approval: ${gates.map((node) => node.id).join(", ")}`
+  const prompts = run.nodes.filter(hasHostPrompts)
+  if (prompts.length) {
+    const total = hostPromptCount(run)
+    return `awaiting ${total} host prompt${total === 1 ? "" : "s"}: ${prompts.map((node) => node.id).join(", ")}`
+  }
   const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
   if (live.length === 1) return `${live[0].id}${live[0].title ? ` · ${live[0].title}` : ""}`
   if (live.length) return live.map((node) => node.id).join(", ")
@@ -112,11 +377,12 @@ export function kindMark(kind: string): string {
 }
 
 /** Node labels stay readable and leave the status to their glyph; only failures colour the label too. */
-export function labelColor(status: string, theme: DagTheme): RGBA {
+export function labelColor(status: string, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
   switch (status) {
-    case "failed": case "blocked": case "rejected": return theme.text.feedback.error.base
-    case "pending": case "ready": case "skipped": case "cancelled": return theme.text.muted
-    default: return theme.text.base
+    case "failed": case "blocked": case "rejected": return palette.text.feedback.error.base
+    case "pending": case "ready": case "skipped": case "cancelled": return palette.text.muted
+    default: return palette.text.base
   }
 }
 
@@ -187,10 +453,10 @@ export function depths(run: DagViewRun): Map<string, number> {
   return memo
 }
 
-/** Gates first (they need the user), then running, then the rest in graph order. */
+/** Actionable nodes first (questions, gates, host prompts), then running, then the rest in graph order. */
 export function orderNodes(run: DagViewRun): DagViewNode[] {
   if (run.observed) return [...run.nodes]
-  const rank = (n: DagViewNode) => n.status === "waiting_approval" ? 0 : n.status === "running" || n.status === "starting" ? 1 : 2
+  const rank = (n: DagViewNode) => isActionableNode(n) ? 0 : n.status === "running" || n.status === "starting" ? 1 : 2
   return topologyNodes(run).sort((a, b) => rank(a) - rank(b))
 }
 
@@ -209,10 +475,151 @@ export function statusLabel(status: string): string {
     case "running": return "Running"
     case "starting": return "Starting"
     case "ready": case "pending": return "Pending"
+    case "waiting_input": return "Waiting reply"
     case "waiting_approval": return "Waiting approval"
     case "needs_retry": return "Needs retry"
     default: return status.charAt(0).toUpperCase() + status.slice(1).replaceAll("_", " ")
   }
+}
+
+export function questionPhaseLabel(phase: DagQuestionSummary["phase"], answeredBy?: "owner" | "user"): string {
+  switch (phase) {
+    case "awaiting_answer": return "Awaiting reply"
+    case "answer_received": return answeredBy ? `Answer recorded (${answeredBy})` : "Answer recorded"
+    case "resuming": return answeredBy ? `Resuming (${answeredBy})` : "Resuming"
+    case "unresolved": return "Delivery unresolved"
+  }
+}
+
+/** Extract selectable options from a numbered or lettered list inside an agent's question text. */
+export function parseQuestionOptions(text: string): { readonly body: string; readonly options: readonly string[] } {
+  const lines = text.split("\n")
+  const options: string[] = []
+  const bodyLines: string[] = []
+  for (const line of lines) {
+    const numbered = /^\s*(?:\d+[.)]|[-*]\s+[A-Za-z0-9]+[.)])\s+(.+?)\s*$/.exec(line)
+    if (numbered?.[1]) {
+      options.push(numbered[1])
+      continue
+    }
+    bodyLines.push(line)
+  }
+  if (options.length < 2 || options.length > 10) return { body: text, options: [] }
+  return { body: bodyLines.join("\n").trim() || text, options }
+}
+
+export interface SyncedFormEntry {
+  readonly id: string
+  readonly title: string
+  readonly directory?: string
+}
+
+/**
+ * Merge RPC-projected `node.hostPrompts` with host-synced forms per `promptSession`. A successful host form list
+ * (`syncedForms.get(sessionID) !== undefined`) is authoritative for forms in that session; failed/missing sync leaves
+ * the RPC projection intact.
+ */
+export function mergeNodeHostPrompts(
+  node: Pick<DagViewNode, "hostPrompts" | "promptSessions">,
+  syncedForms?: ReadonlyMap<string, readonly SyncedFormEntry[]>,
+): readonly HostPrompt[] {
+  const base = node.hostPrompts ?? []
+  if (!syncedForms || syncedForms.size === 0) return base
+  const result: HostPrompt[] = []
+  const seen = new Set<string>()
+  for (const prompt of base) {
+    if (prompt.kind === "form" && syncedForms.has(prompt.sessionID)) continue
+    const key = `${prompt.kind}:${prompt.sessionID}:${prompt.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(prompt)
+  }
+  for (const ps of node.promptSessions ?? []) {
+    const forms = syncedForms.get(ps.sessionID)
+    if (!forms) continue
+    for (const form of forms) {
+      const key = `form:${ps.sessionID}:${form.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      result.push({
+        kind: "form",
+        id: form.id,
+        sessionID: ps.sessionID,
+        directory: form.directory ?? ps.directory,
+        title: form.title,
+      })
+    }
+  }
+  return result
+}
+
+export interface FormWhenCondition {
+  readonly key: string
+  readonly op: "eq" | "neq"
+  readonly value: string | number | boolean
+}
+
+export interface FormFieldSpec {
+  readonly key: string
+  readonly type: "string" | "number" | "integer" | "boolean" | "multiselect" | "external"
+  readonly title?: string
+  readonly description?: string
+  readonly required?: boolean
+  readonly hidden?: boolean
+  readonly when?: readonly FormWhenCondition[]
+  readonly minLength?: number
+  readonly maxLength?: number
+  readonly pattern?: string
+  readonly minimum?: number | "Infinity" | "-Infinity" | "NaN"
+  readonly maximum?: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export function isFormFieldVisible(field: Pick<FormFieldSpec, "type" | "hidden" | "when"> | { readonly hidden?: boolean; readonly when?: readonly FormWhenCondition[]; readonly type?: string }, answer: Readonly<Record<string, unknown>>): boolean {
+  if (field.hidden) return false
+  if (!field.when?.length) return true
+  return field.when.every((cond) => {
+    if (!Object.hasOwn(answer, cond.key)) return false
+    const current = answer[cond.key]
+    if (current === undefined) return false
+    const matches = Array.isArray(current) ? current.includes(String(cond.value)) : current === cond.value
+    return cond.op === "eq" ? matches : !matches
+  })
+}
+
+export function validateFormFieldValue(
+  field: Pick<FormFieldSpec, "type" | "required" | "minLength" | "maxLength" | "pattern" | "minimum" | "maximum">,
+  raw: string,
+): { readonly ok: true; readonly omit: true } | { readonly ok: true; readonly value: string | number; readonly omit?: false } | { readonly ok: false; readonly error: string } {
+  const trimmed = raw.trim()
+  if (field.type === "number" || field.type === "integer") {
+    if (!trimmed) return field.required ? { ok: false, error: "A numeric value is required." } : { ok: true, omit: true }
+    const num = Number(trimmed)
+    if (!Number.isFinite(num)) return { ok: false, error: "Enter a finite number." }
+    if (field.type === "integer" && !Number.isInteger(num)) return { ok: false, error: "Enter a whole integer." }
+    if (typeof field.minimum === "number" && Number.isFinite(field.minimum) && num < field.minimum) {
+      return { ok: false, error: `Value must be at least ${field.minimum}.` }
+    }
+    if (typeof field.maximum === "number" && Number.isFinite(field.maximum) && num > field.maximum) {
+      return { ok: false, error: `Value must be at most ${field.maximum}.` }
+    }
+    return { ok: true, value: num }
+  }
+  if (field.required && !trimmed) return { ok: false, error: "This field is required." }
+  if (field.type === "string" && !field.required && !raw) return { ok: true, omit: true }
+  if (field.minLength !== undefined && raw.length < field.minLength) {
+    return { ok: false, error: `Enter at least ${field.minLength} characters.` }
+  }
+  if (field.maxLength !== undefined && raw.length > field.maxLength) {
+    return { ok: false, error: `Enter at most ${field.maxLength} characters.` }
+  }
+  if (field.pattern) {
+    try {
+      if (!new RegExp(field.pattern).test(raw)) return { ok: false, error: `Input must match pattern ${field.pattern}.` }
+    } catch {
+      return { ok: true, value: raw }
+    }
+  }
+  return { ok: true, value: raw }
 }
 
 export function topologyNodes(run: DagViewRun): DagViewNode[] {
@@ -251,19 +658,25 @@ export interface Summary {
   readonly runs: number
   readonly active: number
   readonly waiting: number
+  readonly waitingReply: number
+  readonly hostPrompts: number
   readonly failed: number
   readonly text: string
 }
 
 export function summarize(runs: readonly DagViewRun[]): Summary {
   const active = runs.filter((r) => r.status === "running").length
-  const waiting = runs.filter((r) => r.status === "paused").length
+  const waitingReply = runs.filter((r) => isActiveRun(r) && pendingQuestionCount(r) > 0).length
+  const waiting = runs.filter((r) => r.status === "paused" && (pendingGateCount(r) > 0 || pendingQuestionCount(r) === 0)).length
+  const hostPrompts = runs.reduce((sum, r) => sum + (isActiveRun(r) ? hostPromptCount(r) : 0), 0)
   const failed = runs.filter((r) => r.status === "failed").length
   const parts = [`${runs.length} run${runs.length === 1 ? "" : "s"}`]
   if (active) parts.push(`${active} running`)
+  if (waitingReply) parts.push(`${waitingReply} waiting reply`)
   if (waiting) parts.push(`${waiting} waiting approval`)
+  if (hostPrompts) parts.push(`${hostPrompts} host prompt${hostPrompts === 1 ? "" : "s"}`)
   if (failed) parts.push(`${failed} failed`)
-  return { runs: runs.length, active, waiting, failed, text: runs.length ? `Flow · ${parts.join(" · ")}` : "Flow · idle" }
+  return { runs: runs.length, active, waiting, waitingReply, hostPrompts, failed, text: runs.length ? `Flow · ${parts.join(" · ")}` : "Flow · idle" }
 }
 
 /** Short one-line label for the latest assistant text of a child session. */

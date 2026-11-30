@@ -32,10 +32,10 @@
     "prepack": "bun run check:package"
   },
   "peerDependencies": {
-    "@opencode/plugin": "2.3.0",
+    "@opencode/plugin": "2.4.3",
     "effect": "4.1.0",
-    "@opentui/core": ">=0.8.4",
-    "@opentui/solid": ">=0.8.4",
+    "@opentui/core": ">=0.9.9",
+    "@opentui/solid": ">=0.9.9",
     "solid-js": ">=1.9.0"
   },
   "dependencies": {
@@ -45,15 +45,16 @@
     "zod": "4.1.8"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.3.0",
-    "@opentui/solid": "0.8.4",
+    "@opencode/plugin": "2.4.3",
+    "@opentui/solid": "0.9.9",
     "solid-js": "1.9.12",
     "@types/bun": "latest",
     "@types/js-yaml": "^4.0.9",
     "typescript": "^5.9.3",
     "js-yaml": "4.1.1",
-    "@opencode/schema": "2.3.0",
-    "@opentui/core": "0.8.4"
+    "@opencode/schema": "2.4.3",
+    "@opencode/theme": "2.4.3",
+    "@opentui/core": "0.9.9"
   },
   "workspaces": [
     "packages/*"
