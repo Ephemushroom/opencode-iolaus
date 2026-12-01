@@ -37,12 +37,13 @@ const hostState = async () => Object.fromEntries(await Promise.all(hostPaths.map
 const realBefore = await hostState(), databaseBefore = await digest(hostDatabase)
 const requests = [], screens = [], checks = []
 const longResult = ["RESULT_START", "", "## RESULT_HEADING", "", "- **RESULT_BOLD** item", "- `RESULT_CODE` inline", "", ...Array.from({ length: 60 }, (_, i) => `RESULT_LINE_${String(i + 1).padStart(2, "0")}`), "RESULT_END"].join("\n")
+const markdownTask = ["RESPONSIVE_FIXTURE_NODE_1", "", "## TASK_HEADING", "", "- **TASK_BOLD** requirement", "- `TASK_CODE` token"].join("\n")
 const definition = {
   schemaVersion: 1,
   name: "Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen",
   nodes: Array.from({ length: 7 }, (_, i) => ({
     id: `p${i + 1}`, kind: "judge", agent: "momus", title: i === 6 ? "CARD_LAST_VISIBLE" : `Parallel card ${i + 1}`,
-    prompt: `RESPONSIVE_FIXTURE_NODE_${i + 1}`, model: "openai/gpt-5.5", dependsOn: [],
+    prompt: i === 0 ? markdownTask : `RESPONSIVE_FIXTURE_NODE_${i + 1}`, model: "openai/gpt-5.5", dependsOn: [],
   })),
 }
 // One card fans out to three judges and back in, for the fork/join connectors and the ↑/↓ markers.
@@ -144,8 +145,9 @@ const selectLast = async () => { for (let i = 0; i < 6; i++) { keys("j"); await 
 const selectFirst = async () => { for (let i = 0; i < 6; i++) { keys("k"); await sleep(100) } await sleep(500) }
 // The cell `offset` columns into the first `label` of an ANSI capture: its RGB foreground and whether it is bold.
 function cellStyle(ansi, label, offset = 0) {
+  let fg = "default", bold = false
   for (const raw of ansi.split("\n")) {
-    let fg = "default", bold = false, text = ""
+    let text = ""
     const cells = []
     for (const part of raw.split(/(\x1b\[[0-9;:]*m)/)) {
       if (part.startsWith("\x1b[")) {
@@ -173,6 +175,13 @@ function cardCentres(line, left, right) {
 }
 function selectedCard(screen, id) {
   assert.match(screen, new RegExp(`┃ › ${id}\\b`), `selected ${id} card must be in the graph viewport`)
+}
+function assertBreathingRoom(screen, label, headerPattern = /esc close/, footerPattern = /Esc close/) {
+  const lines = screen.replace(/\n$/, "").split("\n")
+  const headerRow = lines.findIndex((line) => headerPattern.test(line))
+  const footerRow = lines.findLastIndex((line) => footerPattern.test(line))
+  assert.ok(headerRow >= 4, `${label}: dialog header too close to top edge (row ${headerRow} of ${lines.length})`)
+  assert.ok(footerRow >= 0 && lines.length - 1 - footerRow >= 4, `${label}: dialog footer too close to bottom edge (row ${footerRow} of ${lines.length})`)
 }
 const processTable = () => execFileSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" }).trim().split("\n").map((line) => {
   const [, pid, ppid, command] = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/) ?? []
@@ -227,34 +236,52 @@ try {
   await waitFor(() => dialogHeader("Responsive seven").test(pane()), "responsive details opened from the list")
   assert.match(pane(), DIALOG)
   await selectLast()
-  await waitFor(() => pane().includes("SHORT_RESULT_7"), "the selected judge's reply rendered")
-  const wide = capture("03-wide-short-details-last-selected")
-  selectedCard(wide, "p7")
-  assert.match(wide, /CARD_LAST_VISIBLE.*┃/, "the selected card's bottom content must be visible")
-  assert.match(wide, /7 in parallel/, "short details must reclaim enough graph height to show the whole parallel wave")
-  assert.match(wide, /[│┃] +p1\b/, "reclaimed graph must also retain its first row")
-  assert.match(wide, /SHORT_RESULT_7/, "short details must fit alongside the expanded graph")
-  assert.match(wide, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the esc close hint")
+  const wideGraph = capture("03-wide-graph-only-last-selected")
+  selectedCard(wideGraph, "p7")
+  assert.doesNotMatch(wideGraph, /Node details/, "opening a flow without a nodeID must start in graph-only mode")
+  assert.match(wideGraph, /CARD_LAST_VISIBLE.*┃/, "the selected card's bottom content must be visible")
+  assert.match(wideGraph, /7 in parallel/, "graph-only view must show the whole parallel wave")
+  assert.match(wideGraph, /[│┃] +p1\b/, "graph-only view must retain its first row")
+  assert.match(wideGraph, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the esc close hint")
+  assertBreathingRoom(wideGraph, "03-wide-graph-only-last-selected")
   // As in the host's own key hints, the key takes the text colour and its action is muted.
-  const wideAnsi = readFileSync(join(evidence, "03-wide-short-details-last-selected.ansi"), "utf8")
-  const hint = { name: cellStyle(wideAnsi, "Responsive seven"), label: cellStyle(wideAnsi, "Flow · Responsive"), key: cellStyle(wideAnsi, "esc close"), action: cellStyle(wideAnsi, "esc close", 4) }
+  const wideGraphAnsi = readFileSync(join(evidence, "03-wide-graph-only-last-selected.ansi"), "utf8")
+  const hint = { name: cellStyle(wideGraphAnsi, "Responsive seven"), label: cellStyle(wideGraphAnsi, "Flow · Responsive"), key: cellStyle(wideGraphAnsi, "esc close"), action: cellStyle(wideGraphAnsi, "esc close", 4) }
   writeFileSync(join(evidence, "esc-close-styles.json"), JSON.stringify(hint, null, 2))
   assert.equal(hint.key.fg, hint.name.fg, `the esc key must take the text colour: ${JSON.stringify(hint)}`)
   assert.ok(!hint.key.bold, `the esc key must not be bold: ${JSON.stringify(hint)}`)
   assert.equal(hint.action.fg, hint.label.fg, `the close action must be muted like the Flow label: ${JSON.stringify(hint)}`)
   assert.notEqual(hint.action.fg, hint.key.fg, `the close action must differ from its key: ${JSON.stringify(hint)}`)
   checks.push("esc close: the key in the text colour, the action muted")
-  checks.push("wide: all seven cards and short result visible")
+  checks.push("wide graph-only: all seven cards visible with top/bottom breathing room")
+
+  keys("Enter")
+  await waitFor(() => pane().includes("SHORT_RESULT_7") && /┃ › p7\b/.test(pane()), "the selected judge's card and reply rendered in the split drawer")
+  const wide = capture("03-wide-short-details-last-selected")
+  selectedCard(wide, "p7")
+  assert.match(wide, /Node details/, "Enter must open the right split detail drawer")
+  assert.match(wide, /× close/, "split detail drawer must offer × close")
+  assert.match(wide, /SHORT_RESULT_7/, "short details must render side-by-side next to the graph")
+  assertBreathingRoom(wide, "03-wide-short-details-last-selected")
+  checks.push("wide split: selected card and right detail drawer render side-by-side")
 
   for (const [width, height, label] of [[100, 45, "narrow"], [80, 30, "narrow-short"], [160, 24, "wide-short"], [160, 45, "restored"]]) {
     await resize(width, height)
     const screen = capture(`04-resize-${label}`)
-    selectedCard(screen, "p7")
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
     assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its esc close hint`)
-    assert.match(screen, /Esc close/, `${label} must retain a visible close hint`)
-    if (width === 80) assert.match(screen, dialogHeader("Responsive seven[^\n]*\\.\\.\\."), "a long flow name truncates without hiding the close hint")
-    checks.push(`${width}x${height}: selected last card survives resize`)
+    assert.match(screen, /Esc close details/, `${label} must retain a visible close hint`)
+    if (width === 80) {
+      assert.match(screen, /‹ Graph/, "80-col detail view must switch to full-width page mode with ‹ Graph")
+      assert.match(screen, /SHORT_RESULT_7/, "80-col detail page must display the selected node result")
+      assert.doesNotMatch(screen, /┃ › p7\b/, "80-col detail page must hide the graph until closed")
+      assert.match(screen, dialogHeader("Responsive seven[^\n]*\\.\\.\\."), "a long flow name truncates without hiding the close hint")
+      assertBreathingRoom(screen, `04-resize-${label}`)
+    } else {
+      selectedCard(screen, "p7")
+      if (height >= 30) assertBreathingRoom(screen, `04-resize-${label}`)
+    }
+    checks.push(`${width}x${height}: selected last card survives resize (${width === 80 ? "page" : "split"} mode)`)
   }
 
   await selectFirst()
@@ -263,6 +290,7 @@ try {
   const longTop = capture("05-long-result-top")
   selectedCard(longTop, "p1")
   assert.match(longTop, /RESULT_START/, "long result must begin in the initial detail viewport")
+  assert.match(longTop, /\[Result\] +Task +\(t\)/, "node with both result and task must show the Result/Task tab bar")
   // Agent and judge replies are Markdown: markers are concealed and the theme's Markdown styles apply.
   assert.match(longTop, /RESULT_HEADING/)
   assert.doesNotMatch(longTop, /## RESULT_HEADING/, "heading markers must be concealed")
@@ -273,7 +301,7 @@ try {
   const detailRow = detailLines.findIndex((line) => line.includes("╭─ Node details"))
   assert.ok(detailRow >= 0)
   const detailColumn = detailLines[detailRow].indexOf("╭─ Node details") + 12
-  if (!longTop.includes("RESULT_CODE inline")) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 3}M`)
+  if (!longTop.includes("RESULT_CODE inline")) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 6}M`)
   await waitFor(() => pane().includes("RESULT_CODE inline"), "inline code in the detail viewport")
   const codeScreen = capture("05-inline-code")
   assert.match(codeScreen, /RESULT_CODE inline/)
@@ -294,15 +322,43 @@ try {
   for (let i = 0; i < 30 && !pane().includes("RESULT_START"); i++) { keys("PageUp"); await sleep(100) }
   assert.match(capture("05-long-result-page-up"), /RESULT_START/, "PgUp must restore the result start")
   checks.push("long result: independent PgDn/PgUp scrolling reaches both ends")
+
+  // Toggle to Task tab with `t` and verify Task Markdown concealment & theme styling.
+  keys("t")
+  await waitFor(() => { const screen = pane(); return screen.includes("TASK_HEADING") && !screen.includes("## TASK_HEADING") }, "task Markdown concealed on Task tab")
+  const taskTab = capture("05-task-markdown-tab")
+  assert.match(taskTab, /Result +\[Task\] +\(t\)/, "t must switch the active tab to Task")
+  assert.match(taskTab, /TASK_HEADING/)
+  assert.doesNotMatch(taskTab, /## TASK_HEADING/, "task heading markers must be concealed")
+  assert.match(taskTab, /TASK_BOLD requirement/)
+  assert.doesNotMatch(taskTab, /\*\*TASK_BOLD/, "task bold markers must be concealed")
+  assert.match(taskTab, /TASK_CODE token/)
+  assert.doesNotMatch(taskTab, /`TASK_CODE`/, "task inline code markers must be concealed")
+  const taskAnsi = readFileSync(join(evidence, "05-task-markdown-tab.ansi"), "utf8")
+  const taskStyles = { body: cellStyle(taskAnsi, "RESPONSIVE_FIXTURE_NODE_1"), heading: cellStyle(taskAnsi, "TASK_HEADING"), bold: cellStyle(taskAnsi, "TASK_BOLD"), code: cellStyle(taskAnsi, "TASK_CODE") }
+  writeFileSync(join(evidence, "task-markdown-styles.json"), JSON.stringify(taskStyles, null, 2))
+  assert.ok(taskStyles.heading.bold && taskStyles.heading.fg !== taskStyles.body.fg, `task heading must take Markdown heading style: ${JSON.stringify(taskStyles)}`)
+  assert.ok(taskStyles.bold.bold, `task bold text must render bold: ${JSON.stringify(taskStyles)}`)
+  assert.notEqual(taskStyles.code.fg, taskStyles.body.fg, `task inline code must take Markdown code style: ${JSON.stringify(taskStyles)}`)
+  checks.push("task tab: t switches Result/Task and renders Task as styled Markdown")
+  keys("t")
+  await waitFor(() => pane().includes("RESULT_START"), "t switches back to Result tab")
+
   await resize(80, 30)
   for (let i = 0; i < 60 && !pane().includes("RESULT_END"); i++) { keys("PageDown"); await sleep(80) }
   assert.match(capture("06-narrow-long-result-bottom"), /RESULT_END/, "long result remains reachable after narrow resize")
   await selectLast()
   const reset = capture("06-selection-resets-detail-scroll")
-  selectedCard(reset, "p7")
   assert.match(reset, /Node details/, "selecting another node resets detail scroll")
+  assert.match(reset, /SHORT_RESULT_7/, "selecting p7 in narrow page mode updates the detail page live")
   assert.doesNotMatch(reset, /RESULT_END/, "old result content must not leak into the new selection")
-  checks.push("narrow long result scrolls; changing selection resets details")
+  checks.push("narrow page mode: long result scrolls; changing selection resets details")
+  // Two-stage Escape: first Escape returns from narrow page mode to graph-only view; second Escape closes the dialog.
+  keys("Escape"); await sleep(350)
+  const narrowGraph = capture("06-narrow-escape-to-graph")
+  assert.match(narrowGraph, DIALOG, "first Escape must return to graph-only view")
+  assert.doesNotMatch(narrowGraph, /Node details/, "first Escape must close the narrow detail page")
+  selectedCard(narrowGraph, "p7")
   keys("Escape"); await sleep(300)
   keys("-l", "responsive-draft"); await sleep(300)
   const closed = capture("07-closed-draft")
@@ -311,9 +367,9 @@ try {
   assert.doesNotMatch(trace(), /iolaus\.tui\.action/, "navigation/scroll/resize must not trigger DAG mutations")
   assert.equal([...trace().matchAll(/"event":"iolaus\.dag\.run\.started"/g)].length, 1)
   assert.equal(requests.filter((request) => request.node !== "owner").length, 7)
-  checks.push("closing disposes dialog bindings; navigation caused no mutations")
+  checks.push("two-stage Escape closes details then dialog and disposes bindings without mutations")
 
-  // Fork and join: the connectors meet the card centres, and the selection marks its real neighbours.
+  // Fork and join: opens in spacious graph-only mode where connectors meet the card centres and ↑/↓ mark neighbours.
   keys("C-e", "C-u")
   await resize(160, 45)
   keys("-l", "Create the FORK_JOIN_QA flow"); keys("Enter")
@@ -322,9 +378,10 @@ try {
   keys("C-x"); await sleep(150); keys("d")
   await waitFor(() => LIST.test(pane()), "flow list before the fork-join dialog")
   keys("Enter")
-  await waitFor(() => /Flow · Fork join/.test(pane()) && pane().includes("FORK_RESULT_split"), "fork-join dialog with the split reply")
-  await waitFor(() => /┌─+┼─+┐/.test(pane()), "fork connector rendered")
+  await waitFor(() => /Flow · Fork join/.test(pane()) && /┌─+┼─+┐/.test(pane()), "fork-join graph rendered")
   const forkScreen = capture("08-fork-join")
+  assert.doesNotMatch(forkScreen, /Node details/, "fork-join must open in graph-only mode")
+  assertBreathingRoom(forkScreen, "08-fork-join")
   const lines = forkScreen.split("\n")
   const fb = lines.findIndex((line) => /┌─+┼─+┐/.test(line))
   assert.ok(fb >= 6, "the fork bar must be drawn below the split card")
@@ -349,6 +406,10 @@ try {
   assert.match(partScreen, /│ ↑ split\b/, "the selection must mark what it depends on")
   assert.match(partScreen, /│ ↓ join\b/, "the selection must mark what depends on it")
   assert.match(partScreen, /│   part-b\b/, "siblings are not marked")
+  keys("Enter")
+  await waitFor(() => pane().includes("FORK_RESULT_a"), "Enter opens part-a details in split mode")
+  capture("08-fork-join-part-details")
+  keys("Escape"); await sleep(250)
   keys("Escape"); await sleep(300)
   assert.equal(requests.filter((request) => request.node.startsWith("fork-")).length, 5)
   assert.equal([...trace().matchAll(/"event":"iolaus\.dag\.run\.started"/g)].length, 2)

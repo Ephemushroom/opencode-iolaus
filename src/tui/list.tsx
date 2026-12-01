@@ -3,7 +3,7 @@ import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../trace"
 import { useDagListData, useNow } from "./hooks"
-import { revealScroll } from "./layout"
+import { dialogBodyHeight, revealScroll } from "./layout"
 import {
   calibratedTheme,
   filterRuns,
@@ -55,8 +55,8 @@ export function DagListDialog(props: {
   const close = () => context.ui.dialog.clear()
 
   const listHeight = createMemo(() => {
-    const overhead = state().error ? 10 : 9
-    const available = Math.max(4, height() - overhead)
+    const chrome = state().error ? 8 : 7
+    const available = dialogBodyHeight(height(), chrome)
     const content = Math.max(4, visible().length * 2 + Number(more()))
     return Math.min(available, content)
   })
@@ -294,9 +294,12 @@ export function DagListDialog(props: {
         </scrollbox>
       </Show>
 
-      <text marginTop={1} fg={theme().text.muted}>
-        ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll{more() ? " · m older" : ""} · Esc close
-      </text>
+      <box flexDirection="row" width="100%" marginTop={1}>
+        <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>
+          {`↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll${more() ? " · m older" : ""}`}
+        </text>
+        <text flexShrink={0} fg={theme().text.muted}> · Esc close</text>
+      </box>
     </box>
   )
 }

@@ -1,33 +1,88 @@
 import { describe, expect, test } from "bun:test"
-import { paneHeights, revealScroll } from "../src/tui/layout"
+import { SPLIT_GAP, SPLIT_MIN_WIDTH, adaptiveCardWidth, detailLayout, dialogBodyHeight, revealScroll } from "../src/tui/layout"
 
-describe("DAG pane allocation", () => {
-  test("short details release space for a wrapped seven-card graph", () => {
-    expect(paneHeights(32, 18, 10)).toEqual({ graph: 18, detail: 10 })
-    expect(paneHeights(26, 18, 10)).toEqual({ graph: 16, detail: 10 })
+describe("dialog breathing room height", () => {
+  test("normal terminals keep at least 8 total margin rows (4+ top and bottom) and cap total height near 80%", () => {
+    for (const [terminalHeight, chromeRows] of [
+      [30, 9],
+      [30, 6],
+      [40, 9],
+      [45, 9],
+      [45, 6],
+      [50, 9],
+      [60, 6],
+    ] as const) {
+      const body = dialogBodyHeight(terminalHeight, chromeRows)
+      const total = body + chromeRows
+      const margin = terminalHeight - total
+      expect(body).toBeGreaterThanOrEqual(4)
+      expect(margin).toBeGreaterThanOrEqual(8)
+      expect(total / terminalHeight).toBeLessThanOrEqual(0.81)
+    }
+    expect(dialogBodyHeight(45, 10)).toBe(26)
+    expect(dialogBodyHeight(45, 7)).toBe(29)
+    expect(dialogBodyHeight(30, 10)).toBe(12)
+    expect(dialogBodyHeight(30, 7)).toBe(15)
   })
 
-  test("short graphs release space for long results", () => {
-    expect(paneHeights(32, 5, 100)).toEqual({ graph: 5, detail: 27 })
+  test("short terminals scale margin gently and always keep at least 4 body rows", () => {
+    expect(dialogBodyHeight(24, 10)).toBe(12)
+    expect(dialogBodyHeight(24, 7)).toBe(15)
+    expect(dialogBodyHeight(20, 10)).toBe(8)
+    expect(dialogBodyHeight(12, 10)).toBe(4)
+    expect(dialogBodyHeight(0, 10)).toBe(4)
+  })
+})
+
+describe("responsive detail layout", () => {
+  test("closed details keep full width for the graph regardless of screen width", () => {
+    for (const width of [60, 76, 91, 92, 114, 160]) {
+      expect(detailLayout(width, false)).toEqual({ mode: "graph", graphWidth: width, detailWidth: 0 })
+    }
   })
 
-  test("both overflowing panes remain scrollable with a balanced viewport", () => {
-    expect(paneHeights(31, 100, 100)).toEqual({ graph: 15, detail: 16 })
+  test("open details split side-by-side at or above 92 columns and switch to a full-width page below 92", () => {
+    expect(detailLayout(76, true)).toEqual({ mode: "page", graphWidth: 0, detailWidth: 76 })
+    expect(detailLayout(SPLIT_MIN_WIDTH - 1, true)).toEqual({ mode: "page", graphWidth: 0, detailWidth: SPLIT_MIN_WIDTH - 1 })
+
+    for (const width of [SPLIT_MIN_WIDTH, 96, 114, 140, 180]) {
+      const layout = detailLayout(width, true)
+      expect(layout.mode).toBe("split")
+      expect(layout.graphWidth).toBeGreaterThanOrEqual(34)
+      expect(layout.detailWidth).toBeGreaterThan(layout.graphWidth)
+      expect(layout.graphWidth + SPLIT_GAP + layout.detailWidth).toBe(width)
+    }
+    expect(detailLayout(114, true)).toEqual({ mode: "split", graphWidth: 51, detailWidth: 62 })
+    expect(detailLayout(96, true)).toEqual({ mode: "split", graphWidth: 43, detailWidth: 52 })
+  })
+})
+
+describe("adaptive card width", () => {
+  test("single-column and two-column flows expand up to generous caps while wide waves stay compact", () => {
+    expect(adaptiveCardWidth(114, 1)).toBe(44)
+    expect(adaptiveCardWidth(50, 1)).toBe(44)
+    expect(adaptiveCardWidth(30, 1)).toBe(30)
+    expect(adaptiveCardWidth(18, 1)).toBe(18)
+
+    expect(adaptiveCardWidth(114, 2)).toBe(38)
+    expect(adaptiveCardWidth(76, 2)).toBe(37)
+    expect(adaptiveCardWidth(51, 2)).toBe(25)
+    expect(adaptiveCardWidth(43, 2)).toBe(24)
+    expect(adaptiveCardWidth(20, 2)).toBe(20)
+
+    expect(adaptiveCardWidth(114, 3)).toBe(30)
+    expect(adaptiveCardWidth(90, 7)).toBe(30)
+    expect(adaptiveCardWidth(89, 3)).toBe(26)
+    expect(adaptiveCardWidth(51, 7)).toBe(26)
+    expect(adaptiveCardWidth(20, 3)).toBe(20)
   })
 
-  test("short content shrinks the dialog instead of leaving an empty tail", () => {
-    expect(paneHeights(50, 5, 10)).toEqual({ graph: 5, detail: 10 })
-  })
-
-  test("resize and content changes redistribute the same budget", () => {
-    for (const available of [2, 7, 15, 32, 60]) {
-      for (const graph of [5, 18, 100]) {
-        for (const detail of [10, 40, 100]) {
-          const result = paneHeights(available, graph, detail)
-          expect(result.graph).toBeGreaterThan(0)
-          expect(result.detail).toBeGreaterThan(0)
-          expect(result.graph + result.detail).toBe(Math.min(available, graph + detail))
-        }
+  test("card width never exceeds the available graph width", () => {
+    for (const graphWidth of [1, 10, 18, 24, 34, 51, 76, 90, 114, 160]) {
+      for (const maxWaveCount of [1, 2, 3, 7]) {
+        const width = adaptiveCardWidth(graphWidth, maxWaveCount)
+        expect(width).toBeGreaterThanOrEqual(1)
+        expect(width).toBeLessThanOrEqual(graphWidth)
       }
     }
   })

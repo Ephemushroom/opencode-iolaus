@@ -1039,46 +1039,33 @@ export function runDoingSummary(run: DagViewRun): string {
   return `Outcome: ${run.status} (${settled}/${total} settled)`
 }
 
-export interface CollapsedTask {
-  readonly text: string
-  readonly collapsible: boolean
-  readonly hiddenLines: number
+export type DetailTab = "result" | "task"
+
+/** Show the result tab when the node already has a result; otherwise default to its task. */
+export function defaultDetailTab(node: Pick<DagViewNode, "result"> | undefined): DetailTab {
+  return node?.result ? "result" : "task"
 }
 
-function wrapLine(raw: string, width: number): string[] {
-  if (raw.length <= width) return [raw]
-  const lines: string[] = []
-  let offset = 0
-  while (offset < raw.length) {
-    if (offset + width >= raw.length) {
-      lines.push(raw.slice(offset))
-      break
-    }
-    const window = raw.slice(offset, offset + width + 1)
-    const space = window.lastIndexOf(" ")
-    if (space > Math.floor(width / 2)) {
-      lines.push(raw.slice(offset, offset + space))
-      offset += space + 1
-    } else {
-      lines.push(raw.slice(offset, offset + width))
-      offset += width
-    }
-  }
-  return lines
+/** Resolve which content tab can actually render for a node given the user's preferred tab. */
+export function resolveDetailTab(
+  node: Pick<DagViewNode, "result" | "task"> | undefined,
+  preferred: DetailTab,
+): DetailTab | undefined {
+  if (!node) return undefined
+  if (node.result && node.task) return preferred
+  if (node.result) return "result"
+  if (node.task) return "task"
+  return undefined
 }
 
-/** Collapse task text to at most `maxLines` wrapped lines unless `expanded` is true. */
-export function formatTaskPreview(task: string, expanded: boolean, maxLines = 4, lineWidth = 76): CollapsedTask {
-  const width = Math.max(20, lineWidth)
-  const visualLines = task.split("\n").flatMap((raw) => wrapLine(raw, width))
-  if (visualLines.length <= maxLines) {
-    return { text: task, collapsible: false, hiddenLines: 0 }
-  }
-  return {
-    text: expanded ? task : visualLines.slice(0, maxLines).join("\n"),
-    collapsible: true,
-    hiddenLines: visualLines.length - maxLines,
-  }
+/** Compact actionable shortcut hint shown on graph cards for gates, agent questions, and host prompts. */
+export function nodeActionHint(
+  node: Pick<DagViewNode, "status" | "question" | "hostPrompts">,
+): { readonly label: string; readonly tone: "primary" | "info" | "warning" } | undefined {
+  if (node.status === "waiting_approval") return { label: "a/r", tone: "primary" }
+  if (node.question?.phase === "awaiting_answer") return { label: "i reply", tone: "info" }
+  if ((node.hostPrompts?.length ?? 0) > 0) return { label: "p prompt", tone: "warning" }
+  return undefined
 }
 
 export type RunListFilter = "all" | "flows" | "calls"

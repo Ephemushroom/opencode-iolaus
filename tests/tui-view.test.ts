@@ -8,13 +8,13 @@ import {
   cardBorderColor,
   connector,
   contrastRatio,
+  defaultDetailTab,
   depths,
   describeNodeReview,
   dialogLayers,
   dialogNodes,
   elapsed,
   filterRuns,
-  formatTaskPreview,
   hasActionableRun,
   isFormFieldVisible,
   kindMark,
@@ -24,6 +24,7 @@ import {
   mergeNodeHostPrompts,
   mergeRunPages,
   nextRunListFilter,
+  nodeActionHint,
   nodeCardModelLine,
   nodeDetailStatusLabel,
   nodeLabelColor,
@@ -40,6 +41,7 @@ import {
   progressBar,
   questionPhaseLabel,
   relativeLuminance,
+  resolveDetailTab,
   resultLabel,
   rowStart,
   runActivity,
@@ -581,22 +583,25 @@ test("model summaries, card model lines, node chains, doing summary, and collaps
     failed: ["p/first"],
   })
 
-  expect(formatTaskPreview("short line 1\nshort line 2", false, 4, 76)).toEqual({
-    text: "short line 1\nshort line 2",
-    collapsible: false,
-    hiddenLines: 0,
-  })
-  const sixLines = "L1\nL2\nL3\nL4\nL5\nL6"
-  expect(formatTaskPreview(sixLines, false, 4, 76)).toEqual({
-    text: "L1\nL2\nL3\nL4",
-    collapsible: true,
-    hiddenLines: 2,
-  })
-  expect(formatTaskPreview(sixLines, true, 4, 76)).toEqual({
-    text: sixLines,
-    collapsible: true,
-    hiddenLines: 2,
-  })
+  expect(defaultDetailTab(undefined)).toBe("task")
+  expect(defaultDetailTab(node("running", "running", [], { task: "Build UI" }))).toBe("task")
+  expect(defaultDetailTab(node("done", "completed", [], { task: "Build UI", result: '{"text":"Done"}' }))).toBe("result")
+
+  const both = node("both", "completed", [], { task: "Do work", result: '{"text":"Finished"}' })
+  const taskOnly = node("task", "running", [], { task: "Do work" })
+  const resultOnly = node("result", "completed", [], { result: '{"text":"Finished"}' })
+  const gateOnly = node("gate", "waiting_approval", [], { kind: "gate", prompt: "Approve?" })
+  expect(resolveDetailTab(both, "result")).toBe("result")
+  expect(resolveDetailTab(both, "task")).toBe("task")
+  expect(resolveDetailTab(taskOnly, "result")).toBe("task")
+  expect(resolveDetailTab(resultOnly, "task")).toBe("result")
+  expect(resolveDetailTab(gateOnly, "result")).toBeUndefined()
+  expect(resolveDetailTab(undefined, "result")).toBeUndefined()
+
+  expect(nodeActionHint(gateOnly)).toEqual({ label: "a/r", tone: "primary" })
+  expect(nodeActionHint(node("ask", "waiting_input", [], { question: { id: "q1", text: "Pick?", phase: "awaiting_answer", createdAt: 1 } }))).toEqual({ label: "i reply", tone: "info" })
+  expect(nodeActionHint(node("perm", "running", [], { hostPrompts: [{ kind: "permission", id: "p1", sessionID: "s1", directory: "/p", action: "bash", resources: ["ls"] }] }))).toEqual({ label: "p prompt", tone: "warning" })
+  expect(nodeActionHint(both)).toBeUndefined()
 })
 
 test("review nodes and run review summary surface pass, fail, running, pending, and missing verdicts cleanly", () => {

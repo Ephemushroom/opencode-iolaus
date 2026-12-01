@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+     + 1 tool                                                                                                           RESPONSIVE_QA_READY
+
+     ◈ Instructions updated: api/iolaus.state                                                                           Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions up
+
+     RESPONSIVE_QA_REA ‹ All flows                                                                                              esc close
+                       Flow · Fork join
+     Build · GPT-5.5 · ! done in 0s  ━━━━━━━━━━━━ 5/5  ·  Review: no verdict                                                              n
+                       Outcome: completed · review has no verdict (5/5 settled) · momus · gpt-5.5                                         ne in 0s
+     RESPONSIVE_QA_REA                                                                                                                    ...y-column screen
+                                                                 ┏━ ! Review: no verdict ━━━━━┓                                           ne in 0s
+     Build · GPT-5.5 ·                                           ┃ › split                  ⚖ ┃
+                                                                 ┃ Split the work             ┃                                           trl+x d
+  ┃                                                              ┃ momus · gpt-5.5            ┃
+  ┃  Create the FORK_J                                           ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  ┃                                                                            │
+                                                ┌──────────────────────────────┼──────────────────────────────┐
+     + 1 tool                                   ▼                              ▼                              ▼
+                                  ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮
+     ◈ Instructions up            │ ↓ part-a                 ⚖ │ │ ↓ part-b                 ⚖ │ │ ↓ part-c                 ⚖ │
+                                  │ Part a                     │ │ Part b                     │ │ Part c                     │
+     + 1 tool                     │ momus · gpt-5.5            │ │ momus · gpt-5.5            │ │ momus · gpt-5.5            │
+                                  ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+     ◈ Instructions up                          └──────────────────────────────┼──────────────────────────────┘
+                                                                               ▼
+     RESPONSIVE_QA_REA                                           ╭─ ! Review: no verdict ─────╮
+                                                                 │   join                   ⚖ │
+     Build · GPT-5.5 ·                                           │ Join the parts             │
+                                                                 │ momus · gpt-5.5            │
+     RESPONSIVE_QA_REA                                           ╰────────────────────────────╯
+
+     Build · GPT-5.5 · ↑/↓ select · Enter/click details · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fold…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-responsive-qa-AAD0Ln/project
+

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 11ms · 5000.0 tok/s                                                                              IOLAUS_TUI_QA_DONE
+
+  ┃                                                                                                                     Context
+  ┃  IOLAUS_TUI_HISTOR
+  ┃
+                       All flows (200/508 loaded)  [All] Flows Calls                                                            esc close
+     ✓ iolaus_flow [ac
+                           quick · gpt-5.5
+     ◈ Instructions up   ✓ Flow · Seeded history 493                                                                    1/1 · done in 1s
+                           quick · gpt-5.5                                                                                              █
+     IOLAUS_TUI_QA_DON   ✓ Flow · Seeded history 492                                                                    1/1 · done in 1s█  Dulvwiie
+                           quick · gpt-5.5                                                                                                s
+     Build · GPT-5.5 ·   ✓ Flow · Seeded history 491                                                                    1/1 · done in 1s  ory 4
+                           quick · gpt-5.5                                                                                                s
+     ◈ Instructions up   ✓ Flow · Seeded history 490                                                                    1/1 · done in 1s  ory 3
+                           quick · gpt-5.5                                                                                                s
+     IOLAUS_TUI_QA_DON   ✓ Flow · Seeded history 489                                                                    1/1 · done in 1s
+                           quick · gpt-5.5                                                                                                 ctrl+x d
+     Build · GPT-5.5 ·   ✓ Flow · Seeded history 488                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+  ┃                      ✓ Flow · Seeded history 487                                                                    1/1 · done in 1s
+  ┃  IOLAUS_TUI_CALL_O     quick · gpt-5.5
+  ┃                      ✓ Flow · Seeded history 486                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     ✓ Quick Subagent    ✓ Flow · Seeded history 485                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     IOLAUS_TUI_QA_DON   ✓ Flow · Seeded history 484                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     Build · GPT-5.5 ·   ✓ Flow · Seeded history 483                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     ↳ Quick finished    ✓ Flow · Seeded history 482                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     IOLAUS_TUI_QA_DON   ✓ Flow · Seeded history 481                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+     Build · GPT-5.5 · › ✓ Flow · Seeded history 480                                                                    1/1 · done in 1s
+                           quick · gpt-5.5
+  ┃
+  ┃  historydraXft     ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · m older · Esc close
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-9rJdwI/project   15 (0%) · $0.01  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-9rJdwI/project
+

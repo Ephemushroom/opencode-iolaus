@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+     + 1 tool                                                                                                           RESPONSIVE_QA_READY
+
+     ◈ Instructions updated: api/iolaus.state                                                                           Context
+
+     + 1 tool
+                       ‹ All flows                                                                                              esc close
+     ◈ Instructions up Flow · Fork join
+                       ! done in 0s  ━━━━━━━━━━━━ 5/5  ·  Review: no verdict
+     RESPONSIVE_QA_REA Outcome: completed · review has no verdict (5/5 settled) · momus · gpt-5.5
+
+     Build · GPT-5.5 ·             ╭─ ! No verdict ─────────╮            █ ╭─ Node details ─────────────────────────────────────────────╮ n
+                                   │ ↑ split              ⚖ │            █ │ ! part-a · Part a                                  × close │ ne in 0s
+     RESPONSIVE_QA_REA             │ Split the work         │            █ │ Review: no verdict · judge · momus · openai/gpt-5.5        │ ...y-column screen
+                                   │ momus · gpt-5.5        │            █ │ · attempt 1                                                │ ne in 0s
+     Build · GPT-5.5 ·             ╰────────────────────────╯            █ │ ↑ split  ·  ↓ join                                         │
+                                               │                         █ │ [Result]  Task  (t)                                        │ trl+x d
+  ┃                                            ▼                         █ │ ────────────────────────────────────────────────────────── │
+  ┃  Create the FORK_J             ┏━ ! No verdict ━━━━━━━━━┓            █ │ FORK_RESULT_a                                              │
+  ┃                                ┃ › part-a             ⚖ ┃            █ │                                                            │
+                                   ┃ Part a                 ┃            █ │                                                            │
+     + 1 tool                      ┃ momus · gpt-5.5        ┃            █ │                                                            │
+                                   ┗━━━━━━━━━━━━━━━━━━━━━━━━┛            █ │                                                            │
+     ◈ Instructions up                                                   █ │                                                            │
+                                   ╭─ ! No verdict ─────────╮            █ │                                                            │
+     + 1 tool                      │   part-b             ⚖ │            █ │                                                            │
+                                   │ Part b                 │            █ │                                                            │
+     ◈ Instructions up             │ momus · gpt-5.5        │            █ │                                                            │
+                                   ╰────────────────────────╯            █ │                                                            │
+     RESPONSIVE_QA_REA                                                   █ │                                                            │
+                                   ╭─ ! No verdict ─────────╮            █ │                                                            │
+     Build · GPT-5.5 ·             │   part-c             ⚖ │            █ │                                                            │
+                                   │ Part c                 │              │                                                            │
+     RESPONSIVE_QA_REA             │ momus · gpt-5.5        │              │                                                            │
+                                   ╰────────────────────────╯              │                                                            │
+     Build · GPT-5.5 ·                   · 3 in parallel                   │                                                            │
+                                               │                           ╰────────────────────────────────────────────────────────────╯
+  ┃
+  ┃                    ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fold…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-responsive-qa-AAD0Ln/project
+

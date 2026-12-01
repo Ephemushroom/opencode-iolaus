@@ -1,0 +1,45 @@
+ ⠸ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃  Run a plan-review DAG for IOLAUS_TUI_TASK
+  ┃                                                                                                                     Context
+
+     ✓ iolaus_flow [ac
+                       ‹ All flows                                                                                              esc close
+     ◈ Instructions up Flow · plan-review: IOLAUS_TUI_TASK
+                       ⠦ running · 2s  ━━━━━━━━━━━━ 0/4  ·  Awaiting review 1/3
+                       Running: plan · Write the plan · prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+                                                                                                                                           ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
+                          ┏━ ⠦ Running ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────╮ ..OLAUS_TUI_TASK ╎
+                          ┃ › plan                                   ┃     │ ⠦ plan · Write the plan                            × close │ 4                ╎
+                          ┃ Write the plan                           ┃     │ Running · agent · prometheus · openai/gpt-5.5 · attempt 1  │  1/3             ╎
+                          ┃ prometheus · gpt-5.5                     ┃     │ ↑ none  ·  ↓ review                                        │ n                ╎
+                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │ [Open session (o)]                                         │  · r1 awaiting ⚖ ╎
+                                               │                           │ ────────────────────────────────────────────────────────── │ lan            ◇ ╎
+                                               ▼                           │ Task                                                       │ pproved plan     ╎
+                          ╭─ · Awaiting review #1 ───────────────────╮     │ Write the work plan for this task into .iolaus/plans/ and  │ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+                          │ ↓ review                               ⚖ │     │ return the plan text in full.                              │
+                          │ Review the plan                          │     │ Iolaus plan format (checked by the plugin before /start-   │ trl+x d
+                          │ momus · gpt-5.5                          │     │ work accepts it):                                          │
+                          ╰──────────────────────────────────────────╯     │                                                            │
+                                               │                           │ - .iolaus/plans/<plan>/spec.md: problem, solution, user    │
+                                               ▼                           │   stories, implementation decisions, testing decisions (   │
+                          ╭─ · Pending ──────────────────────────────╮     │   the seams to test at), out of scope. No file paths or    │
+                          │   approve                              ◇ │     │   code snippets.                                           │
+                          │ Approve the plan                         │     │ - .iolaus/plans/<plan>/tickets/NN-<name>.md, one per       │
+                          │ human · gate                             │     │   tracer-bullet vertical slice that fits one fresh context │
+                          ╰──────────────────────────────────────────╯     │   window. Each starts with "# NN: <title>", has a line     │
+                                               │                           │   "Blocked by: None" or "Blocked by: 01, 02", then what to │
+                                               ▼                           │   build and "- [ ]" acceptance criteria.                   │
+                          ╭─ · Pending ──────────────────────────────╮     │ - <plan> is lowercase letters, digits, ".", "_" or "-".    │
+                          │   execute                                │     │                                                            │
+                          │ Execute the approved plan                │     │ TASK:                                                      │
+                          │ sisyphus · gpt-5.5                       │     │ IOLAUS_TUI_TASK                                            │
+                          ╰──────────────────────────────────────────╯     ╰────────────────────────────────────────────────────────────╯
+  ┃
+  ┃                    ↑/↓ node · o session · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝■■■ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-9rJdwI/project
+

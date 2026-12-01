@@ -499,16 +499,17 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   distills, Prometheus plans, Momus reviews, gate. `team` runs its template. `opencode run "/<mode> ..."` resolves the command client-side, so
   the command's `execute` (and `iolaus.mode.dispatched`) is not involved; the
   context hook is what makes the mode a DAG.
-- The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, shared hooks in
+- The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
   retain `Flow · <node>`. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
   prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
-  tables keep their `dag` names. The graph, list and sidebar show review state
-  and round when known. Node cards carry their status in the border title,
-  show the agent and model, and are joined row to row by fork/join
-  connectors (`connector` in `src/tui/view.ts`); agent replies render through
+  tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
+  (~78–80% of terminal height) to keep top/bottom breathing room. The graph, list and sidebar show review state
+  and round when known. Node cards scale width via `adaptiveCardWidth`, carry their status in the border title,
+  show the agent, model and actionable shortcut badge (`a/r`, `i reply`, `p prompt`), and are joined row to row by fork/join
+  connectors (`connector` in `src/tui/view.ts`); task prompts, agent replies, questions and approval requests render through
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
@@ -516,18 +517,21 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   one shortcut hint. The Flow/Calls list shows loaded out of total; `m` or its
   last row loads the next older page in place. `<leader>d` opens active or actionable
   details first and otherwise opens the list; the palette can open either.
-  Click a run/node or select a list row and press `Enter` for details. `Backspace`
-  or `h` returns to the list with its filter, loaded depth and selection. Target-scoped keymaps own single-letter actions
-  only while focused (`c` cancels a run after confirmation); `Esc` closes the dialog and the host restores the input
-  draft/cursor. Keep the launcher in the `app` slot so it remains mounted when
+  Opening a flow without a node starts in graph-only mode; clicking a sidebar node opens directly to its details.
+  In the Flow dialog, clicking a card or pressing `Enter`/`Space`/`d` opens node details on demand (`detailLayout`:
+  side-by-side right split drawer when `contentWidth >= 92`, full-width detail page with `‹ Graph` below 92); `d`, `× close`,
+  or the first `Esc` closes details back to the graph, and a second `Esc` closes the dialog and restores the input
+  draft/cursor. `Backspace` or `h` returns from the narrow detail page to the graph, or otherwise back to the list with its
+  filter, loaded depth and selection. Target-scoped keymaps own single-letter actions only while focused (`o` opens the
+  selected child session, `t` switches between `Result` and `Task` tabs, `c` cancels a run after confirmation, `PgUp`/`PgDn`
+  scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. The details header shows models and
-  activity or outcome; the selected node shows its task (`t` expands), model
-  chain, dependencies, attempts, approval text, errors and result excerpts.
+  gates-first ordering in the overview. The compact 4-line dialog header shows status, progress, review summary, activity/outcome
+  and models; the detail panel pins compact node metadata, clickable actions and Result/Task tabs above a scrollable Markdown body.
   RPC updates refresh the view and notify waiting gates without
-  opening dialogs or stealing input. `script/qa-tui.mjs` drives real TUI typing,
-  cursor restoration, mouse/keyboard/palette entry, narrow layout and actions.
+  opening dialogs or stealing input. `script/qa-tui.mjs` and `script/qa-tui-responsive.mjs` drive real TUI typing,
+  cursor restoration, mouse/keyboard/palette entry, breathing margins, on-demand split/page details, Markdown rendering, narrow layout and actions.
   The `snapshot` RPC reads the newest 50 runs plus an optional owned `runID`.
   The lightweight `list` RPC reads 200 at a time, newest first, with a keyset
   cursor `{updatedAt, runID}` returned as `nextCursor` when an older page exists.
