@@ -9,6 +9,7 @@ import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "..
 import { createDagController, type DagControllerOptions } from "../src/dag/controller"
 import { createHostPromptObserver } from "../src/dag/host-prompts"
 import { noticeFor } from "../src/dag/notices"
+import { expandTemplate } from "../src/dag/templates"
 import { promiseController } from "../src/dag/promise"
 import { dagView } from "../src/dag/register-rpc"
 import { DagViewSchema, type HostPromptChanged } from "../src/dag/rpc"
@@ -573,6 +574,44 @@ test("tiered notices are atomic and a second SQLite connection cannot re-claim a
   expect(primary.transitionNotice({ ...notice, state: "admitted", receipt: { messageID: notice.messageID } })).toBe(true)
   expect(secondary.transitionNotice({ ...notice, state: "unresolved" })).toBe(false)
   expect(secondary.notice(notice.eventID)?.state).toBe("admitted")
+})
+
+test("loop exhaustion wakes the owner once with stop-and-rethink guidance, including legacy failure fallback", async () => {
+  const host = harness(workspace(), { async wait() { return { payload: { text: "VERDICT: FAIL" } } } }, { defaultModel: () => "test/model" })
+  const run = await host.controller.create(expandTemplate({ template: "goal-review", task: "t", gate: false, iterations: 1 }), "owner")
+  const done = await host.controller.wait(run.runID, "owner")
+  const events = (await host.controller.snapshot(run.runID, "owner")).events
+  const exhausted = events.find((event) => event.type === "loop.exhausted")!
+  const failed = events.find((event) => event.type === "run.failed")!
+  expect(noticeFor(exhausted, done)).toBeUndefined()
+  for (const event of [failed, { ...failed, payload: undefined, nodeID: undefined }]) {
+    const notice = noticeFor(event, done)
+    expect(notice?.resume).toBe(true)
+    expect(notice?.text).toContain("1-round limit without passing (review node review)")
+    expect(notice?.text).toContain("Stop patching and do NOT launch another fix loop")
+    expect(notice?.text).toContain("root cause and alternative paths")
+  }
+  const broken = { ...done, nodes: done.nodes.map((node) => node.definition.id === "work" ? { ...node, status: "failed" as const } : node) }
+  expect(noticeFor({ ...failed, payload: undefined }, broken)?.text).not.toContain("Stop patching")
+})
+
+test.each([true, false])("continuation STOP emits one waking rethink notice, gated=%s", async (gate) => {
+  const host = harness(workspace(), { async wait(ref) { return { payload: { text: ref.nodeID === "review-judge" ? "DECISION: STOP" : "VERDICT: FAIL" } } } }, { defaultModel: () => "test/model" })
+  const run = await host.controller.create(expandTemplate({ template: "goal-review", task: "t", gate }), "owner")
+  const done = await host.controller.wait(run.runID, "owner")
+  const events = (await host.controller.snapshot(run.runID, "owner")).events
+  const failed = events.find((event) => event.type === "run.failed")!
+  const notices = events.flatMap((event) => { const notice = noticeFor(event, done); return notice ? [notice] : [] })
+  expect(notices).toHaveLength(1)
+  expect(noticeFor(events.find((event) => event.type === "loop.exhausted")!, done)).toBeUndefined()
+  for (const event of [failed, { ...failed, payload: undefined, nodeID: undefined }]) {
+    const notice = noticeFor(event, done)
+    expect(notice?.resume).toBe(true)
+    expect(notice?.text).toContain("after 2 failed review rounds (review node review1), continuation judge review-judge decided NOT to enter round 3 of 3")
+    expect(notice?.text).toContain("Stop patching and do NOT launch another fix loop")
+    expect(notice?.text).toContain("snapshot or node (review-judge and review1)")
+    expect(notice?.text).toContain("root cause and alternative paths")
+  }
 })
 
 test("host prompt observer projects descendants, will not resurrect resolved permissions, and fences human replies", async () => {

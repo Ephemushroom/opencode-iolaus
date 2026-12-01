@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
+import { loopExhausted } from "./loop"
 import type { DagEvent, DagNotice, DagQuestion, DagRunRecord } from "./types"
 
 /** Metadata key set on a notice that is queued without waking its owner, so nothing else treats it as input to act on. */
@@ -17,9 +18,25 @@ export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQues
   let text: string
   switch (event.type) {
     case "run.completed":
-    case "run.failed":
       text = `The run ${event.type.slice(4)}. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry.`
       break
+    case "run.failed": {
+      const payload = event.payload
+      const explicit = typeof payload === "object" && payload !== null && !Array.isArray(payload) && payload.reason === "loop_exhausted"
+      const exhausted = run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped") ? loopExhausted(run) : undefined
+      if (explicit || exhausted) {
+        const stopReason = explicit ? payload.stopReason : exhausted!.stopReason
+        const reviewNodeID = explicit ? payload.reviewNodeID ?? event.nodeID : exhausted!.nodeID
+        const judgeNodeID = explicit ? payload.judgeNodeID : exhausted!.judgeNodeID
+        const rounds = explicit ? payload.rounds : exhausted!.rounds
+        const maxRounds = explicit ? payload.maxRounds : exhausted!.maxRounds
+        const reason = stopReason === "judge_stopped"
+          ? `after ${rounds} failed review rounds (review node ${reviewNodeID}), continuation judge ${judgeNodeID} decided NOT to enter round ${Number(rounds) + 1} of ${maxRounds}`
+          : `its review loop reached its ${maxRounds}-round limit without passing (review node ${reviewNodeID})`
+        text = `The run failed because ${reason}. Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (${stopReason === "judge_stopped" ? `${judgeNodeID} and ` : ""}${reviewNodeID}), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.`
+      } else text = "The run failed. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry."
+      break
+    }
     case "node.waiting": {
       const prompt = run.nodes.find((node) => node.definition.id === event.nodeID)?.definition.prompt ?? ""
       text = `Gate ${event.nodeID} is waiting for the user's decision: ${JSON.stringify(prompt.slice(0, 4000))}. Inspect upstream results and present them to the user. Never approve or reject autonomously.`

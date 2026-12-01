@@ -1019,6 +1019,19 @@ export function runDoingSummary(run: DagViewRun): string {
   }
   if (run.status === "failed") {
     const failedNodes = run.nodes.filter((node) => node.status === "failed" || node.status === "rejected")
+    // Only a run whose every node settled can have failed on its review; an interrupted or blocked sibling is not loop exhaustion.
+    if (failedNodes.length === 0 && settled === total) {
+      const review = runReviewSummary(run)
+      if (review?.state === "failed") {
+        if (review.round !== undefined && review.totalRounds !== undefined) {
+          if (review.round >= review.totalRounds)
+            return `Outcome: failed · review loop exhausted (${review.round}/${review.totalRounds}) (${settled}/${total} settled)`
+          if (run.nodes.some((node) => node.kind === "judge" && node.review === undefined))
+            return `Outcome: failed · continuation judge stopped after round ${review.round}/${review.totalRounds} (${settled}/${total} settled)`
+        }
+        return `Outcome: failed · ${review.shortLabel} (${settled}/${total} settled)`
+      }
+    }
     return failedNodes.length > 0
       ? `Outcome: failed at ${failedNodes.map(formatNodeRef).join(", ")}`
       : `Outcome: failed (${settled}/${total} settled)`

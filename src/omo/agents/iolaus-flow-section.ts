@@ -88,9 +88,20 @@ The lane carries the worker's contract, so choose by the work:
 
 Nodes that write in parallel and might touch the same files set \`worktree: true\`; each gets its own branch cut from the run directory's HEAD, and nothing touches the user's working tree.
 
-## Review is a judge, not a child
+## Choose the review surface
 
-\`kind: "judge"\` makes one model call with no session and returns the reply. Use it for review, verification or a second opinion inside a flow: it costs a fraction of a child session and needs no context of its own. Reserve \`agent\` nodes for work that edits files or runs commands.
+\`kind: "judge"\` makes one text-only model call with no session or tools. Use it when the supplied evidence is sufficient. When review needs to read actual code/diffs or run checks, use an agent reviewer with \`review: true\`, or template \`reviewKind: "agent"\`. Have it inspect the actual work rather than trust the worker's report alone.
+
+For review/fix cycles, define only the first work/review pair plus \`definition.loop\` (maximum 3 rounds, first round included). Never pre-unroll static \`fix1/review2/fix2/review3\` chains with \`when\`. Round 1 \`VERDICT: FAIL\` grows round 2 automatically. If round 2 also fails with a 3-round cap, a lightweight continuation \`judge\` evaluates rounds 1-2: \`DECISION: CONTINUE\` enters final round 3 with focused guidance; \`DECISION: STOP\` stops immediately. Missing or ambiguous decisions fail closed; STOP wins on the final line. A compact definition:
+
+\`\`\`json
+{"schemaVersion":1,"name":"implement and review","nodes":[
+  {"id":"work","agent":"deep-low","prompt":"Implement the requested change and verify it."},
+  {"id":"review","agent":"momus","review":true,"dependsOn":["work"],"inputs":[{"node":"work"}],"prompt":"Inspect files/diffs and run relevant checks. End with VERDICT: PASS or VERDICT: FAIL."}
+],"loop":{"review":"review","fix":"work","executorPrompt":"Fix the review findings and verify the change.","reviewerPrompt":"Inspect the fixed files/diffs and rerun relevant checks. End with VERDICT: PASS or VERDICT: FAIL.","failIncludes":"VERDICT: FAIL","passIncludes":"VERDICT: PASS","maxRounds":3}}
+\`\`\`
+
+If round 3 still fails, or the continuation judge stops after round 2, the run terminates as failed (\`loop.exhausted\` then \`run.failed\`) and wakes the owner. Stop patching and do not launch another fix loop. Inspect the snapshot or node (including the continuation judge), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to rethink with the user.
 
 Give a node the completion condition of the step it owns, so the child can tell when it is done. Reserve \`deep-high\` for a node whose central decision cannot be settled from what it can read and run.
 

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 ·
+                       All flows (508/508 loaded)  [All] Flows Calls                                                            esc close
+  ┃
+  ┃  IOLAUS_TUI_HISTOR   ✓ Flow · Seeded history 018                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+                         ✓ Flow · Seeded history 017                                                                    1/1 · done in 1s
+     ✓ iolaus_flow [ac     quick · gpt-5.5
+                         ✓ Flow · Seeded history 016                                                                    1/1 · done in 1s
+     ◈ Instructions up     quick · gpt-5.5
+                         ✓ Flow · Seeded history 015                                                                    1/1 · done in 1s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5                                                                                                 afMiOHIY
+                         ✓ Flow · Seeded history 014                                                                    1/1 · done in 1s  s
+     Build · GPT-5.5 ·     quick · gpt-5.5                                                                                                ory 4
+                         ✓ Flow · Seeded history 013                                                                    1/1 · done in 1s  s
+     ◈ Instructions up     quick · gpt-5.5                                                                                                ory 3
+                         ✓ Flow · Seeded history 012                                                                    1/1 · done in 1s  s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5
+                         ✓ Flow · Seeded history 011                                                                    1/1 · done in 1s   ctrl+x d
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 010                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+  ┃  IOLAUS_TUI_CALL_O   ✓ Flow · Seeded history 009                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+                         ✓ Flow · Seeded history 008                                                                    1/1 · done in 1s
+     ✓ Quick Subagent      quick · gpt-5.5
+                         ✓ Flow · Seeded history 007                                                                    1/1 · done in 1s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5
+                         ✓ Flow · Seeded history 006                                                                    1/1 · done in 1s
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 005                                                                    1/1 · done in 1s
+     ↳ Quick finished      quick · gpt-5.5
+                         ✓ Flow · Seeded history 004                                                                    1/1 · done in 1s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5
+                         ✓ Flow · Seeded history 003                                                                    1/1 · done in 1s
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 002                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+  ┃  historydraXft     › ✓ Flow · Seeded history 001                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5                                                                                              █
+  ┃  Build · GPT-5.5 O
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+  /…/var/folders/cy/qc                                                                                                                    ui-qa-RqJr6Y/project
+

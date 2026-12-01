@@ -3,6 +3,7 @@ import type { Tool } from "@opencode/schema/tool"
 import type { DagController } from "./controller"
 import type { DagDefinition } from "./types"
 import { DAG_TEMPLATE_NAMES, expandTemplate } from "./templates"
+import { MAX_LOOP_ROUNDS } from "./loop"
 
 /**
  * The model-facing name. Specialist deny lists, the Atlas and planner guards and their tests use this constant, so a
@@ -80,7 +81,22 @@ const DEFINITION_SCHEMA = {
     nodes: { type: "array", items: nodeSchema, minItems: 1 },
     maxParallel: { type: "integer", minimum: 1 },
     directory: { type: "string", description: "Absolute path of a worktree of this project's repository; omitted, children work in the project directory." },
-    loop: { type: "object", description: "Auto-grown review loop: {review, fix, executorPrompt, reviewerPrompt, failIncludes, passIncludes, maxRounds (1-10), tail?}. Only the last non-empty reply line is checked for the literal tokens; pass wins if both match. Prefer the ultrawork or goal-review template; hand-author this only when a built-in template does not fit." },
+    loop: {
+      type: "object",
+      description: "Dynamic review/fix rounds: define only round 1 plus this loop, up to 3 rounds total. Round 1 FAIL grows round 2 automatically; round 2 FAIL inserts a lightweight continuation judge before final round 3. DECISION: CONTINUE permits round 3; DECISION: STOP or a missing/ambiguous decision stops immediately (STOP wins). Judge stop or round 3 FAIL emits loop.exhausted then run.failed and wakes the owner to stop patching and rethink. Review verdicts check only the last non-empty line; PASS wins. Prefer a built-in template when it fits.",
+      properties: {
+        review: { type: "string", minLength: 1 },
+        fix: { type: "string", minLength: 1 },
+        executorPrompt: { type: "string", minLength: 1 },
+        reviewerPrompt: { type: "string", minLength: 1 },
+        failIncludes: { type: "string", minLength: 1 },
+        passIncludes: { type: "string", minLength: 1 },
+        maxRounds: { type: "integer", minimum: 1, maximum: MAX_LOOP_ROUNDS },
+        tail: { type: "array", items: { type: "string" } },
+      },
+      required: ["review", "fix", "executorPrompt", "reviewerPrompt", "failIncludes", "passIncludes", "maxRounds"],
+      additionalProperties: false,
+    },
   },
   required: ["schemaVersion", "name", "nodes"],
   additionalProperties: false,
@@ -101,12 +117,13 @@ const inputSchema = {
     definition: DEFINITION_SCHEMA,
     template: {
       type: "object",
-      description: "For action \"template\" (expand only) or \"create\" without definition (expand and run). {template, task, name?, reviewer?, executor?, lead?, gate?, maxAttempts?, iterations?, members?}.",
+      description: "For action \"template\" (expand only) or \"create\" without definition (expand and run). {template, task, name?, reviewer?, reviewKind?, executor?, lead?, gate?, maxAttempts?, iterations?, members?}. Review/fix loops cap at 3 rounds: round 1 FAIL grows round 2; round 2 FAIL requires a continuation judge's DECISION: CONTINUE before final round 3. STOP or missing/ambiguous decision fails closed; round 3 FAIL hard stops. Choose reviewKind: \"agent\" for file/tool/test access.",
       properties: {
         template: { type: "string", enum: [...DAG_TEMPLATE_NAMES] },
         task: { type: "string" }, name: { type: "string" }, reviewer: { type: "string" }, executor: { type: "string" }, lead: { type: "string" },
+        reviewKind: { type: "string", enum: ["judge", "agent"], description: "judge is a text-only single call; agent can inspect files/diffs and run checks. Default judge, except hyperplan defaults to agent." },
         gate: { type: "boolean" }, maxAttempts: { type: "integer", minimum: 1 },
-        iterations: { type: "integer", minimum: 1, maximum: 10 }, members: { type: "array", items: { type: "string" }, minItems: 2 },
+        iterations: { type: "integer", minimum: 1, maximum: MAX_LOOP_ROUNDS }, members: { type: "array", items: { type: "string" }, minItems: 2 },
       },
       required: ["template", "task"],
       additionalProperties: false,
@@ -160,7 +177,7 @@ export function createDagTool(controller: DagController): Tool.Info {
     // Model-facing text only. Runtime refusals (observed runs, steered nodes,
     // authorization, delivery state) come back as the JSON error envelope below,
     // where the model can read them in context instead of reading them here.
-    description: "Create and operate a durable multi-agent flow: each node runs in a fresh child session on the agent lane you name and returns only its result, so the orchestrator holds conclusions instead of transcripts. Give every node a short title (one line, in the user's language); add dependsOn for ordering, inputs: [{node: \"*\"}] to fan upstream results in with provenance, when: {node, field, equals|includes|matches|exists} to skip a node conditionally, and kind: \"gate\" (prompt = the approver's question, no agent/model) to pause for a human decision. Create with a definition, or with a template: plan-review (Prometheus plans, Momus reviews, gate, executor), goal-review (executor works, Momus reviews, gate), ultrawork (ultrawork executor, review, gate), hyperplan (members analyse, cross-attack, defend, Metis distils, Prometheus plans, Momus reviews, gate), team (lead splits, members work in worktrees, lead integrates, Momus reviews, gate). Read snapshot or wait before you claim a node finished; retry and resume re-run a step without restating the task. A configured fallback continues the failed child session rather than replacing it: its model is switched and it is told to continue, so the task, delivered supplements and completed tool effects stay in its history; a judge or a child that never started retries fresh. deep-low may answer ESCALATE: deep-high. The global rescue.ownerModel opt-in adds one last continuation of the same session on the owner session's model after the model chain and attempts are spent; it is not settable per node or per flow, and a spent rescue never rearms on retry, reload or amend. Steered nodes are never rescued automatically. Inspect node.fallback, node.rescued, node.rescue-skipped and result provenance. Action steer takes run_id, node_id, text and a durable request_id: supplement an active scheduled child without changing its agent or model, and reuse request_id only with identical node and text to inspect delivery without resending. Steered executions are never retried or escalated automatically; start a new flow with the complete task instead. Identity drift and unresolved delivery are reported, never silently repaired or replayed.",
+    description: "Create and operate a durable multi-agent flow. For dynamic review/fix rounds, define only round 1 plus definition.loop; do NOT statically pre-unroll fix1/review2/fix2/review3 with when. Loops cap at 3 rounds. Round 1 FAIL grows round 2 automatically; round 2 FAIL inserts a lightweight continuation judge over rounds 1-2. DECISION: CONTINUE permits final round 3; DECISION: STOP or missing/ambiguous tokens stops immediately (STOP wins on the last non-empty line). Judge stop or round 3 FAIL terminates as failed: loop.exhausted then run.failed wakes the owner to stop patching, diagnose non-convergence, and rethink with the user, not launch another fix loop. Use template reviewKind: \"agent\" when review needs tools, files, diffs or tests; a judge is text-only. Each agent node runs in a fresh child session on its named lane and returns only its result. Give every node a short title in the user's language; use dependsOn for ordering, inputs: [{node: \"*\"}] for fan-in with provenance, when for conditional branches, and kind: \"gate\" (prompt = approver's question, no agent/model) for a human decision. Templates: plan-review (Prometheus plans, review, gate, executor), goal-review (executor works, review, gate), ultrawork (ultrawork executor, review, gate), hyperplan (analyse, cross-attack, defend, Metis distils, Prometheus plans, review, gate), team (lead splits, members work in worktrees, lead integrates, review, gate). Read snapshot or wait before claiming completion; retry and resume re-run a step without restating the task. A configured fallback continues a failed child session on the next model, preserving its task, delivered supplements and completed tool effects; judges and children that never started retry fresh. deep-low may answer ESCALATE: deep-high. Global rescue.ownerModel adds one last same-session continuation on the owner model after the chain and attempts are spent; it cannot be set per node/flow and never rearms on retry, reload or amend. Steered nodes are never rescued automatically. Inspect node.fallback, node.rescued, node.rescue-skipped and result provenance. Action steer takes run_id, node_id, text and durable request_id: supplement an active child without changing its agent/model; reuse request_id only with identical node/text to inspect delivery without resending. Steered executions are never retried or escalated automatically; a fresh run needs the complete task. Identity drift and unresolved delivery are reported, never silently repaired or replayed.",
     input: inputSchema,
     options: { codemode: false },
     execute: (raw: unknown, context: Tool.Context) => {

@@ -1,4 +1,5 @@
 import { DagValidationError } from "./graph-error"
+import { MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
@@ -15,6 +16,7 @@ export interface DagTemplateInput {
   readonly name?: string
   /** Reviewer lane; defaults to `momus` for plans and `metis`-free `momus` for goals. */
   readonly reviewer?: string
+  readonly reviewKind?: "judge" | "agent"
   /** Executor lane for the post-approval step; defaults to `sisyphus`. */
   readonly executor?: string
   /** Set false to run the executor immediately after a passing review. Default true: a human gate sits between review and execution. */
@@ -57,7 +59,7 @@ function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
     executorPrompt: `Round {round}: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in .iolaus/plans/, and return the revised plan in full.\n\nTASK:\n${input.task}`,
     reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the revised plan, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nTASK:\n${input.task}`,
     ...DEFAULT_VERDICT_TOKENS,
-    maxRounds: input.iterations ?? 3,
+    maxRounds: input.iterations ?? MAX_LOOP_ROUNDS,
     tail: gate ? ["approve", "execute"] : ["execute"],
   }
   return { nodes, loop }
@@ -79,7 +81,7 @@ function goalReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
     executorPrompt: `Round {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the verification again.\n\nGOAL:\n${input.task}`,
     reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the fixed work, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nGOAL:\n${input.task}`,
     ...DEFAULT_VERDICT_TOKENS,
-    maxRounds: input.iterations ?? 3,
+    maxRounds: input.iterations ?? MAX_LOOP_ROUNDS,
     ...(gate ? { tail: ["accept"] } : {}),
   }
   return { nodes, loop }
@@ -94,7 +96,7 @@ function goalReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
  */
 function ultrawork(input: DagTemplateInput): { readonly nodes: DagNodeDefinition[]; readonly loop: DagLoop } {
   const attempts = input.maxAttempts ?? 2
-  const rounds = input.iterations ?? 3
+  const rounds = input.iterations ?? MAX_LOOP_ROUNDS
   const reviewer = input.reviewer ?? "momus"
   const executor = input.executor ?? "sisyphus"
   const gate = input.gate !== false
@@ -211,12 +213,21 @@ export function expandTemplate(raw: unknown): DagDefinition {
   if (typeof input.task !== "string" || !input.task.trim()) throw new DagValidationError("template task must be a nonempty string")
   for (const key of ["name", "reviewer", "executor", "lead"]) if (input[key] !== undefined && (typeof input[key] !== "string" || !(input[key] as string).trim())) throw new DagValidationError(`template ${key} must be a nonempty string`)
   if (input.gate !== undefined && typeof input.gate !== "boolean") throw new DagValidationError("template gate must be a boolean")
+  if (input.reviewKind !== undefined && input.reviewKind !== "judge" && input.reviewKind !== "agent") throw new DagValidationError("template reviewKind must be judge or agent")
   if (input.maxAttempts !== undefined && (!Number.isInteger(input.maxAttempts) || (input.maxAttempts as number) < 1)) throw new DagValidationError("template maxAttempts must be a positive integer")
-  if (input.iterations !== undefined && (!Number.isInteger(input.iterations) || (input.iterations as number) < 1 || (input.iterations as number) > 10)) throw new DagValidationError("template iterations must be an integer from 1 to 10")
+  if (input.iterations !== undefined && (!Number.isInteger(input.iterations) || (input.iterations as number) < 1 || (input.iterations as number) > MAX_LOOP_ROUNDS)) throw new DagValidationError(`template iterations must be an integer from 1 to ${MAX_LOOP_ROUNDS}`)
   // Team members may repeat a lane (two deep-low workers); hyperplan members must differ, or the debate has one voice.
   if (input.members !== undefined && (!Array.isArray(input.members) || input.members.length < 2 || input.members.length > 8 || input.members.some((m) => typeof m !== "string" || !m.trim()) || (input.template !== "team" && new Set(input.members).size !== input.members.length))) throw new DagValidationError(input.template === "team" ? "template members must be two to eight lane names" : "template members must be at least two distinct lane names")
   const typed = input as unknown as DagTemplateInput
   const built = typed.template === "plan-review" ? planReview(typed) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed) }
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
-  return { schemaVersion: 1, name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes: built.nodes, ...("loop" in built ? { loop: built.loop } : {}) }
+  const reviewKind = typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
+  const instructions = reviewKind === "agent" ? "\nInspect actual files and diffs and run relevant checks rather than trusting the report alone." : ""
+  const nodes = built.nodes.map((node): DagNodeDefinition => {
+    if (node.id !== "review") return node
+    const { kind, review, ...rest } = node
+    return { ...rest, ...(reviewKind === "agent" ? { review: true } : { kind: "judge" }), prompt: node.prompt + instructions }
+  })
+  return { schemaVersion: 1, name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
+    ...("loop" in built ? { loop: { ...built.loop, reviewerPrompt: built.loop.reviewerPrompt + instructions } } : {}) }
 }

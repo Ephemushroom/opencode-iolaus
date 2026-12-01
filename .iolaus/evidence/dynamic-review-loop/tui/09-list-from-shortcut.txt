@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 8ms · 5000.0 tok/s                                                                               IOLAUS_TUI_QA_DONE
+
+  ┃                                                                                                                     Context
+  ┃  IOLAUS_TUI_HISTORY_4                                                                                               15 tokens
+  ┃                                                                                                                     0% used
+                                                                                                                        $0.01 spent
+     ✓ iolaus_flow [action=create]
+                                                                                                                         Iolaus
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Recent
+     IOLAUS_TUI_QA_DON                                                                                                                     E36df3b2
+                                                                                                                                          s
+     Build · GPT-5.5 · All flows (7/7 loaded)  [All] Flows Calls                                                                esc close ory 4
+                                                                                                                                          s
+     ◈ Instructions up › ✓ Calls · request E36df3b2                                                                      1/1 · done in 0s ory 3
+                           quick · gpt-5.5                                                                                                s
+     IOLAUS_TUI_QA_DON   ✓ Flow · TUI history 4                                                                          1/1 · done in 0s
+                           quick · gpt-5.5                                                                                                trl+x d
+     Build · GPT-5.5 ·   ✓ Flow · TUI history 3                                                                          1/1 · done in 0s
+                           quick · gpt-5.5
+  ┃                      ✓ Flow · TUI history 2                                                                          1/1 · done in 0s
+  ┃  IOLAUS_TUI_CALL_O     quick · gpt-5.5
+  ┃                      ✓ Flow · TUI history 1                                                                          1/1 · done in 0s
+                           quick · gpt-5.5
+     ✓ Quick Subagent    ✓ Flow · TUI question                                                                           1/1 · done in 2s
+                           sisyphus · gpt-5.5
+     IOLAUS_TUI_QA_DON   ✓ Flow · plan-review: IOLAUS_TUI_TASK                                                          6/6 · done in 27s
+                           prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5 · Review passed 2/3
+     Build · GPT-5.5 ·
+                       ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+     ↳ Quick finished
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 13ms · 5000.0 tok/s
+
+  ┃
+  ┃  historydraft
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-El3zxj/project   15 (0%) · $0.01  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-El3zxj/project
+

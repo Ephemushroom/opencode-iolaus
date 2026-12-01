@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     IOLAUS_TUI_QA_DONE                                                                                                 IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 27.3s · 1447.4 tok/s                                                                             Context
+                                                                                                                        15 tokens
+     IOLAUS_TUI_QA_DONE                                                                                                 0% used
+                                                                                                                        $0.00 spent
+     Build · GPT-5.5 ·
+
+     IOLAUS_TUI_QA_DON ‹ All flows                                                                                              esc close
+                       Flow · TUI question
+     Build · GPT-5.5 · ✓ done in 2s  ━━━━━━━━━━━━ 1/1                                                                                     tion
+                       Models: sisyphus · gpt-5.5                                                                                         s
+  ┃                    Outcome: completed (1/1 settled)                                                                                   ...IOLAUS_TUI_TASK
+  ┃  IOLAUS_TUI_QUESTI                                                                                                                    /3 · done in 26s
+  ┃                                                              ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓
+                                                                 ┃ › ask                      ┃                                           trl+x d
+     ✓ iolaus_flow [ac                                           ┃ Pick a color               ┃
+                                                                 ┃ sisyphus · gpt-5.5         ┃
+     ◈ Instructions up                                           ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+     IOLAUS_TUI_QA_DON ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+                       │ ✓ ask · Pick a color                                                                                           │
+     Build · GPT-5.5 · │ Status: Done · agent                                                                                           │
+                       │ Agent: sisyphus · Model: openai/gpt-5.5 · Attempt: 1                                                           │
+     ◈ Instructions up │ Depends on: none (start node)                                                                                  │
+                       │ Unblocks: none (final node)                                                                                    │
+     IOLAUS_TUI_QA_DON │                                                                                                                │
+                       │ Task                                                                                                           │
+     Build · GPT-5.5 · │ IOLAUS_TUI_QUESTION_CHILD                                                                                      │
+                       │                                                                                                                │
+     ◈ Instructions up │ Result                                                                                                         │
+                       │ IOLAUS_TUI_QUESTION_ANSWERED                                                                                   │
+     IOLAUS_TUI_QA_DON ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+     Build · GPT-5.5 · ↑/↓ j/k select · Enter/o open · Bksp/h list · PgUp/PgDn details · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-RqJr6Y/project   15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-RqJr6Y/project
+
