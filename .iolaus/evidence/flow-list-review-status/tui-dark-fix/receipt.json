@@ -1,0 +1,184 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.3",
+  "mode": "dark",
+  "colors": [
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    },
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    },
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    }
+  ],
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/tui-dark-fix/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/tui-dark-fix/tmux.log",
+  "nativeTuiLoaded": true,
+  "screens": [
+    "idle",
+    "agents",
+    "running",
+    "runningDialog",
+    "runningDialogScrolled",
+    "runningAfterScroll",
+    "reviewing",
+    "reviewingGraph",
+    "gate",
+    "narrowStatus",
+    "narrowStatusClick",
+    "narrowAfterClick",
+    "wideAgain",
+    "typing",
+    "dialog",
+    "narrowDialog",
+    "escaped",
+    "manualHidden",
+    "manualTyping",
+    "manualShown",
+    "clickedReview",
+    "clicked",
+    "previousNode",
+    "reviewDownstream",
+    "reviseNode",
+    "failedReview",
+    "failedReviewReply",
+    "childDuringRun",
+    "ownerDuringRun",
+    "ownerHiddenAfterChild",
+    "ownerShownAfterChild",
+    "reopened",
+    "completed",
+    "opened",
+    "switched",
+    "returned",
+    "returnedLater",
+    "afterClose",
+    "narrowFinished",
+    "hiddenSidebar",
+    "commands",
+    "palette",
+    "afterPalette",
+    "question",
+    "questionCompleted",
+    "footerList",
+    "historyDetails",
+    "backToList",
+    "narrowList",
+    "historyEscape",
+    "fullCount",
+    "nextHistoryPage",
+    "lastHistoryPage",
+    "oldestHistory",
+    "oldestDetails",
+    "oldestRestored"
+  ],
+  "nodeOrder": [
+    "plan",
+    "review",
+    "plan1",
+    "review1",
+    "approve",
+    "execute"
+  ],
+  "sidebarPresence": {
+    "owner": {
+      "mounted": 6,
+      "live": 0
+    },
+    "child": {
+      "mounted": 1,
+      "live": 0
+    },
+    "sessions": 2
+  },
+  "questionReply": true,
+  "optionalFormReply": {
+    "action": "submit",
+    "answer": {
+      "name": "qa-name"
+    }
+  },
+  "pagedHistory": {
+    "seeded": 501,
+    "total": 508,
+    "pages": [
+      400,
+      508
+    ],
+    "oldestRunID": "qa-history-001"
+  },
+  "requestCount": 46,
+  "realBefore": {
+    "config": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    "database": "b8e9c9c5ac028c099375eae081b0f61b4199670fbc2b4389dbf95d6e9abd9ddb"
+  },
+  "realAfter": {
+    "config": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    "database": "b8e9c9c5ac028c099375eae081b0f61b4199670fbc2b4389dbf95d6e9abd9ddb"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": false,
+  "hostDatabaseUsers": {
+    "before": [
+      45577,
+      73891,
+      74170
+    ],
+    "after": [
+      45577,
+      73891,
+      74170
+    ]
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/project",
+    "databasePaths": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db-wal"
+    ],
+    "databasePathsAtEnd": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-OLIlGH/home/.iolaus/iolaus.db-wal"
+    ]
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true
+  },
+  "sandboxRemoved": true,
+  "omitted": "No provider credentials, auth files, prompts, or inherited secret-bearing environment values were recorded."
+}

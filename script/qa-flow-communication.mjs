@@ -189,8 +189,8 @@ try {
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
   const base = await until(() => { if (startupError) throw startupError; return log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] }, "server")
   const password = await until(() => log.match(/server password (\S+)/)?.[1], "server password")
-  const api = async (method, path, body) => {
-    const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(35000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
+  const api = async (method, path, body, timeout = 35000) => {
+    const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(timeout), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
       .catch((error) => { throw new Error(`${method} ${path}: ${error.message}`, { cause: error }) })
     const text = await response.text()
     assert.ok(response.ok, `${method} ${path} ${response.status}: ${text}`)
@@ -215,9 +215,13 @@ try {
     activePlan = plan
     await userPrompt(`${ultrawork ? "/ultrawork " : ""}QA_COMM_COMMAND:${key}`)
     const result = JSON.parse(await until(() => plan.output, `${name} create receipt`))
-    assert.ok(result.runID, JSON.stringify(result)); await wait()
+    // The owner is not awaited here: while the flow runs its session is held working, so it does not go idle.
+    assert.ok(result.runID, JSON.stringify(result))
     return result.runID
   }
+  const traced = (event) => (existsSync(tracePath) ? readFileSync(tracePath, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [])
+    .filter((entry) => entry.event === event && entry.sessionID === owner)
+  const working = async () => { const { time } = (await api("GET", `/api/session/${owner}`)).data; return (time.busy ?? 0) > (time.idle ?? 0) }
   const ownerCount = () => requests.filter((entry) => entry.owner).length
   const noticeMessages = async (runID, pattern) => (await context()).filter((entry) => entry.type === "synthetic" && entry.metadata?.iolaus_dag_run === runID && pattern.test(entry.text))
   const woke = async (runID, pattern, awaitIdle = true) => {
@@ -235,6 +239,17 @@ try {
   passed("owner catalog keeps native question and hides iolaus_ask")
 
   const complete = await create("complete", "completion", [node("work", "complete")])
+  await until(() => traced("iolaus.flow.hold").length === 1, "owner held while its flow runs")
+  assert.ok(await working(), "the owner must report working while its flow runs")
+  await assert.rejects(api("POST", `/api/experimental/session/${owner}/wait`, undefined, 1500), /timeout|aborted/i, "a held owner must not go idle")
+  const heldCount = ownerCount()
+  await api("POST", `/api/session/${owner}/prompt`, { text: "QA_USER_PING" })
+  await until(() => ownerCount() > heldCount, "the user's message is answered while the flow runs")
+  await until(() => traced("iolaus.flow.hold").length === 2, "the hold resumes after the user is answered")
+  assert.deepEqual(traced("iolaus.flow.released").map((entry) => entry.reason), ["input"])
+  assert.ok(await working(), "the owner must be working again after answering the user")
+  assert.equal((await view(complete)).status, "running", "answering the user must not disturb the flow")
+  passed("owner stays working while its flow runs; a user message is answered at once and the hold resumes")
   const completeCount = ownerCount()
   await release("complete"); await status(complete, "completed")
   const completion = await woke(complete, /The run completed/)
@@ -243,6 +258,8 @@ try {
   assert.match(completionOutput, /QA_WORK_DONE/)
   assert.ok(JSON.parse(completionOutput).notices.some((notice) => notice.messageID === completion.notice.id && notice.resume))
   assert.ok(ownerCount() > completeCount)
+  assert.equal(traced("iolaus.flow.released").at(-1).reason, "settled")
+  assert.ok(!(await working()), "the owner must go idle once its flow has settled and been reported")
   const afterComplete = ownerCount(); await reload(); await assertQuiet(afterComplete)
   assert.deepEqual((await noticeMessages(complete, /The run completed/)).map((notice) => notice.id), [completion.notice.id])
   passed("idle owner inspects committed completion; reload neither redelivers nor wakes again")
@@ -393,6 +410,24 @@ try {
   assert.equal((await context()).filter((entry) => entry.metadata?.iolaus_dag_run === permission).length, 1)
   passed("native shell permission appears in DagView, stays silent, and Allow once resolves it")
 
+  // A session moved to another worktree still owns the flow it started: the hold follows it there.
+  // Counted before the flow exists: the owner can be held before `create` returns its receipt here.
+  const holdsBeforeMove = traced("iolaus.flow.hold").length
+  const movedRun = await create("moved", "moved owner", [node("work", "complete")])
+  await until(() => traced("iolaus.flow.hold").length > holdsBeforeMove, "owner held before the move")
+  await api("POST", `/api/session/${owner}/move`, { directory: worktree })
+  await until(async () => (await api("GET", `/api/session/${owner}`)).data.location.directory === worktree, "owner moved to the worktree")
+  const movedCount = ownerCount(), holdsAfterMove = traced("iolaus.flow.hold").length
+  await api("POST", `/api/session/${owner}/prompt`, { text: "QA_USER_PING_AFTER_MOVE" })
+  await until(() => ownerCount() > movedCount, "the moved owner answers the user")
+  await until(() => traced("iolaus.flow.hold").length > holdsAfterMove, "the moved owner is held again after answering")
+  assert.ok(await working(), "the moved owner must report working while its flow runs in the original location")
+  assert.equal((await view(movedRun)).status, "running")
+  await release("complete"); await status(movedRun, "completed")
+  await until(() => traced("iolaus.flow.released").at(-1)?.reason === "settled", "the moved owner is released when its flow settles")
+  await until(async () => !(await working()), "the moved owner goes idle after its flow settled")
+  passed("an owner moved to another worktree keeps the working hold and is released when its flow settles")
+
   const processTable = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
   const pids = [server.pid]
   for (const parent of pids) for (const [pid, ppid] of processTable) if (ppid === parent) pids.push(pid)
@@ -429,6 +464,8 @@ finally {
   mock.closeAllConnections()
   if (mock.listening) await new Promise((done) => mock.close(done))
   cleanup.mockClosed = !mock.listening
+  // The plugin trace is the record of holds, wakes and recoveries; keep it with the receipt.
+  if (sandbox && existsSync(join(sandbox, "trace.ndjson"))) cpSync(join(sandbox, "trace.ndjson"), join(evidence, "trace.ndjson"))
   if (sandbox) rmSync(sandbox, { recursive: true, force: true })
   cleanup.sandboxRemoved = !sandbox || !existsSync(sandbox)
 }

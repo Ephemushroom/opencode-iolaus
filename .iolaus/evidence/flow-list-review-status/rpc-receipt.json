@@ -1,0 +1,33 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "methods": [
+    "snapshot",
+    "action",
+    "list"
+  ],
+  "listLimit": 500,
+  "moreOnlyOverLimit": true,
+  "heavyFieldsAbsent": true,
+  "foreignSessionAndProjectHidden": true,
+  "recentSnapshot": 50,
+  "targetedSnapshot": 51,
+  "taskLength": 4000,
+  "review": {
+    "verdict": "pass",
+    "round": 1
+  },
+  "reviewRounds": 3,
+  "currentModel": "openai/claude-opus-5-5",
+  "failedModels": [
+    "openai/gpt-5.4"
+  ],
+  "fallbackModels": [
+    "openai/gpt-5.3-codex"
+  ],
+  "rejectedListInputStatus": 400,
+  "mockCalls": 7,
+  "isolatedHomeXdgTmpAndIolausHome": true,
+  "sandboxRemoved": true,
+  "serverStopped": true
+}

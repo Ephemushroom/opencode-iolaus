@@ -1,0 +1,30 @@
+
+
+  ‹ All flows                                                        esc close
+  Flow · Responsive seven parallel cards w...uncate on an eighty-column screen
+  ! done in 0s  ━━━━━━━━━━━━ 7/7  ·  Review: no verdict
+  Models: momus · gpt-5.5
+  Outcome: completed · review has no verdict (7/7 settled)
+
+             │ Parallel card 5        │ │ Parallel card 6        │
+             │ momus · gpt-5.5        │ │ momus · gpt-5.5        │
+             ╰────────────────────────╯ ╰────────────────────────╯
+
+                           ┏━ ! No verdict ━━━━━━━━━┓
+                           ┃ › p7                 ⚖ ┃                        ▄
+                           ┃ CARD_LAST_VISIBLE      ┃                        █
+                           ┃ momus · gpt-5.5        ┃                        █
+                           ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                        ▀
+
+  ╭─ Node details ──────────────────────────────────────────────────────────╮█
+  │ ! p7 · CARD_LAST_VISIBLE                                                │█
+  │ Status: Review: no verdict · judge                                      │█
+  │ Agent: momus · Model: openai/gpt-5.5 · Attempt: 1                       │█
+  │ Depends on: none (start node)                                           │█
+  │ Unblocks: none (final node)                                             │▀
+  │ Judge nodes use a model call without a session.                         │
+  │                                                                         │
+  │ Task                                                                    │
+
+  ↑/↓ j/k select · Bksp/h list · PgUp/PgDn details · Esc close
+

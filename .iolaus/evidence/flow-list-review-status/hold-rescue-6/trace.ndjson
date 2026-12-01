@@ -1,0 +1,75 @@
+{"event":"iolaus.loaded","enabled":true,"host":"2.4.3"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-bI6X3M/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-bI6X3M/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-bI6X3M/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.model","agent":"sisyphus","name":"Sisyphus","model":"openai/gpt-owner","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"deep-low","name":"Deep Low","model":"openai/gpt-a","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.dag.run.started","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":2}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.flow.hold","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.dag.node.started","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-a","sessionID":"ses_dcf2d296dffe5mgztF9TIiWFf9"}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-a","sessionID":"ses_dcf2d296dffe5mgztF9TIiWFf9"}
+{"event":"iolaus.dag.node.fallback","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":4}
+{"event":"iolaus.dag.node.ready","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":5}
+{"event":"iolaus.dag.node.started","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":6}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-b","sessionID":"ses_dcf2d296dffe5mgztF9TIiWFf9"}
+{"event":"iolaus.dag.node.rescued","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":7}
+{"event":"iolaus.dag.node.ready","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":8}
+{"event":"iolaus.dag.node.started","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":9}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-owner","sessionID":"ses_dcf2d296dffe5mgztF9TIiWFf9"}
+{"event":"iolaus.dag.node.completed","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"nodeID":"work","sequence":10}
+{"event":"iolaus.flow.released","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej","reason":"settled"}
+{"event":"iolaus.dag.run.completed","runID":"53da00e9-5a87-4838-8171-9127337cb715","generation":1,"sequence":11}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.dag.run.started","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":2}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.dag.node.started","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-a","sessionID":"ses_dcf2d285fffeSksR6wAv2pTR3j"}
+{"event":"iolaus.flow.hold","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.flow.released","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej","reason":"input"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.dag.node.steering","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":4}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.flow.hold","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-a","sessionID":"ses_dcf2d285fffeSksR6wAv2pTR3j"}
+{"event":"iolaus.dag.node.fallback","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":5}
+{"event":"iolaus.dag.node.ready","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":6}
+{"event":"iolaus.dag.node.started","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":7}
+{"event":"iolaus.agent.rendered","agent":"deep-low","kind":"category","model":"openai/gpt-b","sessionID":"ses_dcf2d285fffeSksR6wAv2pTR3j"}
+{"event":"iolaus.dag.node.completed","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"nodeID":"work","sequence":8}
+{"event":"iolaus.flow.released","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej","reason":"settled"}
+{"event":"iolaus.dag.run.completed","runID":"5333c978-752a-434c-882b-444752d3779c","generation":1,"sequence":9}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-owner","sessionID":"ses_dcf2d2ae2ffeyW0EAnx5Z4Bmej"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-bI6X3M/project"}

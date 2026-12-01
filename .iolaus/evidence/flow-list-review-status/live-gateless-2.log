@@ -1,0 +1,21 @@
+{
+  "evidence": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/live-gateless-2",
+  "results": [
+    {
+      "name": "ultrawork-gateless: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "host state isolation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mock protocol",
+      "verdict": "PASS"
+    }
+  ]
+}

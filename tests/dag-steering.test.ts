@@ -424,6 +424,9 @@ test("notices queue with their persisted wake policy and reconcile by message id
   expect(await Effect.runPromise(notifier.send(notice))).toEqual({ messageID: "msg_event" })
   expect(await Effect.runPromise(notifier.reconcile(notice))).toEqual({ messageID: "msg_event" })
   expect(calls).toEqual([{ sessionID: "ses_owner", id: "msg_event", text: "completed", delivery: "queue", resume: true, metadata }])
+  // A notice that does not wake its owner says so in its metadata, so the owner's working hold is not ended by it.
+  await Effect.runPromise(notifier.send({ ...notice, resume: false }))
+  expect(calls.at(-1)).toEqual({ sessionID: "ses_owner", id: "msg_event", text: "completed", delivery: "queue", resume: false, metadata: { ...metadata, iolaus_flow_quiet: true } })
 })
 
 test("same request ids are idempotent while in flight and cannot change node or text", async () => {

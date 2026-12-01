@@ -86,6 +86,9 @@ const sandboxDatabases = (panePID) => {
 // Local mock model: the main session creates a plan-review DAG and waits; children answer by role. The reviewer (a
 // judge) fails once so the graph shows a revise branch, then passes so the accept gate waits on screen.
 const requests = []
+const historyRuns = Array.from({ length: 4 }, (_, index) => `TUI history ${index + 1}`)
+const firstReview = Promise.withResolvers()
+const firstReviewReply = 'Step 2 has no verification; do not use "VERDICT: PASS".\n\nVERDICT: FAIL'
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
   const result = [{ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: "gpt-5.5" } }]
@@ -110,25 +113,44 @@ const mock = http.createServer(async (req, res) => {
   const input = body.input ?? []
   const messageText = input.filter((item) => item?.type === "message").map((item) => JSON.stringify(item)).join("\n")
   const lastUser = input.findLastIndex((item) => item.role === "user")
+  const latestUser = JSON.stringify(input[lastUser] ?? "")
+  const firstUser = JSON.stringify(input.find((item) => item.role === "user") ?? "")
+  const turnHasResult = input.slice(lastUser).some((item) => item.type === "function_call_output")
+  const historyName = historyRuns[Number(/IOLAUS_TUI_HISTORY_(\d+)/.exec(latestUser)?.[1]) - 1]
   requests.push({ tools, hasInstructions: Boolean(body.instructions), text: messageText.slice(0, 200) })
   let text = "IOLAUS_TUI_QA_DONE", call
   if (messageText.includes("IOLAUS_TUI_QUESTION_CHILD")) {
     if (messageText.includes("IOLAUS_TUI_REPLY_GREEN")) text = "IOLAUS_TUI_QUESTION_ANSWERED"
     else if (tools.includes("iolaus_ask")) call = { name: "iolaus_ask", args: { question: "Which color should the live TUI test use?" } }
-  } else if (JSON.stringify(input[lastUser] ?? "").includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("iolaus_flow")) {
-    if (!input.slice(lastUser).some((item) => item.type === "function_call_output")) call = { name: "iolaus_flow", args: { action: "create", definition: {
+  } else if (latestUser.includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("iolaus_flow")) {
+    if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
       schemaVersion: 1, name: "TUI question", nodes: [{ id: "ask", title: "Pick a color", agent: "sisyphus", prompt: "IOLAUS_TUI_QUESTION_CHILD" }],
     } } }
+  } else if (firstUser.includes("IOLAUS_TUI_HISTORY_WORK")) text = "IOLAUS_TUI_HISTORY_DONE"
+  else if (firstUser.includes("IOLAUS_TUI_CALL_CHILD")) text = "IOLAUS_TUI_CALL_DONE"
+  else if (latestUser.includes("IOLAUS_TUI_CALL_OWNER") && tools.includes("subagent")) {
+    if (!turnHasResult) call = { name: "subagent", args: { agent: "quick", description: "Check TUI call history", prompt: "IOLAUS_TUI_CALL_CHILD" } }
+  } else if (historyName && tools.includes("iolaus_flow")) {
+    if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
+      schemaVersion: 1, name: historyName, nodes: [{
+        id: "check", agent: "quick", title: "Check history", prompt: "IOLAUS_TUI_HISTORY_WORK",
+        fallbackModels: ["openai/gpt-5.5-fallback"],
+      }],
+    } } }
   } else if (messageText.includes("You are the reviewer node")) {
-    // Slow the judge a little so the sidebar has time to show the running node; then FAIL once, PASS on the revised plan.
-    await new Promise((done) => setTimeout(done, 1500))
-    text = /this is the revised plan/i.test(messageText) ? "Looks right.\nVERDICT: PASS" : "Step 2 has no verification.\nVERDICT: FAIL"
-  } else if (messageText.includes("Write the work plan")) { await new Promise((done) => setTimeout(done, 2500)); text = "IOLAUS_TUI_PLAN_V1" }
+    const revised = /this is the revised plan/i.test(messageText)
+    if (!revised) await firstReview.promise
+    text = revised ? "Looks right.\nVERDICT: PASS" : firstReviewReply
+  } else if (messageText.includes("Write the work plan")) { await new Promise((done) => setTimeout(done, 4500)); text = "IOLAUS_TUI_PLAN_V1" }
   else if (/the reviewer rejected the plan/i.test(messageText)) { await new Promise((done) => setTimeout(done, 2500)); text = "IOLAUS_TUI_PLAN_V2" }
   else if (messageText.includes("Execute the approved plan")) text = "IOLAUS_TUI_EXECUTED"
-  else if (tools.includes("iolaus_flow")) {
+  else if (latestUser.includes("Run a plan-review DAG for IOLAUS_TUI_TASK") && tools.includes("iolaus_flow")) {
     const prior = (body.input ?? []).filter((item) => item?.type === "function_call_output").at(-1)?.output
-    let result; try { result = JSON.parse(prior); if (result?.run && result?.events) result = result.run } catch {}
+    let result
+    if (prior) {
+      result = JSON.parse(prior)
+      if (result?.run && result?.events) result = result.run
+    }
     if (!result) call = { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TUI_TASK", executor: "sisyphus" } } }
     else if (result.status === "running" || result.status === "paused") { await new Promise((done) => setTimeout(done, 3000)); call = { name: "iolaus_flow", args: { action: "snapshot", run_id: result.runID } } }
   }
@@ -139,7 +161,7 @@ const mock = http.createServer(async (req, res) => {
 mock.listen(0, "127.0.0.1"); await once(mock, "listening")
 const mockURL = `http://127.0.0.1:${mock.address().port}/v1`
 mkdirSync(join(home, ".iolaus"), { recursive: true })
-writeFileSync(join(home, ".iolaus", "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, verify: false, models: { agents: { prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5", atlas: "openai/gpt-5.5" } } }))
+writeFileSync(join(home, ".iolaus", "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, verify: false, models: { agents: { prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5", atlas: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } } }))
 
 writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
   plugins: [{ package: join(packageRoot, "dist") }],
@@ -171,8 +193,35 @@ const env = {
   OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage, formPlugin], keybinds: { "theme.switch_mode": "f6" } }),
 }
 
+const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["-e", `
+  import { DagStore } from ${JSON.stringify(join(root, "src/dag/store.ts"))}
+  import { graphFingerprint, nodeFingerprint } from ${JSON.stringify(join(root, "src/dag/fingerprint.ts"))}
+  import { join } from "node:path"
+  const [project, ownerSessionID, size] = process.argv.slice(1)
+  const store = new DagStore(join(process.env.IOLAUS_HOME, "iolaus.db"), project)
+  const node = { id: "archive", title: "Archive check", agent: "quick", model: "openai/gpt-5.5", prompt: "Check the archived run", dependsOn: [] }
+  const before = store.countRuns(ownerSessionID)
+  try {
+    for (let index = 1; index <= Number(size); index++) {
+      const suffix = String(index).padStart(3, "0")
+      const runID = "qa-history-" + suffix
+      const name = "Seeded history " + suffix
+      const createdAt = 1700000000000 + index * 2000
+      const updatedAt = createdAt + 1000
+      const definition = { schemaVersion: 1, name, nodes: [node] }
+      store.createRun({ runID, ownerSessionID, name, generation: 1, status: "completed", definition,
+        fingerprint: graphFingerprint(definition), createdAt, updatedAt,
+        nodes: [{ definition: node, fingerprint: nodeFingerprint(node), status: "completed", attempt: 1, createdAt, updatedAt }],
+      })
+    }
+    console.log(JSON.stringify({ before, total: store.countRuns(ownerSessionID) }))
+  } finally {
+    store.close()
+  }
+`, project, ownerSessionID, String(count)], { cwd: project, env, encoding: "utf8" }))
+
 const session = `iolaus-tui-${process.pid}`
-const tmux = (...args) => spawnSync("tmux", ["-L", session, ...args], { env, encoding: "utf8" })
+const tmux = (...args) => spawnSync("tmux", ["-S", `.iolaus/${session}.sock`, ...args], { cwd: root, env, encoding: "utf8" })
 const start = tmux("new-session", "-d", "-s", session, "-c", project, `${binary} --standalone`)
 assert.equal(start.status, 0, start.stderr)
 tmux("pipe-pane", "-t", `${session}:0.0`, "-o", `cat >> ${tmuxLog}`)
@@ -189,6 +238,7 @@ const capture = (name) => {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const traceHas = (pattern) => existsSync(tracePath) && pattern.test(readFileSync(tracePath, "utf8"))
 const traceCount = (pattern) => existsSync(tracePath) ? readFileSync(tracePath, "utf8").split("\n").filter((line) => pattern.test(line)).length : 0
+const traceRows = () => readFileSync(tracePath, "utf8").trim().split("\n").map((line) => JSON.parse(line))
 const waitFor = async (pattern, timeoutMs, label) => { const until = Date.now() + timeoutMs; while (Date.now() < until) { if (traceHas(pattern)) return; await sleep(300) } throw new Error(`timed out waiting for ${label}`) }
 const waitForMore = async (pattern, above, timeoutMs, label) => { const until = Date.now() + timeoutMs; while (Date.now() < until) { if (traceCount(pattern) > above) return; await sleep(300) } throw new Error(`timed out waiting for ${label}`) }
 const click = (x, y) => {
@@ -198,20 +248,61 @@ const click = (x, y) => {
 const SIDEBAR_HEADER = /^\s*Iolaus\s*$/m
 const COMPOSER_STATUS = /Flow · plan-review: IOLAUS_TUI_TASK ·/
 const GATE_STATUS = /⏸ Flow · plan-review: IOLAUS_TUI_TASK · \d+\/6 · awaiting approval: approve · waiting \d+(?:s|m(?: \d+s)?)/
-// The details dialog is titled with the flow it shows and carries the native "esc close" hint on that row; child
-// session tabs read "Flow · <node>". The composer status line names the same flow but has no close hint.
-const DIALOG = /Flow · plan-review.*esc close/
+const details = (name) => new RegExp(`‹ All flows +esc close[^\n]*\n[^\n]*Flow · ${name}`)
+const DIALOG = details("plan-review")
+const LIST = /All flows \((?:\d+ shown · )?\d+\/\d+ loaded\) +(?:\[All\]|All) +(?:\[Flows\]|Flows) +(?:\[Calls\]|Calls) +esc close/
+const SHORTCUT = /All flows \(\d+\) · ctrl\+x d/i
 const SIDEBAR_MOUNTED = /iolaus\.tui\.sidebar\.mounted/
 const SIDEBAR_UNMOUNTED = /iolaus\.tui\.sidebar\.unmounted/
 const screens = {}
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "")
+function capturedForeground(ansi, label) {
+  let foreground, line = "", cells = []
+  for (const part of ansi.split(/(\x1b\[[0-9;]*m|\n)/)) {
+    if (part === "\n") {
+      const match = /\bIolaus\s*$/.exec(line)
+      if (match) return cells.slice(match.index, match.index + label.length)
+      line = ""
+      cells = []
+    } else if (part.startsWith("\x1b[")) {
+      const codes = part.slice(2, -1).split(";").map(Number)
+      for (let index = 0; index < codes.length; index++) {
+        const code = codes[index]
+        if (code === 38 || code === 48 || code === 58) {
+          const rgb = codes[index + 1] === 2
+          if (code === 38) foreground = rgb ? codes.slice(index + 2, index + 5) : undefined
+          index += rgb ? 4 : 2
+        } else if (code === 0 || code === 39 || (code >= 30 && code <= 37) || (code >= 90 && code <= 97)) {
+          foreground = undefined
+        }
+      }
+    } else {
+      line += part
+      for (let index = 0; index < part.length; index++) cells.push(foreground)
+    }
+  }
+  return []
+}
+const waitForScreen = async (name, pattern, timeout = 9000) => {
+  const until = Date.now() + timeout
+  while (Date.now() < until) {
+    const screen = capture(name)
+    if (pattern.test(screen)) return screen
+    await sleep(300)
+  }
+  const screen = capture(name)
+  assert.match(screen, pattern)
+  return screen
+}
 const isolation = { standalone: true, home, config, data: env.XDG_DATA_HOME, project, databasePaths: [], databasePathsAtEnd: [] }
-let failure
+let failure, version
 let colors = [], nodeOrder = [], presence
 let questionReply = false
 let optionalFormReply
+let pagedHistory
 tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
+  version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
   await waitFor(/iolaus\.tui\.loaded/, 20000, "tui load")
   const panePID = Number(tmux("display-message", "-p", "-t", target, "#{pane_pid}").stdout.trim())
   assert.ok(Number.isSafeInteger(panePID) && panePID > 0, "missing standalone pane process")
@@ -241,7 +332,14 @@ try {
   keys("C-x"); await sleep(150); keys("d"); await sleep(700)
   screens.runningDialog = capture("02-dialog-while-running")
   assert.match(screens.runningDialog, DIALOG, "the dialog must open while a node runs")
-  const cardRow = (screen) => strip(screen).split("\n").findIndex((line) => /[›↑↓] plan\b/.test(line))
+  assert.match(screens.runningDialog, /Models: prometheus · gpt-5\.5, momus · gpt-5\.5, sisyphus · gpt-5\.5/)
+  assert.match(screens.runningDialog, /Running: plan · Write the plan/)
+  assert.match(screens.runningDialog, /┃ prometheus · gpt-5\.5 +┃/, "the selected plan card must show its agent and model")
+  assert.match(screens.runningDialog, /Agent: prometheus · Model: openai\/gpt-5\.5 · Attempt: 1/)
+  assert.match(screens.runningDialog, /Task \[t expand \+\d+ lines\]/)
+  assert.match(screens.runningDialog, /Write the work plan for this task into \.iolaus\/plans\//)
+  assert.match(screens.runningDialog, /Awaiting review #1/)
+  const cardRow = (screen, id = "plan") => strip(screen).split("\n").findIndex((line) => new RegExp(`[›↑↓] ${id}\\b`).test(line))
   const beforeWheel = cardRow(screens.runningDialog)
   assert.ok(beforeWheel >= 0, "the running card must be visible before scrolling")
   for (let i = 0; i < 3; i++) wheel(65, 40, beforeWheel)
@@ -254,6 +352,16 @@ try {
   keys("Escape"); await sleep(300)
   screens.runningAfterScroll = capture("02-after-scroll")
   assert.doesNotMatch(screens.runningAfterScroll, DIALOG, "Escape must close the dialog after scrolling")
+  await waitFor(/iolaus\.dag\.node\.ready.*"nodeID":"review"/, 15000, "first review admitted to the frontier")
+  screens.reviewing = await waitForScreen("02-sidebar-reviewing", /Reviewing 1\/3/)
+  keys("C-x"); await sleep(150); keys("d")
+  screens.reviewingGraph = await waitForScreen("02-graph-reviewing", /┏━ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Reviewing #1 ━+┓[^\n]*\n[^\n]*┃ › review\b/)
+  assert.match(screens.reviewingGraph, DIALOG)
+  assert.ok(!traceHas(/iolaus\.dag\.node\.completed.*"nodeID":"review"/), "the judge must still be held on the reviewing screen")
+  keys("Escape")
+  await waitForScreen("02-after-reviewing-graph", /^(?![\s\S]*‹ All flows)[\s\S]*Reviewing 1\/3/)
+  firstReview.resolve()
+  await waitFor(/iolaus\.dag\.loop\.grown.*"nodeID":"review"/, 15000, "the final FAIL starts a fix round despite the quoted PASS")
   await waitFor(/iolaus\.dag\.node\.waiting.*"nodeID":"approve"/, 60000, "approve gate")
   await sleep(1200)
   screens.gate = capture("03-gate-waiting")
@@ -301,6 +409,8 @@ try {
   assert.match(screens.dialog, /Approval request/, "the waiting gate must be selected")
   assert.match(screens.dialog, /Depends on:/)
   assert.match(screens.dialog, /Attempt:/)
+  assert.match(screens.dialog, /Awaiting approval: approve · Approve the plan/)
+  assert.match(screens.dialog, /╭─ ✓ Review passed #2 ─+╮/, "the second review must be passed, not Done")
   tmux("resize-window", "-t", session, "-x", "100", "-y", "45"); await sleep(400)
   screens.narrowDialog = capture("03-dialog-narrow")
   assert.match(screens.narrowDialog, DIALOG)
@@ -334,6 +444,12 @@ try {
   assert.match(strip(screens.manualShown), SIDEBAR_HEADER, "the toggle must show the sidebar again")
   assert.doesNotMatch(strip(screens.manualShown), COMPOSER_STATUS, "composer status must disappear when the sidebar is shown again")
   const gateLines = capture("03-before-click").split("\n")
+  const reviewRow = gateLines.findIndex((line) => line.includes("✗ Review the plan"))
+  assert.ok(reviewRow >= 0)
+  click(gateLines[reviewRow].indexOf("Review the plan") + 1, reviewRow)
+  screens.clickedReview = await waitForScreen("03-clicked-first-review", /Status: Review failed \(round 1\) · judge/)
+  assert.match(screens.clickedReview, /┃ › review\b/, "a clicked review must keep its selection even with a waiting gate")
+  keys("Escape"); await sleep(200)
   const gateRow = gateLines.findIndex((line) => line.includes("⏸ Approve the plan"))
   assert.ok(gateRow >= 0)
   click(gateLines[gateRow].indexOf("Approve the plan") + 1, gateRow)
@@ -345,6 +461,12 @@ try {
   keys("k"); await sleep(200)
   screens.previousNode = capture("03-previous-node")
   assert.match(screens.previousNode, /Agent: momus/, "j/k must navigate the popup's dependency-ordered nodes")
+  assert.match(screens.previousNode, /Status: Review passed \(round 2\) · judge/)
+  const reviewCardRow = cardRow(screens.previousNode, "review1")
+  assert.ok(reviewCardRow >= 0)
+  for (let step = 0; step < 3; step++) wheel(65, 70, reviewCardRow)
+  screens.reviewDownstream = await waitForScreen("03-review-downstream", /│ ↓ approve\b/)
+  assert.match(screens.reviewDownstream, /┃ › review1\b/, "scrolling the graph must keep the review selected")
   // Owner → child → owner while the run is paused and the sidebar is visible. Presence is keyed by session: the child
   // shows neither the owner's card nor a composer status, and back on the owner the card returns with the composer
   // empty. Closing the tab is also the host path that mounts sidebar.content more than once, so hiding the sidebar
@@ -352,6 +474,15 @@ try {
   keys("k"); await sleep(200)
   screens.reviseNode = capture("03-revise-node")
   assert.match(screens.reviseNode, /Agent: prometheus/, "the revise node must be selectable for opening its child session")
+  keys("k"); await sleep(300)
+  screens.failedReview = capture("03-first-review-failed")
+  assert.match(screens.failedReview, /┏━ ✗ Review failed #1 ━+┓/, "failed review card must not show Done")
+  assert.match(screens.failedReview, /Status: Review failed \(round 1\) · judge/)
+  assert.match(screens.failedReview, /│ Step 2 has no verification; do not use "VERDICT: PASS"\./)
+  keys("PageDown")
+  screens.failedReviewReply = await waitForScreen("03-first-review-reply", /│ VERDICT: FAIL +│/)
+  assert.match(screens.failedReviewReply, /┏━ ✗ Review failed #1 ━+┓/)
+  keys("j"); await sleep(200)
   const opensBeforeChild = traceCount(/iolaus\.tui\.open/), mountedBeforeChild = traceCount(SIDEBAR_MOUNTED)
   keys("Enter")
   await waitForMore(/iolaus\.tui\.open/, opensBeforeChild, 5000, "opening the revise child session")
@@ -424,16 +555,17 @@ try {
   assert.doesNotMatch(strip(screens.narrowFinished), SIDEBAR_HEADER, "narrow layout must hide the sidebar")
   assert.doesNotMatch(strip(screens.narrowFinished), COMPOSER_STATUS, "a finished run must not show the composer status even while the sidebar is hidden")
   keys("C-x"); await sleep(150); keys("d"); await sleep(400)
-  screens.hiddenSidebar = capture("06-dialog-with-hidden-sidebar")
-  assert.match(screens.hiddenSidebar, DIALOG, "keyboard entry must work when the host hides the sidebar")
+  screens.hiddenSidebar = await waitForScreen("06-list-with-hidden-sidebar", LIST)
+  assert.match(screens.hiddenSidebar, /Flow · plan-review: IOLAUS_TUI_TASK/)
+  assert.match(screens.hiddenSidebar, /Review passed 2\/3/)
+  keys("Enter"); await waitForScreen("06-details-from-narrow-list", DIALOG)
   keys("Escape"); await sleep(200)
   tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(300)
-  keys("C-p"); await sleep(200); keys("-l", "Iolaus Flow"); await sleep(200)
+  keys("C-p"); await sleep(200); keys("-l", "Iolaus Flow: show details"); await sleep(200)
   screens.commands = capture("06-command-palette")
   assert.match(screens.commands, /Flow: show details/, "the Flow launcher must be discoverable in the palette")
-  keys("Enter"); await sleep(400)
-  screens.palette = capture("06-dialog-from-palette")
-  assert.match(screens.palette, DIALOG, "the command palette must open the same dialog")
+  keys("Enter"); screens.palette = await waitForScreen("06-list-from-palette", LIST)
+  keys("Enter"); await waitForScreen("06-details-from-palette", DIALOG)
   keys("Escape"); await sleep(200)
   screens.afterPalette = capture("06-draft-after-palette")
   assert.match(screens.afterPalette, /jkoar/, "palette entry must also preserve the input draft")
@@ -458,13 +590,13 @@ assert.match(strip(screens.running), /Write the plan/, "node summary line missin
 // While the plan runs the graph has its initial four nodes; the FAIL grows it to six before the gate.
 assert.match(strip(screens.running), /━+ \d+\/4/, "progress bar missing")
 assert.match(strip(screens.gate), /⏸ Approve the plan +◇/, "waiting gate not rendered with its title and gate mark")
-assert.match(strip(screens.gate), /✓ Review the plan +⚖/, "judge node not rendered with its title and judge mark")
+assert.match(strip(screens.gate), /✗ Review the plan +· r1 fail ⚖/, "first judge node must retain its title, mark and failed round")
 assert.match(strip(screens.dialog).replace(/\s+/g, " "), /Plan for "IOLAUS_TUI_TASK" passed review/, "full gate prompt not rendered in the popup")
 assert.match(strip(screens.gate), /✓ (Fix round 1|Review round 1)/, "grown review round not rendered")
 assert.match(strip(screens.gate), /╭╌ ⏸ waiting approval · \d+(?:s|m(?: \d+s)?) ╌*╮/, "sidebar frame title must report the waiting gate with its clock")
 assert.doesNotMatch(strip(screens.gate), /\d+ awaiting approval/, "the sidebar must not repeat the waiting gate on a line of its own")
 assert.doesNotMatch(strip(screens.gate), /gen 1\b/, "the first generation must not be shown")
-assert.match(strip(screens.gate), /Click for details/, "sidebar must explain how to open details")
+assert.match(strip(screens.gate), /Review passed 2\/3/, "sidebar must summarize the latest review")
 // The transcript row is the host's rendering of the tool name: the flow tool, never its retired name.
 assert.match(strip(screens.gate), /✓ iolaus_flow \[action=create\]/, "the transcript must show the iolaus_flow tool call")
 assert.doesNotMatch(strip(screens.gate), /iolaus_dag(?![_a-z])/, "the retired tool name must not appear in the transcript")
@@ -475,7 +607,7 @@ assert.match(strip(screens.dialog), /┏━ ⏸ Waiting approval ━+┓/, "the 
 assert.match(strip(screens.dialog), /│ ↑ review1\b/, "the selected gate must mark the card it depends on")
 assert.match(strip(screens.previousNode), /┃ › review1\b/, "j/k must move the selection to the previous card")
 assert.match(strip(screens.previousNode), /│ ↑ plan1\b/, "the selection must mark its upstream card")
-assert.match(strip(screens.previousNode), /│ ↓ approve\b/, "the selection must mark its downstream card")
+assert.match(strip(screens.reviewDownstream), /│ ↓ approve\b/, "the selection must mark its downstream card")
 // The failed first review grew the graph once, so the dialog names generation 2.
 assert.match(strip(screens.dialog), /gen 2\b/, "the dialog must show the grown generation")
 assert.match(strip(screens.dialog), /▼/, "dialog must draw arrows between dependency waves")
@@ -494,26 +626,15 @@ assert.equal(finishedClock(screens.returnedLater), finishedClock(screens.returne
 assert.doesNotMatch(strip(screens.returned), /╌/, "completed run must not keep the running frame")
 assert.doesNotMatch(strip(screens.returned), COMPOSER_STATUS, "composer status must disappear once the run finishes")
 assert.match(strip(screens.returned), /Recent/, "completed run must move to the history list")
+assert.match(strip(screens.returned), /review passed 2\/3/, "finished sidebar preview must keep the full verdict and round")
 colors = []
-for (const [file, label, expectedMode] of [["02-running.ansi", "Iolaus", mode], ["05-opened-child.ansi", "Iolaus", mode], ["05-theme-switched.ansi", "Iolaus", mode === "light" ? "dark" : "light"]]) {
-  const line = readFileSync(join(evidence, file), "utf8").split("\n").find((line) => strip(line).includes(label))
-  assert.ok(line, `missing ${label}`)
-  let fg
-  let text = ""
-  let color
-  for (const part of line.split(/(\x1b\[[0-9;]*m)/)) {
-    if (part.startsWith("\x1b[")) {
-      const codes = part.slice(2, -1).split(";").map(Number)
-      for (let i = 0; i < codes.length; i++) {
-        if (codes[i] === 0 || codes[i] === 39) fg = undefined
-        if (codes[i] === 38 && codes[i + 1] === 2) { fg = codes.slice(i + 2, i + 5); i += 4 }
-      }
-    } else {
-      text += part
-      if (text.includes(label)) { color = fg; break }
-    }
-  }
+for (const [screen, expectedMode] of [["02-running", mode], ["05-opened-child", mode], ["05-theme-switched", mode === "light" ? "dark" : "light"]]) {
+  const label = "Iolaus"
+  const cells = capturedForeground(readFileSync(join(evidence, `${screen}.ansi`), "utf8"), label)
+  assert.equal(cells.length, label.length, `missing ${label} in ${screen}`)
+  const [color] = cells
   assert.ok(color, `${label} has no explicit RGB foreground (the original flat-theme bug)`)
+  for (const cell of cells) assert.deepEqual(cell, color, `${label} foreground differs across captured cells in ${screen}`)
   const luminance = color.reduce((sum, channel, i) => {
     const value = channel / 255
     return sum + (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]
@@ -529,10 +650,10 @@ assert.equal([...trace.matchAll(/"event":"iolaus\.dag\.run\.started"/g)].length,
 keys("-l", "IOLAUS_TUI_QUESTION_OWNER"); keys("Enter")
 await waitFor(/iolaus\.dag\.node\.waiting_input.*"nodeID":"ask"/, 15000, "child question")
 await sleep(700)
-assert.doesNotMatch(capture("07-question-no-popup"), /Flow · TUI question.*esc close/)
+assert.doesNotMatch(capture("07-question-no-popup"), details("TUI question"))
 keys("C-x"); await sleep(150); keys("d"); await sleep(450)
 screens.question = capture("07-question-dialog")
-assert.match(screens.question, /Flow · TUI question.*esc close/)
+assert.match(screens.question, details("TUI question"))
 assert.match(screens.question, /Waiting reply/)
 assert.match(screens.question, /Agent question/)
 assert.match(screens.question, /Which color should the live TUI test use\?/)
@@ -543,19 +664,11 @@ await waitFor(/iolaus\.tui\.action.*"action":"reply".*"nodeID":"ask"/, 10000, "r
 await waitFor(/iolaus\.dag\.node\.completed.*"nodeID":"ask"/, 15000, "same question child completion")
 await sleep(600)
 screens.questionCompleted = capture("07-reply-completed")
-assert.match(screens.questionCompleted, /Flow · TUI question.*esc close/)
+assert.match(screens.questionCompleted, details("TUI question"))
 assert.match(screens.questionCompleted, /IOLAUS_TUI_QUESTION_ANSWERED/)
 questionReply = true
 keys("Escape"); await sleep(300)
 keys("F7")
-const waitForScreen = async (name, pattern) => {
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const screen = capture(name)
-    if (pattern.test(screen)) return screen
-    await sleep(300)
-  }
-  assert.match(capture(name), pattern)
-}
 await waitForScreen("08-optional-number", /Optional amount/)
 keys("-l", "abc"); keys("Enter")
 await waitForScreen("08-invalid-number", /Enter a finite number/)
@@ -569,12 +682,125 @@ keys("Enter")
 for (let attempt = 0; attempt < 30 && !existsSync(formResult); attempt++) await sleep(300)
 optionalFormReply = JSON.parse(readFileSync(formResult, "utf8"))
 assert.deepEqual(optionalFormReply, { action: "submit", answer: { name: "qa-name" } })
+await sleep(300)
+for (const [index, name] of historyRuns.entries()) {
+  const completions = traceCount(/iolaus\.dag\.run\.completed/)
+  keys("-l", `IOLAUS_TUI_HISTORY_${index + 1}`); keys("Enter")
+  await waitForMore(/iolaus\.dag\.run\.completed/, completions, 15000, `${name} completion`)
+  await sleep(600)
+}
+keys("-l", "IOLAUS_TUI_CALL_OWNER"); keys("Enter")
+await waitFor(/iolaus\.subagent\.observed.*"agent":"quick"/, 15000, "native Calls batch recorded")
+const observed = traceRows().findLast((event) => event.event === "iolaus.subagent.observed")
+assert.ok(observed?.runID)
+await waitFor(new RegExp(`iolaus\\.dag\\.run\\.completed[^\n]*"runID":"${observed.runID}"`), 15000, "native Calls batch completed")
+const sidebarHistory = await waitForScreen("09-sidebar-history", /All flows \(7\) · ctrl\+x d/i)
+const sidebarLines = sidebarHistory.split("\n")
+assert.equal(sidebarLines.filter((line) => /ctrl\+x d/i.test(line)).length, 1, "sidebar must render the shortcut once")
+assert.doesNotMatch(sidebarHistory, /Click for details|\+\d+ older \(details:/, "neither former sidebar hint should appear even when history overflows")
+assert.equal(sidebarLines.filter((line) => /[✓✗] (?:Flow|Calls) ·/.test(line)).length, 3, "only three finished entries belong in the sidebar preview")
+const footerRow = sidebarLines.findIndex((line) => SHORTCUT.test(line))
+assert.ok(footerRow >= 0)
+const listsBeforeFooter = traceCount(/iolaus\.tui\.list\.open/)
+click(sidebarLines[footerRow].indexOf("All flows") + 1, footerRow)
+await waitForMore(/iolaus\.tui\.list\.open/, listsBeforeFooter, 5000, "sidebar footer opens flow list")
+screens.footerList = await waitForScreen("09-list-from-footer", /All flows \(7\/7 loaded\) +\[All\]/)
+assert.match(screens.footerList, /✓ Calls · request\b/, "list must include the observed Calls batch")
+for (const name of historyRuns) assert.match(screens.footerList, new RegExp(`✓ Flow · ${name} +1/1 · done in`))
+assert.match(screens.footerList, /✓ Flow · plan-review: IOLAUS_TUI_TASK[^\n]*\n[^\n]*Review passed 2\/3/)
+keys("f")
+await waitForScreen("09-list-filtered", /All flows \(6 shown · 7\/7 loaded\) +All +\[Flows\]/)
+assert.match(readFileSync(tracePath, "utf8"), /iolaus\.tui\.list\.filter[^\n]*"filter":"flows"/)
+keys("Escape"); await sleep(300)
+keys("-l", "historydraft"); keys("Left", "Left")
+const listsBeforeShortcut = traceCount(/iolaus\.tui\.list\.open/)
+keys("C-x"); await sleep(150); keys("d")
+await waitForMore(/iolaus\.tui\.list\.open/, listsBeforeShortcut, 5000, "idle shortcut opens flow list")
+await waitForScreen("09-list-from-shortcut", /All flows \(7\/7 loaded\) +\[All\]/)
+keys("f"); await sleep(300); keys("j")
+await waitForScreen("09-list-second-selected", /› ✓ Flow · TUI history 3\b/)
+keys("Enter")
+screens.historyDetails = await waitForScreen("09-details-from-list", details("TUI history 3"))
+assert.match(screens.historyDetails, /Fallbacks: openai\/gpt-5\.5-fallback/)
+const detailOpened = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")
+assert.ok(detailOpened?.runID, "opening the selected history run must trace its run ID")
+keys("BSpace")
+screens.backToList = await waitForScreen("09-back-to-list", /All flows \(6 shown · 7\/7 loaded\) +All +\[Flows\][\s\S]*› ✓ Flow · TUI history 3\b/)
+const back = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.back")
+const restored = traceRows().findLast((event) => event.event === "iolaus.tui.list.open")
+assert.equal(back?.runID, detailOpened.runID)
+assert.equal(restored?.selectedRunID, detailOpened.runID)
+assert.equal(restored?.filter, "flows")
+tmux("resize-window", "-t", session, "-x", "100", "-y", "45"); await sleep(600)
+screens.narrowList = capture("09-narrow-list")
+assert.match(screens.narrowList, LIST)
+assert.match(screens.narrowList, /› ✓ Flow · TUI history 3 +1\/1 · done in/)
+assert.match(screens.narrowList, /Review passed 2\/3/)
+assert.match(screens.narrowList, /Enter\/o open[^\n]*Esc close/)
+const listsBeforeEsc = traceCount(/iolaus\.tui\.list\.closed/)
+keys("Escape")
+await waitForMore(/iolaus\.tui\.list\.closed/, listsBeforeEsc, 5000, "Escape closes the list")
+keys("-l", "X")
+screens.historyEscape = await waitForScreen("09-escape-to-draft", /historydraXft/)
+assert.doesNotMatch(screens.historyEscape, LIST)
+tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
+const seeded = 501
+const history = seedHistory(ownerID, seeded)
+assert.deepEqual(history, { before: 7, total: 7 + seeded })
+const pagedFooter = new RegExp(`All flows \\(${history.total}\\) · ctrl\\+x d`, "i")
+screens.fullCount = await waitForScreen("10-sidebar-full-total", pagedFooter, 20000)
+assert.equal(screens.fullCount.split("\n").filter((line) => /ctrl\+x d/i.test(line)).length, 1)
+const fullCountLines = screens.fullCount.split("\n")
+const fullCountRow = fullCountLines.findIndex((line) => pagedFooter.test(line))
+click(fullCountLines[fullCountRow].indexOf("All flows") + 1, fullCountRow)
+const pageCount = (loaded) => new RegExp(`All flows \\(${loaded}/${history.total} loaded\\) +\\[All\\]`)
+await waitForScreen("10-history-page-1", pageCount(200))
+keys("PageDown", "PageDown")
+const selection = (screen) => screen.split("\n").map((line, row) => ({ line, row }))
+  .flatMap(({ line, row }) => [...line.matchAll(/› ✓ Flow · (Seeded history \d+)\b/g)].map((match) => ({ name: match[1], row }))).at(0)
+const beforeKey = selection(await waitForScreen("10-history-before-key", /› ✓ Flow · Seeded history \d+/))
+assert.ok(beforeKey)
+keys("m")
+screens.nextHistoryPage = await waitForScreen("10-history-page-2", pageCount(400))
+assert.deepEqual(selection(screens.nextHistoryPage), beforeKey, "the page key must keep the selected row at the same viewport position")
+keys(...Array(24).fill("PageDown"))
+const endOfPage = `Seeded history ${String(history.total - 400 + 1).padStart(3, "0")}`
+const pageEnd = await waitForScreen("10-history-end-of-page", new RegExp(`› ✓ Flow · ${endOfPage}\\b`))
+wheel(65, 60, selection(pageEnd).row)
+const beforeClick = await waitForScreen("10-history-before-click", /Load older runs \(m\)/)
+const olderLines = beforeClick.split("\n")
+const olderRow = olderLines.findIndex((line) => line.includes("Load older runs (m)"))
+click(olderLines[olderRow].indexOf("Load older runs") + 1, olderRow)
+screens.lastHistoryPage = await waitForScreen("10-history-page-3", pageCount(history.total))
+assert.deepEqual(selection(screens.lastHistoryPage), selection(beforeClick), "the older row must keep the selected row at the same viewport position")
+keys(...Array(10).fill("PageDown"))
+const oldestName = "Seeded history 001"
+const oldestRunID = "qa-history-001"
+const oldestSelected = new RegExp(`› ✓ Flow · ${oldestName}\\b`)
+screens.oldestHistory = await waitForScreen("10-history-oldest", oldestSelected)
+assert.doesNotMatch(screens.oldestHistory, /Load older runs|m older/, "the last page must not offer another load")
+keys("Enter")
+screens.oldestDetails = await waitForScreen("10-history-oldest-details", details(oldestName))
+assert.match(screens.oldestDetails, /Check the archived run/)
+assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")?.runID, oldestRunID)
+keys("h")
+screens.oldestRestored = await waitForScreen("10-history-restored", new RegExp(`${pageCount(history.total).source}[\\s\\S]*${oldestSelected.source}`))
+const pages = traceRows().filter((event) => event.event === "iolaus.tui.list.page")
+assert.deepEqual(pages.map(({ source, loaded, total, more, sessionID }) => ({ source, loaded, total, more, sessionID })), [
+  { source: "key", loaded: 400, total: history.total, more: true, sessionID: ownerID },
+  { source: "row", loaded: history.total, total: history.total, more: false, sessionID: ownerID },
+])
+assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.back")?.runID, oldestRunID)
+assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.list.open")?.selectedRunID, oldestRunID)
+pagedHistory = { seeded, total: history.total, pages: pages.map((event) => event.loaded), oldestRunID }
 keys("Escape", "C-c"); await sleep(500)
 } catch (error) {
   failure = error
   if (tmux("has-session", "-t", session).status === 0) capture("99-failure")
 } finally {
-  tmux("kill-session", "-t", session)
+  firstReview.resolve()
+  tmux("kill-server")
+  rmSync(join(root, `.iolaus/${session}.sock`), { force: true })
   mock.closeAllConnections(); await new Promise((done) => mock.close(done))
   rmSync(sandbox, { recursive: true, force: true })
 }
@@ -590,7 +816,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   verdict: failure ? "FAIL" : "PASS",
   failure: failure ? String(failure.message) : undefined,
   binary,
-  version: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(),
+  version,
   mode,
   colors,
   tracePath,
@@ -601,6 +827,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   sidebarPresence: presence,
   questionReply,
   optionalFormReply,
+  pagedHistory,
   requestCount: requests.length,
   realBefore,
   realAfter,

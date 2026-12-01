@@ -3,6 +3,9 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
 import type { DagEvent, DagNotice, DagQuestion, DagRunRecord } from "./types"
 
+/** Metadata key set on a notice that is queued without waking its owner, so nothing else treats it as input to act on. */
+export const QUIET_NOTICE = "iolaus_flow_quiet"
+
 export interface DagNotifier {
   send(notice: DagNotice): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
   reconcile(notice: DagNotice): Effect.Effect<{ readonly messageID: string } | undefined, DagRunnerError>
@@ -44,7 +47,7 @@ export function createOpenCodeDagNotifier(session: Pick<Context["session"], "syn
   const failure = (cause: unknown) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), cause })
   return {
     send: (notice) => session.synthetic({ sessionID: notice.ownerSessionID as never, id: notice.messageID as never, text: notice.text,
-      delivery: "queue", resume: notice.resume, metadata: { iolaus_flow_notice: notice.eventID, iolaus_dag_run: notice.runID },
+      delivery: "queue", resume: notice.resume, metadata: { iolaus_flow_notice: notice.eventID, iolaus_dag_run: notice.runID, ...(notice.resume ? {} : { [QUIET_NOTICE]: true }) },
     }).pipe(Effect.map((receipt) => ({ messageID: String(receipt.id) })), Effect.mapError(failure)),
     reconcile: (notice) => session.context({ sessionID: notice.ownerSessionID as never }).pipe(
       Effect.map((messages) => messages.some((message) => message.type === "synthetic" && message.id === notice.messageID && message.metadata?.iolaus_flow_notice === notice.eventID && message.metadata?.iolaus_dag_run === notice.runID) ? { messageID: notice.messageID } : undefined),

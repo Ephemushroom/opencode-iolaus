@@ -10,6 +10,7 @@ export interface ListRunsOptions {
   /** Only runs that are still going; a finished run can never change again. */
   readonly open?: boolean
   readonly limit?: number
+  readonly cursor?: Pick<DagRunRecord, "updatedAt" | "runID">
 }
 type NodeRow = { run_id: string; node_id: string; node_json: string; fingerprint: string; status: DagNodeRecord["status"]; attempt: number; result_json: string | null; error: string | null; execution_json: string | null; created_at: number; updated_at: number }
 
@@ -224,11 +225,31 @@ export class DagStore {
   listRuns(ownerSessionID?: string, options: ListRunsOptions = {}): readonly DagRunRecord[] {
     const conditions = ["project = ?", ...(ownerSessionID === undefined ? [] : ["owner_session_id = ?"]), ...(options.open ? ["status NOT IN ('completed', 'failed', 'cancelled')"] : [])]
     const params: Array<string | number> = [this.project, ...(ownerSessionID === undefined ? [] : [ownerSessionID])]
-    // A terminal run can never change again, so an open listing is also the newest part of the history.
+    if (options.cursor) {
+      conditions.push("(updated_at, run_id) < (?, ?)")
+      params.push(options.cursor.updatedAt, options.cursor.runID)
+    }
     const limit = options.limit === undefined ? "" : " LIMIT ?"
     if (options.limit !== undefined) params.push(options.limit)
-    const rows = this.db.query(`SELECT run_id FROM dag_runs WHERE ${conditions.join(" AND ")} ORDER BY updated_at DESC${limit}`).all(...params) as Array<{ run_id: string }>
-    return rows.map((row) => this.getRun(row.run_id)).filter((run): run is DagRunRecord => run !== undefined)
+    return this.db.transaction(() => {
+      const rows = this.db.query<{ run_id: string }, (string | number)[]>(
+        `SELECT run_id FROM dag_runs WHERE ${conditions.join(" AND ")} ORDER BY updated_at DESC, run_id DESC${limit}`,
+      ).all(...params)
+      return rows.map((row) => this.readRun(row.run_id, false)!)
+    })()
+  }
+
+  countRuns(ownerSessionID: string): number {
+    return this.db.query<{ total: number }, [string, string]>(
+      "SELECT COUNT(*) AS total FROM dag_runs WHERE project = ? AND owner_session_id = ?",
+    ).get(this.project, ownerSessionID)!.total
+  }
+
+  /** Projects in which this owner has a scheduled run that is running, whichever location serves it. */
+  runningProjects(ownerSessionID: string): readonly string[] {
+    const rows = this.db.query(`SELECT DISTINCT project FROM dag_runs WHERE owner_session_id = ? AND status = 'running'
+      AND COALESCE(json_extract(definition_json, '$.observed'), 0) <> 1`).all(ownerSessionID) as Array<{ project: string }>
+    return rows.map((row) => row.project)
   }
 
   /** The observed run an owner already records for an observed batch, if one exists. */

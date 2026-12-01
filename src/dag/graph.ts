@@ -1,6 +1,7 @@
 import { isAbsolute } from "node:path"
 import { validateCondition } from "./condition"
 import { DagValidationError } from "./graph-error"
+import { loopProblem } from "./loop"
 import type { DagDefinition, DagNodeDefinition } from "./types"
 
 export { DagValidationError }
@@ -41,6 +42,8 @@ export function validateDefinition(definition: DagDefinition): void {
       throw new DagValidationError(`fallbackModels must be "provider/model" strings: ${node.id}`)
     if (node.worktree !== undefined && (typeof node.worktree !== "boolean" || (node.worktree && (node.kind ?? "agent") !== "agent")))
       throw new DagValidationError(`Only agent nodes can run in a worktree: ${node.id}`)
+    if (node.review !== undefined && (node.review !== true || isGate(node)))
+      throw new DagValidationError(`Only an agent or judge node can be marked as a review: ${node.id}`)
     if (node.maxAttempts !== undefined && (!Number.isInteger(node.maxAttempts) || node.maxAttempts < 1)) {
       throw new DagValidationError(`Invalid maxAttempts for node: ${node.id}`)
     }
@@ -65,6 +68,10 @@ export function validateDefinition(definition: DagDefinition): void {
     if (!nodes.has(loop.review)) throw new DagValidationError(`Loop review node is unknown: ${loop.review}`)
     if (!nodes.has(loop.fix)) throw new DagValidationError(`Loop fix node is unknown: ${loop.fix}`)
     if (!Number.isInteger(loop.maxRounds) || loop.maxRounds < 1 || loop.maxRounds > 10) throw new DagValidationError("Loop maxRounds must be an integer from 1 to 10")
+    // Both tokens and both prompts are read when the loop grows; the scheduler reads them through the same
+    // predicate, so a loop accepted here can always grow and a stored malformed one is never half-read.
+    const problem = loopProblem(loop)
+    if (problem) throw new DagValidationError(problem)
     for (const id of loop.tail ?? []) if (!nodes.has(id)) throw new DagValidationError(`Loop tail node is unknown: ${id}`)
   }
   const visiting = new Set<string>()

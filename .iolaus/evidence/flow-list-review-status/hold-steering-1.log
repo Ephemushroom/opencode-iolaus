@@ -1,0 +1,10 @@
+{
+  "verdict": "FAIL",
+  "failure": "TimeoutError: The operation was aborted due to timeout",
+  "checks": 0,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  }
+}

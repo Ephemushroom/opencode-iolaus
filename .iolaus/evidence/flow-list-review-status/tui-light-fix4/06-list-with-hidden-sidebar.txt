@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]
+
+
+  All flows (1/1 loaded)  [All] Flows Calls                                              esc close
+
+  › ✓ Flow · plan-review: IOLAUS_TUI_TASK                                        6/6 · done in 25s
+      prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5 · Review passed 2/3
+
+
+
+  ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+
+     Build · GPT-5.5 · 27.2s · 1964.3 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 27.2s · 2069.0 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 27.2s · 2166.7 tok/s
+
+  ┃
+  ┃  jkoar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qc1d9pgd1hq599hhhw_z2l2w000…/T/iolaus-tui-qa-x5BCPW/project  15 (0%) · $0.00  ctrl+p commands
+

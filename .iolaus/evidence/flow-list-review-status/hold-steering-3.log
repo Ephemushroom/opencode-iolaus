@@ -1,0 +1,9 @@
+{
+  "verdict": "PASS",
+  "checks": 37,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  }
+}

@@ -1,0 +1,7 @@
+bun test v1.4.5 (a7733435c)
+
+ 529 pass
+ 2 skip
+ 0 fail
+ 4026 expect() calls
+Ran 531 tests across 32 files. [6.10s]

@@ -1,4 +1,4 @@
-import { Deferred, Effect } from "effect"
+import { Deferred, Effect, Stream } from "effect"
 import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions } from "./options"
@@ -30,9 +30,11 @@ import { createStateSync } from "./session-state"
 import { DagValidationError } from "./dag/errors"
 import { admitTier, tierSource, type TierSession } from "./roles/tier"
 import { admitSteering, rescueRoleAllowed } from "./roles/steering"
-import { createOpenCodeDagNotifier } from "./dag/notices"
+import { createOpenCodeDagNotifier, QUIET_NOTICE } from "./dag/notices"
 import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
 import { createHostPromptObserver, type HostPromptObserver } from "./dag/host-prompts"
+import { createFlowHold } from "./dag/hold"
+import { isTopLevel } from "./roles/tier"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -83,6 +85,18 @@ export default Plugin.define({
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
     const recoveryReady = yield* Deferred.make<void>()
+    const hold = createFlowHold({
+      eligible: (sessionID) => getTierSession(sessionID).pipe(Effect.map(isTopLevel), Effect.catch(() => Effect.succeed(false))),
+      running: (sessionID) => controller.ownerRunning(sessionID),
+      // A delivered inbox item is a message of the session under the same id.
+      delivered: (sessionID, inboxIDs) => ctx.session.context({ sessionID: sessionID as never }).pipe(
+        Effect.map((messages) => new Set(messages.map((message) => String(message.id)).filter((id) => inboxIDs.includes(id)))),
+        Effect.catch(() => Effect.succeed(new Set<string>()))),
+      trace,
+    })
+    // Registered before the controller's finalizer, so it runs after the controller closed: a session held in another
+    // location on a flow this one was running checks again and finds nobody left to finish it.
+    yield* Effect.addFinalizer(() => Effect.sync(() => hold.recheck()))
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
@@ -112,6 +126,7 @@ export default Plugin.define({
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       notifier: createOpenCodeDagNotifier(ctx.session),
       onEvent: (event, sessionID) => Effect.gen(function* () {
+        hold.changed(sessionID)
         yield* stateSync.refresh(sessionID)
         yield* emit?.(sessionID, event.runID, event.sequence, event.type) ?? Effect.void
         yield* hostPrompts?.prune() ?? Effect.void
@@ -135,6 +150,30 @@ export default Plugin.define({
     yield* registerDagQuestionGuard(ctx, controller)
     yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace })
     yield* registerFlowContinuationGuard(ctx, controller)
+    // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
+    // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
+    // nothing left to wait for. Registered after the roles so a goal continuation is admitted before the wait starts.
+    yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.inbox.enqueued", "session.inbox.delivered", "session.inbox.cancelled"] }), (event) => Effect.sync(() => {
+      const sessionID = String(event.data.sessionID), inboxID = String(event.data.inboxID)
+      if (event.type !== "session.inbox.enqueued") return hold.settled(sessionID, inboxID)
+      // A notice that must not wake the owner (cancellation, rescue) must not end its hold either.
+      const metadata = event.data.item.payload && "metadata" in event.data.item.payload ? event.data.item.payload.metadata : undefined
+      if (metadata?.[QUIET_NOTICE] === true) return
+      hold.enqueued(sessionID, inboxID)
+    })).pipe(Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.flow.hold.failed", { cause: String(cause).slice(0, 300) })))))
+    // The host cannot unload a location while one of its sessions is still executing, and a held session is. Its
+    // shutdown notice ends the holds, so an unload, a reload or a quit never waits for a flow to finish.
+    yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["location.shutdown"] }), (event) => Effect.sync(() => {
+      const directory = event.location?.directory
+      if (directory !== undefined && String(directory) !== String(ctx.location.directory)) return
+      trace("iolaus.flow.hold.shutdown", { directory: String(ctx.location.directory) })
+      hold.close()
+    })).pipe(Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.flow.hold.failed", { cause: String(cause).slice(0, 300) })))))
+    yield* ctx.session.hook("experimental.idle", (event) => hold.hold(String(event.sessionID)).pipe(
+      Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.flow.hold.failed", { sessionID: String(event.sessionID), cause: String(cause).slice(0, 300) })))))
+    // Registered after the hook, so it runs before the hook is removed: a scope that closes (reload, an evicted
+    // location) releases its holds first instead of waiting on them.
+    yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace)
 

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ✓ iolaus_flow [action=snapshot, run_id=72508e60-c778-4b0b-b9b6-d7c0f4073ccb]                                       IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [action=snapshot, run_id=72508e60-c778-4b0b-b9b6-d7c0f4073ccb]                                       Context
+                                                                                                                        15 tokens
+     ◈ Instructions updated: api/iolaus.state                                                                           0% used
+
+     IOLAUS_TUI_QA_DON
+                       ‹ All flows                                                                                              esc close
+     Build · GPT-5.5 · Flow · TUI question
+                       ? waiting reply · 1s  ━━━━━━━━━━━━ 0/1                                                                             y · 1s ╌╌╌╌╌╌╌╌╌╌╮
+     IOLAUS_TUI_QA_DON Models: sisyphus · gpt-5.5                                                                                         tion             ╎
+                       Awaiting reply: ask · Pick a color                                                                                 1                ╎
+     Build · GPT-5.5 ·                                                                                                                                     ╎
+                                                                 ┏━ ? Waiting reply ━━━━━━━━━━┓                                           ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     IOLAUS_TUI_QA_DON                                           ┃ › ask                      ┃
+                                                                 ┃ Pick a color               ┃
+     Build · GPT-5.5 ·                                           ┃ sisyphus · gpt-5.5         ┃                                           ...IOLAUS_TUI_TASK
+                                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                           /3 · done in 24s
+  ┃
+  ┃  IOLAUS_TUI_QUESTI ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮ trl+x d
+  ┃                    │ ? ask · Pick a color                                                                                           │
+                       │ Status: Waiting reply · agent                                                                                  │
+     ✓ iolaus_flow [ac │ Agent: sisyphus · Model: openai/gpt-5.5 · Attempt: 1                                                           │
+                       │ Depends on: none (start node)                                                                                  │
+     ◈ Instructions up │ Unblocks: none (final node)                                                                                    │
+                       │                                                                                                                │
+     IOLAUS_TUI_QA_DON │ Task                                                                                                           │
+                       │ IOLAUS_TUI_QUESTION_CHILD                                                                                      │
+     Build · GPT-5.5 · │                                                                                                                │
+                       │ Agent question · Awaiting reply                                                                                │
+     ◈ Instructions up │ Which color should the live TUI test use?                                                                      │
+                       │ [Reply to question (i)]                                                                                        │
+     IOLAUS_TUI_QA_DON ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+     Build · GPT-5.5 · ↑/↓ j/k select · Enter/o open · i reply · c cancel flow · Bksp/h list · PgUp/PgDn details · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-f…/.iolaus/iolaus-tui-qa-ulsL9s/project:iolaus/flow-list-review-status  15 (0%) · $0.00  ctrl+p commands    /…/project:io…/flow-list-review-status
+

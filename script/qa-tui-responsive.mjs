@@ -39,7 +39,7 @@ const requests = [], screens = [], checks = []
 const longResult = ["RESULT_START", "", "## RESULT_HEADING", "", "- **RESULT_BOLD** item", "- `RESULT_CODE` inline", "", ...Array.from({ length: 60 }, (_, i) => `RESULT_LINE_${String(i + 1).padStart(2, "0")}`), "RESULT_END"].join("\n")
 const definition = {
   schemaVersion: 1,
-  name: "Responsive seven parallel cards whose long flow name must truncate",
+  name: "Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen",
   nodes: Array.from({ length: 7 }, (_, i) => ({
     id: `p${i + 1}`, kind: "judge", agent: "momus", title: i === 6 ? "CARD_LAST_VISIBLE" : `Parallel card ${i + 1}`,
     prompt: `RESPONSIVE_FIXTURE_NODE_${i + 1}`, model: "openai/gpt-5.5", dependsOn: [],
@@ -57,6 +57,8 @@ const fork = {
   ],
 }
 const DIALOG = /Flow · Responsive seven/
+const LIST = /All flows \(\d+\/\d+ loaded\) +\[All\] +Flows +Calls +esc close/
+const dialogHeader = (title) => new RegExp(`‹ All flows +esc close[^\n]*\n[^\n]*Flow · ${title}`)
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
@@ -92,15 +94,17 @@ const mock = http.createServer(async (req, res) => {
       // Each user turn creates its own flow: only this turn's tool results say whether it already exists.
       const lastUser = input.findLastIndex((item) => item?.type === "message" && item.role === "user")
       const turn = lastUser >= 0 ? input.slice(lastUser) : input
-      const forkTurn = JSON.stringify(input[lastUser] ?? "").includes("FORK_JOIN_QA")
+      const user = JSON.stringify(input[lastUser] ?? "")
+      const forkTurn = user.includes("Create the FORK_JOIN_QA flow")
+      const responsiveTurn = user.includes("Create the responsive seven parallel QA DAG")
       const prior = turn.filter((item) => item?.type === "function_call_output").at(-1)?.output
       let result
       if (typeof prior === "string") {
         try { result = JSON.parse(prior); if (result?.run && result?.events) result = result.run }
         catch (error) { throw new Error(`Mock received invalid tool result: ${String(error)}`) }
       }
-      if (!result) call = { name: "iolaus_flow", args: { action: "create", definition: forkTurn ? fork : definition } }
-      else if (result.status === "running" || result.status === "paused") {
+      if (!result && (forkTurn || responsiveTurn)) call = { name: "iolaus_flow", args: { action: "create", definition: forkTurn ? fork : definition } }
+      else if (result?.status === "running" || result?.status === "paused") {
         await sleep(500)
         call = { name: "iolaus_flow", args: { action: "snapshot", run_id: result.runID } }
       }
@@ -111,14 +115,14 @@ const mock = http.createServer(async (req, res) => {
   } catch (error) { res.writeHead(500).end(String(error)) }
 })
 const env = {
-  PATH: process.env.PATH, TMPDIR: process.env.TMPDIR ?? tmpdir(), TERM: "xterm-256color", LANG: "en_US.UTF-8",
+  PATH: process.env.PATH, TMPDIR: sandbox, TERM: "xterm-256color", LANG: "en_US.UTF-8",
   HOME: home, USERPROFILE: home, PWD: project, XDG_CONFIG_HOME: config,
   XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
   OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1",
   IOLAUS_TRACE: tracePath, IOLAUS_HOME: join(home, ".iolaus"),
   OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage] }),
 }
-const tmux = (...args) => spawnSync("tmux", ["-L", session, ...args], { env, encoding: "utf8" })
+const tmux = (...args) => spawnSync("tmux", ["-S", `.iolaus/${session}.sock`, ...args], { cwd: root, env, encoding: "utf8" })
 const checkedTmux = (...args) => { const result = tmux(...args); assert.equal(result.status, 0, result.stderr); return result.stdout }
 const keys = (...args) => checkedTmux("send-keys", "-t", target, ...args)
 const pane = () => checkedTmux("capture-pane", "-p", "-t", target)
@@ -174,7 +178,7 @@ const processTable = () => execFileSync("ps", ["-axo", "pid=,ppid=,command="], {
   const [, pid, ppid, command] = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/) ?? []
   return { pid: Number(pid), ppid: Number(ppid), command }
 })
-let failure, panePID, tracked = [], forcedCleanup = []
+let failure, version, panePID, tracked = [], forcedCleanup = []
 const databases = { atStart: [], atEnd: [] }
 const sandboxDatabase = join(sandbox, "data", "opencode", "opencode.db")
 /** Every database file the sandbox TUI's process tree has open. */
@@ -190,6 +194,7 @@ const sandboxDatabases = () => {
 }
 try {
   for (const path of [project, localPackage, join(home, ".iolaus"), join(config, "opencode/plugins/iolaus")]) mkdirSync(path, { recursive: true })
+  version = execFileSync(binary, ["--version"], { cwd: project, encoding: "utf8", env }).trim()
   symlinkSync(join(packageRoot, "dist"), join(localPackage, "dist"), "dir")
   writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
   mock.listen(0, "127.0.0.1"); await once(mock, "listening")
@@ -217,6 +222,9 @@ try {
   await sleep(1200)
   capture("02-completed-sidebar")
   keys("C-x"); await sleep(150); keys("d"); await sleep(700)
+  await waitFor(() => LIST.test(pane()), "flow list before the responsive dialog")
+  keys("Enter")
+  await waitFor(() => dialogHeader("Responsive seven").test(pane()), "responsive details opened from the list")
   assert.match(pane(), DIALOG)
   await selectLast()
   await waitFor(() => pane().includes("SHORT_RESULT_7"), "the selected judge's reply rendered")
@@ -226,7 +234,7 @@ try {
   assert.match(wide, /7 in parallel/, "short details must reclaim enough graph height to show the whole parallel wave")
   assert.match(wide, /[│┃] +p1\b/, "reclaimed graph must also retain its first row")
   assert.match(wide, /SHORT_RESULT_7/, "short details must fit alongside the expanded graph")
-  assert.match(wide, /Flow · Responsive seven parallel cards whose long flow name must truncate +esc close/, "a wide dialog shows the whole flow name and the esc close hint")
+  assert.match(wide, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the esc close hint")
   // As in the host's own key hints, the key takes the text colour and its action is muted.
   const wideAnsi = readFileSync(join(evidence, "03-wide-short-details-last-selected.ansi"), "utf8")
   const hint = { name: cellStyle(wideAnsi, "Responsive seven"), label: cellStyle(wideAnsi, "Flow · Responsive"), key: cellStyle(wideAnsi, "esc close"), action: cellStyle(wideAnsi, "esc close", 4) }
@@ -243,9 +251,9 @@ try {
     const screen = capture(`04-resize-${label}`)
     selectedCard(screen, "p7")
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
-    assert.match(screen, /Flow · Responsive seven.*esc close/, `${label} must retain the dialog header and its esc close hint`)
+    assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its esc close hint`)
     assert.match(screen, /Esc close/, `${label} must retain a visible close hint`)
-    if (width === 80) assert.match(screen, /Flow · Responsive seven[^\n]*\.\.\.[^\n]*esc close/, "a long flow name truncates before the close hint")
+    if (width === 80) assert.match(screen, dialogHeader("Responsive seven[^\n]*\\.\\.\\."), "a long flow name truncates without hiding the close hint")
     checks.push(`${width}x${height}: selected last card survives resize`)
   }
 
@@ -260,10 +268,18 @@ try {
   assert.doesNotMatch(longTop, /## RESULT_HEADING/, "heading markers must be concealed")
   assert.match(longTop, /RESULT_BOLD item/)
   assert.doesNotMatch(longTop, /\*\*RESULT_BOLD/, "bold markers must be concealed")
-  assert.match(longTop, /RESULT_CODE inline/)
-  assert.doesNotMatch(longTop, /`RESULT_CODE`/, "inline code markers must be concealed")
   const longTopAnsi = readFileSync(join(evidence, "05-long-result-top.ansi"), "utf8")
-  const markdown = { body: cellStyle(longTopAnsi, "RESULT_START"), heading: cellStyle(longTopAnsi, "RESULT_HEADING"), bold: cellStyle(longTopAnsi, "RESULT_BOLD"), code: cellStyle(longTopAnsi, "RESULT_CODE") }
+  const detailLines = longTop.split("\n")
+  const detailRow = detailLines.findIndex((line) => line.includes("╭─ Node details"))
+  assert.ok(detailRow >= 0)
+  const detailColumn = detailLines[detailRow].indexOf("╭─ Node details") + 12
+  if (!longTop.includes("RESULT_CODE inline")) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 3}M`)
+  await waitFor(() => pane().includes("RESULT_CODE inline"), "inline code in the detail viewport")
+  const codeScreen = capture("05-inline-code")
+  assert.match(codeScreen, /RESULT_CODE inline/)
+  assert.doesNotMatch(codeScreen, /`RESULT_CODE`/, "inline code markers must be concealed")
+  const codeAnsi = readFileSync(join(evidence, "05-inline-code.ansi"), "utf8")
+  const markdown = { body: cellStyle(longTopAnsi, "RESULT_START"), heading: cellStyle(longTopAnsi, "RESULT_HEADING"), bold: cellStyle(longTopAnsi, "RESULT_BOLD"), code: cellStyle(codeAnsi, "RESULT_CODE") }
   writeFileSync(join(evidence, "markdown-styles.json"), JSON.stringify(markdown, null, 2))
   assert.ok(markdown.heading.bold && markdown.heading.fg !== markdown.body.fg, `the heading must take the theme's Markdown heading style: ${JSON.stringify(markdown)}`)
   assert.ok(markdown.bold.bold, `bold text must render bold: ${JSON.stringify(markdown)}`)
@@ -304,23 +320,26 @@ try {
   await waitFor(() => (trace().match(/"event":"iolaus\.dag\.run\.completed"/g) ?? []).length >= 2, "fork-join completion", 60000)
   await sleep(1200)
   keys("C-x"); await sleep(150); keys("d")
+  await waitFor(() => LIST.test(pane()), "flow list before the fork-join dialog")
+  keys("Enter")
   await waitFor(() => /Flow · Fork join/.test(pane()) && pane().includes("FORK_RESULT_split"), "fork-join dialog with the split reply")
+  await waitFor(() => /┌─+┼─+┐/.test(pane()), "fork connector rendered")
   const forkScreen = capture("08-fork-join")
   const lines = forkScreen.split("\n")
   const fb = lines.findIndex((line) => /┌─+┼─+┐/.test(line))
-  assert.ok(fb >= 5, "the fork bar must be drawn below the split card")
+  assert.ok(fb >= 6, "the fork bar must be drawn below the split card")
   const forkCols = columns(lines[fb], "┌┼┐")
   assert.equal(forkCols.length, 3, `the fork bar must branch three ways: ${lines[fb]}`)
-  assert.deepEqual(cardCentres(lines[fb - 5], "┏", "┓"), [forkCols[1]], "the trunk must leave the selected split card from its centre")
+  assert.deepEqual(cardCentres(lines[fb - 6], "┏", "┓"), [forkCols[1]], "the trunk must leave the selected split card from its centre")
   assert.equal([...lines[fb - 1]][forkCols[1]], "│", "the trunk must meet the fork bar")
   assert.deepEqual(columns(lines[fb + 1], "▼"), forkCols, "an arrow must point into each part card")
   assert.deepEqual(cardCentres(lines[fb + 2], "╭", "╮"), forkCols, "each fork arrow must land on a part card's centre")
   const jb = lines.findIndex((line) => /└─+┼─+┘/.test(line))
-  assert.equal(jb, fb + 6, "the join bar must follow the part cards")
+  assert.equal(jb, fb + 7, "the join bar must follow the part cards with their agent/model line")
   assert.deepEqual(columns(lines[jb], "└┼┘"), forkCols, "the join bar must collect every part card from its centre")
   assert.deepEqual(columns(lines[jb + 1], "▼"), [forkCols[1]], "one arrow must point into the join card")
   assert.deepEqual(cardCentres(lines[jb + 2], "╭", "╮"), [forkCols[1]], "the join arrow must land on the join card's centre")
-  assert.match(forkScreen, /╭─ ✓ Done ─+╮/, "cards must carry their status in the border title")
+  assert.match(forkScreen, /╭─ ! Review: no verdict ─+╮/, "judge cards must carry their review status in the border title")
   assert.match(forkScreen, /┃ › split\b/, "the split card must be selected")
   for (const id of ["part-a", "part-b", "part-c"]) assert.match(forkScreen, new RegExp(`│ ↓ ${id}\\b`), `${id} depends on the selection`)
   assert.match(forkScreen, /│   join\b/, "join does not depend on split directly")
@@ -351,7 +370,8 @@ try {
     for (const row of table) if (descendants.has(row.ppid) && !descendants.has(row.pid)) { descendants.add(row.pid); changed = true }
   }
   tracked = table.filter((row) => descendants.has(row.pid))
-  tmux("kill-server")
+   tmux("kill-server")
+  rmSync(join(root, `.iolaus/${session}.sock`), { force: true })
   mock.closeAllConnections()
   if (mock.listening) await new Promise((done) => mock.close(done))
   await sleep(1000)
@@ -370,7 +390,7 @@ const cleanup = { sandboxRemoved: !existsSync(sandbox), mockClosed: !mock.listen
 const cleanupPassed = cleanup.sandboxRemoved && cleanup.mockClosed && cleanup.tmuxStopped && survivors.length === 0
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   verdict: failure || !hostUnchanged || !cleanupPassed ? "FAIL" : "PASS", failure: failure ? String(failure) : undefined,
-  binary, version: execFileSync(binary, ["--version"], { encoding: "utf8", env }).trim(), packageRoot, mode,
+  binary, version, packageRoot, mode,
   screens, checks, requests, realBefore, realAfter, hostUnchanged, realDatabaseDigestChanged, cleanup,
   isolation: { standalone: true, home, config, project, databases, inheritedEnvironment: Object.keys(env).filter((key) => ["PATH", "TMPDIR"].includes(key)) },
 }, null, 2) + "\n")

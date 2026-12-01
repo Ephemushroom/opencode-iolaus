@@ -17,22 +17,36 @@ import {
   connector,
   dialogLayers,
   dialogNodes,
+  formatTaskPreview,
   isActionableNode,
   isFormFieldVisible,
   kindMark,
-  liveGlyph,
   mergeNodeHostPrompts,
+  nodeCardModelLine,
+  nodeDetailStatusLabel,
+  nodeLabelColor,
+  nodeLiveGlyph,
+  nodeModelChain,
   nodeResult,
+  nodeStatusColor,
+  nodeStatusFallbacks,
+  nodeStatusLabel,
   parseQuestionOptions,
   progressBar,
   questionPhaseLabel,
   resultLabel,
   rowStart,
+  runDoingSummary,
   runHeadline,
   runLabel,
+  runLabelColor,
+  runModelSummary,
+  runReviewSummary,
+  runStatusColor,
+  runStatusGlyph,
   settledCount,
   statusColor,
-  statusLabel,
+  toneColor,
   validateFormFieldValue,
   type DagTheme,
   type DagViewNode,
@@ -43,11 +57,6 @@ import {
 const CUSTOM_REPLY_SENTINEL = "__iolaus_custom_reply__"
 const MULTISEL_DONE = "__iolaus_multiselect_done__"
 const MULTISEL_CUSTOM = "__iolaus_multiselect_custom__"
-
-export function openDagDialog(context: Context, sessionID: string, runID: string, nodeID?: string) {
-  trace("iolaus.tui.dialog.open", { sessionID, runID, nodeID })
-  context.ui.dialog.show(() => <DagDialog sessionID={sessionID} runID={runID} nodeID={nodeID} />)
-}
 
 /** `━━━━━━━━━━━━ 4/8`: the settled part of the bar in the success colour, the rest in the border colour. */
 export function Progress(props: { readonly run: DagViewRun; readonly context: Context; readonly theme?: DagTheme }) {
@@ -231,16 +240,17 @@ export async function collectFormOutcome(context: Pick<Context, "ui">, form: For
   return { action: "back" }
 }
 
-function DagDialog(props: { readonly sessionID: string; readonly runID: string; readonly nodeID?: string }) {
+export function DagDialog(props: { readonly sessionID: string; readonly runID: string; readonly nodeID?: string; readonly onBack?: () => void }) {
   const context = usePlugin()
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
-  const { rpc, target, state, refresh, runs } = useDagData({ context, sessionID: props.sessionID })
+  const { rpc, target, state, refresh, runs } = useDagData({ context, sessionID: props.sessionID, runID: props.runID })
   const run = createMemo(() => runs().find((run) => run.runID === props.runID))
   const nodes = createMemo(() => { const value = run(); return value ? dialogNodes(value) : [] })
   const layers = createMemo(() => { const value = run(); return value ? dialogLayers(value) : [] })
   const downstream = (id: string) => nodes().filter((node) => node.dependsOn.includes(id)).map((node) => node.id)
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
+  const [taskExpanded, setTaskExpanded] = createSignal(false)
   const [syncedForms, setSyncedForms] = createSignal<ReadonlyMap<string, readonly SyncedFormEntry[]>>(new Map())
   const effectiveHostPrompts = createMemo(() => {
     const node = current()
@@ -260,13 +270,24 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
   let alive = true
   const cardWidth = () => Math.min(width() || 30, width() < 90 ? 26 : 30)
   const panes = createMemo(() => paneHeights(height() - 12, graphContent(), detailContent()))
+  const taskInfo = createMemo(() => {
+    const text = current()?.task
+    return text ? formatTaskPreview(text, taskExpanded(), 4, Math.max(40, (width() || 80) - 8)) : undefined
+  })
+  const modelChain = createMemo(() => {
+    const node = current()
+    return node ? nodeModelChain(node) : undefined
+  })
   const close = () => context.ui.dialog.clear()
   const stillOnSession = () => {
     const route = context.ui.router.current()
     return route.type === "session" && route.sessionID === props.sessionID
   }
   const restoreDialog = (runID: string, nodeID: string) => {
-    if (!alive && stillOnSession()) openDagDialog(context, props.sessionID, runID, nodeID)
+    if (!alive && stillOnSession()) {
+      trace("iolaus.tui.dialog.open", { sessionID: props.sessionID, runID, nodeID })
+      context.ui.dialog.show(() => <DagDialog sessionID={props.sessionID} runID={runID} nodeID={nodeID} onBack={props.onBack} />)
+    }
   }
 
   // Sync live host forms for promptSessions of the selected node so forms created across reloads appear cleanly.
@@ -325,7 +346,7 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
   }
 
   createEffect(on(nodes, (items) => {
-    if (items.some((node) => node.id === selected())) return
+    if (!run() || items.some((node) => node.id === selected())) return
     setSelected((items.find(isActionableNode) ?? items.find((node) => node.status === "running" || node.status === "starting") ?? items[0])?.id)
   }))
   // Card positions are only refreshed by the renderer's layout pass inside a frame, and a resize re-wraps the cards
@@ -375,7 +396,7 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
   const haltReveal = () => stopReveal("scroll")
   createEffect(on([selected, width, height, graphContent, detailContent], startReveal))
   onCleanup(() => stopReveal("closed"))
-  createEffect(on(selected, () => detail?.scrollTo(0)))
+  createEffect(on(selected, () => { setTaskExpanded(false); detail?.scrollTo(0) }))
   onMount(() => {
     context.ui.dialog.set({ size: "xlarge", centered: true })
     panel?.focus()
@@ -640,6 +661,8 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
       { id: "iolaus.dag.down", title: "Iolaus Flow: next node", bind: "j,down", run: () => move(1) },
       { id: "iolaus.dag.up", title: "Iolaus Flow: previous node", bind: "k,up", run: () => move(-1) },
       { id: "iolaus.dag.open", title: "Iolaus Flow: open agent session", bind: "o,return", run: open },
+      { id: "iolaus.dag.task", title: "Iolaus Flow: toggle full task", bind: "t", enabled: () => Boolean(taskInfo()?.collapsible), run: () => { setTaskExpanded((v) => !v) } },
+      { id: "iolaus.dag.back", title: "Iolaus Flow: back to all flows", bind: "backspace,h,left", enabled: () => Boolean(props.onBack), run: () => props.onBack?.() },
       { id: "iolaus.dag.reply", title: "Iolaus Flow: reply to agent question", bind: "i", enabled: answerable, run: () => void replyToQuestion() },
       { id: "iolaus.dag.prompt", title: "Iolaus Flow: handle host prompt", bind: "p", enabled: hasPendingPrompt, run: () => void handleHostPrompt() },
       { id: "iolaus.dag.approve", title: "Iolaus Flow: approve gate", bind: "a", enabled: waiting, run: () => void decide("approve") },
@@ -655,23 +678,49 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
     <box ref={(value) => { panel = value }} focusable flexDirection="column" padding={1}
       on:focused={() => setFocused(true)} on:blurred={() => setFocused(false)}
       onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault() } }}>
-      <box flexDirection="row" justifyContent="space-between">
-        <box flexDirection="row" flexShrink={1}>
-          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{run() ? runLabel(run()!) : "Flow"}</text>
-        </box>
+      <box flexDirection="row" justifyContent="space-between" width="100%">
+        <Show when={props.onBack} fallback={<box />}>
+          <text flexShrink={0} fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) props.onBack?.() }}>‹ All flows</text>
+        </Show>
         <box flexDirection="row" flexShrink={0} marginLeft={2} onMouseUp={(event) => { if (event.button === 0) close() }}>
           <text fg={theme().text.base}>esc</text>
           <text fg={theme().text.muted}> close</text>
         </box>
       </box>
+      <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>
+        {(value) => {
+          const prefix = () => value().observed ? "Calls · " : "Flow · "
+          return <box flexDirection="row" width="100%">
+            <text flexShrink={0} fg={theme().text.muted}>{prefix()}</text>
+            <text flexShrink={1} wrapMode="none" truncate fg={runLabelColor(value(), theme(), context.themeMode)} attributes={1}>{runLabel(value()).slice(prefix().length)}</text>
+          </box>
+        }}
+      </Show>
       <Show when={state().status === "loading"}><text fg={theme().text.muted}>Loading flow...</text></Show>
       <Show when={state().status === "error"}><text fg={theme().text.feedback.error.base}>{state().error}</text></Show>
       <Show when={state().status === "ready" && !run()}><text fg={theme().text.muted}>This flow is no longer available.</text></Show>
-      <Show when={run()}>{(value) => <>
-        <box flexDirection="row">
-          <text flexShrink={0} fg={statusColor(value().status, theme(), context.themeMode)}>{`${liveGlyph(value().status, frame())} ${runHeadline(value(), now())}  `}</text>
+      <Show when={run()}>{(value) => {
+        const review = () => runReviewSummary(value())
+        const models = () => runModelSummary(value(), Math.max(40, (width() || 80) - 8))
+        const outcomeColor = () => {
+          if (value().status === "failed") return theme().text.feedback.error.base
+          const rev = review()
+          if (value().status === "completed" && rev?.state === "failed") return theme().text.feedback.error.base
+          if (value().status === "completed" && rev?.state === "no_verdict") return theme().text.feedback.warning.base
+          return theme().text.muted
+        }
+        return <>
+        <box flexDirection="row" width="100%">
+          <text flexShrink={0} fg={runStatusColor(value(), theme(), context.themeMode)}>{`${runStatusGlyph(value(), frame())} ${runHeadline(value(), now())}  `}</text>
           <Progress run={value()} context={context} theme={theme()} />
+          <Show when={review()}>{(summary) => (
+            <text flexShrink={0} fg={toneColor(summary().tone, theme(), context.themeMode)}>{`  ·  ${summary().label}`}</text>
+          )}</Show>
         </box>
+        <Show when={models()}>{(summary) => (
+          <text width="100%" wrapMode="none" truncate fg={theme().text.muted}>Models: {summary()}</text>
+        )}</Show>
+        <text width="100%" wrapMode="none" truncate fg={outcomeColor()}>{runDoingSummary(value())}</text>
         <box flexDirection="column" height={panes().graph + panes().detail + 1} flexShrink={0} marginTop={1} gap={1}>
           <scrollbox ref={(value) => { list = value }} width="100%" height={panes().graph} flexShrink={0} scrollX={false} contentOptions={{ flexDirection: "column" }} onMouseScroll={haltReveal}>
             <box width="100%" flexDirection="column" flexShrink={0} onSizeChange={function () { setWidth(this.width); setGraphContent(this.height) }}>
@@ -679,22 +728,23 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
               const start = () => rowStart(wave.length, cardWidth(), width())
               return <box id={`dag-dialog-wave-${index()}`} flexDirection="column">
                 <Show when={!value().observed && index() > 0}>
-                  <For each={connector(centres(layers()[index() - 1].length), centres(wave.length), middle())}>{(line) => <text wrapMode="none" fg={theme().text.muted}>{line}</text>}</For>
+                  <text width="100%" wrapMode="none" fg={theme().text.muted}>{connector(centres(layers()[index() - 1].length), centres(wave.length), middle()).join("\n")}</text>
                 </Show>
                 <box width="100%" flexDirection="row" flexWrap={start() === undefined ? "wrap" : "no-wrap"} justifyContent={start() === undefined ? "center" : "flex-start"} paddingLeft={start() ?? 0} gap={1}>
                   <For each={wave}>{(node) => {
                     const chosen = () => selected() === node.id
                     return <box id={`dag-dialog-node-${node.id}`} width={cardWidth()} flexShrink={0} flexDirection="column" paddingLeft={1} paddingRight={1}
                       border borderStyle={chosen() ? "heavy" : "rounded"} borderColor={cardBorderColor(node, chosen(), theme(), context.themeMode)}
-                      title={borderTitle(liveGlyph(node.status, frame()), statusLabel(node.status), cardWidth(), node.attempt)} titleColor={statusColor(node.status, theme(), context.themeMode)}
+                      title={borderTitle(nodeLiveGlyph(node, frame()), nodeStatusLabel(node), cardWidth(), node.attempt, nodeStatusFallbacks(node))} titleColor={nodeStatusColor(node, theme(), context.themeMode)}
                       onMouseDown={(event) => { if (event.button === 0) setSelected(node.id) }}>
                       <box flexDirection="row">
                         <text flexShrink={0} fg={theme().text.action.primary.base} attributes={1}>{`${relation(node)} `}</text>
-                        <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={chosen() ? theme().text.action.primary.base : theme().text.base} attributes={chosen() ? 1 : 0}>{node.id}</text>
+                        <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={chosen() ? theme().text.action.primary.base : nodeLabelColor(node, theme(), context.themeMode)} attributes={chosen() ? 1 : 0}>{node.id}</text>
                         <Show when={node.hostPrompts?.length}>{(count) => <text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${count()}]`}</text>}</Show>
                         <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                       </box>
                       <text wrapMode="none" truncate fg={theme().text.muted}>{node.title ?? (node.dependsOn.length ? `← ${node.dependsOn.join(", ")}` : "Start node")}</text>
+                      <text wrapMode="none" truncate fg={theme().text.muted}>{nodeCardModelLine(node)}</text>
                     </box>
                   }}</For>
                 </box>
@@ -707,14 +757,34 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
             <Show when={current()}>{(node) => <box width="100%" flexDirection="column" flexShrink={0} onSizeChange={function () { setDetailContent(this.height) }} border borderStyle="rounded" borderColor={theme().text.action.primary.base} paddingLeft={1} paddingRight={1}
               title={" Node details "} titleColor={theme().text.action.primary.base}>
               <box flexDirection="row">
-                <text flexShrink={0} fg={statusColor(node().status, theme(), context.themeMode)} attributes={1}>{`${liveGlyph(node().status, frame())} `}</text>
+                <text flexShrink={0} fg={nodeStatusColor(node(), theme(), context.themeMode)} attributes={1}>{`${nodeLiveGlyph(node(), frame())} `}</text>
                 <text flexGrow={1} flexShrink={1} fg={theme().text.base} attributes={1}>{node().id}{node().title ? ` · ${node().title}` : ""}</text>
               </box>
-              <text fg={statusColor(node().status, theme(), context.themeMode)}>Status: {statusLabel(node().status)} · {node().kind}</text>
-              <text fg={theme().text.base}>Agent: {node().agent || "human"} · Model: {node().model || "none"} · Attempt: {node().attempt}</text>
+              <text fg={nodeStatusColor(node(), theme(), context.themeMode)}>Status: {nodeDetailStatusLabel(node())} · {node().kind}</text>
+              <text fg={theme().text.base}>Agent: {node().agent || "human"} · Model: {modelChain()!.model} · Attempt: {node().attempt}</text>
+              <Show when={modelChain()!.fallbacks.length > 0}>
+                <text fg={theme().text.muted}>Fallbacks: {modelChain()!.fallbacks.join(" → ")}</text>
+              </Show>
+              <Show when={modelChain()!.failed.length > 0}>
+                <text fg={theme().text.feedback.error.base}>Failed models: {modelChain()!.failed.join(", ")}</text>
+              </Show>
               <text fg={theme().text.base}>{value().observed ? "Parent call" : "Depends on"}: {node().dependsOn.join(", ") || (value().observed ? "none (root call)" : "none (start node)")}</text>
               <text fg={theme().text.base}>{value().observed ? "Child calls" : "Unblocks"}: {downstream(node().id).join(", ") || (value().observed ? "none" : "none (final node)")}</text>
               <Show when={sessionUnavailable(node())}>{(reason) => <text fg={theme().text.muted}>{reason()}</text>}</Show>
+              <Show when={taskInfo()}>{(info) => <>
+                <box flexDirection="row" marginTop={1} gap={1}>
+                  <text fg={theme().text.action.primary.base} attributes={1}>Task</text>
+                  <Show when={info().collapsible}>
+                    <text fg={theme().text.muted} onMouseUp={(event) => { if (event.button === 0) setTaskExpanded((v) => !v) }}>
+                      {taskExpanded() ? "[t collapse]" : `[t expand +${info().hiddenLines} lines]`}
+                    </text>
+                  </Show>
+                </box>
+                <text fg={theme().text.base}>{info().text}</text>
+                <Show when={info().collapsible && !taskExpanded()}>
+                  <text fg={theme().text.muted}>…</text>
+                </Show>
+              </>}</Show>
               <Show when={node().question}>{(q) => {
                 const parsed = createMemo(() => parseQuestionOptions(q().text))
                 const headerColor = () => q().phase === "awaiting_answer"
@@ -764,8 +834,8 @@ function DagDialog(props: { readonly sessionID: string; readonly runID: string; 
             </box>}</Show>
           </scrollbox>
         </box>
-        <text marginTop={1} fg={theme().text.muted}>{busy() ? `${busy()}...` : `↑/↓ j/k select · ${hasSession() ? "Enter/o open · " : ""}${answerable() ? "i reply · " : ""}${hasPendingPrompt() ? "p host prompt · " : ""}${waiting() ? "a approve · r reject · " : ""}${cancellable() ? "c cancel flow · " : ""}PgUp/PgDn details · Esc close`}</text>
-      </>}</Show>
+        <text marginTop={1} fg={theme().text.muted}>{busy() ? `${busy()}...` : `↑/↓ j/k select · ${hasSession() ? "Enter/o open · " : ""}${taskInfo()?.collapsible ? "t task · " : ""}${answerable() ? "i reply · " : ""}${hasPendingPrompt() ? "p host prompt · " : ""}${waiting() ? "a approve · r reject · " : ""}${cancellable() ? "c cancel flow · " : ""}${props.onBack ? "Bksp/h list · " : ""}PgUp/PgDn details · Esc close`}</text>
+      </>}}</Show>
     </box>
   )
 }

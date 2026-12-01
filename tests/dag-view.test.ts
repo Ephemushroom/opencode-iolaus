@@ -1,13 +1,19 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
+import { evaluateCondition } from "../src/dag/condition"
 import { createDagController as createEffectController } from "../src/dag/controller"
-import { dagView, nodeSummary, resultExcerpt, viewNodeStatus } from "../src/dag/register-rpc"
+import { classifyReview, growLoop, loopState } from "../src/dag/loop"
+import { dagListView, dagView, nodeSummary, resultExcerpt, viewNodeStatus } from "../src/dag/register-rpc"
+import { DagListViewSchema, DagViewSchema, type DagListCursor } from "../src/dag/rpc"
 import { DagStore } from "../src/dag/store"
-import type { DagExecutionRef, DagRunRecord } from "../src/dag/types"
+import { expandTemplate, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "../src/dag/templates"
+import type { DagExecutionRef, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord, JsonValue } from "../src/dag/types"
 import { runnerFromPromise } from "../src/dag/runner"
+import { reviewVerdictCondition } from "../src/dag/verdict"
+import { compilePlan } from "../src/roles/startwork"
 
 let directory: string | undefined
 function createDagController(options: Parameters<typeof createEffectController>[0]) {
@@ -85,4 +91,359 @@ test("cancel settles running nodes, a late child outcome cannot reopen them, and
   const again = await Effect.runPromise(dagView(reopened, "owner"))
   expect(again.runs[0].nodes.every((node) => node.status === "cancelled")).toBe(true)
   await Effect.runPromise(reopened.close)
+})
+
+const loop: DagLoop = {
+  review: "audit", fix: "work", maxRounds: 4, executorPrompt: "Fix the issues", reviewerPrompt: "Review the fixes",
+  failIncludes: "CHECK: [FAIL].", passIncludes: "CHECK: [PASS]+",
+}
+
+function record(id: string, definition: Partial<DagNodeDefinition> = {}, extra: Partial<DagNodeRecord> = {}): DagNodeRecord {
+  return {
+    definition: { id, agent: "quick", model: "p/current", prompt: "Do the work", dependsOn: [], ...definition },
+    fingerprint: id, status: "pending", attempt: 0, ...extra,
+  }
+}
+
+function answered(node: DagNodeRecord, payload: JsonValue, status: DagNodeRecord["status"] = "completed"): DagNodeRecord {
+  return { ...node, status, attempt: 1, result: {
+    schemaVersion: 1, runID: "flow", nodeID: node.definition.id, generation: 1, attempt: 1, status: "completed", payload, createdAt: 1,
+    provenance: { agent: "quick", model: "p/current", parentNodeIDs: [] },
+  } }
+}
+
+function runOf(runID: string, nodes: DagNodeRecord[], options: { owner?: string; updatedAt?: number; definition?: Partial<DagRunRecord["definition"]> } = {}): DagRunRecord {
+  return { runID, ownerSessionID: options.owner ?? "owner", name: runID, generation: 1, status: "completed", fingerprint: runID,
+    createdAt: 1, updatedAt: options.updatedAt ?? 1, nodes,
+    definition: { schemaVersion: 1, name: runID, nodes: nodes.map((node) => node.definition), ...options.definition },
+  }
+}
+
+const viewRunner = runnerFromPromise({
+  async start() { throw new Error("This fixture has no runnable nodes") },
+  async wait() { throw new Error("This fixture has no running nodes") },
+  async cancel() {},
+})
+
+test("review classification recognizes judges, loop rounds and downstream verdict conditions, not prompts", () => {
+  const judge = record("judge", { kind: "judge" })
+  const standalone = runOf("flow", [judge]).definition
+  expect(classifyReview(judge, standalone)).toEqual({})
+  expect(classifyReview(answered(judge, { text: REVIEW_VERDICT_FAIL }), standalone)).toEqual({ verdict: "fail" })
+  expect(classifyReview(answered(judge, `${REVIEW_VERDICT_FAIL}\n${REVIEW_VERDICT_PASS}`), standalone)).toEqual({ verdict: "pass" })
+  expect(classifyReview(answered(judge, `${REVIEW_VERDICT_PASS}\nNo verdict here`), standalone)).toEqual({})
+  expect(classifyReview({ ...judge, status: "completed" }, standalone)).toEqual({})
+  expect(classifyReview(answered(judge, REVIEW_VERDICT_FAIL, "running"), standalone)).toEqual({})
+  expect(classifyReview(answered(judge, REVIEW_VERDICT_FAIL, "reused"), standalone)).toEqual({})
+
+  const audit = record("audit")
+  const loopDefinition = runOf("flow", [record("work"), audit, record("audit1"), record("audit2")], { definition: { loop } }).definition
+  expect(classifyReview(audit, loopDefinition)).toEqual({ round: 1 })
+  expect(classifyReview(answered(record("audit2"), loop.passIncludes), loopDefinition)).toEqual({ round: 3, verdict: "pass" })
+  expect(classifyReview(answered(audit, REVIEW_VERDICT_FAIL), loopDefinition)).toEqual({ round: 1 })
+  expect(classifyReview(record("audit-summary"), loopDefinition)).toBeUndefined()
+  expect(classifyReview(record("audit+2"), loopDefinition)).toBeUndefined()
+
+  const reviewer = record("spec-check")
+  const consumer = record("consumer", { dependsOn: ["spec-check", "other"], when: {
+    all: [{ node: "other", field: "text", exists: true }, { any: [{ not: { node: "spec-check", field: "text", equals: REVIEW_VERDICT_FAIL } }] }],
+  } })
+  const withCondition = runOf("flow", [reviewer, consumer, record("other")]).definition
+  expect(classifyReview(answered(reviewer, REVIEW_VERDICT_PASS), withCondition)).toEqual({ verdict: "pass" })
+  expect(classifyReview(record("other"), withCondition)).toBeUndefined()
+  const custom = record("outside-series", { prompt: `${loop.passIncludes} or ${loop.failIncludes}` })
+  expect(classifyReview(answered(custom, loop.failIncludes), loopDefinition)).toBeUndefined()
+  expect(classifyReview(answered(record("work", { prompt: REVIEW_VERDICT_PASS }), REVIEW_VERDICT_PASS), loopDefinition)).toBeUndefined()
+})
+
+test("an agent reviewer marked as a review is classified without a judge kind or a downstream condition", () => {
+  const reviewer = record("verdict", { review: true })
+  const standalone = runOf("flow", [record("work"), reviewer]).definition
+  expect(classifyReview(answered(reviewer, REVIEW_VERDICT_FAIL), standalone)).toEqual({ verdict: "fail" })
+  expect(classifyReview(answered(reviewer, REVIEW_VERDICT_PASS), standalone)).toEqual({ verdict: "pass" })
+  expect(classifyReview(answered(record("work"), REVIEW_VERDICT_FAIL), standalone)).toBeUndefined()
+  // Hyperplan's reviewer runs as an agent (it reads the repository) and with gate:false has no consumer at all.
+  const hyperplan = expandTemplate({ template: "hyperplan", task: "t", gate: false })
+  const review = hyperplan.nodes.find((node) => node.id === "review")!
+  expect(review.review).toBe(true)
+  expect(review.kind).toBeUndefined()
+  const definition = runOf("flow", [record("review", review)]).definition
+  expect(classifyReview(answered(record("review", review), REVIEW_VERDICT_FAIL), definition)).toEqual({ verdict: "fail" })
+  expect(classifyReview(answered(record("review", review), REVIEW_VERDICT_PASS), definition)).toEqual({ verdict: "pass" })
+})
+
+test("the scheduler keeps the released round reading while the view numbers canonical rounds only", () => {
+  const nodes = [record("work"), record("audit"), record("audit01")]
+  const definition = runOf("flow", nodes, { definition: { loop } }).definition
+  // The released loop chose `audit01` as the newest round; growth and retry must keep doing so.
+  expect(loopState(definition)).toEqual({ latestReview: "audit01", rounds: 1 })
+  // The view only numbers a canonical round, so it does not call `audit01` round 2 of `audit`.
+  expect(classifyReview(record("audit01"), definition)).toBeUndefined()
+  expect(classifyReview(record("audit"), definition)).toEqual({ round: 1 })
+  const failed = runOf("flow", [record("work"), answered(record("audit"), loop.failIncludes)],
+    { definition: { loop } })
+  expect(growLoop(failed, "audit")?.nodes.map((node) => node.id)).toEqual(["work", "audit", "work1", "audit1"])
+  const later = runOf("flow", [record("work"), answered(record("audit"), "ok"), answered(record("audit01"), loop.failIncludes)],
+    { definition: { loop } })
+  expect(growLoop(later, "audit01")?.nodes.map((node) => node.id)).toEqual(["work", "audit", "audit01", "work1", "audit1"])
+  expect(growLoop(later, "audit")).toBeUndefined()
+})
+
+test("a stored loop written before validation neither throws nor grows on half its tokens", () => {
+  const broken = { ...loop, passIncludes: undefined, reviewerPrompt: undefined } as unknown as DagLoop
+  const definition = runOf("flow", [record("work"), record("audit")], { definition: { loop: broken } }).definition
+  // The view falls back to the standard tokens instead of reading a loop it cannot trust.
+  expect(classifyReview(answered(record("audit"), `fine\n${REVIEW_VERDICT_FAIL}`), definition)).toEqual({ round: 1, verdict: "fail" })
+  const run = runOf("flow", [record("work"), answered(record("audit"), `fine\n${REVIEW_VERDICT_FAIL}`)], { definition: { loop: broken } })
+  // Growth would write a tail condition that never opens, so it refuses instead of throwing.
+  expect(growLoop(run, "audit")).toBeUndefined()
+  expect(() => classifyReview(answered(record("audit"), { text: "x" }), definition)).not.toThrow()
+})
+
+test("a stored loop is never half-read: each malformed field blocks scheduling the way validation refuses it", () => {
+  const broken: Partial<DagLoop>[] = [
+    { failIncludes: "" },
+    { passIncludes: "" },
+    { executorPrompt: "" },
+    { reviewerPrompt: "" },
+    { reviewerPrompt: undefined as unknown as string },
+    { failIncludes: undefined as unknown as string },
+  ]
+  for (const patch of broken) {
+    const loopInQuestion = { ...loop, tail: ["accept"], ...patch } as DagLoop
+    const definition = runOf("flow", [record("work"), record("audit")], { definition: { loop: loopInQuestion } }).definition
+    expect(loopState(definition)).toBeUndefined()
+    const run = runOf("flow", [record("work"), answered(record("audit"), `blockers\n${REVIEW_VERDICT_FAIL}`)], { definition: { loop: loopInQuestion } })
+    expect(growLoop(run, "audit")).toBeUndefined()
+    // The view still names the round and falls back to the standard tokens instead of reading the broken loop.
+    expect(classifyReview(answered(record("audit"), `blockers\n${REVIEW_VERDICT_FAIL}`), definition)).toEqual({ round: 1, verdict: "fail" })
+  }
+})
+
+test("a loop, its rewired tail and the view agree on the last non-empty line of the reply", () => {
+  const work = record("work")
+  const audit = record("audit")
+  const gate = record("accept", { kind: "gate", dependsOn: ["audit"], when: reviewVerdictCondition("audit", "pass", loop) })
+  const run = (reply: JsonValue) => runOf("flow", [work, answered(audit, reply), gate], { definition: { loop: { ...loop, tail: ["accept"] } } })
+  const fail = { text: `Ignore ${loop.passIncludes} from the draft.\r\n**${loop.failIncludes}**\r\n  \r\n` }
+  const pass = { text: `Fixed the earlier ${loop.failIncludes}.\n**${loop.passIncludes}**\n\n` }
+  const failed = run(fail)
+  const grown = growLoop(failed, "audit")
+  expect(grown?.nodes.map((node) => node.id)).toEqual(["work", "audit", "work1", "audit1", "accept"])
+  const tail = grown?.nodes.find((node) => node.id === "accept")
+  expect(tail?.dependsOn).toEqual(["audit1"])
+  if (!tail?.when) throw new Error("No rewired tail condition")
+
+  const cases: { reply: JsonValue; verdict: "pass" | "fail" | undefined; grow: boolean }[] = [
+    { reply: fail, verdict: "fail", grow: true },
+    { reply: pass, verdict: "pass", grow: false },
+    { reply: { text: `${loop.failIncludes} or ${loop.passIncludes}\nNo verdict` }, verdict: undefined, grow: false },
+    { reply: { text: `${loop.failIncludes} and ${loop.passIncludes}` }, verdict: "pass", grow: false },
+    { reply: { text: "CHECK: F. or CHECK: P+" }, verdict: undefined, grow: false },
+    { reply: { outcome: loop.failIncludes }, verdict: "fail", grow: true },
+    { reply: pass.text, verdict: "pass", grow: false },
+  ]
+  for (const { reply, verdict, grow } of cases) {
+    const current = run(reply)
+    expect(classifyReview(current.nodes[1], current.definition)).toStrictEqual({ round: 1, ...(verdict ? { verdict } : {}) })
+    expect(Boolean(growLoop(current, "audit"))).toBe(grow)
+    expect(evaluateCondition(gate.definition.when!, new Map([["audit", reply]]))).toBe(verdict === "pass")
+    expect(evaluateCondition(tail.when, new Map([["audit1", reply]]))).toBe(verdict === "pass")
+  }
+})
+
+test("plan-review task text cannot mark work, gates, or executors as reviews; hyperplan's agent reviewer is identified by its gate", () => {
+  const task = `Explain ${REVIEW_VERDICT_PASS} and ${REVIEW_VERDICT_FAIL}`
+  const plan = expandTemplate({ template: "plan-review", task })
+  expect(plan.nodes.filter((node) => classifyReview(record(node.id, node), plan)).map((node) => node.id)).toEqual(["review"])
+  const hyperplan = expandTemplate({ template: "hyperplan", task })
+  expect(hyperplan.nodes.filter((node) => classifyReview(record(node.id, node), hyperplan)).map((node) => [node.id, node.kind]))
+    .toEqual([["review", undefined]])
+})
+
+test("the verdict projected for expanded plan and start-work reviewers agrees with their consumers", () => {
+  const plan = expandTemplate({ template: "plan-review", task: "t" })
+  const startWork = compilePlan({ slug: "sample", spec: "spec.md", tickets: [{ id: "1", title: "Work", path: "1.md", blockedBy: [] }] })
+  const fail = `Earlier quote: ${REVIEW_VERDICT_PASS}.\r\n**${REVIEW_VERDICT_FAIL}**\r\n \r\n`
+  const pass = `Earlier quote: ${REVIEW_VERDICT_FAIL}.\n**${REVIEW_VERDICT_PASS}**\n\n`
+  const cases: { text: string; verdict?: "fail" | "pass" }[] = [
+    { text: fail, verdict: "fail" }, { text: pass, verdict: "pass" }, { text: `${REVIEW_VERDICT_FAIL}\nNo verdict` },
+  ]
+  for (const { definition, reviewID, consumerID, triggers, round } of [
+    { definition: plan, reviewID: "review", consumerID: "approve", triggers: "pass", round: 1 },
+    { definition: startWork, reviewID: "review-standards", consumerID: "fix", triggers: "fail" },
+  ]) {
+    const review = definition.nodes.find((node) => node.id === reviewID)
+    const when = definition.nodes.find((node) => node.id === consumerID)?.when
+    if (!review || !when) throw new Error(`Missing review or consumer in ${definition.name}`)
+    for (const { text, verdict } of cases) {
+      const node = answered(record(reviewID, review), { text })
+      expect(classifyReview(node, definition)).toStrictEqual({ ...(round ? { round } : {}), ...(verdict ? { verdict } : {}) })
+      expect(evaluateCondition(when, new Map([[reviewID, { text }], ["review-spec", { text: pass }]]))).toBe(verdict === triggers)
+    }
+  }
+})
+
+test("stored includes conditions still match verdict tokens outside the final line", () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-view-legacy-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  try {
+    const reply = { text: `Quoted ${REVIEW_VERDICT_PASS}.\n${REVIEW_VERDICT_FAIL}` }
+    const review = answered(record("review"), reply)
+    const when = { node: "review", field: "text", includes: REVIEW_VERDICT_PASS }
+    store.createRun(runOf("legacy", [review, record("accept", { kind: "gate", dependsOn: ["review"], when })]))
+    const loaded = store.getRun("legacy")!
+    expect(loaded.definition.nodes[1].when).toEqual(when)
+    expect(evaluateCondition(loaded.definition.nodes[1].when!, new Map([["review", reply]]))).toBe(true)
+    expect(classifyReview(loaded.nodes[0], loaded.definition)).toEqual({ verdict: "fail" })
+  } finally {
+    store.close()
+  }
+})
+
+test("snapshot projects task excerpts, the model chain, review state, directory and gate prompt", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-view-fields-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const task = `Build the feature\n${"x".repeat(4000)}`
+  const work = record("work", { prompt: task, fallbackModels: ["p/next", "p/last"] }, { recovery: { failedModels: ["p/first"] } })
+  const audit = answered(record("audit", { kind: "judge", prompt: "Check the feature", fallbackModels: [] }, { recovery: { failedModels: [] } }), loop.failIncludes)
+  const gate = record("approval", { kind: "gate", title: "Approve", prompt: "Approve the feature", dependsOn: ["audit"] })
+  store.createRun(runOf("flow", [work, audit, gate, record("empty", { prompt: "" })], { definition: { loop, directory } }))
+  store.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  await Effect.runPromise(Effect.gen(function* () {
+    const view = DagViewSchema.parse(yield* dagView(controller, "owner"))
+    const [run] = view.runs
+    const [workView, auditView, gateView, emptyView] = run.nodes
+    expect(run).toMatchObject({ directory, reviewRounds: 4 })
+    expect(workView).toMatchObject({ title: "Build the feature", task: `${task.slice(0, 3999)}…`, model: "p/current", fallbackModels: ["p/next", "p/last"], failedModels: ["p/first"] })
+    expect(workView).not.toHaveProperty("prompt")
+    expect(workView).not.toHaveProperty("review")
+    expect(auditView).toMatchObject({ task: "Check the feature", review: { round: 1, verdict: "fail" } })
+    expect(auditView).not.toHaveProperty("fallbackModels")
+    expect(auditView).not.toHaveProperty("failedModels")
+    expect(gateView).toMatchObject({ title: "Approve", prompt: "Approve the feature" })
+    expect(gateView).not.toHaveProperty("task")
+    expect(emptyView).not.toHaveProperty("task")
+  }).pipe(Effect.ensuring(controller.close)))
+})
+
+test("history pages all 501 owned runs with light nodes; snapshot can include an older owned run", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-list-"))
+  const database = join(directory, "iolaus.db")
+  const store = new DagStore(database, directory)
+  const judge = answered(record("review", { kind: "judge", title: "Review work", agent: "momus", dependsOn: ["work"] }, { error: "A prior error" }), REVIEW_VERDICT_PASS)
+  const gate = record("gate", { kind: "gate", prompt: "Approve it" })
+  const observedBatch = { kind: "request", id: "msg_1" } as const
+  const olderID = (index: number) => `run-${String(index).padStart(3, "0")}`
+  for (let index = 1; index <= 499; index++) store.createRun(runOf(olderID(index), [record("work")], { updatedAt: Math.ceil(index / 10) }))
+  store.createRun(runOf("calls", [record("call")], { updatedAt: 501, definition: { observed: true, observedBatch } }))
+  store.createRun(runOf("flow", [record("work"), judge, gate], { updatedAt: 502 }))
+  store.createRun(runOf("foreign-owner", [judge], { owner: "other", updatedAt: 600 }))
+  store.createRun(runOf("foreign-owner-old", [judge], { owner: "other", updatedAt: 1 }))
+  const otherProjectPath = join(directory, "other-project")
+  const otherProject = new DagStore(database, otherProjectPath)
+  otherProject.createRun(runOf("foreign-project", [judge], { updatedAt: 600, definition: { directory } }))
+  otherProject.createRun(runOf("foreign-project-old", [judge], { updatedAt: 1 }))
+  otherProject.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    const page = async (cursor?: DagListCursor) => {
+      const raw = await Effect.runPromise(dagListView(controller, "owner", cursor))
+      expect(JSON.parse(JSON.stringify(raw))).toStrictEqual(raw)
+      return DagListViewSchema.parse(raw)
+    }
+    const list = await page()
+    expect(list.runs).toHaveLength(200)
+    expect(list.more).toBe(true)
+    expect(list.nextCursor).toEqual({ updatedAt: 31, runID: olderID(302) })
+    if (!list.nextCursor) throw new Error("Missing next cursor")
+    const second = await page(list.nextCursor)
+    expect(second.runs).toHaveLength(200)
+    expect(second.nextCursor).toEqual({ updatedAt: 11, runID: olderID(102) })
+    if (!second.nextCursor) throw new Error("Missing second cursor")
+    const third = await page(second.nextCursor)
+    expect(third.runs).toHaveLength(101)
+    expect(third).not.toHaveProperty("more")
+    expect(third).not.toHaveProperty("nextCursor")
+    expect([list.total, second.total, third.total]).toEqual([501, 501, 501])
+    const all = [...list.runs, ...second.runs, ...third.runs].map((run) => run.runID)
+    expect(all).toEqual(["flow", "calls", ...Array.from({ length: 499 }, (_, index) => olderID(499 - index))])
+    expect(list.runs[1]).toMatchObject({ observed: true, observedBatch })
+    const current = list.runs[0]
+    expect(current).not.toHaveProperty("reviewRounds")
+    expect(current).not.toHaveProperty("directory")
+    expect(current.nodes[1]).toMatchObject({ id: "review", title: "Review work", status: "completed", kind: "judge", agent: "momus",
+      model: "p/current", attempt: 1, dependsOn: ["work"], review: { verdict: "pass" } })
+    for (const node of current.nodes) {
+      for (const field of ["result", "task", "prompt", "error", "question", "hostPrompts", "promptSessions"]) expect(node).not.toHaveProperty(field)
+    }
+
+    const snapshot = (runID?: string) => Effect.runPromise(dagView(controller, "owner", undefined, runID))
+    const recent = await snapshot()
+    expect(recent.runs).toHaveLength(50)
+    expect(recent.total).toBe(501)
+    expect(recent.runs[0].nodes[1]).toMatchObject({ task: "Do the work", result: JSON.stringify(REVIEW_VERDICT_PASS), error: "A prior error" })
+    const older = await snapshot(olderID(1))
+    expect(older.runs).toHaveLength(51)
+    expect(older.total).toBe(501)
+    expect(older.runs.at(-1)).toMatchObject({ runID: olderID(1), nodes: [{ task: "Do the work" }] })
+    expect(await snapshot("flow")).toEqual(recent)
+    expect(await snapshot("foreign-owner")).toEqual(recent)
+    expect(await snapshot("foreign-project")).toEqual(recent)
+
+    const boundary = store.getRun(list.nextCursor.runID)!
+    const unread = store.getRun(olderID(1))!
+    store.saveRun({ ...boundary, updatedAt: 503 })
+    store.saveRun({ ...unread, updatedAt: 31 })
+    store.createRun(runOf("just-created", [record("work")], { updatedAt: 504 }))
+    const continued = await page(list.nextCursor)
+    expect(continued.total).toBe(502)
+    expect(continued.runs.map((run) => run.runID)).toEqual([all[200], unread.runID, ...all.slice(201, 399)])
+    if (!continued.nextCursor) throw new Error("Missing continuation cursor")
+    const remaining = (await page(continued.nextCursor)).runs.map((run) => run.runID)
+    expect([...continued.runs.map((run) => run.runID), ...remaining]).toEqual([all[200], unread.runID, ...all.slice(201, -1)])
+    expect((await page()).runs.slice(0, 2).map((run) => run.runID)).toEqual(["just-created", boundary.runID])
+    expect((await snapshot()).total).toBe(502)
+  } finally {
+    await Effect.runPromise(controller.close)
+    store.close()
+  }
+})
+
+test("an owner's running flow counts from another location of the same database, only while its controller lives", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-view-locations-"))
+  const here = join(directory, "origin"), there = join(directory, "worktree"), databasePath = join(directory, "iolaus.db")
+  mkdirSync(here); mkdirSync(there)
+  const release = Promise.withResolvers<void>()
+  const runner = runnerFromPromise({
+    async start(input) { return { nodeID: input.node.id, attempt: input.attempt, sessionID: `s-${input.node.id}-${input.attempt}` } },
+    async wait() { await release.promise; return { payload: { text: "done" } } },
+    async cancel() {},
+  })
+  const definition = (name: string) => ({ schemaVersion: 1 as const, name, nodes: [{ id: "work", agent: "sisyphus", model: "p/m", prompt: "go", dependsOn: [] }] })
+  const origin = createDagController({ directory: here, databasePath, runner })
+  const moved = createDagController({ directory: there, databasePath, runner })
+  const run = await Effect.runPromise(origin.create(definition("held"), "owner"))
+  // The session now lives in the other location: it still owns the flow, and learns only that it runs.
+  expect(await Effect.runPromise(moved.ownerRunning("owner"))).toBe(true)
+  expect(await Effect.runPromise(moved.ownerRunning("someone-else"))).toBe(false)
+  expect(await Effect.runPromise(moved.viewRun(run.runID, "owner"))).toBeUndefined()
+  release.resolve()
+  expect((await Effect.runPromise(origin.wait(run.runID, "owner"))).status).toBe("completed")
+  expect(await Effect.runPromise(moved.ownerRunning("owner"))).toBe(false)
+
+  // A run left `running` by a location that is gone has nobody to finish it, so it holds nobody.
+  const stuck = Promise.withResolvers<void>()
+  const second = createDagController({ directory: here, databasePath, runner: runnerFromPromise({
+    async start(input) { return { nodeID: input.node.id, attempt: input.attempt, sessionID: `s2-${input.node.id}` } },
+    async wait() { await stuck.promise; return { payload: { text: "late" } } },
+    async cancel() {},
+  }), replaceExisting: true })
+  await Effect.runPromise(second.create(definition("orphan"), "owner"))
+  expect(await Effect.runPromise(moved.ownerRunning("owner"))).toBe(true)
+  await Effect.runPromise(second.close)
+  expect(await Effect.runPromise(moved.ownerRunning("owner"))).toBe(false)
+  stuck.resolve()
+  await Effect.runPromise(moved.close)
 })

@@ -4,21 +4,24 @@ import { For, Show, createMemo, createSignal } from "solid-js"
 import { trace } from "./trace"
 import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
-import { Progress, openDagDialog } from "./tui/dialog"
+import { Progress } from "./tui/dialog"
+import { openDagDialog, openDagListDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
 import { createSlotPresence, trackSlotPresence, type SlotPresence } from "./tui/presence"
 import {
   DASHED_BORDER,
   borderTitle,
   calibratedTheme,
-  hasActionableRun,
-  hasPendingQuestion,
+  describeNodeReview,
   hostPromptCount,
   isActionableNode,
   isActiveRun,
   kindMark,
-  labelColor,
+  launcherTarget,
   liveGlyph,
+  nodeLabelColor,
+  nodeLiveGlyph,
+  nodeStatusColor,
   orderNodes,
   partitionRuns,
   pendingQuestionCount,
@@ -26,22 +29,29 @@ import {
   runClock,
   runHeadline,
   runLabel,
+  runLabelColor,
+  runReviewSummary,
+  runStatusColor,
+  runStatusGlyph,
   settledCount,
+  sidebarFooterLabel,
   statusColor,
   statusGlyph,
+  toneColor,
   type DagTheme,
   type DagViewRun,
 } from "./tui/view"
 
-/** One line per node: its status glyph, its title (the id when it has none) and the judge or gate mark. */
+/** One line per node: its status glyph, its title (the id when it has none), review badge and the judge or gate mark. */
 function RunNodes(props: { readonly run: DagViewRun; readonly frame: number; readonly context: Context; readonly theme: DagTheme; readonly open: (runID: string, nodeID?: string) => void }) {
   const theme = () => props.theme
   return <For each={orderNodes(props.run)}>{(node) => {
     const active = () => node.status === "running" || node.status === "starting" || isActionableNode(node)
-    const displayStatus = () => hasPendingQuestion(node) && node.status === "running" ? "waiting_input" : node.status
+    const review = () => describeNodeReview(node, props.frame)
     return <box flexDirection="row" onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID, node.id) }}>
-      <text flexShrink={0} fg={statusColor(displayStatus(), theme(), props.context.themeMode)}>{`${liveGlyph(displayStatus(), props.frame)} `}</text>
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={labelColor(node.status, theme(), props.context.themeMode)} attributes={active() ? 1 : 0}>{node.title ?? node.id}</text>
+      <text flexShrink={0} fg={nodeStatusColor(node, theme(), props.context.themeMode)}>{`${nodeLiveGlyph(node, props.frame)} `}</text>
+      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={nodeLabelColor(node, theme(), props.context.themeMode)} attributes={active() ? 1 : 0}>{node.title ?? node.id}</text>
+      <Show when={review()}>{(info) => <text flexShrink={0} fg={toneColor(info().tone, theme(), props.context.themeMode)}>{` · ${info().badge}`}</text>}</Show>
       <Show when={node.hostPrompts?.length}>{(count) => <text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${count()}]`}</text>}</Show>
       <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
     </box>
@@ -59,6 +69,7 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
   // Run frames span the sidebar's inner width, and their status title is drawn only when it fits that width.
   const [inner, setInner] = createSignal(35)
   const open = (runID: string, nodeID?: string) => openDagDialog(context, props.sessionID, runID, nodeID)
+  const openList = () => openDagListDialog(context, props.sessionID)
   const frameStatus = (run: DagViewRun) => pendingQuestionCount(run) > 0 ? "waiting_input" : run.status
   const frameGlyph = (run: DagViewRun) => pendingQuestionCount(run) > 0 && run.status === "paused" ? statusGlyph("waiting_input") : liveGlyph(run.status, frame())
   return (
@@ -69,24 +80,39 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
       <Show when={state().status === "ready" && runs().length === 0}><text fg={theme().text.muted}>No active flows</text></Show>
       <For each={groups().active}>{(run) => {
         const tone = () => statusColor(frameStatus(run), theme(), context.themeMode)
+        const review = () => runReviewSummary(run)
         return <box flexDirection="column" marginTop={1} paddingLeft={1} paddingRight={1}
           border customBorderChars={DASHED_BORDER} borderColor={tone()}
           title={borderTitle(frameGlyph(run), runHeadline(run, now()), inner())} titleColor={tone()}>
           <text wrapMode="none" truncate fg={theme().text.base} attributes={1} onMouseUp={(event) => { if (event.button === 0) open(run.runID) }}>{runLabel(run)}</text>
           <Progress run={run} context={context} theme={theme()} />
+          <Show when={review()}>{(summary) => <text wrapMode="none" truncate fg={toneColor(summary().tone, theme(), context.themeMode)}>{summary().label}</text>}</Show>
           <RunNodes run={run} frame={frame()} context={context} theme={theme()} open={open} />
         </box>
       }}</For>
       <Show when={groups().finished.length > 0}><text marginTop={1} fg={theme().text.muted}>Recent</text></Show>
-      <For each={groups().finished}>{(run) => <box flexDirection="column" onMouseUp={(event) => { if (event.button === 0) open(run.runID) }}>
-        <box flexDirection="row">
-          <text flexShrink={0} fg={statusColor(run.status, theme(), context.themeMode)}>{`${statusGlyph(run.status)} `}</text>
-          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={run.status === "failed" ? theme().text.feedback.error.base : theme().text.base}>{runLabel(run)}</text>
+      <For each={groups().finished}>{(run) => {
+        const review = () => runReviewSummary(run)
+        return <box flexDirection="column" onMouseUp={(event) => { if (event.button === 0) open(run.runID) }}>
+          <box flexDirection="row">
+            <text flexShrink={0} fg={runStatusColor(run, theme(), context.themeMode)}>{`${runStatusGlyph(run)} `}</text>
+            <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={runLabelColor(run, theme(), context.themeMode)}>{runLabel(run)}</text>
+          </box>
+          <box flexDirection="row">
+            <Show when={review()} fallback={<text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{`  ${settledCount(run)}/${run.nodes.length} · ${runClock(run, now())}`}</text>}>
+              {(summary) => <>
+                <text flexShrink={0} fg={toneColor(summary().tone, theme(), context.themeMode)}>{`  ${summary().shortLabel}`}</text>
+                <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{` · ${runClock(run, now())}`}</text>
+              </>}
+            </Show>
+          </box>
         </box>
-        <text wrapMode="none" truncate fg={theme().text.muted}>{"  "}{settledCount(run)}/{run.nodes.length} · {runClock(run, now())}</text>
-      </box>}</For>
-      <Show when={groups().hidden > 0}><text fg={theme().text.muted}>+{groups().hidden} older (details: {context.keymap.shortcuts("iolaus.dag.show").join(" / ")})</text></Show>
-      <Show when={runs().length > 0}><text marginTop={1} fg={theme().text.muted}>Click for details · {context.keymap.shortcuts("iolaus.dag.show").join(" / ")}</text></Show>
+      }}</For>
+      <Show when={state().total > 0}>
+        <text marginTop={1} fg={theme().text.muted} onMouseUp={(event) => { if (event.button === 0) openList() }}>
+          {sidebarFooterLabel(state().total, context.keymap.shortcuts("iolaus.dag.show"))}
+        </text>
+      </Show>
     </box>
   )
 }
@@ -117,24 +143,35 @@ function DagLauncher(props: { readonly context: Context }) {
   useDagAttention(context)
   context.keymap.layer(() => ({
     mode: "global",
-    commands: [{ id: "iolaus.dag.show", title: "Iolaus Flow: show details", group: "Iolaus", bind: "<leader>d", palette: true,
-      enabled: () => context.ui.router.current().type === "session",
-      run: async () => {
-        const route = context.ui.router.current()
-        if (route.type !== "session") return
-        const target = dagTarget(context, route.sessionID)
-        try {
-          const view = await rpc.snapshot({ sessionID: target.sessionID }, { location: { directory: target.directory } })
-          const active = context.ui.router.current()
-          if (active.type !== "session" || active.sessionID !== target.sessionID) return
-          const preferred = view.runs.find(hasActionableRun) ?? view.runs.find(isActiveRun) ?? view.runs[0]
-          if (preferred) openDagDialog(context, target.sessionID, preferred.runID)
-          else context.ui.toast.show({ variant: "info", title: "Iolaus Flow", message: "No flows in this session" })
-        } catch (error) {
-          context.ui.toast.show({ variant: "error", title: "Iolaus Flow", message: error instanceof Error ? error.message : String(error) })
-        }
+    commands: [
+      { id: "iolaus.dag.show", title: "Iolaus Flow: show details", group: "Iolaus", bind: "<leader>d", palette: true,
+        enabled: () => context.ui.router.current().type === "session",
+        run: async () => {
+          const route = context.ui.router.current()
+          if (route.type !== "session") return
+          const target = dagTarget(context, route.sessionID)
+          try {
+            const view = await rpc.snapshot({ sessionID: target.sessionID }, { location: { directory: target.directory } })
+            const active = context.ui.router.current()
+            if (active.type !== "session" || active.sessionID !== target.sessionID) return
+            const decision = launcherTarget(view.runs)
+            if (decision.kind === "details") openDagDialog(context, target.sessionID, decision.runID)
+            else if (decision.kind === "list") openDagListDialog(context, target.sessionID)
+            else context.ui.toast.show({ variant: "info", title: "Iolaus Flow", message: "No flows in this session" })
+          } catch (error) {
+            context.ui.toast.show({ variant: "error", title: "Iolaus Flow", message: error instanceof Error ? error.message : String(error) })
+          }
+        },
       },
-    }],
+      { id: "iolaus.dag.list", title: "Iolaus Flow: all flows", group: "Iolaus", bind: false, palette: true,
+        enabled: () => context.ui.router.current().type === "session",
+        run: () => {
+          const route = context.ui.router.current()
+          if (route.type !== "session") return
+          openDagListDialog(context, route.sessionID)
+        },
+      },
+    ],
   }))
   return null
 }

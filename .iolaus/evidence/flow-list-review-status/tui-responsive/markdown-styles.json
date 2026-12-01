@@ -1,0 +1,18 @@
+{
+  "body": {
+    "fg": "16,16,16",
+    "bold": false
+  },
+  "heading": {
+    "fg": "214,140,39",
+    "bold": true
+  },
+  "bold": {
+    "fg": "214,140,39",
+    "bold": true
+  },
+  "code": {
+    "fg": "61,154,87",
+    "bold": false
+  }
+}

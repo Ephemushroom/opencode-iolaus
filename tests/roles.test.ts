@@ -16,7 +16,9 @@ import { clearGoal, createGoalRuntime, extendGoal, readGoal, resumeGoal, saveGoa
 import { isGoalSessionInfo, registerRoles } from "../src/roles/register"
 import { validateDefinition } from "../src/dag/graph"
 import { applyDefaultModels } from "../src/dag/controller"
-import { REVIEW_VERDICT_FAIL } from "../src/dag/templates"
+import { evaluateCondition } from "../src/dag/condition"
+import { classifyReview } from "../src/dag/loop"
+import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../src/dag/verdict"
 import { registerAgents } from "../src/registration"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
 import { parseOptions } from "../src/options"
@@ -73,7 +75,20 @@ test("start-work compiles tickets to fresh Atlas nodes, two review axes, a condi
   expect(def.nodes.find((n) => n.id === "t02")?.dependsOn).toEqual(["t01"])
   expect(def.nodes.filter((n) => n.id.startsWith("t")).every((n) => n.agent === "atlas" && n.prompt.startsWith(ticketMarker("cache", n.id.slice(1))))).toBe(true)
   expect(def.nodes.find((n) => n.id === "review-spec")?.dependsOn).toEqual(["t01", "t02"])
-  expect(def.nodes.find((n) => n.id === "fix")?.when).toEqual({ any: [{ node: "review-standards", field: "text", includes: REVIEW_VERDICT_FAIL }, { node: "review-spec", field: "text", includes: REVIEW_VERDICT_FAIL }] })
+  const fix = def.nodes.find((n) => n.id === "fix")?.when
+  expect(fix).toEqual({ any: [reviewVerdictCondition("review-standards", "fail"), reviewVerdictCondition("review-spec", "fail")] })
+  if (!fix) throw new Error("No review fix condition")
+  const matches = (standards: string, spec: string) => evaluateCondition(fix, new Map([
+    ["review-standards", { text: standards }], ["review-spec", { text: spec }],
+  ]))
+  const pass = `The draft said ${REVIEW_VERDICT_FAIL}.\n**${REVIEW_VERDICT_PASS}**\n\n`
+  const fail = `The draft said ${REVIEW_VERDICT_PASS}.\n**${REVIEW_VERDICT_FAIL}**\r\n \r\n`
+  expect(matches(fail, pass)).toBe(true)
+  expect(matches(pass, fail)).toBe(true)
+  expect(matches(pass, pass)).toBe(false)
+  expect(matches(`${REVIEW_VERDICT_FAIL}\nNo verdict`, `${REVIEW_VERDICT_FAIL} and ${REVIEW_VERDICT_PASS}`)).toBe(false)
+  expect(def.nodes.filter((definition) => classifyReview({ definition, fingerprint: definition.id, status: "pending", attempt: 0 }, def))
+    .map((node) => [node.id, node.kind])).toEqual([["review-standards", undefined], ["review-spec", undefined]])
   expect(def.nodes.find((n) => n.id === "accept")?.kind).toBe("gate")
 })
 

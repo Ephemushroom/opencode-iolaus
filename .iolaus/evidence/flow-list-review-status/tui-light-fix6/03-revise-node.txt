@@ -1,0 +1,45 @@
+ ⠸ IOLAUS_TUI_QA_DONE
+
+  ┃                    ‹ All flows                                                                                              esc close
+  ┃  Run a plan-review Flow · plan-review: IOLAUS_TUI_TASK
+  ┃                    ⏸ waiting approval · 10s  ━━━━━━━━━━━━ 4/6 · gen 2  ·  Review passed 2/3
+                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+     ✓ iolaus_flow [ac Awaiting approval: approve · Approve the plan
+
+     ◈ Instructions up                                          ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓
+                                                                ┃ › plan1                    ┃
+     ✓ iolaus_flow [ac                                          ┃ Fix round 1                ┃
+                                                                ┃ prometheus · gpt-5.5       ┃                                            oval · 10s ╌╌╌╌╌╌╮
+     ◈ Instructions up                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                            ..OLAUS_TUI_TASK ╎
+                                                                              │                                                           6 · gen 2        ╎
+     ✓ iolaus_flow [ac                                                        ▼                                                         █ /3               ╎
+                                                                ╭─ ✓ Review passed #2 ───────╮                                          █ lan            ◇ ╎
+     ◈ Instructions up                                          │ ↓ review1                ⚖ │                                          █ n                ╎
+                                                                │ Review round 1             │                                          █ an   · r1 fail ⚖ ╎
+     ✓ iolaus_flow [ac                                          │ momus · gpt-5.5            │                                          █                  ╎
+                                                                ╰────────────────────────────╯                                          █ 1    · r2 pass ⚖ ╎
+     ◈ Instructions up                                                        │                                                           pproved plan     ╎
+                                                                              ▼                                                           ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     ✓ iolaus_flow [ac                                          ╭─ ⏸ Waiting approval ───────╮
+                                                                │   approve                ◇ │                                            trl+x d
+     ✓ iolaus_flow [ac
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+     ✓ iolaus_flow [ac │ ✓ plan1 · Fix round 1                                                                                          │
+                       │ Status: Done · agent                                                                                           │
+                       │ Agent: prometheus · Model: openai/gpt-5.5 · Attempt: 1                                                         │
+                       │ Depends on: review                                                                                             │
+                       │ Unblocks: review1                                                                                              │
+                       │                                                                                                                │
+                       │ Task [t expand +1 lines]                                                                                       │
+                       │ Round 1: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in         │
+                       │ .iolaus/plans/, and return the revised plan in full.                                                           │
+                       │                                                                                                                │
+                       │ TASK:                                                                                                          │
+                       │ …                                                                                                              │
+  ┃                    │                                                                                                                │
+  ┃                    │ Result                                                                                                         │
+  ┃                    │ IOLAUS_TUI_PLAN_V2                                                                                             │
+  ┃  Build · GPT-5.5 O ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interr ↑/↓ j/k select · Enter/o open · t task · c cancel flow · Bksp/h list · PgUp/PgDn details · Esc close               ui-qa-QT6S3G/project
+

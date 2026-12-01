@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+                                                                                                                                  ┃                          ┃
+     IOLAUS_TUI_QA_DONE                                                                                                 IOLAUS_TUI┃  Iolaus Flow          x  ┃
+                                                                                                                                  ┃                          ┃
+     Build · GPT-5.5 · 27.4s · 2115.4 tok/s                                                                             Context   ┃  Enter a finite number.  ┃
+                                                                                                                        15 tokens ┃                          ┃
+     IOLAUS_TUI_QA_DONE                                                                                                 0% used
+                                                                                                                        $0.00 spent
+     Build · GPT-5.5 · 27.4s · 2142.9 tok/s
+                                                                                                                         Iolaus
+     IOLAUS_TUI_QA_DONE
+                                                                                                                         Recent
+     Build · GPT-5.5 · 27.5s · 2241.4 tok/s          Optional count                                     esc              ✓ Flow · TUI question
+                                                                                                                           1/1 · done in 2s
+  ┃                                                  Leave blank to skip                                                 ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+  ┃  IOLAUS_TUI_QUESTION_OWNER                                                                                             review passed 2/3 · done in 26s
+  ┃                                                                                                 Submit
+                                                                                                                         All flows (2) · ctrl+x d
+     ✓ iolaus_flow [action=create]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 122ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 187ms · 3000.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 34ms · 2500.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-f…/.iolaus/iolaus-tui-qa-OLIlGH/project:iolaus/flow-list-review-status  15 (0%) · $0.00  ctrl+p commands    /…/project:io…/flow-list-review-status
+

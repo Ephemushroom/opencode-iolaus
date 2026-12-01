@@ -1,5 +1,6 @@
 import { DagValidationError } from "./graph-error"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
+import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
 import { DAG_CHILD_MARKER } from "../prompts/mode-dag"
 import { PLAN_FORMAT } from "../roles/plan"
@@ -28,8 +29,7 @@ export interface DagTemplateInput {
   readonly lead?: string
 }
 
-export const REVIEW_VERDICT_PASS = "VERDICT: PASS"
-export const REVIEW_VERDICT_FAIL = "VERDICT: FAIL"
+export { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "./verdict"
 
 const REVIEW_INSTRUCTIONS = `You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either "${REVIEW_VERDICT_PASS}" or "${REVIEW_VERDICT_FAIL}", followed by nothing else.`
 
@@ -44,7 +44,7 @@ function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
   const executor = input.executor ?? "sisyphus"
   const gate = input.gate !== false
   const standard = `A plan passes only if every step is verifiable, no step depends on unstated assumptions, and the plan covers the whole task.`
-  const passed = { node: "review", field: "text", includes: REVIEW_VERDICT_PASS }
+  const passed = reviewVerdictCondition("review", "pass")
   const nodes: DagNodeDefinition[] = [
     { id: "plan", title: "Write the plan", agent: "prometheus", prompt: `Write the work plan for this task into .iolaus/plans/ and return the plan text in full.\n${PLAN_FORMAT}\n\nTASK:\n${input.task}`, dependsOn: [], maxAttempts: attempts },
     { id: "review", title: "Review the plan", kind: "judge", agent: reviewer, prompt: `${REVIEW_INSTRUCTIONS}\n\n${standard}\n\nTASK:\n${input.task}`, dependsOn: ["plan"], inputs: [{ node: "plan" }], maxAttempts: attempts },
@@ -56,7 +56,7 @@ function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
     review: "review", fix: "plan",
     executorPrompt: `Round {round}: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in .iolaus/plans/, and return the revised plan in full.\n\nTASK:\n${input.task}`,
     reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the revised plan, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nTASK:\n${input.task}`,
-    failIncludes: REVIEW_VERDICT_FAIL, passIncludes: REVIEW_VERDICT_PASS,
+    ...DEFAULT_VERDICT_TOKENS,
     maxRounds: input.iterations ?? 3,
     tail: gate ? ["approve", "execute"] : ["execute"],
   }
@@ -72,13 +72,13 @@ function goalReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
   const nodes: DagNodeDefinition[] = [
     { id: "work", title: "Do the work", agent: executor, prompt: `Achieve this goal end to end and report what changed and how you verified it.\n\nGOAL:\n${input.task}`, dependsOn: [], maxAttempts: attempts },
     { id: "review", title: "Review the work", kind: "judge", agent: reviewer, prompt: `${REVIEW_INSTRUCTIONS}\n\n${standard}\n\nGOAL:\n${input.task}`, dependsOn: ["work"], inputs: [{ node: "work" }], maxAttempts: attempts },
-    ...(gate ? [{ id: "accept", title: "Accept the work", kind: "gate" as const, prompt: `Work for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept or reject to stop.`, dependsOn: ["review"], when: { node: "review", field: "text", includes: REVIEW_VERDICT_PASS } }] : []),
+    ...(gate ? [{ id: "accept", title: "Accept the work", kind: "gate" as const, prompt: `Work for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept or reject to stop.`, dependsOn: ["review"], when: reviewVerdictCondition("review", "pass") }] : []),
   ]
   const loop: DagLoop = {
     review: "review", fix: "work",
     executorPrompt: `Round {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the verification again.\n\nGOAL:\n${input.task}`,
     reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the fixed work, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nGOAL:\n${input.task}`,
-    failIncludes: REVIEW_VERDICT_FAIL, passIncludes: REVIEW_VERDICT_PASS,
+    ...DEFAULT_VERDICT_TOKENS,
     maxRounds: input.iterations ?? 3,
     ...(gate ? { tail: ["accept"] } : {}),
   }
@@ -104,13 +104,13 @@ function ultrawork(input: DagTemplateInput): { readonly nodes: DagNodeDefinition
   const nodes: DagNodeDefinition[] = [
     { id: "work", title: "Do the work", agent: executor, prompt: `${marker}\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\n${input.task}`, dependsOn: [], maxAttempts: attempts },
     { id: "review", title: "Review the work", kind: "judge", agent: reviewer, prompt: reviewerPrompt(""), dependsOn: ["work"], inputs: [{ node: "work" }], maxAttempts: attempts },
-    ...(gate ? [{ id: "accept", title: "Accept the work", kind: "gate" as const, prompt: `Ultrawork for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept or reject to stop.`, dependsOn: ["review"], when: { node: "review", field: "text", includes: REVIEW_VERDICT_PASS } }] : []),
+    ...(gate ? [{ id: "accept", title: "Accept the work", kind: "gate" as const, prompt: `Ultrawork for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept or reject to stop.`, dependsOn: ["review"], when: reviewVerdictCondition("review", "pass") }] : []),
   ]
   const loop: DagLoop = {
     review: "review", fix: "work",
     executorPrompt: `${marker}\nRound {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the evidence again.\n\nGOAL:\n${input.task}`,
     reviewerPrompt: reviewerPrompt("Round {round}: this is the fixed work, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n\n"),
-    failIncludes: REVIEW_VERDICT_FAIL, passIncludes: REVIEW_VERDICT_PASS,
+    ...DEFAULT_VERDICT_TOKENS,
     maxRounds: rounds,
     ...(gate ? { tail: ["accept"] } : {}),
   }
@@ -151,13 +151,15 @@ ${PLAN_FORMAT}
 
 REQUEST:
 ${input.task}`, dependsOn: ["distill"], inputs: [{ node: "distill" }], maxAttempts: attempts },
-    { id: "review", title: "Review the plan", agent: reviewer, prompt: `${REVIEW_INSTRUCTIONS}
+    // Not a judge (it reads the repository), and its only verdict consumer is the optional gate: mark it so a
+    // hyperplan run with `gate: false` still shows the verdict its reviewer returned instead of a plain Done.
+    { id: "review", title: "Review the plan", agent: reviewer, review: true, prompt: `${REVIEW_INSTRUCTIONS}
 
 A plan passes only if every step is verifiable, the surviving risks from the bundle are addressed, and the plan covers the whole request.
 
 REQUEST:
 ${input.task}`, dependsOn: ["plan"], inputs: [{ node: "plan" }, { node: "distill" }], maxAttempts: attempts },
-    ...(gate ? [{ id: "approve", title: "Approve the plan", kind: "gate" as const, prompt: `Hyperplan for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept the plan or reject to stop.`, dependsOn: ["review"], when: { node: "review", field: "text", includes: REVIEW_VERDICT_PASS } }] : []),
+    ...(gate ? [{ id: "approve", title: "Approve the plan", kind: "gate" as const, prompt: `Hyperplan for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to accept the plan or reject to stop.`, dependsOn: ["review"], when: reviewVerdictCondition("review", "pass") }] : []),
   ]
 }
 
@@ -197,7 +199,7 @@ The work passes only if every assignment is done, the integration checks ran wit
 
 TASK:
 ${input.task}`, dependsOn: ["integrate"], inputs: [{ node: "split" }, { node: "integrate" }], maxAttempts: attempts },
-    ...(gate ? [{ id: "accept", title: "Accept the team's branch", kind: "gate" as const, prompt: `Team work for "${input.name ?? input.task.slice(0, 60)}" is integrated on the branch named in the integrate result and passed review. Approve to accept it (merging that branch is yours to do) or reject to stop.`, dependsOn: ["review"], inputs: [{ node: "integrate" }, { node: "review" }], when: { node: "review", field: "text", includes: REVIEW_VERDICT_PASS } }] : []),
+    ...(gate ? [{ id: "accept", title: "Accept the team's branch", kind: "gate" as const, prompt: `Team work for "${input.name ?? input.task.slice(0, 60)}" is integrated on the branch named in the integrate result and passed review. Approve to accept it (merging that branch is yours to do) or reject to stop.`, dependsOn: ["review"], inputs: [{ node: "integrate" }, { node: "review" }], when: reviewVerdictCondition("review", "pass") }] : []),
   ]
 }
 

@@ -1,0 +1,45 @@
+ • IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+  ┃                                                                                                                     Flow · execute
+  ┃  Execute the approved plan exactly. The plan is in <iolaus-dag-inputs>. Report what was done and how it was
+  ┃  verified.                                                                                                          Context
+  ┃                                                                                                                     15 tokens
+  ┃  TASK:                                                                                                              0% used
+  ┃  IOLAUS_TUI_TASK                                                                                                    $0.00 spent
+  ┃
+  ┃  <iolaus-dag-inputs>[{"node":"plan1","field":"payload","value":{"text":"IOLAUS_TUI_PLAN_V2"},"provenance":{          Iolaus
+  ┃  "agent":"prometheus","model":"openai/gpt-5.5","attempt":1,"status":"completed","sessionID":                         No active flows
+  ┃  "ses_dd060e77cffehUDD4uyiwX4hoC"}}]</iolaus-dag-inputs>
+  ┃
+
+     IOLAUS_TUI_EXECUTED
+
+     Sisyphus · GPT-5.5 · 44ms · 5000.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-f…/.iolaus/iolaus-tui-qa-j8Eoac/project:iolaus/flow-list-review-status  15 (0%) · $0.00  ctrl+p commands    /…/project:io…/flow-list-review-status
+

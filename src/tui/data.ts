@@ -1,15 +1,25 @@
-import type { DagView } from "../dag/rpc"
+import type { DagListCursor, DagListView, DagView } from "../dag/rpc"
+import { mergeRunPages } from "./view"
 
 export interface DagTarget {
   readonly sessionID: string
   readonly directory: string
+  readonly runID?: string
 }
 
 export type DagState = {
   readonly status: "loading" | "ready" | "error"
   readonly runs: DagView["runs"]
+  readonly total: number
   readonly error?: string
 }
+
+export type DagListState = Omit<DagState, "runs"> & Omit<DagListView, "more"> & {
+  readonly pageCount: number
+  readonly loadingOlder: boolean
+}
+
+export const emptyDagList: DagListState = { status: "loading", runs: [], total: 0, pageCount: 0, loadingOlder: false }
 
 type Location = { readonly directory: string }
 interface TargetContext {
@@ -20,10 +30,10 @@ interface TargetContext {
   }
 }
 
-export function dagTarget(context: TargetContext, sessionID: string): DagTarget {
+export function dagTarget(context: TargetContext, sessionID: string, runID?: string): DagTarget {
   const directory = context.data.session.get(sessionID)?.location.directory
     ?? context.location?.directory ?? context.data.location.default().directory
-  return { sessionID, directory }
+  return runID !== undefined ? { sessionID, directory, runID } : { sessionID, directory }
 }
 
 export function matchesDagEvent(target: DagTarget, event: {
@@ -35,7 +45,7 @@ export function matchesDagEvent(target: DagTarget, event: {
 
 /** Discard replies from superseded requests, including after a slot is disposed. */
 export function createDagQuery(
-  snapshot: (input: { sessionID: string }, options: { location: { directory: string } }) => Promise<DagView>,
+  snapshot: (input: { sessionID: string; runID?: string }, options: { location: { directory: string } }) => Promise<DagView>,
   publish: (state: DagState) => void,
 ) {
   let revision = 0
@@ -43,15 +53,102 @@ export function createDagQuery(
   return {
     async refresh(target: DagTarget): Promise<void> {
       const request = ++revision
-      if (previous?.sessionID !== target.sessionID || previous.directory !== target.directory) {
-        publish({ status: "loading", runs: [] })
+      if (previous?.sessionID !== target.sessionID || previous.directory !== target.directory || previous.runID !== target.runID) {
+        publish({ status: "loading", runs: [], total: 0 })
       }
       previous = target
       try {
-        const view = await snapshot({ sessionID: target.sessionID }, { location: { directory: target.directory } })
-        if (request === revision) publish({ status: "ready", runs: view.runs })
+        const input = target.runID !== undefined ? { sessionID: target.sessionID, runID: target.runID } : { sessionID: target.sessionID }
+        const view = await snapshot(input, { location: { directory: target.directory } })
+        if (request === revision) publish({ status: "ready", runs: view.runs, total: view.total })
       } catch (error) {
-        if (request === revision) publish({ status: "error", runs: [], error: error instanceof Error ? error.message : String(error) })
+        if (request === revision) publish({ status: "error", runs: [], total: 0, error: error instanceof Error ? error.message : String(error) })
+      }
+    },
+    dispose() { revision += 1 },
+  }
+}
+
+/** Discard replies from superseded list requests, including after a dialog is disposed. */
+export function createDagListQuery(
+  list: (input: { sessionID: string; cursor?: DagListCursor }, options: { location: { directory: string } }) => Promise<DagListView>,
+  publish: (state: DagListState) => void,
+  restore: { readonly pageCount?: number; readonly selectedRunID?: () => string | undefined } = {},
+) {
+  let revision = 0
+  let previous: DagTarget | undefined
+  let state = emptyDagList
+  let pageDepth = restore.pageCount ?? 1
+  let refreshing = false
+  let refreshAfterPage = false
+  const matches = (target: DagTarget) => previous?.sessionID === target.sessionID && previous.directory === target.directory
+  const update = (next: DagListState) => { state = next; publish(next) }
+  const page = (target: DagTarget, cursor?: DagListCursor) => list(
+    { sessionID: target.sessionID, ...(cursor ? { cursor } : {}) },
+    { location: { directory: target.directory } },
+  )
+  const ready = (view: DagListView, runs: DagListView["runs"], pageCount: number): DagListState => ({
+    status: "ready", runs, total: view.total, ...(view.nextCursor ? { nextCursor: view.nextCursor } : {}), pageCount, loadingOlder: false,
+  })
+  const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+  async function refresh(target: DagTarget): Promise<void> {
+    if (matches(target) && state.loadingOlder) {
+      refreshAfterPage = true
+      return
+    }
+    if (!matches(target)) {
+      if (previous) pageDepth = 1
+      previous = target
+      refreshAfterPage = false
+      update(emptyDagList)
+    }
+    const request = ++revision
+    const pages = state.pageCount || pageDepth
+    refreshing = true
+    try {
+      let view = await page(target)
+      let runs = view.runs
+      let loaded = 1
+      const needsSelection = () => {
+        const selected = restore.selectedRunID?.()
+        return selected !== undefined && !runs.some((run) => run.runID === selected)
+      }
+      while (request === revision && view.nextCursor && (loaded < pages || needsSelection())) {
+        view = await page(target, view.nextCursor)
+        runs = mergeRunPages(runs, view.runs)
+        loaded += 1
+      }
+      if (request === revision) update(ready(view, runs, loaded))
+    } catch (error) {
+      if (request === revision) update({ ...state, status: state.status === "ready" ? "ready" : "error", error: errorMessage(error) })
+    } finally {
+      if (request === revision) refreshing = false
+    }
+  }
+
+  return {
+    refresh,
+    async loadOlder(target: DagTarget): Promise<DagListState | undefined> {
+      const cursor = state.nextCursor
+      if (!matches(target) || !cursor || state.loadingOlder) return
+      const request = ++revision
+      refreshAfterPage ||= refreshing
+      refreshing = false
+      update({ ...state, loadingOlder: true, error: undefined })
+      try {
+        const view = await page(target, cursor)
+        if (request !== revision) return
+        const next = ready(view, mergeRunPages(state.runs, view.runs), state.pageCount + 1)
+        update(next)
+        return next
+      } catch (error) {
+        if (request === revision) update({ ...state, loadingOlder: false, error: errorMessage(error) })
+      } finally {
+        if (request === revision && refreshAfterPage) {
+          refreshAfterPage = false
+          void refresh(target)
+        }
       }
     },
     dispose() { revision += 1 },

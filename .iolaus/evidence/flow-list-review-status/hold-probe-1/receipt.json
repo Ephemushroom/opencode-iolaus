@@ -1,0 +1,18 @@
+{
+  "verdict": "FAIL",
+  "version": "opencode v2.4.3",
+  "checks": [
+    {
+      "name": "owner catalog keeps native question and hides iolaus_ask",
+      "verdict": "PASS"
+    }
+  ],
+  "requestCount": 5,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "failure": "Error: POST /api/experimental/session/ses_dcf80b89dffeC7c3xiDn32e1JG/wait: The operation was aborted due to timeout\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:194:33\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async api (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:193:22)\n    at async create (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:218:54)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:237:20",
+  "errors": []
+}

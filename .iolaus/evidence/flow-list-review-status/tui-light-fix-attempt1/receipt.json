@@ -1,0 +1,87 @@
+{
+  "verdict": "FAIL",
+  "failure": "The input did not match the regular expression /do not use \"VERDICT: PASS\"[\\s\\S]*VERDICT: FAIL/. Input:\n\n' ⠴ IOLAUS_TUI_QA_DONE\\n' +\n  '\\n' +\n  '  ┃                    ‹ All flows                                                                                              esc close\\n' +\n  '  ┃  Run a plan-review Flow · plan-review: IOLAUS_TUI_TASK\\n' +\n  '  ┃                    ⏸ waiting approval · 10s  ━━━━━━━━━━━━ 4/6 · gen 2  ·  Review passed 2/3\\n' +\n  '                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5\\n' +\n  '     ✓ iolaus_flow [ac Awaiting approval: approve · Approve the plan\\n' +\n  '\\n' +\n  '     ◈ Instructions up                                          ┏━ ✗ Review failed #1 ━━━━━━━┓\\n' +\n  '                                                                ┃ › review                 ⚖ ┃\\n' +\n  '     ✓ iolaus_flow [ac                                          ┃ Review the plan            ┃\\n' +\n  '                                                                ┃ momus · gpt-5.5            ┃                                          █ oval · 11s ╌╌╌╌╌╌╮\\n' +\n  '     ✓ iolaus_flow [ac                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                          █ ..OLAUS_TUI_TASK ╎\\n' +\n  '                                                                              │                                                         █ 6 · gen 2        ╎\\n' +\n  '     ◈ Instructions up                                                        ▼                                                         █ /3               ╎\\n' +\n  '                                                                ╭─ ✓ Done ───────────────────╮                                          █ lan            ◇ ╎\\n' +\n  '     ✓ iolaus_flow [ac                                          │ ↓ plan1                    │                                          █ n                ╎\\n' +\n  '                                                                │ Fix round 1                │                                            an   · r1 fail ⚖ ╎\\n' +\n  '     ◈ Instructions up                                          │ prometheus · gpt-5.5       │                                                             ╎\\n' +\n  '                                                                ╰────────────────────────────╯                                            1    · r2 pass ⚖ ╎\\n' +\n  '     ✓ iolaus_flow [ac                                                        │                                                           pproved plan     ╎\\n' +\n  '                                                                              ▼                                                           ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯\\n' +\n  '     ✓ iolaus_flow [ac                                          ╭─ ✓ Review passed #2 ───────╮\\n' +\n  '                                                                │   review1                ⚖ │                                            trl+x d\\n' +\n  '     ✓ iolaus_flow [ac\\n' +\n  '                       ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────────────╮█\\n' +\n  '                       │ ✗ review · Review the plan                                                                                    │█\\n' +\n  '                       │ Status: Review failed (round 1) · judge                                                                       │█\\n' +\n  '                       │ Agent: momus · Model: openai/gpt-5.5 · Attempt: 1                                                             │█\\n' +\n  '                       │ Depends on: plan                                                                                              │█\\n' +\n  '                       │ Unblocks: plan1                                                                                               │█\\n' +\n  '                       │ Judge nodes use a model call without a session.                                                               │█\\n' +\n  '                       │                                                                                                               │█\\n' +\n  '                       │ Task [t expand +5 lines]                                                                                      │█\\n' +\n  '                       │ You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it           │█\\n' +\n  '                       │ against the task below. Be concrete: name each defect with where it is and what would fix it. End your        │█\\n' +\n  '                       │ reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.             │█\\n' +\n  '                       │                                                                                                               │█\\n' +\n  '  ┃                    │ …                                                                                                             │█\\n' +\n  '  ┃                    │                                                                                                               │\\n' +\n  '  ┃                    │ Result                                                                                                        │\\n' +\n  '  ┃  Build · GPT-5.5 O │ Step 2 has no verification; do not use \"VERDICT: PASS\".                                                       │\\n' +\n  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀\\n' +\n  '   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interr ↑/↓ j/k select · t task · c cancel flow · Bksp/h list · PgUp/PgDn details · Esc close                              w-list-review-status\\n' +\n  '\\n'\n",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.3",
+  "mode": "light",
+  "colors": [],
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/tui-light-fix/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/tui-light-fix/tmux.log",
+  "nativeTuiLoaded": true,
+  "screens": [
+    "idle",
+    "agents",
+    "running",
+    "runningDialog",
+    "runningDialogScrolled",
+    "runningAfterScroll",
+    "reviewing",
+    "reviewingGraph",
+    "gate",
+    "narrowStatus",
+    "narrowStatusClick",
+    "narrowAfterClick",
+    "wideAgain",
+    "typing",
+    "dialog",
+    "narrowDialog",
+    "escaped",
+    "manualHidden",
+    "manualTyping",
+    "manualShown",
+    "clickedReview",
+    "clicked",
+    "previousNode",
+    "reviewDownstream",
+    "reviseNode",
+    "failedReview"
+  ],
+  "nodeOrder": [],
+  "questionReply": false,
+  "requestCount": 13,
+  "realBefore": {
+    "config": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    "database": "df82781a7e0f21a3255c6c4bdeb47ac1323d2f6b0d311439984003527f8d5496"
+  },
+  "realAfter": {
+    "config": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    "database": "04dda001c8234514a7abdf469b39010f9695f20dd3fcf4a885c9fad25029fbc6"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "hostDatabaseUsers": {
+    "before": [
+      45577,
+      73891,
+      74170
+    ],
+    "after": [
+      45577,
+      73891,
+      74170
+    ]
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/project",
+    "databasePaths": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home/.iolaus/iolaus.db-wal"
+    ],
+    "databasePathsAtEnd": []
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true
+  },
+  "sandboxRemoved": true,
+  "omitted": "No provider credentials, auth files, prompts, or inherited secret-bearing environment values were recorded."
+}

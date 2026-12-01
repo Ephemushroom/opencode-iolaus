@@ -1,0 +1,77 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "checks": [
+    {
+      "name": "owner catalog keeps native question and hides iolaus_ask",
+      "verdict": "PASS"
+    },
+    {
+      "name": "owner stays working while its flow runs; a user message is answered at once and the hold resumes",
+      "verdict": "PASS"
+    },
+    {
+      "name": "idle owner inspects committed completion; reload neither redelivers nor wakes again",
+      "verdict": "PASS"
+    },
+    {
+      "name": "provider failure wakes the idle owner to inspect failure",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cancellation is queued without waking the owner, including across reload",
+      "verdict": "PASS"
+    },
+    {
+      "name": "gate wakes owner to present to user, stays pending, and only explicit rejection blocks successor",
+      "verdict": "PASS"
+    },
+    {
+      "name": "scheduled ultrawork child has iolaus_ask but no native question or parent mode",
+      "verdict": "PASS"
+    },
+    {
+      "name": "RPC replies after waiting_input reload; same answer is idempotent, conflict loses, same child context and downstream succeed",
+      "verdict": "PASS"
+    },
+    {
+      "name": "question text wakes owner; its iolaus_flow reply resumes child with prior tool history and unblocks successor",
+      "verdict": "PASS"
+    },
+    {
+      "name": "initial turn compaction evicts the marker; post-compaction ask is verified and parked",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reply compaction evicts the exact reply marker; resumed read and result succeed in the same session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "owner location eviction leaves child first: real read, question, single owner wake, park and same-session reply all succeed",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native shell permission appears in DagView, stays silent, and Allow once resolves it",
+      "verdict": "PASS"
+    },
+    {
+      "name": "sandbox host opened only sandbox databases; real config unchanged",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-shm",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-shm",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "requestCount": 70,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "errors": []
+}

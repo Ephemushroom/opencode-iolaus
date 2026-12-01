@@ -125,7 +125,7 @@ const server = http.createServer(async (req, res) => {
          : runID
            ? { name: "iolaus_flow", args: { action: active.template && priorDagResult?.status === "running" ? "snapshot" : "wait", run_id: runID } }
            : active.template === "ultrawork"
-             ? { name: "iolaus_flow", args: { action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", iterations: 3, executor: "sisyphus" } } }
+             ? { name: "iolaus_flow", args: { action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", iterations: 3, executor: "sisyphus", ...(active.gateless ? { gate: false } : {}) } } }
            : active.template === "unavailable"
              ? { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", reviewer: "iolaus-no-such-lane" } } }
            : active.template
@@ -202,6 +202,8 @@ try {
      { name: "template-unavailable", enabled: true, agent: "build", dag: true, template: "unavailable", models: { agents: { prometheus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5" } } },
      // /ultrawork is a DAG mode: the command text tells the primary to create the ultrawork template; the loop runs three rounds.
      { name: "ultrawork-dag", enabled: true, agent: "build", dag: true, mode: "ultrawork", template: "ultrawork", models: { agents: { momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5" } } },
+     // The same loop with `gate: false`: its review ends the graph, so the run must stay open across each growth.
+     { name: "ultrawork-gateless", enabled: true, agent: "build", dag: true, mode: "ultrawork", template: "ultrawork", gateless: true, models: { agents: { momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5" } } },
      { name: "lanes", enabled: true, agent: "build", dag: true, lanes: true, models: { agents: { oracle: "openai/gpt-5.6-sol#xhigh" }, categories: { quick: "openai/gpt-6-luna-fast#low" } } },
      // A momus DAG node reviewing a diff with no plan path anywhere in the prompt: Momus must review it directly
      // (general review mode) instead of rejecting for missing input, and must carry the Iolaus `.iolaus/plans` layout.
@@ -487,8 +489,10 @@ try {
          assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1"], "loop did not grow once per FAIL")
          const childSessions = traces.filter((t) => t.event === "iolaus.agent.rendered" && t.agent === "momus")
          assert.equal(childSessions.length, 0, "judge reviews must not open a momus child session")
-         assert.ok(traces.some((t) => t.event === "iolaus.dag.node.waiting" && t.nodeID === "accept"), "loop did not reach the accept gate after the passing round")
-         assert.ok(traces.some((t) => t.event === "iolaus.dag.node.approved" && t.nodeID === "accept"), "accept gate was not approved")
+         if (!scenario.gateless) {
+           assert.ok(traces.some((t) => t.event === "iolaus.dag.node.waiting" && t.nodeID === "accept"), "loop did not reach the accept gate after the passing round")
+           assert.ok(traces.some((t) => t.event === "iolaus.dag.node.approved" && t.nodeID === "accept"), "accept gate was not approved")
+         }
          assert.ok(traces.some((t) => t.event === "iolaus.dag.run.completed"), "ultrawork run did not complete")
          const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
          const texts = captured.map(messageText)
@@ -497,6 +501,16 @@ try {
          assert.ok(traces.some((t) => t.event === "iolaus.mode.rendered" && t.dag === "ultrawork"), "commanding session did not render the DAG instruction")
          const fix2 = texts.find((t) => t.includes("Round 2: the reviewer rejected"))
          assert.ok(fix2 && fix2.includes("IOLAUS_ULTRAWORK_FIX1") && fix2.includes("Scenario 3 lacks evidence"), "work2 prompt lacks the previous fix and review inputs")
+         if (scenario.gateless) {
+           // The review ends the graph, so the run has no pending node when it settles FAIL: it must stay open to
+           // grow the round, and complete exactly once after the last growth.
+           assert.deepEqual(order, ["work", "review", "work1", "review1", "work2", "review2"], `gateless loop rounds ran out of order: ${order}`)
+           assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1"], "gateless loop did not grow once per FAIL")
+           assert.ok(!traces.some((t) => t.event === "iolaus.dag.node.waiting"), "a gate:false loop must not wait at a gate")
+           const completed = traces.filter((t) => t.event === "iolaus.dag.run.completed")
+           assert.equal(completed.length, 1, `the gateless run completed ${completed.length} times`)
+           assert.equal(completed[0].generation, 3, "the gateless run completed before its last grown round ran")
+         }
        }
        if (scenario.template === "unavailable") {
          const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => String(item.output)))

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]                                       IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [action=snapshot, run_id=a8fa7200-6535-4ef0-b75f-0cf13001034d]                                       Context
+                                                                                                                        15 tokens
+     ◈ Instructions updated: api/iolaus.state                                                                           0% used
+                                                                                                                        $0.00 spent
+     IOLAUS_TUI_QA_DONE
+                                                                                                                         Iolaus
+     Build · GPT-5.5 · 27.2s · 1964.3 tok/s
+                                                                                                                         ╭╌ ? waiting reply · 1s ╌╌╌╌╌╌╌╌╌╌╮
+     IOLAUS_TUI_QA_DONE                                                                                                  ╎ Flow · TUI question             ╎
+                                                                                                                         ╎ ━━━━━━━━━━━━ 0/1                ╎
+     Build · GPT-5.5 · 27.2s · 2069.0 tok/s                                                                              ╎ ? Pick a color                  ╎
+                                                                                                                         ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     IOLAUS_TUI_QA_DONE
+                                                                                                                         Recent
+     Build · GPT-5.5 · 27.2s · 2166.7 tok/s                                                                              ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+                                                                                                                           review passed 2/3 · done in 25s
+  ┃
+  ┃  IOLAUS_TUI_QUESTION_OWNER                                                                                           All flows (2) · ctrl+x d
+  ┃
+
+     ✓ iolaus_flow [action=create]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 24ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 83ms · 3000.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-x5BCPW/project   15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-x5BCPW/project
+

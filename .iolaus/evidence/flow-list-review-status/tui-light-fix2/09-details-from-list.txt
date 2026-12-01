@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 10ms · 5000.0 tok/s                                                                              IOLAUS_TUI_QA_DONE
+
+  ┃                                                                                                                     Context
+  ┃  IOLAUS_TUI_HISTORY_4                                                                                               15 tokens
+  ┃                                                                                                                     0% used
+
+     ✓ iolaus_flow [ac
+                       ‹ All flows                                                                                              esc close
+     ◈ Instructions up Flow · TUI history 3
+                       ✓ done in 0s  ━━━━━━━━━━━━ 1/1
+     IOLAUS_TUI_QA_DON Models: quick · gpt-5.5                                                                                             Q8PYl2rH
+                       Outcome: completed (1/1 settled)                                                                                   s
+     Build · GPT-5.5 ·                                                                                                                    ory 4
+                                                                 ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓                                           s
+     ◈ Instructions up                                           ┃ › check                    ┃                                           ory 3
+                                                                 ┃ Check history              ┃                                           s
+     IOLAUS_TUI_QA_DON                                           ┃ quick · gpt-5.5            ┃
+                                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                           trl+x d
+     Build · GPT-5.5 ·
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+  ┃                    │ ✓ check · Check history                                                                                        │
+  ┃  IOLAUS_TUI_CALL_O │ Status: Done · agent                                                                                           │
+  ┃                    │ Agent: quick · Model: openai/gpt-5.5 · Attempt: 1                                                              │
+                       │ Fallbacks: openai/gpt-5.5-fallback                                                                             │
+     ✓ Quick Subagent  │ Depends on: none (start node)                                                                                  │
+                       │ Unblocks: none (final node)                                                                                    │
+     IOLAUS_TUI_QA_DON │                                                                                                                │
+                       │ Task                                                                                                           │
+     Build · GPT-5.5 · │ IOLAUS_TUI_HISTORY_WORK                                                                                        │
+                       │                                                                                                                │
+     ↳ Quick finished  │ Result                                                                                                         │
+                       │ IOLAUS_TUI_HISTORY_DONE                                                                                        │
+     IOLAUS_TUI_QA_DON ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+     Build · GPT-5.5 · ↑/↓ j/k select · Enter/o open · Bksp/h list · PgUp/PgDn details · Esc close
+
+  ┃
+  ┃  historydraft
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-l582ia/project   15 (0%) · $0.01  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-l582ia/project
+
