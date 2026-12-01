@@ -270,9 +270,137 @@ const ATTENTION_CARD_STATUSES = new Set([
   "rejected",
 ])
 
+export type ReviewTone = "error" | "warning" | "success" | "muted"
+
+export interface NodeReviewDisplay {
+  readonly label: string
+  readonly detailLabel: string
+  readonly fallbacks: readonly string[]
+  readonly badge: string
+  readonly glyph: string
+  readonly tone: ReviewTone
+  readonly attention: boolean
+}
+
+export function toneColor(tone: ReviewTone, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
+  switch (tone) {
+    case "error": return palette.text.feedback.error.base
+    case "warning": return palette.text.feedback.warning.base
+    case "success": return palette.text.feedback.success.base
+    case "muted": return palette.text.muted
+  }
+}
+
+/** Semantic display info for a review node based on `node.review` and `node.status`. */
+export function describeNodeReview(node: Pick<DagViewNode, "status" | "review">, frame = 0): NodeReviewDisplay | undefined {
+  const review = node.review
+  if (!review) return undefined
+  const round = review.round
+  const shortRound = round !== undefined ? ` #${round}` : ""
+  const detailRound = round !== undefined ? ` (round ${round})` : ""
+  const badgeRound = round !== undefined ? `r${round} ` : ""
+  if (node.status === "completed") {
+    if (review.verdict === "fail") {
+      return {
+        label: `Review failed${shortRound}`,
+        detailLabel: `Review failed${detailRound}`,
+        fallbacks: ["Review failed"],
+        badge: `${badgeRound}fail`,
+        glyph: "✗",
+        tone: "error",
+        attention: true,
+      }
+    }
+    if (review.verdict === "pass") {
+      return {
+        label: `Review passed${shortRound}`,
+        detailLabel: `Review passed${detailRound}`,
+        fallbacks: ["Review passed"],
+        badge: `${badgeRound}pass`,
+        glyph: "✓",
+        tone: "success",
+        attention: false,
+      }
+    }
+    return {
+      label: `Review: no verdict${shortRound}`,
+      detailLabel: `Review: no verdict${detailRound}`,
+      fallbacks: ["Review: no verdict", ...(round !== undefined ? [`No verdict #${round}`] : []), "No verdict"],
+      badge: `${badgeRound}no verdict`,
+      glyph: "!",
+      tone: "warning",
+      attention: true,
+    }
+  }
+  if (node.status === "running" || node.status === "starting") {
+    return {
+      label: `Reviewing${shortRound}`,
+      detailLabel: `Reviewing${detailRound}`,
+      fallbacks: ["Reviewing"],
+      badge: `${badgeRound}reviewing`,
+      glyph: liveGlyph(node.status, frame),
+      tone: "warning",
+      attention: true,
+    }
+  }
+  if (node.status === "pending" || node.status === "ready") {
+    return {
+      label: `Awaiting review${shortRound}`,
+      detailLabel: `Awaiting review${detailRound}`,
+      fallbacks: ["Awaiting review"],
+      badge: `${badgeRound}awaiting`,
+      glyph: "·",
+      tone: "muted",
+      attention: false,
+    }
+  }
+  return undefined
+}
+
+export function nodeDisplayStatus(node: Pick<DagViewNode, "status" | "question">): string {
+  return node.question?.phase === "awaiting_answer" && node.status === "running" ? "waiting_input" : node.status
+}
+
+export function nodeStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">): string {
+  return describeNodeReview(node)?.label ?? statusLabel(nodeDisplayStatus(node))
+}
+
+export function nodeStatusFallbacks(node: Pick<DagViewNode, "status" | "review">): readonly string[] {
+  return describeNodeReview(node)?.fallbacks ?? []
+}
+
+export function nodeDetailStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">): string {
+  return describeNodeReview(node)?.detailLabel ?? statusLabel(nodeDisplayStatus(node))
+}
+
+export function nodeStatusColor(node: Pick<DagViewNode, "status" | "review" | "question">, theme: DagTheme, mode?: ThemeMode): RGBA {
+  if (node.question?.phase === "awaiting_answer" && node.status === "running") {
+    return statusColor("waiting_input", theme, mode)
+  }
+  const review = describeNodeReview(node)
+  if (review) return toneColor(review.tone, theme, mode)
+  return statusColor(node.status, theme, mode)
+}
+
+export function nodeLiveGlyph(node: Pick<DagViewNode, "status" | "review" | "question">, frame: number): string {
+  if (node.question?.phase === "awaiting_answer" && node.status === "running") {
+    return statusGlyph("waiting_input")
+  }
+  const review = describeNodeReview(node, frame)
+  if (review) return review.glyph
+  return liveGlyph(node.status, frame)
+}
+
+export function nodeLabelColor(node: Pick<DagViewNode, "status" | "review">, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const review = describeNodeReview(node)
+  if (review?.tone === "error") return calibratedTheme(theme, mode).text.feedback.error.base
+  return labelColor(node.status, theme, mode)
+}
+
 /**
  * Calm card border hierarchy: selected cards take the primary action accent; completed/reused/skipped/pending cards
- * stay neutral gray (`border.base`) so active, waiting, or failed cards (or cards with pending host prompts) stand out.
+ * stay neutral gray (`border.base`) so active, waiting, failed, or flagged review cards stand out.
  */
 export function cardBorderColor(node: DagViewNode, chosen: boolean, theme: DagTheme, mode?: ThemeMode): RGBA {
   const palette = calibratedTheme(theme, mode)
@@ -283,6 +411,12 @@ export function cardBorderColor(node: DagViewNode, chosen: boolean, theme: DagTh
       : palette.text.feedback.warning.base
   }
   if (hasPendingQuestion(node)) return statusColor("waiting_input", palette, mode)
+  const review = describeNodeReview(node)
+  if (review) {
+    return review.attention
+      ? toneColor(review.tone, palette, mode)
+      : palette.border?.base ?? palette.text.muted
+  }
   if (ATTENTION_CARD_STATUSES.has(node.status)) return statusColor(node.status, palette, mode)
   if (CALM_CARD_STATUSES.has(node.status)) return palette.border?.base ?? palette.text.muted
   return palette.border?.base ?? statusColor(node.status, palette, mode)
@@ -387,9 +521,12 @@ export function labelColor(status: string, theme: DagTheme, mode?: ThemeMode): R
 }
 
 /** A border title, shortened to fit: OpenTUI draws no title longer than the box width minus 4; one column stays spare for a wide glyph. */
-export function borderTitle(glyph: string, label: string, width: number, attempt = 1): string {
+export function borderTitle(glyph: string, label: string, width: number, attempt = 1, fallbacks: readonly string[] = []): string {
   const limit = width - 5
-  const texts = attempt > 1 ? [`${label} · attempt ${attempt}`, `${label} · #${attempt}`, label] : [label]
+  const base = [label, ...fallbacks]
+  const texts = attempt > 1
+    ? [...base.map((text) => `${text} · attempt ${attempt}`), ...base.map((text) => `${text} · #${attempt}`), ...base]
+    : base
   const fit = texts.find((text) => text.length + 4 <= limit)
   return ` ${glyph} ${fit ?? `${label.slice(0, Math.max(0, limit - 5))}…`} `
 }
@@ -691,4 +828,291 @@ export function elapsed(since: number | undefined, now: number): string {
   if (!since) return ""
   const s = Math.max(0, Math.round((now - since) / 1000))
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ""}` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}
+
+export interface RunReviewSummary {
+  readonly state: "failed" | "passed" | "no_verdict" | "running" | "pending" | "error" | "cancelled" | "skipped"
+  readonly label: string
+  readonly shortLabel: string
+  readonly round?: number
+  readonly totalRounds?: number
+  readonly tone: ReviewTone
+}
+
+/** State of the newest review wave of a run, with `round / reviewRounds` when available. */
+export function runReviewSummary(run: DagViewRun): RunReviewSummary | undefined {
+  const reviews = run.nodes.filter((node) => node.review !== undefined)
+  if (reviews.length === 0) return undefined
+  const nodeDepths = depths(run)
+  // The newest review is the one furthest downstream, as the scheduler reads it: a round grown to answer a review
+  // sits below it whatever either is called. The round number only orders reviews at the same depth.
+  const rank = (node: DagViewNode) => (nodeDepths.get(node.id) ?? 0) * 10000 + (node.review?.round ?? 0)
+  const maxRank = Math.max(...reviews.map(rank))
+  const latest = reviews.filter((node) => rank(node) === maxRank)
+  const round = latest.find((node) => node.review?.round !== undefined)?.review?.round
+  const totalRounds = run.reviewRounds
+  const suffix = round !== undefined && totalRounds !== undefined ? ` ${round}/${totalRounds}` : round !== undefined ? ` round ${round}` : ""
+  const shortSuffix = round !== undefined && totalRounds !== undefined ? ` ${round}/${totalRounds}` : round !== undefined ? ` r${round}` : ""
+  const make = (
+    state: RunReviewSummary["state"],
+    tone: ReviewTone,
+    labelBase: string,
+    shortBase: string,
+  ): RunReviewSummary => ({
+    state,
+    tone,
+    label: `${labelBase}${suffix}`,
+    shortLabel: `${shortBase}${shortSuffix}`,
+    ...(round !== undefined ? { round } : {}),
+    ...(totalRounds !== undefined ? { totalRounds } : {}),
+  })
+  if (latest.some((node) => node.status === "running" || node.status === "starting")) {
+    return make("running", "warning", "Reviewing", "reviewing")
+  }
+  // A reviewer waiting on an answer is waiting, not broken: the failure branch below would paint it as an error.
+  if (latest.some((node) => node.status === "waiting_input" || node.status === "waiting_approval")) {
+    return make("running", "warning", "Review: waiting reply", "review: waiting reply")
+  }
+  if (latest.some((node) => node.status === "completed" && node.review?.verdict === "fail")) {
+    return make("failed", "error", "Review failed", "review failed")
+  }
+  if (latest.some((node) => node.status === "completed" && node.review?.verdict === undefined)) {
+    return make("no_verdict", "warning", "Review: no verdict", "no verdict")
+  }
+  if (latest.some((node) => node.status === "pending" || node.status === "ready")) {
+    return make("pending", "muted", "Awaiting review", "awaiting review")
+  }
+  if (latest.every((node) => node.status === "completed" && node.review?.verdict === "pass")) {
+    return make("passed", "success", "Review passed", "review passed")
+  }
+  const statuses = latest.map((node) => node.status)
+  const error = statuses.filter((status) => !["completed", "cancelled", "skipped", "reused"].includes(status)).sort()[0]
+  if (error) {
+    const word = statusLabel(error).toLowerCase()
+    return make("error", "error", `Review ${word}`, `review ${word}`)
+  }
+  if (statuses.includes("cancelled")) return make("cancelled", "error", "Review cancelled", "review cancelled")
+  return statuses.includes("skipped")
+    ? make("skipped", "muted", "Review skipped", "review skipped")
+    : make("skipped", "muted", "Review reused", "review reused")
+}
+
+export function runStatusGlyph(run: DagViewRun, frame?: number): string {
+  if (run.status === "paused" && pendingQuestionCount(run) > 0) return statusGlyph("waiting_input")
+  if (run.status === "completed") {
+    const review = runReviewSummary(run)
+    if (review?.state === "failed") return "✗"
+    if (review?.state === "no_verdict") return "!"
+  }
+  return frame !== undefined ? liveGlyph(run.status, frame) : statusGlyph(run.status)
+}
+
+export function runStatusColor(run: DagViewRun, theme: DagTheme, mode?: ThemeMode): RGBA {
+  if (isActiveRun(run) && pendingQuestionCount(run) > 0) return statusColor("waiting_input", theme, mode)
+  if (run.status === "completed") {
+    const review = runReviewSummary(run)
+    if (review?.state === "failed") return toneColor("error", theme, mode)
+    if (review?.state === "no_verdict") return toneColor("warning", theme, mode)
+  }
+  return statusColor(run.status, theme, mode)
+}
+
+export function runLabelColor(run: DagViewRun, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
+  if (run.status === "failed") return palette.text.feedback.error.base
+  if (run.status === "completed" && runReviewSummary(run)?.state === "failed") {
+    return palette.text.feedback.error.base
+  }
+  return palette.text.base
+}
+
+/** Return the model identifier without its provider prefix (the part after the first `/`). */
+export function shortModelId(model: string): string {
+  if (!model) return ""
+  const slash = model.indexOf("/")
+  return slash >= 0 ? model.slice(slash + 1) : model
+}
+
+/** Distinct `agent · shortModel` pairs across non-gate nodes in order of appearance. */
+export function runModelPairs(run: DagViewRun): readonly string[] {
+  const pairs: string[] = []
+  const seen = new Set<string>()
+  for (const node of run.nodes) {
+    if (node.kind === "gate") continue
+    const agent = node.agent.trim()
+    const model = shortModelId(node.model.trim())
+    const pair = agent && model ? `${agent} · ${model}` : agent || model
+    if (!pair || seen.has(pair)) continue
+    seen.add(pair)
+    pairs.push(pair)
+  }
+  return pairs
+}
+
+/** Shortened list of distinct `agent · model` pairs, truncated with `+N` when exceeding `maxWidth`. */
+export function runModelSummary(run: DagViewRun, maxWidth = 72): string {
+  const pairs = runModelPairs(run)
+  if (pairs.length === 0) return ""
+  const full = pairs.join(", ")
+  if (full.length <= maxWidth) return full
+  for (let keep = pairs.length - 1; keep >= 1; keep--) {
+    const suffix = `, +${pairs.length - keep}`
+    const head = pairs.slice(0, keep).join(", ")
+    if (head.length + suffix.length <= maxWidth) return `${head}${suffix}`
+  }
+  const suffix = pairs.length > 1 ? `, +${pairs.length - 1}` : ""
+  const budget = Math.max(1, maxWidth - suffix.length)
+  const first = pairs[0]
+  const clipped = first.length > budget ? `${first.slice(0, Math.max(0, budget - 1))}…` : first
+  return `${clipped}${suffix}`
+}
+
+/** Compact agent and short model label for a node card. */
+export function nodeCardModelLine(node: Pick<DagViewNode, "kind" | "agent" | "model">): string {
+  if (node.kind === "gate") return "human · gate"
+  const agent = node.agent.trim()
+  const model = shortModelId(node.model.trim())
+  if (agent && model) return `${agent} · ${model}`
+  return agent || model || "unassigned"
+}
+
+export interface NodeModelChain {
+  readonly model: string
+  readonly fallbacks: readonly string[]
+  readonly failed: readonly string[]
+}
+
+export function nodeModelChain(node: Pick<DagViewNode, "model" | "fallbackModels" | "failedModels">): NodeModelChain {
+  return {
+    model: node.model || "none",
+    fallbacks: node.fallbackModels ?? [],
+    failed: node.failedModels ?? [],
+  }
+}
+
+function formatNodeRef(node: Pick<DagViewNode, "id" | "title">): string {
+  return node.title && node.title !== node.id ? `${node.id} · ${node.title}` : node.id
+}
+
+/** One-line summary of what the run is doing now, or its outcome once finished. */
+export function runDoingSummary(run: DagViewRun): string {
+  if (isActiveRun(run)) {
+    const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
+    const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))
+    const gates = run.nodes.filter((node) => node.status === "waiting_approval")
+    const prompts = run.nodes.filter(hasHostPrompts)
+    const parts: string[] = []
+    if (live.length > 0) parts.push(`Running: ${live.map(formatNodeRef).join(", ")}`)
+    if (questions.length > 0) parts.push(`Awaiting reply: ${questions.map(formatNodeRef).join(", ")}`)
+    if (gates.length > 0) parts.push(`Awaiting approval: ${gates.map(formatNodeRef).join(", ")}`)
+    if (prompts.length > 0) parts.push(`Awaiting host prompt: ${prompts.map(formatNodeRef).join(", ")}`)
+    return parts.length > 0 ? parts.join(" · ") : (run.status === "paused" ? "Paused" : "Queued")
+  }
+  const settled = settledCount(run)
+  const total = run.nodes.length
+  if (run.status === "completed") {
+    const review = runReviewSummary(run)
+    if (review?.state === "failed") return `Outcome: completed · ${review.shortLabel} (${settled}/${total} settled)`
+    if (review?.state === "no_verdict") return `Outcome: completed · review has no verdict (${settled}/${total} settled)`
+    if (review?.state === "passed") return `Outcome: completed · ${review.shortLabel} (${settled}/${total} settled)`
+    return `Outcome: completed (${settled}/${total} settled)`
+  }
+  if (run.status === "failed") {
+    const failedNodes = run.nodes.filter((node) => node.status === "failed" || node.status === "rejected")
+    return failedNodes.length > 0
+      ? `Outcome: failed at ${failedNodes.map(formatNodeRef).join(", ")}`
+      : `Outcome: failed (${settled}/${total} settled)`
+  }
+  return `Outcome: ${run.status} (${settled}/${total} settled)`
+}
+
+export interface CollapsedTask {
+  readonly text: string
+  readonly collapsible: boolean
+  readonly hiddenLines: number
+}
+
+function wrapLine(raw: string, width: number): string[] {
+  if (raw.length <= width) return [raw]
+  const lines: string[] = []
+  let offset = 0
+  while (offset < raw.length) {
+    if (offset + width >= raw.length) {
+      lines.push(raw.slice(offset))
+      break
+    }
+    const window = raw.slice(offset, offset + width + 1)
+    const space = window.lastIndexOf(" ")
+    if (space > Math.floor(width / 2)) {
+      lines.push(raw.slice(offset, offset + space))
+      offset += space + 1
+    } else {
+      lines.push(raw.slice(offset, offset + width))
+      offset += width
+    }
+  }
+  return lines
+}
+
+/** Collapse task text to at most `maxLines` wrapped lines unless `expanded` is true. */
+export function formatTaskPreview(task: string, expanded: boolean, maxLines = 4, lineWidth = 76): CollapsedTask {
+  const width = Math.max(20, lineWidth)
+  const visualLines = task.split("\n").flatMap((raw) => wrapLine(raw, width))
+  if (visualLines.length <= maxLines) {
+    return { text: task, collapsible: false, hiddenLines: 0 }
+  }
+  return {
+    text: expanded ? task : visualLines.slice(0, maxLines).join("\n"),
+    collapsible: true,
+    hiddenLines: visualLines.length - maxLines,
+  }
+}
+
+export type RunListFilter = "all" | "flows" | "calls"
+
+export function nextRunListFilter(filter: RunListFilter): RunListFilter {
+  return filter === "all" ? "flows" : filter === "flows" ? "calls" : "all"
+}
+
+export function filterRuns(runs: readonly DagViewRun[], filter: RunListFilter): DagViewRun[] {
+  if (filter === "flows") return runs.filter((run) => !run.observed)
+  if (filter === "calls") return runs.filter((run) => Boolean(run.observed))
+  return [...runs]
+}
+
+export function runListSelection(runs: readonly Pick<DagViewRun, "runID">[] | undefined, selected: string | undefined): string | undefined {
+  return !runs || runs.some((run) => run.runID === selected) ? selected : runs[0]?.runID
+}
+
+export function mergeRunPages(loaded: DagViewRun[], older: readonly DagViewRun[]): DagViewRun[] {
+  const ids = new Set(loaded.map((run) => run.runID))
+  return [...loaded, ...older.filter((run) => !ids.has(run.runID))]
+}
+
+export function runListHeading(loaded: number, total: number, shown?: number): string {
+  const filtered = shown === undefined ? "" : `${shown} shown · `
+  return `All flows (${filtered}${loaded}/${total} loaded)`
+}
+
+/** Active runs first (newest first), then finished runs (newest first). */
+export function orderRunsForList(runs: readonly DagViewRun[]): DagViewRun[] {
+  return [...runs].sort((a, b) => {
+    const activeDiff = Number(isActiveRun(b)) - Number(isActiveRun(a))
+    if (activeDiff !== 0) return activeDiff
+    const updatedDiff = b.updatedAt - a.updatedAt
+    if (updatedDiff !== 0) return updatedDiff
+    return b.createdAt - a.createdAt
+  })
+}
+
+export function sidebarFooterLabel(count: number, shortcuts: readonly string[]): string {
+  const keys = shortcuts.filter(Boolean).join(" / ")
+  return keys ? `All flows (${count}) · ${keys}` : `All flows (${count})`
+}
+
+export function launcherTarget(runs: readonly DagViewRun[]): { readonly kind: "details"; readonly runID: string } | { readonly kind: "list" } | { readonly kind: "empty" } {
+  const preferred = runs.find(hasActionableRun) ?? runs.find(isActiveRun)
+  if (preferred) return { kind: "details", runID: preferred.runID }
+  if (runs.length > 0) return { kind: "list" }
+  return { kind: "empty" }
 }

@@ -74,8 +74,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   A conflicting save, even within one generation, writes no nodes, events or notices:
   reload the run and reconsider the transition instead of replaying the stale snapshot.
   Write stamps skip unchanged rows; keep node records and definitions immutable.
-  `listRuns(owner, {open, limit})`
-  filters in SQL; session state reads open runs only and the view reads the newest 50.
+  `listRuns(owner, {open, limit, cursor})` filters in SQL; session state reads open runs only.
 - `src/dag/quiesce.ts` is the one place that knows a host subagent always runs in the
   background (2.3.0: no `background` input, no inline result, the parent idles and is woken
   by the child's report). `session.wait` only means "no active execution", so `settle`
@@ -135,6 +134,28 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   owner (`resume: true`); cancellation and owner-model rescue stay queued without
   waking. Durable IDs prevent duplicate wakeups on reload. Observed native calls
   send no Flow notice; only the user decides gates.
+- An owner stays working while a flow it owns runs (`src/dag/hold.ts`, wired in
+  `src/plugin.ts`). The host has no call that marks a session busy: busy is an
+  execution that has not ended, and `experimental.idle` is its last step. The
+  hook waits while a scheduled run of that top-level session is `running`, and
+  returns when input reaches the session's inbox (`session.inbox.enqueued`: the
+  user typed, or a waking notice arrived) or no run of its is running any more
+  (finished, or paused at a gate or question, which is the user's turn). No
+  timer and no model call: inbox events and controller run events re-check it.
+  A quiet notice (`iolaus_flow_quiet` metadata: cancellation, rescue) does not
+  end the hold. `location.shutdown` and the scope finalizer release every hold,
+  since the host cannot unload a location whose session is still executing.
+  Flow children and subagents are never held; the goal hook is registered
+  first, so a goal continuation is admitted before the wait. Hold state
+  (pending inbox items, waiters) is shared by every plugin instance of the
+  process, and `controller.ownerRunning` counts a running flow of the owner in
+  any project whose controller is still live, so an owner moved to another
+  worktree keeps its hold; it learns only that a flow runs, never its content.
+  A closed controller makes the other instances' holds check again. Inbox items
+  still on record at an idle boundary are reconciled: one that already ended a
+  hold was read, and the rest are checked against the session's messages, so a
+  missed delivery event cannot stop later holds. Traces: `iolaus.flow.hold`,
+  `iolaus.flow.released` (`input` | `settled` | `closed` | `interrupted`).
 - Scheduled Flow children receive `iolaus_ask`, not native `question` or the
   owner's mode body. A recorded question parks the child in `waiting_input`
   without settling its dependents. The owner can call `iolaus_flow reply`, or
@@ -177,8 +198,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - Node kinds: `agent` runs a child session; `judge` makes one `experimental.generate.text`
   call on the node's agent lane model with no session (its execution ref is
   `judge:<node>:<attempt>:<ts>`, the reply is returned by `wait`); `gate`
-  waits for a human. Every template reviewer is a `judge`, so reviews cost one
-  model call instead of a session.
+  waits for a human. Template reviewers are judges except in hyperplan, whose
+  reviewer is an agent. The view identifies reviews by kind, loop membership, or
+  downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
   (`laneFallbacks` in `src/models.ts`) fills `fallbackModels` on agent and judge
   nodes that omit `model`. The runner marks a failed child session, failed
@@ -374,7 +396,24 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   → `accept` gate. Both start with one review and carry a `loop` spec, like
   `ultrawork`: a FAIL appends `plan<n>`/`work<n>` and a fresh `review<n>` (which
   also receives the previous review) and rewires the tail (gate, executor) to it,
-  up to `iterations` rounds. `reviewer`, `executor`, `gate: false`, `iterations`
+  up to `iterations` rounds. Loop growth, new verdict conditions and review
+  display match literal tokens on the last non-empty reply line; PASS wins if
+  both match. A loop that could not grow (an empty token or prompt) is refused
+  at create/amend, and a loop stored before that check neither throws nor grows.
+  The scheduler keeps the released round reading (`review01` counts as a round);
+  only the view's round numbers are canonical. The newest review is the one
+  furthest downstream in the graph, not the highest suffix or the last in the
+  list, so a grown round always supersedes the review it answers; reviews at
+  the same depth fall back to the higher round. A grown pair takes the first
+  free suffix, never an id a stored node already uses, and `maxRounds` counts
+  rounds, not names. `schedule` grows an owed round before advancing the
+  frontier and fails the run when that growth is refused, but only for the
+  generation the refusal was decided for. Retry of a stored loop that
+  validation would now refuse reruns its nodes without shrinking. An agent reviewer that no
+  downstream condition tests (hyperplan's, with `gate: false`) carries
+  `review: true`, so its verdict still shows without changing how it runs.
+  Stored `includes` conditions keep their original meaning.
+  `reviewer`, `executor`, `gate: false`, `iterations`
   and `maxAttempts` are overrides. Templates have no tier exemption: admission
   checks the expanded nodes, overrides included. `ultrawork` fits Sisyphus,
   `goal-review` Hephaestus, `hyperplan` Prometheus; `plan-review` mixes
@@ -398,7 +437,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   goal → hephaestus, start-work → atlas; the model is kept), validates and compiles
   `/start-work <plan>` (`plan.ts`, `startwork.ts`: one Atlas node per ticket in
   `Blocked by` order, `review-standards` and `review-spec` on Momus, `fix` when
-  either says FAIL, `accept` gate) and sets Hephaestus goals. The goal loop
+  either ends with a FAIL verdict, `accept` gate) and sets Hephaestus goals. The goal loop
   (`goal.ts`, after OMO's goal hook) continues a top-level Hephaestus session from the
   host's `experimental.idle` hook via `session.synthetic`, until `update_goal` complete,
   pausing after 3 tool-less turns or 50 continuations; DAG nodes and subagents never
@@ -430,35 +469,48 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   template creates `work` → `review` → `accept` plus a `loop` spec, and when the
   newest review settles with `VERDICT: FAIL` and rounds remain the scheduler
   appends `work<n>` / `review<n>` (event `loop.grown`, generation +1) and
-  rewires the tail gate to the newest review. `iterations` is the round cap. `hyperplan` fans `members` (default the
+  rewires the tail gate to the newest review. `iterations` is the round cap.
+  A loop whose review ends the graph (no tail, e.g. `gate: false`) keeps the run
+  open until that round grows, so a rejected review is repaired instead of
+  completing the flow. `hyperplan` fans `members` (default the
   four category lanes) through analyse → cross-attack → defend, then Metis
   distills, Prometheus plans, Momus reviews, gate. `team` runs its template. `opencode run "/<mode> ..."` resolves the command client-side, so
   the command's `execute` (and `iolaus.mode.dispatched`) is not involved; the
   context hook is what makes the mode a DAG.
-- The DAG TUI (`src/tui.tsx`, dialog in `src/tui/dialog.tsx`, shared hooks in
+- The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
   retain `Flow · <node>`. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
   prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
-  tables keep their `dag` names. Node cards carry
-  their status in the border title and are joined row to row by fork/join
+  tables keep their `dag` names. The graph, list and sidebar show review state
+  and round when known. Node cards carry their status in the border title,
+  show the agent and model, and are joined row to row by fork/join
   connectors (`connector` in `src/tui/view.ts`); agent replies render through
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
-  Click a run/node or use `<leader>d` / the command palette to open a native
-  details dialog. Its target-scoped keymap owns single-letter actions only
-  while the dialog is focused (`c` cancels the run after the host confirm dialog); `Esc` closes it and the host restores the input
+  The sidebar's clickable `All flows` footer shows the full session total and
+  one shortcut hint. The Flow/Calls list shows loaded out of total; `m` or its
+  last row loads the next older page in place. `<leader>d` opens active or actionable
+  details first and otherwise opens the list; the palette can open either.
+  Click a run/node or select a list row and press `Enter` for details. `Backspace`
+  or `h` returns to the list with its filter, loaded depth and selection. Target-scoped keymaps own single-letter actions
+  only while focused (`c` cancels a run after confirmation); `Esc` closes the dialog and the host restores the input
   draft/cursor. Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. Detail panes show dependencies, agent,
-  model, attempts, approval text, errors and result excerpts, stacking on narrow
-  terminals. RPC updates refresh the view and notify waiting gates without
+  gates-first ordering in the overview. The details header shows models and
+  activity or outcome; the selected node shows its task (`t` expands), model
+  chain, dependencies, attempts, approval text, errors and result excerpts.
+  RPC updates refresh the view and notify waiting gates without
   opening dialogs or stealing input. `script/qa-tui.mjs` drives real TUI typing,
   cursor restoration, mouse/keyboard/palette entry, narrow layout and actions.
-  RPC output omits undefined fields (host validates JSON before the schema).
+  The `snapshot` RPC reads the newest 50 runs plus an optional owned `runID`.
+  The lightweight `list` RPC reads 200 at a time, newest first, with a keyset
+  cursor `{updatedAt, runID}` returned as `nextCursor` when an older page exists.
+  Both return the session's full project-scoped `total`. RPC output omits
+  undefined fields (host validates JSON before the schema).
   Do not claim a feature as
   implemented until its runtime QA evidence exists under `.iolaus/evidence/`.
 

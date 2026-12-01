@@ -1,0 +1,12 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "checks": 15,
+  "requestCount": 76,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "errors": []
+}

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "host version",
+    "verdict": "PASS",
+    "version": "opencode v2.4.3",
+    "binary": "/opt/homebrew/bin/opencode"
+  },
+  {
+    "name": "fallback and owner rescue continue one child session after a real tool effect",
+    "verdict": "PASS",
+    "sessionID": "ses_dcf6ca0a1ffevwA1sGG6et1jjb",
+    "events": [
+      "run.started",
+      "node.ready",
+      "node.started",
+      "node.fallback",
+      "node.ready",
+      "node.started",
+      "node.rescued",
+      "node.ready",
+      "node.started",
+      "node.completed",
+      "run.completed"
+    ],
+    "models": [
+      "gpt-a",
+      "gpt-b",
+      "gpt-owner"
+    ],
+    "sessionModel": {
+      "id": "gpt-owner",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "agent": "deep-low",
+    "progress": "STEP_A (once, not replayed)",
+    "historyInputs": [
+      "user",
+      "model-switched",
+      "user",
+      "model-switched",
+      "user"
+    ],
+    "provenance": {
+      "agent": "deep-low",
+      "execution": {
+        "attempt": 3,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-U9mo8e/project",
+        "identity": {
+          "agent": "deep-low",
+          "model": "openai/gpt-owner",
+          "token": "7a14e4ec-b0fe-4a56-940b-04f8071f96a1"
+        },
+        "nodeID": "work",
+        "sessionID": "ses_dcf6ca0a1ffevwA1sGG6et1jjb",
+        "turnMessageID": "msg_7a14e4ecb0fe4a56940b04f8071f96a1"
+      },
+      "model": "openai/gpt-owner",
+      "parentNodeIDs": [],
+      "rescue": {
+        "decisionID": "391c8666-7c92-431a-9e04-1efba5090e10",
+        "from": "openai/gpt-b",
+        "model": "openai/gpt-owner"
+      }
+    }
+  },
+  {
+    "name": "a steered node falls back in the same session with its supplement delivered once",
+    "verdict": "PASS",
+    "sessionID": "ses_dcf6c9f93ffeYyCxQ0R9K3Ptbz",
+    "events": [
+      "run.started",
+      "node.ready",
+      "node.started",
+      "node.steering",
+      "node.fallback",
+      "node.ready",
+      "node.started",
+      "node.completed",
+      "run.completed"
+    ],
+    "historyInputs": [
+      "user",
+      "synthetic",
+      "model-switched",
+      "user"
+    ],
+    "steering": [
+      "delivered"
+    ]
+  }
+]

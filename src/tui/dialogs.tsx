@@ -1,0 +1,50 @@
+import type { Context } from "@opencode/plugin/tui/context"
+import { trace } from "../trace"
+import { DagDialog } from "./dialog"
+import { DagListDialog } from "./list"
+import type { RunListFilter } from "./view"
+
+export interface OpenDagListOptions {
+  readonly selectedRunID?: string
+  readonly filter?: RunListFilter
+  readonly pageCount?: number
+}
+
+export interface OpenDagDialogOptions {
+  readonly listFilter?: RunListFilter
+  readonly listPageCount?: number
+}
+
+export function openDagListDialog(context: Context, sessionID: string, options?: OpenDagListOptions) {
+  trace("iolaus.tui.list.open", { sessionID, filter: options?.filter ?? "all", selectedRunID: options?.selectedRunID })
+  context.ui.dialog.show(() => (
+    <DagListDialog
+      sessionID={sessionID}
+      initialFilter={options?.filter}
+      initialSelectedRunID={options?.selectedRunID}
+      initialPageCount={options?.pageCount}
+      onOpenRun={(runID, filter, pageCount) => openDagDialog(context, sessionID, runID, undefined, { listFilter: filter, listPageCount: pageCount })}
+    />
+  ))
+}
+
+export function openDagDialog(
+  context: Context,
+  sessionID: string,
+  runID: string,
+  nodeID?: string,
+  options?: OpenDagDialogOptions,
+) {
+  trace("iolaus.tui.dialog.open", { sessionID, runID, nodeID })
+  context.ui.dialog.show(() => (
+    <DagDialog
+      sessionID={sessionID}
+      runID={runID}
+      nodeID={nodeID}
+      onBack={() => {
+        trace("iolaus.tui.dialog.back", { sessionID, runID })
+        openDagListDialog(context, sessionID, { selectedRunID: runID, filter: options?.listFilter, pageCount: options?.listPageCount })
+      }}
+    />
+  ))
+}

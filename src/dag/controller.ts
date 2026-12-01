@@ -4,7 +4,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Scope } from "effect"
 import { evaluateCondition } from "./condition"
 import { DagRunnerError, DagValidationError, errorMessage } from "./errors"
 import { dependencyState, isGate, validateDefinition } from "./graph"
-import { growLoop, shrinkLoop } from "./loop"
+import { growLoop, loopState, shrinkLoop } from "./loop"
 import { fingerprint, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
 import { DagStore, DagWriteConflict, resolveDagDatabasePath, type ListRunsOptions, type QuestionMutation } from "./store"
@@ -31,7 +31,14 @@ export interface DagController {
   readonly reply: (runID: string, ownerSessionID: string, nodeID: string, answer: string, answeredBy: "owner" | "user", questionID?: string, generation?: number) => Effect.Effect<DagReply, DagValidationError>
   readonly create: (definition: DagDefinition, ownerSessionID: string, authorizedPlan?: string) => Effect.Effect<DagRunRecord, DagValidationError>
   /** Newest first. `open` leaves out finished runs; `limit` bounds how much history is read. */
-  readonly list: (ownerSessionID?: string, options?: ListRunsOptions) => Effect.Effect<readonly DagRunRecord[]>
+  readonly list: (ownerSessionID?: string, options?: ListRunsOptions & { readonly includeQuestions?: boolean }) => Effect.Effect<readonly DagRunRecord[]>
+  readonly countRuns: (ownerSessionID: string) => Effect.Effect<number>
+  /**
+   * Whether this session owns a scheduled run that is running under a live controller of this process, in this
+   * project or another: a session moved to another worktree still owns the flow it started. Only the fact, no content.
+   */
+  readonly ownerRunning: (ownerSessionID: string) => Effect.Effect<boolean>
+  readonly viewRun: (runID: string, ownerSessionID: string) => Effect.Effect<DagRunRecord | undefined>
   readonly snapshot: (runID: string, ownerSessionID: string) => Effect.Effect<DagSnapshot, DagValidationError>
   readonly node: (runID: string, ownerSessionID: string, nodeID: string) => Effect.Effect<DagNodeRecord, DagValidationError>
   readonly wait: (runID: string, ownerSessionID: string) => Effect.Effect<DagRunRecord, DagValidationError>
@@ -285,13 +292,21 @@ export function createDagController(options: DagControllerOptions): DagControlle
     updatedAt: now(),
     nodes: run.nodes.map((node) => node.definition.id === nodeID ? update(node) : node),
   })
+  /** A loop whose newest review failed with rounds left is about to grow one more fix round. */
+  const growthPending = (run: DagRunRecord): boolean => {
+    const state = run.definition.loop ? loopState(run.definition) : undefined
+    return state !== undefined && growLoop(run, state.latestReview) !== undefined
+  }
   const deriveRunStatus = (run: DagRunRecord): DagRunRecord["status"] => {
     const active = run.nodes.some((node) => node.status === "starting" || node.status === "running" || node.status === "ready" || node.status === "needs_retry")
     const pending = run.nodes.some((node) => node.status === "pending")
     const waiting = run.nodes.some((node) => node.status === "waiting_approval" || node.status === "waiting_input")
     if (waiting && !active) return "paused"
     if (active || pending) return run.status === "paused" ? "running" : run.status
-    return run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped") ? "completed" : run.status === "cancelled" ? "cancelled" : "failed"
+    if (!run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped")) return run.status === "cancelled" ? "cancelled" : "failed"
+    // A flow whose review is its last node reaches this point before `grow` runs. Completing here would emit the
+    // terminal event and stop the growth, so a rejected review could never repair itself.
+    return growthPending(run) ? "running" : "completed"
   }
   const commitStatus = (run: DagRunRecord, events: readonly RunEvent[], questions: readonly QuestionMutation[] = [], steering: readonly DagSteerRequest[] = []): DagRunRecord => {
     const status = deriveRunStatus(run)
@@ -303,10 +318,13 @@ export function createDagController(options: DagControllerOptions): DagControlle
   }
 
   /** Advances the dependency frontier: blocks, skips, gates and launches; returns the nodes to start. */
-  const advance = (runID: string): DagNodeRecord[] => {
+  const advance = (runID: string): DagNodeRecord[] | "growth" => {
     const launches: DagNodeRecord[] = []
     let run = store.getRun(runID)
     if (!run || closed || terminal(run.status)) return launches
+    // Checked under the run's lock: a review that settled FAIL since this pass began owes a round, and advancing
+    // now would skip its tail (gate, executor) on that verdict before the growth rewires it.
+    if (growthPending(run)) return "growth"
     const events: RunEvent[] = []
     const questions: QuestionMutation[] = []
     const records = new Map(run.nodes.map((node) => [node.definition.id, node]))
@@ -366,7 +384,17 @@ export function createDagController(options: DagControllerOptions): DagControlle
 
   const schedule = (runID: string): Effect.Effect<void> => Effect.suspend(() => {
     if (closed) return Effect.void
-    return locked(runID, Effect.sync(() => retryConflict(() => advance(runID)))).pipe(
+    // A round the loop owes is grown before the frontier advances: advancing first would skip the tail (gate,
+    // executor) on the failed verdict, and a skipped tail stays skipped when the growth rewires it. The frontier
+    // re-checks under the lock, because another settlement can commit a FAIL between the two steps; it then defers
+    // to another growth instead of advancing. A growth either lands, fails the run or loses to a newer generation,
+    // so the passes end; the bound only keeps a defect from spinning.
+    const pass = (attempt: number): Effect.Effect<DagNodeRecord[]> => growOwed(runID).pipe(
+      Effect.andThen(locked(runID, Effect.sync(() => retryConflict(() => advance(runID))))),
+      Effect.flatMap((result) => result !== "growth" ? Effect.succeed(result)
+        : attempt < 8 ? pass(attempt + 1)
+        : Effect.sync(() => { trace("iolaus.dag.growth-deferred", { runID }); return [] })))
+    return pass(0).pipe(
       Effect.flatMap((launches) => Effect.forEach(launches, (node) => Effect.forkIn(Effect.interruptible(node.question ? continueQuestion(runID, node, node.question) : launch(runID, node)), scope), { discard: true })),
     )
   })
@@ -572,13 +600,6 @@ export function createDagController(options: DagControllerOptions): DagControlle
 
   const finish = (runID: string, nodeID: string, node: DagNodeRecord, outcome: SettlementOutcome): Effect.Effect<void> => Effect.gen(function* () {
     yield* settle(runID, nodeID, node, outcome)
-    yield* grow(runID, nodeID).pipe(Effect.catch((error) => locked(runID, Effect.sync(() => retryConflict(() => {
-      const current = store.getRun(runID)
-      if (!current || terminal(current.status)) return
-      const failed: DagRunRecord = { ...current, status: "failed", updatedAt: now(), nodes: current.nodes.map((value) =>
-        value.status === "pending" || value.status === "needs_retry" ? { ...value, status: "blocked", error: error.message, updatedAt: now() } : value) }
-      event(failed, "run.failed", nodeID, { message: error.message }); notify(failed)
-    })))))
     yield* schedule(runID)
   })
 
@@ -753,15 +774,18 @@ export function createDagController(options: DagControllerOptions): DagControlle
         yield* finish(run.runID, node.definition.id, node, Exit.isSuccess(outcome) ? Exit.succeed({ ref, payload: outcome.value!.payload }) : Exit.failCause(outcome.cause))
       }), scope)
     }
+    // A controller that stopped between settling a loop's newest review and growing its fix round left the run open
+    // with nothing to launch; `schedule` grows the round it still owes, or fails the run when that is refused.
     yield* schedule(run.runID)
   })
 
   /** Dynamic review loop: after a review settles FAIL with rounds left, append the next fix/review pair. */
-  const grow = (runID: string, nodeID: string): Effect.Effect<void, DagValidationError> => locked(runID, Effect.gen(function* () {
+  const grow = (runID: string, nodeID: string, attempted?: (generation: number) => void): Effect.Effect<void, DagValidationError> => locked(runID, Effect.gen(function* () {
     const run = store.getRun(runID)
     if (!run || !run.definition.loop || terminal(run.status)) return
     const next = growLoop(run, nodeID)
     if (!next) return
+    attempted?.(run.generation)
     const definition = yield* validated(() => prepare(next))
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
@@ -783,6 +807,30 @@ export function createDagController(options: DagControllerOptions): DagControlle
       event(grown, "loop.grown", nodeID, { round: definition.nodes.filter((node) => node.id.startsWith(`${run.definition.loop!.fix}`)).length })
     })
   }))
+
+  /**
+   * A refused growth (an invalid definition, a denied admission) fails the run the way any settlement failure does.
+   * The refusal answers the generation it was decided for: a run amended or retried meanwhile, or one that no longer
+   * owes that round, is left alone, exactly as a successful growth would have been dropped.
+   */
+  const growOrFail = (runID: string, nodeID: string): Effect.Effect<void> => Effect.suspend(() => {
+    let generation: number | undefined
+    return grow(runID, nodeID, (value) => { generation = value }).pipe(Effect.catch((error) => locked(runID, Effect.sync(() => retryConflict(() => {
+      const current = store.getRun(runID)
+      if (!current || terminal(current.status) || current.generation !== generation || !growLoop(current, nodeID)) return
+      const failed: DagRunRecord = { ...current, status: "failed", updatedAt: now(), nodes: current.nodes.map((value) =>
+        value.status === "pending" || value.status === "needs_retry" ? { ...value, status: "blocked", error: error.message, updatedAt: now() } : value) }
+      event(failed, "run.failed", nodeID, { message: error.message }); notify(failed)
+    })))))
+  })
+
+  /** Grows the round a loop owes: its newest review failed with rounds left and nothing answers it yet. */
+  const growOwed = (runID: string): Effect.Effect<void> => Effect.suspend(() => {
+    const run = store.getRun(runID)
+    if (!run || terminal(run.status) || !run.definition.loop) return Effect.void
+    const state = loopState(run.definition)
+    return state && growLoop(run, state.latestReview) ? growOrFail(runID, state.latestReview) : Effect.void
+  })
 
   /** A node's fingerprint covers everything upstream of it, wherever its dependencies sit in the node list. */
   const fingerprintNodes = (definition: DagDefinition): Map<string, string> => {
@@ -1021,7 +1069,18 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* schedule(runID)
       return yield* current(runID)
     }),
-    list: (ownerSessionID, listing) => Effect.sync(() => store.listRuns(ownerSessionID, listing).map((run) => showQuestions(run))),
+    list: (ownerSessionID, listing) => Effect.sync(() => {
+      const runs = store.listRuns(ownerSessionID, listing)
+      return listing?.includeQuestions === false ? runs : runs.map((run) => showQuestions(run))
+    }),
+    countRuns: (ownerSessionID) => Effect.sync(() => store.countRuns(ownerSessionID)),
+    // A run left `running` by a location that is no longer loaded has nobody to finish it, so it does not count.
+    ownerRunning: (ownerSessionID) => Effect.sync(() => !closed && store.runningProjects(ownerSessionID)
+      .some((owner) => owner === project || sharedControllers.has(JSON.stringify([databasePath, owner])))),
+    viewRun: (runID, ownerSessionID) => owned(runID, ownerSessionID).pipe(
+      Effect.map((run) => showQuestions(run)),
+      Effect.catch(() => Effect.succeed(undefined)),
+    ),
     snapshot: (runID, ownerSessionID) => owned(runID, ownerSessionID).pipe(Effect.map((run) => {
       const questions = store.questions(runID)
       return { run: showQuestions(run, questions), events: store.events(runID), steering: store.steering(runID), notices: store.notices(runID), questions }

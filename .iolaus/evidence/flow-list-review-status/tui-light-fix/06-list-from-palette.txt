@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]                                       IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]                                       Context
+                                                                                                                        15 tokens
+     ◈ Instructions updated: api/iolaus.state                                                                           0% used
+                                                                                                                        $0.00 spent
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]
+                                                                                                                         Iolaus
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Recent
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]                                        ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+                                                                                                                           review passed 2/3 · done in 25s
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]
+                                                                                                                         All flows (1) · ctrl+x d
+     ✓ iolaus_flow [action=snapshot, run_id=bcb5b773-2313-4443-a726-53ebc18ada38]
+
+     ✓ iolaus_flow [ac
+                       All flows (1/1 loaded)  [All] Flows Calls                                                                esc close
+     ✓ iolaus_flow [ac
+                       › ✓ Flow · plan-review: IOLAUS_TUI_TASK                                                          6/6 · done in 25s
+     ✓ iolaus_flow [ac     prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5 · Review passed 2/3
+
+     ◈ Instructions up
+
+     IOLAUS_TUI_QA_DON ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+
+     Build · GPT-5.5 · 27.4s · 2291.7 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 27.4s · 2400.0 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 27.4s · 2407.4 tok/s
+
+  ┃
+  ┃  jkoar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-f…/.iolaus/iolaus-tui-qa-j8Eoac/project:iolaus/flow-list-review-status  15 (0%) · $0.00  ctrl+p commands    /…/project:io…/flow-list-review-status
+

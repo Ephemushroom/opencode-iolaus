@@ -62,6 +62,8 @@ const mock = http.createServer(async (request, response) => {
     if (body.tools?.length && command) {
       const outputs = input.slice(lastUser).filter((item) => item.type === "function_call_output")
       if (!outputs.length) call = JSON.parse(Buffer.from(command, "base64").toString())
+      // Only outputs after this command's own message are its receipt; earlier ones are conversation history.
+      else record.receipt = outputs.at(-1).output
       text = "QA_OWNER_AVAILABLE"
     } else if (marker) {
       const supplement = all.includes("QA_SUPPLEMENT")
@@ -112,23 +114,32 @@ try {
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
   const base = await until(() => { if (serverError) throw serverError; return log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] }, "server")
   const password = await until(() => log.match(/server password (\S+)/)?.[1], "password")
-  api = async (method, path, body) => {
-    const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(35000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
+  api = async (method, path, body, timeout = 35000) => {
+    const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(timeout), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
     const text = await response.text(); assert.ok(response.ok, `${response.status}: ${text}`); return text ? JSON.parse(text) : undefined
   }
   const session = async (agent = "build") => (await api("POST", "/api/session", { agent, model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
-  const wait = (id) => api("POST", `/api/experimental/session/${id}/wait`)
+  // A session that owns a running flow is held working instead of going idle, so "nothing more to do" is either.
+  const held = (id) => {
+    const lines = existsSync(join(evidence, "trace.ndjson")) ? readFileSync(join(evidence, "trace.ndjson"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []
+    const count = (event) => lines.filter((entry) => entry.event === event && entry.sessionID === id).length
+    return count("iolaus.flow.hold") > count("iolaus.flow.released")
+  }
+  const wait = (id) => until(async () => {
+    const idle = await api("POST", `/api/experimental/session/${id}/wait`, undefined, 500).then(() => true, (error) => { if (/timeout|aborted/i.test(String(error))) return false; throw error })
+    return idle || held(id)
+  }, `session ${id} idle or held`, 35000)
   const context = async (id) => (await api("GET", `/api/session/${id}/context`)).data
   const inbox = async (id) => (await api("GET", `/api/session/${id}/inbox`)).data
   const command = async (id, args, name = "iolaus_flow") => {
     const encoded = Buffer.from(JSON.stringify({ name, args })).toString("base64")
-    await api("POST", `/api/session/${id}/prompt`, { text: `QA_COMMAND:${encoded}`, delivery: "queue" }); await wait(id)
-    const request = requests.findLast((item) => item.command === encoded && item.input.some((entry) => entry.type === "function_call_output"))
-    if (!request) {
-      const messages = await context(id)
-      throw new Error(`no tool receipt: ${JSON.stringify(messages).slice(-3000)}`)
-    }
-    const output = request.input.filter((entry) => entry.type === "function_call_output").at(-1).output
+    const mark = requests.length
+    await api("POST", `/api/session/${id}/prompt`, { text: `QA_COMMAND:${encoded}`, delivery: "queue" })
+    // The receipt first: a held session reads as settled until the prompt reaches it.
+    const request = await until(() => requests.slice(mark).findLast((item) => item.command === encoded && item.receipt !== undefined), "tool receipt")
+      .catch(async (error) => { throw new Error(`no tool receipt: ${JSON.stringify(await context(id)).slice(-3000)}`, { cause: error }) })
+    await wait(id)
+    const output = request.receipt
     try { return JSON.parse(output) } catch { return { error: output } }
   }
   const runs = async (id = owner) => (await api("POST", `/api/rpc/iolaus-dag/snapshot?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: id } })).output.runs

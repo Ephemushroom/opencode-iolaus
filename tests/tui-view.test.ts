@@ -9,17 +9,32 @@ import {
   connector,
   contrastRatio,
   depths,
+  describeNodeReview,
   dialogLayers,
   dialogNodes,
   elapsed,
+  filterRuns,
+  formatTaskPreview,
   hasActionableRun,
   isFormFieldVisible,
   kindMark,
   labelColor,
+  launcherTarget,
   liveGlyph,
   mergeNodeHostPrompts,
+  mergeRunPages,
+  nextRunListFilter,
+  nodeCardModelLine,
+  nodeDetailStatusLabel,
+  nodeLabelColor,
+  nodeLiveGlyph,
+  nodeModelChain,
   nodeResult,
+  nodeStatusColor,
+  nodeStatusFallbacks,
+  nodeStatusLabel,
   orderNodes,
+  orderRunsForList,
   parseQuestionOptions,
   partitionRuns,
   progressBar,
@@ -29,8 +44,19 @@ import {
   rowStart,
   runActivity,
   runClock,
+  runDoingSummary,
   runHeadline,
+  runLabelColor,
+  runListHeading,
+  runListSelection,
+  runModelPairs,
+  runModelSummary,
+  runReviewSummary,
+  runStatusColor,
+  runStatusGlyph,
   settledCount,
+  shortModelId,
+  sidebarFooterLabel,
   statusColor,
   statusGlyph,
   statusLabel,
@@ -475,4 +501,201 @@ test("host form keeps required and invalid numeric values from submitting", () =
     }
   }
   expect(validateFormFieldValue({ type: "number", required: false }, "abc")).toEqual({ ok: false, error: "Enter a finite number." })
+})
+
+test("sidebar footer, launcher routing, list ordering, and filtering", () => {
+  expect(sidebarFooterLabel(7, ["ctrl+x d"])).toBe("All flows (7) · ctrl+x d")
+  expect(sidebarFooterLabel(3, [])).toBe("All flows (3)")
+
+  const finishedFlow: DagViewRun = { ...run, runID: "done-flow", status: "completed", updatedAt: 100, nodes: [node("w", "completed")] }
+  const activeFlow: DagViewRun = { ...run, runID: "active-flow", status: "running", updatedAt: 50, nodes: [node("w", "running")] }
+  const pausedFlow: DagViewRun = { ...run, runID: "paused-flow", status: "paused", updatedAt: 40, nodes: [node("g", "waiting_approval", [], { kind: "gate" })] }
+  const callBatch: DagViewRun = { ...run, runID: "call-1", observed: true, status: "completed", updatedAt: 200, nodes: [node("c", "completed")] }
+
+  expect(launcherTarget([])).toEqual({ kind: "empty" })
+  expect(launcherTarget([finishedFlow, callBatch])).toEqual({ kind: "list" })
+  expect(launcherTarget([finishedFlow, activeFlow])).toEqual({ kind: "details", runID: "active-flow" })
+  expect(launcherTarget([activeFlow, pausedFlow])).toEqual({ kind: "details", runID: "paused-flow" })
+
+  expect(orderRunsForList([finishedFlow, activeFlow, callBatch, pausedFlow]).map((r) => r.runID)).toEqual([
+    "active-flow",
+    "paused-flow",
+    "call-1",
+    "done-flow",
+  ])
+  expect(filterRuns([finishedFlow, callBatch], "all").map((r) => r.runID)).toEqual(["done-flow", "call-1"])
+  expect(filterRuns([finishedFlow, callBatch], "flows").map((r) => r.runID)).toEqual(["done-flow"])
+  expect(filterRuns([finishedFlow, callBatch], "calls").map((r) => r.runID)).toEqual(["call-1"])
+  expect(nextRunListFilter(nextRunListFilter(nextRunListFilter("all")))).toBe("all")
+})
+
+test("a returning flow list retains its selection while loading and only defaults after data arrives", () => {
+  const runs = [{ runID: "newest" }, { runID: "older" }]
+  const duringLoad = runListSelection(undefined, "older")
+  expect(duringLoad).toBe("older")
+  expect(runListSelection(runs, duringLoad)).toBe("older")
+  expect(runListSelection(runs, "filtered-out")).toBe("newest")
+  expect(runListSelection([], "filtered-out")).toBeUndefined()
+})
+
+test("history counts unfiltered loaded runs and does not duplicate rows across cursor boundaries", () => {
+  expect(runListHeading(200, 508)).toBe("All flows (200/508 loaded)")
+  expect(runListHeading(400, 508, 0)).toBe("All flows (0 shown · 400/508 loaded)")
+  const newest = { ...run, runID: "newest" }
+  const older = { ...run, runID: "older" }
+  expect(mergeRunPages([newest], [{ ...newest, status: "running" }, older])).toEqual([newest, older])
+})
+
+test("model summaries, card model lines, node chains, doing summary, and collapsible task text", () => {
+  expect(shortModelId("openai/gpt-5.5")).toBe("gpt-5.5")
+  expect(shortModelId("openrouter/anthropic/claude-sonnet-4")).toBe("anthropic/claude-sonnet-4")
+  expect(shortModelId("gpt-5.5")).toBe("gpt-5.5")
+  expect(shortModelId("")).toBe("")
+
+  const richRun: DagViewRun = {
+    ...run,
+    status: "running",
+    nodes: [
+      node("plan", "completed", [], { agent: "prometheus", model: "openai/gpt-5.5" }),
+      node("review", "running", ["plan"], { kind: "judge", title: "Review plan", agent: "momus", model: "anthropic/claude-sonnet-4" }),
+      node("approve", "pending", ["review"], { kind: "gate", agent: "", model: "" }),
+      node("exec", "pending", ["approve"], { agent: "sisyphus", model: "openai/gpt-5.5" }),
+      node("exec2", "pending", ["exec"], { agent: "sisyphus", model: "openai/gpt-5.5" }),
+    ],
+  }
+  expect(runModelPairs(richRun)).toEqual([
+    "prometheus · gpt-5.5",
+    "momus · claude-sonnet-4",
+    "sisyphus · gpt-5.5",
+  ])
+  expect(runModelSummary(richRun, 80)).toBe("prometheus · gpt-5.5, momus · claude-sonnet-4, sisyphus · gpt-5.5")
+  expect(runModelSummary(richRun, 35)).toBe("prometheus · gpt-5.5, +2")
+  expect(nodeCardModelLine(richRun.nodes[1])).toBe("momus · claude-sonnet-4")
+  expect(nodeCardModelLine(richRun.nodes[2])).toBe("human · gate")
+  expect(runDoingSummary(richRun)).toBe("Running: review · Review plan")
+  expect(runDoingSummary({ ...richRun, status: "failed", nodes: [node("exec", "failed", [], { title: "Run tests" })] })).toBe("Outcome: failed at exec · Run tests")
+
+  expect(nodeModelChain(node("w", "running", [], { model: "p/next", fallbackModels: ["p/last"], failedModels: ["p/first"] }))).toEqual({
+    model: "p/next",
+    fallbacks: ["p/last"],
+    failed: ["p/first"],
+  })
+
+  expect(formatTaskPreview("short line 1\nshort line 2", false, 4, 76)).toEqual({
+    text: "short line 1\nshort line 2",
+    collapsible: false,
+    hiddenLines: 0,
+  })
+  const sixLines = "L1\nL2\nL3\nL4\nL5\nL6"
+  expect(formatTaskPreview(sixLines, false, 4, 76)).toEqual({
+    text: "L1\nL2\nL3\nL4",
+    collapsible: true,
+    hiddenLines: 2,
+  })
+  expect(formatTaskPreview(sixLines, true, 4, 76)).toEqual({
+    text: sixLines,
+    collapsible: true,
+    hiddenLines: 2,
+  })
+})
+
+test("review nodes and run review summary surface pass, fail, running, pending, and missing verdicts cleanly", () => {
+  const calibrated: DagTheme = {
+    ...theme,
+    background: { base: RGBA.fromHex("#ffffff") },
+    border: { base: RGBA.fromHex("#cbd5e1") },
+  }
+  const failedReview = node("review", "completed", ["work"], { kind: "judge", review: { verdict: "fail", round: 2 } })
+  const passedReview = node("review1", "completed", ["fix"], { kind: "judge", review: { verdict: "pass", round: 2 } })
+  const noVerdictReview = node("review2", "completed", ["fix"], { kind: "judge", review: { round: 1 } })
+  const runningReview = node("review3", "running", ["work"], { kind: "judge", review: { round: 2 } })
+  const pendingReview = node("review4", "pending", ["work"], { kind: "judge", review: { round: 1 } })
+
+  expect(describeNodeReview(failedReview)).toMatchObject({ label: "Review failed #2", detailLabel: "Review failed (round 2)", glyph: "✗", tone: "error", attention: true })
+  expect(nodeStatusLabel(failedReview)).toBe("Review failed #2")
+  expect(nodeDetailStatusLabel(failedReview)).toBe("Review failed (round 2)")
+  expect(nodeLiveGlyph(failedReview, 0)).toBe("✗")
+  expect(nodeStatusColor(failedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(nodeLabelColor(failedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(cardBorderColor(failedReview, false, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(borderTitle(nodeLiveGlyph(failedReview, 0), nodeStatusLabel(failedReview), 26, 1, nodeStatusFallbacks(failedReview))).toBe(" ✗ Review failed #2 ")
+
+  expect(nodeStatusLabel(passedReview)).toBe("Review passed #2")
+  expect(nodeStatusColor(passedReview, calibrated, "light")).toBe(calibrated.text.feedback.success.base)
+  expect(cardBorderColor(passedReview, false, calibrated, "light")).toBe(calibrated.border!.base)
+
+  expect(nodeStatusLabel(noVerdictReview)).toBe("Review: no verdict #1")
+  expect(nodeLiveGlyph(noVerdictReview, 0)).toBe("!")
+  expect(nodeStatusColor(noVerdictReview, calibrated, "light")).toBe(calibrated.text.feedback.warning.base)
+  expect(cardBorderColor(noVerdictReview, false, calibrated, "light")).toBe(calibrated.text.feedback.warning.base)
+
+  expect(nodeStatusLabel(runningReview)).toBe("Reviewing #2")
+  expect(nodeStatusLabel(pendingReview)).toBe("Awaiting review #1")
+
+  const completedWithFailedReview: DagViewRun = {
+    ...run,
+    status: "completed",
+    reviewRounds: 3,
+    nodes: [
+      node("work", "completed"),
+      node("review", "completed", ["work"], { kind: "judge", review: { verdict: "fail", round: 1 } }),
+      node("work1", "completed", ["review"]),
+      node("review1", "completed", ["work1"], { kind: "judge", review: { verdict: "fail", round: 2 } }),
+      node("work2", "completed", ["review1"]),
+      node("review2", "completed", ["work2"], { kind: "judge", review: { verdict: "fail", round: 3 } }),
+      node("accept", "skipped", ["review2"], { kind: "gate" }),
+    ],
+  }
+  expect(runReviewSummary(completedWithFailedReview)).toEqual({
+    state: "failed",
+    tone: "error",
+    label: "Review failed 3/3",
+    shortLabel: "review failed 3/3",
+    round: 3,
+    totalRounds: 3,
+  })
+  expect(runStatusGlyph(completedWithFailedReview)).toBe("✗")
+  expect(runStatusColor(completedWithFailedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(runLabelColor(completedWithFailedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
+  expect(runDoingSummary(completedWithFailedReview)).toBe("Outcome: completed · review failed 3/3 (7/7 settled)")
+
+  const parallelReviews: DagViewRun = {
+    ...run,
+    status: "completed",
+    nodes: [
+      node("t1", "completed"),
+      node("review-standards", "completed", ["t1"], { kind: "judge", review: { verdict: "pass" } }),
+      node("review-spec", "completed", ["t1"], { kind: "judge", review: { verdict: "fail" } }),
+    ],
+  }
+  expect(runReviewSummary(parallelReviews)).toMatchObject({ state: "failed", label: "Review failed", tone: "error" })
+  expect(runStatusGlyph(parallelReviews)).toBe("✗")
+  expect(runReviewSummary({ ...run, nodes: [node("work", "completed")] })).toBeUndefined()
+})
+
+test("a passed parallel review cannot hide an execution failure in either node order", () => {
+  const work = node("work", "completed")
+  const passed = node("standards", "completed", [work.id], { kind: "judge", review: { verdict: "pass", round: 1 } })
+  const failed = node("spec", "failed", [work.id], { kind: "judge", review: { round: 1 } })
+  for (const wave of [[passed, failed], [failed, passed]]) {
+    expect(runReviewSummary({ ...run, nodes: [work, ...wave], reviewRounds: 3 })).toMatchObject({
+      state: "error", label: "Review failed 1/3", tone: "error", round: 1,
+    })
+  }
+})
+
+test("a review waiting for an answer is waiting, not an error", () => {
+  const waiting = { ...run, nodes: [node("work", "completed"), node("review", "waiting_input", ["work"], { kind: "judge", review: { round: 1 } })] }
+  expect(runReviewSummary(waiting)).toMatchObject({ state: "running", tone: "warning", label: "Review: waiting reply round 1", round: 1 })
+})
+
+test("the run's review summary follows the review furthest downstream, not the highest round number", () => {
+  const grown: DagViewRun = { ...run, status: "completed", reviewRounds: 3, nodes: [
+    node("work", "completed"),
+    node("review", "completed", ["work"], { kind: "judge", review: { verdict: "pass", round: 1 } }),
+    node("review2", "completed", ["work"], { kind: "judge", review: { verdict: "fail", round: 3 } }),
+    node("work1", "completed", ["review2"]),
+    node("review1", "completed", ["work1"], { kind: "judge", review: { verdict: "pass", round: 2 } }),
+  ] }
+  expect(runReviewSummary(grown)).toMatchObject({ state: "passed", round: 2 })
 })

@@ -1,0 +1,95 @@
+[
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 16
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 16
+  },
+  {
+    owner: false,
+    marker: 'permission',
+    tools: 15,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 0
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 17
+  },
+  {
+    owner: false,
+    marker: 'permission',
+    tools: 15,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 1
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 17
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 18
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 18
+  },
+  {
+    owner: false,
+    marker: 'complete',
+    tools: 15,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 0
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 19
+  }
+]
+{
+  "verdict": "FAIL",
+  "version": "opencode v2.4.3",
+  "checks": 13,
+  "requestCount": 73,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "failure": "Error: timed out: owner held before the move\n    at until (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:34:9)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:416:3",
+  "errors": []
+}

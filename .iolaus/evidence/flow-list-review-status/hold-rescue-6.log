@@ -1,0 +1,12 @@
+{
+  "verdict": "PASS",
+  "checks": [
+    "host version",
+    "fallback and owner rescue continue one child session after a real tool effect",
+    "a steered node falls back in the same session with its supplement delivered once"
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "hostUnchanged": true
+  }
+}

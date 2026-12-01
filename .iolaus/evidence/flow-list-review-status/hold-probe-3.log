@@ -1,0 +1,95 @@
+[
+  {
+    owner: false,
+    marker: undefined,
+    tools: 15,
+    compaction: false,
+    compactSummary: 'QA_COMPACT_SUMMARY_REPLY',
+    outputs: 0
+  },
+  {
+    owner: false,
+    marker: undefined,
+    tools: 15,
+    compaction: false,
+    compactSummary: 'QA_COMPACT_SUMMARY_REPLY',
+    outputs: 1
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 13
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 14
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 14
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 15
+  },
+  {
+    owner: false,
+    marker: 'worktree',
+    tools: 15,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 0
+  },
+  {
+    owner: false,
+    marker: 'worktree',
+    tools: 15,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 1
+  },
+  {
+    owner: false,
+    marker: 'worktree',
+    tools: 0,
+    compaction: false,
+    compactSummary: undefined,
+    outputs: 2
+  },
+  {
+    owner: true,
+    marker: undefined,
+    tools: 15,
+    compaction: undefined,
+    compactSummary: undefined,
+    outputs: 15
+  }
+]
+{
+  "verdict": "FAIL",
+  "version": "opencode v2.4.3",
+  "checks": 11,
+  "requestCount": 61,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "failure": "Error: timed out: SQLite question from child-first controller\n    at until (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:34:9)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/script/qa-flow-communication.mjs:385:3",
+  "errors": []
+}

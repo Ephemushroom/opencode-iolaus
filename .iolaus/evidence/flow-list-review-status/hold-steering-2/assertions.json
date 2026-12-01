@@ -1,0 +1,30 @@
+[
+  {
+    "name": "owner turn ends, new turn is interactive, interruption leaves child running",
+    "verdict": "PASS"
+  },
+  {
+    "name": "request id cannot change text",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "request_id already identifies a different steering request"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "same agent/model, one supplement, stale idle/result fenced from downstream",
+    "verdict": "PASS"
+  },
+  {
+    "name": "completion notice wakes the owner",
+    "verdict": "PASS"
+  },
+  {
+    "name": "settled target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires an active flow; this flow is completed"
+    },
+    "supplementalHostMessages": 1
+  }
+]

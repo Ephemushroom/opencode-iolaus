@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import type { DagDefinition, DagNodeDefinition } from "../dag/types"
-import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "../dag/templates"
+import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../dag/verdict"
 import { ticketMarker, type Plan } from "./plan"
 
 /**
@@ -83,7 +83,7 @@ Report the files you changed and, for every acceptance criterion in the ticket, 
     maxAttempts: 2,
   }))
   const all = tickets.map((node) => node.id)
-  const failed = { any: ["review-standards", "review-spec"].map((node) => ({ node, field: "text", includes: REVIEW_VERDICT_FAIL })) }
+  const failed = { any: ["review-standards", "review-spec"].map((node) => reviewVerdictCondition(node, "fail")) }
   const pr: DagNodeDefinition[] = delivery?.pr ? [{ id: "pr", title: "Open the pull request", agent: "atlas", dependsOn: ["accept"], inputs: [{ node: "review-standards" }, { node: "review-spec" }, { node: "fix" }], maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "pr")}
 The work on plan "${plan.slug}" was accepted. Deliver it as a pull request from branch ${delivery.branch} in this worktree (${delivery.directory}):
 1. Commit every change of the plan's work on ${delivery.branch} (split into a few meaningful commits in the repository's commit style when that helps a reviewer). Do not commit .iolaus/ unless it is already tracked.

@@ -1,0 +1,45 @@
+
+
+  ‹ All flows                                                                            esc close
+  Flow · plan-review: IOLAUS_TUI_TASK
+  ✓ done in 25s  ━━━━━━━━━━━━ 6/6 · gen 2  ·  Review passed 2/3
+  Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+  Outcome: completed · review passed 2/3 (6/6 settled)
+
+                                  ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓                                 █
+                                  ┃ › plan                     ┃                                 █
+                                  ┃ Write the plan             ┃                                 █
+                                  ┃ prometheus · gpt-5.5       ┃                                 █
+                                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                 █
+                                                │                                                █
+                                                ▼
+                                  ╭─ ✗ Review failed #1 ───────╮
+                                  │ ↓ review                 ⚖ │
+                                  │ Review the plan            │
+                                  │ momus · gpt-5.5            │
+                                  ╰────────────────────────────╯
+                                                │
+                                                ▼
+                                  ╭─ ✓ Done ───────────────────╮
+                                  │   plan1                    │
+
+  ╭─ Node details ───────────────────────────────────────────────────────────────────────────────╮
+  │ ✓ plan · Write the plan                                                                      │
+  │ Status: Done · agent                                                                         │
+  │ Agent: prometheus · Model: openai/gpt-5.5 · Attempt: 1                                       │
+  │ Depends on: none (start node)                                                                │
+  │ Unblocks: review                                                                             │
+  │                                                                                              │
+  │ Task [t expand +9 lines]                                                                     │
+  │ Write the work plan for this task into .iolaus/plans/ and return the plan text in full.      │
+  │ Iolaus plan format (checked by the plugin before /start-work accepts it):                    │
+  │ - .iolaus/plans/<plan>/spec.md: problem, solution, user stories, implementation              │
+  │ decisions, testing decisions (the seams to test at), out of scope. No file paths or          │
+  │ …                                                                                            │
+  │                                                                                              │
+  │ Result                                                                                       │
+  │ IOLAUS_TUI_PLAN_V1                                                                           │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ j/k select · Enter/o open · t task · Bksp/h list · PgUp/PgDn details · Esc close
+

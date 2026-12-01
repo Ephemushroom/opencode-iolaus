@@ -1,0 +1,29 @@
+{
+  "evidence": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/evidence/flow-list-review-status/tui-responsive-fix",
+  "verdict": "PASS",
+  "checks": [
+    "esc close: the key in the text colour, the action muted",
+    "wide: all seven cards and short result visible",
+    "100x45: selected last card survives resize",
+    "80x30: selected last card survives resize",
+    "160x24: selected last card survives resize",
+    "160x45: selected last card survives resize",
+    "long result: Markdown concealed and styled from the host theme",
+    "long result: independent PgDn/PgUp scrolling reaches both ends",
+    "narrow long result scrolls; changing selection resets details",
+    "closing disposes dialog bindings; navigation caused no mutations",
+    "fork/join: connectors meet card centres; ↑/↓ mark the selection's neighbours",
+    "isolation: the sandbox TUI opened no database outside the sandbox"
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      78679,
+      78604
+    ],
+    "forcedCleanup": [],
+    "survivors": []
+  }
+}

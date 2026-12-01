@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 ·
+                       All flows (200/508 loaded)  [All] Flows Calls                                                            esc close
+  ┃
+  ┃  IOLAUS_TUI_HISTOR › ✓ Calls · request ln4H6V4X                                                                     1/1 · done in 0s█
+  ┃                        quick · gpt-5.5                                                                                              █
+                         ✓ Flow · TUI history 4                                                                         1/1 · done in 0s█
+     ✓ iolaus_flow [ac     quick · gpt-5.5
+                         ✓ Flow · TUI history 3                                                                         1/1 · done in 0s
+     ◈ Instructions up     quick · gpt-5.5
+                         ✓ Flow · TUI history 2                                                                         1/1 · done in 0s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5                                                                                                 ln4H6V4X
+                         ✓ Flow · TUI history 1                                                                         1/1 · done in 0s  s
+     Build · GPT-5.5 ·     quick · gpt-5.5                                                                                                ory 4
+                         ✓ Flow · TUI question                                                                          1/1 · done in 2s  s
+     ◈ Instructions up     sisyphus · gpt-5.5                                                                                             ory 3
+                         ✓ Flow · plan-review: IOLAUS_TUI_TASK                                                         6/6 · done in 25s  s
+     IOLAUS_TUI_QA_DON     prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5 · Review passed 2/3
+                         ✓ Flow · Seeded history 501                                                                    1/1 · done in 1s   ctrl+x d
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 500                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+  ┃  IOLAUS_TUI_CALL_O   ✓ Flow · Seeded history 499                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+                         ✓ Flow · Seeded history 498                                                                    1/1 · done in 1s
+     ✓ Quick Subagent      quick · gpt-5.5
+                         ✓ Flow · Seeded history 497                                                                    1/1 · done in 1s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5
+                         ✓ Flow · Seeded history 496                                                                    1/1 · done in 1s
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 495                                                                    1/1 · done in 1s
+     ↳ Quick finished      quick · gpt-5.5
+                         ✓ Flow · Seeded history 494                                                                    1/1 · done in 1s
+     IOLAUS_TUI_QA_DON     quick · gpt-5.5
+                         ✓ Flow · Seeded history 493                                                                    1/1 · done in 1s
+     Build · GPT-5.5 ·     quick · gpt-5.5
+                         ✓ Flow · Seeded history 492                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+  ┃  historydraXft       ✓ Flow · Seeded history 491                                                                    1/1 · done in 1s
+  ┃                        quick · gpt-5.5
+  ┃  Build · GPT-5.5 O
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · m older · Esc close
+  /…/var/folders/cy/qc                                                                                                                    ui-qa-OYO2ss/project
+

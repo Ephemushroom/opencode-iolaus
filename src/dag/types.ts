@@ -99,6 +99,14 @@ export interface DagNodeDefinition {
    * (`iolaus/<run>-<node>`) cut from the run directory's HEAD. Agent nodes only.
    */
   readonly worktree?: boolean
+  /**
+   * Marks an agent node as the flow's reviewer: its reply is read for a verdict the
+   * way a judge's is. Templates set it when no downstream condition tests the review
+   * (a gate that can be turned off), so the flow still shows the verdict it returned.
+   * Display metadata only: it does not change how the node executes and is not part
+   * of its fingerprint.
+   */
+  readonly review?: true
 }
 
 /**

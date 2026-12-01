@@ -1,0 +1,45 @@
+ ⠴ IOLAUS_TUI_QA_DONE
+
+  ┃                    ‹ All flows                                                                                              esc close
+  ┃  Run a plan-review Flow · plan-review: IOLAUS_TUI_TASK
+  ┃                    ⏸ waiting approval · 5s  ━━━━━━━━━━━━ 4/6 · gen 2  ·  Review passed 2/3
+                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+     ✓ iolaus_flow [ac Awaiting approval: approve · Approve the plan
+
+     ◈ Instructions up                                          ╰────────────────────────────╯
+                                                                              │
+     ✓ iolaus_flow [ac                                                        ▼
+                                                                ╭─ ✓ Done ───────────────────╮                                            oval · 5s ╌╌╌╌╌╌╌╮
+     ◈ Instructions up                                          │   plan1                    │                                            ..OLAUS_TUI_TASK ╎
+                                                                │ Fix round 1                │                                            6 · gen 2        ╎
+     ✓ iolaus_flow [ac                                          │ prometheus · gpt-5.5       │                                          █ /3               ╎
+                                                                ╰────────────────────────────╯                                          █ lan            ◇ ╎
+     ◈ Instructions up                                                        │                                                         █ n                ╎
+                                                                              ▼                                                         █ an   · r1 fail ⚖ ╎
+     ✓ iolaus_flow [ac                                          ╭─ ✓ Review passed #2 ───────╮                                          █                  ╎
+                                                                │ ↑ review1                ⚖ │                                          █ 1    · r2 pass ⚖ ╎
+     ◈ Instructions up                                          │ Review round 1             │                                          █ pproved plan     ╎
+                                                                │ momus · gpt-5.5            │                                          █ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     ✓ iolaus_flow [ac                                          ╰────────────────────────────╯                                          █
+                                                                              │                                                         █ trl+x d
+                                                                              ▼                                                         █
+                                                                ┏━ ⏸ Waiting approval ━━━━━━━┓                                          █
+                                                                ┃ › approve                ◇ ┃
+                                                                ┃ Approve the plan           ┃
+                                                                ┃ human · gate               ┃
+                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+                       │ ⏸ approve · Approve the plan                                                                                   │
+                       │ Status: Waiting approval · gate                                                                                │
+                       │ Agent: human · Model: none · Attempt: 1                                                                        │
+                       │ Depends on: review1                                                                                            │
+                       │ Unblocks: execute                                                                                              │
+                       │ Human gates do not have an agent session.                                                                      │
+  ┃                    │                                                                                                                │
+  ┃  jkoar             │ Approval request                                                                                               │
+  ┃                    │ Plan for "IOLAUS_TUI_TASK" passed review. Approve to start execution or reject to stop.                        │
+  ┃  Build · GPT-5.5 O ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ■■■■■■⬝⬝ esc interr ↑/↓ j/k select · a approve · r reject · c cancel flow · Bksp/h list · PgUp/PgDn details · Esc close                ui-qa-OYO2ss/project
+

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [ac ‹ All flows                                                                                              esc close
+                       Flow · plan-review: IOLAUS_TUI_TASK
+     ✓ iolaus_flow [ac ✓ done in 25s  ━━━━━━━━━━━━ 6/6 · gen 2  ·  Review passed 2/3
+                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+     ◈ Instructions up Outcome: completed · review passed 2/3 (6/6 settled)
+
+     ✓ iolaus_flow [ac                                          ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓                                          █
+                                                                ┃ › plan                     ┃                                          █
+     ◈ Instructions up                                          ┃ Write the plan             ┃                                          █
+                                                                ┃ prometheus · gpt-5.5       ┃                                          █
+     ✓ iolaus_flow [ac                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                          █ ...IOLAUS_TUI_TASK
+                                                                              │                                                         █ /3 · done in 25s
+     ✓ iolaus_flow [ac                                                        ▼
+                                                                ╭─ ✗ Review failed #1 ───────╮                                            trl+x d
+     ✓ iolaus_flow [ac                                          │ ↓ review                 ⚖ │
+                                                                │ Review the plan            │
+     ✓ iolaus_flow [ac                                          │ momus · gpt-5.5            │
+                                                                ╰────────────────────────────╯
+     ✓ iolaus_flow [ac                                                        │
+                                                                              ▼
+     ✓ iolaus_flow [ac                                          ╭─ ✓ Done ───────────────────╮
+                                                                │   plan1                    │
+     ◈ Instructions up
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+     IOLAUS_TUI_QA_DON │ ✓ plan · Write the plan                                                                                        │
+                       │ Status: Done · agent                                                                                           │
+     Build · GPT-5.5 · │ Agent: prometheus · Model: openai/gpt-5.5 · Attempt: 1                                                         │
+                       │ Depends on: none (start node)                                                                                  │
+     IOLAUS_TUI_QA_DON │ Unblocks: review                                                                                               │
+                       │                                                                                                                │
+     Build · GPT-5.5 · │ Task [t expand +7 lines]                                                                                       │
+                       │ Write the work plan for this task into .iolaus/plans/ and return the plan text in full.                        │
+     IOLAUS_TUI_QA_DON │ Iolaus plan format (checked by the plugin before /start-work accepts it):                                      │
+                       │ - .iolaus/plans/<plan>/spec.md: problem, solution, user stories, implementation decisions, testing             │
+     Build · GPT-5.5 · │ decisions (the seams to test at), out of scope. No file paths or code snippets.                                │
+                       │ …                                                                                                              │
+  ┃                    │                                                                                                                │
+  ┃  jkoar             │ Result                                                                                                         │
+  ┃                    │ IOLAUS_TUI_PLAN_V1                                                                                             │
+  ┃  Build · GPT-5.5 O ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-f…/.iolaus ↑/↓ j/k select · Enter/o open · t task · Bksp/h list · PgUp/PgDn details · Esc close                               w-list-review-status
+

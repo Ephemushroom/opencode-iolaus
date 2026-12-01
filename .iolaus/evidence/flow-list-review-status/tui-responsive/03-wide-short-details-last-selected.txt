@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                                       Y
+  ┃  Create the respon ‹ All flows                                                                                              esc close
+  ┃                    Flow · Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen
+                       ! done in 0s  ━━━━━━━━━━━━ 7/7  ·  Review: no verdict
+     + 2 tools         Models: momus · gpt-5.5
+                       Outcome: completed · review has no verdict (7/7 settled)
+     RESPONSIVE_QA_REA
+                                  ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮
+     Build · GPT-5.5 ·            │   p1                     ⚖ │ │   p2                     ⚖ │ │   p3                     ⚖ │
+                                  │ Parallel card 1            │ │ Parallel card 2            │ │ Parallel card 3            │
+     RESPONSIVE_QA_REA            │ momus · gpt-5.5            │ │ momus · gpt-5.5            │ │ momus · gpt-5.5            │            ...y-column screen
+                                  ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯            ne in 0s
+     Build · GPT-5.5 ·
+                                  ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮            trl+x d
+                                  │   p4                     ⚖ │ │   p5                     ⚖ │ │   p6                     ⚖ │
+                                  │ Parallel card 4            │ │ Parallel card 5            │ │ Parallel card 6            │
+                                  │ momus · gpt-5.5            │ │ momus · gpt-5.5            │ │ momus · gpt-5.5            │
+                                  ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+
+                                                                 ┏━ ! Review: no verdict ━━━━━┓
+                                                                 ┃ › p7                     ⚖ ┃
+                                                                 ┃ CARD_LAST_VISIBLE          ┃
+                                                                 ┃ momus · gpt-5.5            ┃
+                                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                                         · 7 in parallel
+
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+                       │ ! p7 · CARD_LAST_VISIBLE                                                                                       │
+                       │ Status: Review: no verdict · judge                                                                             │
+                       │ Agent: momus · Model: openai/gpt-5.5 · Attempt: 1                                                              │
+                       │ Depends on: none (start node)                                                                                  │
+                       │ Unblocks: none (final node)                                                                                    │
+                       │ Judge nodes use a model call without a session.                                                                │
+                       │                                                                                                                │
+                       │ Task                                                                                                           │
+                       │ RESPONSIVE_FIXTURE_NODE_7                                                                                      │
+  ┃                    │                                                                                                                │
+  ┃                    │ Result                                                                                                         │
+  ┃                    │ SHORT_RESULT_7                                                                                                 │
+  ┃  Build · GPT-5.5 O ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/i…/.iolaus/iolaus ↑/↓ j/k select · Bksp/h list · PgUp/PgDn details · Esc close                                                       w-list-review-status
+

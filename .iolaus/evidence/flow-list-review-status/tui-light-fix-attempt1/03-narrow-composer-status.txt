@@ -1,0 +1,45 @@
+ ⠋ IOLAUS_TUI_QA_DONE            +
+
+  ┃
+  ┃  Run a plan-review DAG for IOLAUS_TUI_TASK
+  ┃
+
+     ✓ iolaus_flow [action=create]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=79ce197a-a37b-4df4-b380-6ac55476f92e]
+
+     ✓ iolaus_flow [action=snapshot, run_id=79ce197a-a37b-4df4-b380-6ac55476f92e]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=79ce197a-a37b-4df4-b380-6ac55476f92e]
+
+     ◈ Instructions updated: api/iolaus.state
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ⏸ Flow · plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: approve · waiting 2s
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                         15 (0%) · $0.00  ctrl+p commands
+

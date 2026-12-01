@@ -1,0 +1,249 @@
+{
+  "run": {
+    "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+    "ownerSessionID": "ses_dcf6ca21effex4sU0xMw05ax4y",
+    "name": "steer",
+    "definition": {
+      "name": "steer",
+      "nodes": [
+        {
+          "agent": "deep-low",
+          "dependsOn": [],
+          "fallbackModels": [
+            "openai/gpt-b"
+          ],
+          "id": "work",
+          "model": "openai/gpt-a",
+          "prompt": "QA_CHILD:steer finish the task",
+          "title": "steer"
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "fingerprint": "f5e9f080b1a5f97862a7d062f862dc874b47bdb5048bd4f40254d55623b40ab0",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796111294565,
+    "updatedAt": 1796111295906,
+    "nodes": [
+      {
+        "definition": {
+          "agent": "deep-low",
+          "dependsOn": [],
+          "id": "work",
+          "model": "openai/gpt-b",
+          "prompt": "QA_CHILD:steer finish the task",
+          "title": "steer"
+        },
+        "fingerprint": "48e4d089b660ec5f2ed232314020e683d9f6c9691b0edf8afa0b641515e67e64",
+        "status": "completed",
+        "attempt": 2,
+        "runtime": {
+          "identity": {
+            "agent": "deep-low",
+            "model": "openai/gpt-b",
+            "token": "d10addd4-7fb3-4580-9b46-905cb84f3a31"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "turnMessageID": "msg_d10addd47fb345809b46905cb84f3a31"
+        },
+        "recovery": {
+          "failedModels": [
+            "openai/gpt-a"
+          ]
+        },
+        "result": {
+          "attempt": 2,
+          "createdAt": 1796111295906,
+          "generation": 1,
+          "inputRevision": 0,
+          "nodeID": "work",
+          "payload": {
+            "text": "STEER_DONE supplement=true"
+          },
+          "provenance": {
+            "agent": "deep-low",
+            "execution": {
+              "attempt": 2,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-U9mo8e/project",
+              "identity": {
+                "agent": "deep-low",
+                "model": "openai/gpt-b",
+                "token": "d10addd4-7fb3-4580-9b46-905cb84f3a31"
+              },
+              "nodeID": "work",
+              "sessionID": "ses_dcf6c9f93ffeYyCxQ0R9K3Ptbz",
+              "turnMessageID": "msg_d10addd47fb345809b46905cb84f3a31"
+            },
+            "model": "openai/gpt-b",
+            "parentNodeIDs": []
+          },
+          "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+          "schemaVersion": 1,
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 2,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-U9mo8e/project",
+          "identity": {
+            "agent": "deep-low",
+            "model": "openai/gpt-b",
+            "token": "d10addd4-7fb3-4580-9b46-905cb84f3a31"
+          },
+          "nodeID": "work",
+          "sessionID": "ses_dcf6c9f93ffeYyCxQ0R9K3Ptbz",
+          "turnMessageID": "msg_d10addd47fb345809b46905cb84f3a31"
+        },
+        "createdAt": 1796111294565,
+        "updatedAt": 1796111295906
+      }
+    ]
+  },
+  "events": [
+    {
+      "schemaVersion": 1,
+      "eventID": "11c17373-9d1a-41b9-ad35-1913feb8ed97",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 1,
+      "type": "run.started",
+      "generation": 1,
+      "createdAt": 1796111294565
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "800fd405-d1fe-4d40-a472-34afa45bb737",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 2,
+      "type": "node.ready",
+      "generation": 1,
+      "createdAt": 1796111294565,
+      "nodeID": "work"
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "40c3f31d-4111-425b-86d0-543d98462861",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 3,
+      "type": "node.started",
+      "generation": 1,
+      "createdAt": 1796111294574,
+      "nodeID": "work"
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "48c219ed-deae-4569-a5de-3cc523c52dee",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 4,
+      "type": "node.steering",
+      "generation": 1,
+      "createdAt": 1796111295333,
+      "nodeID": "work",
+      "payload": {
+        "requestID": "qa-supplement",
+        "state": "admitted"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "8defa9a8-8113-4314-a57b-258af7b3c826",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 5,
+      "type": "node.fallback",
+      "generation": 1,
+      "createdAt": 1796111295889,
+      "nodeID": "work",
+      "payload": {
+        "continued": true,
+        "from": "openai/gpt-a",
+        "message": "Iolaus DAG child session failed",
+        "to": "openai/gpt-b"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "03dba17c-694a-431c-9146-c3e3532dafef",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 6,
+      "type": "node.ready",
+      "generation": 1,
+      "createdAt": 1796111295889,
+      "nodeID": "work"
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "23c9fc9e-83dd-4bdc-a2a7-84a4c762b782",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 7,
+      "type": "node.started",
+      "generation": 1,
+      "createdAt": 1796111295891,
+      "nodeID": "work"
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "737d5f4a-5c31-403f-99ae-41133437680d",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 8,
+      "type": "node.completed",
+      "generation": 1,
+      "createdAt": 1796111295906,
+      "nodeID": "work",
+      "payload": {
+        "text": "STEER_DONE supplement=true"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "eventID": "ce30c9f5-3b85-4ac4-bf0e-258c3bccc3e7",
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "sequence": 9,
+      "type": "run.completed",
+      "generation": 1,
+      "createdAt": 1796111295906
+    }
+  ],
+  "steering": [
+    {
+      "createdAt": 1796111295331,
+      "execution": {
+        "attempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-U9mo8e/project",
+        "identity": {
+          "agent": "deep-low",
+          "model": "openai/gpt-a",
+          "token": "97ce8d43-5953-4be8-9d95-7053c0917db1"
+        },
+        "nodeID": "work",
+        "sessionID": "ses_dcf6c9f93ffeYyCxQ0R9K3Ptbz",
+        "turnMessageID": "msg_97ce8d4359534be89d957053c0917db1"
+      },
+      "generation": 1,
+      "messageID": "msg_7746343648a240c1afe71cf290048ec1",
+      "nodeID": "work",
+      "receipt": {
+        "messageID": "msg_7746343648a240c1afe71cf290048ec1"
+      },
+      "requestID": "qa-supplement",
+      "revision": 1,
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "state": "delivered",
+      "text": "QA_SUPPLEMENT also mention fontsource"
+    }
+  ],
+  "notices": [
+    {
+      "eventID": "ce30c9f5-3b85-4ac4-bf0e-258c3bccc3e7",
+      "messageID": "msg_ce30c9f53b854ac4bf0e258c3bccc3e7",
+      "ownerSessionID": "ses_dcf6ca21effex4sU0xMw05ax4y",
+      "receipt": {
+        "messageID": "msg_ce30c9f53b854ac4bf0e258c3bccc3e7"
+      },
+      "resume": true,
+      "runID": "0e3723ca-e4f0-452c-a480-cb967f93fd3f",
+      "state": "admitted",
+      "text": "Iolaus Flow notice ce30c9f5-3b85-4ac4-bf0e-258c3bccc3e7: \"steer\" (0e3723ca-e4f0-452c-a480-cb967f93fd3f). The run completed. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry."
+    }
+  ],
+  "questions": []
+}

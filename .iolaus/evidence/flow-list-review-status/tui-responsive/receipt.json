@@ -1,0 +1,304 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.3",
+  "packageRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status",
+  "mode": "light",
+  "screens": [
+    "01-idle",
+    "02-completed-sidebar",
+    "03-wide-short-details-last-selected",
+    "04-resize-narrow",
+    "04-resize-narrow-short",
+    "04-resize-wide-short",
+    "04-resize-restored",
+    "05-long-result-top",
+    "05-inline-code",
+    "05-long-result-bottom",
+    "05-long-result-page-up",
+    "06-narrow-long-result-bottom",
+    "06-selection-resets-detail-scroll",
+    "07-closed-draft",
+    "08-fork-join",
+    "08-fork-join-part-selected"
+  ],
+  "checks": [
+    "esc close: the key in the text colour, the action muted",
+    "wide: all seven cards and short result visible",
+    "100x45: selected last card survives resize",
+    "80x30: selected last card survives resize",
+    "160x24: selected last card survives resize",
+    "160x45: selected last card survives resize",
+    "long result: Markdown concealed and styled from the host theme",
+    "long result: independent PgDn/PgUp scrolling reaches both ends",
+    "narrow long result scrolls; changing selection resets details",
+    "closing disposes dialog bindings; navigation caused no mutations",
+    "fork/join: connectors meet card centres; ↑/↓ mark the selection's neighbours",
+    "isolation: the sandbox TUI opened no database outside the sandbox"
+  ],
+  "requests": [
+    {
+      "node": "owner",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "1",
+      "tools": []
+    },
+    {
+      "node": "3",
+      "tools": []
+    },
+    {
+      "node": "2",
+      "tools": []
+    },
+    {
+      "node": "4",
+      "tools": []
+    },
+    {
+      "node": "5",
+      "tools": []
+    },
+    {
+      "node": "6",
+      "tools": []
+    },
+    {
+      "node": "7",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "fork-split",
+      "tools": []
+    },
+    {
+      "node": "fork-a",
+      "tools": []
+    },
+    {
+      "node": "fork-c",
+      "tools": []
+    },
+    {
+      "node": "fork-b",
+      "tools": []
+    },
+    {
+      "node": "fork-join",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "get_goal",
+        "glob",
+        "grep",
+        "iolaus_flow",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    }
+  ],
+  "realBefore": {
+    ".config/opencode/opencode.json": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  },
+  "realAfter": {
+    ".config/opencode/opencode.json": "8da9de5fd0cf2f32deb8717593915fdfd3af2843506500e3dc1503cef00acfba",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      94985,
+      94910
+    ],
+    "forcedCleanup": [],
+    "survivors": []
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/config",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/project",
+    "databases": {
+      "atStart": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db-wal"
+      ],
+      "atEnd": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-responsive-qa-2fdjUx/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    "inheritedEnvironment": [
+      "PATH",
+      "TMPDIR"
+    ]
+  }
+}

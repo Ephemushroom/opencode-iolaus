@@ -1,0 +1,45 @@
+ ⠧ IOLAUS_TUI_QA_DONE
+
+  ┃                    ‹ All flows                                                                                              esc close
+  ┃  Run a plan-review Flow · plan-review: IOLAUS_TUI_TASK
+  ┃                    ✓ done in 25s  ━━━━━━━━━━━━ 6/6 · gen 2  ·  Review passed 2/3
+                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+     ✓ iolaus_flow [ac Outcome: completed · review passed 2/3 (6/6 settled)
+
+     ◈ Instructions up                                          │ momus · gpt-5.5            │
+                                                                ╰────────────────────────────╯
+     ✓ iolaus_flow [ac                                                        │
+                                                                              ▼
+     ◈ Instructions up                                          ╭─ ✓ Done ───────────────────╮                                            ...IOLAUS_TUI_TASK
+                                                                │ ↑ approve                ◇ │                                            /3 · done in 25s
+     ✓ iolaus_flow [ac                                          │ Approve the plan           │
+                                                                │ human · gate               │                                            trl+x d
+     ◈ Instructions up                                          ╰────────────────────────────╯
+                                                                              │
+     ✓ iolaus_flow [ac                                                        ▼                                                         █
+                                                                ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓                                          █
+     ◈ Instructions up                                          ┃ › execute                  ┃                                          █
+                                                                ┃ Execute the approved plan  ┃                                          █
+     ✓ iolaus_flow [ac                                          ┃ sisyphus · gpt-5.5         ┃                                          █
+                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                          █
+     ✓ iolaus_flow [ac
+                       ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────────────────────╮
+     ✓ iolaus_flow [ac │ ✓ execute · Execute the approved plan                                                                          │
+                       │ Status: Done · agent                                                                                           │
+     ✓ iolaus_flow [ac │ Agent: sisyphus · Model: openai/gpt-5.5 · Attempt: 1                                                           │
+                       │ Depends on: approve                                                                                            │
+     ✓ iolaus_flow [ac │ Unblocks: none (final node)                                                                                    │
+                       │                                                                                                                │
+                       │ Task [t expand +1 lines]                                                                                       │
+                       │ Execute the approved plan exactly. The plan is in <iolaus-dag-inputs>. Report what was done and how it         │
+                       │ was verified.                                                                                                  │
+                       │                                                                                                                │
+                       │ TASK:                                                                                                          │
+                       │ …                                                                                                              │
+  ┃                    │                                                                                                                │
+  ┃                    │ Result                                                                                                         │
+  ┃                    │ IOLAUS_TUI_EXECUTED                                                                                            │
+  ┃  Build · GPT-5.5 O ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interr ↑/↓ j/k select · Enter/o open · t task · Bksp/h list · PgUp/PgDn details · Esc close                               ui-qa-6IbOe0/project
+

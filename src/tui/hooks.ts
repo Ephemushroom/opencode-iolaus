@@ -2,7 +2,7 @@ import type { Context } from "@opencode/plugin/tui/context"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
 import { trace } from "../trace"
-import { createDagQuery, dagTarget, matchesDagEvent, type DagState, type DagTarget } from "./data"
+import { createDagListQuery, createDagQuery, dagTarget, emptyDagList, matchesDagEvent, type DagListState, type DagState, type DagTarget } from "./data"
 import type { DagViewRun } from "./view"
 
 const RECENT_EVENT_WINDOW_MS = 5_000
@@ -115,11 +115,11 @@ export function useDagAttention(context: Context) {
   })
 }
 
-export function useDagData(props: { readonly sessionID: string; readonly context: Context }, notify = false) {
+export function useDagData(props: { readonly sessionID: string; readonly context: Context; readonly runID?: string }, notify = false) {
   const { context } = props
   const rpc = context.client.rpc(IOLAUS_DAG_RPC)
-  const target = createMemo(() => dagTarget(context, props.sessionID))
-  const [state, setState] = createSignal<DagState>({ status: "loading", runs: [] })
+  const target = createMemo(() => dagTarget(context, props.sessionID, props.runID))
+  const [state, setState] = createSignal<DagState>({ status: "loading", runs: [], total: 0 })
   const notifier = notify ? createDagNotifier((options) => context.attention.notify(options)) : undefined
   const query = createDagQuery(
     (input, options) => rpc.snapshot(input, options),
@@ -162,6 +162,39 @@ export function useDagData(props: { readonly sessionID: string; readonly context
     })
   })
   return { rpc, target, state, refresh, runs: () => state().runs }
+}
+
+export function useDagListData(props: { readonly sessionID: string; readonly context: Context; readonly initialPageCount?: number; readonly selectedRunID: () => string | undefined }) {
+  const { context } = props
+  const rpc = context.client.rpc(IOLAUS_DAG_RPC)
+  const target = createMemo(() => dagTarget(context, props.sessionID))
+  const [state, setState] = createSignal<DagListState>(emptyDagList)
+  const query = createDagListQuery(
+    (input, options) => rpc.list(input, options),
+    (next) => setState(next),
+    { pageCount: props.initialPageCount, selectedRunID: props.selectedRunID },
+  )
+  const refresh = () => query.refresh(target())
+  createEffect(on(target, () => { void refresh() }))
+  onCleanup(() => query.dispose())
+  onMount(() => {
+    let last = Date.now()
+    const poll = setInterval(() => {
+      const interval = state().runs.some((run) => run.status === "running" || run.status === "paused") ? 3000 : 15000
+      if (Date.now() - last < interval) return
+      last = Date.now()
+      void refresh()
+    }, 1000)
+    onCleanup(() => clearInterval(poll))
+    const offUpdated = rpc.events.on("updated", (event) => {
+      const current = target()
+      if (!matchesDagEvent(current, event)) return
+      last = Date.now()
+      void refresh()
+    })
+    onCleanup(() => offUpdated())
+  })
+  return { state, runs: createMemo(() => state().runs), loadOlder: () => query.loadOlder(target()) }
 }
 
 export function useNow(interval = 1000) {

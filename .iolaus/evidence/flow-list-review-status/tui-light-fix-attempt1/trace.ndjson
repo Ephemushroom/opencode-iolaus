@@ -1,0 +1,76 @@
+{"event":"iolaus.tui.loaded","host":"2.4.3"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.4.3"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/project/.iolaus","created":["/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/.iolaus/iolaus-tui-qa-faYy7d/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.model","agent":"sisyphus","name":"Sisyphus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"prometheus","name":"Prometheus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.model","agent":"atlas","name":"Atlas","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"momus","name":"Momus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.dag.run.started","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"plan","sequence":2}
+{"event":"iolaus.dag.node.started","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"plan","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"prometheus","model":"openai/gpt-5.5","sessionID":"ses_dd061d755ffe9p74m2eI0cfv2E"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"scroll","nodeID":"plan"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.dag.node.completed","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"plan","sequence":4}
+{"event":"iolaus.dag.node.ready","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"review","sequence":5}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"review"}
+{"event":"iolaus.dag.node.started","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"review","sequence":6}
+{"event":"iolaus.dag.node.completed","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":1,"nodeID":"review","sequence":7}
+{"event":"iolaus.dag.loop.grown","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"review","sequence":8}
+{"event":"iolaus.dag.node.ready","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"plan1","sequence":9}
+{"event":"iolaus.dag.node.started","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"plan1","sequence":10}
+{"event":"iolaus.agent.rendered","agent":"prometheus","model":"openai/gpt-5.5","sessionID":"ses_dd061c1c3ffd1U91eYrQzE0a8F"}
+{"event":"iolaus.dag.node.completed","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"plan1","sequence":11}
+{"event":"iolaus.dag.node.ready","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"review1","sequence":12}
+{"event":"iolaus.dag.node.started","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"review1","sequence":13}
+{"event":"iolaus.dag.node.completed","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"review1","sequence":14}
+{"event":"iolaus.dag.node.waiting","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"nodeID":"approve","sequence":15}
+{"event":"iolaus.dag.run.paused","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","generation":2,"sequence":16}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"approve"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"approve"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","nodeID":"review"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"review"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e","nodeID":"approve"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"scroll","nodeID":"review1"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr","runID":"79ce197a-a37b-4df4-b380-6ac55476f92e"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"review"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dd061d7ccffejkCEBHWiuG66vr"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.tui.markdown.idle.failed","error":"NativeError: ot_session_post_stdout failed: OutputFailed"}

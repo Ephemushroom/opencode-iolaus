@@ -1,0 +1,95 @@
+timestamp=2026-12-01T08:28:21.782Z level=INFO run=21ee6c6c message="cli starting" version=2.4.3 channel=latest local=false args="[\"serve\",\"--stdio\",\"--port\",\"0\"]" role=cli
+timestamp=2026-12-01T08:28:21.837Z level=INFO run=21ee6c6c message="database schema bootstrap started" migrations=65 role=server
+timestamp=2026-12-01T08:28:21.844Z level=INFO run=21ee6c6c message="database schema bootstrap completed" migrations=65 durationMs=7 role=server
+timestamp=2026-12-01T08:28:21.879Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode type=directory ignores=6 http.span=16 role=server
+timestamp=2026-12-01T08:28:21.880Z level=INFO run=21ee6c6c message="watcher subscribe" path="/Library/Application Support" type=entries ignores=0 http.span=17 role=server
+timestamp=2026-12-01T08:28:21.881Z level=INFO run=21ee6c6c message="watcher started" path="/Library/Application Support" type=entries backend=node ignores=0 http.span=18 role=server
+timestamp=2026-12-01T08:28:21.881Z level=INFO run=21ee6c6c message="watcher subscribe" path=/ type=entries ignores=0 http.span=18 role=server
+timestamp=2026-12-01T08:28:21.881Z level=INFO run=21ee6c6c message="watcher started" path=/ type=entries backend=node ignores=0 http.span=18 role=server
+timestamp=2026-12-01T08:28:21.882Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private type=entries ignores=0 http.span=19 role=server
+timestamp=2026-12-01T08:28:21.882Z level=INFO run=21ee6c6c message="watcher started" path=/private type=entries backend=node ignores=0 http.span=19 role=server
+timestamp=2026-12-01T08:28:21.882Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var type=entries ignores=0 http.span=19 role=server
+timestamp=2026-12-01T08:28:21.882Z level=INFO run=21ee6c6c message="watcher started" path=/private/var type=entries backend=node ignores=0 http.span=19 role=server
+timestamp=2026-12-01T08:28:21.882Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders type=entries ignores=0 http.span=19 role=server
+timestamp=2026-12-01T08:28:21.883Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders type=entries backend=node ignores=0 http.span=20 role=server
+timestamp=2026-12-01T08:28:21.883Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy type=entries ignores=0 http.span=20 role=server
+timestamp=2026-12-01T08:28:21.883Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy type=entries backend=node ignores=0 http.span=20 role=server
+timestamp=2026-12-01T08:28:21.883Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries ignores=0 http.span=20 role=server
+timestamp=2026-12-01T08:28:21.883Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries backend=node ignores=0 http.span=20 role=server
+timestamp=2026-12-01T08:28:21.884Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries ignores=0 http.span=21 role=server
+timestamp=2026-12-01T08:28:21.884Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries backend=node ignores=0 http.span=21 role=server
+timestamp=2026-12-01T08:28:21.884Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L type=entries ignores=0 http.span=21 role=server
+timestamp=2026-12-01T08:28:21.884Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L type=entries backend=node ignores=0 http.span=21 role=server
+timestamp=2026-12-01T08:28:21.884Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag type=entries ignores=0 http.span=21 role=server
+timestamp=2026-12-01T08:28:21.885Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag type=entries backend=node ignores=0 http.span=22 role=server
+timestamp=2026-12-01T08:28:21.885Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home type=entries ignores=0 http.span=22 role=server
+timestamp=2026-12-01T08:28:21.885Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home type=entries backend=node ignores=0 http.span=22 role=server
+timestamp=2026-12-01T08:28:21.885Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project type=entries ignores=0 http.span=22 role=server
+timestamp=2026-12-01T08:28:21.886Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project type=entries backend=node ignores=0 http.span=23 role=server
+timestamp=2026-12-01T08:28:21.892Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode type=directory backend=fs-events ignores=6 http.span=29 role=server
+timestamp=2026-12-01T08:28:21.895Z level=INFO run=21ee6c6c message="location services booted" directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project workspaceID=undefined durationMs=28 http.span=32 role=server
+timestamp=2026-12-01T08:28:21.899Z level=INFO run=21ee6c6c message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist type=directory ignores=6 http.span=36 role=server
+timestamp=2026-12-01T08:28:21.899Z level=INFO run=21ee6c6c msg="loading plugin" id=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist entrypoint=file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist/index.js http.span=36 role=server
+timestamp=2026-12-01T08:28:21.938Z level=INFO run=21ee6c6c message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist type=directory backend=fs-events ignores=6 http.span=75 role=server
+timestamp=2026-12-01T08:28:21.938Z level=INFO run=21ee6c6c message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist/index.js type=file ignores=0 http.span=75 role=server
+timestamp=2026-12-01T08:28:21.938Z level=INFO run=21ee6c6c message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist/index.js type=file backend=node ignores=0 http.span=75 role=server
+timestamp=2026-12-01T08:28:22.241Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/AGENTS.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/.claude/CLAUDE.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/AGENTS.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/CLAUDE.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/CLAUDE.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/AGENTS.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/CLAUDE.md type=file ignores=0
+timestamp=2026-12-01T08:28:22.242Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/CLAUDE.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.249Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skill type=file ignores=0
+timestamp=2026-12-01T08:28:22.249Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skill type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.249Z level=INFO run=21ee6c6c message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skills type=file ignores=0
+timestamp=2026-12-01T08:28:22.249Z level=INFO run=21ee6c6c message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skills type=file backend=node ignores=0 role=server
+timestamp=2026-12-01T08:28:22.258Z level=INFO run=21ee6c6c message=event event.id=evt_230b81d72001LFpGKj3dpKrHUp event.created=1796113702258 event.type=provider.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project event.location.workspaceID=undefined event.data={} http.span=395 role=server
+timestamp=2026-12-01T08:28:22.265Z level=INFO run=21ee6c6c message=event event.id=evt_230b81d79001Ka6FBs85xgfEgA event.created=1796113702265 event.type=model.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project event.location.workspaceID=undefined event.data={} http.span=402 role=server
+timestamp=2026-12-01T08:28:22.267Z level=INFO run=21ee6c6c message=event event.id=evt_230b81d7b001Zsa2eFekhqwiky event.created=1796113702267 event.type=agent.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project event.location.workspaceID=undefined event.data={} http.span=404 role=server
+timestamp=2026-12-01T08:28:22.267Z level=INFO run=21ee6c6c message=event event.id=evt_230b81d7b002D6LGm6o0IiBHe9 event.created=1796113702267 event.type=command.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project event.location.workspaceID=undefined event.data={} http.span=404 role=server
+timestamp=2026-12-01T08:28:22.311Z level=WARN run=21ee6c6c message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+[0m
+> sisyphus · gpt-5.5
+[0m⚙ [0miolaus_flow {"action":"create","template":{"template":"ultrawork","task":"IOLAUS_ULTRAWORK_TASK","iterations":3,"executor":"sisyphus"}} 
+timestamp=2026-12-01T08:28:22.352Z level=WARN run=21ee6c6c message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+timestamp=2026-12-01T08:28:22.390Z level=WARN run=21ee6c6c message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+timestamp=2026-12-01T08:28:22.433Z level=WARN run=21ee6c6c message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+> sisyphus · gpt-5.5
+[0m⚙ [0miolaus_flow {"action":"snapshot","run_id":"086d3e3b-8891-4f88-bf48-40dddcbfeaf1"} 
+> sisyphus · gpt-5.5
+[0m⚙ [0miolaus_flow {"action":"approve","run_id":"086d3e3b-8891-4f88-bf48-40dddcbfeaf1","node_id":"accept","note":"QA approved"} 
+> sisyphus · gpt-5.5
+IOLAUS_QA_DONE
+> sisyphus · gpt-5.5
+IOLAUS_QA_DONE
+> sisyphus · gpt-5.5
+IOLAUS_QA_DONE
+timestamp=2026-12-01T08:28:23.911Z level=INFO run=21ee6c6c message="Sent HTTP response" http.span=1772 role=server http.method=GET http.url=/api/event http.status=200
+timestamp=2026-12-01T08:28:23.917Z level=INFO run=21ee6c6c message="shutdown started" signal=SIGTERM role=cli
+timestamp=2026-12-01T08:28:23.917Z level=INFO run=21ee6c6c message="watcher stopped" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist/index.js type=file http.span=2054 role=server
+timestamp=2026-12-01T08:28:23.917Z level=INFO run=21ee6c6c message="watcher stopped" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-flow-list-review-status/dist type=directory http.span=2054 role=server
+timestamp=2026-12-01T08:28:23.918Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skill type=file role=server
+timestamp=2026-12-01T08:28:23.918Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/skills type=file role=server
+timestamp=2026-12-01T08:28:23.919Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/CLAUDE.md type=file role=server
+timestamp=2026-12-01T08:28:23.919Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/AGENTS.md type=file role=server
+timestamp=2026-12-01T08:28:23.919Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/CLAUDE.md type=file role=server
+timestamp=2026-12-01T08:28:23.919Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project/AGENTS.md type=file role=server
+timestamp=2026-12-01T08:28:23.919Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode/AGENTS.md type=file role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path="/Library/Application Support" type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/ type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/home/project type=entries http.span=2069 role=server
+timestamp=2026-12-01T08:28:23.932Z level=INFO run=21ee6c6c message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-tK4p1L/ultrawork-dag/config/opencode type=directory http.span=2069 role=server
