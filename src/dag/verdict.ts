@@ -29,6 +29,11 @@ function lastLineContains(node: string, token: unknown): DagCondition {
   ] }
 }
 
+export function lastLineHasToken(payload: JsonValue | undefined, token: string): boolean {
+  const node = "reply"
+  return evaluateCondition(lastLineContains(node, token), new Map([[node, payload ?? null]]))
+}
+
 export function reviewVerdictCondition(node: string, verdict: Verdict, tokens = DEFAULT_VERDICT_TOKENS): DagCondition {
   const pass = lastLineContains(node, tokens.passIncludes)
   return verdict === "pass" ? pass : { all: [lastLineContains(node, tokens.failIncludes), { not: pass }] }

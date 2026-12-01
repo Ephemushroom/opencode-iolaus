@@ -198,8 +198,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - Node kinds: `agent` runs a child session; `judge` makes one `experimental.generate.text`
   call on the node's agent lane model with no session (its execution ref is
   `judge:<node>:<attempt>:<ts>`, the reply is returned by `wait`); `gate`
-  waits for a human. Template reviewers are judges except in hyperplan, whose
-  reviewer is an agent. The view identifies reviews by kind, loop membership, or
+  waits for a human. Template `reviewKind: "judge" | "agent"` selects text-only
+  review or a tool-using child (`review: true`, kind omitted); defaults remain judge
+  except hyperplan's agent. Agent reviewers inspect actual files/diffs and run checks,
+  and grown rounds preserve their kind and review flag. The view identifies reviews by kind, loop membership, or
   downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
   (`laneFallbacks` in `src/models.ts`) fills `fallbackModels` on agent and judge
@@ -396,7 +398,28 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   → `accept` gate. Both start with one review and carry a `loop` spec, like
   `ultrawork`: a FAIL appends `plan<n>`/`work<n>` and a fresh `review<n>` (which
   also receives the previous review) and rewires the tail (gate, executor) to it,
-  up to `iterations` rounds. Loop growth, new verdict conditions and review
+  up to `iterations` rounds. `MAX_LOOP_ROUNDS = 3` caps new/amended loops and template
+  iterations; stored higher caps still grow and retry under their original limit.
+  The tool exposes a typed `definition.loop` schema: define round 1 plus the loop,
+  never statically pre-unroll review/fix chains with `when`. Round 1 FAIL grows round 2
+  automatically. After round 2 FAIL with rounds left, a lightweight `kind: "judge"`
+  (`<review>-judge`, then first free canonical suffix starting at 2) reads upstream
+  work/review history and inherits the reviewer's lane/model/fallbacks/attempt cap.
+  The tail waits on both the failed review and this judge, with its condition unchanged.
+  Only `DECISION: CONTINUE` on the last non-empty line permits the next round; STOP
+  wins over CONTINUE and missing/ambiguous tokens fail closed. The next fix receives
+  the previous work, review and judge guidance; the tail then follows the new review.
+  Continuation judges are not review rounds in the view. If round 3 still fails, or
+  the judge stops after round 2, and all nodes completed/reused/skipped, `loop.exhausted`
+  then `run.failed` terminate the run with `stopReason: max_rounds | judge_stopped`.
+  Stored higher caps retain their limit, with a continuation judge before each round
+  after round 2. One waking failure notice
+  tells the owner to stop patching, diagnose non-convergence and rethink with the user,
+  not launch another fix loop. Implicit retry refuses exhaustion; explicit node retry
+  shrinks stale grown rounds and judges. Retrying a judge keeps it and drops later
+  rounds, restoring the tail's dependencies on both the prior review and that judge.
+  Actual node failures do not emit `loop.exhausted`.
+  Loop growth, new verdict conditions and review
   display match literal tokens on the last non-empty reply line; PASS wins if
   both match. A loop that could not grow (an empty token or prompt) is refused
   at create/amend, and a loop stored before that check neither throws nor grows.
@@ -461,9 +484,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   matching template and remain available for user interaction (calling `wait`
   is optional and blocks until terminal state, including across gates); a
   paused gate is the user's decision. The
-  `ultrawork` template unrolls the loop as `work` → `review` → `fix<n>` →
-  `review<n>` guarded by the previous verdict (up to `iterations`, default 3),
-  then an `accept` gate; worker prompts carry the ultrawork marker plus
+  `ultrawork` template starts with one work/review pair and an `accept` gate;
+  worker prompts carry the ultrawork marker plus
   `<iolaus-dag-child>`, which suppresses the DAG block so a child does the work
   instead of spawning another run. The loop is dynamic (`src/dag/loop.ts`): the
   template creates `work` → `review` → `accept` plus a `loop` spec, and when the

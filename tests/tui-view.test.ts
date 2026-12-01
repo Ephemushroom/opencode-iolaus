@@ -658,6 +658,8 @@ test("review nodes and run review summary surface pass, fail, running, pending, 
   expect(runStatusColor(completedWithFailedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
   expect(runLabelColor(completedWithFailedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
   expect(runDoingSummary(completedWithFailedReview)).toBe("Outcome: completed · review failed 3/3 (7/7 settled)")
+  expect(runDoingSummary({ ...completedWithFailedReview, status: "failed" })).toBe("Outcome: failed · review loop exhausted (3/3) (7/7 settled)")
+  expect(runDoingSummary({ ...completedWithFailedReview, status: "failed", reviewRounds: 4 })).toBe("Outcome: failed · review failed 3/4 (7/7 settled)")
 
   const parallelReviews: DagViewRun = {
     ...run,
@@ -669,8 +671,41 @@ test("review nodes and run review summary surface pass, fail, running, pending, 
     ],
   }
   expect(runReviewSummary(parallelReviews)).toMatchObject({ state: "failed", label: "Review failed", tone: "error" })
+  expect(runDoingSummary({ ...parallelReviews, status: "failed" })).toBe("Outcome: failed · review failed (3/3 settled)")
   expect(runStatusGlyph(parallelReviews)).toBe("✗")
   expect(runReviewSummary({ ...run, nodes: [node("work", "completed")] })).toBeUndefined()
+})
+
+test("a continuation judge is not a review round and explains a stopped run", () => {
+  const stopped: DagViewRun = { ...run, status: "failed", reviewRounds: 3, nodes: [
+    node("work", "completed"),
+    node("review", "completed", ["work"], { kind: "agent", review: { verdict: "fail", round: 1 } }),
+    node("work1", "completed", ["review"]),
+    node("review1", "completed", ["work1"], { kind: "agent", review: { verdict: "fail", round: 2 } }),
+    node("review-judge", "completed", ["review1"], { kind: "judge" }),
+    node("accept", "skipped", ["review1", "review-judge"], { kind: "gate" }),
+  ] }
+  expect(runReviewSummary(stopped)).toMatchObject({ state: "failed", label: "Review failed 2/3", round: 2, totalRounds: 3 })
+  expect(runDoingSummary(stopped)).toBe("Outcome: failed · continuation judge stopped after round 2/3 (6/6 settled)")
+  expect(runDoingSummary({ ...stopped, nodes: stopped.nodes.filter((node) => node.id !== "review-judge") })).toBe("Outcome: failed · review failed 2/3 (5/5 settled)")
+})
+
+test("a failed run with an unsettled sibling is not reported as an exhausted review loop", () => {
+  const nodes = (sibling: string) => [
+    node("work", "completed"),
+    node("review", "completed", ["work"], { kind: "judge", review: { verdict: "fail", round: 1 } }),
+    node("work1", "completed", ["review"]),
+    node("review1", "completed", ["work1"], { kind: "judge", review: { verdict: "fail", round: 2 } }),
+    node("work2", "completed", ["review1"]),
+    node("review2", "completed", ["work2"], { kind: "judge", review: { verdict: "fail", round: 3 } }),
+    node("side", sibling, ["work"]),
+  ]
+  const failed: DagViewRun = { ...run, status: "failed", reviewRounds: 3, nodes: nodes("interrupted") }
+  expect(runReviewSummary(failed)).toMatchObject({ state: "failed", round: 3, totalRounds: 3 })
+  expect(runDoingSummary(failed)).toBe("Outcome: failed (6/7 settled)")
+  expect(runDoingSummary({ ...failed, nodes: nodes("blocked") })).toBe("Outcome: failed (6/7 settled)")
+  // Once every node has settled, the same failed review at its last round is the loop running out of rounds.
+  expect(runDoingSummary({ ...failed, nodes: nodes("completed") })).toBe("Outcome: failed · review loop exhausted (3/3) (7/7 settled)")
 })
 
 test("a passed parallel review cannot hide an execution failure in either node order", () => {

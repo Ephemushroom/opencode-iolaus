@@ -1,5 +1,26 @@
-import { DEFAULT_VERDICT_TOKENS, reviewVerdict, reviewVerdictCondition, testsReviewVerdict, verdictTokensValid } from "./verdict"
-import type { DagCondition, DagDefinition, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord } from "./types"
+import { DEFAULT_VERDICT_TOKENS, lastLineHasToken, reviewVerdict, reviewVerdictCondition, testsReviewVerdict } from "./verdict"
+import type { DagCondition, DagDefinition, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord, JsonValue } from "./types"
+
+export const MAX_LOOP_ROUNDS = 3
+export const LOOP_JUDGE_AFTER_ROUNDS = 2
+export const LOOP_JUDGE_CONTINUE = "DECISION: CONTINUE"
+export const LOOP_JUDGE_STOP = "DECISION: STOP"
+
+export function isLoopJudgeID(id: string, loop: DagLoop): boolean {
+  const base = `${loop.review}-judge`
+  return id === base || (id.startsWith(base) && /^[1-9]\d*$/.test(id.slice(base.length)))
+}
+
+export function loopJudgeDecision(payload: JsonValue | undefined): "continue" | "stop" | undefined {
+  if (lastLineHasToken(payload, LOOP_JUDGE_STOP)) return "stop"
+  if (lastLineHasToken(payload, LOOP_JUDGE_CONTINUE)) return "continue"
+  return undefined
+}
+
+export function continuationJudge(definition: DagDefinition, reviewID: string): DagNodeDefinition | undefined {
+  const loop = definition.loop
+  return loop ? definition.nodes.find((node) => isLoopJudgeID(node.id, loop) && node.dependsOn.includes(reviewID)) : undefined
+}
 
 /**
  * The scheduler's round: any positive integer suffix, as the released loop has
@@ -68,9 +89,27 @@ export function loopState(definition: DagDefinition): { readonly latestReview: s
   return { latestReview: latest?.id ?? loop.review, rounds }
 }
 
+export function loopExhausted(run: DagRunRecord): { readonly nodeID: string; readonly rounds: number; readonly maxRounds: number; readonly stopReason: "max_rounds" | "judge_stopped"; readonly judgeNodeID?: string } | undefined {
+  const loop = run.definition.loop
+  const state = loopState(run.definition)
+  if (!loop || !state || loopProblem(loop)) return undefined
+  const record = run.nodes.find((node) => node.definition.id === state.latestReview)
+  if ((record?.status !== "completed" && record?.status !== "reused") || reviewVerdict(record.result?.payload, loop) !== "fail") return undefined
+  const result = { nodeID: state.latestReview, rounds: state.rounds, maxRounds: loop.maxRounds }
+  if (state.rounds >= loop.maxRounds) return { ...result, stopReason: "max_rounds" }
+  if (state.rounds >= LOOP_JUDGE_AFTER_ROUNDS) {
+    const judge = continuationJudge(run.definition, state.latestReview)
+    const judgeRecord = judge ? run.nodes.find((node) => node.definition.id === judge.id) : undefined
+    if (judge && (judgeRecord?.status === "completed" || judgeRecord?.status === "reused") && loopJudgeDecision(judgeRecord.result?.payload) !== "continue")
+      return { ...result, stopReason: "judge_stopped", judgeNodeID: judge.id }
+  }
+  return undefined
+}
+
 export function classifyReview(node: DagNodeRecord, definition: DagDefinition): { verdict?: "pass" | "fail"; round?: number } | undefined {
   const { id, kind } = node.definition
   const { loop } = definition
+  if (loop && isLoopJudgeID(id, loop)) return undefined
   const round = loop ? displayRound(id, loop.review) : undefined
   const testedBy = (tokens: typeof DEFAULT_VERDICT_TOKENS) => definition.nodes.some((other) =>
     other.id !== id && other.when && testsReviewVerdict(other.when, id, tokens))
@@ -105,18 +144,49 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   const fixID = `${loop.fix}${suffix}`, reviewID = `${loop.review}${suffix}`
   const reviewer = run.definition.nodes.find((node) => node.id === loop.review)!
   const executor = run.definition.nodes.find((node) => node.id === loop.fix)!
+  const tail = new Set(loop.tail ?? [])
+  const existingJudge = state.rounds >= LOOP_JUDGE_AFTER_ROUNDS ? continuationJudge(run.definition, settled) : undefined
+  if (state.rounds >= LOOP_JUDGE_AFTER_ROUNDS) {
+    if (!existingJudge) {
+      const base = `${loop.review}-judge`
+      let judgeID = base
+      for (let suffix = 2; taken.has(judgeID); suffix++) judgeID = `${base}${suffix}`
+      const ancestors = new Set<string>()
+      const byID = new Map(run.definition.nodes.map((node) => [node.id, node]))
+      const visit = (id: string) => {
+        if (ancestors.has(id)) return
+        ancestors.add(id)
+        for (const dependency of byID.get(id)?.dependsOn ?? []) visit(dependency)
+      }
+      visit(settled)
+      const judge: DagNodeDefinition = {
+        id: judgeID, title: `Judge round ${state.rounds + 1}`, kind: "judge", agent: reviewer.agent,
+        ...(reviewer.model !== undefined ? { model: reviewer.model } : {}),
+        ...(reviewer.fallbackModels !== undefined ? { fallbackModels: reviewer.fallbackModels } : {}),
+        ...(reviewer.maxAttempts !== undefined ? { maxAttempts: reviewer.maxAttempts } : {}),
+        dependsOn: [settled],
+        inputs: [...new Set(run.definition.nodes.filter((node) => ancestors.has(node.id) &&
+          (scheduledRound(node.id, loop.fix) !== undefined || scheduledRound(node.id, loop.review) !== undefined)).map((node) => node.id))].map((node) => ({ node })),
+        prompt: `Inspect the work and review history across rounds 1..${state.rounds} in <iolaus-dag-inputs>. Decide whether entering ${state.rounds + 1 === loop.maxRounds ? "final " : ""}round ${state.rounds + 1} is likely to converge cleanly. If so, briefly state what the next fix must focus on and choose ${LOOP_JUDGE_CONTINUE}. If blockers are repeating, expanding, or exposing a specification or approach flaw, explain the root cause for the user and choose ${LOOP_JUDGE_STOP}. End with exactly one line: ${LOOP_JUDGE_CONTINUE} or ${LOOP_JUDGE_STOP}.`,
+      }
+      const tailNodes = run.definition.nodes.filter((node) => tail.has(node.id)).map((node) => node.dependsOn.includes(settled)
+        ? { ...node, dependsOn: [...new Set([...node.dependsOn, judgeID])] } : node)
+      return { ...run.definition, nodes: [...run.definition.nodes.filter((node) => !tail.has(node.id)), judge, ...tailNodes] }
+    }
+    const judgeRecord = run.nodes.find((node) => node.definition.id === existingJudge.id)
+    if (judgeRecord?.status !== "completed" || loopJudgeDecision(judgeRecord.result?.payload) !== "continue") return undefined
+  }
   // The work this review judged: the fix it depends on, which is `fix<round - 1>` whenever the names are canonical.
   const previousWork = record.definition.dependsOn.find((id) => scheduledRound(id, loop.fix) !== undefined)
     ?? (round === 1 ? loop.fix : `${loop.fix}${round - 1}`)
-  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [settled], inputs: [{ node: previousWork }, { node: settled }], when: undefined }
+  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined }
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
   const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${round}`, prompt: loop.reviewerPrompt.replaceAll("{round}", String(round)), dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined }
-  const tail = new Set(loop.tail ?? [])
   // Tail nodes follow the newest review, and their inputs naming the previous work read the newest work.
   const nodes = run.definition.nodes.map((node) => tail.has(node.id)
     ? {
         ...node,
-        dependsOn: node.dependsOn.map((d) => d === settled ? reviewID : d),
+        dependsOn: [...new Set(node.dependsOn.filter((dependency) => dependency !== existingJudge?.id).map((dependency) => dependency === settled ? reviewID : dependency))],
         ...(node.dependsOn.includes(settled) ? { when: reviewVerdictCondition(reviewID, "pass", loop) } : {}),
         ...(node.inputs ? { inputs: node.inputs.map((input) => input.node === previousWork ? { ...input, node: fixID } : input.node === settled ? { ...input, node: reviewID } : input) } : {}),
       }
@@ -145,15 +215,21 @@ export function shrinkLoop(definition: DagDefinition, rerun: ReadonlySet<string>
   const isReview = (id: string) => scheduledRound(id, loop.review) !== undefined
   const isGrownFix = (id: string) => id !== loop.fix && scheduledRound(id, loop.fix) !== undefined
   // Each dropped node, with the surviving review whose verdict it was grown from.
-  const grown = new Map<string, { readonly from: string; readonly kind: "fix" | "review" }>()
+  const grown = new Map<string, { readonly from: string; readonly kind: "fix" | "review" | "judge" }>()
+  const byID = new Map(definition.nodes.map((node) => [node.id, node]))
   for (let found = true; found;) {
     found = false
     for (const node of definition.nodes) {
       if (grown.has(node.id)) continue
-      if (isGrownFix(node.id)) {
+      if (isLoopJudgeID(node.id, loop)) {
         const answered = node.dependsOn.find((id) => isReview(id) && (rerun.has(id) || grown.has(id)))
         if (answered === undefined) continue
-        grown.set(node.id, { from: grown.get(answered)?.from ?? answered, kind: "fix" }); found = true
+        grown.set(node.id, { from: grown.get(answered)?.from ?? answered, kind: "judge" }); found = true
+      } else if (isGrownFix(node.id)) {
+        const answered = node.dependsOn.find((id) => (isReview(id) || isLoopJudgeID(id, loop)) && (rerun.has(id) || grown.has(id)))
+        if (answered === undefined) continue
+        const from = grown.get(answered)?.from ?? (isLoopJudgeID(answered, loop) ? byID.get(answered)!.dependsOn.find(isReview)! : answered)
+        grown.set(node.id, { from, kind: "fix" }); found = true
       } else if (isReview(node.id) && node.id !== loop.review) {
         const fix = node.dependsOn.find((id) => grown.get(id)?.kind === "fix")
         if (fix === undefined) continue
@@ -162,18 +238,21 @@ export function shrinkLoop(definition: DagDefinition, rerun: ReadonlySet<string>
     }
   }
   if (!grown.size) return undefined
-  const byID = new Map(definition.nodes.map((node) => [node.id, node]))
   // What a tail read from a dropped round, it reads from the review that round answered and the work that review judged.
   const rename = (id: string) => {
     const entry = grown.get(id)
     if (!entry) return id
-    return entry.kind === "review" ? entry.from : byID.get(entry.from)?.dependsOn.find((dependency) => scheduledRound(dependency, loop.fix) !== undefined) ?? loop.fix
+    return entry.kind !== "fix" ? entry.from : byID.get(entry.from)?.dependsOn.find((dependency) => scheduledRound(dependency, loop.fix) !== undefined) ?? loop.fix
   }
   const tail = new Set(loop.tail ?? [])
   const follows = (node: DagNodeDefinition) => tail.has(node.id) || node.dependsOn.some((id) => grown.has(id)) || (node.inputs ?? []).some((input) => grown.has(input.node))
   return { ...definition, nodes: definition.nodes.filter((node) => !grown.has(node.id)).map((node) => follows(node) ? {
     ...node,
-    dependsOn: [...new Set(node.dependsOn.map(rename))],
+    dependsOn: [...new Set(node.dependsOn.flatMap((id) => {
+      const dependency = rename(id)
+      const judge = tail.has(node.id) ? continuationJudge(definition, dependency) : undefined
+      return judge && !grown.has(judge.id) && rerun.has(judge.id) ? [dependency, judge.id] : [dependency]
+    }))],
     ...(node.when ? { when: renamed(node.when, rename) } : {}),
     ...(node.inputs ? { inputs: node.inputs.map((input) => ({ ...input, node: rename(input.node) })) } : {}),
   } : node) }

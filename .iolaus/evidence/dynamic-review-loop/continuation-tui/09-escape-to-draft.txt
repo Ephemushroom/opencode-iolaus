@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 12ms · 2500.0 tok/s
+
+  ┃
+  ┃  IOLAUS_TUI_HISTORY_4
+  ┃
+
+     ✓ iolaus_flow [action=create]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 24ms · 3333.3 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 21ms · 555.6 tok/s
+
+  ┃
+  ┃  IOLAUS_TUI_CALL_OWNER
+  ┃
+
+     ✓ Quick Subagent — Check TUI call history
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 43ms · 3333.3 tok/s
+
+     ↳ Quick finished · Check TUI call history
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 19ms · 2500.0 tok/s
+
+  ┃
+  ┃  historydraXft
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qc1d9pgd1hq599hhhw_z2l2w000…/T/iolaus-tui-qa-RqJr6Y/project  15 (0%) · $0.01  ctrl+p commands
+

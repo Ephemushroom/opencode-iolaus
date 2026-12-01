@@ -84,7 +84,9 @@ const server = http.createServer(async (req, res) => {
      const messageText = (body.input ?? []).filter((item) => item?.type === "message").map((item) => JSON.stringify(item)).join("\n")
      const childNode = active.dag ? (messageText.match(/IOLAUS_DAG_NODE(?:_([A-Z]+))?/) ?? undefined) : undefined
      let text = "IOLAUS_QA_DONE"
-     if (active.template === "ultrawork" && messageText.includes("You are the reviewer node")) {
+     if (active.template === "ultrawork" && messageText.includes("Inspect the work and review history across rounds")) {
+       text = "Focus the final fix on scenario 3 evidence.\nDECISION: CONTINUE"
+     } else if (active.template === "ultrawork" && messageText.includes("You are the reviewer node")) {
        // Scripted loop: round 0 and round 1 fail, round 2 passes.
        call = undefined
        text = messageText.includes("Round 2:") ? "All scenarios verified.\nVERDICT: PASS" : "Scenario 3 lacks evidence.\nVERDICT: FAIL"
@@ -484,9 +486,9 @@ try {
          assert.ok(children.every((r) => !r.instructions.includes("<iolaus-mode-dag")), "a DAG worker child was told to create another run")
           assert.ok(children.every((r) => !r.instructions.includes("<ultrawork-mode>") && r.instructions.includes("<iolaus-flow-child>")), "DAG worker children inherited the owner mode or lacked the child contract")
          const order = traces.filter((t) => t.event === "iolaus.dag.node.completed").map((t) => t.nodeID)
-         assert.deepEqual(order, ["work", "review", "work1", "review1", "work2", "review2"], `loop rounds ran out of order: ${order}`)
+          assert.deepEqual(order, ["work", "review", "work1", "review1", "review-judge", "work2", "review2"], `loop rounds ran out of order: ${order}`)
          // Dynamic loop: the graph started as work/review/accept and grew one pair per FAIL; reviews are judge nodes (no child session).
-         assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1"], "loop did not grow once per FAIL")
+          assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1", "review-judge"], "loop did not judge continuation before round 3")
          const childSessions = traces.filter((t) => t.event === "iolaus.agent.rendered" && t.agent === "momus")
          assert.equal(childSessions.length, 0, "judge reviews must not open a momus child session")
          if (!scenario.gateless) {
@@ -500,16 +502,17 @@ try {
          assert.ok((work ?? "").includes("<iolaus-mode:ultrawork>"), "work child prompt lacks the ultrawork marker")
          assert.ok(traces.some((t) => t.event === "iolaus.mode.rendered" && t.dag === "ultrawork"), "commanding session did not render the DAG instruction")
          const fix2 = texts.find((t) => t.includes("Round 2: the reviewer rejected"))
-         assert.ok(fix2 && fix2.includes("IOLAUS_ULTRAWORK_FIX1") && fix2.includes("Scenario 3 lacks evidence"), "work2 prompt lacks the previous fix and review inputs")
+          assert.ok(fix2 && fix2.includes("IOLAUS_ULTRAWORK_FIX1") && fix2.includes("Scenario 3 lacks evidence"), "work2 prompt lacks the previous fix and review inputs")
+          assert.ok(fix2.includes("Focus the final fix on scenario 3 evidence"), "work2 lacks continuation judge guidance")
          if (scenario.gateless) {
            // The review ends the graph, so the run has no pending node when it settles FAIL: it must stay open to
            // grow the round, and complete exactly once after the last growth.
-           assert.deepEqual(order, ["work", "review", "work1", "review1", "work2", "review2"], `gateless loop rounds ran out of order: ${order}`)
-           assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1"], "gateless loop did not grow once per FAIL")
+            assert.deepEqual(order, ["work", "review", "work1", "review1", "review-judge", "work2", "review2"], `gateless loop rounds ran out of order: ${order}`)
+            assert.deepEqual(traces.filter((t) => t.event === "iolaus.dag.loop.grown").map((t) => t.nodeID), ["review", "review1", "review-judge"], "gateless loop did not judge continuation before round 3")
            assert.ok(!traces.some((t) => t.event === "iolaus.dag.node.waiting"), "a gate:false loop must not wait at a gate")
            const completed = traces.filter((t) => t.event === "iolaus.dag.run.completed")
            assert.equal(completed.length, 1, `the gateless run completed ${completed.length} times`)
-           assert.equal(completed[0].generation, 3, "the gateless run completed before its last grown round ran")
+            assert.equal(completed[0].generation, 4, "the gateless run completed before its last grown round ran")
          }
        }
        if (scenario.template === "unavailable") {

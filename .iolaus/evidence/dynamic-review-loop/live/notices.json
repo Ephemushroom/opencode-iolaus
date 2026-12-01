@@ -1,0 +1,42 @@
+[
+  {
+    "runID": "65a5c12c-da0a-4664-9987-e2822460ad82",
+    "text": "Iolaus Flow notice 2afb235f-6a9b-4777-bc6e-613a2ca9c197: \"dynamic\" (65a5c12c-da0a-4664-9987-e2822460ad82). The run completed. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry.",
+    "metadata": {
+      "iolaus_flow_notice": "2afb235f-6a9b-4777-bc6e-613a2ca9c197",
+      "iolaus_dag_run": "65a5c12c-da0a-4664-9987-e2822460ad82"
+    }
+  },
+  {
+    "runID": "755f53ad-3c32-41a6-a8b0-c7bc1fb70b85",
+    "text": "Iolaus Flow notice 5cf31dc7-7aa9-4d91-ae2e-6f82f1cab9af: \"goal-review: QA_LOOP_TEMPLATE\" (755f53ad-3c32-41a6-a8b0-c7bc1fb70b85). The run completed. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry.",
+    "metadata": {
+      "iolaus_flow_notice": "5cf31dc7-7aa9-4d91-ae2e-6f82f1cab9af",
+      "iolaus_dag_run": "755f53ad-3c32-41a6-a8b0-c7bc1fb70b85"
+    }
+  },
+  {
+    "runID": "5c383671-a859-436e-9085-ebe79b8b36d5",
+    "text": "Iolaus Flow notice cd678b9a-eebf-4976-a620-5f2b7def4768: \"exhausted\" (5c383671-a859-436e-9085-ebe79b8b36d5). The run failed because its review loop reached its 2-round limit without passing (review node review1). Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.",
+    "metadata": {
+      "iolaus_flow_notice": "cd678b9a-eebf-4976-a620-5f2b7def4768",
+      "iolaus_dag_run": "5c383671-a859-436e-9085-ebe79b8b36d5"
+    }
+  },
+  {
+    "runID": "a72d9c54-15e7-49ae-b22d-920bb64d3867",
+    "text": "Iolaus Flow notice 907ebcb5-bae5-4638-b095-b4430ec9da34: \"judge-stop\" (a72d9c54-15e7-49ae-b22d-920bb64d3867). The run failed because after 2 failed review rounds (review node review1), continuation judge review-judge decided NOT to enter round 3 of 3. Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review-judge and review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.",
+    "metadata": {
+      "iolaus_flow_notice": "907ebcb5-bae5-4638-b095-b4430ec9da34",
+      "iolaus_dag_run": "a72d9c54-15e7-49ae-b22d-920bb64d3867"
+    }
+  },
+  {
+    "runID": "c5da5c3a-93c7-480a-9dfc-c2de77588241",
+    "text": "Iolaus Flow notice 49e8544e-2bf6-4d58-a9a8-23b715d80ac1: \"judge-continue\" (c5da5c3a-93c7-480a-9dfc-c2de77588241). The run failed because its review loop reached its 3-round limit without passing (review node review2). Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review2), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.",
+    "metadata": {
+      "iolaus_flow_notice": "49e8544e-2bf6-4d58-a9a8-23b715d80ac1",
+      "iolaus_dag_run": "c5da5c3a-93c7-480a-9dfc-c2de77588241"
+    }
+  }
+]

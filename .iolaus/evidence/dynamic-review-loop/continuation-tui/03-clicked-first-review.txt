@@ -1,0 +1,45 @@
+ ⠋ IOLAUS_TUI_QA_DONE
+
+  ┃                    ‹ All flows                                                                                              esc close
+  ┃  Run a plan-review Flow · plan-review: IOLAUS_TUI_TASK
+  ┃                    ⏸ waiting approval · 9s  ━━━━━━━━━━━━ 4/6 · gen 2  ·  Review passed 2/3
+                       Models: prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+     ✓ iolaus_flow [ac Awaiting approval: approve · Approve the plan
+
+     ◈ Instructions up                                          ╭─ ✓ Done ───────────────────╮                                          █
+                                                                │ ↑ plan                     │                                          █
+     ✓ iolaus_flow [ac                                          │ Write the plan             │                                          █
+                                                                │ prometheus · gpt-5.5       │                                          █ oval · 9s ╌╌╌╌╌╌╌╮
+     ◈ Instructions up                                          ╰────────────────────────────╯                                          █ ..OLAUS_TUI_TASK ╎
+                                                                              │                                                         █ 6 · gen 2        ╎
+     ✓ iolaus_flow [ac                                                        ▼                                                           /3               ╎
+                                                                ┏━ ✗ Review failed #1 ━━━━━━━┓                                            lan            ◇ ╎
+     ◈ Instructions up                                          ┃ › review                 ⚖ ┃                                            n                ╎
+                                                                ┃ Review the plan            ┃                                            an   · r1 fail ⚖ ╎
+     ✓ iolaus_flow [ac                                          ┃ momus · gpt-5.5            ┃                                                             ╎
+                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                            1    · r2 pass ⚖ ╎
+     ◈ Instructions up                                                        │                                                           pproved plan     ╎
+                                                                              ▼                                                           ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     ✓ iolaus_flow [ac                                          ╭─ ✓ Done ───────────────────╮
+                                                                │ ↓ plan1                    │                                            trl+x d
+     ✓ iolaus_flow [ac
+                       ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────────────╮█
+                       │ ✗ review · Review the plan                                                                                    │█
+                       │ Status: Review failed (round 1) · judge                                                                       │█
+                       │ Agent: momus · Model: openai/gpt-5.5 · Attempt: 1                                                             │█
+                       │ Depends on: plan                                                                                              │█
+                       │ Unblocks: plan1                                                                                               │█
+                       │ Judge nodes use a model call without a session.                                                               │█
+                       │                                                                                                               │█
+                       │ Task [t expand +5 lines]                                                                                      │█
+                       │ You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it           │█
+                       │ against the task below. Be concrete: name each defect with where it is and what would fix it. End your        │█
+                       │ reply with exactly one line, either "VERDICT: PASS" or "VERDICT: FAIL", followed by nothing else.             │█
+                       │                                                                                                               │█
+  ┃                    │ …                                                                                                             │█
+  ┃                    │                                                                                                               │
+  ┃                    │ Result                                                                                                        │
+  ┃  Build · GPT-5.5 O │ Step 2 has no verification; do not use "VERDICT: PASS".                                                       │
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝■■■■■■ esc interr ↑/↓ j/k select · t task · c cancel flow · Bksp/h list · PgUp/PgDn details · Esc close                              ui-qa-RqJr6Y/project
+

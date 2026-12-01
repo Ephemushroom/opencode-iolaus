@@ -337,6 +337,7 @@ export interface DagEvent {
     | "node.approved"
     | "node.rejected"
     | "loop.grown"
+    | "loop.exhausted"
     | "node.fallback"
     | "node.escalated"
     | "run.paused"

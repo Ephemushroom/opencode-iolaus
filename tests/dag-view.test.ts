@@ -136,6 +136,11 @@ test("review classification recognizes judges, loop rounds and downstream verdic
   expect(classifyReview(answered(judge, REVIEW_VERDICT_FAIL, "running"), standalone)).toEqual({})
   expect(classifyReview(answered(judge, REVIEW_VERDICT_FAIL, "reused"), standalone)).toEqual({})
 
+  for (const id of ["audit-judge", "audit-judge2"]) {
+    const continuation = answered(record(id, { kind: "judge", dependsOn: ["audit1"] }), { text: "DECISION: STOP" })
+    expect(classifyReview(continuation, runOf("flow", [continuation], { definition: { loop } }).definition)).toBeUndefined()
+  }
+
   const audit = record("audit")
   const loopDefinition = runOf("flow", [record("work"), audit, record("audit1"), record("audit2")], { definition: { loop } }).definition
   expect(classifyReview(audit, loopDefinition)).toEqual({ round: 1 })

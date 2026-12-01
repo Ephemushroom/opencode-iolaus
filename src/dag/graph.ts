@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path"
 import { validateCondition } from "./condition"
 import { DagValidationError } from "./graph-error"
-import { loopProblem } from "./loop"
+import { loopProblem, MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagNodeDefinition } from "./types"
 
 export { DagValidationError }
@@ -14,7 +14,8 @@ export function isJudge(node: DagNodeDefinition): boolean {
   return node.kind === "judge"
 }
 
-export function validateDefinition(definition: DagDefinition): void {
+export function validateDefinition(definition: DagDefinition, options?: { readonly maxLoopRounds?: number }): void {
+  const maxLoopRounds = options?.maxLoopRounds ?? MAX_LOOP_ROUNDS
   if ("rescue" in definition || "ownerModel" in definition) throw new DagValidationError("Owner-model rescue is a global option, not a flow option")
   if (definition.schemaVersion !== 1) throw new DagValidationError("Unsupported DAG schema version")
   if (!definition.name.trim()) throw new DagValidationError("DAG name must be nonempty")
@@ -67,7 +68,7 @@ export function validateDefinition(definition: DagDefinition): void {
     const loop = definition.loop
     if (!nodes.has(loop.review)) throw new DagValidationError(`Loop review node is unknown: ${loop.review}`)
     if (!nodes.has(loop.fix)) throw new DagValidationError(`Loop fix node is unknown: ${loop.fix}`)
-    if (!Number.isInteger(loop.maxRounds) || loop.maxRounds < 1 || loop.maxRounds > 10) throw new DagValidationError("Loop maxRounds must be an integer from 1 to 10")
+    if (!Number.isInteger(loop.maxRounds) || loop.maxRounds < 1 || loop.maxRounds > maxLoopRounds) throw new DagValidationError(`Loop maxRounds must be an integer from 1 to ${maxLoopRounds}`)
     // Both tokens and both prompts are read when the loop grows; the scheduler reads them through the same
     // predicate, so a loop accepted here can always grow and a stored malformed one is never half-read.
     const problem = loopProblem(loop)

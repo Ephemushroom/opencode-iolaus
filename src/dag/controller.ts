@@ -4,7 +4,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Scope } from "effect"
 import { evaluateCondition } from "./condition"
 import { DagRunnerError, DagValidationError, errorMessage } from "./errors"
 import { dependencyState, isGate, validateDefinition } from "./graph"
-import { growLoop, loopState, shrinkLoop } from "./loop"
+import { continuationJudge, growLoop, isLoopJudgeID, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
 import { fingerprint, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
 import { DagStore, DagWriteConflict, resolveDagDatabasePath, type ListRunsOptions, type QuestionMutation } from "./store"
@@ -213,9 +213,9 @@ export function createDagController(options: DagControllerOptions): DagControlle
 
   const trace = (event: string, data: Record<string, unknown> = {}) => options.trace?.(event, data)
   const directoryAllowed = options.directoryAllowed ?? ((directory: string) => sameRepository(options.directory, directory))
-  const prepare = (input: DagDefinition): DagDefinition => {
+  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }): DagDefinition => {
     const definition = applyDefaultModels(input, options.defaultModel, options.fallbackModels)
-    validateDefinition(definition)
+    validateDefinition(definition, validation)
     if (definition.directory !== undefined && !directoryAllowed(definition.directory))
       throw new DagValidationError(`directory ${definition.directory} is not a worktree of this project's repository`)
     return definition
@@ -306,12 +306,26 @@ export function createDagController(options: DagControllerOptions): DagControlle
     if (!run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped")) return run.status === "cancelled" ? "cancelled" : "failed"
     // A flow whose review is its last node reaches this point before `grow` runs. Completing here would emit the
     // terminal event and stop the growth, so a rejected review could never repair itself.
-    return growthPending(run) ? "running" : "completed"
+    return growthPending(run) ? "running" : loopExhausted(run) ? "failed" : "completed"
   }
   const commitStatus = (run: DagRunRecord, events: readonly RunEvent[], questions: readonly QuestionMutation[] = [], steering: readonly DagSteerRequest[] = []): DagRunRecord => {
     const status = deriveRunStatus(run)
     const updated = status === run.status ? run : { ...run, status, updatedAt: now() }
-    const nextEvents = updated !== run && (status === "paused" || terminal(status)) ? [...events, { type: `run.${status}` } as const] : events
+    let nextEvents: readonly RunEvent[] = updated !== run && (status === "paused" || terminal(status)) ? [...events, { type: `run.${status}` } as const] : events
+    const exhausted = loopExhausted(run)
+    if (updated !== run && status === "failed" && exhausted && run.nodes.every((node) => node.status === "completed" || node.status === "reused" || node.status === "skipped")) {
+      const stopped = exhausted.stopReason === "judge_stopped"
+      const message = stopped
+        ? `Continuation judge (${exhausted.judgeNodeID}) stopped the review loop after round ${exhausted.rounds} of ${exhausted.maxRounds} instead of entering round ${exhausted.rounds + 1}`
+        : `Review loop reached its ${exhausted.maxRounds}-round limit without passing`
+      const payload = { stopReason: exhausted.stopReason, reviewNodeID: exhausted.nodeID,
+        ...(stopped ? { judgeNodeID: exhausted.judgeNodeID! } : {}), rounds: exhausted.rounds, maxRounds: exhausted.maxRounds, message }
+      const nodeID = stopped ? exhausted.judgeNodeID : exhausted.nodeID
+      nextEvents = [...events,
+        { type: "loop.exhausted", nodeID, payload },
+        { type: "run.failed", nodeID, payload: { reason: "loop_exhausted", ...payload } },
+      ]
+    }
     commitEvents(updated, nextEvents, questions, false, steering)
     notify(updated)
     return updated
@@ -786,7 +800,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const next = growLoop(run, nodeID)
     if (!next) return
     attempted?.(run.generation)
-    const definition = yield* validated(() => prepare(next))
+    const definition = yield* validated(() => prepare(next, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }))
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
     retryConflict(() => {
@@ -804,7 +818,12 @@ export function createDagController(options: DagControllerOptions): DagControlle
         return { definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending" as const, attempt: 0, createdAt: now(), updatedAt: now() }
       })
       const grown: DagRunRecord = { ...latest, definition, fingerprint: graphFingerprint(definition), generation: latest.generation + 1, status: "running", nodes, updatedAt: now() }
-      event(grown, "loop.grown", nodeID, { round: definition.nodes.filter((node) => node.id.startsWith(`${run.definition.loop!.fix}`)).length })
+      const previousState = loopState(latest.definition)!
+      const nextState = loopState(definition)!
+      const addedJudge = definition.nodes.find((node) => !previousByID.has(node.id) && isLoopJudgeID(node.id, definition.loop!))
+      const judgeNode = continuationJudge(latest.definition, nodeID)
+      if (addedJudge) event(grown, "loop.grown", nodeID, { phase: "judge", judgeNodeID: addedJudge.id, round: previousState.rounds, nextRound: previousState.rounds + 1 })
+      else event(grown, "loop.grown", judgeNode?.id ?? nodeID, { round: nextState.rounds })
     })
   }))
 
@@ -1139,7 +1158,12 @@ export function createDagController(options: DagControllerOptions): DagControlle
       // Without a node id: whatever did not finish, which for a cancelled run is what the cancel stopped.
       const unfinished = (node: DagNodeRecord) => node.status === "failed" || node.status === "interrupted" || node.status === "needs_retry" || (run.status === "cancelled" && node.status === "cancelled")
       const selected = nodeID !== undefined ? new Set([nodeID]) : new Set(run.nodes.filter(unfinished).map((node) => node.definition.id))
-      if (!selected.size) throw new DagValidationError("Nothing to retry: no node of this run failed, was interrupted or was cancelled")
+      if (!selected.size) {
+        const exhausted = loopExhausted(run)
+        if (exhausted?.stopReason === "judge_stopped") throw new DagValidationError(`Nothing to retry: continuation judge (${exhausted.judgeNodeID}) stopped the review loop after round ${exhausted.rounds} of ${exhausted.maxRounds}; rethink the approach or retry a specific node`)
+        if (exhausted) throw new DagValidationError(`Nothing to retry: review loop reached its ${exhausted.maxRounds}-round limit without passing; rethink the approach or retry a specific node`)
+        throw new DagValidationError("Nothing to retry: no node of this run failed, was interrupted or was cancelled")
+      }
       // Whatever ran on a retried node's previous result is stale, so everything downstream of it runs again too.
       for (let grew = true; grew;) {
         grew = false
@@ -1151,7 +1175,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (run.nodes.some((node) => selected.has(node.definition.id) && (node.status === "starting" || node.status === "running"))) throw new DagValidationError("Cannot retry a live execution")
       // Fix rounds grown for a review that runs again answered a verdict that no longer exists; its new verdict decides.
       const shrunk = shrinkLoop(run.definition, selected)
-      const definition = shrunk ? prepare(shrunk) : run.definition
+      const definition = shrunk ? prepare(shrunk, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }) : run.definition
       const kept = new Set(definition.nodes.map((node) => node.id))
       // A restarted node runs in a fresh session, which would not have the supplements an earlier execution of it was
       // given: any steering in the node's history refuses the retry, whichever execution finished it.
