@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ◈ Instructions updated: api/iolaus.state                                                                           IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]                                       Context
+                                                                                                                        15 tokens
+     ◈ Instructions updated: api/iolaus.state                                                                           0% used
+                                                                                                                        $0.00 spent
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+                                                                                                                         Iolaus
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+                                                                                                                         Recent
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]                                        ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+                                                                                                                           review passed 2/3 · done in 31s
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+                                                                                                                         All flows (1) · ctrl+x d
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+
+     ✓ iolaus_flow [action=snapshot, run_id=7535c8a8-1372-4943-8d2c-25054ec52502]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 33.4s · 1413.0 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 33.4s · 1458.3 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 33.5s · 1530.6 tok/s
+
+  ┃
+  ┃  jkoar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-osQ5cj/project   15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-osQ5cj/project
+

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     IOLAUS_TUI_QA_DONE                                                                                                 IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 33.3s · 1585.4 tok/s                                                                             Context
+
+     IOLAUS_TUI_QA_DON
+                       ‹ All flows                                                                                              esc close
+     Build · GPT-5.5 · Flow · TUI question
+                       ✓ done in 3s  ━━━━━━━━━━━━ 1/1
+     IOLAUS_TUI_QA_DON Outcome: completed (1/1 settled) · sisyphus · gpt-5.5
+
+     Build · GPT-5.5 ·    ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────╮ tion
+                          ┃ › ask                                    ┃     │ ✓ ask · Pick a color                               × close │ s
+  ┃                       ┃ Pick a color                             ┃     │ Done · agent · sisyphus · openai/gpt-5.5 · attempt 1       │ ...IOLAUS_TUI_TASK
+  ┃  IOLAUS_TUI_QUESTI    ┃ sisyphus · gpt-5.5                       ┃     │ ↑ none  ·  ↓ none                                          │ /3 · done in 31s
+  ┃                       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │ [Open session (o)]                                         │
+                                                                           │ [Result]  Task  (t)                                        │ trl+x d
+     ✓ iolaus_flow [ac                                                     │ ────────────────────────────────────────────────────────── │
+                                                                           │ IOLAUS_TUI_QUESTION_ANSWERED                               │
+     ◈ Instructions up                                                     │                                                            │
+                                                                           │                                                            │
+     IOLAUS_TUI_QA_DON                                                     │                                                            │
+                                                                           │                                                            │
+     Build · GPT-5.5 ·                                                     │                                                            │
+                                                                           │                                                            │
+     ◈ Instructions up                                                     │                                                            │
+                                                                           │                                                            │
+     IOLAUS_TUI_QA_DON                                                     │                                                            │
+                                                                           │                                                            │
+     Build · GPT-5.5 ·                                                     │                                                            │
+                                                                           │                                                            │
+     ◈ Instructions up                                                     │                                                            │
+                                                                           │                                                            │
+     IOLAUS_TUI_QA_DON                                                     │                                                            │
+                                                                           │                                                            │
+     Build · GPT-5.5 ·                                                     │                                                            │
+                                                                           ╰────────────────────────────────────────────────────────────╯
+  ┃
+  ┃                    ↑/↓ node · t result/task · o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-9rJdwI/project   15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-9rJdwI/project
+

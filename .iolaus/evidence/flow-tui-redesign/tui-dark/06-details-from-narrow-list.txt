@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ iolaus_flow [action=snapshot, run_id=2498b4d0-a68d-4698-82fe-79b7210f3ee4]
+
+
+  ‹ All flows                                                                            esc close
+  Flow · plan-review: IOLAUS_TUI_TASK
+  ✓ done in 31s  ━━━━━━━━━━━━ 6/6 · gen 2  ·  Review passed 2/3
+  Outcome: completed · review passed 2/3 (6/6 settled) · prometheus · gpt-5.5, momus · gpt-5.5, +1
+
+                           ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                          █
+                           ┃ › plan                                   ┃                          █
+                           ┃ Write the plan                           ┃                          █
+                           ┃ prometheus · gpt-5.5                     ┃                          █
+                           ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                          █
+                                                │                                                █
+                                                ▼                                                █
+                           ╭─ ✗ Review failed #1 ─────────────────────╮                          █
+                           │ ↓ review                               ⚖ │                          █
+                           │ Review the plan                          │                          █
+                           │ momus · gpt-5.5                          │                          █
+                           ╰──────────────────────────────────────────╯                          █
+                                                │                                                █
+                                                ▼                                                █
+                           ╭─ ✓ Done ─────────────────────────────────╮                          █
+                           │   plan1                                  │                          █
+                           │ Fix round 1                              │                          ▀
+                           │ prometheus · gpt-5.5                     │
+                           ╰──────────────────────────────────────────╯
+                                                │
+                                                ▼
+                           ╭─ ✓ Review passed #2 ─────────────────────╮
+                           │   review1                              ⚖ │
+                           │ Review round 1                           │
+                           │ momus · gpt-5.5                          │
+                           ╰──────────────────────────────────────────╯
+
+  ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qc1d9pgd1hq599hhhw_z2l2w000…/T/iolaus-tui-qa-9rJdwI/project  15 (0%) · $0.00  ctrl+p commands
+

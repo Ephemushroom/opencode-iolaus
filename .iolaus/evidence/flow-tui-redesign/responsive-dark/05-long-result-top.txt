@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃  Create the responsive seven parallel QA DAG
+  ┃                                                                                                                     Context
+
+     + 1 tool
+                       ‹ All flows                                                                                              esc close
+     ◈ Instructions up Flow · Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen
+                       ! done in 0s  ━━━━━━━━━━━━ 7/7  ·  Review: no verdict
+     + 1 tool          Outcome: completed · review has no verdict (7/7 settled) · momus · gpt-5.5
+
+     ◈ Instructions up             ┏━ ! No verdict ━━━━━━━━━┓            █ ╭─ Node details ─────────────────────────────────────────────╮ ...y-column screen
+                                   ┃ › p1                 ⚖ ┃            █ │ ! p1 · Parallel card 1                             × close │ ne in 0s
+     RESPONSIVE_QA_REA             ┃ Parallel card 1        ┃            █ │ Review: no verdict · judge · momus · openai/gpt-5.5        │
+                                   ┃ momus · gpt-5.5        ┃            █ │ · attempt 1                                                │ trl+x d
+     Build · GPT-5.5 ·             ┗━━━━━━━━━━━━━━━━━━━━━━━━┛            █ │ ↑ none  ·  ↓ none                                          │
+                                                                         █ │ [Result]  Task  (t)                                        │
+     RESPONSIVE_QA_REA             ╭─ ! No verdict ─────────╮            █ │ ────────────────────────────────────────────────────────── │
+                                   │   p2                 ⚖ │            █ │ RESULT_START                                             █ │
+     Build · GPT-5.5 ·             │ Parallel card 2        │            █ │                                                          █ │
+                                   │ momus · gpt-5.5        │            █ │ RESULT_HEADING                                           █ │
+                                   ╰────────────────────────╯            █ │                                                          █ │
+                                                                         █ │ - RESULT_BOLD item                                       ▀ │
+                                   ╭─ ! No verdict ─────────╮            █ │ - RESULT_CODE inline                                       │
+                                   │   p3                 ⚖ │            █ │                                                            │
+                                   │ Parallel card 3        │            █ │ RESULT_LINE_01                                             │
+                                   │ momus · gpt-5.5        │            █ │ RESULT_LINE_02                                             │
+                                   ╰────────────────────────╯              │ RESULT_LINE_03                                             │
+                                                                           │ RESULT_LINE_04                                             │
+                                   ╭─ ! No verdict ─────────╮              │ RESULT_LINE_05                                             │
+                                   │   p4                 ⚖ │              │ RESULT_LINE_06                                             │
+                                   │ Parallel card 4        │              │ RESULT_LINE_07                                             │
+                                   │ momus · gpt-5.5        │              │ RESULT_LINE_08                                             │
+                                   ╰────────────────────────╯              │ RESULT_LINE_09                                             │
+                                                                           │ RESULT_LINE_10                                             │
+                                   ╭─ ! No verdict ─────────╮              │ RESULT_LINE_11                                             │
+                                   │   p5                 ⚖ │              ╰────────────────────────────────────────────────────────────╯
+  ┃
+  ┃                    ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fold…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-responsive-qa-AAD0Ln/project
+

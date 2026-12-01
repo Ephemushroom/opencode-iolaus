@@ -1,0 +1,91 @@
+{"event":"iolaus.tui.loaded","host":"2.4.3"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.4.3"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"momus","name":"Momus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.dag.run.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p1","sequence":2}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p2","sequence":3}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p3","sequence":4}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p4","sequence":5}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p5","sequence":6}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p1","sequence":7}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p1","sequence":8}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p6","sequence":9}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p2","sequence":10}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p2","sequence":11}
+{"event":"iolaus.dag.node.ready","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p7","sequence":12}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p3","sequence":13}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p3","sequence":14}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p4","sequence":15}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p4","sequence":16}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p5","sequence":17}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p5","sequence":18}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p6","sequence":19}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p6","sequence":20}
+{"event":"iolaus.dag.node.started","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p7","sequence":21}
+{"event":"iolaus.dag.node.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"nodeID":"p7","sequence":22}
+{"event":"iolaus.dag.run.completed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf","generation":1,"sequence":23}
+{"event":"iolaus.tui.list.open","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","filter":"all"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf"}
+{"event":"iolaus.tui.list.closed","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.list.reveal.stop","reason":"closed","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"settled","nodeID":"p7"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"settled","nodeID":"p1"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","runID":"ee38410a-bc4c-48f9-b1b6-2d922e5f5abf"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"p7"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.dag.run.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"split","sequence":2}
+{"event":"iolaus.dag.node.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"split","sequence":3}
+{"event":"iolaus.dag.node.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"split","sequence":4}
+{"event":"iolaus.dag.node.ready","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-a","sequence":5}
+{"event":"iolaus.dag.node.ready","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-b","sequence":6}
+{"event":"iolaus.dag.node.ready","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-c","sequence":7}
+{"event":"iolaus.dag.node.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-a","sequence":8}
+{"event":"iolaus.dag.node.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-a","sequence":9}
+{"event":"iolaus.dag.node.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-b","sequence":10}
+{"event":"iolaus.dag.node.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-b","sequence":11}
+{"event":"iolaus.dag.node.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-c","sequence":12}
+{"event":"iolaus.dag.node.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"part-c","sequence":13}
+{"event":"iolaus.dag.node.ready","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"join","sequence":14}
+{"event":"iolaus.dag.node.started","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"join","sequence":15}
+{"event":"iolaus.dag.node.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"nodeID":"join","sequence":16}
+{"event":"iolaus.dag.run.completed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4","generation":1,"sequence":17}
+{"event":"iolaus.tui.list.open","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","filter":"all"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4"}
+{"event":"iolaus.tui.list.closed","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.list.reveal.stop","reason":"closed","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy","runID":"5b2c8602-3ae9-43cb-820d-9798d82a09f4"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"part-a"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_dce6665b9ffem9Ra3smo0aUgJy"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-AAD0Ln/project"}
