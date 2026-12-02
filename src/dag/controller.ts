@@ -150,10 +150,10 @@ export function conditionSource(run: DagRunRecord): Map<string, JsonValue | null
   return new Map(run.nodes.map((node) => [node.definition.id, node.status === "skipped" ? null : node.result?.payload ?? null]))
 }
 
-export function buildPrompt(node: DagNodeRecord, run: DagRunRecord): string {
+/** The `<iolaus-dag-inputs>` block a node receives with its prompt; undefined when it binds no inputs. */
+export function buildInputs(node: DagNodeRecord, run: DagRunRecord): string | undefined {
   const inputs = resolveInputs(node, run)
-  if (inputs.length === 0) return node.definition.prompt
-  return `${node.definition.prompt}\n\n<iolaus-dag-inputs>${jsonText(inputs)}</iolaus-dag-inputs>`
+  return inputs.length === 0 ? undefined : `<iolaus-dag-inputs>${jsonText(inputs)}</iolaus-dag-inputs>`
 }
 
 /**
@@ -563,7 +563,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (options.admit) yield* options.admit(run.ownerSessionID, { ...run.definition, nodes: [node.definition] }, run.authorizedPlan).pipe(
         Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID })))
       const continueFrom = node.recovery?.continueFrom
-      const started = yield* runner.start({ node: node.definition, prompt: buildPrompt(node, run), attempt: node.attempt, identity: node.runtime?.identity, runID, ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}) })
+      const inputs = buildInputs(node, run)
+      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}) })
       const ref = { ...started, identity: node.runtime?.identity, turnMessageID: node.runtime?.turnMessageID }
       const published = yield* locked(runID, Effect.sync(() => retryConflict(() => {
         const current = store.getRun(runID)

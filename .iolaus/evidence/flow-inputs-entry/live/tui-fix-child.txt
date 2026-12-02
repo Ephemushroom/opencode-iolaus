@@ -1,0 +1,45 @@
+ • Flow · work1                  +
+
+  ┃                                                                                                                     Flow · work1
+  ┃  QA_LOOP_CHILD:fix
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     QA_LOOP_FIX_DONE                                                                                                   0% used
+                                                                                                                        $0.00 spent
+     Visual-Engineering · GPT-5.5 · 11ms · 2500.0 tok/s
+                                                                                                                         Iolaus
+                                                                                                                         No active flows
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fo…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-HoGND7/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-dynamic-loop-qa-HoG…/project
+

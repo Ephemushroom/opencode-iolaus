@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -29,7 +29,7 @@ const hostState = () => [".iolaus/iolaus.json", ".config/opencode/opencode.json"
   return existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex") : "absent"
 })
 const before = hostState()
-let active
+let active, qaEnv, qaProject, tuiSession, inputsSample
 
 function stream(response, id, text, call) {
   const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -58,12 +58,18 @@ const mock = http.createServer(async (request, response) => {
     const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
     const first = users[0] ?? ""
+    // A session child's inputs arrive as the iolaus.dag.inputs instruction entry in the system context, not in its task.
+    const system = input.filter((entry) => entry.role === "developer" || entry.role === "system").map((entry) => typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n")).join("\n")
+    const inputsContext = system.match(/<context key="iolaus\.dag\.inputs">\n<iolaus-dag-inputs>\[[\s\S]*?<\/iolaus-dag-inputs>\n<\/context>/)?.[0]
+    if (inputsContext && !inputsSample) inputsSample = inputsContext
     const owner = first.includes("QA_LOOP_OWNER") && !first.includes("Here is the first message")
     const marker = first.match(/QA_LOOP_CHILD:([a-z-]+)/)?.[1]
     const reviewer = marker?.startsWith("review-") || first.includes("You are the reviewer node")
     const notice = owner && users.findLast((text) => /^Iolaus Flow notice /.test(text))
     const continuation = first.includes("Inspect the work and review history across rounds")
-    const record = { scenario: active?.name, owner, marker, reviewer, continuation, tools, outputs, notice, guidanceReceived: first.includes(guidance) }
+    const record = { scenario: active?.name, owner, marker, reviewer, continuation, tools, outputs, notice,
+      inputsInTask: first.includes("<iolaus-dag-inputs>"), inputsInContext: Boolean(inputsContext),
+      guidanceReceived: Boolean(inputsContext?.includes(guidance)), guidanceInTask: first.includes(guidance) }
     requests.push(record)
     assert.ok(requests.length < 150, "unexpected provider loop")
     const reply = (text, call) => stream(response, `loop_${requests.length}`, text, call)
@@ -107,6 +113,7 @@ try {
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus,
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
     OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1", IOLAUS_TRACE: tracePath }
+  qaEnv = env; qaProject = project
   for (const path of [home, project, join(config, "opencode"), iolaus, plugin]) mkdirSync(path, { recursive: true })
   writeFileSync(join(project, "fixture.txt"), `${fixture}\n`)
   cpSync(join(root, "dist"), join(plugin, "dist"), { recursive: true })
@@ -167,6 +174,14 @@ try {
   assert.ok(traces(initial.runID).some((entry) => entry.event === "iolaus.dag.run.completed"))
   assert.ok(done.nodes.filter((node) => node.review).every((node) => node.sessionID.startsWith("ses_")))
   passed("hand-authored two-node loop grows only after FAIL, agent reviewers read files, round two passes", { runID: initial.runID, nodeCount: done.nodes.length })
+  const children = requests.filter((request) => request.scenario === "dynamic" && ["review-first", "fix", "review-next"].includes(request.marker))
+  assert.ok(children.length >= 3 && children.every((request) => request.inputsInContext && !request.inputsInTask), JSON.stringify(children))
+  const fixSession = done.nodes.find((node) => node.id === "work1").sessionID
+  const fixContext = (await api("GET", `/api/session/${fixSession}/context`)).data
+  assert.ok(fixContext.some((entry) => entry.type === "user" && entry.text === "QA_LOOP_CHILD:fix"), JSON.stringify(fixContext).slice(0, 2000))
+  assert.ok(!JSON.stringify(fixContext).includes("<iolaus-dag-inputs>"), "no stored child message carries the inputs")
+  tuiSession = fixSession
+  passed("agent children get upstream results as the iolaus.dag.inputs context entry; their stored user message is only the task", { childRequests: children.length, fixSession, messageTypes: fixContext.map((entry) => entry.type) })
 
   const template = await begin("template", { template: { template: "goal-review", task: "QA_LOOP_TEMPLATE", reviewKind: "agent", reviewer: "visual-engineering", executor: "visual-engineering", gate: false } })
   const templateInitial = JSON.parse(template.output)
@@ -225,7 +240,7 @@ try {
     assert.match(active.woke, /Stop patching and do NOT launch another fix loop/)
     if (continued) {
       assert.deepEqual(stopped.nodes.find((node) => node.id === "work2").dependsOn, ["review-judge"])
-      assert.ok(requests.some((request) => request.scenario === name && request.marker === "fix" && request.guidanceReceived), "round three fix receives judge guidance")
+      assert.ok(requests.some((request) => request.scenario === name && request.marker === "fix" && request.guidanceReceived && !request.guidanceInTask), "round three fix receives judge guidance through its inputs entry")
     }
     passed(continued ? "CONTINUE enters final round with guidance; FAIL hard stops at 3/3 and wakes once" : "STOP terminates at 2/3 with no final round and one judge-stopped rethink wake", { runID: stopped.runID, judgeExecution: judge.sessionID, notice: active.woke })
   }
@@ -260,6 +275,31 @@ finally {
     signal("SIGKILL")
     cleanup.processGone = await until(() => !signal(0), "process group cleanup", 5000)
   } catch (error) { failure ??= String(error.stack ?? error) }
+  // The fix child's transcript, rendered by the real TUI against the stopped server's sandbox database.
+  if (!failure && tuiSession) {
+    const tmux = (...args) => spawnSync("tmux", ["-S", join(sandbox, "tmux.sock"), ...args], { env: qaEnv, encoding: "utf8" })
+    const screen = () => tmux("capture-pane", "-p", "-t", "qa:0.0").stdout ?? ""
+    let tree = []
+    try {
+      tmux("new-session", "-d", "-s", "qa", "-x", "160", "-y", "45", "-c", qaProject, `${binary} --standalone --session ${tuiSession}`)
+      const pane = Number(tmux("display-message", "-p", "-t", "qa:0.0", "#{pane_pid}").stdout.trim())
+      await until(() => screen().includes("QA_LOOP_FIX_DONE"), "fix child transcript in the TUI", 30000)
+      await sleep(1000)
+      const rendered = screen()
+      writeFileSync(join(evidence, "tui-fix-child.txt"), rendered)
+      tree = [pane]
+      const table = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
+      for (const parent of tree) for (const [pid, ppid] of table) if (ppid === parent) tree.push(pid)
+      assert.ok(rendered.includes("QA_LOOP_CHILD:fix"), "the task is shown")
+      for (const hidden of ["iolaus-dag-inputs", "QA_LOOP_WORK_DONE", "VERDICT: FAIL"]) assert.ok(!rendered.includes(hidden), `the TUI shows ${hidden}`)
+      passed("the real TUI shows the fix child's task and reply, and none of its upstream inputs", { sessionID: tuiSession })
+    } catch (error) { failure = String(error.stack ?? error) }
+    tmux("kill-server")
+    const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+    try { cleanup.tuiGone = await until(() => tree.every((pid) => !alive(pid)), "TUI process cleanup", 5000) }
+    catch { for (const pid of tree) if (alive(pid)) process.kill(pid, "SIGKILL"); cleanup.tuiGone = tree.every((pid) => !alive(pid)) }
+  }
+  if (inputsSample) writeFileSync(join(evidence, "child-inputs-context.txt"), `${inputsSample}\n`)
   mock.closeAllConnections()
   if (mock.listening) await new Promise((done) => mock.close(done))
   cleanup.mockClosed = !mock.listening

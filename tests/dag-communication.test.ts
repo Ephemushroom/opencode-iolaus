@@ -13,7 +13,7 @@ import { expandTemplate } from "../src/dag/templates"
 import { promiseController } from "../src/dag/promise"
 import { dagView } from "../src/dag/register-rpc"
 import { DagViewSchema, type HostPromptChanged } from "../src/dag/rpc"
-import { createOpenCodeDagRunner, runnerFromPromise, turnIdentity, type DagRunnerPromise } from "../src/dag/runner"
+import { composePrompt, createOpenCodeDagRunner, runnerFromPromise, turnIdentity, type DagRunnerPromise } from "../src/dag/runner"
 import { nodeWorktree } from "../src/dag/worktree"
 import { DagStore, DagWriteConflict } from "../src/dag/store"
 import type { DagAsk, DagDefinition, DagEvent, DagNotice, DagQuestion, DagSteerRequest, JsonValue } from "../src/dag/types"
@@ -40,7 +40,7 @@ function harness(existing = workspace(), overrides: Partial<DagRunnerPromise> = 
   const waiting = barrier<void>(), resumedWaiting = barrier<void>(), parked = barrier<DagEvent>(), finished = barrier<DagEvent>()
   const sent: DagQuestion[] = [], cancelled: string[] = [], started: string[] = []
   const runner: DagRunnerPromise = {
-    async start(input) { started.push(input.prompt); return { nodeID: input.node.id, attempt: input.attempt, sessionID: `ses_${input.node.id}`, directory: existing.directory } },
+    async start(input) { started.push(composePrompt(input)); return { nodeID: input.node.id, attempt: input.attempt, sessionID: `ses_${input.node.id}`, directory: existing.directory } },
     async verify() { return undefined },
     async verifyTurn(ref, assistantID) { return ref.questionID ? assistantID !== "old-assistant" : assistantID === "old-assistant" },
     async wait(ref) {

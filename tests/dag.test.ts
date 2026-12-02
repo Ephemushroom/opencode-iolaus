@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createDagController as createEffectController, resolveInputs } from "../src/dag/controller"
 import { promiseController } from "../src/dag/promise"
-import { runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
+import { composePrompt, runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import { evaluateCondition, selectField } from "../src/dag/condition"
 import { canonicalJson } from "../src/dag/canonical-json"
 import { fingerprint, graphFingerprint } from "../src/dag/fingerprint"
@@ -259,12 +259,46 @@ test("the native runner reattaches a prompted child without prompting it again",
   expect(prompted).toBe(0)
 })
 
+test("the native runner delivers inputs as a session instruction entry and prompts only the task", async () => {
+  const { createOpenCodeDagRunner, INPUTS_ENTRY_KEY } = await import("../src/dag/runner")
+  const { Effect } = await import("effect")
+  const calls: unknown[][] = []
+  let sessions = 0
+  const runnerFor = (instructions: boolean) => createOpenCodeDagRunner({
+    location: { directory: "/p" },
+    experimental: { generate: { text: (input: { prompt: string }) => { calls.push(["generate", input.prompt]); return Effect.succeed({ text: "judged" }) } } },
+    session: {
+      create: () => Effect.succeed({ id: `ses_${++sessions}`, location: { directory: "/p" } }),
+      prompt: (input: { sessionID: string; text: string }) => { calls.push(["prompt", input.sessionID, input.text]); return Effect.void },
+      ...(instructions ? { instructions: { entry: { put: (input: { sessionID: string; key: string; value: unknown }) => { calls.push(["put", input.sessionID, input.key, input.value]); return Effect.void } } } } : {}),
+    },
+  } as never)
+  const deliver = async (runner: ReturnType<typeof createOpenCodeDagRunner>, input: Parameters<typeof runner.start>[0]) => {
+    const ref = await Effect.runPromise(runner.start(input))
+    if (!ref.sessionID.startsWith("judge:")) await Effect.runPromise(runner.admit!(ref))
+  }
+  const fix = { id: "fix", agent: "deep-low", prompt: "Fix the findings", dependsOn: ["review"] }
+  const inputs = '<iolaus-dag-inputs>[{"node":"review","value":{"text":"VERDICT: FAIL"}}]</iolaus-dag-inputs>'
+  const large = `<iolaus-dag-inputs>${"x".repeat(256 * 1024)}</iolaus-dag-inputs>`
+
+  await deliver(runnerFor(true), { node: fix, prompt: fix.prompt, inputs, attempt: 1 })
+  expect(calls.splice(0)).toEqual([["put", "ses_1", INPUTS_ENTRY_KEY, inputs], ["prompt", "ses_1", "Fix the findings"]])
+  await deliver(runnerFor(true), { node: fix, prompt: fix.prompt, attempt: 1 })
+  expect(calls.splice(0)).toEqual([["prompt", "ses_2", "Fix the findings"]])
+  await deliver(runnerFor(true), { node: fix, prompt: fix.prompt, inputs: large, attempt: 1 })
+  expect(calls.splice(0)).toEqual([["prompt", "ses_3", `Fix the findings\n\n${large}`]])
+  await deliver(runnerFor(false), { node: fix, prompt: fix.prompt, inputs, attempt: 1 })
+  expect(calls.splice(0)).toEqual([["prompt", "ses_4", `Fix the findings\n\n${inputs}`]])
+  await deliver(runnerFor(true), { node: { ...fix, id: "judge", kind: "judge" }, prompt: "Judge it", inputs, attempt: 1 })
+  expect(calls.splice(0)).toEqual([["generate", `Judge it\n\n${inputs}`]])
+})
+
 test("fan-in binding expands to every dependency and carries producer provenance", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-test-"))
   const prompts = new Map<string, string>()
   const runner = fakeRunner()
   const start = runner.start.bind(runner)
-  runner.start = async (input) => { prompts.set(input.node.id, input.prompt); return start(input) }
+  runner.start = async (input) => { prompts.set(input.node.id, composePrompt(input)); return start(input) }
   const controller = createDagController({ directory, runner })
   const b = { ...node("b"), agent: "hephaestus", model: "anthropic/claude-opus-5-5" }
   const merge: DagNodeDefinition = { ...node("merge", ["a", "b"]), inputs: [{ node: "*" }] }
@@ -320,7 +354,7 @@ test("conditional routing skips the false branch, runs the true branch and keeps
   const prompts = new Map<string, string>()
   const runner = fakeRunner()
   const start = runner.start.bind(runner)
-  runner.start = async (input) => { prompts.set(input.node.id, input.prompt); return start(input) }
+  runner.start = async (input) => { prompts.set(input.node.id, composePrompt(input)); return start(input) }
   const controller = createDagController({ directory, runner })
   const review = node("review")
   const ship: DagNodeDefinition = { ...node("ship", ["review"]), when: { node: "review", field: "node", equals: "review" } }
