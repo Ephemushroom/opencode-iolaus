@@ -1,0 +1,45 @@
+ ⠧ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃
+  ┃  ‹ All flows                                                                                                                                  esc close
+     Flow · plan-review: IOLAUS_TUI_TASK
+     ✓ done in 31s  ━━━━━━━━━━━━ 6/6 · gen 2  ·  Review passed 2/3
+     Outcome: completed · review passed 2/3 (6/6 settled) · prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+
+        │ momus · gpt-5.5                          │     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ╰──────────────────────────────────────────╯     │ ✓ execute · Execute the approved plan                                                  × close │
+                             │                           │ Done · agent · sisyphus · openai/gpt-5.5 · attempt 1                                           │
+                             ▼                           │ ↑ approve  ·  ↓ none                                                                           │
+        ╭─ ✓ Done ─────────────────────────────────╮     │ [Result]  Task  (t)                                                         [Open session (o)] │
+        │   plan1                                  │     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        │ Fix round 1                              │     │ IOLAUS_TUI_EXECUTED                                                                            │
+        │ prometheus · gpt-5.5                     │   ▄ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Review passed #2 ─────────────────────╮   █ │                                                                                                │
+        │   review1                              ⚖ │   █ │                                                                                                │
+        │ Review round 1                           │   █ │                                                                                                │
+        │ momus · gpt-5.5                          │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Done ─────────────────────────────────╮   █ │                                                                                                │
+        │ ↑ approve                              ◇ │   █ │                                                                                                │
+        │ Approve the plan                         │   █ │                                                                                                │
+        │ human · gate                             │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   █ │                                                                                                │
+        ┃ › execute                                ┃   █ │                                                                                                │
+        ┃ Execute the approved plan                ┃   █ │                                                                                                │
+        ┃ sisyphus · gpt-5.5                       ┃   █ │                                                                                                │
+  ┃     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   █ ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝■■ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-oOtglD/project
+

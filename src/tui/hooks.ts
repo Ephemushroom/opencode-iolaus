@@ -1,8 +1,10 @@
 import type { Context } from "@opencode/plugin/tui/context"
+import type { Renderable } from "@opentui/core"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
 import { trace } from "../trace"
 import { createDagListQuery, createDagQuery, dagTarget, emptyDagList, matchesDagEvent, type DagListState, type DagState, type DagTarget } from "./data"
+import { dialogWidth } from "./layout"
 import type { DagViewRun } from "./view"
 
 const RECENT_EVENT_WINDOW_MS = 5_000
@@ -195,6 +197,24 @@ export function useDagListData(props: { readonly sessionID: string; readonly con
     onCleanup(() => offUpdated())
   })
   return { state, runs: createMemo(() => state().runs), loadOlder: () => query.loadOlder(target()) }
+}
+
+/**
+ * Widens the host dialog box around `panel` past the xlarge preset on wide terminals. The host sets only `width` and
+ * `maxWidth` on that box, so a `minWidth` wins while this dialog is shown and is removed again on cleanup.
+ */
+export function useWideDialog(context: Context, panel: () => Renderable | undefined) {
+  onMount(() => {
+    const box = panel()?.parent
+    if (!box) return
+    const apply = () => { if (!box.isDestroyed) box.minWidth = dialogWidth(context.renderer.width) }
+    apply()
+    context.renderer.on("resize", apply)
+    onCleanup(() => {
+      context.renderer.off("resize", apply)
+      if (!box.isDestroyed) box.minWidth = null
+    })
+  })
 }
 
 export function useNow(interval = 1000) {

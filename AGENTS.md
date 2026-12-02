@@ -506,7 +506,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   metadata keys (`iolaus_dag_run/node/attempt`),
   prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
   tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
-  (~78–80% of terminal height) to keep top/bottom breathing room. The graph, list and sidebar show review state
+  (~88% of terminal height, at least 3 rows above and below). The host fixes its widest dialog preset at
+  116 columns and sets only `width`/`maxWidth` on its dialog box, so `useWideDialog` sets that box's `minWidth`
+  to `dialogWidth` (terminal width − 8, up to 200) on mount and clears it on cleanup. The split gives the graph
+  ~34% (34–56 columns); a pane too narrow for two cards side by side stacks full-width cards. The graph, list and sidebar show review state
   and round when known. Node cards scale width via `adaptiveCardWidth`, carry their status in the border title,
   show the agent, model and actionable shortcut badge (`a/r`, `i reply`, `p prompt`), and are joined row to row by fork/join
   connectors (`connector` in `src/tui/view.ts`); task prompts, agent replies, questions and approval requests render through

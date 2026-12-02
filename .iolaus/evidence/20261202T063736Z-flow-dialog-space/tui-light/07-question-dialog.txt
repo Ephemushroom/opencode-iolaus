@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     ✓ iolaus_flow [action=snapshot, run_id=0dea8192-2441-41aa-825f-6f923e4cb302]                                       IOLAUS_TUI_QA_DONE
+
+     ‹ All flows                                                                                                                                  esc close
+     Flow · TUI question
+     ? waiting reply · 2s  ━━━━━━━━━━━━ 0/1
+     Awaiting reply: ask · Pick a color · sisyphus · gpt-5.5
+
+        ┏━ ? Waiting reply ━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › ask                                    ┃     │ ? ask · Pick a color                                                                   × close │
+        ┃ Pick a color                             ┃     │ Waiting reply · agent · sisyphus · openai/gpt-5.5 · attempt 1                                  │
+        ┃ sisyphus · gpt-5.5               i reply ┃     │ ↑ none  ·  ↓ none                                                                              │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │ [Open session (o)]  [Reply (i)]                                                                │
+                                                         │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+                                                         │ Agent question · Awaiting reply                                                                │
+                                                         │ Which color should live-tui use?                                                               │
+                                                         │ [Reply to question (i)]                                                                        │
+                                                         │                                                                                                │
+                                                         │ Task                                                                                           │
+  ┃                                                      │ IOLAUS_TUI_QUESTION_CHILD                                                                      │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · o session · i reply · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-qa-oOtglD/project   15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-oOtglD/project
+

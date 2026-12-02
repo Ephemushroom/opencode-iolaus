@@ -1,0 +1,45 @@
+ ⠦ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃
+  ┃  ‹ All flows                                                                                                                                  esc close
+     Flow · plan-review: IOLAUS_TUI_TASK
+     ⏸ waiting approval · 15s  ━━━━━━━━━━━━ 4/6 · gen 2  ·  Review passed 2/3
+     Awaiting approval: approve · Approve the plan · prometheus · gpt-5.5, momus · gpt-5.5, sisyphus · gpt-5.5
+
+                             ▼                           ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ╭─ ✗ Review failed #1 ─────────────────────╮     │ ✓ review1 · Review round 1                                                             × close │
+        │   review                               ⚖ │     │ Review passed (round 2) · judge · momus · openai/gpt-5.5 · attempt 1                           │
+        │ Review the plan                          │     │ ↑ plan1  ·  ↓ approve                                                                          │
+        │ momus · gpt-5.5                          │   ▄ │ [Result]  Task  (t)                                                                            │
+        ╰──────────────────────────────────────────╯   █ │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+                             │                         █ │ Looks right.                                                                                   │
+                             ▼                         █ │ VERDICT: PASS                                                                                  │
+        ╭─ ✓ Done ─────────────────────────────────╮   █ │                                                                                                │
+        │ ↑ plan1                                  │   █ │                                                                                                │
+        │ Fix round 1                              │   █ │                                                                                                │
+        │ prometheus · gpt-5.5                     │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ┏━ ✓ Review passed #2 ━━━━━━━━━━━━━━━━━━━━━┓   █ │                                                                                                │
+        ┃ › review1                              ⚖ ┃   █ │                                                                                                │
+        ┃ Review round 1                           ┃   █ │                                                                                                │
+        ┃ momus · gpt-5.5                          ┃   █ │                                                                                                │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ⏸ Waiting approval ─────────────────────╮   █ │                                                                                                │
+        │ ↓ approve                              ◇ │   █ │                                                                                                │
+        │ Approve the plan                         │   █ │                                                                                                │
+        │ human · gate                         a/r │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                           │                                                                                                │
+                             ▼                           │                                                                                                │
+  ┃     ╭─ · Pending ──────────────────────────────╮     ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qc1…/T/iolaus-tui-qa-oOtglD/project
+

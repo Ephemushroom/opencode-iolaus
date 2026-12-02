@@ -1,0 +1,24 @@
+   RESPONSIVE_QA_READY           +
+
+     ‹ All flows                                                                                                                                  esc close
+     Flow · Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen
+     ! done in 0s  ━━━━━━━━━━━━ 7/7  ·  Review: no verdict
+     Outcome: completed · review has no verdict (7/7 settled) · momus · gpt-5.5
+
+        ╰──────────────────────────────────────────╯     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+                                                         │ ! p7 · CARD_LAST_VISIBLE                                                               × close │
+        ╭─ ! Review: no verdict ───────────────────╮     │ Review: no verdict · judge · momus · openai/gpt-5.5 · attempt 1                                │
+        │   p6                                   ⚖ │     │ ↑ none  ·  ↓ none                                                                              │
+        │ Parallel card 6                          │     │ [Result]  Task  (t)                                                                            │
+        │ momus · gpt-5.5                          │     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ╰──────────────────────────────────────────╯     │ SHORT_RESULT_7                                                                                 │
+                                                         │                                                                                                │
+        ┏━ ! Review: no verdict ━━━━━━━━━━━━━━━━━━━┓   ▄ │                                                                                                │
+        ┃ › p7                                   ⚖ ┃   █ │                                                                                                │
+  ┃     ┃ CARD_LAST_VISIBLE                        ┃   █ │                                                                                                │
+  ┃     ┃ momus · gpt-5.5                          ┃   █ │                                                                                                │
+  ┃     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   ▀ ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ╹▀ ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+  /…                                                                                                                                                        ct
+
