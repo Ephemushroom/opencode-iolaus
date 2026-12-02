@@ -1,0 +1,439 @@
+[
+  {
+    "runID": "3ea74ef1-886e-44e3-9e21-551540b2a611",
+    "name": "dynamic",
+    "generation": 2,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796210855787,
+    "updatedAt": 1796210855961,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_dc97d7085ffeR0vI7CNMHMJT7e",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_dc97d705dffeKwYl4Qrn4MuoCk",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_dc97d702cffeu0PDI6UBs7BKGP",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next",
+        "review": {
+          "verdict": "pass",
+          "round": 2
+        },
+        "sessionID": "ses_dc97d7011ffeHta7IDZFZz4QUz",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1
+      }
+    ]
+  },
+  {
+    "runID": "438f6575-d5fc-42a2-8e46-5d796217082a",
+    "name": "goal-review: QA_LOOP_TEMPLATE",
+    "generation": 1,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796210856016,
+    "updatedAt": 1796210856087,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "Achieve this goal end to end and report what changed and how you verified it.\n\nGOAL:\nQA_LOOP_TEMPLATE",
+        "sessionID": "ses_dc97d6fa7ffeyxxYnvMh78YTSg",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review",
+        "title": "Review the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if the goal is met, the reported verification is real (commands and outputs, not claims), and nothing out of scope was changed.\n\nGOAL:\nQA_LOOP_TEMPLATE\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": {
+          "verdict": "pass",
+          "round": 1
+        },
+        "sessionID": "ses_dc97d6f8effeScMwVmXTRahkNl",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1
+      }
+    ]
+  },
+  {
+    "runID": "a2fac244-b254-4011-a1e9-5f829a9a6303",
+    "name": "exhausted",
+    "generation": 2,
+    "status": "failed",
+    "reviewRounds": 2,
+    "createdAt": 1796210856309,
+    "updatedAt": 1796210856464,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_dc97d6e7fffexQdrBKlKHdeHL0",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_dc97d6e46ffe2EuFBAKj5VaTwe",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_dc97d6e21ffeRMVClWvCIbtKj9",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_dc97d6e0cffe58f5AeMMZFpIXd",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      }
+    ]
+  },
+  {
+    "runID": "dd051780-0a05-434f-b778-9d8edfe754d6",
+    "name": "judge-stop",
+    "generation": 3,
+    "status": "failed",
+    "reviewRounds": 3,
+    "createdAt": 1796210856527,
+    "updatedAt": 1796210856705,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_dc97d6da6ffexPGC0JACwmMvrD",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_dc97d6d6effek9TcZrajokKcVZ",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_dc97d6d4cffeOlY2cHXZ0sK5Eh",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_dc97d6d30ffeepqYd6PpYdgOsp",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review-judge",
+        "title": "Judge round 3",
+        "status": "completed",
+        "kind": "judge",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review1"
+        ],
+        "task": "Inspect the work and review history across rounds 1..2 in <iolaus-dag-inputs>. Decide whether entering final round 3 is likely to converge cleanly. If so, briefly state what the next fix must focus on and choose DECISION: CONTINUE. If blockers are repeating, expanding, or exposing a specification or approach flaw, explain the root cause for the user and choose DECISION: STOP. End with exactly one line: DECISION: CONTINUE or DECISION: STOP.",
+        "sessionID": "judge:review-judge:1:1796210856703",
+        "result": "{\"text\":\"QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\\nDECISION: STOP\"}",
+        "resultAttempt": 1
+      }
+    ]
+  },
+  {
+    "runID": "649226b9-07d9-43d8-b1aa-b533ad61a675",
+    "name": "judge-continue",
+    "generation": 4,
+    "status": "failed",
+    "reviewRounds": 3,
+    "createdAt": 1796210856851,
+    "updatedAt": 1796210857089,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_dc97d6c57ffeQDwLuvMH9RbCPQ",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_dc97d6c2bffeoI36j1zVw67Re5",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_dc97d6c03ffd4qNyVRibbovpJo",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_dc97d6be9ffdqwyrRrMMu8zjG6",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review-judge",
+        "title": "Judge round 3",
+        "status": "completed",
+        "kind": "judge",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review1"
+        ],
+        "task": "Inspect the work and review history across rounds 1..2 in <iolaus-dag-inputs>. Decide whether entering final round 3 is likely to converge cleanly. If so, briefly state what the next fix must focus on and choose DECISION: CONTINUE. If blockers are repeating, expanding, or exposing a specification or approach flaw, explain the root cause for the user and choose DECISION: STOP. End with exactly one line: DECISION: CONTINUE or DECISION: STOP.",
+        "sessionID": "judge:review-judge:1:1796210857030",
+        "result": "{\"text\":\"QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\\nDECISION: CONTINUE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work2",
+        "title": "Fix round 2",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review-judge"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_dc97d6bb6ffd3Ti3td5EcLrQbx",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "review2",
+        "title": "Review round 2",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work2"
+        ],
+        "task": "QA_LOOP_CHILD:review-next",
+        "review": {
+          "verdict": "fail",
+          "round": 3
+        },
+        "sessionID": "ses_dc97d6ba0ffdXZAijp3EYgR5q3",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1
+      }
+    ]
+  }
+]

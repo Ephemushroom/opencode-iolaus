@@ -61,7 +61,7 @@ const nodeSchema = {
     inputs: {
       type: "array",
       items: { type: "object", properties: { node: { type: "string" }, field: { type: "string" } }, required: ["node"], additionalProperties: false },
-      description: "Upstream results bound into this node's prompt inside <iolaus-dag-inputs>. Each named node must be upstream of this one (in dependsOn, or above a node that is). node: \"*\" fans in every dependency.",
+      description: "Upstream results delivered to this node inside <iolaus-dag-inputs>, as session context beside its prompt. Each named node must be upstream of this one (in dependsOn, or above a node that is). node: \"*\" fans in every dependency.",
     },
     when: conditionSchema,
     maxAttempts: { type: "integer", minimum: 1 },

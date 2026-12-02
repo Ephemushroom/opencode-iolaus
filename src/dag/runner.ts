@@ -14,7 +14,13 @@ export interface DagExecutionResult {
 export interface DagRunnerStart {
   readonly runID?: string
   readonly node: DagNodeDefinition
+  /** The node's own task text. */
   readonly prompt: string
+  /**
+   * The `<iolaus-dag-inputs>` block of upstream results, when the node binds any. A session runner delivers it as a
+   * session instruction entry so the child's transcript shows only the task; otherwise it follows the prompt.
+   */
+  readonly inputs?: string
   readonly attempt: number
   readonly identity?: DagExecutionIdentity
   /** The run's working directory; omitted, the plugin's project directory. */
@@ -98,8 +104,21 @@ export function assistantText(messages: readonly unknown[]): string {
   return ""
 }
 
-/** `switchModel` and `update` enable same-session continuation; without them a retry starts a new session. */
-type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "update">>
+/** The prompt with its inputs inline: what a child without an instruction entry is told. */
+export function composePrompt(input: Pick<DagRunnerStart, "prompt" | "inputs">): string {
+  return input.inputs ? `${input.prompt}\n\n${input.inputs}` : input.prompt
+}
+
+/** The session instruction entry carrying a child's inputs; the host renders it as `<context key="iolaus.dag.inputs">`. */
+export const INPUTS_ENTRY_KEY = "iolaus.dag.inputs"
+/** The host's `InstructionEntry.MaxValueBytes`; larger inputs stay in the prompt. */
+const ENTRY_MAX_BYTES = 256 * 1024
+
+/**
+ * `switchModel` and `update` enable same-session continuation; without them a retry starts a new session.
+ * Without `instructions` a child's inputs stay in its prompt.
+ */
+type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "update" | "instructions">>
 type GenerateApi = Pick<Context["experimental"]["generate"], "text">
 
 function runnerError(nodeID: string, model = false) {
@@ -140,7 +159,8 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
 export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
-  const pendingPrompts = new Map<string, string>()
+  const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string }>()
+  const { instructions } = ctx.session
   const verify = (ref: DagExecutionRef) => Effect.gen(function* () {
     if (!ref.identity || ref.sessionID.startsWith(JUDGE_REF)) return
     const session = yield* ctx.session.get({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
@@ -156,7 +176,10 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     if (prompt === undefined) return
     yield* verify(ref)
     pendingPrompts.delete(ref.sessionID)
-    yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt, delivery: "queue",
+    // Written before the prompt, so the child's first step already has its inputs.
+    if (prompt.inputs !== undefined && instructions) yield* instructions.entry.put({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY, value: prompt.inputs })
+      .pipe(Effect.mapError(runnerError(ref.nodeID)))
+    yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt.text, delivery: "queue",
       ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)
   })
@@ -204,7 +227,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const previous = from.identity?.model ?? (session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown")
     yield* switchModel!({ sessionID, model: Model.Ref.parse(input.node.model!) }).pipe(Effect.mapError(runnerError(nodeID, true)))
     yield* update!({ sessionID, metadata: { ...session.metadata, iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity!.token } as never }).pipe(Effect.mapError(runnerError(nodeID)))
-    pendingPrompts.set(from.sessionID, continuationPrompt(previous, input.node.model!))
+    // The session keeps its inputs entry; only the continue prompt is new.
+    pendingPrompts.set(from.sessionID, { text: continuationPrompt(previous, input.node.model!) })
     return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory }
   })
   return {
@@ -247,7 +271,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     start: (input) => Effect.gen(function* () {
       if (input.node.kind === "judge") {
         const model = input.node.model === undefined ? undefined : Model.Ref.parse(input.node.model)
-        const reply = yield* ctx.experimental.generate.text({ prompt: input.prompt, ...(model ? { model } : {}) }).pipe(Effect.mapError(runnerError(input.node.id, true)))
+        const reply = yield* ctx.experimental.generate.text({ prompt: composePrompt(input), ...(model ? { model } : {}) }).pipe(Effect.mapError(runnerError(input.node.id, true)))
         const key = `${JUDGE_REF}${input.node.id}:${input.attempt}:${Date.now()}`
         judgeReplies.set(key, reply.text)
         return { nodeID: input.node.id, attempt: input.attempt, sessionID: key, ...(input.identity ? { identity: input.identity } : {}) }
@@ -255,7 +279,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       if (input.node.agent === undefined) return yield* new DagRunnerError({ message: `Iolaus DAG node ${input.node.id} has no execution target`, nodeID: input.node.id })
       if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity) return yield* resume(input, input.continueFrom)
       let directory = input.directory ?? ctx.location.directory
-      let prompt = input.prompt
+      const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
+      let prompt = entry ? input.prompt : composePrompt(input)
       if (input.node.worktree) {
         const base = directory
         const tree = yield* Effect.try({ try: () => { const tree = nodeWorktree(base, input.runID ?? "run", input.node.id); ensureWorktree(base, tree.path, tree.branch); return tree }, catch: runnerError(input.node.id) })
@@ -270,7 +295,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         ...(input.runID ? { permissions: [{ action: "question", resource: "*", effect: "deny" as const }] } : {}),
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
-      pendingPrompts.set(String(session.id), prompt)
+      pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })
       return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: session.location?.directory ?? directory, ...(input.identity ? { identity: input.identity } : {}) }
     }),
     wait: (ref, requests) => Effect.gen(function* () {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { applyDefaultModels, createDagController as createEffectController } from "../src/dag/controller"
 import { promiseController } from "../src/dag/promise"
-import { runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
+import { composePrompt, runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import { DagValidationError, validateDefinition } from "../src/dag/graph"
 import { DAG_TEMPLATE_NAMES, expandTemplate, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "../src/dag/templates"
 import { evaluateCondition } from "../src/dag/condition"
@@ -34,7 +34,7 @@ function scriptedRunner(replies: Record<string, string[]>): DagRunnerPromise & {
   const prompts = new Map<string, string>()
   return {
     started, prompts,
-    async start(input) { started.push(input.node.id); prompts.set(input.node.id, input.prompt); return { nodeID: input.node.id, attempt: input.attempt, sessionID: `s-${input.node.id}-${input.attempt}` } },
+    async start(input) { started.push(input.node.id); prompts.set(input.node.id, composePrompt(input)); return { nodeID: input.node.id, attempt: input.attempt, sessionID: `s-${input.node.id}-${input.attempt}` } },
     async wait(ref) { const text = replies[ref.nodeID]?.shift() ?? `${ref.nodeID} done`; return { payload: { text } } },
     async cancel() {},
   }

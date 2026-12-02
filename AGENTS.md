@@ -381,7 +381,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   outcome, so a reload no longer leaves "Subagent calls" running forever.
   `script/qa-dag-recover.mjs` reloads the plugin mid-run in a real TUI.
 - Fan-in is an ordinary Agent node binding `inputs: [{node: "*"}]`; every
-  upstream result arrives with producer provenance. Conditional routing uses a
+  upstream result arrives with producer provenance. A session-backed child gets its
+  `<iolaus-dag-inputs>` block as session instruction entry `iolaus.dag.inputs`
+  (`INPUTS_ENTRY_KEY`), written just before its prompt, so the child's transcript shows
+  only the task and the entry survives compaction and same-session continuation. A judge,
+  a host without `session.instructions`, or inputs over the host's 256 KiB entry limit
+  get the block appended to the prompt instead (`composePrompt`). Conditional routing uses a
   deterministic `when` predicate over settled upstream payloads; a false
   condition marks the node `skipped` without blocking dependents. Human gates
   are `kind: "gate"` nodes that pause the run in `waiting_approval` until
