@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃  Create the responsive seven parallel QA DAG
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Iolaus
+     + 1 tool
+                                                                                                                         Recent
+     ◈ Instructions updated: api/iolaus.state                                                                            ! Flow · Responsi...y-column screen
+                                                                                                                           no verdict · done in 0s
+     RESPONSIVE_QA_READY
+                                                                                                                         All flows (1) · ctrl+x d
+     Build · GPT-5.5 · 592ms · 1000.0 tok/s
+
+     RESPONSIVE_QA_READY
+
+     Build · GPT-5.5 · 608ms · 1176.5 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fold…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-responsive-qa-JQ8mF1/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-responsive-qa-JQ8mF1/project
+

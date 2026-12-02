@@ -7,8 +7,8 @@ type FormField = FormInfo["fields"][number]
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import type { HostPrompt } from "../dag/rpc"
 import { trace } from "../trace"
-import { useDagData, useNow } from "./hooks"
-import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, revealScroll } from "./layout"
+import { useDagData, useNow, useWideDialog } from "./hooks"
+import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, dialogWidth, revealScroll } from "./layout"
 import { openNodeSession, sessionUnavailable } from "./navigation"
 import {
   borderTitle,
@@ -271,7 +271,7 @@ export function DagDialog(props: {
   })
   const [busy, setBusy] = createSignal<string>()
   const [focused, setFocused] = createSignal(false)
-  const [contentWidth, setContentWidth] = createSignal(Math.min(114, Math.max(40, context.renderer.width - 4)))
+  const [contentWidth, setContentWidth] = createSignal(Math.max(40, dialogWidth(context.renderer.width) - 2))
   const [graphInnerWidth, setGraphInnerWidth] = createSignal(0)
   const [height, setHeight] = createSignal(context.renderer.height)
   const [graphContent, setGraphContent] = createSignal(6)
@@ -291,7 +291,7 @@ export function DagDialog(props: {
     return measured > 0 && measured <= allocated ? measured : allocated
   }
   const cardWidth = createMemo(() => adaptiveCardWidth(effectiveGraphWidth() || contentWidth() || 44, maxWaveCount()))
-  const chromeRows = () => 10 + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
+  const chromeRows = () => 9 + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
   const maxBody = createMemo(() => dialogBodyHeight(height(), chromeRows()))
   const bodyHeight = createMemo(() => detailOpen() ? maxBody() : Math.min(maxBody(), Math.max(6, graphContent())))
   const modelChain = createMemo(() => {
@@ -438,6 +438,7 @@ export function DagDialog(props: {
   createEffect(on(() => Boolean(current()?.result), (hasResult) => {
     if (!tabPinned()) setDetailTab(hasResult ? "result" : "task")
   }))
+  useWideDialog(context, () => panel)
   onMount(() => {
     context.ui.dialog.set({ size: "xlarge", centered: true })
     panel?.focus()
@@ -781,7 +782,7 @@ export function DagDialog(props: {
   }
 
   return (
-    <box ref={(value) => { panel = value }} focusable flexDirection="column" padding={1}
+    <box ref={(value) => { panel = value }} focusable flexDirection="column" paddingLeft={1} paddingRight={1} paddingBottom={1}
       on:focused={() => setFocused(true)} on:blurred={() => setFocused(false)}
       onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault() } }}
       onSizeChange={function () { setContentWidth(Math.max(0, this.width - 2)) }}>
@@ -933,43 +934,47 @@ export function DagDialog(props: {
                         <text fg={theme().text.muted}>{value().observed ? "  ·  Children: " : "  ·  ↓ "}</text>
                         <text fg={theme().text.base}>{downstream(node().id).join(", ") || "none"}</text>
                       </box>
-                      <Show when={hasActions()}>
-                        <box flexDirection="row" flexWrap="wrap" gap={2}>
-                          <Show when={hasSession()}>
-                            <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void open() }}>[Open session (o)]</text>
+                      <Show when={canSwitchTab() || hasActions()}>
+                        <box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={2}>
+                          <Show when={canSwitchTab()}>
+                            <box flexDirection="row" flexShrink={0} gap={2}>
+                              <text
+                                fg={activeTab() === "result" ? theme().text.action.primary.base : theme().text.muted}
+                                attributes={activeTab() === "result" ? 1 : 0}
+                                onMouseUp={(event) => { if (event.button === 0) selectTab("result") }}
+                              >
+                                {activeTab() === "result" ? `[${resTabLabel()}]` : resTabLabel()}
+                              </text>
+                              <text
+                                fg={activeTab() === "task" ? theme().text.action.primary.base : theme().text.muted}
+                                attributes={activeTab() === "task" ? 1 : 0}
+                                onMouseUp={(event) => { if (event.button === 0) selectTab("task") }}
+                              >
+                                {activeTab() === "task" ? "[Task]" : "Task"}
+                              </text>
+                              <text fg={theme().text.muted}>(t)</text>
+                            </box>
                           </Show>
-                          <Show when={waiting()}>
-                            <text fg={theme().text.feedback.success.base} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>[Approve (a)]</text>
-                            <text fg={theme().text.feedback.error.base} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>[Reject (r)]</text>
+                          <Show when={hasActions()}>
+                            <box flexDirection="row" flexWrap="wrap" gap={2}>
+                              <Show when={hasSession()}>
+                                <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void open() }}>[Open session (o)]</text>
+                              </Show>
+                              <Show when={waiting()}>
+                                <text fg={theme().text.feedback.success.base} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>[Approve (a)]</text>
+                                <text fg={theme().text.feedback.error.base} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>[Reject (r)]</text>
+                              </Show>
+                              <Show when={answerable()}>
+                                <text fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply (i)]</text>
+                              </Show>
+                              <Show when={hasPendingPrompt()}>
+                                <text fg={theme().text.feedback.warning.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>[Handle prompt (p)]</text>
+                              </Show>
+                              <Show when={retryable()}>
+                                <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>[Retry node]</text>
+                              </Show>
+                            </box>
                           </Show>
-                          <Show when={answerable()}>
-                            <text fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply (i)]</text>
-                          </Show>
-                          <Show when={hasPendingPrompt()}>
-                            <text fg={theme().text.feedback.warning.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>[Handle prompt (p)]</text>
-                          </Show>
-                          <Show when={retryable()}>
-                            <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>[Retry node]</text>
-                          </Show>
-                        </box>
-                      </Show>
-                      <Show when={canSwitchTab()}>
-                        <box flexDirection="row" gap={2}>
-                          <text
-                            fg={activeTab() === "result" ? theme().text.action.primary.base : theme().text.muted}
-                            attributes={activeTab() === "result" ? 1 : 0}
-                            onMouseUp={(event) => { if (event.button === 0) selectTab("result") }}
-                          >
-                            {activeTab() === "result" ? `[${resTabLabel()}]` : resTabLabel()}
-                          </text>
-                          <text
-                            fg={activeTab() === "task" ? theme().text.action.primary.base : theme().text.muted}
-                            attributes={activeTab() === "task" ? 1 : 0}
-                            onMouseUp={(event) => { if (event.button === 0) selectTab("task") }}
-                          >
-                            {activeTab() === "task" ? "[Task]" : "Task"}
-                          </text>
-                          <text fg={theme().text.muted}>(t)</text>
                         </box>
                       </Show>
                       <text width="100%" wrapMode="none" truncate fg={theme().border?.base ?? theme().text.muted}>{"─".repeat(separatorWidth())}</text>

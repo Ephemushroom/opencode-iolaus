@@ -2,7 +2,7 @@ import { usePlugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../trace"
-import { useDagListData, useNow } from "./hooks"
+import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
 import {
   calibratedTheme,
@@ -55,7 +55,7 @@ export function DagListDialog(props: {
   const close = () => context.ui.dialog.clear()
 
   const listHeight = createMemo(() => {
-    const chrome = state().error ? 8 : 7
+    const chrome = state().error ? 7 : 6
     const available = dialogBodyHeight(height(), chrome)
     const content = Math.max(4, visible().length * 2 + Number(more()))
     return Math.min(available, content)
@@ -105,6 +105,7 @@ export function DagListDialog(props: {
   createEffect(on([visibleSelection, width, height], () => { if (visibleSelection()) startReveal() }))
   onCleanup(() => stopReveal("closed"))
 
+  useWideDialog(context, () => panel)
   onMount(() => {
     context.ui.dialog.set({ size: "xlarge", centered: true })
     panel?.focus()
@@ -168,7 +169,9 @@ export function DagListDialog(props: {
       ref={(value) => { panel = value }}
       focusable
       flexDirection="column"
-      padding={1}
+      paddingLeft={1}
+      paddingRight={1}
+      paddingBottom={1}
       on:focused={() => setFocused(true)}
       on:blurred={() => setFocused(false)}
       onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault() } }}

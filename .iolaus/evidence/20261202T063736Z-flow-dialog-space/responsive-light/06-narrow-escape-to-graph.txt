@@ -1,0 +1,30 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃
+
+  ‹ All flows                                                        esc close
+  Flow · Responsive seven parallel cards w...uncate on an eighty-column screen
+  ! done in 0s  ━━━━━━━━━━━━ 7/7  ·  Review: no verdict
+  Outcome: completed · review has no verdict (7/7 settled) · momus · gpt-5.5
+
+             │ Parallel card 3        │ │ Parallel card 4        │
+             │ momus · gpt-5.5        │ │ momus · gpt-5.5        │
+             ╰────────────────────────╯ ╰────────────────────────╯
+
+             ╭─ ! No verdict ─────────╮ ╭─ ! No verdict ─────────╮
+             │   p5                 ⚖ │ │   p6                 ⚖ │           ▄
+             │ Parallel card 5        │ │ Parallel card 6        │           █
+             │ momus · gpt-5.5        │ │ momus · gpt-5.5        │           █
+             ╰────────────────────────╯ ╰────────────────────────╯           █
+                                                                             █
+                           ┏━ ! No verdict ━━━━━━━━━┓                        █
+                           ┃ › p7                 ⚖ ┃                        █
+                           ┃ CARD_LAST_VISIBLE      ┃                        █
+                           ┃ momus · gpt-5.5        ┃                        █
+                           ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                        ▀
+
+  ↑/↓ select · Enter/click details · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/T/iolaus-responsive-qa-JQ8mF1/project    15 (0%) · $0.00  ctrl+p commands
+
