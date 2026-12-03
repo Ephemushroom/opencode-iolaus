@@ -50,10 +50,10 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const requests = []
 const node = (id, agent, prompt, extra = {}) => ({ id, title: id, agent, prompt, dependsOn: [], ...extra })
 const CASES = {
-  fallback: { action: "create", definition: { schemaVersion: 1, name: "QA fallback", nodes: [node("provider", "quick", "QA_FALLBACK_PROVIDER"), node("empty", "quick", "QA_FALLBACK_EMPTY"), node("pinned", "quick", "QA_FALLBACK_PINNED", { model: `openai/${PRIMARY}` })] } },
-  escalate: { action: "create", definition: { schemaVersion: 1, name: "QA escalate", nodes: [node("decide", "deep-low", "QA_ESCALATE decide the cache design")] } },
+  fallback: { action: "create", definition: { name: "QA fallback", nodes: [node("provider", "quick", "QA_FALLBACK_PROVIDER"), node("empty", "quick", "QA_FALLBACK_EMPTY"), node("pinned", "quick", "QA_FALLBACK_PINNED", { model: `openai/${PRIMARY}` })] } },
+  escalate: { action: "create", definition: { name: "QA escalate", nodes: [node("decide", "deep-low", "QA_ESCALATE decide the cache design")] } },
   team: { action: "create", template: { template: "team", task: "QA_TEAM build two files", members: ["quick", "quick"], lead: "unspecified-high" } },
-  outside: { action: "create", definition: { schemaVersion: 1, name: "QA outside", directory: sandbox, nodes: [node("n", "quick", "QA_NEVER")] } },
+  outside: { action: "create", definition: { name: "QA outside", directory: sandbox, nodes: [node("n", "quick", "QA_NEVER")] } },
 }
 
 /** Scripted replies per request: { call } for a tool call, { text } for a message, { status } for an HTTP error. */

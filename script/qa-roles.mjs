@@ -44,7 +44,7 @@ let continuationTargets
 const PLAN = "*** Begin Patch\n*** Add File: .iolaus/plans/cache/spec.md\n+# Cache\n+Problem: x is wrong. Solution: set x to 2 and add b.\n*** Add File: .iolaus/plans/cache/tickets/01-set-x.md\n+# 01: Set x\n+\n+**Blocked by:** None\n+\n+- [ ] x is 2\n*** Add File: .iolaus/plans/cache/tickets/02-add-b.md\n+# 02: Add b\n+\n+**Blocked by:** 01\n+\n+- [ ] src/b.ts exists\n*** End Patch"
 const updateA = (to) => `*** Begin Patch\n*** Update File: src/a.ts\n@@\n-const x = 1\n+const x = ${to}\n*** End Patch`
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
-const tierGraph = (agent, model = "openai/gpt-5.5") => ({ schemaVersion: 1, name: "tier QA", nodes: [{ id: "work", agent, model, prompt: "TIER_FORBIDDEN_WORK", dependsOn: [] }] })
+const tierGraph = (agent, model = "openai/gpt-5.5") => ({ name: "tier QA", nodes: [{ id: "work", agent, model, prompt: "TIER_FORBIDDEN_WORK", dependsOn: [] }] })
 
 /** Scripted replies: returns { call } or { text } for the request, per scenario and per session role. */
 async function reply(body, instructions, input, session) {
@@ -152,8 +152,8 @@ async function reply(body, instructions, input, session) {
     if (request?.startsWith("native-deny-")) return outs.length ? { text: "TIER_PARENT_DONE" } : { call: { name: "subagent", args: { agent: request.slice(12), description: "tier denied", prompt: "TIER_FORBIDDEN_WORK" } } }
     if (request === "amend") {
       const runID = lastOut.match(/"runID"\s*:\s*"([0-9a-f-]{36})"/)?.[1]
-      return !outs.length ? { call: { name: "iolaus_flow", args: { action: "create", definition: { schemaVersion: 1, name: "amend gate", nodes: [{ id: "gate", kind: "gate", prompt: "pause", dependsOn: [] }] } } } }
-        : outs.length === 1 && runID ? { call: { name: "iolaus_flow", args: { action: "amend", run_id: runID, definition: { schemaVersion: 1, name: "amend gate", nodes: [{ id: "gate", kind: "gate", prompt: "pause", dependsOn: [] }, { id: "work", agent: "hephaestus", model: "openai/gpt-5.5", prompt: "TIER_FORBIDDEN_WORK", dependsOn: ["gate"] }] } } } }
+      return !outs.length ? { call: { name: "iolaus_flow", args: { action: "create", definition: { name: "amend gate", nodes: [{ id: "gate", kind: "gate", prompt: "pause", dependsOn: [] }] } } } }
+        : outs.length === 1 && runID ? { call: { name: "iolaus_flow", args: { action: "amend", run_id: runID, definition: { name: "amend gate", nodes: [{ id: "gate", kind: "gate", prompt: "pause", dependsOn: [] }, { id: "work", agent: "hephaestus", model: "openai/gpt-5.5", prompt: "TIER_FORBIDDEN_WORK", dependsOn: ["gate"] }] } } } }
         : { text: "TIER_PARENT_DONE" }
     }
     let args

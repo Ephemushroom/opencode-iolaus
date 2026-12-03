@@ -31,7 +31,7 @@ const mock = http.createServer(async (req, res) => {
   const body = JSON.parse(Buffer.concat(chunks).toString())
   const id = `qa_${++requestCount}`
   const done = (body.input ?? []).some((item) => item.type === "function_call_output")
-  const args = JSON.stringify({ action: "create", definition: { schemaVersion: 1, name: "routing-qa", nodes: [{ id: "gate", kind: "gate", prompt: "Approve routing QA", dependsOn: [] }] } })
+  const args = JSON.stringify({ action: "create", definition: { name: "routing-qa", nodes: [{ id: "gate", kind: "gate", prompt: "Approve routing QA", dependsOn: [] }] } })
   const events = [{ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: "gpt-5.5" } }]
   if (!done && (body.tools ?? []).some((tool) => tool.name === "iolaus_flow")) {
     events.push(

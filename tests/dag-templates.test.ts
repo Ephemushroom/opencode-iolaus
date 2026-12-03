@@ -69,7 +69,7 @@ test("routing is fail-closed: a lane without a model is rejected as model_unavai
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const effectController = createEffectController({ directory, runner: runnerFromPromise(scriptedRunner({})), defaultModel: (agent) => agent === "sisyphus" ? "openai/gpt-5.5" : undefined })
   const controller = promiseController(effectController)
-  const def: DagDefinition = { schemaVersion: 1, name: "t", nodes: [
+  const def: DagDefinition = { name: "t", nodes: [
     { id: "a", agent: "sisyphus", prompt: "a", dependsOn: [] },
     { id: "b", agent: "iolaus-unconfigured", prompt: "b", dependsOn: ["a"] },
     { id: "c", agent: "iolaus-other", model: "openai/gpt-5.5", prompt: "c", dependsOn: [] },
@@ -265,7 +265,7 @@ test("a node skipped after a retry does not keep the result of its earlier run",
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ decide: ["GO", "STOP"] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create({ schemaVersion: 1, name: "t", nodes: [
+  const run = await controller.create({ name: "t", nodes: [
     { id: "decide", agent: "sisyphus", prompt: "decide", dependsOn: [] },
     { id: "act", agent: "sisyphus", prompt: "act", dependsOn: ["decide"], when: { node: "decide", field: "text", includes: "GO" } },
   ] }, "owner")
@@ -349,7 +349,7 @@ test("a stored review01 round does not strand the run once its grown review pass
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ work: ["w"], review: [`No.\n${REVIEW_VERDICT_FAIL}`], review01: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const definition: DagDefinition = { schemaVersion: 1, name: "stored rounds", nodes: [
+  const definition: DagDefinition = { name: "stored rounds", nodes: [
     { id: "work", agent: "sisyphus", prompt: "w", dependsOn: [] },
     { id: "review", agent: "momus", prompt: "r", dependsOn: ["work"] },
     { id: "review01", agent: "momus", prompt: "r", dependsOn: ["work"] },
@@ -589,7 +589,7 @@ test("legacy SQLite loops with a four-round cap grow on recovery and shrink on e
   const store = new DagStore(path, directory)
   store.createRun({ runID: "legacy", ownerSessionID: "owner", name: definition.name, definition, fingerprint: graphFingerprint(definition), generation: 1, status: "running", createdAt: 1, updatedAt: 1,
     nodes: definition.nodes.map((entry) => ({ definition: entry, fingerprint: nodeFingerprint(entry), status: "completed" as const, attempt: 1, result: {
-      schemaVersion: 1 as const, runID: "legacy", nodeID: entry.id, generation: 1, attempt: 1, status: "completed" as const, payload: { text: REVIEW_VERDICT_FAIL }, createdAt: 1,
+      runID: "legacy", nodeID: entry.id, generation: 1, attempt: 1, status: "completed" as const, payload: { text: REVIEW_VERDICT_FAIL }, createdAt: 1,
       provenance: { agent: entry.agent!, model: entry.model!, parentNodeIDs: entry.dependsOn },
     } })) })
   store.close()
@@ -674,7 +674,7 @@ test("a grown review supersedes a stored round that outranks it by name", async 
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ review: [`Fine.\n${REVIEW_VERDICT_PASS}`], review02: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create({ schemaVersion: 1, name: "stored review02", loop: storedLoop, nodes: [
+  const run = await controller.create({ name: "stored review02", loop: storedLoop, nodes: [
     { id: "work", agent: "sisyphus", prompt: "w", dependsOn: [] },
     { id: "review", agent: "momus", prompt: "r", dependsOn: ["work"] },
     { id: "review02", agent: "momus", prompt: "r", dependsOn: ["work"] },
@@ -691,7 +691,7 @@ test("the review furthest downstream decides, wherever it stands in the node lis
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ review: [`Fine.\n${REVIEW_VERDICT_PASS}`], review01: [`Fine.\n${REVIEW_VERDICT_PASS}`], review1: [`No.\n${REVIEW_VERDICT_FAIL}`], review2: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create({ schemaVersion: 1, name: "downstream review", loop: storedLoop, nodes: [
+  const run = await controller.create({ name: "downstream review", loop: storedLoop, nodes: [
     { id: "work", agent: "sisyphus", prompt: "w", dependsOn: [] },
     { id: "review", agent: "momus", prompt: "r", dependsOn: ["work"] },
     // Listed before the review it follows, and tied with it by round number.
@@ -720,7 +720,7 @@ test("a growth refused for an earlier generation does not fail the run amended s
   const run = await controller.create(first, "owner")
   await asked.promise
   // The amendment replaces the loop with a gate while generation 1's growth is still waiting for its admission.
-  const amended = controller.amend(run.runID, "owner", { schemaVersion: 1, name: first.name, maxParallel: first.maxParallel, nodes: [
+  const amended = controller.amend(run.runID, "owner", { name: first.name, maxParallel: first.maxParallel, nodes: [
     ...first.nodes, { id: "approve", kind: "gate", prompt: "Approve?", dependsOn: ["review"] },
   ] })
   await new Promise((resolve) => setTimeout(resolve, 30))
@@ -739,14 +739,14 @@ test("retrying a stored grown loop that validation would now refuse reruns its n
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const path = join(directory, "iolaus.db")
   const node = (id: string, agent: string, dependsOn: string[]) => ({ id, agent, model: "openai/gpt-5.5", prompt: id, dependsOn })
-  const definition: DagDefinition = { schemaVersion: 1, name: "legacy loop", loop: { ...storedLoop, executorPrompt: "" }, nodes: [
+  const definition: DagDefinition = { name: "legacy loop", loop: { ...storedLoop, executorPrompt: "" }, nodes: [
     node("work", "sisyphus", []), node("review", "momus", ["work"]), node("work1", "sisyphus", ["review"]), node("review1", "momus", ["work1"]),
   ] }
   const replies: Record<string, string> = { work: "w", review: `No.\n${REVIEW_VERDICT_FAIL}`, work1: "w1", review1: `Yes.\n${REVIEW_VERDICT_PASS}` }
   const store = new DagStore(path, directory)
   store.createRun({ runID: "legacy", ownerSessionID: "owner", name: definition.name, definition, fingerprint: graphFingerprint(definition), generation: 2, status: "completed", createdAt: 1, updatedAt: 1,
     nodes: definition.nodes.map((entry) => ({ definition: entry, fingerprint: nodeFingerprint(entry), status: "completed" as const, attempt: 1, result: {
-      schemaVersion: 1 as const, runID: "legacy", nodeID: entry.id, generation: 2, attempt: 1, status: "completed" as const, payload: { text: replies[entry.id]! }, createdAt: 1,
+      runID: "legacy", nodeID: entry.id, generation: 2, attempt: 1, status: "completed" as const, payload: { text: replies[entry.id]! }, createdAt: 1,
       provenance: { agent: entry.agent ?? "", model: entry.model ?? "", parentNodeIDs: entry.dependsOn },
     } })) })
   store.close()
@@ -803,7 +803,7 @@ test("retrying a stored review drops the round grown from it, whatever that roun
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ review: [`Fine.\n${REVIEW_VERDICT_PASS}`], review2: [`No.\n${REVIEW_VERDICT_FAIL}`, `Yes.\n${REVIEW_VERDICT_PASS}`], review1: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create({ schemaVersion: 1, name: "stored review2", loop: storedLoop, nodes: [
+  const run = await controller.create({ name: "stored review2", loop: storedLoop, nodes: [
     { id: "work", agent: "sisyphus", prompt: "w", dependsOn: [] },
     { id: "review", agent: "momus", prompt: "r", dependsOn: ["work"] },
     { id: "review2", agent: "momus", prompt: "r", dependsOn: ["work"] },

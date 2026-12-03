@@ -157,7 +157,7 @@ try {
     await until(() => runs().then(() => true, (error) => { if (/rpc\.unavailable/.test(String(error))) return false; throw error }), "Flow RPC after reload")
   }
   const create = async (name, nodes) => {
-    const result = await command(owner, { action: "create", definition: { schemaVersion: 1, name, nodes } })
+    const result = await command(owner, { action: "create", definition: { name, nodes } })
     assert.ok(result.runID, JSON.stringify(result)); return result
   }
   const steer = (runID, nodeID, requestID, id = owner, text = "QA_SUPPLEMENT Fontsource") => command(id, { action: "steer", run_id: runID, node_id: nodeID, request_id: requestID, text })
@@ -298,7 +298,7 @@ try {
   assert.equal((await run(cancel.runID)).status, "cancelled")
   passed("cancel/admission race and reload cannot publish late result or retry supplement")
   const native = await session()
-  const atlas = await command(native, { action: "create", definition: { schemaVersion: 1, name: "Atlas target", nodes: [{ ...node("atlas", "atlas"), agent: "atlas" }] } })
+  const atlas = await command(native, { action: "create", definition: { name: "Atlas target", nodes: [{ ...node("atlas", "atlas"), agent: "atlas" }] } })
   assert.ok(atlas.runID, JSON.stringify(atlas))
   await until(() => holds.has("atlas:old"), "Atlas target")
   await reject("Atlas-containing flow", () => steer(atlas.runID, "atlas", "atlas", native), /Atlas/)

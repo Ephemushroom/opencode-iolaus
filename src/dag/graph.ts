@@ -17,7 +17,6 @@ export function isJudge(node: DagNodeDefinition): boolean {
 export function validateDefinition(definition: DagDefinition, options?: { readonly maxLoopRounds?: number }): void {
   const maxLoopRounds = options?.maxLoopRounds ?? MAX_LOOP_ROUNDS
   if ("rescue" in definition || "ownerModel" in definition) throw new DagValidationError("Owner-model rescue is a global option, not a flow option")
-  if (definition.schemaVersion !== 1) throw new DagValidationError("Unsupported DAG schema version")
   if (!definition.name.trim()) throw new DagValidationError("DAG name must be nonempty")
   if (definition.nodes.length === 0) throw new DagValidationError("DAG must contain at least one node")
   if (definition.maxParallel !== undefined && (!Number.isInteger(definition.maxParallel) || definition.maxParallel < 1)) {

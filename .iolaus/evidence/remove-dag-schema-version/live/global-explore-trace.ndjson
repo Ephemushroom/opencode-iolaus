@@ -1,0 +1,27 @@
+{"event":"iolaus.loaded","enabled":true,"host":"2.4.4"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-remove-dag-schema-version/.iolaus/evidence/remove-dag-schema-version/tmp/iolaus-global-config-MZTroz/global-explore/iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-remove-dag-schema-version/.iolaus/evidence/remove-dag-schema-version/tmp/iolaus-global-config-MZTroz/global-explore/project/.iolaus","created":["/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-remove-dag-schema-version/.iolaus/evidence/remove-dag-schema-version/tmp/iolaus-global-config-MZTroz/global-explore/iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":false,"startWork":false}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":true,"configured":true}
+{"event":"iolaus.agent.replaced","agent":"explore","previous":"Explore"}
+{"event":"iolaus.agent.model","agent":"explore","name":"Explore","model":"ds-bryan/deepseek-v4-flash","variant":"max","source":"config"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.dag.run.started","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","generation":1,"nodeID":"1-global-model-route","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_dc51b4896ffeX1ebCXmHoiokxo","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","nodeID":"1-global-model-route","agent":"explore","nested":false}
+{"event":"iolaus.dag.node.started","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","generation":1,"nodeID":"1-global-model-route","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"explore","model":"ds-bryan/deepseek-v4-flash","sessionID":"ses_dc51b4732ffeb3R7AUm1DqNkRt"}
+{"event":"iolaus.dag.node.completed","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","generation":1,"nodeID":"1-global-model-route","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"d0a1abe4-e2b6-4240-add5-8a285b9fda90","generation":1,"sequence":5}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-remove-dag-schema-version/.iolaus/evidence/remove-dag-schema-version/tmp/iolaus-global-config-MZTroz/global-explore/project"}

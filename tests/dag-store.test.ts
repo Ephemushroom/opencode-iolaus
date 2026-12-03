@@ -14,7 +14,7 @@ afterEach(() => { if (directory) rmSync(directory, { recursive: true, force: tru
 const record = (id: string, extra: Partial<DagNodeRecord> = {}): DagNodeRecord =>
   ({ definition: { id, agent: "quick", model: "o/m", prompt: id, dependsOn: [] }, fingerprint: id, status: "pending", attempt: 0, createdAt: 1, updatedAt: 1, ...extra })
 const runOf = (runID: string, owner: string, nodes: readonly DagNodeRecord[], extra: Partial<DagRunRecord> = {}): DagRunRecord =>
-  ({ runID, ownerSessionID: owner, name: runID, definition: { schemaVersion: 1, name: runID, nodes: nodes.map((node) => node.definition) }, fingerprint: "f", generation: 1, status: "running", nodes, createdAt: 1, updatedAt: 1, ...extra })
+  ({ runID, ownerSessionID: owner, name: runID, definition: { name: runID, nodes: nodes.map((node) => node.definition) }, fingerprint: "f", generation: 1, status: "running", nodes, createdAt: 1, updatedAt: 1, ...extra })
 
 test("a save rewrites only the records that changed while the database is as this connection left it", () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-store-"))
@@ -37,7 +37,7 @@ test("a save rewrites only the records that changed while the database is as thi
   // A read in between returns new objects for the same rows; a record derived from the earlier read still skips them.
   store.getRun("r")
   const paused: DagRunRecord = { ...first, status: "paused" }
-  store.saveRun(paused, [{ schemaVersion: 1, runID: "r", generation: 1, type: "run.paused", createdAt: 2 }])
+  store.saveRun(paused, [{ runID: "r", generation: 1, type: "run.paused", createdAt: 2 }])
   expect(written()).toEqual(["a"])
   expect(store.getRun("r")!.status).toBe("paused")
 
@@ -65,7 +65,7 @@ test("a stale snapshot cannot roll back a newer generation or append events", ()
   expect(store.getRun("r")!.nodes.map((node) => node.definition.id)).toEqual(["b"])
 
   const before = store.getRun("r")!
-  expect(() => store.saveRun(old, [{ schemaVersion: 1, runID: "r", generation: 1, type: "run.paused", createdAt: 3 }])).toThrow("Stale DAG run")
+  expect(() => store.saveRun(old, [{ runID: "r", generation: 1, type: "run.paused", createdAt: 3 }])).toThrow("Stale DAG run")
   const back = store.getRun("r")!
   expect(back).toEqual(before)
   expect([back.generation, back.fingerprint, back.definition.nodes.map((node) => node.id), back.nodes.map((node) => node.definition.id)]).toEqual([2, "f2", ["b"], ["b"]])
@@ -87,7 +87,7 @@ test.each([false, true])("same-generation stale saves are rejected with a second
   const before = store.getRun("r")!
   const request = { runID: "r", nodeID: "a", requestID: "supplement", text: "keep this", execution: { nodeID: "a", attempt: 1, sessionID: "child" }, generation: 1, revision: 1, messageID: "msg_1", state: "delivered", createdAt: 2 } as const
   store.saveSteering(request)
-  expect(() => other.saveRun({ ...stale, status: "failed" }, [{ schemaVersion: 1, runID: "r", generation: 1, type: "run.failed", createdAt: 2 }], [{ ...request, state: "unresolved" }], true)).toThrow("Stale DAG run")
+  expect(() => other.saveRun({ ...stale, status: "failed" }, [{ runID: "r", generation: 1, type: "run.failed", createdAt: 2 }], [{ ...request, state: "unresolved" }], true)).toThrow("Stale DAG run")
   expect(store.getRun("r")).toEqual(before)
   expect(store.events("r")).toEqual([])
   expect(store.notices("r")).toEqual([])
@@ -96,7 +96,7 @@ test.each([false, true])("same-generation stale saves are rejected with a second
   const fresh = other.getRun("r")!
   store.saveRun({ ...store.getRun("unrelated")!, status: "paused" })
   other.saveRun(fresh)
-  other.saveRun(fresh, [{ schemaVersion: 1, runID: "r", generation: 1, type: "run.paused", createdAt: 3 }])
+  other.saveRun(fresh, [{ runID: "r", generation: 1, type: "run.paused", createdAt: 3 }])
   other.saveRun({ ...fresh, status: "running" })
   expect(store.getRun("r")!.status).toBe("running")
   expect(store.events("r")).toHaveLength(1)
@@ -114,7 +114,7 @@ test("a failed transaction rolls back its revision, nodes, header and side effec
   const updated: DagRunRecord = { ...before, status: "failed", nodes: [{ ...before.nodes[0]!, status: "failed" }] }
   const raw = new Database(path)
   raw.exec("CREATE TRIGGER reject_notice AFTER INSERT ON dag_notices BEGIN SELECT RAISE(ABORT, 'notice refused'); END")
-  const event = { schemaVersion: 1, runID: "r", generation: 1, type: "run.failed", createdAt: 2 } as const
+  const event = { runID: "r", generation: 1, type: "run.failed", createdAt: 2 } as const
   expect(() => store.saveRun(updated, [event], [], true)).toThrow("notice refused")
   expect(store.getRun("r")).toEqual(before)
   expect(store.events("r")).toEqual([])
@@ -168,7 +168,7 @@ test("runs are listed open-only or newest-first up to a limit, and a batch or no
   expect(store.observedRun("o", { kind: "flow", id: "msg_1" })).toBeUndefined()
 
   const live = store.getRun("live")!
-  const event = { schemaVersion: 1, runID: "live", generation: 1, type: "run.completed", createdAt: 0 } as const
+  const event = { runID: "live", generation: 1, type: "run.completed", createdAt: 0 } as const
   const [first, second] = store.saveRun(live, [event, event], [], true)
   const notice = store.notice(first!.eventID)!
   expect(store.transitionNotice({ ...notice, state: "reserved" })).toBe(true)

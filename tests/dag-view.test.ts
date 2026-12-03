@@ -51,7 +51,7 @@ test("an observed run reaches the view marked, so the dialog knows not to offer 
   const observed = await Effect.runPromise(dagView(controller, "owner"))
   expect(observed.runs[0].observed).toBe(true)
   // A scheduled run carries no flag: its nodes are retryable.
-  await Effect.runPromise(controller.create({ schemaVersion: 1, name: "t", nodes: [{ id: "work", agent: "sisyphus", model: "p/m", prompt: "go", dependsOn: [] }] }, "owner"))
+  await Effect.runPromise(controller.create({ name: "t", nodes: [{ id: "work", agent: "sisyphus", model: "p/m", prompt: "go", dependsOn: [] }] }, "owner"))
   const both = await Effect.runPromise(dagView(controller, "owner"))
   expect(both.runs.find((run) => run.observed)?.name).toBe("Subagent calls")
   expect(both.runs.find((run) => !run.observed)?.observed).toBeUndefined()
@@ -67,7 +67,7 @@ test("cancel settles running nodes, a late child outcome cannot reopen them, and
     async cancel() {},
   })
   const controller = createDagController({ directory, runner })
-  const run = await Effect.runPromise(controller.create({ schemaVersion: 1, name: "t", nodes: [
+  const run = await Effect.runPromise(controller.create({ name: "t", nodes: [
     { id: "design", title: "设计更好的 UI 界面", agent: "sisyphus", model: "p/m", prompt: "do it", dependsOn: [] },
     { id: "build", agent: "sisyphus", model: "p/m", prompt: "GOAL:\nBuild the thing", dependsOn: ["design"] },
   ] }, "owner"))
@@ -107,7 +107,7 @@ function record(id: string, definition: Partial<DagNodeDefinition> = {}, extra: 
 
 function answered(node: DagNodeRecord, payload: JsonValue, status: DagNodeRecord["status"] = "completed"): DagNodeRecord {
   return { ...node, status, attempt: 1, result: {
-    schemaVersion: 1, runID: "flow", nodeID: node.definition.id, generation: 1, attempt: 1, status: "completed", payload, createdAt: 1,
+    runID: "flow", nodeID: node.definition.id, generation: 1, attempt: 1, status: "completed", payload, createdAt: 1,
     provenance: { agent: "quick", model: "p/current", parentNodeIDs: [] },
   } }
 }
@@ -115,7 +115,7 @@ function answered(node: DagNodeRecord, payload: JsonValue, status: DagNodeRecord
 function runOf(runID: string, nodes: DagNodeRecord[], options: { owner?: string; updatedAt?: number; definition?: Partial<DagRunRecord["definition"]> } = {}): DagRunRecord {
   return { runID, ownerSessionID: options.owner ?? "owner", name: runID, generation: 1, status: "completed", fingerprint: runID,
     createdAt: 1, updatedAt: options.updatedAt ?? 1, nodes,
-    definition: { schemaVersion: 1, name: runID, nodes: nodes.map((node) => node.definition), ...options.definition },
+    definition: { name: runID, nodes: nodes.map((node) => node.definition), ...options.definition },
   }
 }
 
@@ -426,7 +426,7 @@ test("an owner's running flow counts from another location of the same database,
     async wait() { await release.promise; return { payload: { text: "done" } } },
     async cancel() {},
   })
-  const definition = (name: string) => ({ schemaVersion: 1 as const, name, nodes: [{ id: "work", agent: "sisyphus", model: "p/m", prompt: "go", dependsOn: [] }] })
+  const definition = (name: string) => ({ name, nodes: [{ id: "work", agent: "sisyphus", model: "p/m", prompt: "go", dependsOn: [] }] })
   const origin = createDagController({ directory: here, databasePath, runner })
   const moved = createDagController({ directory: there, databasePath, runner })
   const run = await Effect.runPromise(origin.create(definition("held"), "owner"))

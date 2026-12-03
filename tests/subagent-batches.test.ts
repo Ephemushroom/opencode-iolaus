@@ -84,7 +84,7 @@ test("source flows, nested lineage, later followups, reload and historical recor
   try {
     const sources: DagRunRecord[] = []
     for (const name of ["first", "second"]) {
-      const created = await Effect.runPromise(controller.create({ schemaVersion: 1, name, nodes: [{ id: "work", agent: "quick", model: "mock/model", prompt: "go", dependsOn: [] }] }, "owner"))
+      const created = await Effect.runPromise(controller.create({ name, nodes: [{ id: "work", agent: "quick", model: "mock/model", prompt: "go", dependsOn: [] }] }, "owner"))
       const settled = await Effect.runPromise(controller.wait(created.runID, "owner"))
       sources.push(settled)
       metadata.set(settled.nodes[0]!.execution!.sessionID, { iolaus_dag_run: created.runID, iolaus_dag_node: "work" })

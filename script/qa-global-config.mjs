@@ -41,7 +41,7 @@ const mock = http.createServer(async (req, res) => {
         { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "subagent", arguments: args, status: "completed" } })
     } else if (cross) {
       called.add(active)
-      const args = JSON.stringify(active.includes("snapshot") ? { action: "snapshot", run_id: activeRunID } : { action: "create", definition: { schemaVersion: 1, name: active, nodes: [{ id: "approve", kind: "gate", prompt: "Approve?", dependsOn: [] }] } })
+      const args = JSON.stringify(active.includes("snapshot") ? { action: "snapshot", run_id: activeRunID } : { action: "create", definition: { name: active, nodes: [{ id: "approve", kind: "gate", prompt: "Approve?", dependsOn: [] }] } })
       events.push({ type: "response.output_item.added", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "iolaus_flow", arguments: "" } },
         { type: "response.function_call_arguments.delta", item_id: `item_${id}`, output_index: 0, delta: args },
         { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "iolaus_flow", arguments: args, status: "completed" } })

@@ -76,7 +76,6 @@ const nodeSchema = {
 const DEFINITION_SCHEMA = {
   type: "object",
   properties: {
-    schemaVersion: { type: "integer", enum: [1] },
     name: { type: "string", minLength: 1 },
     nodes: { type: "array", items: nodeSchema, minItems: 1 },
     maxParallel: { type: "integer", minimum: 1 },
@@ -98,7 +97,7 @@ const DEFINITION_SCHEMA = {
       additionalProperties: false,
     },
   },
-  required: ["schemaVersion", "name", "nodes"],
+  required: ["name", "nodes"],
   additionalProperties: false,
 } as const
 

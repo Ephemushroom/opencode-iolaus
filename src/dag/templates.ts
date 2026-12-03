@@ -228,6 +228,6 @@ export function expandTemplate(raw: unknown): DagDefinition {
     const { kind, review, ...rest } = node
     return { ...rest, ...(reviewKind === "agent" ? { review: true } : { kind: "judge" }), prompt: node.prompt + instructions }
   })
-  return { schemaVersion: 1, name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
+  return { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
     ...("loop" in built ? { loop: { ...built.loop, reviewerPrompt: built.loop.reviewerPrompt + instructions } } : {}) }
 }

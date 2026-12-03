@@ -12,7 +12,7 @@ import type { DagDefinition, DagExecutionRef, DagSteerRequest } from "../src/dag
 const directories: string[] = []
 afterEach(() => { for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }) })
 
-const flow = (extra: Record<string, unknown> = {}): DagDefinition => ({ schemaVersion: 1, name: "rescue", nodes: [
+const flow = (extra: Record<string, unknown> = {}): DagDefinition => ({ name: "rescue", nodes: [
   { id: "work", agent: "deep-low", model: "a/one", fallbackModels: ["b/two"], prompt: "task", dependsOn: [], ...extra },
 ] })
 

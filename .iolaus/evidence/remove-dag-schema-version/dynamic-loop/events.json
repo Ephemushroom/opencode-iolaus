@@ -1,0 +1,315 @@
+[
+  {
+    "runID": "e54cd8f7-c2d5-43ee-84ca-e01e7593e84f",
+    "events": [
+      {
+        "type": "run.started",
+        "nodeID": null,
+        "payload": null
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work",
+        "payload": {
+          "text": "QA_LOOP_WORK_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review",
+        "payload": {
+          "text": "Inspected fixture.txt.\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review",
+        "payload": {
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work1",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review1",
+        "payload": {
+          "text": "Inspected fixture.txt.\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review1",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "nextRound": 3,
+          "phase": "judge",
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review-judge",
+        "payload": {
+          "text": "QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\nDECISION: STOP"
+        }
+      },
+      {
+        "type": "loop.exhausted",
+        "nodeID": "review-judge",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "maxRounds": 3,
+          "message": "Continuation judge (review-judge) stopped the review loop after round 2 of 3 instead of entering round 3",
+          "reviewNodeID": "review1",
+          "rounds": 2,
+          "stopReason": "judge_stopped"
+        }
+      },
+      {
+        "type": "run.failed",
+        "nodeID": "review-judge",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "maxRounds": 3,
+          "message": "Continuation judge (review-judge) stopped the review loop after round 2 of 3 instead of entering round 3",
+          "reason": "loop_exhausted",
+          "reviewNodeID": "review1",
+          "rounds": 2,
+          "stopReason": "judge_stopped"
+        }
+      }
+    ]
+  },
+  {
+    "runID": "bcfb316b-7666-4354-a98a-31c4621db654",
+    "events": [
+      {
+        "type": "run.started",
+        "nodeID": null,
+        "payload": null
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work",
+        "payload": {
+          "text": "QA_LOOP_WORK_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review",
+        "payload": {
+          "text": "Inspected fixture.txt.\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review",
+        "payload": {
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work1",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review1",
+        "payload": {
+          "text": "Inspected fixture.txt.\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review1",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "nextRound": 3,
+          "phase": "judge",
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review-judge",
+        "payload": {
+          "text": "QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\nDECISION: CONTINUE"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review-judge",
+        "payload": {
+          "round": 3
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work2",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work2",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work2",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review2",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review2",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review2",
+        "payload": {
+          "text": "Inspected fixture.txt.\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.exhausted",
+        "nodeID": "review2",
+        "payload": {
+          "maxRounds": 3,
+          "message": "Review loop reached its 3-round limit without passing",
+          "reviewNodeID": "review2",
+          "rounds": 3,
+          "stopReason": "max_rounds"
+        }
+      },
+      {
+        "type": "run.failed",
+        "nodeID": "review2",
+        "payload": {
+          "maxRounds": 3,
+          "message": "Review loop reached its 3-round limit without passing",
+          "reason": "loop_exhausted",
+          "reviewNodeID": "review2",
+          "rounds": 3,
+          "stopReason": "max_rounds"
+        }
+      }
+    ]
+  }
+]

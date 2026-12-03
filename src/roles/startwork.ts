@@ -97,7 +97,6 @@ The PR for plan "${plan.slug}" is open (its URL is in <iolaus-dag-inputs>). Take
 3. Then remove this worktree from the main worktree: git -C ${delivery.root} worktree remove ${delivery.directory} (no --force; if it refuses, report what is left there instead).
 Report the merge commit and whether the worktree was removed.` }] : []
   return {
-    schemaVersion: 1,
     name: `start-work: ${plan.slug}`,
     maxParallel: 1,
     ...(delivery ? { directory: delivery.directory } : {}),

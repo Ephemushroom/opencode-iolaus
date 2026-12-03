@@ -28,7 +28,6 @@ export interface IolausFlowSectionOptions {
 
 const FLOW_EXAMPLE = `<flow_example>
 iolaus_flow action="create" definition={
-  "schemaVersion": 1,
   "name": "port the settings page",
   "nodes": [
     { "id": "read",   "agent": "explore", "prompt": "Map how src/settings renders today and which tests cover it." },
@@ -95,7 +94,7 @@ Nodes that write in parallel and might touch the same files set \`worktree: true
 For review/fix cycles, define only the first work/review pair plus \`definition.loop\` (maximum 3 rounds, first round included). Never pre-unroll static \`fix1/review2/fix2/review3\` chains with \`when\`. Round 1 \`VERDICT: FAIL\` grows round 2 automatically. If round 2 also fails with a 3-round cap, a lightweight continuation \`judge\` evaluates rounds 1-2: \`DECISION: CONTINUE\` enters final round 3 with focused guidance; \`DECISION: STOP\` stops immediately. Missing or ambiguous decisions fail closed; STOP wins on the final line. A compact definition:
 
 \`\`\`json
-{"schemaVersion":1,"name":"implement and review","nodes":[
+{"name":"implement and review","nodes":[
   {"id":"work","agent":"deep-low","prompt":"Implement the requested change and verify it."},
   {"id":"review","agent":"momus","review":true,"dependsOn":["work"],"inputs":[{"node":"work"}],"prompt":"Inspect files/diffs and run relevant checks. End with VERDICT: PASS or VERDICT: FAIL."}
 ],"loop":{"review":"review","fix":"work","executorPrompt":"Fix the review findings and verify the change.","reviewerPrompt":"Inspect the fixed files/diffs and rerun relevant checks. End with VERDICT: PASS or VERDICT: FAIL.","failIncludes":"VERDICT: FAIL","passIncludes":"VERDICT: PASS","maxRounds":3}}

@@ -39,7 +39,6 @@ const requests = [], screens = [], checks = []
 const longResult = ["RESULT_START", "", "## RESULT_HEADING", "", "- **RESULT_BOLD** item", "- `RESULT_CODE` inline", "", ...Array.from({ length: 60 }, (_, i) => `RESULT_LINE_${String(i + 1).padStart(2, "0")}`), "RESULT_END"].join("\n")
 const markdownTask = ["RESPONSIVE_FIXTURE_NODE_1", "", "## TASK_HEADING", "", "- **TASK_BOLD** requirement", "- `TASK_CODE` token"].join("\n")
 const definition = {
-  schemaVersion: 1,
   name: "Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen",
   nodes: Array.from({ length: 7 }, (_, i) => ({
     id: `p${i + 1}`, kind: "judge", agent: "momus", title: i === 6 ? "CARD_LAST_VISIBLE" : `Parallel card ${i + 1}`,
@@ -49,7 +48,6 @@ const definition = {
 // One card fans out to three judges and back in, for the fork/join connectors and the ↑/↓ markers.
 const forkNode = (id, title, part, dependsOn) => ({ id, kind: "judge", agent: "momus", title, prompt: `FORK_FIXTURE_NODE_${part}`, model: "openai/gpt-5.5", dependsOn })
 const fork = {
-  schemaVersion: 1,
   name: "Fork join",
   nodes: [
     forkNode("split", "Split the work", "split", []),

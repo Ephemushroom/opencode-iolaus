@@ -59,8 +59,8 @@ function events(text, call) {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const node = (id, prompt, dependsOn = []) => ({ id, title: id, agent: "sisyphus", model: "openai/gpt-5.5", prompt, dependsOn })
 const RUNS = {
-  IOLAUS_QA_RECOVER: { schemaVersion: 1, name: "QA recover", nodes: [node("slow", "IOLAUS_NODE_SLOW"), node("after", "IOLAUS_NODE_AFTER", ["slow"])] },
-  IOLAUS_QA_CANCEL: { schemaVersion: 1, name: "QA cancel", nodes: [node("hang", "IOLAUS_NODE_HANG")] },
+  IOLAUS_QA_RECOVER: { name: "QA recover", nodes: [node("slow", "IOLAUS_NODE_SLOW"), node("after", "IOLAUS_NODE_AFTER", ["slow"])] },
+  IOLAUS_QA_CANCEL: { name: "QA cancel", nodes: [node("hang", "IOLAUS_NODE_HANG")] },
 }
 const mock = http.createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/v1/responses") return res.writeHead(404).end()

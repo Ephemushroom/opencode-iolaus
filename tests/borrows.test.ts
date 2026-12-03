@@ -24,7 +24,7 @@ const temp = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "iolaus
 
 type ControllerOptions = Omit<Parameters<typeof createEffectController>[0], "runner"> & { readonly runner: DagRunnerPromise }
 const controllerOf = (options: ControllerOptions) => promiseController(createEffectController({ ...options, databasePath: join(options.directory, "iolaus.db"), runner: runnerFromPromise(options.runner) }))
-const def = (nodes: DagNodeDefinition[], extra: Partial<DagDefinition> = {}): DagDefinition => ({ schemaVersion: 1, name: "t", nodes, ...extra })
+const def = (nodes: DagNodeDefinition[], extra: Partial<DagDefinition> = {}): DagDefinition => ({ name: "t", nodes, ...extra })
 
 /** Each start records the node's agent/model/prompt; `reply` decides the outcome per call. */
 function runner(reply: (call: { id: string; agent?: string; model?: string; prompt: string; n: number }) => string | Error) {
