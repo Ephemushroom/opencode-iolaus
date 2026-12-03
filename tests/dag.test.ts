@@ -31,7 +31,7 @@ function node(id: string, dependsOn: readonly string[] = []): DagNodeDefinition 
 }
 
 function definition(nodes: readonly DagNodeDefinition[]): DagDefinition {
-  return { schemaVersion: 1, name: "test", nodes, maxParallel: 2 }
+  return { name: "test", nodes, maxParallel: 2 }
 }
 
 function fakeRunner(failures = new Set<string>()): DagRunnerPromise & { readonly started: string[] } {

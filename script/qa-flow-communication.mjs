@@ -143,7 +143,11 @@ const mock = http.createServer(async (request, response) => {
       return reply("QA_WORK_DONE")
     }
     if (marker === "permission") return outputs.length ? reply(`QA_PERMISSION_DONE ${outputs.at(-1)}`) : reply("", { name: "shell", args: { command: "printf QA_PERMISSION_EFFECT", description: "QA permission test" } })
-    if (marker === "downstream") return reply(users[0].includes("QA_ANSWERED") ? "QA_DOWNSTREAM_DONE" : "QA_DOWNSTREAM_MISSING_INPUT")
+    if (marker === "downstream") {
+      const inputs = system.match(/<context key="iolaus\.dag\.inputs">\n<iolaus-dag-inputs>\[[\s\S]*?<\/iolaus-dag-inputs>\n<\/context>/)?.[0]
+      assert.ok(!users[0].includes("<iolaus-dag-inputs>"), "upstream inputs must not be part of the task")
+      return reply(inputs?.includes("QA_ANSWERED") ? "QA_DOWNSTREAM_DONE" : "QA_DOWNSTREAM_MISSING_INPUT")
+    }
     if (marker === "ask-owner" || marker === "ask-user") {
       const answer = users.find((text) => text.includes("<iolaus-input-reply")) ?? users.find((text) => text.includes(ownerAnswer) || text.includes(userAnswer))
       if (answer) return reply(`QA_ANSWERED ${answer.includes(ownerAnswer) ? ownerAnswer : userAnswer} HISTORY=${outputs.some((output) => output.includes('"status":"recorded"'))}`)
@@ -211,7 +215,7 @@ try {
   }
   const create = async (key, name, nodes, ultrawork = false, directory) => {
     const workers = ultrawork ? nodes.map((item) => ({ ...item, prompt: `<iolaus-mode:ultrawork>\n<iolaus-dag-child>\n${item.prompt}` })) : nodes
-    const plan = { name: key, call: flowCall("create", { definition: { schemaVersion: 1, name, nodes: workers, directory } }) }
+    const plan = { name: key, call: flowCall("create", { definition: { name, nodes: workers, directory } }) }
     activePlan = plan
     await userPrompt(`${ultrawork ? "/ultrawork " : ""}QA_COMM_COMMAND:${key}`)
     const result = JSON.parse(await until(() => plan.output, `${name} create receipt`))

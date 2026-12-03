@@ -96,7 +96,7 @@ test("category lanes render the model-routed junior prompt with a category conte
 
 test("DAG nodes without a model receive the configured lane model at create time; explicit models win", () => {
   const defaultModel = (agent: string) => agent === "quick" ? "openai/gpt-6-luna-fast#low" : agent === "oracle" ? "openai/gpt-5.6-sol#xhigh" : undefined
-  const definition = applyDefaultModels({ schemaVersion: 1, name: "t", nodes: [
+  const definition = applyDefaultModels({ name: "t", nodes: [
     { id: "a", agent: "quick", prompt: "p", dependsOn: [] },
     { id: "b", agent: "oracle", model: "openai/gpt-5.5", prompt: "p", dependsOn: [] },
     { id: "c", agent: "build", model: "openai/gpt-5.5", prompt: "p", dependsOn: [] },
@@ -105,6 +105,6 @@ test("DAG nodes without a model receive the configured lane model at create time
   expect(definition.nodes.map((node) => node.model)).toEqual(["openai/gpt-6-luna-fast#low", "openai/gpt-5.5", "openai/gpt-5.5", undefined])
   expect(() => validateDefinition(definition)).not.toThrow()
   // Fail-closed: a lane with no configured model and no explicit model is rejected before the run exists.
-  expect(() => applyDefaultModels({ schemaVersion: 1, name: "t", nodes: [{ id: "c", agent: "build", prompt: "p", dependsOn: [] }] }, defaultModel)).toThrow(/model_unavailable.*c \(build\)/)
-  expect(() => validateDefinition({ schemaVersion: 1, name: "t", nodes: [{ id: "x", agent: "build", model: "gpt-5.5", prompt: "p", dependsOn: [] }] })).toThrow(DagValidationError)
+  expect(() => applyDefaultModels({ name: "t", nodes: [{ id: "c", agent: "build", prompt: "p", dependsOn: [] }] }, defaultModel)).toThrow(/model_unavailable.*c \(build\)/)
+  expect(() => validateDefinition({ name: "t", nodes: [{ id: "x", agent: "build", model: "gpt-5.5", prompt: "p", dependsOn: [] }] })).toThrow(DagValidationError)
 })

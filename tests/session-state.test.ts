@@ -12,7 +12,7 @@ const directories: string[] = []
 afterEach(() => { for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }) })
 
 const run = (status: string, observed = false) => ({ runID: `r-${status}`, ownerSessionID: "s", name: `run ${status}`, fingerprint: "f", generation: 1, createdAt: 0, updatedAt: 0,
-  status, definition: { schemaVersion: 1, name: "x", nodes: [], ...(observed ? { observed: true } : {}), ...(status === "paused" ? { directory: "/repo-wt/cache" } : {}) },
+  status, definition: { name: "x", nodes: [], ...(observed ? { observed: true } : {}), ...(status === "paused" ? { directory: "/repo-wt/cache" } : {}) },
   nodes: [{ definition: { id: "a", prompt: "", dependsOn: [] }, fingerprint: "", status: "completed", attempt: 1 }, { definition: { id: "accept", kind: "gate", prompt: "", dependsOn: [] }, fingerprint: "", status: "waiting_approval", attempt: 1 }] }) as never as DagRunRecord
 
 test("session state keeps the goal, role and unfinished runs, and nothing when there is none", () => {

@@ -167,7 +167,7 @@ export default Plugin.define({id:"qa-batch-probe",async setup(ctx){await ctx.too
   assert.equal(mixedRoute.sessionID, nodes(nested.run_id).find((node) => node.node_id === "2-grandchild").execution.sessionID)
   checks.push("Mixed root/child/root TUI: chronological cards and j/j/k selection; no wave arrows or false sibling links; actual parent/child identities; Enter opens exact nested child")
   tmux("kill-session", "-t", "qa"); await sleep(1200); await launch(owner)
-  const flow = (name) => ({ name: "iolaus_flow", args: { action: "create", definition: { schemaVersion: 1, name, nodes: [{ id: "work", agent: "quick", prompt: plan([[native(`${name} child`, nestedPrompt)]]), dependsOn: [] }] } } })
+  const flow = (name) => ({ name: "iolaus_flow", args: { action: "create", definition: { name, nodes: [{ id: "work", agent: "quick", prompt: plan([[native(`${name} child`, nestedPrompt)]]), dependsOn: [] }] } } })
   await submit([[flow("Source A"), flow("Source B")]])
   await until(() => runs().filter((run) => !run.definition.observed && run.status === "completed").length === 2, "both source flows")
   const sources = runs().filter((run) => !run.definition.observed)

@@ -124,7 +124,7 @@ const mock = http.createServer(async (req, res) => {
     else if (tools.includes("iolaus_ask")) call = { name: "iolaus_ask", args: { question: "Which **color** should `live-tui` use?" } }
   } else if (latestUser.includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("iolaus_flow")) {
     if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
-      schemaVersion: 1, name: "TUI question", nodes: [{ id: "ask", title: "Pick a color", agent: "sisyphus", prompt: "IOLAUS_TUI_QUESTION_CHILD" }],
+      name: "TUI question", nodes: [{ id: "ask", title: "Pick a color", agent: "sisyphus", prompt: "IOLAUS_TUI_QUESTION_CHILD" }],
     } } }
   } else if (firstUser.includes("IOLAUS_TUI_HISTORY_WORK")) text = "IOLAUS_TUI_HISTORY_DONE"
   else if (firstUser.includes("IOLAUS_TUI_CALL_CHILD")) text = "IOLAUS_TUI_CALL_DONE"
@@ -132,7 +132,7 @@ const mock = http.createServer(async (req, res) => {
     if (!turnHasResult) call = { name: "subagent", args: { agent: "quick", description: "Check TUI call history", prompt: "IOLAUS_TUI_CALL_CHILD" } }
   } else if (historyName && tools.includes("iolaus_flow")) {
     if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
-      schemaVersion: 1, name: historyName, nodes: [{
+      name: historyName, nodes: [{
         id: "check", agent: "quick", title: "Check history", prompt: "IOLAUS_TUI_HISTORY_WORK",
         fallbackModels: ["openai/gpt-5.5-fallback"],
       }],
@@ -208,7 +208,7 @@ const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["
       const name = "Seeded history " + suffix
       const createdAt = 1700000000000 + index * 2000
       const updatedAt = createdAt + 1000
-      const definition = { schemaVersion: 1, name, nodes: [node] }
+      const definition = { name, nodes: [node] }
       store.createRun({ runID, ownerSessionID, name, generation: 1, status: "completed", definition,
         fingerprint: graphFingerprint(definition), createdAt, updatedAt,
         nodes: [{ definition: node, fingerprint: nodeFingerprint(node), status: "completed", attempt: 1, createdAt, updatedAt }],

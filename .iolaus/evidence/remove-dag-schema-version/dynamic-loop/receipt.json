@@ -1,0 +1,86 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.3",
+  "checks": [
+    {
+      "name": "hand-authored two-node loop grows only after FAIL, agent reviewers read files, round two passes",
+      "verdict": "PASS",
+      "runID": "2110fcbd-46be-419f-aaef-2268b2806aae",
+      "nodeCount": 4
+    },
+    {
+      "name": "agent children get upstream results as the iolaus.dag.inputs context entry; their stored user message is only the task",
+      "verdict": "PASS",
+      "childRequests": 5,
+      "fixSession": "ses_dc511b7d6ffeS60NA3uwobUnkf",
+      "messageTypes": [
+        "user",
+        "assistant",
+        "idle"
+      ]
+    },
+    {
+      "name": "goal-review reviewKind agent opens a real reviewer child session, not judge execution",
+      "verdict": "PASS",
+      "sessionID": "ses_dc511b706ffe10usU6v7pqrjAf"
+    },
+    {
+      "name": "invalid-loop with four rounds is refused before storing a run",
+      "verdict": "PASS",
+      "output": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"Invalid arguments for tool \\\"iolaus_flow\\\":\\n- definition.loop.maxRounds: Expected a value less than or equal to 3\\n\\nArguments provided:\\n{\\n  \\\"action\\\": \\\"create\\\",\\n  \\\"definition\\\": {\\n    \\\"name\\\": \\\"invalid\\\",\\n    \\\"maxParallel\\\": 1,\\n    \\\"nodes\\\": [\\n      {\\n        \\\"id\\\": \\\"work\\\",\\n        \\\"agent\\\": \\\"visual-engineering\\\",\\n        \\\"prompt\\\": \\\"QA_LOOP_CHILD:work\\\",\\n        \\\"dependsOn\\\": []\\n      },\\n      {\\n        \\\"id\\\": \\\"review\\\",\\n        \\\"agent\\\": \\\"visual-engineering\\\",\\n        \\\"review\\\": true,\\n        \\\"prompt\\\": \\\"QA_LOOP_CHILD:review-first\\\",\\n        \\\"dependsOn\\\": [\\n          \\\"work\\\"\\n        ],\\n        \\\"inputs\\\": [\\n          {\\n            \\\"node\\\": \\\"work\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"loop\\\": {\\n      \\\"review\\\": \\\"review\\\",\\n      \\\"fix\\\": \\\"work\\\",\\n      \\\"executorPrompt\\\": \\\"QA_LOOP_CHILD:fix\\\",\\n      \\\"reviewerPrompt\\\": \\\"QA_LOOP_CHILD:review-next\\\",\\n      \\\"failIncludes\\\": \\\"VERDICT: FAIL\\\",\\n      \\\"passIncludes\\\": \\\"VERDICT: PASS\\\",\\n      \\\"maxRounds\\\": 4\\n    }\\n  }\\n}\\n\\nUpdate the arguments and call the tool again.\"},\"content\":[]}"
+    },
+    {
+      "name": "invalid-template with four rounds is refused before storing a run",
+      "verdict": "PASS",
+      "output": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"Invalid arguments for tool \\\"iolaus_flow\\\":\\n- template.iterations: Expected a value less than or equal to 3\\n\\nArguments provided:\\n{\\n  \\\"action\\\": \\\"create\\\",\\n  \\\"template\\\": {\\n    \\\"template\\\": \\\"goal-review\\\",\\n    \\\"task\\\": \\\"invalid\\\",\\n    \\\"iterations\\\": 4\\n  }\\n}\\n\\nUpdate the arguments and call the tool again.\"},\"content\":[]}"
+    },
+    {
+      "name": "two failed review rounds fail the run, emit exhaustion then failure, and wake owner to rethink once",
+      "verdict": "PASS",
+      "runID": "40bd6f8c-887c-4909-8f48-8fa00dbc4f2c",
+      "notice": "Iolaus Flow notice ae0d97c2-11c9-4122-bdde-9aba0a99fb13: \"exhausted\" (40bd6f8c-887c-4909-8f48-8fa00dbc4f2c). The run failed because its review loop reached its 2-round limit without passing (review node review1). Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "STOP terminates at 2/3 with no final round and one judge-stopped rethink wake",
+      "verdict": "PASS",
+      "runID": "e54cd8f7-c2d5-43ee-84ca-e01e7593e84f",
+      "judgeExecution": "judge:review-judge:1:1796285024984",
+      "notice": "Iolaus Flow notice e5e2ab51-f363-49fc-aac1-3fbb4ba21908: \"judge-stop\" (e54cd8f7-c2d5-43ee-84ca-e01e7593e84f). The run failed because after 2 failed review rounds (review node review1), continuation judge review-judge decided NOT to enter round 3 of 3. Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review-judge and review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "CONTINUE enters final round with guidance; FAIL hard stops at 3/3 and wakes once",
+      "verdict": "PASS",
+      "runID": "bcfb316b-7666-4354-a98a-31c4621db654",
+      "judgeExecution": "judge:review-judge:1:1796285025172",
+      "notice": "Iolaus Flow notice 2699a7ec-749f-4d9d-830c-455e63695565: \"judge-continue\" (bcfb316b-7666-4354-a98a-31c4621db654). The run failed because its review loop reached its 3-round limit without passing (review node review2). Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (review2), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "all opened host/plugin databases are sandbox-local and real host configuration is unchanged",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-shm",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-shm",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "pids": [
+        41117
+      ]
+    },
+    {
+      "name": "the real TUI shows the fix child's task and reply, and none of its upstream inputs",
+      "verdict": "PASS",
+      "sessionID": "ses_dc511b7d6ffeS60NA3uwobUnkf"
+    }
+  ],
+  "requestCount": 58,
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "tuiGone": true
+  },
+  "errors": []
+}

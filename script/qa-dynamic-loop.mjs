@@ -100,7 +100,7 @@ const mock = http.createServer(async (request, response) => {
   } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
 })
 
-const definition = (name, maxRounds = 3) => ({ schemaVersion: 1, name, maxParallel: 1, nodes: [
+const definition = (name, maxRounds = 3) => ({ name, maxParallel: 1, nodes: [
   { id: "work", agent: "visual-engineering", prompt: "QA_LOOP_CHILD:work", dependsOn: [] },
   { id: "review", agent: "visual-engineering", review: true, prompt: "QA_LOOP_CHILD:review-first", dependsOn: ["work"], inputs: [{ node: "work" }] },
 ], loop: { review: "review", fix: "work", executorPrompt: "QA_LOOP_CHILD:fix", reviewerPrompt: "QA_LOOP_CHILD:review-next", failIncludes: "VERDICT: FAIL", passIncludes: "VERDICT: PASS", maxRounds } })

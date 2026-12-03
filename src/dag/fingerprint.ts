@@ -22,7 +22,6 @@ function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
 
 export function normalizedDefinition(definition: DagDefinition): unknown {
   return {
-    schemaVersion: definition.schemaVersion,
     name: definition.name,
     maxParallel: definition.maxParallel ?? 4,
     ...(definition.directory === undefined ? {} : { directory: definition.directory }),

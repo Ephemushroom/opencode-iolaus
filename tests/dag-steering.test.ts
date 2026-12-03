@@ -29,7 +29,7 @@ function deferred<Value>() {
   return { promise, resolve }
 }
 
-const graph: DagDefinition = { schemaVersion: 1, name: "steering", nodes: [
+const graph: DagDefinition = { name: "steering", nodes: [
   { id: "implement", agent: "visual-engineering", model: "test/visual", prompt: "Implement", dependsOn: [] },
   { id: "review", agent: "momus", model: "test/review", prompt: "Review", dependsOn: ["implement"], inputs: [{ node: "*" }] },
 ] }
@@ -323,7 +323,7 @@ test("gate and terminal notices refer to committed state and are not sent for ob
       reconcile: () => Effect.succeed(undefined),
     },
   })
-  const run = await controller.create({ schemaVersion: 1, name: "approval", nodes: [{ id: "accept", kind: "gate", prompt: "Approve?", dependsOn: [] }] }, "owner")
+  const run = await controller.create({ name: "approval", nodes: [{ id: "accept", kind: "gate", prompt: "Approve?", dependsOn: [] }] }, "owner")
   await gateNotice.promise
   await controller.approve(run.runID, "owner", "accept")
   await terminalNotice.promise
@@ -373,7 +373,7 @@ test("starting, settled, gate, judge, observed and Atlas/authorized-plan targets
     { node: { ...graph.nodes[0]!, id: "settled" }, error: "completed" },
   ]
   for (const { node, error } of definitions) {
-    const run = await controller.create({ schemaVersion: 1, name: node.id, nodes: [node] }, "owner")
+    const run = await controller.create({ name: node.id, nodes: [node] }, "owner")
     if (node.id === "starting") await creating.promise
     if (node.id === "settled") await controller.wait(run.runID, "owner")
     await expect(controller.steer(run.runID, "owner", node.id, "fontsource", node.id)).rejects.toThrow(error)
@@ -578,7 +578,7 @@ test.each([true, false])("notice recovery reconciles a stable id without replay 
     send: (notice) => Effect.gen(function* () { sending.resolve(notice.messageID); return yield* Effect.never }),
     reconcile: () => Effect.succeed(undefined),
   } })
-  const run = await controller.create({ schemaVersion: 1, name: "gate", nodes: [{ id: "gate", kind: "gate", prompt: "approve", dependsOn: [] }] }, "owner")
+  const run = await controller.create({ name: "gate", nodes: [{ id: "gate", kind: "gate", prompt: "approve", dependsOn: [] }] }, "owner")
   const messageID = await sending.promise
   controller.close()
   controllers.splice(controllers.indexOf(controller), 1)

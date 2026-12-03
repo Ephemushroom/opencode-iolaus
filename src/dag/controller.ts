@@ -226,7 +226,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     else if (result && Effect.isEffect(result)) Effect.runFork(Effect.ignore(result as Effect.Effect<void, unknown>))
   }
   type RunEvent = Pick<DagEvent, "type" | "nodeID" | "payload">
-  const eventRows = (run: DagRunRecord, events: readonly RunEvent[]) => events.map((event) => ({ schemaVersion: 1 as const, runID: run.runID, generation: run.generation, createdAt: now(), ...event }))
+  const eventRows = (run: DagRunRecord, events: readonly RunEvent[]) => events.map((event) => ({ runID: run.runID, generation: run.generation, createdAt: now(), ...event }))
   const publishEvents = (run: DagRunRecord, committed: readonly DagEvent[], foreign = false) => {
     for (const created of committed) {
       trace(`iolaus.dag.${created.type}`, { runID: run.runID, generation: run.generation, ...(created.nodeID ? { nodeID: created.nodeID } : {}), sequence: created.sequence, ...(foreign ? { foreignChild: true } : {}) })
@@ -465,7 +465,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
           const updated = updateNode(current, nodeID, (value) => ({ ...value, definition, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), status: "needs_retry", error: undefined, updatedAt: now() }))
           return commit(updated, "node.escalated", { from: "deep-low", to: "deep-high", model: escalated })
         }
-        const envelope: DagResultEnvelope = { schemaVersion: 1, runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "", ...(rescued ? { rescue: { decisionID: rescue.decisionID, model: rescue.model, from: rescue.from } } : {}) }, createdAt: now() }
+        const envelope: DagResultEnvelope = { runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "", ...(rescued ? { rescue: { decisionID: rescue.decisionID, model: rescue.model, from: rescue.from } } : {}) }, createdAt: now() }
         const updated = updateNode(current, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: now() }))
         return commit(updated, "node.completed", envelope.payload)
       }
@@ -1216,7 +1216,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const run = writable(runID, ownerSessionID, expectedGeneration)
         const gate = gateNode(run, nodeID)
         const payload: JsonValue = { decision: "approved", ...(note === undefined ? {} : { note }) }
-        const envelope: DagResultEnvelope = { schemaVersion: 1, runID, nodeID, generation: run.generation, attempt: gate.attempt, status: "completed", payload, provenance: { parentNodeIDs: gate.definition.dependsOn, agent: "human", model: "gate" }, createdAt: now() }
+        const envelope: DagResultEnvelope = { runID, nodeID, generation: run.generation, attempt: gate.attempt, status: "completed", payload, provenance: { parentNodeIDs: gate.definition.dependsOn, agent: "human", model: "gate" }, createdAt: now() }
         const updated = updateNode(run, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, updatedAt: now() }))
         commitStatus(updated, [{ type: "node.approved", nodeID, payload }])
       }))
@@ -1375,7 +1375,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const definition: DagNodeDefinition = { id: nodeID, title: input.title, agent: input.agent, ...(input.model ? { model: input.model } : {}), prompt: input.prompt, dependsOn: input.parentNodeID ? [input.parentNodeID] : [] }
       const record: DagNodeRecord = { definition, fingerprint: nodeFingerprint(definition), status: "running", attempt: 1, ...(input.sessionID ? { execution: { nodeID, attempt: 1, sessionID: input.sessionID } } : {}), createdAt: at, updatedAt: at }
       if (!run) {
-        const created: DagDefinition = { schemaVersion: 1, name: "Subagent calls", observed: true, observedBatch: batch, nodes: [definition] }
+        const created: DagDefinition = { name: "Subagent calls", observed: true, observedBatch: batch, nodes: [definition] }
         const next: DagRunRecord = { runID: randomUUID(), ownerSessionID: input.ownerSessionID, name: created.name, definition: created, fingerprint: graphFingerprint(created), generation: 1, status: "running", nodes: [record], createdAt: at, updatedAt: at }
         createWithEvents(next, [{ type: "run.started" }, { type: "node.started", nodeID }])
         return { runID: next.runID, nodeID }
@@ -1429,7 +1429,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
         }
       } else if (update.status === "completed") {
         const model = node.definition.model ?? update.model
-        const result: DagResultEnvelope = { schemaVersion: 1, runID, nodeID, generation: run.generation, attempt: node.attempt, status: "completed", payload: { text: update.text }, provenance: { parentNodeIDs: node.definition.dependsOn, ...(node.execution ? { execution: node.execution } : {}), agent: node.definition.agent ?? "", model: model ?? "" }, createdAt: at }
+        const result: DagResultEnvelope = { runID, nodeID, generation: run.generation, attempt: node.attempt, status: "completed", payload: { text: update.text }, provenance: { parentNodeIDs: node.definition.dependsOn, ...(node.execution ? { execution: node.execution } : {}), agent: node.definition.agent ?? "", model: model ?? "" }, createdAt: at }
         next = { ...node, ...(model && !node.definition.model ? { definition: { ...node.definition, model } } : {}), status: "completed", result, error: undefined, updatedAt: at }
       } else next = { ...node, status: update.status, error: update.error, updatedAt: at }
       const nodes = run.nodes.map((candidate) => candidate.definition.id === nodeID ? next : candidate)

@@ -134,7 +134,7 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(pkg, "dist") }], model, permissions: [{ action: "*", resource: "*", effect: "allow" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   await launch("on")
-  await command("iolaus_flow", { action: "create", definition: { schemaVersion: 1, name: "Session Routing QA", nodes: [
+  await command("iolaus_flow", { action: "create", definition: { name: "Session Routing QA", nodes: [
     { id: "work", title: "Scheduled QA", agent: "quick", prompt: "SCHEDULER_CHILD_QA", dependsOn: [] },
     { id: "judge", title: "Judge QA", kind: "judge", agent: "momus", prompt: "JUDGE_QA", dependsOn: ["work"] },
     { id: "gate", title: "Unavailable QA", kind: "gate", prompt: "Keep waiting", dependsOn: ["judge"] },
@@ -165,7 +165,7 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
   assert.match(await command("subagent", { agent: "quick", description: "Wrong Flow continuation again", sessionID: scheduled, prompt: "Another follow up" }), /scheduler-owned/)
   assert.deepEqual(sql("SELECT * FROM dag_nodes ORDER BY run_id,node_id"), beforeRefusal)
   checks.push("Native followup succeeded and reopened only its existing observed node; repeated Flow misuse left it untouched")
-  await command("iolaus_flow", { action: "create", definition: { schemaVersion: 1, name: "Stale Attempt QA", nodes: [
+  await command("iolaus_flow", { action: "create", definition: { name: "Stale Attempt QA", nodes: [
     { id: "stale", agent: "quick", prompt: "STALE_ATTEMPT_QA", dependsOn: [] },
   ] } })
   const staleFlow = await until(() => sql("SELECT * FROM dag_runs WHERE name='Stale Attempt QA' AND status='failed'")[0], "attempt A failed")

@@ -78,7 +78,7 @@ test("failed attempt A stays refused before observation after actual controller 
     async cancel() {},
   }) })
   try {
-    const first = await Effect.runPromise(controller.create({ schemaVersion: 1, name: "stale", nodes: [{ id: "work", agent: "quick", model: "mock/model", prompt: "work", dependsOn: [] }] }, "owner"))
+    const first = await Effect.runPromise(controller.create({ name: "stale", nodes: [{ id: "work", agent: "quick", model: "mock/model", prompt: "work", dependsOn: [] }] }, "owner"))
     expect((await Effect.runPromise(controller.wait(first.runID, "owner"))).status).toBe("failed")
     await Effect.runPromise(controller.retry(first.runID, "owner", "work"))
     const done = await Effect.runPromise(controller.wait(first.runID, "owner"))

@@ -18,7 +18,7 @@ import { nodeWorktree } from "../src/dag/worktree"
 import { DagStore, DagWriteConflict } from "../src/dag/store"
 import type { DagAsk, DagDefinition, DagEvent, DagNotice, DagQuestion, DagSteerRequest, JsonValue } from "../src/dag/types"
 
-const graph: DagDefinition = { schemaVersion: 1, name: "Questions", maxParallel: 1, nodes: [
+const graph: DagDefinition = { name: "Questions", maxParallel: 1, nodes: [
   { id: "child", agent: "quick", model: "test/model", prompt: "Do the work", dependsOn: [] },
   { id: "consumer", agent: "quick", model: "test/model", prompt: "Use the result", dependsOn: ["child"], inputs: [{ node: "*" }] },
 ] }
@@ -492,7 +492,7 @@ test("competing SQLite answer writes across projects commit exactly one event an
   disposers.push(() => { secondary.close(); primary.close() })
   const original = primary.getRun(run.runID)!, other = secondary.getRun(run.runID, true)!
   const mutation = (answer: string, source: "owner" | "user") => [{ previous: question, next: { ...question, answer, answeredBy: source, answeredAt: 1 } }]
-  const event = { schemaVersion: 1 as const, type: "node.input_replied" as const, nodeID: "child", runID: run.runID, generation: 1, createdAt: 1 }
+  const event = { type: "node.input_replied" as const, nodeID: "child", runID: run.runID, generation: 1, createdAt: 1 }
   primary.saveRun(original, [event], [], true, mutation("first", "owner"))
   expect(() => secondary.saveRun(other, [event], [], true, mutation("second", "user"))).toThrow("Unknown DAG run in this project")
   expect(() => secondary.saveRun(other, [event], [], true, mutation("second", "user"), true)).toThrow(DagWriteConflict)
@@ -559,7 +559,7 @@ test("tiered notices are atomic and a second SQLite connection cannot re-claim a
   const { run, input } = await host.create()
   const question = await host.controller.ask(input)
   const row = (await host.controller.snapshot(run.runID, "owner")).run
-  const event = (type: DagEvent["type"], nodeID = "child") => ({ schemaVersion: 1 as const, type, nodeID, runID: run.runID, generation: 1, createdAt: 0 })
+  const event = (type: DagEvent["type"], nodeID = "child") => ({ type, nodeID, runID: run.runID, generation: 1, createdAt: 0 })
   for (const type of ["run.completed", "run.failed", "node.waiting", "node.waiting_input", "run.cancelled", "node.rescued"] as const) {
     const notice = noticeFor({ ...event(type), eventID: "event", sequence: 1 }, row, question)
     expect(notice?.resume).toBe(type !== "run.cancelled" && type !== "node.rescued")

@@ -143,7 +143,7 @@ try {
   const childMessages = (messages) => messages.filter((item) => item.type === "user" || item.type === "synthetic" || item.type === "model-switched").map((item) => item.type)
 
   // 1. Fallback then owner rescue, all in one child session, after a real tool effect.
-  const rescue = await command({ action: "create", definition: { schemaVersion: 1, name: "rescue", nodes: [node("rescue")] } })
+  const rescue = await command({ action: "create", definition: { name: "rescue", nodes: [node("rescue")] } })
   assert.ok(rescue.runID, JSON.stringify(rescue))
   const rescued = await settled(rescue.runID)
   const work = rescued.nodes.find((item) => item.id === "work")
@@ -173,7 +173,7 @@ try {
     progress: "STEP_A (once, not replayed)", historyInputs: childMessages(messages), provenance: record.result.provenance })
 
   // 2. A delivered supplement survives a provider failure: the fallback continues the steered session.
-  const steered = await command({ action: "create", definition: { schemaVersion: 1, name: "steer", nodes: [node("steer")] } })
+  const steered = await command({ action: "create", definition: { name: "steer", nodes: [node("steer")] } })
   await until(() => holds.has("steer:a"), "steer child first turn")
   const nodeView = await until(async () => { const run = await view(steered.runID); const item = run?.nodes.find((value) => value.id === "work"); return item?.sessionID && item.status === "running" && item }, "steer node running")
   await sleep(200)

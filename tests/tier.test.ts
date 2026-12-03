@@ -30,7 +30,7 @@ test("session ancestry determines authority, not prompt markers or a child model
     "atlas-owner": { agent: "atlas" },
   }
   const atlasNode = { id: "t01", agent: "atlas", model: "openai/test", prompt: "ticket", dependsOn: [] }
-  const graph: DagDefinition = { schemaVersion: 1, name: "plan", nodes: [atlasNode] }
+  const graph: DagDefinition = { name: "plan", nodes: [atlasNode] }
   const run: DagRunRecord = { runID: "run", ownerSessionID: "atlas-owner", authorizedPlan: "cache", name: "plan", definition: graph, fingerprint: "hash", generation: 1, status: "running", nodes: [{ definition: atlasNode, fingerprint: "hash", status: "pending", attempt: 0 }], createdAt: 1, updatedAt: 1 }
   const internalRun: DagRunRecord = { ...run, runID: "internal-run", ownerSessionID: "si", nodes: [{ ...run.nodes[0]!, definition: { ...atlasNode, id: "work", agent: "sisyphus" } }] }
   const source = (id: string) => Effect.runPromise(tierSource(id, (name) => Effect.succeed(sessions[name]!), (runID, _nodeID, sessionID) =>
@@ -61,7 +61,7 @@ test("controller rejects expanded targets at create/amend/retry and before launc
   directory = mkdtempSync(join(tmpdir(), "iolaus-tier-"))
   const started: string[] = []
   let owner = "sisyphus"
-  const definition = (agent: string, kind?: "judge"): DagDefinition => ({ schemaVersion: 1, name: "tier", nodes: [{ id: "work", agent, ...(kind ? { kind } : {}), model: "openai/test", prompt: "work", dependsOn: [] }] })
+  const definition = (agent: string, kind?: "judge"): DagDefinition => ({ name: "tier", nodes: [{ id: "work", agent, ...(kind ? { kind } : {}), model: "openai/test", prompt: "work", dependsOn: [] }] })
   const controller = createDagController({
     directory,
     runner: runnerFromPromise({
@@ -101,7 +101,7 @@ test("expanded template overrides and explicit judge models have no tier excepti
   expect(() => check({ template: "ultrawork", task: "x" })).not.toThrow()
   expect(() => admitTier({ ...caller, agent: "hephaestus" }, { agent: "hephaestus" }, expandTemplate({ template: "goal-review", task: "x" }))).not.toThrow()
   expect(() => admitTier({ ...caller, agent: "prometheus" }, { agent: "prometheus" }, expandTemplate({ template: "hyperplan", task: "x" }))).not.toThrow()
-  const judge: DagDefinition = { schemaVersion: 1, name: "judge", nodes: [{ id: "review", kind: "judge", agent: "hephaestus", model: "anthropic/claude", prompt: "review", dependsOn: [] }] }
+  const judge: DagDefinition = { name: "judge", nodes: [{ id: "review", kind: "judge", agent: "hephaestus", model: "anthropic/claude", prompt: "review", dependsOn: [] }] }
   expect(() => admitTier(caller, session, judge)).toThrow("boundary")
   expect(() => admitTier({ ...caller, agent: "atlas" }, { agent: "atlas", parentID: "child" }, judge, "cache")).toThrow("top-level")
 })
@@ -119,7 +119,7 @@ test("native subagent continuation checks both the stored and supplied agents", 
 test("authorized Atlas nodes persist across restart but cannot be forged by amendment", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-tier-"))
   const runner = runnerFromPromise({ async start(input) { return { nodeID: input.node.id, attempt: input.attempt, sessionID: "child" } }, async wait() { return { payload: { text: "done" } } }, async cancel() {} })
-  const graph: DagDefinition = { schemaVersion: 1, name: "start-work", nodes: [{ id: "t01", agent: "atlas", model: "openai/test", prompt: "ticket", dependsOn: [] }] }
+  const graph: DagDefinition = { name: "start-work", nodes: [{ id: "t01", agent: "atlas", model: "openai/test", prompt: "ticket", dependsOn: [] }] }
   const options = { directory, runner, admit: (_owner: string, definition: DagDefinition, plan?: string) => Effect.try({ try: () => admitTier({ agent: "atlas", primaryAllowed: true, atlasTicket: false, native: false }, { agent: "atlas" }, definition, plan), catch: (error) => error instanceof DagValidationError ? error : new DagValidationError(String(error)) }) }
   const first = createDagController(options)
   await expect(Effect.runPromise(first.create(graph, "owner"))).rejects.toThrow("boundary")
@@ -146,7 +146,7 @@ test("a pending same-primary node is refused when its owner changes before gate 
       catch: (error) => error instanceof DagValidationError ? error : new DagValidationError(String(error)),
     }),
   })
-  const graph: DagDefinition = { schemaVersion: 1, name: "drift", nodes: [
+  const graph: DagDefinition = { name: "drift", nodes: [
     { id: "gate", kind: "gate", prompt: "approve", dependsOn: [] },
     { id: "work", agent: "sisyphus", model: "openai/test", prompt: "work", dependsOn: ["gate"] },
   ] }

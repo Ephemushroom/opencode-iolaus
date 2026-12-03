@@ -128,7 +128,6 @@ export interface DagLoop {
 }
 
 export interface DagDefinition {
-  readonly schemaVersion: 1
   readonly name: string
   /**
    * An observed run records native subagent calls instead of scheduling them:
@@ -260,7 +259,6 @@ export interface DagSteerRequest {
 }
 
 export interface DagResultEnvelope {
-  readonly schemaVersion: 1
   readonly runID: string
   readonly nodeID: string
   readonly generation: number
@@ -310,7 +308,6 @@ export interface DagRunRecord {
 }
 
 export interface DagEvent {
-  readonly schemaVersion: 1
   readonly eventID: string
   readonly sequence: number
   readonly runID: string
