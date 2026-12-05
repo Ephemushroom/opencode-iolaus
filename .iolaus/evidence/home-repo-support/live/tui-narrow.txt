@@ -1,0 +1,30 @@
+ • QA title                      +
+
+  ┃
+
+  ‹ All flows                                                        esc close
+  Flow · Home Repo parallel
+  ✓ done in 1s  ━━━━━━━━━━━━ 3/3
+  Outcome: completed (3/3 settled) · quick · gpt-5.5
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ a · QA_NODE:a                                         × close │
+  │ Done · agent · quick · openai/gpt-5.5 · attempt 1                        │
+  │ @repo-a: /Users/Bryan/Programme/Pr...82Z-home-repo/sandbox-tgoKrc/repo-a │
+  │ ↑ none  ·  ↓ join                                                        │
+  │ [Result]  Task  (t)                                   [Open session (o)] │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home- │
+  │ repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/        │
+  │ sandbox-tgoKrc/repo-a-wt/iolaus-2ed4b83a-a                               │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/2026-12-05…/sandbox-tgoKrc/project:main  15 (0%) · $0.00  ctrl+p commands
+

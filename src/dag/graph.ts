@@ -24,6 +24,8 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
   }
   if (definition.directory !== undefined && (typeof definition.directory !== "string" || !isAbsolute(definition.directory)))
     throw new DagValidationError("DAG directory must be an absolute path")
+  if (definition.reference !== undefined && (typeof definition.reference !== "string" || !definition.reference.trim()))
+    throw new DagValidationError("DAG reference must be a nonempty alias")
   const nodes = new Map<string, DagNodeDefinition>()
   for (const node of definition.nodes) {
     if ("rescue" in node || "ownerModel" in node) throw new DagValidationError("Owner-model rescue is a global option, not a node option")
@@ -42,6 +44,12 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
       throw new DagValidationError(`fallbackModels must be "provider/model" strings: ${node.id}`)
     if (node.worktree !== undefined && (typeof node.worktree !== "boolean" || (node.worktree && (node.kind ?? "agent") !== "agent")))
       throw new DagValidationError(`Only agent nodes can run in a worktree: ${node.id}`)
+    if ((node.directory !== undefined || node.reference !== undefined) && (node.kind ?? "agent") !== "agent")
+      throw new DagValidationError(`Only agent nodes can name a directory or reference: ${node.id}`)
+    if (node.directory !== undefined && (typeof node.directory !== "string" || !isAbsolute(node.directory)))
+      throw new DagValidationError(`Node directory must be an absolute path: ${node.id}`)
+    if (node.reference !== undefined && (typeof node.reference !== "string" || !node.reference.trim()))
+      throw new DagValidationError(`Node reference must be a nonempty alias: ${node.id}`)
     if (node.review !== undefined && (node.review !== true || isGate(node)))
       throw new DagValidationError(`Only an agent or judge node can be marked as a review: ${node.id}`)
     if (node.maxAttempts !== undefined && (!Number.isInteger(node.maxAttempts) || node.maxAttempts < 1)) {

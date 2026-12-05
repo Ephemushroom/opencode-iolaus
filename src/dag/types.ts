@@ -96,9 +96,11 @@ export interface DagNodeDefinition {
   readonly fallbackModels?: readonly string[]
   /**
    * Run the child in its own git worktree on a fresh branch
-   * (`iolaus/<run>-<node>`) cut from the run directory's HEAD. Agent nodes only.
+   * (`iolaus/<run>-<node>`) cut from the node's effective directory at HEAD. Agent nodes only.
    */
   readonly worktree?: boolean
+  readonly directory?: string
+  readonly reference?: string
   /**
    * Marks an agent node as the flow's reviewer: its reply is read for a verdict the
    * way a judge's is. Templates set it when no downstream condition tests the review
@@ -141,10 +143,11 @@ export interface DagDefinition {
   readonly maxParallel?: number
   /**
    * Absolute directory the run's child sessions work in, e.g. the git worktree
-   * /start-work --worktree created. Must be a worktree of the project's own
-   * repository; omitted, children work in the project directory.
+   * /start-work --worktree created. Accepts this project's repository or a local
+   * reference and their worktrees; omitted, children work in the project directory.
    */
   readonly directory?: string
+  readonly reference?: string
 }
 
 /** A native subagent call as it starts: the child session and where it hangs in its owner's observed run. */

@@ -96,7 +96,10 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
   const dir = "/p"
   const edit = (path: string) => ({ filePath: path, oldString: "a", newString: "b" })
   expect(denial("planner", "edit", edit(".iolaus/plans/x/spec.md"), dir)).toBeUndefined()
-  for (const path of ["CONTEXT.md", "docs/adr/0001-x.md", "src/ordering/CONTEXT.md"]) expect(denial("planner", "write", edit(path), dir)).toBeUndefined()
+  for (const path of ["CONTEXT.md", "CONTEXT-MAP.md", "docs/adr/0001-x.md", "src/ordering/CONTEXT.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "domain/GLOSSARY.md", "src/domain/GLOSSARY-MAP.md"]) {
+    for (const policy of ["planner", "planning"] as const) expect(denial(policy, "write", edit(path), dir)).toBeUndefined()
+  }
+  for (const path of ["../GLOSSARY.md", "../other/GLOSSARY-MAP.md", "GLOSSARY.md.ts", "src/GLOSSARY-MAP.md.bak"]) expect(denial("planner", "write", edit(path), dir)).toMatch(/read-only/)
   expect(denial("planner", "edit", edit("src/a.ts"), dir)).toMatch(/read-only/)
   expect(denial("planner", "edit", edit("../outside/.iolaus/plans/x.md"), dir)).toMatch(/read-only/)
   expect(denial("planner", "patch", { patchText: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** End Patch" }, dir)).toMatch(/src\/a\.ts/)
@@ -427,6 +430,8 @@ test("goal tools are hidden from every Iolaus lane but Hephaestus; Prometheus ma
   }
   expect(allow("prometheus", "edit", "docs/adr/0001-x.md")).toBe("allow")
   expect(allow("prometheus", "edit", "CONTEXT.md")).toBe("allow")
+  for (const path of ["GLOSSARY.md", "GLOSSARY-MAP.md", "domain/GLOSSARY.md", "src/domain/GLOSSARY-MAP.md"]) expect(allow("prometheus", "edit", path)).toBe("allow")
+  for (const path of ["GLOSSARY.md.ts", "src/GLOSSARY-MAP.md.bak"]) expect(allow("prometheus", "edit", path)).toBe("deny")
   expect(allow("prometheus", "edit", "src/a.ts")).toBe("deny")
 })
 

@@ -4,7 +4,7 @@
       "source": "iolaus@c877b539c75a44167d5b5bd1f31789752d77eac2:src/omo/agents/iolaus-flow-section.ts",
       "path": "src/omo/agents/iolaus-flow-section.ts",
       "sourceSha256": "5a1181ab3e3e943e245ef1526b4240f61b72c5bb31a3089556b926700eaae7f7",
-      "activeSha256": "16dbe95b19cfee5860243011edf71be0cc6e6526d364db42aa81e714e388a6c9"
+      "activeSha256": "68d7f708954154928bd119a26c8dad85ea428e2e0a6b25cea7d485135074d7d8"
     },
     {
       "source": "iolaus@002aa40c0df431decd9c73f16881d83312657491:src/omo/agents/sisyphus/claude-opus-5-5.ts",

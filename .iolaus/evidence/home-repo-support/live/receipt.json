@@ -1,0 +1,80 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.5",
+  "results": [
+    {
+      "name": "unregistered attachment does not activate MCP",
+      "verdict": "PASS"
+    },
+    {
+      "name": "default remote-only activates ref_alpha once and skips local stdio",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reject unknown target",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reject outside target",
+      "verdict": "PASS"
+    },
+    {
+      "name": "parallel reference worktrees and downstream fan-in",
+      "verdict": "PASS",
+      "runID": "2ed4b83a-3147-43ee-8a31-8eee682815c9",
+      "locations": {
+        "a": "<sandbox>/repo-a-wt/iolaus-2ed4b83a-a",
+        "b": "<sandbox>/repo-b-wt/iolaus-2ed4b83a-b"
+      }
+    },
+    {
+      "name": "external edit returns reference repository checker diagnostics",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Prometheus can write glossary but cannot write source",
+      "verdict": "PASS"
+    },
+    {
+      "name": "real TUI reference cards and wide/narrow node details",
+      "verdict": "PASS"
+    }
+  ],
+  "processes": [
+    {
+      "pid": 11599,
+      "closed": true,
+      "groupGone": true
+    }
+  ],
+  "isolation": {
+    "hostUnchanged": true,
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "noLeakedProcesses": true
+  },
+  "before": {
+    "files": {
+      ".iolaus/iolaus.json": "06191ec3afd2966d5e86357b3249c85711af0f10bdc28e7963e0e390d29ca438",
+      ".config/opencode/opencode.json": "d23722dee052627fd6ed7f0d59c74c40d9ddac89c176a2e0b9775cdb83c57bb1",
+      ".config/opencode/opencode.jsonc": "absent"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      ".iolaus/iolaus.json": "06191ec3afd2966d5e86357b3249c85711af0f10bdc28e7963e0e390d29ca438",
+      ".config/opencode/opencode.json": "d23722dee052627fd6ed7f0d59c74c40d9ddac89c176a2e0b9775cdb83c57bb1",
+      ".config/opencode/opencode.jsonc": "absent"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "requestCount": 28,
+  "mockErrors": []
+}

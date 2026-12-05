@@ -976,6 +976,11 @@ export function nodeCardModelLine(node: Pick<DagViewNode, "kind" | "agent" | "mo
   return agent || model || "unassigned"
 }
 
+export function nodeLocationLabel(node: Pick<DagViewNode, "reference" | "directory">, detail = false): string | undefined {
+  if (node.reference && node.directory && detail) return `@${node.reference}: ${node.directory}`
+  return node.reference ? `@${node.reference}` : node.directory
+}
+
 export interface NodeModelChain {
   readonly model: string
   readonly fallbacks: readonly string[]

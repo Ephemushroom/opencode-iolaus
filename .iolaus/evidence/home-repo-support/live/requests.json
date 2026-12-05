@@ -1,0 +1,180 @@
+[
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": "iolaus_flow",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": null,
+    "outputs": [
+      "{\"error\":\"Unknown reference: unknown\"}"
+    ],
+    "text": "QA_OWNER_unknown"
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": "iolaus_flow",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": null,
+    "outputs": [
+      "{\"error\":\"directory /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/outside is not a worktree of this project's repository or a registered local reference\"}"
+    ],
+    "text": "QA_OWNER_outside"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": "iolaus_flow",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [
+      "{\"runID\":\"2ed4b83a-3147-43ee-8a31-8eee682815c9\",\"ownerSessionID\":\"ses_db8bd8427ffeFUW8MEEGLB6QvH\",\"name\":\"Home Repo parallel\",\"definition\":{\"maxParallel\":2,\"name\":\"Home Repo parallel\",\"nodes\":[{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a\",\"id\":\"a\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:a\",\"reference\":\"repo-a\",\"worktree\":true},{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b\",\"id\":\"b\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:b\",\"reference\":\"repo-b\",\"worktree\":true},{\"agent\":\"quick\",\"dependsOn\":[\"a\",\"b\"],\"id\":\"join\",\"inputs\":[{\"node\":\"*\"}],\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:join\"}]},\"fingerprint\":\"bfdeb5da1ee8239abe265185f96ec3e55c4a5c9a29508376ab98c51bb72df199\",\"generation\":1,\"status\":\"running\",\"createdAt\":1796491869243,\"updatedAt\":1796491869246,\"nodes\":[{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a\",\"id\":\"a\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:a\",\"reference\":\"repo-a\",\"worktree\":true},\"fingerprint\":\"3d6984a7a9068a0178aa255e557615e399bb1b7af255d76178b4cc43b493dbf4\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"2359d944-db17-409a-a84e-e8feec588fb0\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_2359d944db17409aa84ee8feec588fb0\"},\"createdAt\":1796491869243,\"updatedAt\":1796491869246},{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b\",\"id\":\"b\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:b\",\"reference\":\"repo-b\",\"worktree\":true},\"fingerprint\":\"e66a0e3abd8fa85dde9d832fdc2a68d816329d213130eb0d1c72768328e348f2\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"bef22363-bdfb-4997-a50e-abcc9ca9d4d0\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_bef22363bdfb4997a50eabcc9ca9d4d0\"},\"createdAt\":1796491869243,\"updatedAt\":1796491869246},{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[\"a\",\"b\"],\"id\":\"join\",\"in"
+    ],
+    "text": "QA_OWNER_flow"
+  },
+  {
+    "marker": "QA_NODE:b",
+    "call": "shell",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NODE:a",
+    "call": "shell",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NODE:a",
+    "call": null,
+    "outputs": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a-wt/iolaus-2ed4b83a-a\n"
+    ],
+    "text": "A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a-wt/iolaus-2ed4b83a-a\n"
+  },
+  {
+    "marker": "QA_NODE:b",
+    "call": null,
+    "outputs": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b-wt/iolaus-2ed4b83a-b\n"
+    ],
+    "text": "B_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b-wt/iolaus-2ed4b83a-b\n"
+  },
+  {
+    "marker": "QA_NODE:join",
+    "call": null,
+    "outputs": [],
+    "text": "JOIN_DONE"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [
+      "{\"runID\":\"2ed4b83a-3147-43ee-8a31-8eee682815c9\",\"ownerSessionID\":\"ses_db8bd8427ffeFUW8MEEGLB6QvH\",\"name\":\"Home Repo parallel\",\"definition\":{\"maxParallel\":2,\"name\":\"Home Repo parallel\",\"nodes\":[{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a\",\"id\":\"a\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:a\",\"reference\":\"repo-a\",\"worktree\":true},{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b\",\"id\":\"b\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:b\",\"reference\":\"repo-b\",\"worktree\":true},{\"agent\":\"quick\",\"dependsOn\":[\"a\",\"b\"],\"id\":\"join\",\"inputs\":[{\"node\":\"*\"}],\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:join\"}]},\"fingerprint\":\"bfdeb5da1ee8239abe265185f96ec3e55c4a5c9a29508376ab98c51bb72df199\",\"generation\":1,\"status\":\"running\",\"createdAt\":1796491869243,\"updatedAt\":1796491869246,\"nodes\":[{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a\",\"id\":\"a\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:a\",\"reference\":\"repo-a\",\"worktree\":true},\"fingerprint\":\"3d6984a7a9068a0178aa255e557615e399bb1b7af255d76178b4cc43b493dbf4\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"2359d944-db17-409a-a84e-e8feec588fb0\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_2359d944db17409aa84ee8feec588fb0\"},\"createdAt\":1796491869243,\"updatedAt\":1796491869246},{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-b\",\"id\":\"b\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_NODE:b\",\"reference\":\"repo-b\",\"worktree\":true},\"fingerprint\":\"e66a0e3abd8fa85dde9d832fdc2a68d816329d213130eb0d1c72768328e348f2\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"bef22363-bdfb-4997-a50e-abcc9ca9d4d0\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_bef22363bdfb4997a50eabcc9ca9d4d0\"},\"createdAt\":1796491869243,\"updatedAt\":1796491869246},{\"definition\":{\"agent\":\"quick\",\"dependsOn\":[\"a\",\"b\"],\"id\":\"join\",\"in"
+    ],
+    "text": "QA_OWNER_flow"
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": null,
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/repo-a/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ],
+    "text": "EDIT_DONE"
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": null,
+    "outputs": [
+      "Success. Updated the following files:\nA GLOSSARY.md"
+    ],
+    "text": "GLOSSARY_DONE"
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": null,
+    "outputs": [],
+    "text": "QA title"
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": null,
+    "outputs": [
+      "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus planner] Planning is read-only outside .iolaus/plans/, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: src/blocked.ts. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.\"},\"content\":[]}"
+    ],
+    "text": "SOURCE_DENIED"
+  }
+]

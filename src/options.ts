@@ -10,6 +10,7 @@ export interface Options {
   astGrep: boolean
   /** Built-in remote MCP servers to register unless the user already defines the same name. `[]` disables them. */
   mcps: McpName[]
+  referenceMcp: "remote-only" | "all" | false
   /** Post-edit verification: `false` disables; an object configures checkers. */
   verify: boolean | Record<string, unknown>
   /** Register the read-only `gh` Code Mode tools when an authenticated gh CLI is available. */
@@ -28,7 +29,7 @@ function selection<T extends string>(value: unknown, allowed: readonly T[], name
 }
 
 export function parseOptions(input: Record<string, unknown>): Options {
-  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "verify", "gh", "background_task", "rescue"].includes(key))
+  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue"].includes(key))
   if (unknown.length) throw new TypeError(`Unknown Iolaus options: ${unknown.join(", ")}`)
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") {
     throw new TypeError("Iolaus enabled must be a boolean")
@@ -40,6 +41,10 @@ export function parseOptions(input: Record<string, unknown>): Options {
     throw new TypeError("Iolaus gh must be a boolean")
   }
   const background = input.background_task
+  const referenceMcp = input.referenceMcp ?? "remote-only"
+  if (input.referenceMcp === null || (referenceMcp !== false && referenceMcp !== "remote-only" && referenceMcp !== "all")) {
+    throw new TypeError('Iolaus referenceMcp must be "remote-only", "all" or false')
+  }
   const rescue = input.rescue
   if (rescue !== undefined) {
     if (typeof rescue !== "object" || rescue === null || Array.isArray(rescue)) throw new TypeError("Iolaus rescue must be an object")
@@ -66,6 +71,7 @@ export function parseOptions(input: Record<string, unknown>): Options {
     astGrep: input.astGrep !== false,
     gh: input.gh !== false,
     mcps: selection(input.mcps, MCP_NAMES, "mcps"),
+    referenceMcp,
     verify: input.verify === undefined ? true : (input.verify as boolean | Record<string, unknown>),
     defaultConcurrency: ((background as { defaultConcurrency?: number } | undefined)?.defaultConcurrency) ?? 5,
     rescue: { ownerModel: typeof rescue === "object" && rescue !== null && "ownerModel" in rescue && rescue.ownerModel === true },

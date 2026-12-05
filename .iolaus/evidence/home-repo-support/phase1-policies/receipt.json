@@ -1,0 +1,49 @@
+{
+  "version": "opencode v2.4.5",
+  "results": [
+    {
+      "name": "remote-only",
+      "verdict": "PASS",
+      "externalTypeError": true,
+      "activationCount": 1,
+      "localCwd": null
+    },
+    {
+      "name": "all",
+      "verdict": "PASS",
+      "externalTypeError": true,
+      "activationCount": 1,
+      "localCwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/all/reference"
+    },
+    {
+      "name": "false",
+      "verdict": "PASS",
+      "externalTypeError": true,
+      "activationCount": 0,
+      "localCwd": null
+    }
+  ],
+  "failure": null,
+  "processes": [
+    {
+      "name": "remote-only",
+      "pid": 98974,
+      "closed": true
+    },
+    {
+      "name": "all",
+      "pid": 99001,
+      "closed": true
+    },
+    {
+      "name": "false",
+      "pid": 99027,
+      "closed": true
+    }
+  ],
+  "isolation": {
+    "hostUnchanged": true,
+    "sandboxRemoved": true,
+    "mockClosed": true
+  }
+}

@@ -1,0 +1,45 @@
+ • QA title                      +
+
+  ┃                                                                                                                                         QA title
+  ┃  QA_CASE:flow
+  ┃                                                                                                                                         Context
+                                                                                                                                            15 tokens
+     + 1 tool                                                                                                                               0% used
+                                                                                                                                            $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                                             Iolaus
+     QA_OWNER_flow
+                                                                                                                                             Recent
+
+     ‹ All flows                                                                                                                                                      esc close
+     Flow · Home Repo parallel
+     ✓ done in 1s  ━━━━━━━━━━━━ 3/3
+     Outcome: completed (3/3 settled) · quick · gpt-5.5
+
+                                                   ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ───────────────────────────╮
+                                                   ┃ › a                                ┃ │   b                                │
+                                                   ┃ QA_NODE:a                          ┃ │ QA_NODE:b                          │
+                                                   ┃ @repo-a                            ┃ │ @repo-b                            │
+                                                   ┃ quick · gpt-5.5                    ┃ │ quick · gpt-5.5                    │
+                                                   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────╯
+                                                                     └───────────────────┬──────────────────┘
+                                                                                         ▼
+                                                                       ╭─ ✓ Done ───────────────────────────╮
+                                                                       │ ↓ join                             │
+                                                                       │ QA_NODE:join                       │
+                                                                       │ quick · gpt-5.5                    │
+                                                                       ╰────────────────────────────────────╯
+
+     ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-home-repo…/.iolaus/evidence/2026-12-05T17-31-07-982Z-home-repo/sandbox-tgoKrc/project:main  15 (0%) · $0.00  ctrl+p commands    /…/2026-1…/sandbox-tgoKrc/project:main
+

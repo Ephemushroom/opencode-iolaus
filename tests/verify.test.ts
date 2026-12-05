@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DEFAULT_COMMENT_PATTERN, detectCheckers, loadVerifyConfig, parseVerifyConfig } from "../src/verify/config"
-import { filterDiagnostics, mutatedPaths, renderReport, scanComments, verify } from "../src/verify/run"
+import { externalProjectRoot, filterDiagnostics, mutatedPaths, projectRootForFile, renderReport, scanComments, verify } from "../src/verify/run"
 import { registerVerifyHook } from "../src/verify/hook"
 import { parseOptions } from "../src/options"
 import { Effect, Fiber } from "effect"
@@ -396,4 +397,105 @@ test("verify refuses an already cancelled signal before accessing checker config
     get checkers(): never { throw new Error("checker configuration accessed after cancellation") },
     timeoutMs: 1000, commentPattern: "(", source: "config",
   }, "/p", [], controller.signal)).rejects.toBe(reason)
+})
+
+test("project roots use the nearest checker marker without crossing the reference boundary", () => {
+  const dir = project({ "tsconfig.json": "{}", "repo/packages/ui/biome.jsonc": "{}", "repo/packages/ui/src/a.ts": "", "repo/docs/note.md": "" })
+  try {
+    const root = join(dir, "repo")
+    expect(projectRootForFile(join(root, "packages/ui/src/a.ts"), root)).toBe(join(root, "packages/ui"))
+    expect(projectRootForFile(join(root, "docs/note.md"), root)).toBe(root)
+    const markers = ["tsconfig.json", "biome.json", "biome.jsonc", "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", ".eslintrc.json", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc", "pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py", "requirements.txt", "Cargo.toml", "go.mod"]
+    for (const marker of markers) {
+      const path = join(root, "docs", marker)
+      writeFileSync(path, "{}")
+      expect(projectRootForFile(join(root, "docs/note.md"), root)).toBe(join(root, "docs"))
+      rmSync(path)
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("external project roots canonicalize references, reject symlink escapes and unrelated files", () => {
+  const dir = realpathSync(project({ "ref/tsconfig.json": "{}", "ref/src/a.ts": "", "ref-other/a.ts": "", "unrelated/a.ts": "" }))
+  try {
+    const root = join(dir, "ref")
+    symlinkSync(root, join(dir, "alias"))
+    symlinkSync(join(dir, "unrelated"), join(root, "escape"))
+    expect(externalProjectRoot(join(dir, "alias/src/a.ts"), [root])).toBe(root)
+    expect(externalProjectRoot(join(root, "src/a.ts"), [join(dir, "alias")])).toBe(root)
+    expect(externalProjectRoot(join(root, "escape/a.ts"), [root])).toBeUndefined()
+    expect(externalProjectRoot(join(dir, "ref-other/a.ts"), [root])).toBeUndefined()
+    expect(externalProjectRoot(join(root, "src/a.ts"), [])).toBeUndefined()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("external worktrees use their own checkout boundary, not the reference checkout", () => {
+  const dir = realpathSync(project({ "reference/tsconfig.json": "{}", "reference/packages/lib/biome.json": "{}", "reference/packages/lib/a.ts": "" }))
+  const reference = join(dir, "reference"), worktree = join(dir, "worktree"), unrelated = join(dir, "unrelated")
+  const git = (directory: string, ...args: string[]) => execFileSync("git", args, { cwd: directory, stdio: "pipe" })
+  try {
+    git(reference, "init")
+    git(reference, "add", ".")
+    git(reference, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "-m", "fixture")
+    git(reference, "worktree", "add", "--detach", worktree)
+    mkdirSync(unrelated)
+    git(unrelated, "init")
+    writeFileSync(join(unrelated, "a.ts"), "")
+    expect(externalProjectRoot(join(worktree, "packages/lib/a.ts"), [reference])).toBe(join(worktree, "packages/lib"))
+    expect(externalProjectRoot(join(worktree, "root.ts"), [reference])).toBe(worktree)
+    expect(externalProjectRoot(join(unrelated, "a.ts"), [reference])).toBeUndefined()
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("hook groups multi-root edits and reports external diagnostics with their repo paths", async () => {
+  const dir = realpathSync(project({
+    "home/a.ts": "", "home/nested/tsconfig.json": "{}", "home/nested/a.ts": "", "first/tsconfig.json": "{}", "first/a.ts": "",
+    "second/packages/lib/biome.json": "{}", "second/packages/lib/a.ts": "", "unrelated/a.ts": "",
+  }))
+  let handler!: (event: unknown) => Effect.Effect<void>
+  const traces: Record<string, unknown>[] = []
+  const home = join(dir, "home")
+  const first = join(dir, "first"), second = join(dir, "second/packages/lib")
+  const script = "console.log('a.ts:1:1: cwd=' + process.cwd()); console.log('other.ts:1:1: unrelated'); process.exit(1)"
+  try {
+    await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never, {
+      directory: async () => home, roots: async () => [first, join(dir, "second")],
+      config: { checkers: [{ name: "probe", argv: ["node", "-e", script] }], commentPattern: null },
+      trace: (event, data) => traces.push({ event, ...data }),
+    })))
+    const event = { tool: "patch", status: "completed", sessionID: "s", agent: "worker", input: { paths: [join(home, "a.ts"), join(home, "nested/a.ts"), join(first, "a.ts"), join(second, "a.ts"), join(dir, "unrelated/a.ts")] }, result: { content: "Edited." } }
+    await Effect.runPromise(handler(event))
+    expect(traces.filter((entry) => entry.event === "iolaus.verify.ran").map((entry) => entry.directory)).toEqual([home, first, second])
+    expect(event.result.content).toContain(`probe: a.ts:1 cwd=${home}`)
+    for (const root of [first, second]) expect(event.result.content).toContain(`${join(root, "a.ts")}:1 cwd=${root}`)
+    expect(event.result.content).not.toContain("other.ts")
+    expect(event.result.content).not.toContain("unrelated/a.ts")
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test("hook detects checkers per external root and keeps local checks when reference lookup fails", async () => {
+  const dir = realpathSync(project({ "home/a.ts": "// added by AI\n", "ref/tsconfig.json": "{}", "ref/a.ts": "let value: number = 'bad'\n" }))
+  const home = join(dir, "home"), reference = join(dir, "ref")
+  mkdirSync(join(reference, "node_modules/.bin"), { recursive: true })
+  symlinkSync(join(process.cwd(), "node_modules/.bin/tsc"), join(reference, "node_modules/.bin/tsc"))
+  let handler!: (event: unknown) => Effect.Effect<void>
+  let fail = false
+  let lookups = 0
+  try {
+    await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never, {
+      directory: async () => home, roots: async () => { lookups++; if (fail) throw new Error("unavailable"); return [reference] },
+    })))
+    const make = (paths: string[]) => ({ tool: "edit", status: "completed", sessionID: "s", agent: "worker", input: { paths }, result: { content: [] as unknown[] } })
+    const mixed = make([join(home, "a.ts"), join(reference, "a.ts")])
+    await Effect.runPromise(handler(mixed))
+    expect(JSON.stringify(mixed.result.content)).toContain("TS2322")
+    expect(JSON.stringify(mixed.result.content)).toContain(join(reference, "a.ts"))
+    fail = true
+    const failed = make(mixed.input.paths)
+    await Effect.runPromise(handler(failed))
+    expect(JSON.stringify(failed.result.content)).toContain("comment-check: a.ts:1")
+    expect(JSON.stringify(failed.result.content)).not.toContain("TS2322")
+    await Effect.runPromise(handler(make([join(home, "a.ts")])))
+    expect(lookups).toBe(2)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

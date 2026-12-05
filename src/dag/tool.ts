@@ -67,6 +67,8 @@ const nodeSchema = {
     maxAttempts: { type: "integer", minimum: 1 },
     fallbackModels: { type: "array", items: { type: "string" }, description: "Models tried in order when the child fails on its model." },
     worktree: { type: "boolean", description: "Agent nodes only: run in its own git worktree on a fresh branch." },
+    reference: { type: "string", minLength: 1, description: "Agent nodes only: registered local reference alias. Resolves to a pinned directory; worktree branches from this repository." },
+    directory: { type: "string", description: "Agent nodes only: absolute base directory in this project or a registered local reference repository (including their worktrees). Overrides the run directory." },
     review: { type: "boolean", description: "Marks an agent node as the flow's reviewer: its reply is read for a verdict like a judge's. Display metadata only." },
   },
   required: ["id", "prompt"],
@@ -79,7 +81,8 @@ const DEFINITION_SCHEMA = {
     name: { type: "string", minLength: 1 },
     nodes: { type: "array", items: nodeSchema, minItems: 1 },
     maxParallel: { type: "integer", minimum: 1 },
-    directory: { type: "string", description: "Absolute path of a worktree of this project's repository; omitted, children work in the project directory." },
+    directory: { type: "string", description: "Absolute base directory in this project or a registered local reference repository (including their worktrees); omitted, children work in the project directory." },
+    reference: { type: "string", minLength: 1, description: "Registered local reference alias for the run's default directory. When both are supplied, directory must match the reference or its worktree." },
     loop: {
       type: "object",
       description: "Dynamic review/fix rounds: define only round 1 plus this loop, up to 3 rounds total. Round 1 FAIL grows round 2 automatically; round 2 FAIL inserts a lightweight continuation judge before final round 3. DECISION: CONTINUE permits round 3; DECISION: STOP or a missing/ambiguous decision stops immediately (STOP wins). Judge stop or round 3 FAIL emits loop.exhausted then run.failed and wakes the owner to stop patching and rethink. Review verdicts check only the last non-empty line; PASS wins. Prefer a built-in template when it fits.",

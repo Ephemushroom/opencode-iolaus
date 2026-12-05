@@ -1,0 +1,293 @@
+import assert from "node:assert/strict"
+import { spawn, spawnSync, execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { once } from "node:events"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import http from "node:http"
+import { homedir } from "node:os"
+import { join, resolve } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+
+const root = fileURLToPath(new URL("../", import.meta.url))
+const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-home-repo`))
+assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")))
+assert.ok(!existsSync(evidence), "Use a new evidence directory; previous receipts are immutable")
+mkdirSync(evidence, { recursive: true })
+const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
+const project = join(sandbox, "project"), repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b"), outside = join(sandbox, "outside")
+const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
+const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
+const trace = join(evidence, "trace.ndjson"), localReceipt = join(sandbox, "local-cwd.txt")
+const results = [], requests = [], mockErrors = [], processes = []
+const tuiProcesses = new Set()
+let tuiEnv
+const socket = join(root, `.qa-${process.pid}.sock`)
+const tmux = (...args) => execFileSync("tmux", ["-S", socket, ...args], { env: tuiEnv, encoding: "utf8" })
+const processTable = () => execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
+function trackTui() {
+  for (const pid of tuiProcesses) for (const [child, parent] of processTable()) if (parent === pid) tuiProcesses.add(child)
+}
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+function hostState() {
+  const db = join(homedir(), ".local/share/opencode/opencode.db")
+  const sql = (query) => execFileSync("sqlite3", ["-readonly", db, query], { encoding: "utf8" }).trim()
+  const tables = existsSync(db) ? sql("SELECT name FROM sqlite_master WHERE type='table'").split("\n") : []
+  const files = [".iolaus/iolaus.json", ".config/opencode/opencode.json", ".config/opencode/opencode.jsonc"]
+  return {
+    files: Object.fromEntries(files.map((name) => { const path = join(homedir(), name); return [name, existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex") : "absent"] })),
+    sandboxSessions: Object.fromEntries(["session", "session_v2"].map((table) => [table, tables.includes(table) ? sql(`SELECT count(*) FROM ${table} WHERE directory LIKE '${sandbox.replaceAll("'", "''")}%'`) : "absent"])),
+  }
+}
+const before = hostState()
+const delay = (ms) => new Promise((done) => setTimeout(done, ms))
+async function until(read, label, ms = 60000) {
+  const deadline = Date.now() + ms
+  while (Date.now() < deadline) { const value = await read(); if (value) return value; await delay(100) }
+  throw new Error(`Timed out: ${label}`)
+}
+const traces = () => existsSync(trace) ? readFileSync(trace, "utf8").split("\n").filter(Boolean).map(JSON.parse) : []
+const outputOf = (body) => (body.input ?? []).filter((item) => ["function_call_output", "custom_tool_call_output"].includes(item.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output))
+const node = (id, extra = {}) => ({ id, agent: "quick", prompt: `QA_NODE:${id}`, ...extra })
+const cases = {
+  flow: { action: "create", definition: { name: "Home Repo parallel", maxParallel: 2, nodes: [
+    node("a", { reference: "repo-a", worktree: true }), node("b", { reference: "repo-b", worktree: true }),
+    node("join", { dependsOn: ["a", "b"], inputs: [{ node: "*" }] }),
+  ] } },
+  unknown: { action: "create", definition: { name: "Unknown alias", nodes: [node("bad", { reference: "unknown" })] } },
+  outside: { action: "create", definition: { name: "Unregistered directory", nodes: [node("bad", { directory: outside })] } },
+}
+const parallel = new Set()
+function reply(body) {
+  const tools = (body.tools ?? []).map((tool) => tool.name)
+  if (!tools.length) return { text: "QA title" }
+  const first = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "")
+  const outputs = outputOf(body)
+  const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
+  if (qaCase) return outputs.length ? { text: `QA_OWNER_${qaCase}` } : { call: { name: "iolaus_flow", args: cases[qaCase] } }
+  const child = first.match(/QA_NODE:(\w+)/)?.[1]
+  if (child === "join") {
+    const context = `${body.instructions ?? ""}${JSON.stringify(body.input ?? [])}`
+    assert.ok(context.includes("A_DONE") && context.includes("B_DONE") && context.includes("provenance"), "join did not receive both upstream results")
+    return { text: "JOIN_DONE" }
+  }
+  if (child === "a" || child === "b") {
+    if (!outputs.length) parallel.add(child)
+    return outputs.length ? { text: `${child.toUpperCase()}_DONE ${outputs.join(" ")}` } : { parallel: true, call: { name: "shell", args: { command: "pwd" } } }
+  }
+  if (first.includes("QA_EDIT")) return outputs.length ? { text: "EDIT_DONE" } : { call: { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: ${join(repoA, "a.ts")}\n@@\n-export const value: number = 1\n+export const value: number = "bad"\n*** End Patch` } } }
+  if (first.includes("QA_GLOSSARY")) return outputs.length ? { text: "GLOSSARY_DONE" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: GLOSSARY.md\n+# QA Glossary\n*** End Patch" } } }
+  if (first.includes("QA_SOURCE")) return outputs.length ? { text: "SOURCE_DENIED" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: src/blocked.ts\n+export const blocked = true\n*** End Patch" } } }
+  return { text: "ATTACH_DONE" }
+}
+function stream(response, id, result) {
+  const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
+  response.writeHead(200, { "content-type": "text/event-stream" })
+  send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: "gpt-5.5" } })
+  const item = result.call ? { type: "function_call", id, call_id: id, name: result.call.name, arguments: "" } : { type: "message", id }
+  send({ type: "response.output_item.added", output_index: 0, item })
+  if (result.call) {
+    const args = JSON.stringify(result.call.args)
+    send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
+    send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
+  } else {
+    send({ type: "response.output_text.delta", item_id: id, output_index: 0, delta: result.text })
+    send({ type: "response.output_item.done", output_index: 0, item })
+  }
+  send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
+  response.end("data: [DONE]\n\n")
+}
+const mock = http.createServer(async (request, response) => {
+  try {
+    if (request.method !== "POST") return response.writeHead(405).end()
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    if (request.url === "/mcp") {
+      if (body.id === undefined) return response.writeHead(202).end()
+      const result = body.method === "initialize" ? { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "qa", version: "1" } }
+        : body.method === "tools/list" ? { tools: [] } : {}
+      return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }))
+    }
+    if (request.url !== "/v1/responses") return response.writeHead(404).end()
+    const result = reply(body), id = `qa_${requests.length}`
+    const first = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "")
+    requests.push({ marker: first.match(/QA_(?:CASE|NODE):\w+|QA_EDIT|QA_GLOSSARY|QA_SOURCE/)?.[0] ?? "attachment-or-title", call: result.call?.name ?? null, outputs: outputOf(body).map((output) => output.slice(0, 2500)), text: result.text?.slice(0, 500) })
+    assert.ok(requests.length < 100, "Unexpected model loop")
+    if (result.parallel) await until(() => parallel.size === 2, "both referenced children in flight", 15000)
+    stream(response, id, result)
+  } catch (error) { mockErrors.push(String(error)); response.writeHead(500).end(String(error)) }
+})
+let server, closed, log = "", failure
+try {
+  mock.listen(0, "127.0.0.1")
+  await once(mock, "listening")
+  const port = mock.address().port
+  for (const path of [home, project, repoA, repoB, outside, join(config, "opencode"), iolaus, join(repoA, "node_modules/.bin"), join(project, "src")]) mkdirSync(path, { recursive: true })
+  const remote = { type: "remote", url: `http://127.0.0.1:${port}/mcp`, oauth: false, protocol: "legacy" }
+  writeFileSync(join(repoA, "server.mjs"), `import { createInterface } from 'node:readline'; import { appendFileSync } from 'node:fs'; appendFileSync(${JSON.stringify(localReceipt)}, process.cwd()+'\\n'); createInterface({input:process.stdin}).on('line', (line) => { const message = JSON.parse(line); if (message.id === undefined) return; const result = message.method === 'initialize' ? {protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'local-qa',version:'1'}} : message.method === 'tools/list' ? {tools:[]} : {}; console.log(JSON.stringify({jsonrpc:'2.0',id:message.id,result})); });`)
+  writeFileSync(join(repoA, "opencode.json"), JSON.stringify({ mcp: { servers: { ref_alpha: remote, ref_local: { type: "local", command: [process.execPath, join(repoA, "server.mjs")], protocol: "legacy" } } } }))
+  writeFileSync(join(outside, "opencode.json"), JSON.stringify({ mcp: { servers: { forbidden: remote } } }))
+  writeFileSync(join(repoA, "a.ts"), "export const value: number = 1\n")
+  writeFileSync(join(repoA, "tsconfig.json"), '{"compilerOptions":{"types":[]},"include":["a.ts"]}')
+  symlinkSync(join(root, "node_modules/.bin/tsc"), join(repoA, "node_modules/.bin/tsc"))
+  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { "repo-a": { path: repoA }, "repo-b": { path: repoB } } }))
+  for (const directory of [project, repoA, repoB]) {
+    git(directory, "init", "-q", "-b", "main")
+    writeFileSync(join(directory, ".gitignore"), "node_modules/\n.iolaus/\n")
+    writeFileSync(join(directory, "README.md"), "QA fixture\n")
+    git(directory, "add", ".")
+    git(directory, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture")
+  }
+  writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, models: { agents: { sisyphus: "openai/gpt-5.5", prometheus: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } } }))
+  writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
+    plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
+    permissions: [{ action: "*", resource: "*", effect: "allow" }],
+    provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } },
+  }))
+  const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: trace,
+    XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"), OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
+  server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+  closed = once(server, "close")
+  processes.push({ pid: server.pid })
+  server.stdout.on("data", (data) => { log += data })
+  server.stderr.on("data", (data) => { log += data })
+  const address = await until(() => log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], "server address")
+  const password = await until(() => log.match(/server password (\S+)/)?.[1], "server password")
+  const api = async (method, path, body) => {
+    const response = await fetch(`${address}${path}`, { method, signal: AbortSignal.timeout(60000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    const text = await response.text()
+    assert.ok(response.ok, `${method} ${path}: ${response.status} ${text.slice(0, 500)}`)
+    return text ? JSON.parse(text) : undefined
+  }
+  const create = async (agent = "build") => (await api("POST", "/api/session", { agent, location: { directory: project } })).data.id
+  const prompt = (id, text, path) => api("POST", `/api/session/${id}/prompt`, { text, delivery: "queue", ...(path ? { files: [{ uri: pathToFileURL(path).href }] } : {}) })
+  const wait = (id) => api("POST", `/api/experimental/session/${id}/wait`)
+  const rpc = (owner) => api("POST", `/api/rpc/iolaus-dag/snapshot?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner } })
+  const attachment = await create()
+  await prompt(attachment, "Attach outside", outside)
+  await wait(attachment)
+  assert.equal(traces().filter((item) => item.event === "iolaus.reference_mcp.activated").length, 0)
+  results.push({ name: "unregistered attachment does not activate MCP", verdict: "PASS" })
+  await prompt(attachment, "Attach repo-a", repoA)
+  await wait(attachment)
+  const activation = traces().filter((item) => item.event === "iolaus.reference_mcp.activated")
+  assert.equal(activation.length, 1)
+  assert.deepEqual(activation[0].registered, ["ref_alpha"])
+  assert.ok(traces().some((item) => item.event === "iolaus.reference_mcp.skipped" && item.name === "ref_local" && item.reason === "local_disallowed"))
+  assert.equal(existsSync(localReceipt), false)
+  await prompt(attachment, "Attach again", repoA)
+  await wait(attachment)
+  assert.equal(traces().filter((item) => item.event === "iolaus.reference_mcp.activated").length, 1)
+  results.push({ name: "default remote-only activates ref_alpha once and skips local stdio", verdict: "PASS" })
+  for (const [name, expected] of [["unknown", "Unknown reference"], ["outside", "not a worktree"]]) {
+    const owner = await create("sisyphus")
+    await prompt(owner, `QA_CASE:${name}`)
+    await wait(owner)
+    assert.ok(requests.some((item) => item.marker === `QA_CASE:${name}` && item.outputs.some((output) => output.includes(expected))), `Missing validation error for ${name}`)
+    assert.equal((await rpc(owner)).output.runs.length, 0)
+    results.push({ name: `reject ${name} target`, verdict: "PASS" })
+  }
+  const owner = await create("sisyphus")
+  await prompt(owner, "QA_CASE:flow")
+  const run = await until(async () => { const run = (await rpc(owner)).output.runs[0]; return run && ["completed", "failed"].includes(run.status) ? run : undefined }, "cross-repository flow")
+  assert.equal(run.status, "completed", JSON.stringify(run.nodes))
+  const locations = {}
+  for (const [id, repository] of [["a", repoA], ["b", repoB]]) {
+    const child = run.nodes.find((node) => node.id === id)
+    const session = (await api("GET", `/api/session/${child.sessionID}`)).data
+    const expected = `${repository}-wt/iolaus-${run.runID.slice(0, 8)}-${id}`
+    assert.equal(session.location.directory, expected)
+    assert.equal(child.reference, `repo-${id}`)
+    assert.equal(child.directory, repository)
+    const common = (path) => realpathSync(resolve(path, git(path, "rev-parse", "--git-common-dir")))
+    assert.equal(common(expected), common(repository))
+    assert.notEqual(common(expected), common(project))
+    assert.match(child.result, new RegExp(`${id.toUpperCase()}_DONE`))
+    assert.ok(child.result.includes(expected), "pwd output did not match child worktree")
+    locations[id] = expected.replace(sandbox, "<sandbox>")
+  }
+  assert.match(run.nodes.find((node) => node.id === "join").result, /JOIN_DONE/)
+  assert.equal(parallel.size, 2)
+  results.push({ name: "parallel reference worktrees and downstream fan-in", verdict: "PASS", runID: run.runID, locations })
+  const editor = await create()
+  await prompt(editor, "QA_EDIT")
+  await wait(editor)
+  assert.match(readFileSync(join(repoA, "a.ts"), "utf8"), /"bad"/)
+  assert.ok(requests.some((item) => item.marker === "QA_EDIT" && item.outputs.some((output) => output.includes("TS2322") && output.includes(repoA))))
+  results.push({ name: "external edit returns reference repository checker diagnostics", verdict: "PASS" })
+  const planner = await create("prometheus")
+  await prompt(planner, "QA_GLOSSARY")
+  await wait(planner)
+  assert.match(readFileSync(join(project, "GLOSSARY.md"), "utf8"), /QA Glossary/)
+  const blocked = await create("prometheus")
+  await prompt(blocked, "QA_SOURCE")
+  await wait(blocked)
+  assert.equal(existsSync(join(project, "src/blocked.ts")), false)
+  assert.ok(requests.some((item) => item.marker === "QA_SOURCE" && item.outputs.some((output) => /read-only|denied|not allowed|Blocked/i.test(output))), "Missing source-write refusal")
+  results.push({ name: "Prometheus can write glossary but cannot write source", verdict: "PASS" })
+  const localPackage = join(sandbox, "tui-package")
+  mkdirSync(localPackage)
+  symlinkSync(join(root, "dist"), join(localPackage, "dist"))
+  writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
+  writeFileSync(join(config, "opencode/cli.json"), JSON.stringify({ plugins: [localPackage], theme: { name: "opencode", mode: "dark" } }))
+  tuiEnv = { ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8" }
+  tmux("new-session", "-d", "-s", "home-repo", "-x", "180", "-y", "45", "-c", project, `${JSON.stringify(binary)} --standalone --session ${owner}`)
+  tuiProcesses.add(Number(tmux("display-message", "-p", "-t", "home-repo:0.0", "#{pane_pid}").trim()))
+  const pane = () => tmux("capture-pane", "-p", "-t", "home-repo:0.0")
+  const keys = (...values) => tmux("send-keys", "-t", "home-repo:0.0", ...values)
+  await until(() => traces().some((item) => item.event === "iolaus.tui.loaded") && pane().includes("Home Repo parallel"), "TUI flow sidebar")
+  trackTui()
+  keys("C-x")
+  await delay(150)
+  keys("d")
+  await until(() => /All flows/.test(pane()), "TUI flow list")
+  keys("Enter")
+  await until(() => pane().includes("@repo-a") && pane().includes("@repo-b"), "reference labels on node cards")
+  writeFileSync(join(evidence, "tui-cards.txt"), pane())
+  keys("Enter")
+  await until(() => pane().includes("Node details") && pane().includes("@repo-a:"), "reference detail metadata")
+  writeFileSync(join(evidence, "tui-details.txt"), pane())
+  tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
+  await until(() => pane().includes("Graph") && pane().includes("@repo-a:"), "narrow reference details")
+  writeFileSync(join(evidence, "tui-narrow.txt"), pane())
+  keys("Escape")
+  await until(() => !pane().includes("Node details") && pane().includes("@repo-a"), "close narrow detail page")
+  results.push({ name: "real TUI reference cards and wide/narrow node details", verdict: "PASS" })
+  assert.deepEqual(mockErrors, [])
+} catch (error) { failure = String(error?.stack ?? error) }
+finally {
+  if (tuiEnv) {
+    trackTui()
+    spawnSync("tmux", ["-S", socket, "kill-server"], { env: tuiEnv })
+    rmSync(socket, { force: true })
+    for (const pid of tuiProcesses) { try { process.kill(pid, "SIGTERM") } catch {} }
+    await until(() => [...tuiProcesses].every((pid) => { try { process.kill(pid, 0); return false } catch { return true } }), "TUI cleanup", 5000).catch(() => {
+      for (const pid of tuiProcesses) { try { process.kill(pid, "SIGKILL") } catch {} }
+    })
+  }
+  if (server) {
+    try { process.kill(-server.pid, "SIGTERM") } catch {}
+    const kill = setTimeout(() => { try { process.kill(-server.pid, "SIGKILL") } catch {} }, 5000)
+    await closed
+    clearTimeout(kill)
+    try { process.kill(-server.pid, "SIGKILL") } catch {}
+    await until(() => { try { process.kill(-server.pid, 0); return false } catch { return true } }, "process group cleanup", 5000).catch((error) => { failure ??= String(error) })
+    processes[0].closed = server.exitCode !== null || server.signalCode !== null
+    processes[0].groupGone = (() => { try { process.kill(-server.pid, 0); return false } catch { return true } })()
+  }
+  mock.closeAllConnections()
+  await new Promise((done) => mock.close(done))
+  writeFileSync(join(evidence, "host.log"), log.replace(/server password \S+/g, "server password [redacted]"))
+  rmSync(sandbox, { recursive: true, force: true })
+  const after = hostState()
+  const hostUnchanged = JSON.stringify(before) === JSON.stringify(after)
+  if (!hostUnchanged) failure ??= "Host state changed"
+  const tuiGone = [...tuiProcesses].every((pid) => { try { process.kill(pid, 0); return false } catch { return true } })
+  const isolation = { hostUnchanged, sandboxRemoved: !existsSync(sandbox), mockClosed: !mock.listening, noLeakedProcesses: tuiGone && processes.every((item) => item.closed && item.groupGone) }
+  if (Object.values(isolation).some((value) => !value)) failure ??= "Isolation or cleanup failed"
+  const receipt = { verdict: failure ? "FAIL" : "PASS", version: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(), results, failure, processes, isolation, before, after, requestCount: requests.length, mockErrors }
+  writeFileSync(join(evidence, "requests.json"), JSON.stringify(requests, null, 2))
+  writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipt, null, 2))
+  console.log(JSON.stringify(receipt, null, 2))
+  if (failure) process.exitCode = 1
+}

@@ -52,6 +52,8 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
     id, status: viewNodeStatus(run.status, node.status), attempt: node.attempt,
     ...(title ? { title } : {}),
     kind, agent, model, dependsOn: [...dependsOn],
+    ...(node.definition.reference === undefined ? {} : { reference: node.definition.reference }),
+    ...(node.definition.directory === undefined ? {} : { directory: node.definition.directory }),
     ...(fallbackModels?.length ? { fallbackModels: [...fallbackModels] } : {}),
     ...(failedModels?.length ? { failedModels: [...failedModels] } : {}),
     ...(review ? { review } : {}),
@@ -68,6 +70,7 @@ function runView(run: DagRunRecord, nodes: NodeView[]): RunView {
     ...(run.definition.observedBatch ? { observedBatch: run.definition.observedBatch } : {}),
     ...(run.definition.loop ? { reviewRounds: run.definition.loop.maxRounds } : {}),
     ...(run.definition.directory ? { directory: run.definition.directory } : {}),
+    ...(run.definition.reference === undefined ? {} : { reference: run.definition.reference }),
     nodes,
   }
 }

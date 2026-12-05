@@ -1,0 +1,191 @@
+[
+  {
+    "scenario": "remote-only",
+    "tools": [],
+    "outputs": []
+  },
+  {
+    "scenario": "remote-only",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": []
+  },
+  {
+    "scenario": "remote-only",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/remote-only/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/remote-only/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  },
+  {
+    "scenario": "remote-only",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/remote-only/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/remote-only/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  },
+  {
+    "scenario": "all",
+    "tools": [],
+    "outputs": []
+  },
+  {
+    "scenario": "all",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": []
+  },
+  {
+    "scenario": "all",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/all/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/all/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  },
+  {
+    "scenario": "all",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/all/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/all/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  },
+  {
+    "scenario": "false",
+    "tools": [],
+    "outputs": []
+  },
+  {
+    "scenario": "false",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": []
+  },
+  {
+    "scenario": "false",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/false/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/false/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  },
+  {
+    "scenario": "false",
+    "tools": [
+      "glob",
+      "grep",
+      "iolaus_flow",
+      "patch",
+      "question",
+      "read",
+      "shell",
+      "skill",
+      "subagent",
+      "webfetch",
+      "websearch",
+      "execute"
+    ],
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM ../reference/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/false/reference): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-home-repo-support/.iolaus/evidence/home-repo-phase1/sandbox-DBHZbU/false/reference/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ]
+  }
+]

@@ -48,6 +48,7 @@ export function plannerWritable(directory: string, path: string): boolean {
   const rel = relative(directory, resolve(directory, path)).split(sep).join("/")
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false
   return rel.startsWith(`${PLANS_DIR}/`) || rel === "CONTEXT.md" || rel === "CONTEXT-MAP.md" || rel.endsWith("/CONTEXT.md")
+    || ["GLOSSARY.md", "GLOSSARY-MAP.md"].some((name) => rel === name || rel.endsWith(`/${name}`))
     || rel.startsWith("docs/adr/") || rel.includes("/docs/adr/")
 }
 
@@ -75,7 +76,7 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
     const paths = mutatedPaths(input, directory)
     if (!paths.length) return "Planning sessions may only write plan and domain files, and this edit names no file path."
     const blocked = paths.filter((path) => !plannerWritable(directory, path)).map((path) => relative(directory, path) || path)
-    if (blocked.length) return `Planning is read-only outside ${PLANS_DIR}/, CONTEXT.md, CONTEXT-MAP.md and docs/adr/. Blocked: ${blocked.join(", ")}. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.`
+    if (blocked.length) return `Planning is read-only outside ${PLANS_DIR}/, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: ${blocked.join(", ")}. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.`
     return undefined
   }
   if (tool === "shell") return "Planning sessions run no shell commands. Use read, grep, glob and ast_grep search to inspect the workspace."

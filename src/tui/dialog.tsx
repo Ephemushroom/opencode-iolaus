@@ -24,6 +24,7 @@ import {
   mergeNodeHostPrompts,
   nodeActionHint,
   nodeCardModelLine,
+  nodeLocationLabel,
   nodeDetailStatusLabel,
   nodeLabelColor,
   nodeLiveGlyph,
@@ -870,6 +871,7 @@ export function DagDialog(props: {
                           <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                         </box>
                         <text wrapMode="none" truncate fg={theme().text.muted}>{node.title ?? (node.dependsOn.length ? `← ${node.dependsOn.join(", ")}` : "Start node")}</text>
+                        <Show when={nodeLocationLabel(node)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
                         <box flexDirection="row">
                           <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{nodeCardModelLine(node)}</text>
                           <Show when={hint()}>{(badge) => (
@@ -922,6 +924,7 @@ export function DagDialog(props: {
                         <Show when={node().model}>{(model) => <text fg={theme().text.muted}>{`· ${model()}`}</text>}</Show>
                         <text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text>
                       </box>
+                      <Show when={nodeLocationLabel(node(), true)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
                       <Show when={modelChain()!.fallbacks.length > 0}>
                         <text fg={theme().text.muted}>Fallbacks: {modelChain()!.fallbacks.join(" → ")}</text>
                       </Show>
