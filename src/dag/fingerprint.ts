@@ -17,6 +17,8 @@ function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
     maxAttempts: node.maxAttempts ?? 1,
     // Added only when set, so fingerprints of nodes without it (and stored Atlas authorizations) are unchanged.
     ...(node.worktree ? { worktree: true } : {}),
+    ...(node.directory === undefined ? {} : { directory: node.directory }),
+    ...(node.reference === undefined ? {} : { reference: node.reference }),
   }
 }
 
@@ -25,6 +27,7 @@ export function normalizedDefinition(definition: DagDefinition): unknown {
     name: definition.name,
     maxParallel: definition.maxParallel ?? 4,
     ...(definition.directory === undefined ? {} : { directory: definition.directory }),
+    ...(definition.reference === undefined ? {} : { reference: definition.reference }),
     nodes: [...definition.nodes].sort((left, right) => left.id.localeCompare(right.id)).map(normalizedNode),
   }
 }

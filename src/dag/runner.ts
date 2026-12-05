@@ -278,7 +278,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       }
       if (input.node.agent === undefined) return yield* new DagRunnerError({ message: `Iolaus DAG node ${input.node.id} has no execution target`, nodeID: input.node.id })
       if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity) return yield* resume(input, input.continueFrom)
-      let directory = input.directory ?? ctx.location.directory
+      let directory = input.node.directory ?? input.directory ?? ctx.location.directory
       const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
       let prompt = entry ? input.prompt : composePrompt(input)
       if (input.node.worktree) {

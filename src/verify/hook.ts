@@ -1,12 +1,15 @@
+import { resolve } from "node:path"
 import { Effect, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
+import { canonicalProject } from "../database"
 import { loadVerifyConfig, MUTATION_TOOLS } from "./config"
-import { mutatedPaths, renderReport, verify } from "./run"
+import { externalProjectRoot, inside, mutatedPaths, renderReport, verify } from "./run"
 
 export interface VerifyHost {
   readonly directory: (sessionID: string) => Promise<string>
   readonly trace?: (event: string, data: Record<string, unknown>) => void
   readonly config?: Record<string, unknown>
+  readonly roots?: () => Promise<readonly string[]>
 }
 
 type AfterEvent = {
@@ -28,21 +31,48 @@ export function registerVerifyHook(ctx: { tool: Pick<Context["tool"], "hook"> },
     try {
       const directory = await host.directory(e.sessionID)
       if (signal.aborted) return
-      const config = loadVerifyConfig(directory, host.config)
-      if (config.source === "disabled") return
       const paths = mutatedPaths(e.input, directory)
       if (!paths.length) {
         host.trace?.("iolaus.verify.skipped", { tool: e.tool, reason: "no paths in input", keys: typeof e.input === "object" && e.input ? Object.keys(e.input) : [] })
         return
       }
-      const report = await verify(config, directory, paths, signal)
-      if (signal.aborted) return
-      const text = renderReport(report)
-      host.trace?.("iolaus.verify.ran", {
-        tool: e.tool, agent: e.agent, paths: report.paths, source: config.source,
-        checkers: report.checkers.map((c) => ({ name: c.name, ok: c.ok, diagnostics: c.diagnostics.length, durationMs: c.durationMs, error: c.error ?? null })),
-        comments: report.comments.length,
-      })
+      const groups = new Map<string, string[]>()
+      const local = paths.filter((path) => inside(directory, path))
+      if (local.length) groups.set(directory, local)
+      const external = paths.filter((path) => !inside(directory, path))
+      if (external.length && host.roots) {
+        try {
+          const roots = await host.roots()
+          if (signal.aborted) return
+          for (const path of external) {
+            const root = externalProjectRoot(path, roots)
+            if (!root) continue
+            groups.set(root, [...(groups.get(root) ?? []), canonicalProject(path)])
+          }
+        } catch (error) {
+          if (signal.aborted) return
+          host.trace?.("iolaus.verify.failed", { tool: e.tool, reason: "reference roots", error: String(error) })
+        }
+      }
+      const reports: string[] = []
+      for (const [root, changed] of groups) {
+        const config = loadVerifyConfig(root, host.config)
+        if (config.source === "disabled") continue
+        const report = await verify(config, root, changed, signal)
+        if (signal.aborted) return
+        const diagnostic = (item: { path: string; line?: number; message: string }) => ({ ...item, path: resolve(root, item.path) })
+        reports.push(renderReport(root === directory ? report : {
+          paths: report.paths.map((path) => resolve(root, path)),
+          checkers: report.checkers.map((checker) => ({ ...checker, name: `${checker.name} (${root})`, diagnostics: checker.diagnostics.map(diagnostic) })),
+          comments: report.comments.map(diagnostic),
+        }))
+        host.trace?.("iolaus.verify.ran", {
+          tool: e.tool, agent: e.agent, directory: root, paths: report.paths, source: config.source,
+          checkers: report.checkers.map((c) => ({ name: c.name, ok: c.ok, diagnostics: c.diagnostics.length, durationMs: c.durationMs, error: c.error ?? null })),
+          comments: report.comments.length,
+        })
+      }
+      const text = reports.join("")
       if (!text) return
       const result = e.result
       if (typeof result.content === "string" || result.content === undefined) {

@@ -110,6 +110,10 @@ export function registerAgents(
             { action: "edit", resource: ".iolaus/plans/*", effect: "allow" },
             { action: "edit", resource: "CONTEXT.md", effect: "allow" },
             { action: "edit", resource: "CONTEXT-MAP.md", effect: "allow" },
+            { action: "edit", resource: "GLOSSARY.md", effect: "allow" },
+            { action: "edit", resource: "GLOSSARY-MAP.md", effect: "allow" },
+            { action: "edit", resource: "**/GLOSSARY.md", effect: "allow" },
+            { action: "edit", resource: "**/GLOSSARY-MAP.md", effect: "allow" },
             { action: "edit", resource: "docs/adr/*", effect: "allow" },
             { action: "shell", resource: "*", effect: "deny" })
         }

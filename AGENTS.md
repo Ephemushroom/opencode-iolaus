@@ -37,6 +37,18 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Runtime
 
+- Home Repo support: Prometheus and planning children may write root or nested
+  `GLOSSARY.md` / `GLOSSARY-MAP.md`. Attaching a registered local reference loads
+  its JSON/JSONC MCP servers with `referenceMcp: "remote-only"` by default (`"all"`
+  allows local commands, `false` disables); existing names and explicit disables win.
+  External edits verify at the nearest checker root within local references or their
+  Git worktrees. Flow definitions and agent nodes accept a local `reference` alias
+  or absolute `directory`; create/amend/growth resolve and validate targets, retaining
+  aliases beside canonical directories. Retries/recovery retain pinned paths. A node's
+  `worktree: true` branches from `node.directory ?? definition.directory ?? project`
+  in that repository. Git-source references and unrelated directories are refused.
+  Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
+
 - Iolaus is written against `@opencode/plugin/effect` targeting OpenCode 2.4.3
   (`@opencode/plugin: 2.4.3`, `@opencode/schema: 2.4.3`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
@@ -242,11 +254,11 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `.iolaus/evidence/owner-rescue/same-session-probe/run3` (OpenAI→Anthropic switch on a failed session). The earlier
   fresh-session handoff design and its `session.inbox.list` host patch are superseded; their evidence directories
   are historical only.
-- Worktrees (`src/dag/worktree.ts`): a run-level `directory` (absolute, a
-  worktree of the project's repository by `git rev-parse --git-common-dir`,
-  checked at create/amend/growth) is every child's session location; a node's
+- Worktrees (`src/dag/worktree.ts`): run/node `directory` admission follows the
+  Home Repo rules above, checked at create/amend/growth. The node directory
+  overrides the run directory as the child's base; a node's
   `worktree: true` makes the runner create `<repo>-wt/iolaus-<run8>-<node>` on
-  branch `iolaus/<run8>-<node>` from the run directory's HEAD, reused by retries.
+  branch `iolaus/<run8>-<node>` from that base's HEAD, reused by retries.
   Branches outside `iolaus/<slug>` are refused. `lineage` also finds a run owned
   by another project when that run's `directory` is this project, since the
   worktree's own plugin instance serves those children.

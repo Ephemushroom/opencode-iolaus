@@ -19,6 +19,7 @@ const node = z.object({
   task: z.string().max(4000).optional(), fallbackModels: z.array(z.string()).optional(), failedModels: z.array(z.string()).optional(),
   review: z.object({ verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional() }).optional(),
   sessionID: z.string().optional(), result: z.string().optional(), resultAttempt: z.number().optional(),
+  reference: z.string().optional(), directory: z.string().optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),
   promptSessions: z.array(z.object({ sessionID: id, directory: z.string() })).optional(),
 })
@@ -29,7 +30,7 @@ export const DagViewSchema = z.object({
     // An observed run records native subagent calls; it cannot be retried, resumed or amended.
     observed: z.boolean().optional(),
     observedBatch: z.object({ kind: z.enum(["request", "flow", "call"]), id: z.string() }).optional(),
-    reviewRounds: z.number().optional(), directory: z.string().optional(),
+    reviewRounds: z.number().optional(), directory: z.string().optional(), reference: z.string().optional(),
     createdAt: z.number(), updatedAt: z.number(), nodes: z.array(node),
   })),
 })

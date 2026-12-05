@@ -9,8 +9,9 @@ import { fingerprint, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
 import { DagStore, DagWriteConflict, resolveDagDatabasePath, type ListRunsOptions, type QuestionMutation } from "./store"
 import { createKeyedLock } from "../keyed-lock"
-import { nodeWorktree, sameRepository } from "./worktree"
+import { nodeWorktree } from "./worktree"
 import { canonicalProject } from "../database"
+import { resolveDirectories, type DagReference } from "./directory"
 import type { DagNotifier } from "./notices"
 import { normalizedModel, type NodeRecovery } from "./rescue"
 import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagQuestion, DagReply, DagResolvedInput, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
@@ -72,8 +73,9 @@ export interface DagControllerOptions {
   readonly defaultModel?: (agent: string) => string | undefined
   /** Configured runtime fallbacks ("provider/model[#variant]") for an agent ID, tried in order when a node's model fails. */
   readonly fallbackModels?: (agent: string) => readonly string[]
-  /** Whether a run may work in `directory`; defaults to worktrees of the project's own repository. */
+  /** Override directory admission; defaults to this repository, local references and their worktrees. */
   readonly directoryAllowed?: (directory: string) => boolean
+  readonly resolveReferences?: () => Effect.Effect<readonly DagReference[], DagValidationError>
   readonly admit?: (ownerSessionID: string, definition: DagDefinition, authorizedPlan?: string) => Effect.Effect<void, DagValidationError>
   readonly admitSteer?: (ownerSessionID: string, node: DagNodeRecord) => Effect.Effect<void, DagValidationError>
   readonly admitReply?: (run: DagRunRecord, node: DagNodeRecord) => Effect.Effect<void, DagValidationError>
@@ -212,14 +214,17 @@ export function createDagController(options: DagControllerOptions): DagControlle
   let closed = false
 
   const trace = (event: string, data: Record<string, unknown> = {}) => options.trace?.(event, data)
-  const directoryAllowed = options.directoryAllowed ?? ((directory: string) => sameRepository(options.directory, directory))
-  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }): DagDefinition => {
+  const prepareStored = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }): DagDefinition => {
     const definition = applyDefaultModels(input, options.defaultModel, options.fallbackModels)
     validateDefinition(definition, validation)
-    if (definition.directory !== undefined && !directoryAllowed(definition.directory))
-      throw new DagValidationError(`directory ${definition.directory} is not a worktree of this project's repository`)
     return definition
   }
+  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }) => Effect.gen(function* () {
+    const definition = yield* validated(() => prepareStored(input, validation))
+    const routed = [definition, ...definition.nodes].some((target) => target.directory !== undefined || target.reference !== undefined)
+    const references = routed && options.resolveReferences ? yield* options.resolveReferences() : []
+    return yield* validated(() => resolveDirectories(definition, project, references, options.directoryAllowed))
+  })
   const emit = (event: DagEvent, ownerSessionID: string): void => {
     const result = options.onEvent?.(event, ownerSessionID)
     if (result && typeof result === "object" && "then" in result) void (result as Promise<void>).catch(() => undefined)
@@ -801,7 +806,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const next = growLoop(run, nodeID)
     if (!next) return
     attempted?.(run.generation)
-    const definition = yield* validated(() => prepare(next, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }))
+    const definition = yield* prepare(next, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) })
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
     retryConflict(() => {
@@ -939,7 +944,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       || !["running", "starting", "waiting_input"].includes(node.status) || node.execution?.sessionID !== identity.sessionID
       || node.runtime?.identity.token !== identity.token || node.execution.identity?.token !== identity.token) return undefined
     const ownerProject = store.ownerProject(identity.runID)!
-    const base = run.definition.directory ?? ownerProject
+    const base = node.definition.directory ?? run.definition.directory ?? ownerProject
     const expected = node.execution.directory ?? (node.definition.worktree ? nodeWorktree(base, run.runID, node.definition.id).path : base)
     const directoryDrift = canonicalProject(expected) !== canonicalProject(identity.directory)
       ? `Execution directory drift for ${identity.nodeID}; expected ${expected}, got ${identity.directory}. Stop this turn.` : undefined
@@ -1072,14 +1077,14 @@ export function createDagController(options: DagControllerOptions): DagControlle
       // instance, while the run belongs to the project that started it; that run is its lineage too.
       const foreign = store.getRun(runID) ? undefined : store.getRun(runID, true)
       const candidate = foreign?.nodes.find((node) => node.definition.id === nodeID)
-      const directory = candidate?.execution?.directory ?? candidate?.result?.provenance.execution?.directory ?? foreign?.definition.directory
+      const directory = candidate?.execution?.directory ?? candidate?.result?.provenance.execution?.directory ?? candidate?.definition.directory ?? foreign?.definition.directory
       const run = foreign ? (directory !== undefined && canonicalProject(directory) === project ? foreign : undefined) : store.getRun(runID)
       if (!run || run.definition.observed) return undefined
       const node = run.nodes.find((candidate) => candidate.definition.id === nodeID)
       return node?.execution?.sessionID === sessionID || node?.result?.provenance.execution?.sessionID === sessionID ? run : undefined
     }),
     create: (input, ownerSessionID, authorizedPlan) => Effect.gen(function* () {
-      const definition = yield* validated(() => prepare(input))
+      const definition = yield* prepare(input)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorizedPlan)
       const createdAt = now()
       const runID = randomUUID()
@@ -1176,7 +1181,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (run.nodes.some((node) => selected.has(node.definition.id) && (node.status === "starting" || node.status === "running"))) throw new DagValidationError("Cannot retry a live execution")
       // Fix rounds grown for a review that runs again answered a verdict that no longer exists; its new verdict decides.
       const shrunk = shrinkLoop(run.definition, selected)
-      const definition = shrunk ? prepare(shrunk, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }) : run.definition
+      const definition = shrunk ? prepareStored(shrunk, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }) : run.definition
       const kept = new Set(definition.nodes.map((node) => node.id))
       // A restarted node runs in a fresh session, which would not have the supplements an earlier execution of it was
       // given: any steering in the node's history refuses the retry, whichever execution finished it.
@@ -1248,7 +1253,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* operating(runID, locked(runID, Effect.gen(function* () {
       const authorized = yield* owned(runID, ownerSessionID)
       yield* schedulable(authorized)
-      const definition = yield* validated(() => prepare(input))
+      const definition = yield* prepare(input)
       yield* checkAtlas(authorized, definition)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorized.authorizedPlan)
       yield* questionWrite(() => {

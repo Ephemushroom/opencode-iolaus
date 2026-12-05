@@ -4,6 +4,7 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions } from "./options"
 import { registerAgents, registerModes } from "./registration"
 import { registerMcps } from "./mcp"
+import { localReferenceRoots, registerReferenceMcps } from "./reference-mcp"
 import { registerVerifyHook } from "./verify/hook"
 import { composeContext } from "./context"
 import { trace } from "./trace"
@@ -67,6 +68,7 @@ export default Plugin.define({
     yield* registerAgents(ctx, options, models)
     yield* registerModes(ctx, options)
     yield* registerMcps(ctx, options.mcps)
+    yield* registerReferenceMcps(ctx, options.referenceMcp)
     const defaultModel = (agent: string): string | undefined => {
       const lane = agentName(agent) ?? categoryName(agent)
       const assignment = lane ? resolveLane(lane, models) : undefined
@@ -106,6 +108,9 @@ export default Plugin.define({
       recoveryReady: Deferred.await(recoveryReady),
       defaultModel,
       fallbackModels,
+      resolveReferences: () => ctx.reference.list().pipe(
+        Effect.map((result) => result.data),
+        Effect.mapError(() => new DagValidationError("Reference registry is unavailable"))),
       maxParallel: options.defaultConcurrency,
       admit: (owner, definition, authorizedPlan) => Effect.gen(function* () {
         const session = yield* getTierSession(owner).pipe(Effect.mapError(() => new DagValidationError("DAG owner session is unavailable")))
@@ -204,6 +209,7 @@ export default Plugin.define({
     if (options.verify !== false) {
       yield* registerVerifyHook(ctx, {
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
+        roots: () => Effect.runPromise(localReferenceRoots(ctx)),
         trace,
         config: typeof options.verify === "object" ? options.verify : undefined,
       })

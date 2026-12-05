@@ -1,6 +1,9 @@
 import { execFile, type ExecFileException } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
-import { isAbsolute, relative, resolve } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { canonicalProject } from "../database"
+import { sameRepository } from "../dag/worktree"
+import { detectCheckers } from "./config"
 import type { Checker, VerifyConfig } from "./config"
 
 /** Paths named by the host's edit/write/patch inputs, resolved against the session directory. */
@@ -41,9 +44,36 @@ export interface VerifyReport {
   readonly comments: readonly Diagnostic[]
 }
 
-function inside(directory: string, target: string): boolean {
+export function inside(directory: string, target: string): boolean {
   const rel = relative(directory, target)
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+export function projectRootForFile(filePath: string, boundaryRoot: string): string {
+  const boundary = resolve(boundaryRoot)
+  let directory = dirname(resolve(filePath))
+  while (inside(boundary, directory)) {
+    if (detectCheckers(directory).length) return directory
+    if (directory === boundary) break
+    directory = dirname(directory)
+  }
+  return boundary
+}
+
+export function externalProjectRoot(filePath: string, roots: readonly string[]): string | undefined {
+  const path = canonicalProject(filePath)
+  const boundaries = roots.map(canonicalProject).sort((left, right) => right.length - left.length)
+  const reference = boundaries.find((root) => inside(root, path))
+  if (reference) return projectRootForFile(path, reference)
+  if (!boundaries.length) return undefined
+  let directory = dirname(path)
+  while (dirname(directory) !== directory) {
+    if (existsSync(join(directory, ".git"))) {
+      return boundaries.some((root) => sameRepository(root, directory)) ? projectRootForFile(path, directory) : undefined
+    }
+    directory = dirname(directory)
+  }
+  return undefined
 }
 
 // tsc:  src/a.ts(3,7): error TS2322: ...      eslint unix / ruff concise / cargo short / go vet: src/a.ts:3:7 - error ... or ./a.go:3:2: msg
