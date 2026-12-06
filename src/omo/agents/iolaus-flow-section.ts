@@ -85,7 +85,7 @@ The lane carries the worker's contract, so choose by the work:
 - \`sisyphus-junior\` implements a scoped change without spawning anything further.
 - A \`deep-low\` node whose central decision cannot be settled from what it can read and run should end its reply with the line \`ESCALATE: deep-high\`; it is then rerun in place on \`deep-high\` with its findings attached. Reserve \`deep-high\` for exactly that case rather than reaching for it up front.
 
-For Home Repo orchestration, agent nodes may set \`reference\` to a registered local alias or \`directory\` to an absolute path in an allowed repository/worktree. The definition can set the same defaults. References resolve to pinned directories; Git-source references are read-only and refused. Nodes that write in parallel and might touch the same files set \`worktree: true\`; each branch is cut from \`node.directory ?? definition.directory ?? project\` at HEAD, in that repository.
+For Home Repo orchestration, agent nodes may set \`reference\` to a registered local alias or \`directory\` to an absolute path in an allowed repository/worktree. Definitions and built-in templates accept the same defaults, including \`team\` worktree bases. References resolve to pinned directories; Git-source references are read-only and refused. Nodes that write in parallel and might touch the same files set \`worktree: true\`; each branch is cut from \`node.directory ?? definition.directory ?? project\` at HEAD, in that repository.
 
 ## Choose the review surface
 

@@ -499,3 +499,36 @@ test("hook detects checkers per external root and keeps local checks when refere
     expect(lookups).toBe(2)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test("local monorepo edits use nearest checker roots and hoisted binaries, with repo-relative reports", async () => {
+  const directory = realpathSync(project({
+    "tsconfig.json": '{"compilerOptions":{"types":[]},"include":["root.ts"]}',
+    "root.ts": "export const root = 1\n",
+    "packages/sub/tsconfig.json": '{"compilerOptions":{"types":[]},"include":["src/*.ts"]}',
+    "packages/sub/src/a.ts": 'export const value: number = "bad"\n',
+    "packages/other/tsconfig.json": '{"compilerOptions":{"types":[]},"include":["a.ts"]}',
+    "packages/other/a.ts": 'export const other: number = "bad"\n',
+  }))
+  const traces: Record<string, unknown>[] = []
+  let handler!: (event: unknown) => Effect.Effect<void>
+  try {
+    mkdirSync(join(directory, "node_modules/.bin"), { recursive: true })
+    symlinkSync(join(process.cwd(), "node_modules/.bin/tsc"), join(directory, "node_modules/.bin/tsc"))
+    const sub = join(directory, "packages/sub")
+    expect(detectCheckers(sub, directory)[0].argv[0]).toBe(join(directory, "node_modules/.bin/tsc"))
+    expect(detectCheckers(sub)[0].argv[0]).toBe("tsc")
+    await Effect.runPromise(Effect.scoped(registerVerifyHook({ tool: { hook: (_name: string, callback: unknown) => Effect.sync(() => { handler = callback as never; return { dispose: Effect.void } }) } } as never, {
+      directory: async () => directory, trace: (_event, data) => traces.push(data),
+    })))
+    const event = { tool: "patch", status: "completed", sessionID: "s", agent: "worker", input: { paths: ["root.ts", "packages/sub/src/a.ts", "packages/other/a.ts"] }, result: { content: "Edited." } }
+    await Effect.runPromise(handler(event))
+    expect(traces.map((entry) => entry.directory)).toEqual([directory, sub, join(directory, "packages/other")])
+    expect(event.result.content).toContain("tsc (packages/sub): packages/sub/src/a.ts:1 error TS2322")
+    expect(event.result.content).toContain("tsc (packages/other): packages/other/a.ts:1 error TS2322")
+    expect(event.result.content).not.toContain(directory)
+    symlinkSync(join(process.cwd(), "node_modules/.bin/tsc"), join(sub, "own-tsc"))
+    mkdirSync(join(sub, "node_modules/.bin"), { recursive: true })
+    symlinkSync(join(sub, "own-tsc"), join(sub, "node_modules/.bin/tsc"))
+    expect(detectCheckers(sub, directory)[0].argv[0]).toBe(join(sub, "node_modules/.bin/tsc"))
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})

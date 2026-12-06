@@ -180,6 +180,7 @@ export default Plugin.define({
       const tools = createAstGrepTools(sgPath, {
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
         rules: (sessionID, agent) => Effect.runPromise(permissionRules(ctx, sessionID, agent)),
+        references: () => ctx.reference ? Effect.runPromise(ctx.reference.list().pipe(Effect.map((result) => result.data))) : Promise.resolve([]),
         trace,
       })
       yield* ctx.tool.transform((editor) => {

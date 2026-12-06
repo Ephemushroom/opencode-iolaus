@@ -11,6 +11,7 @@ import { DagStore, DagWriteConflict, resolveDagDatabasePath, type ListRunsOption
 import { createKeyedLock } from "../keyed-lock"
 import { nodeWorktree } from "./worktree"
 import { canonicalProject } from "../database"
+import { PLANS_DIR } from "../roles/plan"
 import { resolveDirectories, type DagReference } from "./directory"
 import type { DagNotifier } from "./notices"
 import { normalizedModel, type NodeRecovery } from "./rescue"
@@ -571,7 +572,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
         Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID })))
       const continueFrom = node.recovery?.continueFrom
       const inputs = buildInputs(node, run)
-      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}) })
+      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}), ...(run.authorizedPlan ? { planDirectory: join(run.definition.directory ?? options.directory, PLANS_DIR, run.authorizedPlan) } : {}) })
       const ref = { ...started, identity: node.runtime?.identity, turnMessageID: node.runtime?.turnMessageID }
       const published = yield* locked(runID, Effect.sync(() => retryConflict(() => {
         const current = store.getRun(runID)

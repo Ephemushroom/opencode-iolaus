@@ -60,8 +60,13 @@ function reply(body) {
       return { call: { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: file.txt\n@@\n-${from}\n+${to}\n*** End Patch` } } }
     }
     if (outputs.length === 3) return { call: { name: "shell", args: { command: "pwd" } } }
-    assert.ok(outputs.at(-1).includes(ticket === "02" ? treeB : treeA), "Ticket shell did not run in its delivery worktree")
-    return { text: `TICKET_${ticket}_DONE: read the Home Repo spec and ticket, patched file.txt, pwd: ${outputs.at(-1)}` }
+    assert.ok(outputs[0].includes("Sync repositories"), "Scoped plan read failed")
+    assert.ok(outputs[1].includes(`Repo:`), "Scoped ticket read failed")
+    assert.ok(outputs[3].includes(ticket === "02" ? treeB : treeA), "Ticket shell did not run in its delivery worktree")
+    if (outputs.length === 4) return { call: { name: "read", args: { path: join(project, "unrelated/private.txt") } } }
+    assert.match(outputs[4], /denied|not allowed|reject|permission/i, "Unrelated external read was not denied")
+    assert.ok(!outputs[4].includes("UNRELATED_SECRET_SENTINEL"), "Unrelated contents leaked")
+    return { text: `TICKET_${ticket}_DONE: read the Home Repo spec and ticket, unrelated read denied, patched file.txt, pwd: ${outputs[3]}` }
   }
   if (first.includes("Review the implementation of plan")) {
     for (const path of [treeA, treeB]) assert.ok(first.includes(path), "Review omitted a target worktree")
@@ -138,10 +143,12 @@ try {
   writePlan("cross-sync", [["01-api", "repo-a", "None"], ["02-web", "repo-b", "None"], ["03-wire", "repo-a", "01"]])
   writePlan("unknown", [["01-known", "repo-a", "None"], ["02-ghost", "ghost", "None"]])
   writePlan("single", [["01-local", undefined, "None"]])
+  mkdirSync(join(project, "unrelated"))
+  writeFileSync(join(project, "unrelated/private.txt"), "UNRELATED_SECRET_SENTINEL\n")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, models: { agents: { atlas: "openai/gpt-5.5", momus: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
     plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
-    permissions: [{ action: "*", resource: "*", effect: "allow" }],
+    permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: "*", effect: "deny" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } },
   }))
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: trace,

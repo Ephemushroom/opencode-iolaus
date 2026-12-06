@@ -49,6 +49,7 @@ const traces = () => existsSync(trace) ? readFileSync(trace, "utf8").split("\n")
 const outputOf = (body) => (body.input ?? []).filter((item) => ["function_call_output", "custom_tool_call_output"].includes(item.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output))
 const node = (id, extra = {}) => ({ id, agent: "quick", prompt: `QA_NODE:${id}`, ...extra })
 const cases = {
+  template: { action: "create", template: { template: "ultrawork", task: "QA_TEMPLATE", reference: "repo-a", gate: false, iterations: 1 } },
   flow: { action: "create", definition: { name: "Home Repo parallel", maxParallel: 2, nodes: [
     node("a", { reference: "repo-a", worktree: true }), node("b", { reference: "repo-b", worktree: true }),
     node("join", { dependsOn: ["a", "b"], inputs: [{ node: "*" }] }),
@@ -59,9 +60,12 @@ const cases = {
 const parallel = new Set()
 function reply(body) {
   const tools = (body.tools ?? []).map((tool) => tool.name)
-  if (!tools.length) return { text: "QA title" }
+  if (!tools.length) return { text: "VERDICT: PASS" }
   const first = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "")
   const outputs = outputOf(body)
+  if (first.includes("QA_AST")) return outputs.length ? { text: "AST_DONE" } : { call: { name: "execute", args: { code: 'return await tools.ast_grep.search({ reference: "repo-a", pattern: "export const $NAME: $TYPE = $VALUE", language: "typescript", paths: ["a.ts"] })' } } }
+  if (first.includes("QA_TEMPLATE")) return outputs.length ? { text: `TEMPLATE_DONE ${outputs.join(" ")}` } : { call: { name: "shell", args: { command: "pwd" } } }
+  if (first.includes("QA_NESTED")) return outputs.length ? { text: "NESTED_DONE" } : { call: { name: "patch", args: { patchText: '*** Begin Patch\n*** Update File: packages/sub/a.ts\n@@\n-export const nested: number = 1\n+export const nested: number = "bad"\n*** End Patch' } } }
   const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
   if (qaCase) return outputs.length ? { text: `QA_OWNER_${qaCase}` } : { call: { name: "iolaus_flow", args: cases[qaCase] } }
   const child = first.match(/QA_NODE:(\w+)/)?.[1]
@@ -111,7 +115,7 @@ const mock = http.createServer(async (request, response) => {
     if (request.url !== "/v1/responses") return response.writeHead(404).end()
     const result = reply(body), id = `qa_${requests.length}`
     const first = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "")
-    requests.push({ marker: first.match(/QA_(?:CASE|NODE):\w+|QA_EDIT|QA_GLOSSARY|QA_SOURCE/)?.[0] ?? "attachment-or-title", call: result.call?.name ?? null, outputs: outputOf(body).map((output) => output.slice(0, 2500)), text: result.text?.slice(0, 500) })
+    requests.push({ marker: first.match(/QA_(?:CASE|NODE):\w+|QA_EDIT|QA_GLOSSARY|QA_SOURCE|QA_AST|QA_TEMPLATE|QA_NESTED/)?.[0] ?? "attachment-or-title", call: result.call?.name ?? null, outputs: outputOf(body).map((output) => output.slice(0, 2500)), text: result.text?.slice(0, 500) })
     assert.ok(requests.length < 100, "Unexpected model loop")
     if (result.parallel) await until(() => parallel.size === 2, "both referenced children in flight", 15000)
     stream(response, id, result)
@@ -130,6 +134,11 @@ try {
   writeFileSync(join(repoA, "a.ts"), "export const value: number = 1\n")
   writeFileSync(join(repoA, "tsconfig.json"), '{"compilerOptions":{"types":[]},"include":["a.ts"]}')
   symlinkSync(join(root, "node_modules/.bin/tsc"), join(repoA, "node_modules/.bin/tsc"))
+  mkdirSync(join(project, "packages/sub"), { recursive: true })
+  mkdirSync(join(project, "node_modules/.bin"), { recursive: true })
+  symlinkSync(join(root, "node_modules/.bin/tsc"), join(project, "node_modules/.bin/tsc"))
+  writeFileSync(join(project, "packages/sub/tsconfig.json"), '{"compilerOptions":{"types":[]},"include":["a.ts"]}')
+  writeFileSync(join(project, "packages/sub/a.ts"), "export const nested: number = 1\n")
   writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { "repo-a": { path: repoA }, "repo-b": { path: repoB } } }))
   for (const directory of [project, repoA, repoB]) {
     git(directory, "init", "-q", "-b", "main")
@@ -138,10 +147,10 @@ try {
     git(directory, "add", ".")
     git(directory, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture")
   }
-  writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, models: { agents: { sisyphus: "openai/gpt-5.5", prometheus: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } } }))
+  writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: true, models: { agents: { sisyphus: "openai/gpt-5.5", prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
     plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
-    permissions: [{ action: "*", resource: "*", effect: "allow" }],
+    permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: "*", effect: "deny" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } },
   }))
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: trace,
@@ -159,7 +168,7 @@ try {
     assert.ok(response.ok, `${method} ${path}: ${response.status} ${text.slice(0, 500)}`)
     return text ? JSON.parse(text) : undefined
   }
-  const create = async (agent = "build") => (await api("POST", "/api/session", { agent, location: { directory: project } })).data.id
+   const create = async (agent = "build", permissions) => (await api("POST", "/api/session", { agent, location: { directory: project }, ...(permissions ? { permissions } : {}) })).data.id
   const prompt = (id, text, path) => api("POST", `/api/session/${id}/prompt`, { text, delivery: "queue", ...(path ? { files: [{ uri: pathToFileURL(path).href }] } : {}) })
   const wait = (id) => api("POST", `/api/experimental/session/${id}/wait`)
   const rpc = (owner) => api("POST", `/api/rpc/iolaus-dag/snapshot?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner } })
@@ -179,6 +188,30 @@ try {
   await wait(attachment)
   assert.equal(traces().filter((item) => item.event === "iolaus.reference_mcp.activated").length, 1)
   results.push({ name: "default remote-only activates ref_alpha once and skips local stdio", verdict: "PASS" })
+  writeFileSync(join(repoA, "opencode.json"), JSON.stringify({ mcp: { servers: { ref_alpha: { ...remote, headers: { "x-qa": "updated" } }, ref_beta: remote } } }))
+  await prompt(attachment, "Attach updated repo-a", repoA)
+  await wait(attachment)
+  assert.ok(traces().some((item) => item.event === "iolaus.reference_mcp.updated" && item.names.includes("ref_alpha")))
+  assert.ok(traces().some((item) => item.event === "iolaus.reference_mcp.activated" && item.registered.includes("ref_beta")))
+  results.push({ name: "in-session reference config edits update and add MCP servers", verdict: "PASS" })
+  const searcher = await create()
+  await prompt(searcher, "QA_AST")
+  await wait(searcher)
+  assert.ok(requests.some((item) => item.marker === "QA_AST" && item.outputs.some((output) => output.includes('"ok":true') && output.includes("a.ts"))), "Reference search failed under external_directory deny")
+  results.push({ name: "ast_grep reference search with external_directory denied globally", verdict: "PASS" })
+  const templateOwner = await create("sisyphus")
+  await prompt(templateOwner, "QA_CASE:template")
+  const templateRun = await until(async () => { const run = (await rpc(templateOwner)).output.runs[0]; return run && ["completed", "failed"].includes(run.status) ? run : undefined }, "reference template")
+  assert.equal(templateRun.status, "completed", JSON.stringify(templateRun.nodes))
+  const worker = templateRun.nodes.find((node) => node.id === "work")
+  assert.equal((await api("GET", `/api/session/${worker.sessionID}`)).data.location.directory, repoA)
+  assert.ok(worker.result.includes(repoA))
+  results.push({ name: "ultrawork template reference routes execution to repo-a", verdict: "PASS" })
+  const nested = await create()
+  await prompt(nested, "QA_NESTED")
+  await wait(nested)
+  assert.ok(requests.some((item) => item.marker === "QA_NESTED" && item.outputs.some((output) => output.includes("tsc (packages/sub)") && output.includes("packages/sub/a.ts:1") && output.includes("TS2322"))))
+  results.push({ name: "nested checker uses hoisted tsc and reports package-relative diagnostics", verdict: "PASS" })
   for (const [name, expected] of [["unknown", "Unknown reference"], ["outside", "not a worktree"]]) {
     const owner = await create("sisyphus")
     await prompt(owner, `QA_CASE:${name}`)
@@ -209,7 +242,7 @@ try {
   assert.match(run.nodes.find((node) => node.id === "join").result, /JOIN_DONE/)
   assert.equal(parallel.size, 2)
   results.push({ name: "parallel reference worktrees and downstream fan-in", verdict: "PASS", runID: run.runID, locations })
-  const editor = await create()
+  const editor = await create("build", [{ action: "external_directory", resource: `${repoA}/*`, effect: "allow" }])
   await prompt(editor, "QA_EDIT")
   await wait(editor)
   assert.match(readFileSync(join(repoA, "a.ts"), "utf8"), /"bad"/)

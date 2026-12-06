@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { Effect, type Scope } from "effect"
+import { Effect, Queue, Stream, type Scope } from "effect"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
 import type { SessionPrompt } from "@opencode/plugin/effect/session"
 import { localReferenceRoots, parseJsonc, registerReferenceMcps } from "../src/reference-mcp"
@@ -26,6 +26,7 @@ type Config = Parameters<MCPEditor["set"]>[1]
 type Host = Parameters<typeof registerReferenceMcps>[0]
 
 function fixture(roots: string[], initial: Record<string, Config> = {}) {
+  const events = Effect.runSync(Queue.unbounded<unknown>())
   const base = new Map(Object.entries(initial))
   let servers = new Map(base)
   const transforms: ((editor: MCPEditor) => void)[] = []
@@ -43,6 +44,7 @@ function fixture(roots: string[], initial: Record<string, Config> = {}) {
     for (const transform of transforms) transform(editor)
   }
   const ctx: Host = {
+    event: { subscribe: () => Stream.fromQueue(events) as never },
     reference: { list: () => Effect.suspend(() => {
       lists++
       if (failList) return Effect.fail(new Error("reference unavailable"))
@@ -56,6 +58,7 @@ function fixture(roots: string[], initial: Record<string, Config> = {}) {
   }
   return {
     ctx, base, logs, apply,
+    updated: () => Queue.offer(events, { type: "reference.updated" }),
     get servers() { return servers }, get reloads() { return reloads }, get lists() { return lists },
     set failList(value: boolean) { failList = value }, set failReload(value: boolean) { failReload = value },
     register: (policy: Parameters<typeof registerReferenceMcps>[1] = "remote-only") => registerReferenceMcps(ctx, policy, (event, data = {}) => logs.push({ event, data })),
@@ -188,5 +191,59 @@ test("disabled mode and absent reference API register nothing; Git sources are i
     yield* host.register()
     yield* host.prompt(root)
     expect(host.reloads).toBe(0)
+  })
+})
+
+test("config changes reconcile only owned names, including additions, disables and deletion", async () => {
+  const first = project({ "opencode.json": config({ docs: remote(), gone: remote() }) })
+  const second = project({ "opencode.json": config({ other: remote() }) })
+  const host = fixture([first, second], { user: remote("https://user.test") as Config })
+  await scoped(function* () {
+    yield* host.register()
+    yield* host.prompt(first, second)
+    writeFileSync(join(first, "opencode.json"), config({ docs: remote("https://updated.test"), gone: { ...remote(), disabled: true }, added: remote(), other: remote("https://collision.test"), user: remote() }))
+    yield* host.prompt(first)
+    expect(host.reloads).toBe(2)
+    expect(host.servers.get("docs")).toMatchObject({ url: "https://updated.test" })
+    expect(host.servers.has("gone")).toBe(false)
+    expect(host.servers.get("other")).toMatchObject({ url: "https://example.test/mcp" })
+    expect(host.servers.get("user")).toMatchObject({ url: "https://user.test" })
+    host.base.set("docs", remote("https://user-shadow.test") as Config)
+    host.apply()
+    writeFileSync(join(first, "opencode.json"), `${readFileSync(join(first, "opencode.json"), "utf8")}\n `)
+    yield* host.prompt(first)
+    expect(host.reloads).toBe(2)
+    rmSync(join(first, "opencode.json"))
+    yield* host.prompt(first)
+    expect(host.reloads).toBe(3)
+    expect([...host.servers.keys()]).toEqual(["user", "docs", "other"])
+    writeFileSync(join(first, "opencode.json"), config({ restored: remote() }))
+    yield* host.prompt(first)
+    expect(host.servers.has("restored")).toBe(true)
+    expect(host.logs.some((entry) => entry.event === "iolaus.reference_mcp.updated")).toBe(true)
+    expect(host.logs.some((entry) => entry.event === "iolaus.reference_mcp.removed")).toBe(true)
+  })
+})
+
+test("reference updates remove retired roots and retry after reload failures", async () => {
+  const first = project({ "opencode.json": config({ docs: remote() }) })
+  const second = project({ "opencode.json": config({ next: remote() }) })
+  const roots = [first], host = fixture(roots)
+  await scoped(function* () {
+    yield* host.register()
+    yield* host.prompt(first)
+    writeFileSync(join(first, "opencode.json"), config({ docs: remote("https://updated.test") }))
+    host.failReload = true
+    yield* host.prompt(first)
+    expect(host.servers.get("docs")).toMatchObject({ url: "https://example.test/mcp" })
+    host.failReload = false
+    yield* host.prompt(first)
+    expect(host.servers.get("docs")).toMatchObject({ url: "https://updated.test" })
+    roots.splice(0, 1, second)
+    yield* host.updated()
+    for (let attempt = 0; attempt < 100 && host.servers.has("docs"); attempt++) yield* Effect.yieldNow
+    expect(host.servers.has("docs")).toBe(false)
+    yield* host.prompt(second)
+    expect([...host.servers.keys()]).toEqual(["next"])
   })
 })

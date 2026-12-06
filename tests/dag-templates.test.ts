@@ -15,8 +15,19 @@ import { DagStore } from "../src/dag/store"
 import { graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
 import { Effect } from "effect"
 import type { DagDefinition, JsonValue } from "../src/dag/types"
+import { inheritPlanning } from "../src/roles/guard"
 
 let directory: string | undefined
+
+test("templates preserve routing defaults through expansion and planning inheritance", () => {
+  for (const template of DAG_TEMPLATE_NAMES) {
+    expect(expandTemplate({ template, task: "work", reference: "repo-a", directory: "/repo-a" })).toMatchObject({ reference: "repo-a", directory: "/repo-a" })
+    for (const key of ["reference", "directory"]) for (const value of ["", " ", 1, null]) expect(() => expandTemplate({ template, task: "work", [key]: value })).toThrow(`template ${key}`)
+  }
+  const args: Record<string, unknown> = { action: "create", template: { template: "hyperplan", task: "plan", reference: "repo-a", directory: "/repo-a" } }
+  expect(inheritPlanning("iolaus_flow", args)).toBe(true)
+  expect(args.definition).toMatchObject({ reference: "repo-a", directory: "/repo-a" })
+})
 
 type ControllerOptions = Omit<Parameters<typeof createEffectController>[0], "runner"> & { readonly runner: DagRunnerPromise }
 function createDagController(options: ControllerOptions) {
