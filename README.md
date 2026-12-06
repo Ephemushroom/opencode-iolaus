@@ -76,8 +76,37 @@ Each primary has one job, and the plugin enforces it in code rather than in prom
 - **Prometheus** only plans. It may write `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md` and `docs/adr/`; glossary files may also live in subdirectories. Every other write, shell, and any template but `hyperplan` is refused, and the subagents and DAG nodes it starts run read-only too. `/hyperplan <request>` belongs to it. A plan is `.iolaus/plans/<plan>/spec.md` plus `tickets/NN-<name>.md`, each with a `**Blocked by:** None` or `**Blocked by:** 01, 02` line.
 - **Atlas** only implements a plan. Until `/start-work <plan>` it can read and nothing else. `/start-work` checks the plan, then runs it as a DAG: one fresh Atlas session per ticket in blocking order, so the planning conversation never enters an implementer's context, then Momus reviews the Standards and Spec axes side by side, one fix pass runs if either fails, and an accept gate waits for you.
   - `/start-work <plan> --worktree [path]` runs the whole plan in a git worktree on branch `iolaus/<plan>` (default path `<repo>-wt/<plan>`, reused when it already is that branch's worktree); the plan is copied into it. Your own working tree is not touched.
-  - `--make-pr` implies `--worktree`; after you approve the accept gate, an Atlas node commits the work, pushes the branch and opens the PR with `gh pr create`.
+  - `--make-pr` implies `--worktree`; after you approve the accept gate, an Atlas node commits the work, pushes the branch and opens the PR with `gh pr create`. Its show-me body covers what changed and why, actual verification commands/outputs and observable evidence, then review outcomes, risk and rollback. Ticket reports and reviews supply the evidence; unverified claims must be identified, not invented.
   - `--ship` implies `--make-pr`; after the PR opens, an Atlas node watches `gh pr checks`, fixes failures on the branch, merges with a merge commit once the checks pass, and removes the worktree (never with `--force`).
+
+For a **Home Repo plan**, add an optional `**Repo:** repo-a` line to each ticket,
+naming one registered local reference. Omitted means the Home Repo. A ticket
+targets one repository; split cross-repo work into tickets connected by
+`**Blocked by:**`. Unknown aliases and Git-source references are rejected before
+worktrees or a run are created.
+
+`/start-work cross-sync --worktree --parallel --make-pr` runs independent
+repositories concurrently, while tickets within each repository share one
+working tree and serialize in dependency order (ticket number breaks ties).
+Forward dependencies remain valid. Without `--parallel`, concurrency stays 1;
+`--parallel` requires at least two distinct repositories. For parallel worktrees
+inside one repository, use `/team` instead.
+
+With Repo metadata, `--worktree` creates one `<repo>-wt/iolaus-<plan>` delivery
+worktree per repository on `iolaus/<plan>`, based on its first-mentioned target's
+HEAD. Aliases of the same repository count once; without `--worktree`, aliases
+pointing at different working directories of that repository are rejected.
+An explicit `--worktree <path>` requires a single target repository.
+The plan stays authoritative in Home Repo and is never copied into external
+repositories. Foreign workers receive absolute plan paths; host permissions
+still govern external reads. Removing or invalidating the Home Repo plan revokes
+their write authorization, including nested Atlas workers.
+
+Reviews inspect every target's diff and status, and fixes apply to those exact
+directories. A single external target hosts its own reviews and fixes; otherwise
+these run from Home Repo. After acceptance, `--make-pr` and `--ship` deliver one
+PR per repository, with coordinated-change context and sibling branch links where
+helpful. Plans without Repo metadata retain the original single-repo behavior.
 
 Running one of these commands in another agent's top-level session switches the session to the owning agent first; the session keeps its model. Commands act only in top-level sessions: in a subagent or DAG child, `/start-work` or `/goal` is ordinary prompt text.
 
@@ -201,6 +230,8 @@ Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for set
 Run `bun test` to execute unit and regression suites (including steering, roles, and tier checks). Run `bun run typecheck` for type checking, `bun run check:package` to verify build outputs and active manifest hashes, and `node script/check-reference.mjs` (or `bun run check:reference`) to verify the 800 offline source snapshot files.
 
 Run `node script/qa-flow-communication.mjs <evidence-dir>` for the isolated OpenCode 2.4.3 wake and reply checks. The live suite receipts in `.iolaus/evidence/opencode-2.4/` include steering, same-session fallback and rescue, and the interactive TUI. Older receipts record the host and notice behavior at the time. Read `reference/README.md` for its scope and provenance.
+
+Run `node script/qa-start-work-home-repo.mjs` for cross-repo `/start-work` QA on a real sandboxed OpenCode host with a local mock model. Timestamped `*-start-work-home-repo/` receipts under `.iolaus/evidence/` cover concurrent ticket edits, same-repo serialization, external plan reads, acceptance and per-repo show-me PR tasks, rejection cases, host-state isolation and process cleanup. Remote PR delivery is mocked: the QA does not push or contact GitHub.
 
 Flow session routing and continuation preflight are verified on OpenCode 2.2.0 with `node script/qa-flow-session-fixes.mjs <evidence-dir>`. Evidence in `.iolaus/evidence/flow-session-fixes/revision-running-stale/` covers exact selected settled and actively running child navigation with tabs on/off, unavailable session explanations, refused current and stale scheduler continuation without observed-state changes, successful native followup, sandbox-only database access and cleanup. `Enter`/`o` use direct session routing rather than tab focus, which can normalize native children to their root session; navigation errors are shown as toasts.
 

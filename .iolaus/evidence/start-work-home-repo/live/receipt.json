@@ -1,0 +1,80 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.5",
+  "results": [
+    {
+      "name": "reject unknown --worktree before run/worktree creation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reject single --parallel --worktree before run/worktree creation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "unbound Atlas still cannot edit",
+      "verdict": "PASS"
+    },
+    {
+      "name": "concurrent cross-repo edits, serialized repo-a wiring, readable Home Repo plan, reviews and accept gate",
+      "verdict": "PASS",
+      "runID": "ba191edf-7060-4eb5-bcee-24c75ae081c2",
+      "overlap": [
+        {
+          "at": 1796494405367,
+          "tickets": [
+            "01",
+            "02"
+          ]
+        }
+      ],
+      "locations": [
+        "<sandbox>/repo-a-wt/iolaus-cross-sync",
+        "<sandbox>/repo-b-wt/iolaus-cross-sync"
+      ]
+    },
+    {
+      "name": "accept approval launches per-repo PR nodes with show-me tasks and real ticket/review inputs",
+      "verdict": "PASS",
+      "delivery": "mocked, no commit/push/GitHub request"
+    }
+  ],
+  "processes": [
+    {
+      "pid": 36529,
+      "closed": true,
+      "groupGone": true
+    }
+  ],
+  "isolation": {
+    "hostUnchanged": true,
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "noLeakedProcesses": true
+  },
+  "before": {
+    "files": {
+      ".iolaus/iolaus.json": "06191ec3afd2966d5e86357b3249c85711af0f10bdc28e7963e0e390d29ca438",
+      ".config/opencode/opencode.json": "d23722dee052627fd6ed7f0d59c74c40d9ddac89c176a2e0b9775cdb83c57bb1",
+      ".config/opencode/opencode.jsonc": "absent",
+      ".local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      ".iolaus/iolaus.json": "06191ec3afd2966d5e86357b3249c85711af0f10bdc28e7963e0e390d29ca438",
+      ".config/opencode/opencode.json": "d23722dee052627fd6ed7f0d59c74c40d9ddac89c176a2e0b9775cdb83c57bb1",
+      ".config/opencode/opencode.jsonc": "absent",
+      ".local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "requestCount": 34,
+  "mockErrors": []
+}

@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { PRIMARY_AGENTS, agentName, categoryName, type AgentName } from "../prompts/catalog"
-import type { DagDefinition, DagRunRecord } from "../dag/types"
+import type { DagDefinition } from "../dag/types"
+import type { DagLineage } from "../dag/controller"
 import { DagValidationError } from "../dag/errors"
 
 export interface TierSession {
@@ -14,6 +15,7 @@ export interface TierSource {
   readonly primaryAllowed: boolean
   readonly atlasTicket: boolean
   readonly atlasPlan?: string
+  readonly atlasPlanDirectory?: string
   readonly native: boolean
 }
 
@@ -21,12 +23,12 @@ export function isTopLevel(session: TierSession): boolean {
   return session.parentID === undefined && session.metadata?.iolaus_dag_node === undefined
 }
 
-export function tierSource(sessionID: string, get: (id: string) => Effect.Effect<TierSession, DagValidationError>, linkedRun: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagRunRecord | undefined>): Effect.Effect<TierSource, DagValidationError> {
+export function tierSource(sessionID: string, get: (id: string) => Effect.Effect<TierSession, DagValidationError>, linkedRun: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>): Effect.Effect<TierSource, DagValidationError> {
   return Effect.gen(function* () {
     const session = yield* get(sessionID)
     const agent = String(session.agent ?? "")
     const ancestors: TierSession[] = []
-    const links: (DagRunRecord | undefined)[] = []
+    const links: (DagLineage | undefined)[] = []
     const seen = new Set([sessionID])
     let current = session
     let currentID = sessionID
@@ -53,17 +55,19 @@ export function tierSource(sessionID: string, get: (id: string) => Effect.Effect
     const direct = ancestors[0]
     const primaryAllowed = !foreignAncestor && (isTopLevel(session) || (direct !== undefined && String(direct.agent ?? "") === agent))
     let atlasPlan: string | undefined
+    let atlasPlanDirectory: string | undefined
     if (agent === "atlas" && !foreignAncestor) for (const [index, candidate] of [session, ...ancestors].entries()) {
       if (String(candidate.agent ?? "") !== "atlas") continue
       const nodeID = candidate.metadata?.iolaus_dag_node
       const run = links[index]
       if (run?.authorizedPlan && run.nodes.some((node) => node.definition.id === nodeID && node.definition.agent === "atlas")) {
         atlasPlan = run.authorizedPlan
+        atlasPlanDirectory = run.atlasPlanDirectory
         break
       }
     }
     const atlasTicket = atlasPlan !== undefined
-    return { agent, primaryAllowed: primaryAllowed || atlasTicket, atlasTicket, ...(atlasPlan ? { atlasPlan } : {}), native: !iolaus(agent) && session.metadata?.iolaus_dag_node === undefined && !ancestors.some((ancestor) => iolaus(String(ancestor.agent ?? ""))) }
+    return { agent, primaryAllowed: primaryAllowed || atlasTicket, atlasTicket, ...(atlasPlan ? { atlasPlan, ...(atlasPlanDirectory ? { atlasPlanDirectory } : {}) } : {}), native: !iolaus(agent) && session.metadata?.iolaus_dag_node === undefined && !ancestors.some((ancestor) => iolaus(String(ancestor.agent ?? ""))) }
   })
 }
 

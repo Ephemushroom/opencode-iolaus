@@ -15,6 +15,7 @@ const TICKET_FILE = /^(\d{2,3})-.+\.md$/
 export const PLAN_FORMAT = `Iolaus plan format (checked by the plugin before /start-work accepts it):
 - ${PLANS_DIR}/<plan>/spec.md: problem, solution, user stories, implementation decisions, testing decisions (the seams to test at), out of scope. No file paths or code snippets.
 - ${PLANS_DIR}/<plan>/tickets/NN-<name>.md, one per tracer-bullet vertical slice that fits one fresh context window. Each starts with "# NN: <title>", has a line "**Blocked by:** None" or "**Blocked by:** 01, 02", then what to build and "- [ ]" acceptance criteria.
+- For multi-repo plans from a Home Repo, optionally add "**Repo:** <reference-alias>" to each ticket. Name one registered local reference; omitted means the Home Repo. Split cross-repo slices into separate tickets linked by Blocked by.
 - <plan> is lowercase letters, digits, ".", "_" or "-".`
 
 /**
@@ -35,6 +36,7 @@ export interface PlanTicket {
   readonly title: string
   readonly path: string
   readonly blockedBy: readonly string[]
+  readonly repo?: string
 }
 
 export interface Plan {
@@ -65,11 +67,17 @@ export function loadPlan(directory: string, slug: string): PlanResult {
     const id = file.match(TICKET_FILE)?.[1]
     if (!id) { errors.push(`${path}: ticket files are named NN-<name>.md`); continue }
     const text = readFileSync(join(ticketDir, file), "utf8")
+    const repoLines = [...text.matchAll(/^\*\*Repo:\*\*(.*)$/gm)]
+    const repo = repoLines[0]?.[1].trim()
+    if (repo !== undefined && (repoLines.length !== 1 || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(repo))) {
+      errors.push(`${path}: "**Repo:**" must name one non-empty reference alias (letters, digits, ".", "_", "-", at most 64 characters). Split cross-repo work into tickets linked by Blocked by`)
+      continue
+    }
     const line = text.match(/^\*\*Blocked by:\*\*(.*)$/m)?.[1]
     if (line === undefined) { errors.push(`${path}: missing the "**Blocked by:**" line`); continue }
     const numbers = [...new Set(line.match(/\b\d{2,3}\b/g) ?? [])]
     if (!numbers.length && !/\bnone\b/i.test(line)) { errors.push(`${path}: "**Blocked by:**" names no ticket numbers; write None when nothing blocks it`); continue }
-    tickets.push({ id, title: text.match(/^#\s+(.+)$/m)?.[1].trim() ?? file, path, blockedBy: numbers })
+    tickets.push({ id, title: text.match(/^#\s+(.+)$/m)?.[1].trim() ?? file, path, blockedBy: numbers, ...(repo === undefined ? {} : { repo }) })
   }
   const byNumber = new Map<number, PlanTicket>()
   for (const ticket of tickets) {
