@@ -2,7 +2,7 @@
   "verdict": "PASS",
   "binary": "/opt/homebrew/bin/opencode",
   "version": "opencode v2.4.5",
-  "packageRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons",
+  "packageRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons",
   "mode": "light",
   "screens": [
     "01-idle",
@@ -74,19 +74,19 @@
       "tools": []
     },
     {
-      "node": "2",
-      "tools": []
-    },
-    {
       "node": "3",
       "tools": []
     },
     {
-      "node": "5",
+      "node": "2",
       "tools": []
     },
     {
       "node": "4",
+      "tools": []
+    },
+    {
+      "node": "5",
       "tools": []
     },
     {
@@ -269,39 +269,39 @@
     ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
   },
   "hostUnchanged": true,
-  "realDatabaseDigestChanged": true,
+  "realDatabaseDigestChanged": false,
   "cleanup": {
     "sandboxRemoved": true,
     "mockClosed": true,
     "tmuxStopped": true,
     "trackedPIDs": [
-      87195,
-      87120
+      69479,
+      69404
     ],
     "forcedCleanup": [],
     "survivors": []
   },
   "isolation": {
     "standalone": true,
-    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home",
-    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/config",
-    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/project",
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/config",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/project",
     "databases": {
       "atStart": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db-wal"
       ],
       "atEnd": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-responsive-final/sandbox-FIo4fU/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons-responsive/sandbox-vnGJY7/home/.iolaus/iolaus.db-wal"
       ]
     },
     "inheritedEnvironment": [
