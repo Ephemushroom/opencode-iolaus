@@ -12,10 +12,12 @@ import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, dialogWid
 import { openNodeSession, sessionUnavailable } from "./navigation"
 import { ModelIcon } from "./model-icon"
 import { resolveModelFamily } from "./model-icons"
+import { Capsule, CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import {
   borderTitle,
   calibratedTheme,
   cardBorderColor,
+  capsuleColors,
   connector,
   defaultDetailTab,
   detailChipColors,
@@ -29,7 +31,8 @@ import {
   mergeNodeHostPrompts,
   nodeActionHint,
   nodeCardModelLine,
-  nodeLocationLabel,
+  nodeCardLocation,
+  nodeDetailLocation,
   nodeDetailStatusLabel,
   nodeDetailMetadata,
   nodeLabelColor,
@@ -264,6 +267,12 @@ export function DagDialog(props: {
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
   const metaBg = createMemo(() => detailMetaBackdrop(theme(), context.themeMode))
   const metaTheme = createMemo(() => calibratedTheme({ ...theme(), background: { ...theme().background, base: metaBg() } }, context.themeMode))
+  const rounded = roundedCapsuleSupport(context.renderer)
+  const capsules = createMemo(() => ({
+    worktree: capsuleColors(theme(), context.themeMode, "worktree"),
+    reference: capsuleColors(theme(), context.themeMode, "reference"),
+    detail: capsuleColors(metaTheme(), context.themeMode, "neutral"),
+  }))
   const chips = createMemo(() => ({
     neutral: detailChipColors(theme(), context.themeMode, "neutral"),
     primary: detailChipColors(theme(), context.themeMode, "primary"),
@@ -898,7 +907,12 @@ export function DagDialog(props: {
                           <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                         </box>
                         <Show when={displayNodeName(node, value().observed).secondary}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
-                        <Show when={nodeLocationLabel(node, false, value().directory ?? target().directory)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
+                        <Show when={nodeCardLocation(node, value().directory ?? target().directory)}>{(location) => <Show when={location().path} fallback={
+                          <CapsuleRow width={cardWidth() - 4} rounded={rounded()} labels={[
+                            ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),
+                            ...(location().worktree ? [{ text: location().worktree!, ...capsules().worktree }] : []),
+                          ]} />
+                        }>{(label) => <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>}</Show>
                         <box flexDirection="row">
                           <Show when={node.kind !== "gate" && resolveModelFamily(node.model)}>
                             <box flexShrink={0} marginRight={1}><ModelIcon model={node.model} renderer={context.renderer} theme={theme()} mode={context.themeMode} /></box>
@@ -934,6 +948,7 @@ export function DagDialog(props: {
               <Show when={current()} fallback={<text fg={theme().text.muted}>No node selected.</text>}>
                 {(node) => {
                   const resTabLabel = () => resultLabel(node().attempt, node().resultAttempt)
+                  const location = () => nodeDetailLocation(node(), value().directory ?? target().directory, { narrow: layout().mode === "page" })
                   return <>
                     <box flexDirection="column" flexShrink={0}>
                       <box flexDirection="row" width="100%" justifyContent="space-between">
@@ -1022,9 +1037,13 @@ export function DagDialog(props: {
                             <Show when={node().attempt > 1}><text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text></Show>
                           </box>
                         </box>
-                        <Show when={nodeLocationLabel(node(), true, value().directory ?? target().directory)}>{(label) => <box flexDirection="row">
+                        <Show when={location()?.directory}>{(label) => <box flexDirection="row">
                           <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Dir</text>
                           <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>
+                        </box>}</Show>
+                        <Show when={location()?.badge}>{(badge) => <box width="100%" flexDirection="row" flexShrink={0}>
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
+                          <Capsule text={badge().text} rounded={rounded()} {...capsules().detail} surface={metaBg()} />
                         </box>}</Show>
                         <Show when={modelChain()!.failed.length > 0}>
                           <box flexDirection="row">

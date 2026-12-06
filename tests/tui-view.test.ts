@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
+import { createTerminalCapabilities } from "@opentui/core/testing"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import {
@@ -8,6 +9,7 @@ import {
   calibrateColor,
   calibratedTheme,
   cardBorderColor,
+  capsuleColors,
   connector,
   contrastRatio,
   defaultDetailTab,
@@ -32,6 +34,8 @@ import {
   nextRunListFilter,
   nodeActionHint,
   nodeCardModelLine,
+  nodeCardLocation,
+  nodeDetailLocation,
   nodeDetailStatusLabel,
   nodeDetailMetadata,
   nodeLocationLabel,
@@ -73,6 +77,7 @@ import {
   statusGlyph,
   statusLabel,
   summarize,
+  supportsRoundedCapsules,
   topologyNodes,
   validateFormFieldValue,
   waves,
@@ -195,14 +200,78 @@ test("location labels distinguish actual worktrees, references and default direc
   expect(nodeLocationLabel({ directory })).toBe("~/repo")
   expect(nodeLocationLabel({ directory }, false, directory)).toBeUndefined()
   expect(nodeLocationLabel({}, true, directory)).toBe("~/repo")
-  expect(nodeLocationLabel({ branch: "main" }, true, directory)).toBe("~/repo (main)")
-  expect(nodeLocationLabel(tree)).toBe("wt · feature")
-  expect(nodeLocationLabel({ worktree: true })).toBe("wt")
-  expect(nodeLocationLabel(tree, true)).toBe("~/repo (wt · feature)")
-  expect(nodeLocationLabel({ ...tree, reference: "repo-a" })).toBe("@repo-a · wt")
-  expect(nodeLocationLabel({ ...tree, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo (wt · feature)")
+  expect(nodeLocationLabel({ branch: "main" }, true, directory)).toBe("~/repo")
+  expect(nodeLocationLabel(tree)).toBe("⎇ feature")
+  expect(nodeLocationLabel({ worktree: true })).toBe("⎇ worktree")
+  expect(nodeLocationLabel(tree, true)).toBe("~/repo")
+  expect(nodeLocationLabel({ ...tree, reference: "repo-a" })).toBe("@repo-a · ⎇ feature")
+  expect(nodeLocationLabel({ ...tree, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo")
   expect(nodeLocationLabel({ directory, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo")
   for (const kind of ["gate", "judge"]) expect(nodeLocationLabel({ ...tree, kind }, true, directory)).toBeUndefined()
+})
+
+test("structured locations retain both badges and deduplicate wide detail metadata", () => {
+  const directory = join(homedir(), "repo-wt/task")
+  const tree = { directory, reference: "repo-a", worktree: true, branch: "feature/long/name" }
+  expect(nodeCardLocation(tree)).toEqual({ reference: "@repo-a", worktree: "⎇ feature/long/name" })
+  expect(nodeCardLocation({ directory })).toEqual({ path: "~/repo-wt/task" })
+  expect(nodeCardLocation({ directory }, directory)).toBeUndefined()
+  expect(nodeCardLocation({ branch: "main" }, directory)).toBeUndefined()
+  expect(nodeCardLocation({ worktree: true })?.worktree).toBe("⎇ worktree")
+  expect(nodeDetailLocation(tree)).toEqual({ directory: "@repo-a: ~/repo-wt/task", badge: undefined })
+  expect(nodeDetailLocation(tree, undefined, { narrow: true })).toEqual({
+    directory: "@repo-a: ~/repo-wt/task", badge: { label: "Worktree", text: "⎇ feature/long/name" },
+  })
+  expect(nodeDetailLocation({ branch: "main" }, directory, { narrow: true })).toEqual({
+    directory: "~/repo-wt/task", badge: { label: "Branch", text: "⎇ main" },
+  })
+  expect(nodeDetailLocation({ worktree: true }, undefined, { narrow: true })?.badge).toEqual({ label: "Worktree", text: "⎇ worktree" })
+  expect(nodeDetailLocation({ reference: "repo-a" })?.directory).toBe("@repo-a")
+  expect(nodeDetailLocation({})?.directory).toBeUndefined()
+  for (const kind of ["gate", "judge"]) {
+    expect(nodeCardLocation({ ...tree, kind })).toBeUndefined()
+    expect(nodeDetailLocation({ ...tree, kind }, directory, { narrow: true })).toBeUndefined()
+  }
+})
+
+test("rounded capsules require known terminals and exclude multiplexers even with inherited hints", () => {
+  for (const name of ["WezTerm", "kitty", "Ghostty", "iTerm2", "Alacritty", "Warp", "Rio", "Tabby", "Hyper", "vscode"]) {
+    expect(supportsRoundedCapsules(createTerminalCapabilities({ terminal: { name } }), {})).toBe(true)
+    expect(supportsRoundedCapsules(undefined, { TERM_PROGRAM: name })).toBe(true)
+  }
+  for (const key of ["WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) {
+    expect(supportsRoundedCapsules(null, { [key]: "present" })).toBe(true)
+  }
+  for (const multiplexer of ["tmux", "screen"] as const) {
+    expect(supportsRoundedCapsules(createTerminalCapabilities({ multiplexer, terminal: { name: "kitty" } }), { TERM_PROGRAM: "WezTerm" })).toBe(false)
+  }
+  for (const key of ["TMUX", "STY"]) expect(supportsRoundedCapsules(null, { [key]: "session", TERM_PROGRAM: "WezTerm" })).toBe(false)
+  expect(supportsRoundedCapsules(createTerminalCapabilities({ terminal: { name: "unknown" } }), { TERM: "xterm-256color" })).toBe(false)
+  expect(supportsRoundedCapsules(null, {})).toBe(false)
+  expect(supportsRoundedCapsules(undefined, {})).toBe(false)
+  expect(Bun.stringWidth("\uE0B6")).toBe(1)
+  expect(Bun.stringWidth("\uE0B4")).toBe(1)
+})
+
+test("capsules have AA text, distinct surfaces, blue worktrees and neutral detail fills", () => {
+  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#735a82"]) {
+    const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
+    const worktree = capsuleColors(palette, mode, "worktree")
+    const reference = capsuleColors(palette, mode, "reference")
+    const metaBg = detailMetaBackdrop(palette, mode)
+    const neutral = capsuleColors({ ...palette, background: { base: metaBg } }, mode, "neutral")
+    for (const colors of [worktree, reference, neutral]) {
+      expect(contrastRatio(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5)
+      expect(colors.bg.toInts()[3]).toBe(255)
+    }
+    expect(contrastRatio(worktree.bg, palette.background.base)).toBeGreaterThanOrEqual(mode === "dark" ? 1.15 : 1.08)
+    expect(contrastRatio(reference.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
+    expect(worktree.bg.toInts()).not.toEqual(reference.bg.toInts())
+    expect(worktree.fg.toInts()[2]).toBeGreaterThan(worktree.fg.toInts()[0])
+    expect(contrastRatio(neutral.bg, metaBg)).toBeGreaterThanOrEqual(1.10)
+    const channels = neutral.bg.toInts().slice(0, 3)
+    expect(Math.max(...channels) - Math.min(...channels)).toBe(0)
+  }
 })
 
 test("glyphs and colours map every status; unknown falls back to text", () => {

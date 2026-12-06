@@ -16,7 +16,7 @@ import { createOpenCodeDagRunner, runnerFromPromise, type DagRunnerStart } from 
 import { DagStore } from "../src/dag/store"
 import { ensureWorktree, gitWorktreeMeta, sameRepository } from "../src/dag/worktree"
 import type { DagDefinition, DagNodeDefinition } from "../src/dag/types"
-import { formatDisplayPath, nodeLocationLabel } from "../src/tui/view"
+import { formatDisplayPath, nodeCardLocation, nodeDetailLocation, nodeLocationLabel } from "../src/tui/view"
 import { expandTemplate } from "../src/dag/templates"
 
 const cleanup: (() => void)[] = []
@@ -200,7 +200,10 @@ test("RPC omits undefined routing and card/detail labels show alias and full bas
   expect(Object.hasOwn(second, "reference")).toBe(false)
   expect(second.directory).toBe(f.home)
   expect(nodeLocationLabel(first)).toBe("@repo-a")
-  expect(nodeLocationLabel(first, true)).toBe(`@repo-a: ${formatDisplayPath(f.repoA)} (main)`)
+  expect(nodeLocationLabel(first, true)).toBe(`@repo-a: ${formatDisplayPath(f.repoA)}`)
+  expect(nodeCardLocation(first)?.reference).toBe("@repo-a")
+  expect(nodeDetailLocation(first)?.badge).toBeUndefined()
+  expect(nodeDetailLocation(first, undefined, { narrow: true })?.badge).toEqual({ label: "Branch", text: "⎇ main" })
   expect(nodeLocationLabel({ directory: f.repoB })).toBe(formatDisplayPath(f.repoB))
   expect(nodeLocationLabel(second, false, f.home)).toBeUndefined()
   expect(JSON.parse(JSON.stringify(view))).toStrictEqual(view)

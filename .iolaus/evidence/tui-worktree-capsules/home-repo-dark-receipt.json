@@ -1,0 +1,102 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.5",
+  "results": [
+    {
+      "name": "unregistered attachment does not activate MCP",
+      "verdict": "PASS"
+    },
+    {
+      "name": "default remote-only activates ref_alpha once and skips local stdio",
+      "verdict": "PASS"
+    },
+    {
+      "name": "in-session reference config edits update and add MCP servers",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ast_grep reference search with external_directory denied globally",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ultrawork template reference routes execution to repo-a",
+      "verdict": "PASS"
+    },
+    {
+      "name": "nested checker uses hoisted tsc and reports package-relative diagnostics",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reject unknown target",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reject outside target",
+      "verdict": "PASS"
+    },
+    {
+      "name": "parallel reference worktrees and downstream fan-in",
+      "verdict": "PASS",
+      "runID": "42f5a79a-cc5e-49f4-a921-b76a957a07da",
+      "locations": {
+        "a": "<sandbox>/repo-a-wt/iolaus-42f5a79a-a",
+        "b": "<sandbox>/repo-b-wt/iolaus-42f5a79a-b"
+      }
+    },
+    {
+      "name": "external edit returns reference repository checker diagnostics",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Prometheus can write glossary but cannot write source",
+      "verdict": "PASS"
+    },
+    {
+      "name": "real TUI reference cards and wide/narrow node details",
+      "verdict": "PASS",
+      "themeMode": "dark",
+      "flowReferences": {
+        "a": "opencode-iolaus-upstream",
+        "b": "oh-my-openagent-fork"
+      },
+      "longReferences": true
+    }
+  ],
+  "processes": [
+    {
+      "pid": 93435,
+      "closed": true,
+      "groupGone": true
+    }
+  ],
+  "isolation": {
+    "hostUnchanged": true,
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "noLeakedProcesses": true
+  },
+  "before": {
+    "files": {
+      ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+      ".config/opencode/opencode.json": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
+      ".config/opencode/opencode.jsonc": "absent"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+      ".config/opencode/opencode.json": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
+      ".config/opencode/opencode.jsonc": "absent"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "requestCount": 42,
+  "mockErrors": []
+}

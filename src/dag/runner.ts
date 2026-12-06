@@ -86,7 +86,7 @@ export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "tit
   const tagged = !generic && title.toLowerCase().endsWith(suffix.toLowerCase())
   const label = generic ? name : tagged ? title.slice(0, -suffix.length).trimEnd() : title
   const step = generic ? name ? ` · ${node.id}` : node.id : ` ${tagged ? title.slice(-suffix.length) : suffix}`
-  const prefix = "[Flow] "
+  const prefix = "↳ "
   const available = 72 - [...prefix].length
   if ([...step].length > available) {
     const id = [...node.id]

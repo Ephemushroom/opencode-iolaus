@@ -92,14 +92,14 @@ test("controller passes the run name to every runner start", async () => {
 
 test("flow session titles describe the task and retain the step without duplicate tags", () => {
   for (const title of ["实现详情顶部按钮分层、浅灰 KV 卡片与智能降噪", "Improve the details header"]) {
-    expect(formatFlowSessionTitle({ id: "work", title }, "Ignored run")).toBe(`[Flow] ${title} (work)`)
+    expect(formatFlowSessionTitle({ id: "work", title }, "Ignored run")).toBe(`↳ ${title} (work)`)
   }
-  expect(formatFlowSessionTitle({ id: "work", title: "  Improve\n the\t header  (WORK) " })).toBe("[Flow] Improve the header (WORK)")
-  expect(formatFlowSessionTitle({ id: "review", title: "Review the authentication paths" })).toBe("[Flow] Review the authentication paths (review)")
-  expect(formatFlowSessionTitle({ id: "work" })).toBe("[Flow] work")
-  expect(formatFlowSessionTitle({ id: "work", title: " \n " }, " \t ")).toBe("[Flow] work")
-  expect(formatFlowSessionTitle({ id: "work", title: "WORK" })).toBe("[Flow] work")
-  expect(formatFlowSessionTitle({ id: "work" }, "  A\n useful\t run  ")).toBe("[Flow] A useful run · work")
+  expect(formatFlowSessionTitle({ id: "work", title: "  Improve\n the\t header  (WORK) " })).toBe("↳ Improve the header (WORK)")
+  expect(formatFlowSessionTitle({ id: "review", title: "Review the authentication paths" })).toBe("↳ Review the authentication paths (review)")
+  expect(formatFlowSessionTitle({ id: "work" })).toBe("↳ work")
+  expect(formatFlowSessionTitle({ id: "work", title: " \n " }, " \t ")).toBe("↳ work")
+  expect(formatFlowSessionTitle({ id: "work", title: "WORK" })).toBe("↳ work")
+  expect(formatFlowSessionTitle({ id: "work" }, "  A\n useful\t run  ")).toBe("↳ A useful run · work")
 })
 
 test("template and loop boilerplate use the flow name instead", () => {
@@ -107,7 +107,7 @@ test("template and loop boilerplate use the flow name instead", () => {
     "Review the integrated work", "Execute the approved plan", "Split the work", "Integrate the branches",
     "Distill the positions", "Approve the plan", "Accept the work", "Accept the team's branch", "Fix round 1",
     "Review round 2", "Judge round 3", "Analyse (deep-low)", "Attack the others (oracle)", "Defend the position (quick)", "Assignment 2 (member)"]) {
-    expect(formatFlowSessionTitle({ id: "plan1", title }, "plan-review: IOLAUS_TUI_TASK")).toBe("[Flow] plan-review: IOLAUS_TUI_TASK · plan1")
+    expect(formatFlowSessionTitle({ id: "plan1", title }, "plan-review: IOLAUS_TUI_TASK")).toBe("↳ plan-review: IOLAUS_TUI_TASK · plan1")
   }
 })
 
@@ -119,8 +119,8 @@ test("long session titles truncate by code point before the intact step tag", ()
     expect(result).toEndWith(`…${suffix}`)
     expect(result).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u)
   }
-  const exact = "a".repeat(58)
-  expect(formatFlowSessionTitle({ id: "work", title: exact })).toBe(`[Flow] ${exact} (work)`)
+  const exact = "a".repeat(63)
+  expect(formatFlowSessionTitle({ id: "work", title: exact })).toBe(`↳ ${exact} (work)`)
 })
 
 test("native session creation receives the formatted title without changing identity metadata", async () => {
@@ -134,19 +134,19 @@ test("native session creation receives the formatted title without changing iden
   for (const title of [undefined, "Build readable titles"]) {
     await Effect.runPromise(runner.start({ node: { ...node("work"), title }, runID: "run", runName: "Named run", prompt: "task", attempt: 1 }))
   }
-  expect(created.map((input) => input.title)).toEqual(["[Flow] Named run · work", "[Flow] Build readable titles (work)"])
+  expect(created.map((input) => input.title)).toEqual(["↳ Named run · work", "↳ Build readable titles (work)"])
   for (const input of created) expect(input.metadata).toEqual({ iolaus_dag_node: "work", iolaus_dag_attempt: 1, iolaus_dag_run: "run" })
 })
 
 test("the 72-code-point hard cap preserves fitting IDs and truncates oversized IDs only as a last resort", () => {
-  for (const size of [61, 62, 63, 64, 65, 66, 100]) {
+  for (const size of [66, 67, 68, 69, 70, 71, 100]) {
     const id = "𠮷".repeat(size)
     for (const [title, runName, suffix] of [["A task", undefined, ` (${id})`], [undefined, "A run", ` · ${id}`], [undefined, undefined, id]] as const) {
       const result = formatFlowSessionTitle({ id, title }, runName)
       expect([...result].length).toBeLessThanOrEqual(72)
-      if (7 + [...suffix].length <= 72) expect(result).toEndWith(suffix)
-      else if (size <= 65) expect(result).toBe(`[Flow] ${id}`)
-      else expect(result).toBe(`[Flow] ${"𠮷".repeat(64)}…`)
+      if (2 + [...suffix].length <= 72) expect(result).toEndWith(suffix)
+      else if (size <= 70) expect(result).toBe(`↳ ${id}`)
+      else expect(result).toBe(`↳ ${"𠮷".repeat(69)}…`)
     }
   }
 })

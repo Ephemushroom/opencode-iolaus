@@ -1,0 +1,53 @@
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":24,"hasWorktree":true,"length":1,"line":"│ @o ⎇ iol...e73-a │ │ @o ⎇ iol...e73-a │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":24,"hasWorktree":true,"length":17,"line":"│ @o...-u ⎇ ...3-a │ │ @o...-u ⎇ ...3-a │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":24,"hasWorktree":true,"length":40,"line":"│ @o...ias ⎇ ...-a │ │ @o...ias ⎇ ...-a │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":27,"hasWorktree":true,"length":1,"line":"│ @o ⎇ iola...f1e73-a │ │ @o ⎇ iola...f1e73-a │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":27,"hasWorktree":true,"length":17,"line":"│ @op...s-u ⎇ i...3-a │ │ @op...s-u ⎇ i...3-a │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":27,"hasWorktree":true,"length":40,"line":"│ @op...ias ⎇ i...3-a │ │ @op...ias ⎇ i...3-a │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":30,"hasWorktree":true,"length":1,"line":"│ @o ⎇ iolaus/056f1e73-a │ │ @o ⎇ iolaus/056f1e73-a │                                       "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":30,"hasWorktree":true,"length":17,"line":"│ @op...us-u ⎇ io...73-a │ │ @op...us-u ⎇ io...73-a │                                       "}
+CAPSULE_CARD_SAMPLE {"rounded":true,"nextWidth":30,"hasWorktree":true,"length":40,"line":"│ @ope...lias ⎇ i...73-a │ │ @ope...lias ⎇ i...73-a │                                       "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":24,"hasWorktree":true,"length":1,"line":"│  @o   ⎇ iol...e73-a  │ │  @o   ⎇ iol...e73-a  │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":24,"hasWorktree":true,"length":17,"line":"│  @o...-u   ⎇ ...3-a  │ │  @o...-u   ⎇ ...3-a  │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":24,"hasWorktree":true,"length":40,"line":"│  @o...ias   ⎇ ...-a  │ │  @o...ias   ⎇ ...-a  │                                                   "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":27,"hasWorktree":true,"length":1,"line":"│  @o   ⎇ iola...f1e73-a  │ │  @o   ⎇ iola...f1e73-a  │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":27,"hasWorktree":true,"length":17,"line":"│  @op...s-u   ⎇ i...3-a  │ │  @op...s-u   ⎇ i...3-a  │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":27,"hasWorktree":true,"length":40,"line":"│  @op...ias   ⎇ i...3-a  │ │  @op...ias   ⎇ i...3-a  │                                             "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":30,"hasWorktree":true,"length":1,"line":"│  @o   ⎇ iolaus/056f1e73-a  │ │  @o   ⎇ iolaus/056f1e73-a  │                                       "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":30,"hasWorktree":true,"length":17,"line":"│  @op...us-u   ⎇ io...73-a  │ │  @op...us-u   ⎇ io...73-a  │                                       "}
+CAPSULE_CARD_SAMPLE {"rounded":false,"nextWidth":30,"hasWorktree":true,"length":40,"line":"│  @ope...lias   ⎇ i...73-a  │ │  @ope...lias   ⎇ i...73-a  │                                       "}
+CAPSULE_CARD_LAYOUTS_PASS 1440
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":24,"nextAlias":"o","nextBranch":"main","line":"│ @o ⎇ main        │ │ @o ⎇ main        │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":24,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│ @ope...tream ⎇ a │ │ @ope...tream ⎇ a │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":24,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│ @...库  ⎇ ...-é  │ │ @...库  ⎇ ...-é  │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":24,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│ @r...ue ⎇ ...ate │ │ @r...ue ⎇ ...ate │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":27,"nextAlias":"o","nextBranch":"main","line":"│ @o ⎇ main           │ │ @o ⎇ main           │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":27,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│ @openc...stream ⎇ a │ │ @openc...stream ⎇ a │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":27,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│ @项目仓库 ⎇ f...-é  │ │ @项目仓库 ⎇ f...-é  │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":27,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│ @ré...gue ⎇ f...ate │ │ @ré...gue ⎇ f...ate │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":30,"nextAlias":"o","nextBranch":"main","line":"│ @o ⎇ main              │ │ @o ⎇ main              │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":30,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│ @openco...upstream ⎇ a │ │ @openco...upstream ⎇ a │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":30,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│ @项目仓库 ⎇ fe...进-é  │ │ @项目仓库 ⎇ fe...进-é  │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":30,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│ @ré...ngue ⎇ fe...cate │ │ @ré...ngue ⎇ fe...cate │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":44,"nextAlias":"o","nextBranch":"main","line":"│ @o ⎇ main                            │ │ @o ⎇ main                            │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":44,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│ @opencode-iolaus-upstream ⎇ a        │ │ @opencode-iolaus-upstream ⎇ a        │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":44,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│ @项目仓库 ⎇ feature/分支改进-é       │ │ @项目仓库 ⎇ feature/分支改进-é       │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":true,"nextWidth":44,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│ @référence-longue ⎇ featu...truncate │ │ @référence-longue ⎇ featu...truncate │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":24,"nextAlias":"o","nextBranch":"main","line":"│  @o   ⎇ main         │ │  @o   ⎇ main         │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":24,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│  @ope...tream   ⎇ a  │ │  @ope...tream   ⎇ a  │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":24,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│  @...库    ⎇ ...-é   │ │  @...库    ⎇ ...-é   │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":24,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│  @r...ue   ⎇ ...ate  │ │  @r...ue   ⎇ ...ate  │                                                   "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":27,"nextAlias":"o","nextBranch":"main","line":"│  @o   ⎇ main            │ │  @o   ⎇ main            │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":27,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│  @openc...stream   ⎇ a  │ │  @openc...stream   ⎇ a  │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":27,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│  @项目仓库   ⎇ f...-é   │ │  @项目仓库   ⎇ f...-é   │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":27,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│  @ré...gue   ⎇ f...ate  │ │  @ré...gue   ⎇ f...ate  │                                             "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":30,"nextAlias":"o","nextBranch":"main","line":"│  @o   ⎇ main               │ │  @o   ⎇ main               │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":30,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│  @openco...upstream   ⎇ a  │ │  @openco...upstream   ⎇ a  │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":30,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│  @项目仓库   ⎇ fe...进-é   │ │  @项目仓库   ⎇ fe...进-é   │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":30,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│  @ré...ngue   ⎇ fe...cate  │ │  @ré...ngue   ⎇ fe...cate  │                                       "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":44,"nextAlias":"o","nextBranch":"main","line":"│  @o   ⎇ main                             │ │  @o   ⎇ main                             │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":44,"nextAlias":"opencode-iolaus-upstream","nextBranch":"a","line":"│  @opencode-iolaus-upstream   ⎇ a         │ │  @opencode-iolaus-upstream   ⎇ a         │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":44,"nextAlias":"项目仓库","nextBranch":"feature/分支改进-é","line":"│  @项目仓库   ⎇ feature/分支改进-é        │ │  @项目仓库   ⎇ feature/分支改进-é        │           "}
+CAPSULE_TEXT_SAMPLE {"rounded":false,"nextWidth":44,"nextAlias":"référence-longue","nextBranch":"feature/very-long-branch-name-that-must-truncate","line":"│  @référence-longue   ⎇ featu...truncate  │ │  @référence-longue   ⎇ featu...truncate  │           "}
+CAPSULE_TEXT_LAYOUTS_PASS 32
+CAPSULE_RENDER_PASS
