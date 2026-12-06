@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
@@ -123,6 +123,40 @@ const viewRunner = runnerFromPromise({
   async start() { throw new Error("This fixture has no runnable nodes") },
   async wait() { throw new Error("This fixture has no running nodes") },
   async cancel() {},
+})
+
+test("RPC projects execution then provenance then target directory, worktree metadata and clean optional fields", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-view-directory-"))
+  const tree = join(directory, "tree"), gitdir = join(directory, "gitdir")
+  mkdirSync(tree); mkdirSync(gitdir)
+  writeFileSync(join(tree, ".git"), "gitdir: ../gitdir\n")
+  writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/feature\n")
+  writeFileSync(join(gitdir, "commondir"), "..\n")
+  const execution = { nodeID: "actual", attempt: 1, sessionID: "child", directory: tree }
+  const actual = record("actual", { directory: "/configured", reference: "repo-a", worktree: true }, { execution })
+  const provenance = answered(record("provenance", { directory: "/configured" }), "done")
+  const saved = { ...provenance, result: { ...provenance.result!, provenance: { ...provenance.result!.provenance, execution } } }
+  const nodes = [actual, saved, record("target", { directory: tree }), record("default"), record("pending", { worktree: true }), record("judge", { kind: "judge" }), record("gate", { kind: "gate" })]
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  store.createRun(runOf("paths", nodes, { definition: { directory: tree } }))
+  store.createRun(runOf("plain", [record("plain")]))
+  store.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    for (const view of [await Effect.runPromise(dagView(controller, "owner")), await Effect.runPromise(dagListView(controller, "owner"))]) {
+      expect(JSON.parse(JSON.stringify(view))).toStrictEqual(view)
+      expect(DagViewSchema.safeParse(view).success).toBe(true)
+      const projected = view.runs.find((run) => run.runID === "paths")!.nodes
+      for (const node of projected.slice(0, 3)) expect(node).toMatchObject({ directory: tree, worktree: true, branch: "feature" })
+      expect(projected[3]).toMatchObject({ worktree: true, branch: "feature" })
+      expect(projected[3]).not.toHaveProperty("directory")
+      expect(projected[4].worktree).toBe(true)
+      for (const node of projected.slice(5)) for (const field of ["directory", "worktree", "branch"]) expect(node).not.toHaveProperty(field)
+      for (const field of ["directory", "worktree", "branch"]) expect(view.runs.find((run) => run.runID === "plain")!.nodes[0]).not.toHaveProperty(field)
+    }
+  } finally {
+    await Effect.runPromise(controller.close)
+  }
 })
 
 test("review classification recognizes judges, loop rounds and downstream verdict conditions, not prompts", () => {

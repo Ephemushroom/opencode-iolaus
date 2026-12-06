@@ -153,6 +153,7 @@ export interface DagDefinition {
 /** A native subagent call as it starts: the child session and where it hangs in its owner's observed run. */
 export interface DagObservedStart {
   readonly ownerSessionID: string
+  readonly directory?: string
   readonly batch?: NonNullable<DagDefinition["observedBatch"]>
   readonly runID?: string
   /** Absent when the call failed before a child session existed. */
@@ -167,7 +168,7 @@ export interface DagObservedStart {
 
 export type DagObservedUpdate =
   /** A follow-up to the node, or the child session and model becoming known. */
-  | { readonly status: "running"; readonly sessionID?: string; readonly model?: string
+  | { readonly status: "running"; readonly sessionID?: string; readonly model?: string; readonly directory?: string
       /** The child ran again by itself; only a completed node of a live run is reopened. */
       readonly woke?: boolean }
   | { readonly status: "completed"; readonly text: string; readonly model?: string }

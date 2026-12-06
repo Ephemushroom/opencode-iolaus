@@ -108,12 +108,15 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       const user = messages.slice(0, index).findLast((message) => message.type === "user")
       return user?.id
     })
-    const attach = (call: Call, sessionID: string, known?: string) => Effect.gen(function* () {
+    const attach = (call: Call, sessionID: string, known?: Record<string, unknown>) => Effect.gen(function* () {
       call.sessionID = sessionID
       children.set(sessionID, { runID: call.runID, nodeID: call.nodeID, owner: call.owner })
       // An agent without a pinned model announces its session before the model is resolved; read it back.
-      const model = known ?? (yield* ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.map((session) => modelOf((session as { model?: unknown }).model)), Effect.catch(() => Effect.succeed(undefined))))
-      yield* controller.observed(call.runID, call.nodeID, { status: "running", sessionID, ...(model ? { model } : {}) })
+      const session = record(yield* ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.catch(() => Effect.succeed(undefined))))
+      const model = modelOf(session.model) ?? modelOf(known?.model)
+      const location = record(session.location ?? known?.location)
+      const directory = typeof location.directory === "string" && location.directory.trim() ? location.directory : undefined
+      yield* controller.observed(call.runID, call.nodeID, { status: "running", sessionID, ...(model ? { model } : {}), ...(directory ? { directory } : {}) })
     })
 
     yield* ctx.tool.hook("execute.before", (event) => event.tool !== "subagent" ? Effect.void : Effect.gen(function* () {
@@ -123,8 +126,9 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       const agent = typeof input.agent === "string" ? input.agent : "subagent"
       const described = typeof input.description === "string" && input.description.trim() ? input.description.trim() : agent
       if (followed) {
-        calls.set(String(event.id), { ...followed, caller, agent, title: described, sessionID: input.sessionID as string })
-        yield* controller.observed(followed.runID, followed.nodeID, { status: "running" })
+        const call: Call = { ...followed, caller, agent, title: described }
+        calls.set(String(event.id), call)
+        yield* attach(call, input.sessionID as string)
         trace("iolaus.subagent.followed", { owner: followed.owner, nodeID: followed.nodeID })
         return
       }
@@ -185,7 +189,7 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
         // The child exists before the tool returns; pair it with the oldest unpaired call from that parent.
         const candidates = [...calls.values()].filter((call) => call.caller === data.parentID && call.sessionID === undefined && (data.agent === undefined || call.agent === data.agent))
         const call = candidates.find((candidate) => candidate.title === data.title) ?? candidates[0]
-        return call ? attach(call, sessionID, modelOf(data.model)).pipe(safe("created")) : Effect.void
+        return call ? attach(call, sessionID, data).pipe(safe("created")) : Effect.void
       }
       if (event.type === "session.execution.started") {
         // A settled child that runs again (its own background work woke it, or someone prompted it) has a newer answer coming.

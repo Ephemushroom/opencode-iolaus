@@ -1,4 +1,6 @@
 import { RGBA } from "@opentui/core"
+import { homedir } from "node:os"
+import { sep } from "node:path"
 import type { DagView, HostPrompt } from "../dag/rpc"
 
 export type DagViewRun = DagView["runs"][number]
@@ -976,9 +978,27 @@ export function nodeCardModelLine(node: Pick<DagViewNode, "kind" | "agent" | "mo
   return agent || model || "unassigned"
 }
 
-export function nodeLocationLabel(node: Pick<DagViewNode, "reference" | "directory">, detail = false): string | undefined {
-  if (node.reference && node.directory && detail) return `@${node.reference}: ${node.directory}`
-  return node.reference ? `@${node.reference}` : node.directory
+export function formatDisplayPath(path: string): string {
+  const home = homedir()
+  return path === home ? "~" : path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path
+}
+
+export function nodeLocationLabel(
+  node: Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>,
+  detail = false,
+  defaultDirectory?: string,
+): string | undefined {
+  if (node.kind === "gate" || node.kind === "judge") return undefined
+  if (!detail) {
+    if (node.reference) return `@${node.reference}${node.worktree ? " · wt" : ""}`
+    if (node.worktree) return node.branch ? `wt · ${node.branch}` : "wt"
+    return node.directory && node.directory !== defaultDirectory ? formatDisplayPath(node.directory) : undefined
+  }
+  const directory = node.directory ?? defaultDirectory
+  if (!directory) return node.reference ? `@${node.reference}` : undefined
+  const tag = node.reference ? `@${node.reference}` : node.worktree ? "wt" : "dir"
+  const info = [node.reference && node.worktree ? "wt" : "", node.branch].filter(Boolean).join(" · ")
+  return `${tag}: ${formatDisplayPath(directory)}${info ? ` (${info})` : ""}`
 }
 
 export interface NodeModelChain {
@@ -995,12 +1015,46 @@ export function nodeModelChain(node: Pick<DagViewNode, "model" | "fallbackModels
   }
 }
 
-function formatNodeRef(node: Pick<DagViewNode, "id" | "title">): string {
-  return node.title && node.title !== node.id ? `${node.id} · ${node.title}` : node.id
+export function displayNodeName(
+  node: Pick<DagViewNode, "id" | "title"> & Partial<Pick<DagViewNode, "dependsOn">>,
+  observed = false,
+): { readonly primary: string; readonly secondary?: string; readonly heading: string } {
+  const match = observed && node.title ? /^(\d+)-(.+)$/.exec(node.id) : undefined
+  const slug = node.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "subagent"
+  if (match && match[2] === slug) {
+    const heading = `#${match[1]} ${node.title}`
+    return { primary: heading, heading }
+  }
+  return {
+    primary: node.id,
+    secondary: node.title ?? (node.dependsOn?.length ? `← ${node.dependsOn.join(", ")}` : "Start node"),
+    heading: node.title && node.title !== node.id ? `${node.id} · ${node.title}` : node.id,
+  }
+}
+
+export function showRunDoingSummary(run: DagViewRun): boolean {
+  return run.nodes.length !== 1 || run.status !== "running" || run.nodes.some(isActionableNode)
+}
+
+export function nodeDetailMetadata(node: DagViewNode): string {
+  return [node.kind !== "agent" ? node.kind : "", node.agent || "human", node.model, node.attempt > 1 ? `attempt ${node.attempt}` : ""].filter(Boolean).join(" · ")
+}
+
+export function nodeRelations(node: DagViewNode, run: DagViewRun): string | undefined {
+  const children = run.nodes.filter((candidate) => candidate.dependsOn.includes(node.id)).map((candidate) => candidate.id)
+  if (!node.dependsOn.length && !children.length) return undefined
+  const name = (id: string) => {
+    const related = run.nodes.find((candidate) => candidate.id === id)
+    return run.observed && related ? displayNodeName(related, true).heading : id
+  }
+  const parents = node.dependsOn.map(name).join(", ") || (run.observed ? "root" : "none")
+  const descendants = children.map(name).join(", ") || "none"
+  return run.observed ? `Parent: ${parents}  ·  Children: ${descendants}` : `↑ ${parents}  ·  ↓ ${descendants}`
 }
 
 /** One-line summary of what the run is doing now, or its outcome once finished. */
 export function runDoingSummary(run: DagViewRun): string {
+  const formatNodeRef = (node: DagViewNode) => displayNodeName(node, run.observed).heading
   if (isActiveRun(run)) {
     const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
     const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
+import { homedir } from "node:os"
+import { join } from "node:path"
 import {
   activityLine,
   borderTitle,
@@ -13,6 +15,8 @@ import {
   describeNodeReview,
   dialogLayers,
   dialogNodes,
+  displayNodeName,
+  formatDisplayPath,
   elapsed,
   filterRuns,
   hasActionableRun,
@@ -27,6 +31,9 @@ import {
   nodeActionHint,
   nodeCardModelLine,
   nodeDetailStatusLabel,
+  nodeDetailMetadata,
+  nodeLocationLabel,
+  nodeRelations,
   nodeLabelColor,
   nodeLiveGlyph,
   nodeModelChain,
@@ -58,6 +65,7 @@ import {
   runStatusGlyph,
   settledCount,
   shortModelId,
+  showRunDoingSummary,
   sidebarFooterLabel,
   statusColor,
   statusGlyph,
@@ -81,6 +89,62 @@ const run: DagViewRun = { runID: "r1", name: "plan-review: task", generation: 2,
   node("plan", "completed"), node("review", "completed", ["plan"], { kind: "judge" }), node("revise", "skipped", ["review"]),
   node("approve", "waiting_approval", ["review", "rereview"], { kind: "gate", prompt: "Approve?" }), node("execute", "pending", ["approve"]),
 ] }
+
+test("Calls deduplicate only IDs derived from their title, including truncated and non-ASCII slugs", () => {
+  for (const [id, title] of [["1-explore-foo", "Explore foo"], ["2-subagent", "检查目录"], ["3-abcdefghijklmnopqrstuvwxyz012345", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]]) {
+    expect(displayNodeName({ id, title }, true)).toEqual({ primary: `#${id[0]} ${title}`, heading: `#${id[0]} ${title}` })
+    expect(displayNodeName({ id, title }).heading).toBe(`${id} · ${title}`)
+  }
+  expect(displayNodeName({ id: "plan", title: "Write the plan" }, true)).toEqual({ primary: "plan", secondary: "Write the plan", heading: "plan · Write the plan" })
+  expect(displayNodeName({ id: "2-custom", title: "Grandchild" }, true).primary).toBe("2-custom")
+  expect(displayNodeName({ id: "plain", title: "plain" }).heading).toBe("plain")
+  expect(displayNodeName(node("child", "pending", ["parent"])).secondary).toBe("← parent")
+  expect(displayNodeName({ id: "root" }).secondary).toBe("Start node")
+  expect(runDoingSummary({ ...run, observed: true, status: "running", nodes: [node("1-explore-foo", "running", [], { title: "Explore foo" })] })).toBe("Running: #1 Explore foo")
+})
+
+test("only ordinary single-node running headers omit the doing/models line", () => {
+  const single = { ...run, status: "running", nodes: [node("work", "running")] }
+  expect(showRunDoingSummary(single)).toBe(false)
+  expect(showRunDoingSummary({ ...single, observed: true })).toBe(false)
+  expect(showRunDoingSummary({ ...single, nodes: [...single.nodes, node("next", "pending")] })).toBe(true)
+  for (const status of ["completed", "failed", "paused", "cancelled"]) expect(showRunDoingSummary({ ...single, status })).toBe(true)
+  for (const status of ["waiting_input", "waiting_approval"]) expect(showRunDoingSummary({ ...single, nodes: [node("work", status)] })).toBe(true)
+  expect(showRunDoingSummary({ ...single, nodes: [node("work", "running", [], { question: { id: "q", text: "Pick?", phase: "awaiting_answer", createdAt: 1 } })] })).toBe(true)
+  expect(showRunDoingSummary({ ...single, nodes: [node("work", "running", [], { hostPrompts: [{ kind: "form", id: "f", sessionID: "s", directory: "/repo", title: "Pick" }] })] })).toBe(true)
+})
+
+test("detail metadata trims agent kind, first attempt and isolated relationships", () => {
+  expect(nodeDetailMetadata(node("work", "running"))).toBe("sisyphus · openai/gpt-5.5")
+  expect(nodeDetailMetadata(node("work", "running", [], { attempt: 2 }))).toBe("sisyphus · openai/gpt-5.5 · attempt 2")
+  expect(nodeDetailMetadata(node("gate", "waiting_approval", [], { kind: "gate", agent: "", model: "", attempt: 0 }))).toBe("gate · human")
+  expect(nodeDetailMetadata(node("judge", "running", [], { kind: "judge" }))).toBe("judge · sisyphus · openai/gpt-5.5")
+  const parent = node("1-parent", "completed", [], { title: "Parent" })
+  const child = node("2-child", "running", [parent.id], { title: "Child" })
+  const isolated = node("3-alone", "running", [], { title: "Alone" })
+  const calls = { ...run, observed: true, nodes: [parent, child, isolated] }
+  expect(nodeRelations(isolated, calls)).toBeUndefined()
+  expect(nodeRelations(parent, calls)).toBe("Parent: root  ·  Children: #2 Child")
+  expect(nodeRelations(child, calls)).toBe("Parent: #1 Parent  ·  Children: none")
+  expect(nodeRelations(child, { ...calls, observed: false })).toBe("↑ 1-parent  ·  ↓ none")
+})
+
+test("location labels distinguish actual worktrees, references and default directories", () => {
+  const directory = join(homedir(), "repo"), tree = { directory, worktree: true, branch: "feature" }
+  expect(formatDisplayPath(homedir())).toBe("~")
+  expect(formatDisplayPath(`${homedir()}-other/repo`)).toBe(`${homedir()}-other/repo`)
+  expect(nodeLocationLabel({ directory })).toBe("~/repo")
+  expect(nodeLocationLabel({ directory }, false, directory)).toBeUndefined()
+  expect(nodeLocationLabel({}, true, directory)).toBe("dir: ~/repo")
+  expect(nodeLocationLabel({ branch: "main" }, true, directory)).toBe("dir: ~/repo (main)")
+  expect(nodeLocationLabel(tree)).toBe("wt · feature")
+  expect(nodeLocationLabel({ worktree: true })).toBe("wt")
+  expect(nodeLocationLabel(tree, true)).toBe("wt: ~/repo (feature)")
+  expect(nodeLocationLabel({ ...tree, reference: "repo-a" })).toBe("@repo-a · wt")
+  expect(nodeLocationLabel({ ...tree, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo (wt · feature)")
+  expect(nodeLocationLabel({ directory, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo")
+  for (const kind of ["gate", "judge"]) expect(nodeLocationLabel({ ...tree, kind }, true, directory)).toBeUndefined()
+})
 
 test("glyphs and colours map every status; unknown falls back to text", () => {
   expect(statusGlyph("completed")).toBe("✓"); expect(statusGlyph("running")).toBe("▶"); expect(statusGlyph("waiting_approval")).toBe("⏸")

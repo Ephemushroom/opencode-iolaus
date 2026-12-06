@@ -18,6 +18,7 @@ import {
   defaultDetailTab,
   dialogLayers,
   dialogNodes,
+  displayNodeName,
   isActionableNode,
   isFormFieldVisible,
   kindMark,
@@ -26,10 +27,12 @@ import {
   nodeCardModelLine,
   nodeLocationLabel,
   nodeDetailStatusLabel,
+  nodeDetailMetadata,
   nodeLabelColor,
   nodeLiveGlyph,
   nodeModelChain,
   nodeResult,
+  nodeRelations,
   nodeStatusColor,
   nodeStatusFallbacks,
   nodeStatusLabel,
@@ -48,6 +51,7 @@ import {
   runStatusColor,
   runStatusGlyph,
   settledCount,
+  showRunDoingSummary,
   statusColor,
   toneColor,
   validateFormFieldValue,
@@ -257,7 +261,6 @@ export function DagDialog(props: {
   const run = createMemo(() => runs().find((run) => run.runID === props.runID))
   const nodes = createMemo(() => { const value = run(); return value ? dialogNodes(value) : [] })
   const layers = createMemo(() => { const value = run(); return value ? dialogLayers(value) : [] })
-  const downstream = (id: string) => nodes().filter((node) => node.dependsOn.includes(id)).map((node) => node.id)
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
   const [detailOpen, setDetailOpen] = createSignal(props.initialDetailOpen ?? Boolean(props.nodeID))
@@ -292,7 +295,7 @@ export function DagDialog(props: {
     return measured > 0 && measured <= allocated ? measured : allocated
   }
   const cardWidth = createMemo(() => adaptiveCardWidth(effectiveGraphWidth() || contentWidth() || 44, maxWaveCount()))
-  const chromeRows = () => 9 + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
+  const chromeRows = () => 9 - (run() && !showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
   const maxBody = createMemo(() => dialogBodyHeight(height(), chromeRows()))
   const bodyHeight = createMemo(() => detailOpen() ? maxBody() : Math.min(maxBody(), Math.max(6, graphContent())))
   const modelChain = createMemo(() => {
@@ -832,12 +835,12 @@ export function DagDialog(props: {
             <text flexShrink={1} wrapMode="none" truncate fg={toneColor(summary().tone, theme(), context.themeMode)}>{`  ·  ${summary().label}`}</text>
           )}</Show>
         </box>
-        <box flexDirection="row" width="100%">
+        <Show when={showRunDoingSummary(value())}><box flexDirection="row" width="100%">
           <text flexShrink={1} wrapMode="none" truncate fg={outcomeColor()}>{doing()}</text>
           <Show when={models()}>{(summary) => (
             <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{` · ${summary()}`}</text>
           )}</Show>
-        </box>
+        </box></Show>
         <box flexDirection="row" width="100%" height={bodyHeight()} flexShrink={0} marginTop={1} gap={layout().mode === "split" ? SPLIT_GAP : 0}>
           <Show when={showGraph()}>
             <scrollbox
@@ -866,12 +869,12 @@ export function DagDialog(props: {
                         onMouseUp={(event) => { if (event.button === 0) { setSelected(node.id); setDetailOpen(true) } }}>
                         <box flexDirection="row">
                           <text flexShrink={0} fg={theme().text.action.primary.base} attributes={1}>{`${relation(node)} `}</text>
-                          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={chosen() ? theme().text.action.primary.base : nodeLabelColor(node, theme(), context.themeMode)} attributes={chosen() ? 1 : 0}>{node.id}</text>
+                          <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={chosen() ? theme().text.action.primary.base : nodeLabelColor(node, theme(), context.themeMode)} attributes={chosen() ? 1 : 0}>{displayNodeName(node, value().observed).primary}</text>
                           <Show when={node.hostPrompts?.length}>{(count) => <text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${count()}]`}</text>}</Show>
                           <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                         </box>
-                        <text wrapMode="none" truncate fg={theme().text.muted}>{node.title ?? (node.dependsOn.length ? `← ${node.dependsOn.join(", ")}` : "Start node")}</text>
-                        <Show when={nodeLocationLabel(node)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
+                        <Show when={displayNodeName(node, value().observed).secondary}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
+                        <Show when={nodeLocationLabel(node, false, value().directory ?? target().directory)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
                         <box flexDirection="row">
                           <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{nodeCardModelLine(node)}</text>
                           <Show when={hint()}>{(badge) => (
@@ -913,35 +916,16 @@ export function DagDialog(props: {
                             <text flexShrink={0} fg={theme().text.muted}>{"  "}</text>
                           </Show>
                           <text flexShrink={0} fg={nodeStatusColor(node(), theme(), context.themeMode)} attributes={1}>{`${nodeLiveGlyph(node(), frame())} `}</text>
-                          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{node().id}{node().title ? ` · ${node().title}` : ""}</text>
+                          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{displayNodeName(node(), value().observed).heading}</text>
                         </box>
                         <text flexShrink={0} marginLeft={1} fg={theme().text.muted} onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>× close</text>
                       </box>
-                      <box flexDirection="row" flexWrap="wrap" columnGap={1}>
-                        <text fg={nodeStatusColor(node(), theme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
-                        <text fg={theme().text.muted}>{`· ${node().kind}`}</text>
-                        <text fg={theme().text.base}>{`· ${node().agent || "human"}`}</text>
-                        <Show when={node().model}>{(model) => <text fg={theme().text.muted}>{`· ${model()}`}</text>}</Show>
-                        <text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text>
-                      </box>
-                      <Show when={nodeLocationLabel(node(), true)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
-                      <Show when={modelChain()!.fallbacks.length > 0}>
-                        <text fg={theme().text.muted}>Fallbacks: {modelChain()!.fallbacks.join(" → ")}</text>
-                      </Show>
-                      <Show when={modelChain()!.failed.length > 0}>
-                        <text fg={theme().text.feedback.error.base}>Failed models: {modelChain()!.failed.join(", ")}</text>
-                      </Show>
-                      <box flexDirection="row" flexWrap="wrap">
-                        <text fg={theme().text.muted}>{value().observed ? "Parent: " : "↑ "}</text>
-                        <text fg={theme().text.base}>{node().dependsOn.join(", ") || (value().observed ? "root" : "none")}</text>
-                        <text fg={theme().text.muted}>{value().observed ? "  ·  Children: " : "  ·  ↓ "}</text>
-                        <text fg={theme().text.base}>{downstream(node().id).join(", ") || "none"}</text>
-                      </box>
                       <Show when={canSwitchTab() || hasActions()}>
-                        <box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={2}>
-                          <Show when={canSwitchTab()}>
-                            <box flexDirection="row" flexShrink={0} gap={2}>
+                        <box flexDirection="row" height={1} flexShrink={0} justifyContent="space-between" columnGap={2}>
+                          <Show when={canSwitchTab()} fallback={<box />}>
+                            <box flexDirection="row" flexShrink={1} minWidth={0} gap={2}>
                               <text
+                                flexShrink={1} wrapMode="none" truncate
                                 fg={activeTab() === "result" ? theme().text.action.primary.base : theme().text.muted}
                                 attributes={activeTab() === "result" ? 1 : 0}
                                 onMouseUp={(event) => { if (event.button === 0) selectTab("result") }}
@@ -949,32 +933,33 @@ export function DagDialog(props: {
                                 {activeTab() === "result" ? `[${resTabLabel()}]` : resTabLabel()}
                               </text>
                               <text
+                                flexShrink={0} wrapMode="none"
                                 fg={activeTab() === "task" ? theme().text.action.primary.base : theme().text.muted}
                                 attributes={activeTab() === "task" ? 1 : 0}
                                 onMouseUp={(event) => { if (event.button === 0) selectTab("task") }}
                               >
                                 {activeTab() === "task" ? "[Task]" : "Task"}
                               </text>
-                              <text fg={theme().text.muted}>(t)</text>
+                              <text flexShrink={0} wrapMode="none" fg={theme().text.muted}>(t)</text>
                             </box>
                           </Show>
                           <Show when={hasActions()}>
-                            <box flexDirection="row" flexWrap="wrap" gap={2}>
+                            <box flexDirection="row" gap={1} flexShrink={1}>
                               <Show when={hasSession()}>
-                                <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void open() }}>[Open session (o)]</text>
+                                <text wrapMode="none" truncate fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void open() }}>[Open session (o)]</text>
                               </Show>
                               <Show when={waiting()}>
-                                <text fg={theme().text.feedback.success.base} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>[Approve (a)]</text>
-                                <text fg={theme().text.feedback.error.base} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>[Reject (r)]</text>
+                                <text wrapMode="none" truncate fg={theme().text.feedback.success.base} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>[Approve (a)]</text>
+                                <text wrapMode="none" truncate fg={theme().text.feedback.error.base} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>[Reject (r)]</text>
                               </Show>
                               <Show when={answerable()}>
-                                <text fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply (i)]</text>
+                                <text wrapMode="none" truncate fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply (i)]</text>
                               </Show>
                               <Show when={hasPendingPrompt()}>
-                                <text fg={theme().text.feedback.warning.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>[Handle prompt (p)]</text>
+                                <text wrapMode="none" truncate fg={theme().text.feedback.warning.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>[Handle prompt (p)]</text>
                               </Show>
                               <Show when={retryable()}>
-                                <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>[Retry node]</text>
+                                <text wrapMode="none" truncate fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>[Retry node]</text>
                               </Show>
                             </box>
                           </Show>
@@ -991,6 +976,21 @@ export function DagDialog(props: {
                       scrollX={false}
                       contentOptions={{ flexDirection: "column", gap: 1 }}
                     >
+                      <box flexDirection="column" flexShrink={0}>
+                        <box flexDirection="row" flexWrap="wrap" columnGap={1}>
+                          <text fg={nodeStatusColor(node(), theme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
+                          <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
+                        </box>
+                        <Show when={nodeLocationLabel(node(), true, value().directory ?? target().directory)}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
+                        <Show when={modelChain()!.fallbacks.length > 0}>
+                          <text fg={theme().text.muted}>Fallbacks: {modelChain()!.fallbacks.join(" → ")}</text>
+                        </Show>
+                        <Show when={modelChain()!.failed.length > 0}>
+                          <text fg={theme().text.feedback.error.base}>Failed models: {modelChain()!.failed.join(", ")}</text>
+                        </Show>
+                        <Show when={nodeRelations(node(), value())}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
+                        <text fg={theme().border?.base ?? theme().text.muted}>· · ·</text>
+                      </box>
                       <Show when={node().question}>{(q) => {
                         const parsed = createMemo(() => parseQuestionOptions(q().text))
                         const headerColor = () => q().phase === "awaiting_answer"

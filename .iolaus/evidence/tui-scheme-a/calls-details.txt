@@ -1,0 +1,55 @@
+   QA_DONE                       +
+
+     ↳ Quick finished · Work 8                                                                                                         QA_DONE
+
+
+     ‹ All flows                                                                                                                                                 esc close
+     Calls · request sOFPGaVO
+     ✓ done in 0s  ━━━━━━━━━━━━ 3/3
+     Outcome: completed (3/3 settled) · quick · gpt-5.5
+
+       ┏━ ✓ Done ━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ───────────────╮  ╭─ Node details ───────────────────────────────────────────────────────────────────────────────────────────╮
+       ┃ › #1 Native parent     ┃ │ ↓ #2 Grandchild        │  │ ✓ #1 Native parent                                                                               × close │
+       ┃ quick · gpt-5.5        ┃ │ quick · gpt-5.5        │  │ [Result]  Task  (t)                                                                   [Open session (o)] │
+       ┗━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────╯  │ ──────────────────────────────────────────────────────────────────────────────────────────────────────── │
+                                                              │ Done · quick · openai/gpt-5.5                                                                            │
+                    ╭─ ✓ Done ───────────────╮                │ dir: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-detail-dedupe-workdir/.iolaus/      │
+                    │   #3 Independent       │                │ evidence/scheme-a-calls-final/sandbox-oK4TWE/project (main)                                              │
+                    │ quick · gpt-5.5        │                │ Parent: root  ·  Children: #2 Grandchild                                                                 │
+                    ╰────────────────────────╯                │ · · ·                                                                                                    │
+                             · 3 calls                        │                                                                                                          │
+                                                              │ QA_DONE                                                                                                  │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+  ┃                                                           │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+                                                              │                                                                                                          │
+  ┃                                                           ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-tui-detail-dedupe-…/.iolaus/evidence/scheme-a-calls-final/sandbox-oK4TWE/project:main  15 (0%) · $0.01  ctrl+p commands    /…/scheme…/sandbox-oK4TWE/project:main
+

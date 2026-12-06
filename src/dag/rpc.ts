@@ -20,6 +20,7 @@ const node = z.object({
   review: z.object({ verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional() }).optional(),
   sessionID: z.string().optional(), result: z.string().optional(), resultAttempt: z.number().optional(),
   reference: z.string().optional(), directory: z.string().optional(),
+  worktree: z.boolean().optional(), branch: z.string().optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),
   promptSessions: z.array(z.object({ sessionID: id, directory: z.string() })).optional(),
 })
