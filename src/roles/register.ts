@@ -9,11 +9,11 @@ import { agentName, categoryName, explicitMode } from "../prompts/catalog"
 import { COMMAND_OWNERS, commandMarker, commandOwner, parseCommand } from "./command"
 import { clearGoal, createGoalRuntime, createGoalTools, extendGoal, GOAL_CONTROLS, readGoal, resumeGoal, saveGoal, setGoal, updateGoal } from "./goal"
 import { denial, inheritPlanning, resolvePolicy, type RoleRecord } from "./guard"
-import { loadPlan, PLANNING_MARKER, PLANS_DIR, resolvePlan } from "./plan"
-import { compilePlan, gitHead, parseStartWork, type Delivery } from "./startwork"
-import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from "../dag/worktree"
-import { homedir } from "node:os"
-import { resolve } from "node:path"
+import { PLANNING_MARKER, resolvePlan } from "./plan"
+import { parseStartWork } from "./startwork"
+import { prepareStartWork } from "./targets"
+import { atlasTicketValid } from "./authorization"
+import type { DagReference } from "../dag/directory"
 import { isTopLevel, subagentTargets, tierDenial, type TierSource } from "./tier"
 import { DagValidationError } from "../dag/errors"
 
@@ -101,19 +101,18 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         if (!parsed.ok) return reject([parsed.error])
         const result = resolvePlan(directory, parsed.args.plan)
         if (!result.ok) return reject(result.errors)
-        let delivery: Delivery | undefined
-        if (parsed.args.worktree) {
-          const root = repositoryRoot(directory)
-          if (!root) return reject([`--worktree needs a git repository; ${directory} is not one`])
-          const branch = `iolaus/${result.plan.slug.replace(/[^a-z0-9._-]/g, "-")}`
-          const path = parsed.args.worktreePath ? resolve(directory, parsed.args.worktreePath.replace(/^~(?=\/|$)/, homedir())) : defaultWorktreePath(root, result.plan.slug)
-          // Plans live under a git-ignored directory, so the worktree gets a copy: its ticket sessions read and validate it there.
-          const made = yield* Effect.exit(Effect.try(() => { ensureWorktree(directory, path, branch); copyInto(directory, path, `${PLANS_DIR}/${result.plan.slug}`) }))
-          if (Exit.isFailure(made)) return reject([String((Cause.squash(made.cause) as Error)?.message ?? "the worktree could not be created").replace(/^.*?: /, "")])
-          delivery = { directory: path, branch, root, pr: parsed.args.makePr, ship: parsed.args.ship }
-          trace("iolaus.startwork.worktree", { sessionID, path, branch, pr: delivery.pr, ship: delivery.ship })
+        let references: readonly DagReference[] = []
+        if (result.plan.tickets.some((ticket) => ticket.repo !== undefined)) {
+          if (!ctx.reference) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
+          const listed = yield* Effect.exit(ctx.reference.list())
+          if (Exit.isFailure(listed)) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
+          references = listed.value.data
         }
-        const created = yield* Effect.exit(host.controller.create(compilePlan(result.plan, gitHead(delivery?.directory ?? directory), delivery), sessionID, result.plan.slug))
+        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
+        if (Exit.isFailure(prepared)) return reject([String((Cause.squash(prepared.cause) as Error)?.message ?? "the plan targets could not be prepared")])
+        const { definition, deliveries } = prepared.value
+        for (const delivery of deliveries) trace("iolaus.startwork.worktree", { sessionID, path: delivery.directory, branch: delivery.branch, pr: delivery.pr, ship: delivery.ship })
+        const created = yield* Effect.exit(host.controller.create(definition, sessionID, result.plan.slug))
         if (Exit.isFailure(created)) {
           const message = Cause.squash(created.cause) instanceof Error ? (Cause.squash(created.cause) as Error).message : "the run could not be created"
           event.prompt.text = `${commandMarker("start-work")}\n/start-work did not start: ${message}. Tell the user; do not implement anything.`
@@ -123,8 +122,8 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         const run = created.value
         saveRole(state, sessionID, { role: "orchestrator", plan: result.plan.slug, runID: run.runID })
         trace("iolaus.startwork.started", { sessionID, plan: result.plan.slug, runID: run.runID, tickets: result.plan.tickets.map((t) => t.id) })
-        const where = delivery ? ` in the worktree ${delivery.directory} on branch ${delivery.branch}` : ""
-        const after = delivery?.ship ? " After approval Atlas opens the PR, watches CI until it passes, merges it and removes the worktree." : delivery?.pr ? " After approval Atlas opens the PR; report its URL." : ""
+        const where = deliveries.length ? ` in ${deliveries.map((delivery) => `the worktree ${delivery.directory} on branch ${delivery.branch}`).join(", ")}` : ""
+        const after = parsed.args.ship ? " After approval Atlas opens each repository's PR, watches CI until it passes, merges it and removes the worktree." : parsed.args.makePr ? " After approval Atlas opens each repository's PR; report its URL." : ""
         event.prompt.text = `${commandMarker("start-work")}\nIolaus started run ${run.runID} for plan "${result.plan.slug}"${where}: ${result.plan.tickets.length} ticket(s), each in its own Atlas session, then Standards and Spec reviews, a fix pass if either fails, and an accept gate.${after} Report the run_id and remain available while it continues in the background. Use iolaus_flow snapshot or node on demand; wait blocks across gates and child questions. Gate, question and completion/failure notices wake this conversation. When it pauses at the accept gate, show the user both reviews and ask for their decision. Live steering of authorized-plan flows is not supported.`
         return
       }
@@ -187,9 +186,8 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       }
       if (role?.role !== "planning" && !agentName(agent) && !categoryName(agent)) return
       const directory = yield* host.directory(sessionID)
-      const ticket = role?.role === "ticket" && role.plan !== undefined
-        && (yield* host.source(sessionID).pipe(Effect.map((source) => source.atlasPlan === role.plan), Effect.catch(() => Effect.succeed(false))))
-      const policy = resolvePolicy(agent, role, Boolean(ticket) && role?.plan !== undefined && loadPlan(directory, role.plan).ok)
+      const source = role?.role === "ticket" ? yield* host.source(sessionID).pipe(Effect.catch(() => Effect.succeed(undefined))) : undefined
+      const policy = resolvePolicy(agent, role, atlasTicketValid(role, source))
       const reason = denial(policy, event.tool, event.input, directory)
       if (reason) {
         trace("iolaus.role.blocked", { sessionID, agent, policy, tool: event.tool })

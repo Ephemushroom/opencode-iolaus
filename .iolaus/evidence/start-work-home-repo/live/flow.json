@@ -1,0 +1,169 @@
+{
+  "runID": "ba191edf-7060-4eb5-bcee-24c75ae081c2",
+  "name": "start-work: cross-sync",
+  "generation": 1,
+  "status": "completed",
+  "createdAt": 1796494405036,
+  "updatedAt": 1796494406188,
+  "nodes": [
+    {
+      "id": "t01",
+      "title": "01-api",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"01\">\nImplement ticket 01 of the approved plan \"cross-sync\" in this session, and only that ticket.\nWork in repository repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync.\nRead the spec /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/spec.md and your ticket /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/01-api.md. Other tickets are context, not work: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/02-web.md, /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/03-wire.md.\nWork test-first at the seams the spec names: one failing test, the smallest change that passes it, repeat. Run the type checker and the tests you touched as you go and the full suite once at the end.\nReport the files you changed and, for every acceptance criterion in the ticket, the evidence that it holds (command and output).",
+      "sessionID": "ses_db896d248ffepr3Y6Mf21JFpik",
+      "result": "{\"text\":\"TICKET_01_DONE: read the Home Repo spec and ticket, patched file.txt, pwd: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync\\n\"}",
+      "resultAttempt": 1,
+      "reference": "repo-a",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync"
+    },
+    {
+      "id": "t02",
+      "title": "02-web",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"02\">\nImplement ticket 02 of the approved plan \"cross-sync\" in this session, and only that ticket.\nWork in repository repo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync.\nRead the spec /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/spec.md and your ticket /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/02-web.md. Other tickets are context, not work: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/01-api.md, /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/03-wire.md.\nWork test-first at the seams the spec names: one failing test, the smallest change that passes it, repeat. Run the type checker and the tests you touched as you go and the full suite once at the end.\nReport the files you changed and, for every acceptance criterion in the ticket, the evidence that it holds (command and output).",
+      "sessionID": "ses_db896d247ffeiDog5IAq5lBNA4",
+      "result": "{\"text\":\"TICKET_02_DONE: read the Home Repo spec and ticket, patched file.txt, pwd: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync\\n\"}",
+      "resultAttempt": 1,
+      "reference": "repo-b",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync"
+    },
+    {
+      "id": "t03",
+      "title": "03-wire",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [
+        "t01"
+      ],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"03\">\nImplement ticket 03 of the approved plan \"cross-sync\" in this session, and only that ticket.\nWork in repository repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync.\nRead the spec /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/spec.md and your ticket /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/03-wire.md. Other tickets are context, not work: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/01-api.md, /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/tickets/02-web.md.\nWork test-first at the seams the spec names: one failing test, the smallest change that passes it, repeat. Run the type checker and the tests you touched as you go and the full suite once at the end.\nReport the files you changed and, for every acceptance criterion in the ticket, the evidence that it holds (command and output).",
+      "sessionID": "ses_db896cff8ffeLPEPP07XUFYJVv",
+      "result": "{\"text\":\"TICKET_03_DONE: read the Home Repo spec and ticket, patched file.txt, pwd: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync\\n\"}",
+      "resultAttempt": 1,
+      "reference": "repo-a",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync"
+    },
+    {
+      "id": "review-standards",
+      "title": "Review against the standards",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "momus",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [
+        "t01",
+        "t02",
+        "t03"
+      ],
+      "task": "Review the implementation of plan \"cross-sync\" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Read the change with git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync' diff 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d; git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync' status\ngit -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync' diff 186421ea11e76f43f2beba4d43e57bc24e4340f7; git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync' status. The ticket reports are in <iolaus-dag-inputs>.\nReview every touched repository against its own standards:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)\nReport each violation with file, hunk and the rule it breaks; name baseline smells as judgement calls. Skip anything tooling already enforces. Do not judge whether the spec was met.\nSmell baseline (judgement calls; a documented repo standard overrides any of them): Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest.\nEnd your reply with exactly one line, \"VERDICT: PASS\" or \"VERDICT: FAIL\". FAIL only for findings that must be fixed before the work can be accepted; list those first.",
+      "review": {
+        "verdict": "pass"
+      },
+      "sessionID": "ses_db896cf4bffdhZDavYb6mhF9dY",
+      "result": "{\"text\":\"Inspected both repository diffs and status: diff --git a/file.txt b/file.txt\\nindex 25f4c7f..11cdd0f 100644\\n--- a/file.txt\\n+++ b/file.txt\\n@@ -1 +1 @@\\n-repo-a\\n+wired-done\\n M file.txt\\ndiff --git a/file.txt b/file.txt\\nindex c1595a2..f2c5f7d 100644\\n--- a/file.txt\\n+++ b/file.txt\\n@@ -1 +1 @@\\n-repo-b\\n+web-done\\n M file.txt\\n\\nVERDICT: PASS\"}",
+      "resultAttempt": 1
+    },
+    {
+      "id": "review-spec",
+      "title": "Review against the spec",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "momus",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [
+        "t01",
+        "t02",
+        "t03"
+      ],
+      "task": "Review the implementation of plan \"cross-sync\" on the Spec axis only: does the change do what .iolaus/plans/cross-sync/spec.md and the tickets (.iolaus/plans/cross-sync/tickets/01-api.md, .iolaus/plans/cross-sync/tickets/02-web.md, .iolaus/plans/cross-sync/tickets/03-wire.md) ask? Read the change with git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync' diff 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d; git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync' status\ngit -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync' diff 186421ea11e76f43f2beba4d43e57bc24e4340f7; git -C '/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync' status. The ticket reports are in <iolaus-dag-inputs>.\nInspect the coordinated change in every target:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)\nReport (a) requirements missing or partial, (b) behaviour that was not asked for, (c) requirements that look implemented but wrong, quoting the spec or ticket line for each. Do not judge code style.\nEnd your reply with exactly one line, \"VERDICT: PASS\" or \"VERDICT: FAIL\". FAIL only for findings that must be fixed before the work can be accepted; list those first.",
+      "review": {
+        "verdict": "pass"
+      },
+      "sessionID": "ses_db896cf4bffcqvaxSjZ7Gh9cqK",
+      "result": "{\"text\":\"Inspected both repository diffs and status: diff --git a/file.txt b/file.txt\\nindex 25f4c7f..11cdd0f 100644\\n--- a/file.txt\\n+++ b/file.txt\\n@@ -1 +1 @@\\n-repo-a\\n+wired-done\\n M file.txt\\ndiff --git a/file.txt b/file.txt\\nindex c1595a2..f2c5f7d 100644\\n--- a/file.txt\\n+++ b/file.txt\\n@@ -1 +1 @@\\n-repo-b\\n+web-done\\n M file.txt\\n\\nVERDICT: PASS\"}",
+      "resultAttempt": 1
+    },
+    {
+      "id": "fix",
+      "title": "Fix the review findings",
+      "status": "skipped",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 0,
+      "dependsOn": [
+        "review-standards",
+        "review-spec"
+      ],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"review\">\nThe reviews of plan \"cross-sync\" are in <iolaus-dag-inputs>. Fix every finding marked as blocking, within the plan's scope (.iolaus/plans/cross-sync/spec.md), then re-run the affected tests and the full suite. Report each finding with what you changed and the evidence.\nApply fixes only in the exact target directories/worktrees, using absolute paths or git -C:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)"
+    },
+    {
+      "id": "accept",
+      "title": "Accept the plan's work",
+      "status": "completed",
+      "kind": "gate",
+      "agent": "",
+      "model": "",
+      "attempt": 1,
+      "dependsOn": [
+        "review-standards",
+        "review-spec",
+        "fix"
+      ],
+      "prompt": "Plan \"cross-sync\" is implemented (3 tickets) and reviewed on the Standards and Spec axes. Approve to open the PR or reject to stop.\nRepositories:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)",
+      "result": "{\"decision\":\"approved\",\"note\":\"QA approves simulated delivery; no remote side effects\"}",
+      "resultAttempt": 1
+    },
+    {
+      "id": "pr-repo-a",
+      "title": "Open the pull request: repo-a",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [
+        "accept"
+      ],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"pr-repo-a\">\nThe work on plan \"cross-sync\" was accepted. Deliver it as a pull request from branch iolaus/cross-sync in this worktree (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync):\n1. Commit every change of the plan's work on iolaus/cross-sync (split into a few meaningful commits in the repository's commit style when that helps a reviewer). Do not commit .iolaus/ unless it is already tracked.\n2. Push the branch: git push -u origin iolaus/cross-sync.\n3. Open the PR with gh pr create against the repository's default branch. Use this show-me evidence-first PR body:\n- Summary / What changed & why: a concise problem-to-solution summary grounded in /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/spec.md.\n- Show me (Verification & Evidence): concrete commands, actual test/check outputs and observable proof from ticket reports and reviews in <iolaus-dag-inputs>. Never fabricate evidence; state what was not verified.\n- Review & Risk: Standards/Spec outcomes, follow-ups and trade-offs, merge risk and a rollback note.\nThis is a coordinated change for plan \"cross-sync\". Deliver only this repository's changes; cross-link sibling branches/context when helpful:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)\nReport the PR URL on its own line as \"PR: <url>\".",
+      "sessionID": "ses_db896ce26ffecxjSbiTx2UlQac",
+      "result": "{\"text\":\"QA simulated PR delivery only; no commit, push or remote API call.\\nPR: https://example.invalid/pr-repo-a\"}",
+      "resultAttempt": 1,
+      "reference": "repo-a",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync"
+    },
+    {
+      "id": "pr-repo-b",
+      "title": "Open the pull request: repo-b",
+      "status": "completed",
+      "kind": "agent",
+      "agent": "atlas",
+      "model": "openai/gpt-5.5",
+      "attempt": 1,
+      "dependsOn": [
+        "accept"
+      ],
+      "task": "<iolaus-plan-ticket plan=\"cross-sync\" ticket=\"pr-repo-b\">\nThe work on plan \"cross-sync\" was accepted. Deliver it as a pull request from branch iolaus/cross-sync in this worktree (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync):\n1. Commit every change of the plan's work on iolaus/cross-sync (split into a few meaningful commits in the repository's commit style when that helps a reviewer). Do not commit .iolaus/ unless it is already tracked.\n2. Push the branch: git push -u origin iolaus/cross-sync.\n3. Open the PR with gh pr create against the repository's default branch. Use this show-me evidence-first PR body:\n- Summary / What changed & why: a concise problem-to-solution summary grounded in /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/project/.iolaus/plans/cross-sync/spec.md.\n- Show me (Verification & Evidence): concrete commands, actual test/check outputs and observable proof from ticket reports and reviews in <iolaus-dag-inputs>. Never fabricate evidence; state what was not verified.\n- Review & Risk: Standards/Spec outcomes, follow-ups and trade-offs, merge risk and a rollback note.\nThis is a coordinated change for plan \"cross-sync\". Deliver only this repository's changes; cross-link sibling branches/context when helpful:\nrepo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-a-wt/iolaus-cross-sync (base 2d0ad6e038cb50f127a7035a46940d8c8a6cfe0d, branch iolaus/cross-sync)\nrepo-b: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync (base 186421ea11e76f43f2beba4d43e57bc24e4340f7, branch iolaus/cross-sync)\nReport the PR URL on its own line as \"PR: <url>\".",
+      "sessionID": "ses_db896ce25ffeeUHHWmbO1GTzjy",
+      "result": "{\"text\":\"QA simulated PR delivery only; no commit, push or remote API call.\\nPR: https://example.invalid/pr-repo-b\"}",
+      "resultAttempt": 1,
+      "reference": "repo-b",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-start-work-home-repo/.iolaus/evidence/2026-12-05T18-13-23-941Z-start-work-home-repo/sandbox-7i5OZG/repo-b-wt/iolaus-cross-sync"
+    }
+  ]
+}

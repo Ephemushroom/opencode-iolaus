@@ -24,7 +24,7 @@ import { homeContract, provisionHome, resolveHome } from "./home"
 import { loadGlobalConfig } from "./global-config"
 import { SessionStateStore } from "./database"
 import { readRole, registerRoles } from "./roles/register"
-import { loadPlan } from "./roles/plan"
+import { admitAtlasReply } from "./roles/authorization"
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./session-state"
@@ -119,15 +119,7 @@ export default Plugin.define({
       }),
       trace,
       admitSteer: (owner, node) => admitSteering(ctx, state, owner, node),
-      admitReply: (run, node) => Effect.gen(function* () {
-        if (!run.authorizedPlan || node.definition.agent !== "atlas") return
-        const sessionID = node.execution!.sessionID
-        const role = readRole(state, sessionID)
-        const directory = yield* sessionDirectory(ctx, sessionID)
-        if (role?.role !== "ticket" || role.plan !== run.authorizedPlan || !loadPlan(directory, run.authorizedPlan).ok) {
-          return yield* Effect.fail(new DagValidationError("Atlas ticket authorization is no longer valid"))
-        }
-      }),
+      admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       notifier: createOpenCodeDagNotifier(ctx.session),
       onEvent: (event, sessionID) => Effect.gen(function* () {

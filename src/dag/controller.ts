@@ -18,12 +18,14 @@ import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef
 
 export { DagValidationError }
 
+export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string }
+
 /**
  * Every operation is an Effect. Failures are typed (`DagValidationError`); node
  * execution failures never escape, they become node retry/failure state.
  */
 export interface DagController {
-  readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagRunRecord | undefined>
+  readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>
   readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; owned: boolean; directoryDrift?: string } | undefined>
   readonly recordTurnDelivery: (identity: DagChildIdentity, messageID: string, deliveredAt: number) => Effect.Effect<void>
   readonly turnDeliveredAt: (turn: DagTurnIdentity) => number | undefined
@@ -928,6 +930,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
 
   const checkAtlas = (run: DagRunRecord, definition: DagDefinition): Effect.Effect<void, DagValidationError> => validated(() => {
     if (!run.authorizedPlan) return
+    if (definition.directory !== run.definition.directory || definition.reference !== run.definition.reference)
+      throw new DagValidationError("The authorized /start-work plan directory cannot be amended")
     for (const node of definition.nodes) {
       if (node.agent === "atlas" && run.authorizedAtlasNodes?.[node.id] !== nodeFingerprint(node))
         throw new DagValidationError(`Atlas node ${node.id} is not part of the authorized /start-work plan`)
@@ -1081,7 +1085,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const run = foreign ? (directory !== undefined && canonicalProject(directory) === project ? foreign : undefined) : store.getRun(runID)
       if (!run || run.definition.observed) return undefined
       const node = run.nodes.find((candidate) => candidate.definition.id === nodeID)
-      return node?.execution?.sessionID === sessionID || node?.result?.provenance.execution?.sessionID === sessionID ? run : undefined
+      if (node?.execution?.sessionID !== sessionID && node?.result?.provenance.execution?.sessionID !== sessionID) return undefined
+      return run.authorizedPlan ? { ...run, atlasPlanDirectory: run.definition.directory ?? store.ownerProject(runID) } : run
     }),
     create: (input, ownerSessionID, authorizedPlan) => Effect.gen(function* () {
       const definition = yield* prepare(input)

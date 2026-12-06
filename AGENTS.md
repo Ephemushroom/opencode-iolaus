@@ -262,11 +262,32 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Branches outside `iolaus/<slug>` are refused. `lineage` also finds a run owned
   by another project when that run's `directory` is this project, since the
   worktree's own plugin instance serves those children.
-- `/start-work <plan> [--worktree [path]] [--make-pr] [--ship]`
-  (`parseStartWork`): the prompt hook creates the worktree on `iolaus/<plan>`,
-  copies the git-ignored plan into it and compiles the run with that
-  `directory`; `--make-pr` adds an Atlas `pr` node after `accept`, `--ship` a
-  `ship` node after it. Both are authorized Atlas ticket nodes of the run.
+- `/start-work <plan> [--worktree [path]] [--parallel] [--make-pr] [--ship]`
+  (`roles/plan.ts`, `targets.ts`, `startwork.ts`): tickets may name one local
+  reference with `**Repo:** <alias>`; omission targets the owner directory.
+  Preflight rejects all unknown/git aliases, multi-repo explicit worktree paths
+  and non-git worktree targets before creating worktrees. `--parallel` requires
+  two distinct repositories, not aliases, and adds same-repo edges in stable
+  topological order (ticket number breaks ties), preserving forward dependencies.
+  Default concurrency stays 1. Aliases of one repository share a delivery; without
+  `--worktree`, differing working directories of that repository are refused.
+  Routed plans get one `<repo>-wt/iolaus-<plan>` worktree per repository on
+  `iolaus/<plan>`, based on its first-mentioned target's HEAD. Plans are never copied
+  into external repositories. Legacy plans without Repo retain `<repo>-wt/<plan>`
+  and their copied plan. Routed runs keep the owner as their default directory;
+  targets live on nodes. Verified `lineage` exposes `atlasPlanDirectory` as the
+  run directory or owner project, never an existence-based fallback. `tierSource`
+  propagates it to nested Atlas; tools and replies revalidate there, so deleting
+  or invalidating the authoritative plan revokes writes. Authorized run directories
+  cannot be amended. Foreign ticket prompts use absolute Home Repo plan paths;
+  reading them still requires host external-directory permission.
+  Reviews/fix inspect all targets from Home Repo, or run in the sole target.
+  After `accept`, `--make-pr` adds one authorized `pr-<repo>` per repository and
+  `--ship` adds its `ship-<repo>` (single-target IDs stay `pr`/`ship`). PR tasks use
+  a show-me body: summary, actual verification/evidence, review/risk/rollback;
+  ticket reports and both reviews are bound inputs. Live QA:
+  `node script/qa-start-work-home-repo.mjs`, receipts in timestamped
+  `*-start-work-home-repo/` evidence folders (real host, mocked remote delivery).
 - `team` is a DAG template and mode: split (lead) → `member<n>` worktree nodes
   → `integrate` in its own worktree → judge review → accept gate. The OMO
   `team_*` mode prompt is replaced by `TEAM_DAG_MODE_PROMPT`.
