@@ -10,7 +10,10 @@ import type { ThemeMode } from "../../src/tui/view"
 const setup = await createTestRenderer({ width: 30, height: 4 })
 const renderer = setup.renderer
 const color = RGBA.fromHex("#ffffff")
-const theme = { text: { base: color, muted: color, action: { primary: { base: color } }, feedback: { success: { base: color }, warning: { base: color }, error: { base: color } } } }
+const [background, setBackground] = createSignal(RGBA.fromHex("#fafafa"))
+const theme = { get background() { return { base: background() } }, text: { base: color, muted: color, action: { primary: { base: color } }, feedback: { success: { base: color }, warning: { base: color }, error: { base: color } } } }
+let resolution: { width: number; height: number } | null = null
+Object.defineProperty(renderer, "resolution", { configurable: true, get: () => resolution })
 const [mode, setMode] = createSignal<ThemeMode>("light")
 const [model, setModel] = createSignal("openai/gpt-6")
 const [shown, setShown] = createSignal(true)
@@ -20,7 +23,8 @@ const capabilities = (kitty_graphics: boolean, multiplexer?: "tmux") => {
   const caps = setRendererCapabilities(renderer, { kitty_graphics, multiplexer })
   renderer.emit("capabilities", caps)
 }
-const before = renderer.listenerCount("capabilities")
+const events = ["capabilities", "resize", "frame"] as const
+const before = events.map((event) => renderer.listenerCount(event))
 try {
   capabilities(false)
   await render(() => <box flexDirection="row" gap={1}><Show when={shown()}>
@@ -29,6 +33,7 @@ try {
     <text>agent</text>
   </Show></box>, renderer)
   await setup.flush()
+  for (const [index, event] of events.entries()) assert.equal(renderer.listenerCount(event), before[index] + 1)
   assert.equal(renderedImages().length, 0)
   assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
   assert.equal(descendants(renderer.root).filter((node) => node instanceof TextRenderable).length, 3)
@@ -41,10 +46,48 @@ try {
     await icon.loadPromise
     assert.equal(icon.effectiveProtocol, "kitty")
     assert.equal(icon.image?.width, 48)
+    assert.equal(icon.image?.height, 48)
+    assert.equal(icon.image?.info().hasAlpha, false)
+    assert.deepEqual([...icon.image!.raw().data.slice(0, 4)], [250, 250, 250, 255])
+    assert.equal(icon.fit, "fill")
     assert.equal(icon.width, 2)
     assert.equal(icon.height, 1)
   }
-  const light = icons[0].image!.raw().data
+  const initial = icons[0].source
+  renderer.emit("frame")
+  renderer.emit("resize", 30, 4)
+  await setup.flush()
+  assert.equal(renderedImages()[0].source, initial)
+  resolution = { width: 300, height: 80 }
+  renderer.requestRender()
+  await setup.renderOnce()
+  await setup.flush()
+  for (const icon of renderedImages()) {
+    await icon.loadPromise
+    assert.equal(icon.image?.width, 20)
+    assert.equal(icon.image?.height, 20)
+  }
+  assert.notEqual(renderedImages()[0].source, initial)
+  const resized = renderedImages()[0].source
+  resolution = { width: 510, height: 176 }
+  renderer.emit("resize", 30, 4)
+  await setup.flush()
+  for (const icon of renderedImages()) {
+    await icon.loadPromise
+    assert.equal(icon.image?.width, 34)
+    assert.equal(icon.image?.height, 44)
+  }
+  assert.notEqual(renderedImages()[0].source, resized)
+  const surface = renderedImages()[0].source
+  setBackground(RGBA.fromHex("#123456"))
+  await setup.flush()
+  for (const icon of renderedImages()) {
+    await icon.loadPromise
+    assert.deepEqual([...icon.image!.raw().data.slice(0, 4)], [18, 52, 86, 255])
+  }
+  assert.notEqual(renderedImages()[0].source, surface)
+  assert.equal(renderedImages()[0].source, renderedImages()[1].source)
+  const light = renderedImages()[0].image!.raw().data
   setMode("dark")
   await setup.flush()
   for (const icon of renderedImages()) await icon.loadPromise
@@ -53,15 +96,22 @@ try {
   await setup.flush()
   assert.equal(renderedImages().length, 0)
   assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
+  resolution = null
   renderer.emit("capabilities", setRendererCapabilities(renderer, { sixel: true }))
   await setup.flush()
   assert.equal(renderedImages().length, 0)
-  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: 300, height: 80 }) })
+  resolution = { width: 300, height: 80 }
   renderer.requestRender()
   await setup.renderOnce()
   await setup.flush()
   assert.equal(renderedImages().length, 2)
-  for (const icon of renderedImages()) assert.equal(icon.effectiveProtocol, "sixel")
+  for (const icon of renderedImages()) {
+    await icon.loadPromise
+    assert.equal(icon.effectiveProtocol, "sixel")
+    assert.equal(icon.image?.width, 20)
+    assert.equal(icon.image?.height, 20)
+    assert.equal(icon.image?.info().hasAlpha, false)
+  }
   capabilities(false)
   await setup.flush()
   setModel("local/custom")
@@ -87,12 +137,12 @@ try {
   } finally { bytes.set(saved) }
   setShown(false)
   await setup.flush()
-  assert.equal(renderer.listenerCount("capabilities"), before)
+  for (const [index, event] of events.entries()) assert.equal(renderer.listenerCount(event), before[index])
   const first = acquireModelImage(renderer, MODEL_ICONS.claude, "light")
   const second = acquireModelImage(renderer, MODEL_ICONS.claude, "light")
   assert.equal(first.image, second.image)
   first.release()
-  assert.equal(second.image.width, 48)
+  assert.equal(second.image.width, 20)
   second.release()
   second.release()
   await renderer.idle()

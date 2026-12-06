@@ -35,8 +35,8 @@
       "luminance": 1
     }
   ],
-  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/trace.ndjson",
-  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/tmux.log",
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/tmux.log",
   "nativeTuiLoaded": true,
   "screens": [
     "idle",
@@ -114,7 +114,7 @@
   ],
   "sidebarPresence": {
     "owner": {
-      "mounted": 6,
+      "mounted": 5,
       "live": 0
     },
     "child": {
@@ -142,47 +142,47 @@
   "requestCount": 48,
   "realBefore": {
     "config": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
-    "database": "10f939a5661607ae0adc15417195205c4f903a79aab8fb398bc4ab66fcc4e0e9"
+    "database": "14dfdcabe0218adf41a909173fa067c0b61c2043b47fe4593402ff5b6797a234"
   },
   "realAfter": {
     "config": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
-    "database": "ededa4f62a443177e52b587d60984a53ac9ba378ae1174b9a8e000733c6deb74"
+    "database": "14dfdcabe0218adf41a909173fa067c0b61c2043b47fe4593402ff5b6797a234"
   },
   "hostUnchanged": true,
-  "realDatabaseDigestChanged": true,
+  "realDatabaseDigestChanged": false,
   "hostDatabaseUsers": {
     "before": [
-      8115,
+      54291,
       90433,
       90681
     ],
     "after": [
-      8115,
+      54291,
       90433,
       90681
     ]
   },
   "isolation": {
     "standalone": true,
-    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home",
-    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/config",
-    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data",
-    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/project",
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/project",
     "databasePaths": [
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db-wal",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db-wal"
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db-wal"
     ],
     "databasePathsAtEnd": [
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/data/opencode/opencode.db-wal",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/home/.iolaus/iolaus.db-wal"
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-fix-tui-model-icons/.iolaus/evidence/20261206-1715-fix-tui-model-icons/sandbox-AXah1w/home/.iolaus/iolaus.db-wal"
     ]
   },
   "cleanup": {
@@ -190,8 +190,8 @@
     "mockClosed": true,
     "tmuxStopped": true,
     "trackedPIDs": [
-      87283,
-      87336
+      69514,
+      69568
     ],
     "survivors": []
   },

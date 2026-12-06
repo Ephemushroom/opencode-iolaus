@@ -584,7 +584,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   metadata scrolls with the Markdown body and resets to the top on node/tab changes. Details show the actual execution
   model ID and each fallback/failed model with its family icon. `model-icon.tsx` shares renderer-owned native images,
-  retiring the last cache lease at idle. Kitty/Sixel capability probes upgrade icons reactively; tmux and text terminals
+  retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching
+  the 2x1 cell pixel geometry (48x48 until resolution arrives), preventing transparent background holes and aspect distortion.
+  Cache keys include family, mode, backdrop and dimensions; capability, resize and frame events refresh geometry.
+  Kitty/Sixel capability probes upgrade icons reactively; tmux and text terminals
   use contrast-calibrated one-cell glyphs, never image blocks. Embedded LobeHub MIT PNGs are generated offline with
   `node script/sync-model-icons.mjs`; header/list summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
