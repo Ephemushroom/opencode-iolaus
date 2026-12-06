@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃
+  ┃  ‹ All flows                                                                                                                                                      esc close
+     Flow · Home Repo parallel
+     ✓ done in 1s  ━━━━━━━━━━━━ 3/3
+     Outcome: completed (3/3 settled) · quick · gpt-5.5
+
+     ┏━ ✓ Done ━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ────────────────╮  ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────────────╮
+     ┃ › a                     ┃ │   b                     │  │ ✓ a · QA_NODE:a                                                                                       × close │
+     ┃ QA_NODE:a               ┃ │ QA_NODE:b               │  │ [Result]  Task  (t)                                                                        [Open session (o)] │
+     ┃ @repo-a · wt            ┃ │ @repo-b · wt            │  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+     ┃ quick · gpt-5.5         ┃ │ quick · gpt-5.5         │  │ Done · quick · openai/gpt-5.5                                                                                 │
+     ┗━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰─────────────────────────╯  │ @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-detail-dedupe-workdir/.iolaus/       │
+                  └─────────────┬─────────────┘               │ evidence/scheme-a-home-repo-final/sandbox-YFbODz/repo-a-wt/iolaus-ad55940e-a (wt · iolaus/ad55940e-a)         │
+                                ▼                             │ ↑ none  ·  ↓ join                                                                                             │
+                   ╭─ ✓ Done ────────────────╮                │ · · ·                                                                                                         │
+                   │ ↓ join                  │                │                                                                                                               │
+                   │ QA_NODE:join            │                │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-detail-dedupe-workdir/.iolaus/         │
+                   │ quick · gpt-5.5         │                │ evidence/scheme-a-home-repo-final/sandbox-YFbODz/repo-a-wt/iolaus-ad55940e-a                                  │
+                   ╰─────────────────────────╯                │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+  ┃                                                           ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-tui-detail-dedupe-w…/.iolaus/evidence/scheme-a-home-repo-final/sandbox-YFbODz/project:main  15 (0%) · $0.00  ctrl+p commands    /…/scheme…/sandbox-YFbODz/project:main
+

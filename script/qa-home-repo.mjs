@@ -21,8 +21,8 @@ const trace = join(evidence, "trace.ndjson"), localReceipt = join(sandbox, "loca
 const results = [], requests = [], mockErrors = [], processes = []
 const tuiProcesses = new Set()
 let tuiEnv
-const socket = join(root, `.qa-${process.pid}.sock`)
-const tmux = (...args) => execFileSync("tmux", ["-S", socket, ...args], { env: tuiEnv, encoding: "utf8" })
+const socket = `.qa-${process.pid}.sock`
+const tmux = (...args) => execFileSync("tmux", ["-S", socket, ...args], { cwd: root, env: tuiEnv, encoding: "utf8" })
 const processTable = () => execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
 function trackTui() {
   for (const pid of tuiProcesses) for (const [child, parent] of processTable()) if (parent === pid) tuiProcesses.add(child)
@@ -231,7 +231,9 @@ try {
     const expected = `${repository}-wt/iolaus-${run.runID.slice(0, 8)}-${id}`
     assert.equal(session.location.directory, expected)
     assert.equal(child.reference, `repo-${id}`)
-    assert.equal(child.directory, repository)
+    assert.equal(child.directory, expected)
+    assert.equal(child.worktree, true)
+    assert.equal(child.branch, `iolaus/${run.runID.slice(0, 8)}-${id}`)
     const common = (path) => realpathSync(resolve(path, git(path, "rev-parse", "--git-common-dir")))
     assert.equal(common(expected), common(repository))
     assert.notEqual(common(expected), common(project))
@@ -279,6 +281,12 @@ try {
   writeFileSync(join(evidence, "tui-cards.txt"), pane())
   keys("Enter")
   await until(() => pane().includes("Node details") && pane().includes("@repo-a:"), "reference detail metadata")
+  const detailText = (screen) => {
+    const lines = screen.split("\n"), column = lines.find((line) => line.includes("Node details")).indexOf("╭─ Node details")
+    return lines.map((line) => line.slice(column)).join("").replace(/[│┃\s]/g, "")
+  }
+  assert.ok(detailText(pane()).includes(`repo-a-wt/iolaus-${run.runID.slice(0, 8)}-a`), "details must show actual worktree, not repository base")
+  assert.ok(detailText(pane()).includes(`(wt·iolaus/${run.runID.slice(0, 8)}-a)`))
   writeFileSync(join(evidence, "tui-details.txt"), pane())
   tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
   await until(() => pane().includes("Graph") && pane().includes("@repo-a:"), "narrow reference details")
@@ -291,8 +299,8 @@ try {
 finally {
   if (tuiEnv) {
     trackTui()
-    spawnSync("tmux", ["-S", socket, "kill-server"], { env: tuiEnv })
-    rmSync(socket, { force: true })
+    spawnSync("tmux", ["-S", socket, "kill-server"], { cwd: root, env: tuiEnv })
+    rmSync(join(root, socket), { force: true })
     for (const pid of tuiProcesses) { try { process.kill(pid, "SIGTERM") } catch {} }
     await until(() => [...tuiProcesses].every((pid) => { try { process.kill(pid, 0); return false } catch { return true } }), "TUI cleanup", 5000).catch(() => {
       for (const pid of tuiProcesses) { try { process.kill(pid, "SIGKILL") } catch {} }

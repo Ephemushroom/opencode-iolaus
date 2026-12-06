@@ -1384,7 +1384,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (input.parentNodeID && !run?.nodes.some((node) => node.definition.id === input.parentNodeID)) throw new Error("Parent must belong to the observed batch")
       const nodeID = `${(run?.nodes.length ?? 0) + 1}-${slug(input.title)}`
       const definition: DagNodeDefinition = { id: nodeID, title: input.title, agent: input.agent, ...(input.model ? { model: input.model } : {}), prompt: input.prompt, dependsOn: input.parentNodeID ? [input.parentNodeID] : [] }
-      const record: DagNodeRecord = { definition, fingerprint: nodeFingerprint(definition), status: "running", attempt: 1, ...(input.sessionID ? { execution: { nodeID, attempt: 1, sessionID: input.sessionID } } : {}), createdAt: at, updatedAt: at }
+      const record: DagNodeRecord = { definition, fingerprint: nodeFingerprint(definition), status: "running", attempt: 1, ...(input.sessionID ? { execution: { nodeID, attempt: 1, sessionID: input.sessionID, ...(input.directory ? { directory: input.directory } : {}) } } : {}), createdAt: at, updatedAt: at }
       if (!run) {
         const created: DagDefinition = { name: "Subagent calls", observed: true, observedBatch: batch, nodes: [definition] }
         const next: DagRunRecord = { runID: randomUUID(), ownerSessionID: input.ownerSessionID, name: created.name, definition: created, fingerprint: graphFingerprint(created), generation: 1, status: "running", nodes: [record], createdAt: at, updatedAt: at }
@@ -1429,7 +1429,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
       }
       let next: DagNodeRecord
       if (update.status === "running") {
-        const execution = update.sessionID ? { nodeID, attempt: node.attempt, sessionID: update.sessionID } : node.execution
+        const sessionID = update.sessionID ?? node.execution?.sessionID
+        const execution = sessionID && (update.sessionID || update.directory)
+          ? { ...node.execution, nodeID, attempt: node.attempt, sessionID, ...(update.directory ? { directory: update.directory } : {}) }
+          : node.execution
         const definition = update.model && !node.definition.model ? { ...node.definition, model: update.model } : node.definition
         if (node.status === "running") {
           if (execution === node.execution && definition === node.definition) return

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { Effect, Stream } from "effect"
-import { mkdtempSync, rmSync } from "node:fs"
+import { Effect, Queue, Stream } from "effect"
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Context } from "@opencode/plugin/effect/plugin"
@@ -11,6 +11,53 @@ import { DagStore } from "../src/dag/store"
 import { dagView } from "../src/dag/register-rpc"
 import { orderNodes, runLabel } from "../src/tui/view"
 import type { DagRunRecord } from "../src/dag/types"
+
+test("observer captures actual child directories on creation and attachment, preserving them on later updates", async () => {
+  const parent = join(process.cwd(), ".iolaus/evidence")
+  mkdirSync(parent, { recursive: true })
+  const directory = mkdtempSync(join(parent, "observed-directory-"))
+  const attached = Promise.withResolvers<void>()
+  const controller = createDagController({ directory, databasePath: join(directory, "state.db"), onEvent: (event) => { if (event.type === "node.started" && event.sequence > 2) attached.resolve() }, runner: runnerFromPromise({
+    async start() { throw new Error("not scheduled") }, async wait() { throw new Error("not scheduled") }, async cancel() {},
+  }) })
+  const hooks = new Map<string, (event: unknown) => Effect.Effect<unknown, unknown>>()
+  const events = Effect.runSync(Queue.unbounded<{ type: string; data: Record<string, unknown> }>())
+  const childDirectory = join(directory, "child-worktree")
+  const ctx = {
+    tool: { hook: (name: string, hook: (event: unknown) => Effect.Effect<unknown, unknown>) => Effect.sync(() => { hooks.set(name, hook) }) },
+    session: {
+      get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessionID === "created" ? {} : { location: { directory: childDirectory }, model: { providerID: "test", id: "model" } }),
+      context: () => Effect.succeed([{ id: "request", type: "user" }, { id: "assistant", type: "assistant" }]),
+    },
+    event: { subscribe: () => Stream.fromQueue(events) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerSubagentObserver(ctx, controller, () => {})
+      const call = (id: string) => ({ id, sessionID: "owner", messageID: "assistant", tool: "subagent", input: { agent: "quick", description: id, prompt: "work" } })
+      yield* hooks.get("execute.before")!(call("created"))
+      yield* Queue.offer(events, { type: "session.created", data: { sessionID: "created", parentID: "owner", location: { directory: childDirectory }, model: { providerID: "test", id: "model" } } })
+      yield* Effect.promise(() => attached.promise)
+      yield* hooks.get("execute.after")!({ ...call("created"), status: "completed", result: { output: { sessionID: "created", status: "running" } } })
+      yield* hooks.get("execute.before")!(call("attached"))
+      yield* hooks.get("execute.after")!({ ...call("attached"), status: "completed", result: { output: { sessionID: "attached", status: "running" } } })
+      const run = (yield* controller.list("owner"))[0]
+      for (const node of run.nodes) {
+        expect(node.execution?.directory).toBe(childDirectory)
+        yield* controller.observed(run.runID, node.definition.id, { status: "running", sessionID: node.execution!.sessionID })
+        yield* controller.observed(run.runID, node.definition.id, { status: "completed", text: "done" })
+      }
+      const done = (yield* controller.snapshot(run.runID, "owner")).run
+      expect(done.nodes.every((node) => node.execution?.directory === childDirectory && node.result?.provenance.execution?.directory === childDirectory)).toBe(true)
+      expect((yield* dagView(controller, "owner")).runs[0].nodes.every((node) => node.directory === childDirectory)).toBe(true)
+      const initial = yield* controller.observe({ ownerSessionID: "initial", sessionID: "initial", directory: childDirectory, agent: "quick", title: "Initial", prompt: "work" })
+      expect((yield* controller.snapshot(initial.runID, "initial")).run.nodes[0].execution?.directory).toBe(childDirectory)
+    })))
+  } finally {
+    await Effect.runPromise(controller.close)
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 
 test("real observer groups parallel and sequential calls by delivered user request, not owner or assistant", async () => {
   const directory = mkdtempSync(join(tmpdir(), "iolaus-batches-"))

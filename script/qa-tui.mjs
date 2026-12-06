@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
@@ -16,7 +16,7 @@ assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
 mkdirSync(evidence, { recursive: false })
 
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
-const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-tui-qa-")))
+const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const project = join(sandbox, "project")
 const localPackage = join(sandbox, "iolaus-package")
 const home = join(sandbox, "home")
@@ -27,6 +27,7 @@ const formResult = join(sandbox, "qa-form-result.json")
 const tracePath = join(evidence, "trace.ndjson")
 const tmuxLog = join(evidence, "tmux.log")
 mkdirSync(project, { recursive: true })
+execFileSync("git", ["init", "-q", "-b", "main"], { cwd: project })
 mkdirSync(localPackage, { recursive: true })
 mkdirSync(join(config, "opencode"), { recursive: true })
 mkdirSync(home, { recursive: true })
@@ -302,7 +303,8 @@ const waitForScreen = async (name, pattern, timeout = 9000) => {
   return screen
 }
 const isolation = { standalone: true, home, config, data: env.XDG_DATA_HOME, project, databasePaths: [], databasePathsAtEnd: [] }
-let failure, version
+let failure, version, panePID
+let trackedPIDs = [], survivors = []
 let colors = [], nodeOrder = [], presence
 let questionReply = false
 let optionalFormReply
@@ -311,7 +313,7 @@ tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
   version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
   await waitFor(/iolaus\.tui\.loaded/, 20000, "tui load")
-  const panePID = Number(tmux("display-message", "-p", "-t", target, "#{pane_pid}").stdout.trim())
+  panePID = Number(tmux("display-message", "-p", "-t", target, "#{pane_pid}").stdout.trim())
   assert.ok(Number.isSafeInteger(panePID) && panePID > 0, "missing standalone pane process")
   isolation.databasePaths = sandboxDatabases(panePID)
   assert.ok(isolation.databasePaths.some((path) => path === join(env.XDG_DATA_HOME, "opencode/opencode.db")), "standalone process did not open sandbox DB")
@@ -348,7 +350,8 @@ try {
   screens.runningDialogDetails = capture("02-dialog-while-running-details")
   assert.match(screens.runningDialogDetails, /Node details/, "Enter must open the right split detail drawer on demand")
   assert.match(screens.runningDialogDetails, /× close/, "wide split drawer must offer a clickable close control")
-  assert.match(screens.runningDialogDetails, /Running · agent · prometheus · openai\/gpt-5\.5 · attempt 1/)
+  assert.match(screens.runningDialogDetails, /Running · prometheus · openai\/gpt-5\.5/)
+  assert.doesNotMatch(screens.runningDialogDetails, /· agent ·|· attempt 1/)
   assert.match(screens.runningDialogDetails, /Write the work plan for this task into \.iolaus\/plans\//)
   assert.doesNotMatch(screens.runningDialogDetails, /`\.iolaus\/plans\/`/, "task Markdown must conceal inline code backticks")
   assertBreathingRoom(screens.runningDialogDetails, "02-dialog-while-running-details")
@@ -449,7 +452,7 @@ try {
   assert.match(screens.dialog, /× close/, "split detail drawer must show a clickable close control")
   assert.match(screens.dialog, /Approval request/, "the waiting gate details must show the approval request")
   assert.match(screens.dialog, /↑ review1 +· +↓ execute/, "compact dependency row must show upstream and downstream nodes")
-  assert.match(screens.dialog, /Waiting approval · gate · human · attempt 1/)
+  assert.match(screens.dialog, /Waiting approval · gate · human/)
   assert.match(screens.dialog, /\[Approve \(a\)\]/, "detail actions must expose Approve")
   assertBreathingRoom(screens.dialog, "03-dag-dialog")
   // On narrow 80x30 screens, open details switch to a full-width page with ‹ Graph and top/bottom breathing room.
@@ -550,7 +553,7 @@ try {
   // afterwards proves the counted presence still reaches zero and the composer status returns.
   keys("k"); await sleep(250)
   screens.reviseNode = capture("03-revise-node")
-  assert.match(screens.reviseNode, /Done · agent · prometheus/, "the revise node must be selectable for opening its child session")
+  assert.match(screens.reviseNode, /Done · prometheus/, "the revise node must be selectable for opening its child session")
   assert.match(screens.reviseNode, /\[Open session \(o\)\]/, "agent nodes with a session must show the Open session action")
   keys("k"); await sleep(350)
   screens.failedReview = capture("03-first-review-failed")
@@ -889,18 +892,26 @@ keys("Escape", "C-c"); await sleep(500)
   if (tmux("has-session", "-t", session).status === 0) capture("99-failure")
 } finally {
   firstReview.resolve()
+  const processes = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
+  trackedPIDs = panePID ? [panePID] : []
+  for (const pid of trackedPIDs) for (const [child, parent] of processes) if (parent === pid) trackedPIDs.push(child)
   tmux("kill-server")
   rmSync(join(root, `.iolaus/${session}.sock`), { force: true })
   mock.closeAllConnections(); await new Promise((done) => mock.close(done))
+  const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+  await sleep(800)
+  for (const pid of trackedPIDs.filter(alive)) { try { process.kill(pid, "SIGTERM") } catch {} }
+  await sleep(500)
+  survivors = trackedPIDs.filter(alive)
   rmSync(sandbox, { recursive: true, force: true })
 }
 const realAfter = { config: await digest(realConfig), database: await digest(realDatabase) }
 const hostUsersAfter = hostDatabaseUsers()
 const hostUnchanged = realAfter.config === realBefore.config
 const sandboxRemoved = !existsSync(sandbox)
-const cleanup = { sandboxRemoved, mockClosed: !mock.listening, tmuxStopped: tmux("has-session", "-t", session).status !== 0 }
+const cleanup = { sandboxRemoved, mockClosed: !mock.listening, tmuxStopped: tmux("has-session", "-t", session).status !== 0, trackedPIDs, survivors }
 if (!hostUnchanged) failure ??= new assert.AssertionError({ message: "real host config changed during isolated QA", actual: realAfter.config, expected: realBefore.config, operator: "strictEqual" })
-if (!cleanup.sandboxRemoved || !cleanup.mockClosed || !cleanup.tmuxStopped) failure ??= new Error("QA cleanup incomplete")
+if (!cleanup.sandboxRemoved || !cleanup.mockClosed || !cleanup.tmuxStopped || survivors.length) failure ??= new Error("QA cleanup incomplete")
 if (failure) writeFileSync(join(evidence, "failure.txt"), String(failure?.stack ?? failure))
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   verdict: failure ? "FAIL" : "PASS",

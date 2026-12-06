@@ -6,6 +6,7 @@ import { IOLAUS_DAG_RPC, type DagListCursor, type DagListView, type DagView } fr
 import type { HostPromptObserver } from "./host-prompts"
 import { DagValidationError } from "./errors"
 import { classifyReview } from "./loop"
+import { gitWorktreeMeta } from "./worktree"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
@@ -48,12 +49,18 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
   const title = kind === "gate" ? node.definition.title : nodeSummary(node.definition.title, prompt)
   const failedModels = node.recovery?.failedModels
   const review = classifyReview(node, run.definition)
+  const directory = kind === "agent" ? node.execution?.directory ?? node.result?.provenance.execution?.directory ?? node.definition.directory : undefined
+  const base = directory ?? run.definition.directory
+  const meta = kind === "agent" && base ? gitWorktreeMeta(base) : undefined
+  const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree)
   return {
     id, status: viewNodeStatus(run.status, node.status), attempt: node.attempt,
     ...(title ? { title } : {}),
     kind, agent, model, dependsOn: [...dependsOn],
     ...(node.definition.reference === undefined ? {} : { reference: node.definition.reference }),
-    ...(node.definition.directory === undefined ? {} : { directory: node.definition.directory }),
+    ...(directory ? { directory } : {}),
+    ...(worktree ? { worktree: true } : {}),
+    ...(meta?.branch && (!node.definition.worktree || meta.worktree) ? { branch: meta.branch } : {}),
     ...(fallbackModels?.length ? { fallbackModels: [...fallbackModels] } : {}),
     ...(failedModels?.length ? { failedModels: [...failedModels] } : {}),
     ...(review ? { review } : {}),

@@ -14,9 +14,9 @@ import { dagView } from "../src/dag/register-rpc"
 import { DagViewSchema } from "../src/dag/rpc"
 import { createOpenCodeDagRunner, runnerFromPromise, type DagRunnerStart } from "../src/dag/runner"
 import { DagStore } from "../src/dag/store"
-import { ensureWorktree, sameRepository } from "../src/dag/worktree"
+import { ensureWorktree, gitWorktreeMeta, sameRepository } from "../src/dag/worktree"
 import type { DagDefinition, DagNodeDefinition } from "../src/dag/types"
-import { nodeLocationLabel } from "../src/tui/view"
+import { formatDisplayPath, nodeLocationLabel } from "../src/tui/view"
 import { expandTemplate } from "../src/dag/templates"
 
 const cleanup: (() => void)[] = []
@@ -198,11 +198,42 @@ test("RPC omits undefined routing and card/detail labels show alias and full bas
   const [first, second] = view.runs[0].nodes
   expect(first).toMatchObject({ reference: "repo-a", directory: f.repoA })
   expect(Object.hasOwn(second, "reference")).toBe(false)
-  expect(Object.hasOwn(second, "directory")).toBe(false)
+  expect(second.directory).toBe(f.home)
   expect(nodeLocationLabel(first)).toBe("@repo-a")
-  expect(nodeLocationLabel(first, true)).toBe(`@repo-a: ${f.repoA}`)
-  expect(nodeLocationLabel({ directory: f.repoB })).toBe(f.repoB)
-  expect(nodeLocationLabel(second)).toBeUndefined()
+  expect(nodeLocationLabel(first, true)).toBe(`@repo-a: ${formatDisplayPath(f.repoA)} (main)`)
+  expect(nodeLocationLabel({ directory: f.repoB })).toBe(formatDisplayPath(f.repoB))
+  expect(nodeLocationLabel(second, false, f.home)).toBeUndefined()
+  expect(JSON.parse(JSON.stringify(view))).toStrictEqual(view)
+})
+
+test("git metadata reads main, linked, relative gitdir, detached and non-git locations without commands", () => {
+  const f = fixture(), tree = join(f.root, "tree"), plain = join(f.root, "plain")
+  mkdirSync(plain)
+  writeFileSync(join(f.root, ".git"), "non-git boundary\n")
+  expect(gitWorktreeMeta(plain)).toBeUndefined()
+  ensureWorktree(f.repoA, tree, "iolaus/meta")
+  mkdirSync(join(tree, "nested"))
+  const path = process.env.PATH
+  process.env.PATH = ""
+  try {
+    expect(gitWorktreeMeta(f.repoA)).toEqual({ worktree: false, branch: "main" })
+    expect(gitWorktreeMeta(join(tree, "nested"))).toEqual({ worktree: true, branch: "iolaus/meta" })
+  } finally {
+    process.env.PATH = path
+  }
+  writeFileSync(join(tree, ".git"), "gitdir: ../repo-a/.git/worktrees/tree\n")
+  expect(gitWorktreeMeta(tree)).toEqual({ worktree: true, branch: "iolaus/meta" })
+  writeFileSync(join(f.repoA, ".git/worktrees/tree/HEAD"), "0123456789012345678901234567890123456789\n")
+  expect(gitWorktreeMeta(tree)).toEqual({ worktree: true })
+  mkdirSync(join(plain, ".git"))
+  expect(gitWorktreeMeta(plain)).toBeUndefined()
+  writeFileSync(join(plain, ".git/HEAD"), "ref: refs/heads/separate\n")
+  const separate = join(f.root, "separate")
+  mkdirSync(separate)
+  writeFileSync(join(separate, ".git"), "gitdir: ../plain/.git\n")
+  expect(gitWorktreeMeta(separate)).toEqual({ worktree: false, branch: "separate" })
+  writeFileSync(join(separate, ".git"), "malformed\n")
+  expect(gitWorktreeMeta(separate)).toBeUndefined()
 })
 
 test("host permission projection follows referenced children and rejects directory drift", async () => {

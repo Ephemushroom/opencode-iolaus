@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import http from "node:http"
@@ -17,7 +17,7 @@ mkdirSync(evidence)
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const mode = process.env.IOLAUS_QA_THEME ?? "light"
 assert.ok(mode === "light" || mode === "dark")
-const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-responsive-qa-")))
+const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const home = join(sandbox, "home"), config = join(sandbox, "config"), project = join(sandbox, "project")
 const localPackage = join(sandbox, "iolaus-package")
 const tracePath = join(evidence, "trace.ndjson")
@@ -201,6 +201,7 @@ const sandboxDatabases = () => {
 }
 try {
   for (const path of [project, localPackage, join(home, ".iolaus"), join(config, "opencode/plugins/iolaus")]) mkdirSync(path, { recursive: true })
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: project })
   version = execFileSync(binary, ["--version"], { cwd: project, encoding: "utf8", env }).trim()
   symlinkSync(join(packageRoot, "dist"), join(localPackage, "dist"), "dir")
   writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
@@ -312,19 +313,34 @@ try {
   assert.notEqual(markdown.code.fg, markdown.body.fg, `inline code must take the theme's code colour: ${JSON.stringify(markdown)}`)
   checks.push("long result: Markdown concealed and styled from the host theme")
   assert.doesNotMatch(longTop, /RESULT_END/, "fixture must genuinely exceed the detail viewport")
+  for (let step = 0; step < 8; step++) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 8}M`)
+  await sleep(500)
+  const wheelScrolled = capture("05-detail-wheel-scrolled")
+  assert.doesNotMatch(wheelScrolled, /Review: no verdict · judge · momus/)
+  assert.match(wheelScrolled, /p1 · Parallel card 1.*× close/)
+  assert.match(wheelScrolled, /\[Result\] +Task +\(t\)/)
+  await sleep(500)
+  const firstResultLine = (screen) => screen.match(/RESULT_LINE_\d+/)?.[0]
+  assert.equal(firstResultLine(capture("05-detail-wheel-settled")), firstResultLine(wheelScrolled), "detail wheel scroll must not snap back")
   for (let i = 0; i < 30 && !pane().includes("RESULT_END"); i++) { keys("PageDown"); await sleep(100) }
   const longEnd = capture("05-long-result-bottom")
   assert.match(longEnd, /RESULT_END/, "PgDn must reach the end of a long result")
+  assert.match(longTop, /Review: no verdict · judge · momus/)
+  assert.doesNotMatch(longEnd, /Review: no verdict · judge · momus/, "metadata must scroll out of the detail viewport")
+  assert.match(longEnd, /p1 · Parallel card 1.*× close/)
+  assert.match(longEnd, /\[Result\] +Task +\(t\)/)
+  assert.equal(longEnd.split("\n").findIndex((line) => line.includes("× close")), longTop.split("\n").findIndex((line) => line.includes("× close")), "pinned bar must not jump when metadata scrolls away")
   selectedCard(longEnd, "p1")
   assert.doesNotMatch(longEnd, /RESULT_START/, "details must actually scroll, rather than grow outside the dialog")
   for (let i = 0; i < 30 && !pane().includes("RESULT_START"); i++) { keys("PageUp"); await sleep(100) }
   assert.match(capture("05-long-result-page-up"), /RESULT_START/, "PgUp must restore the result start")
-  checks.push("long result: independent PgDn/PgUp scrolling reaches both ends")
+  checks.push("Scheme A: metadata scrolls away under wheel/PgDn, title and tabs stay pinned without jitter; PgUp restores content")
 
   // Toggle to Task tab with `t` and verify Task Markdown concealment & theme styling.
   keys("t")
   await waitFor(() => { const screen = pane(); return screen.includes("TASK_HEADING") && !screen.includes("## TASK_HEADING") }, "task Markdown concealed on Task tab")
   const taskTab = capture("05-task-markdown-tab")
+  assert.match(taskTab, /Review: no verdict · judge · momus/, "changing tabs must reset metadata to the top")
   assert.match(taskTab, /Result +\[Task\] +\(t\)/, "t must switch the active tab to Task")
   assert.match(taskTab, /TASK_HEADING/)
   assert.doesNotMatch(taskTab, /## TASK_HEADING/, "task heading markers must be concealed")

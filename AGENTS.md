@@ -579,8 +579,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. The compact 4-line dialog header shows status, progress, review summary, activity/outcome
-  and models; the detail panel pins compact node metadata, clickable actions and Result/Task tabs above a scrollable Markdown body.
+  gates-first ordering in the overview. The compact dialog header shows status, progress, review summary, activity/outcome
+  and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
+  collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
+  metadata scrolls with the Markdown body and resets to the top on node/tab changes. Details show the actual execution
+  directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
+  capture their session location. Worktree/branch labels come from filesystem Git metadata without subprocesses; cards
+  show only references, worktrees or non-default directories. Default agent kind, first attempt and empty relationships are hidden.
   RPC updates refresh the view and notify waiting gates without
   opening dialogs or stealing input. `script/qa-tui.mjs` and `script/qa-tui-responsive.mjs` drive real TUI typing,
   cursor restoration, mouse/keyboard/palette entry, breathing margins, on-demand split/page details, Markdown rendering, narrow layout and actions.

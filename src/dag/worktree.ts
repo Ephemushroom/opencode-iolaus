@@ -1,10 +1,32 @@
 import { execFileSync } from "node:child_process"
-import { cpSync, existsSync } from "node:fs"
+import { cpSync, existsSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 import { canonicalProject } from "../database"
 
 /** Iolaus-made branches: `iolaus/<slug>`, no traversal, no leading dash. */
 const BRANCH = /^iolaus\/[a-z0-9][a-z0-9._-]{0,80}$/
+
+export function gitWorktreeMeta(directory: string): { readonly worktree: boolean; readonly branch?: string } | undefined {
+  try {
+    let current = resolve(directory)
+    while (true) {
+      const marker = join(current, ".git")
+      if (existsSync(marker)) {
+        const linked = statSync(marker).isFile()
+        const target = linked ? /^gitdir: (.+)$/m.exec(readFileSync(marker, "utf8"))?.[1]?.trim() : undefined
+        if (linked && !target) return undefined
+        const gitdir = target ? resolve(current, target) : marker
+        const branch = /^ref: refs\/heads\/(.+)$/m.exec(readFileSync(join(gitdir, "HEAD"), "utf8"))?.[1]?.trim()
+        return { worktree: linked && existsSync(join(gitdir, "commondir")), ...(branch ? { branch } : {}) }
+      }
+      const parent = dirname(current)
+      if (parent === current) return undefined
+      current = parent
+    }
+  } catch {
+    return undefined
+  }
+}
 
 function git(cwd: string, args: readonly string[]): string {
   try {
