@@ -162,7 +162,7 @@ test("detail raised surfaces and controls preserve theme tokens and meet AA in b
       feedback: { success: feedback, error: feedback, warning: feedback, info: feedback },
     } }
     expect(detailMetaBackdrop(palette, mode)).toBe(raised)
-    for (const mock of [theme, palette]) for (const tone of ["neutral", "primary", "success", "error", "info", "warning", "tab", "close"] as const) {
+    for (const mock of [theme, palette]) for (const tone of ["neutral", "primary", "success", "error", "info", "warning", "tab", "close", "collapseHover"] as const) {
       const { fg, bg } = detailChipColors(mock, mode, tone)
       expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5)
       expect(bg.toInts()[3]).toBe(255)
@@ -178,6 +178,13 @@ test("detail raised surfaces and controls preserve theme tokens and meet AA in b
     const errorChip = detailChipColors(flatFeedback, mode, "error")
     expect(errorChip.bg.toInts()).not.toEqual(raised.toInts())
     expect(contrastRatio(errorChip.fg, errorChip.bg)).toBeGreaterThanOrEqual(4.5)
+    for (const mock of [theme, palette, flatFeedback]) {
+      const idle = detailChipColors(mock, mode, "close")
+      const hover = detailChipColors(mock, mode, "collapseHover")
+      expect(contrastRatio(hover.bg, idle.bg)).toBeGreaterThanOrEqual(1.05)
+      expect(contrastRatio(hover.fg, hover.bg)).toBeGreaterThanOrEqual(4.5)
+      expect(hover.fg.toInts()).toEqual(calibrateColor(mock.text.base, { ...mock, background: { base: hover.bg } }, mode).toInts())
+    }
   }
 })
 

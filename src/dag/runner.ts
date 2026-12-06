@@ -15,6 +15,7 @@ export interface DagExecutionResult {
 
 export interface DagRunnerStart {
   readonly runID?: string
+  readonly runName?: string
   readonly node: DagNodeDefinition
   /** The node's own task text. */
   readonly prompt: string
@@ -74,6 +75,31 @@ export interface DagRunnerPromise {
 
 function lift<A>(nodeID: string | undefined, run: () => Promise<A>): Effect.Effect<A, DagRunnerError> {
   return Effect.tryPromise({ try: run, catch: (cause) => cause instanceof DagRunnerError ? cause : new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), ...(nodeID ? { nodeID } : {}), cause }) })
+}
+
+export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "title">, runName?: string): string {
+  const title = node.title?.replace(/\s+/g, " ").trim() ?? ""
+  const name = runName?.replace(/\s+/g, " ").trim() ?? ""
+  const generic = !title || title.toLowerCase() === node.id.toLowerCase()
+    || /^(?:do the work|write the plan|review the (?:plan|work|integrated work)|execute the approved plan|split the work|integrate the branches|distill the positions|approve the plan|accept the (?:work|team's branch)|(?:fix|review|judge) round \d+|(?:analyse|attack the others|defend the position|assignment \d+)\s*\([^)]+\))$/i.test(title)
+  const suffix = `(${node.id})`
+  const tagged = !generic && title.toLowerCase().endsWith(suffix.toLowerCase())
+  const label = generic ? name : tagged ? title.slice(0, -suffix.length).trimEnd() : title
+  const step = generic ? name ? ` · ${node.id}` : node.id : ` ${tagged ? title.slice(-suffix.length) : suffix}`
+  const prefix = "[Flow] "
+  const available = 72 - [...prefix].length
+  if ([...step].length > available) {
+    const id = [...node.id]
+    return `${prefix}${id.length > available ? `${id.slice(0, available - 1).join("")}…` : node.id}`
+  }
+  const budget = available - [...step].length
+  if (budget <= 0) {
+    const fallback = step.trimStart()
+    return `${prefix}${fallback}`
+  }
+  const points = [...label]
+  const clipped = points.length > budget ? `${points.slice(0, Math.max(0, budget - 1)).join("").trimEnd()}…` : label
+  return `${prefix}${clipped}${step}`
 }
 
 export function runnerFromPromise(runner: DagRunnerPromise): DagRunner {
@@ -291,7 +317,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         prompt = `<iolaus-worktree branch="${tree.branch}" path="${tree.path}">\nYou work in your own git worktree ${tree.path} on branch ${tree.branch}, cut from ${base} at its HEAD (uncommitted changes there are not here). Commit your work to ${tree.branch}; do not touch other worktrees or branches.\n</iolaus-worktree>\n\n${prompt}`
       }
       const session = yield* ctx.session.create({
-        title: `Flow · ${input.node.id}`,
+        title: formatFlowSessionTitle(input.node, input.runName),
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },

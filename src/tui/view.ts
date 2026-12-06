@@ -158,7 +158,7 @@ export function detailMetaBackdrop(theme: DagTheme, mode: ThemeMode): RGBA {
   return mixOpaque([red, green, blue], mode === "light" ? BLACK_RGBA : WHITE_RGBA, 0.08)
 }
 
-export function detailChipColors(theme: DagTheme, mode: ThemeMode, tone: "neutral" | "primary" | "success" | "error" | "info" | "warning" | "tab" | "close") {
+export function detailChipColors(theme: DagTheme, mode: ThemeMode, tone: "neutral" | "primary" | "success" | "error" | "info" | "warning" | "tab" | "close" | "collapseHover") {
   const raised = detailMetaBackdrop(theme, mode)
   const semantic = tone === "success" || tone === "error" || tone === "info" || tone === "warning"
   const background = tone === "tab" ? theme.text.action.primary.base
@@ -169,13 +169,20 @@ export function detailChipColors(theme: DagTheme, mode: ThemeMode, tone: "neutra
   let bg = resolveBackdrop(surface, mode)!
   const foreground = tone === "tab" ? resolveBackdrop(theme, mode)!
     : tone === "close" ? theme.text.muted
-    : tone === "neutral" ? theme.text.base
+    : tone === "neutral" || tone === "collapseHover" ? theme.text.base
     : semantic ? theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
     : theme.text.action.primary.base
   const backdrop = resolveBackdrop(theme, mode)!
   if (tone !== "tab" && tone !== "close" && contrastRatio(bg, backdrop) < 1.05) {
     const [red, green, blue] = backdrop.toInts()
     bg = semantic ? mixOpaque([red, green, blue], foreground, 0.12) : raised
+  }
+  if (tone === "collapseHover") {
+    const [red, green, blue] = raised.toInts()
+    const target = mode === "light" ? BLACK_RGBA : WHITE_RGBA
+    if (contrastRatio(bg, raised) < 1.05 || contrastRatio(bg, backdrop) < 1.05) {
+      bg = mixOpaque([red, green, blue], target, 0.1)
+    }
   }
   return { bg, fg: calibrateColor(foreground, { ...surface, background: { base: bg } }, mode) }
 }

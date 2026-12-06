@@ -273,6 +273,7 @@ export function DagDialog(props: {
     warning: detailChipColors(theme(), context.themeMode, "warning"),
     tab: detailChipColors(theme(), context.themeMode, "tab"),
     close: detailChipColors(theme(), context.themeMode, "close"),
+    collapseHover: detailChipColors(theme(), context.themeMode, "collapseHover"),
   }))
   const { rpc, target, state, refresh, runs } = useDagData({ context, sessionID: props.sessionID, runID: props.runID })
   const run = createMemo(() => runs().find((run) => run.runID === props.runID))
@@ -281,9 +282,10 @@ export function DagDialog(props: {
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
   const [detailOpen, setDetailOpen] = createSignal(props.initialDetailOpen ?? Boolean(props.nodeID))
-  const [closeHovered, setCloseHovered] = createSignal(false)
-  createEffect(on(detailOpen, () => setCloseHovered(false)))
-  onCleanup(() => setCloseHovered(false))
+  const [outerCloseHovered, setOuterCloseHovered] = createSignal(false)
+  const [collapseHovered, setCollapseHovered] = createSignal(false)
+  createEffect(on(detailOpen, () => setCollapseHovered(false)))
+  onCleanup(() => { setOuterCloseHovered(false); setCollapseHovered(false) })
   const [detailTab, setDetailTab] = createSignal<DetailTab>(defaultDetailTab(current()))
   const [tabPinned, setTabPinned] = createSignal(false)
   const activeTab = createMemo(() => resolveDetailTab(current(), detailTab()))
@@ -815,10 +817,11 @@ export function DagDialog(props: {
         <Show when={props.onBack} fallback={<box />}>
           <text flexShrink={0} fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) props.onBack?.() }}>‹ All flows</text>
         </Show>
-        <box flexDirection="row" flexShrink={0} marginLeft={2} onMouseUp={(event) => { if (event.button === 0) close() }}>
-          <text fg={theme().text.base}>esc</text>
-          <text fg={theme().text.muted}> close</text>
-        </box>
+        <text width={3} height={1} flexShrink={0} marginLeft={2} attributes={1}
+          bg={outerCloseHovered() ? chips().error.bg : chips().close.bg}
+          fg={outerCloseHovered() ? chips().error.fg : chips().close.fg}
+          onMouseOver={() => setOuterCloseHovered(true)} onMouseOut={() => setOuterCloseHovered(false)}
+          onMouseUp={(event) => { if (event.button === 0) close() }}>{" ✕ "}</text>
       </box>
       <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>
         {(value) => {
@@ -943,10 +946,10 @@ export function DagDialog(props: {
                           <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{displayNodeName(node(), value().observed).heading}</text>
                         </box>
                         <text width={3} height={1} flexShrink={0} marginLeft={1} attributes={1}
-                          bg={closeHovered() ? chips().error.bg : chips().close.bg}
-                          fg={closeHovered() ? chips().error.fg : chips().close.fg}
-                          onMouseOver={() => setCloseHovered(true)} onMouseOut={() => setCloseHovered(false)}
-                          onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>{" ✕ "}</text>
+                          bg={collapseHovered() ? chips().collapseHover.bg : chips().close.bg}
+                          fg={collapseHovered() ? chips().collapseHover.fg : chips().close.fg}
+                          onMouseOver={() => setCollapseHovered(true)} onMouseOut={() => setCollapseHovered(false)}
+                          onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>{" » "}</text>
                       </box>
                       <Show when={canSwitchTab() || hasActions()}>
                         <box flexDirection="row" height={1} flexShrink={0} justifyContent="space-between" columnGap={2}>

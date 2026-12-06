@@ -551,7 +551,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
-  retain `Flow · <node>`. The tool name (`iolaus_flow`), RPC id, command ids,
+  use `[Flow] <title> (<node>)`, or `[Flow] <run> · <node>` for generic/untitled nodes (falling back to `[Flow] <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
   prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
   tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
@@ -571,7 +571,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   details first and otherwise opens the list; the palette can open either.
   Opening a flow without a node starts in graph-only mode; clicking a sidebar node opens directly to its details.
   In the Flow dialog, clicking a card or pressing `Enter`/`Space`/`d` opens node details on demand (`detailLayout`:
-  side-by-side right split drawer when `contentWidth >= 92`, full-width detail page with `‹ Graph` below 92); `d`, the `✕` icon button,
+  side-by-side right split drawer when `contentWidth >= 92`, full-width detail page with `‹ Graph` below 92); `d`, the `»` icon button,
   or the first `Esc` closes details back to the graph, and a second `Esc` closes the dialog and restores the input
   draft/cursor. `Backspace` or `h` returns from the narrow detail page to the graph, or otherwise back to the list with its
   filter, loaded depth and selection. Target-scoped keymaps own single-letter actions only while focused (`o` opens the
@@ -584,7 +584,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
-  The close icon uses the raised surface and error tint on hover. Indistinguishable raised/dialog tokens get a subtle tint.
+  Outer Flow and All flows dialogs use `✕` close buttons with error tint on hover; details use `»` to collapse the drawer with a distinct neutral hover highlight. All flows filters use inverted active pills with stable padding.
+  Idle icon buttons use the raised surface. Indistinguishable raised/dialog tokens get a subtle tint.
   The raised, aligned Key-Value metadata card scrolls with
   Markdown and resets on node/tab changes. Status retains the full execution model; Failed and Fallbacks use short model
   labels with full-ID family icons. Fallbacks appear only after a model failure. Dependencies show only fan-in/fan-out in

@@ -7,6 +7,7 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import http from "node:http"
 import { once } from "node:events"
+import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-controls.mjs"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
@@ -56,8 +57,8 @@ const fork = {
   ],
 }
 const DIALOG = /Flow · Responsive seven/
-const LIST = /All flows \(\d+\/\d+ loaded\) +\[All\] +Flows +Calls +esc close/
-const dialogHeader = (title) => new RegExp(`‹ All flows +esc close[^\n]*\n[^\n]*Flow · ${title}`)
+const LIST = /All flows \(\d+\/\d+ loaded\) +All +Flows +Calls +✕/
+const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*Flow · ${title}`)
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
@@ -141,31 +142,6 @@ const trace = () => existsSync(tracePath) ? readFileSync(tracePath, "utf8") : ""
 const resize = async (width, height) => { checkedTmux("resize-window", "-t", session, "-x", String(width), "-y", String(height)); await sleep(900) }
 const selectLast = async () => { for (let i = 0; i < 6; i++) { keys("j"); await sleep(100) } await sleep(500) }
 const selectFirst = async () => { for (let i = 0; i < 6; i++) { keys("k"); await sleep(100) } await sleep(500) }
-// The cell `offset` columns into the first `label` of an ANSI capture: its RGB foreground and whether it is bold.
-function cellStyle(ansi, label, offset = 0) {
-  let fg = "default", bg = "default", bold = false
-  for (const raw of ansi.split("\n")) {
-    let text = ""
-    const cells = []
-    for (const part of raw.split(/(\x1b\[[0-9;:]*m)/)) {
-      if (part.startsWith("\x1b[")) {
-        const codes = part.slice(2, -1).split(/[;:]/).map(Number)
-        for (let i = 0; i < codes.length; i++) {
-          if (codes[i] === 0) { fg = "default"; bg = "default"; bold = false }
-          else if (codes[i] === 1) bold = true
-          else if (codes[i] === 22) bold = false
-          else if (codes[i] === 39) fg = "default"
-          else if (codes[i] === 49) bg = "default"
-          else if (codes[i] === 38 && codes[i + 1] === 2) { fg = codes.slice(i + 2, i + 5).join(","); i += 4 }
-          else if (codes[i] === 48 && codes[i + 1] === 2) { bg = codes.slice(i + 2, i + 5).join(","); i += 4 }
-        }
-      } else for (const char of part) { text += char; cells.push({ fg, bg, bold }) }
-    }
-    const at = text.indexOf(label)
-    if (at >= 0) return cells[[...text.slice(0, at)].length + offset]
-  }
-  throw new Error(`${label} is not on the screen`)
-}
 // Columns of `chars` on a captured line, and the centre column of each card whose corners are `left` and `right`.
 const columns = (line, chars) => [...line].flatMap((char, i) => chars.includes(char) ? [i] : [])
 function cardCentres(line, left, right) {
@@ -175,7 +151,7 @@ function cardCentres(line, left, right) {
 function selectedCard(screen, id) {
   assert.match(screen, new RegExp(`┃ › ${id}\\b`), `selected ${id} card must be in the graph viewport`)
 }
-function assertBreathingRoom(screen, label, headerPattern = /esc close/, footerPattern = /Esc close/) {
+function assertBreathingRoom(screen, label, headerPattern = /✕/, footerPattern = /Esc close/) {
   const lines = screen.replace(/\n$/, "").split("\n")
   const headerRow = lines.findIndex((line) => headerPattern.test(line))
   const footerRow = lines.findLastIndex((line) => footerPattern.test(line))
@@ -232,6 +208,8 @@ try {
   capture("02-completed-sidebar")
   keys("C-x"); await sleep(150); keys("d"); await sleep(700)
   await waitFor(() => LIST.test(pane()), "flow list before the responsive dialog")
+  capture("02-list-pills")
+  assertFilterPills(readFileSync(join(evidence, "02-list-pills.ansi"), "utf8"), "All")
   keys("Enter")
   await waitFor(() => dialogHeader("Responsive seven").test(pane()), "responsive details opened from the list")
   assert.match(pane(), DIALOG)
@@ -242,17 +220,20 @@ try {
   assert.match(wideGraph, /CARD_LAST_VISIBLE.*┃/, "the selected card's bottom content must be visible")
   assert.match(wideGraph, /7 in parallel/, "graph-only view must show the whole parallel wave")
   assert.match(wideGraph, /[│┃] +p1\b/, "graph-only view must retain its first row")
-  assert.match(wideGraph, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the esc close hint")
+  assert.match(wideGraph, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the close icon")
   assertBreathingRoom(wideGraph, "03-wide-graph-only-last-selected")
-  // As in the host's own key hints, the key takes the text colour and its action is muted.
   const wideGraphAnsi = readFileSync(join(evidence, "03-wide-graph-only-last-selected.ansi"), "utf8")
-  const hint = { name: cellStyle(wideGraphAnsi, "Responsive seven"), label: cellStyle(wideGraphAnsi, "Flow · Responsive"), key: cellStyle(wideGraphAnsi, "esc close"), action: cellStyle(wideGraphAnsi, "esc close", 4) }
-  writeFileSync(join(evidence, "esc-close-styles.json"), JSON.stringify(hint, null, 2))
-  assert.equal(hint.key.fg, hint.name.fg, `the esc key must take the text colour: ${JSON.stringify(hint)}`)
-  assert.ok(!hint.key.bold, `the esc key must not be bold: ${JSON.stringify(hint)}`)
-  assert.equal(hint.action.fg, hint.label.fg, `the close action must be muted like the Flow label: ${JSON.stringify(hint)}`)
-  assert.notEqual(hint.action.fg, hint.key.fg, `the close action must differ from its key: ${JSON.stringify(hint)}`)
-  checks.push("esc close: the key in the text colour, the action muted")
+  const outerIdle = cellStyle(wideGraphAnsi, "✕")
+  assert.ok(outerIdle.bold)
+  const outerLines = wideGraph.split("\n"), outerRow = outerLines.findIndex((line) => line.includes("✕"))
+  keys("-l", `\x1b[<35;${outerLines[outerRow].indexOf("✕") + 1};${outerRow + 1}M`)
+  await sleep(250); capture("03-outer-close-hover")
+  const outerHover = cellStyle(readFileSync(join(evidence, "03-outer-close-hover.ansi"), "utf8"), "✕")
+  assert.notEqual(outerIdle.bg, outerHover.bg)
+  assert.notEqual(outerIdle.fg, outerHover.fg)
+  keys("-l", "\x1b[<35;1;1M")
+  await sleep(250)
+  checks.push("outer close: raised idle and error-tinted hover")
   checks.push("wide graph-only: all seven cards visible with top/bottom breathing room")
 
   keys("Enter")
@@ -260,7 +241,7 @@ try {
   const wide = capture("03-wide-short-details-last-selected")
   selectedCard(wide, "p7")
   assert.match(wide, /Node details/, "Enter must open the right split detail drawer")
-  assert.match(wide, /✕/, "split detail drawer must offer the icon close button")
+  assert.match(wide, /»/, "split detail drawer must offer the collapse button")
   assert.match(wide, /SHORT_RESULT_7/, "short details must render side-by-side next to the graph")
   assertBreathingRoom(wide, "03-wide-short-details-last-selected")
   checks.push("wide split: selected card and right detail drawer render side-by-side")
@@ -269,7 +250,7 @@ try {
     await resize(width, height)
     const screen = capture(`04-resize-${label}`)
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
-    assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its esc close hint`)
+    assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its close icon`)
     assert.match(screen, /Esc close details/, `${label} must retain a visible close hint`)
     if (width === 80) {
       assert.match(screen, /‹ Graph/, "80-col detail view must switch to full-width page mode with ‹ Graph")
@@ -300,7 +281,7 @@ try {
   const longTopAnsi = readFileSync(join(evidence, "05-long-result-top.ansi"), "utf8")
   const detailStyles = {
     active: cellStyle(longTopAnsi, "Result   "), idle: cellStyle(longTopAnsi, "Task"),
-    close: cellStyle(longTopAnsi, "✕"), metadata: cellStyle(longTopAnsi, "Status"),
+    close: cellStyle(longTopAnsi, "»"), metadata: cellStyle(longTopAnsi, "Status"),
     body: cellStyle(longTopAnsi, "RESULT_START"),
   }
   writeFileSync(join(evidence, "detail-styles.json"), JSON.stringify(detailStyles, null, 2))
@@ -312,25 +293,29 @@ try {
   const detailRow = detailLines.findIndex((line) => line.includes("╭─ Node details"))
   assert.ok(detailRow >= 0)
   const detailColumn = detailLines[detailRow].indexOf("╭─ Node details") + 12
-  const closeRow = detailLines.findIndex((line) => line.includes("✕"))
-  const closeColumn = detailLines[closeRow].indexOf("✕")
+  const closeRow = detailLines.findIndex((line) => line.includes("»"))
+  const closeColumn = detailLines[closeRow].indexOf("»")
   keys("-l", `\x1b[<35;${closeColumn + 1};${closeRow + 1}M`)
   await sleep(250)
   capture("05-close-hovered")
-  const hoverStyle = cellStyle(readFileSync(join(evidence, "05-close-hovered.ansi"), "utf8"), "✕")
-  assert.notEqual(hoverStyle.bg, detailStyles.close.bg, "hover gives the close button an error tint")
-  assert.notEqual(hoverStyle.fg, detailStyles.close.fg, "hover gives the close icon an error foreground")
+  const hoverStyle = cellStyle(readFileSync(join(evidence, "05-close-hovered.ansi"), "utf8"), "»")
+  assertNeutralHover(detailStyles.close, hoverStyle, outerHover)
   keys("-l", `\x1b[<35;${detailColumn + 1};${detailRow + 1}M`)
   await sleep(250)
   capture("05-close-idle")
-  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-idle.ansi"), "utf8"), "✕"), detailStyles.close)
+  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-idle.ansi"), "utf8"), "»"), detailStyles.close)
   keys("-l", `\x1b[<35;${closeColumn + 1};${closeRow + 1}M`)
   await sleep(150)
-  keys("Escape"); await sleep(200)
+  keys("-l", `\x1b[<0;${closeColumn + 1};${closeRow + 1}M`)
+  keys("-l", `\x1b[<0;${closeColumn + 1};${closeRow + 1}m`)
+  await sleep(200)
+  const collapsed = capture("05-collapsed-by-icon")
+  assert.match(collapsed, dialogHeader("Responsive seven"))
+  assert.doesNotMatch(collapsed, /Node details/)
   keys("-l", `\x1b[<35;${detailColumn + 1};${detailRow + 1}M`)
   keys("Enter"); await sleep(350)
   capture("05-close-reopened")
-  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-reopened.ansi"), "utf8"), "✕"), detailStyles.close, "reopening details away from the pointer resets hover")
+  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-reopened.ansi"), "utf8"), "»"), detailStyles.close, "reopening details away from the pointer resets hover")
   checks.push("detail polish: inverted tabs, raised metadata, close hover/out and reset on reopen")
   if (!longTop.includes("RESULT_CODE inline")) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 6}M`)
   await waitFor(() => pane().includes("RESULT_CODE inline"), "inline code in the detail viewport")
@@ -349,7 +334,7 @@ try {
   await sleep(500)
   const wheelScrolled = capture("05-detail-wheel-scrolled")
   assert.doesNotMatch(wheelScrolled, /Review: no verdict · judge · momus/)
-  assert.match(wheelScrolled, /p1 · Parallel card 1.*✕/)
+  assert.match(wheelScrolled, /p1 · Parallel card 1.*»/)
   assert.match(wheelScrolled, /Result +Task/)
   await sleep(500)
   const firstResultLine = (screen) => screen.match(/RESULT_LINE_\d+/)?.[0]
@@ -359,9 +344,9 @@ try {
   assert.match(longEnd, /RESULT_END/, "PgDn must reach the end of a long result")
   assert.match(longTop, /Review: no verdict · judge · momus/)
   assert.doesNotMatch(longEnd, /Review: no verdict · judge · momus/, "metadata must scroll out of the detail viewport")
-  assert.match(longEnd, /p1 · Parallel card 1.*✕/)
+  assert.match(longEnd, /p1 · Parallel card 1.*»/)
   assert.match(longEnd, /Result +Task/)
-  assert.equal(longEnd.split("\n").findIndex((line) => line.includes("✕")), longTop.split("\n").findIndex((line) => line.includes("✕")), "pinned bar must not jump when metadata scrolls away")
+  assert.equal(longEnd.split("\n").findIndex((line) => line.includes("»")), longTop.split("\n").findIndex((line) => line.includes("»")), "pinned bar must not jump when metadata scrolls away")
   selectedCard(longEnd, "p1")
   assert.doesNotMatch(longEnd, /RESULT_START/, "details must actually scroll, rather than grow outside the dialog")
   for (let i = 0; i < 30 && !pane().includes("RESULT_START"); i++) { keys("PageUp"); await sleep(100) }
