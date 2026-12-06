@@ -1,0 +1,23 @@
+{
+  "verdict": "PASS",
+  "checks": [
+    "all families use text before pixel capabilities",
+    "all 13 families upgrade to loaded native Kitty images on the real host",
+    "late pixel resolution on a frame rebuilds opaque 20x20 canvases",
+    "resize rebuilds 34x44 canvases and unchanged frames retain the image",
+    "theme surface changes rebuild all images with exact opaque corner RGB",
+    "mounted OpenAI image switches to its dark variant",
+    "Sixel uses the same opaque surface-matched 34x44 composition",
+    "tmux downgrades all native images to text"
+  ],
+  "listenersBefore": {
+    "capabilities": 0,
+    "resize": 10,
+    "frame": 0
+  },
+  "listenersAfter": {
+    "capabilities": 0,
+    "resize": 10,
+    "frame": 0
+  }
+}

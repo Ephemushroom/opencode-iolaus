@@ -143,7 +143,7 @@ const selectLast = async () => { for (let i = 0; i < 6; i++) { keys("j"); await 
 const selectFirst = async () => { for (let i = 0; i < 6; i++) { keys("k"); await sleep(100) } await sleep(500) }
 // The cell `offset` columns into the first `label` of an ANSI capture: its RGB foreground and whether it is bold.
 function cellStyle(ansi, label, offset = 0) {
-  let fg = "default", bold = false
+  let fg = "default", bg = "default", bold = false
   for (const raw of ansi.split("\n")) {
     let text = ""
     const cells = []
@@ -151,14 +151,15 @@ function cellStyle(ansi, label, offset = 0) {
       if (part.startsWith("\x1b[")) {
         const codes = part.slice(2, -1).split(/[;:]/).map(Number)
         for (let i = 0; i < codes.length; i++) {
-          if (codes[i] === 0) { fg = "default"; bold = false }
+          if (codes[i] === 0) { fg = "default"; bg = "default"; bold = false }
           else if (codes[i] === 1) bold = true
           else if (codes[i] === 22) bold = false
           else if (codes[i] === 39) fg = "default"
+          else if (codes[i] === 49) bg = "default"
           else if (codes[i] === 38 && codes[i + 1] === 2) { fg = codes.slice(i + 2, i + 5).join(","); i += 4 }
-          else if (codes[i] === 48 && codes[i + 1] === 2) i += 4
+          else if (codes[i] === 48 && codes[i + 1] === 2) { bg = codes.slice(i + 2, i + 5).join(","); i += 4 }
         }
-      } else for (const char of part) { text += char; cells.push({ fg, bold }) }
+      } else for (const char of part) { text += char; cells.push({ fg, bg, bold }) }
     }
     const at = text.indexOf(label)
     if (at >= 0) return cells[[...text.slice(0, at)].length + offset]
@@ -259,7 +260,7 @@ try {
   const wide = capture("03-wide-short-details-last-selected")
   selectedCard(wide, "p7")
   assert.match(wide, /Node details/, "Enter must open the right split detail drawer")
-  assert.match(wide, /× close/, "split detail drawer must offer × close")
+  assert.match(wide, /✕/, "split detail drawer must offer the icon close button")
   assert.match(wide, /SHORT_RESULT_7/, "short details must render side-by-side next to the graph")
   assertBreathingRoom(wide, "03-wide-short-details-last-selected")
   checks.push("wide split: selected card and right detail drawer render side-by-side")
@@ -289,17 +290,48 @@ try {
   const longTop = capture("05-long-result-top")
   selectedCard(longTop, "p1")
   assert.match(longTop, /RESULT_START/, "long result must begin in the initial detail viewport")
-  assert.match(longTop, /\[Result\] +Task +\(t\)/, "node with both result and task must show the Result/Task tab bar")
+  assert.match(longTop, /Result +Task/, "node with both result and task must show the Result/Task tab bar")
+  assert.doesNotMatch(longTop, /\[Result\]|\[Task\]|\(t\)|· · ·/, "tabs and metadata must omit redundant chrome")
   // Agent and judge replies are Markdown: markers are concealed and the theme's Markdown styles apply.
   assert.match(longTop, /RESULT_HEADING/)
   assert.doesNotMatch(longTop, /## RESULT_HEADING/, "heading markers must be concealed")
   assert.match(longTop, /RESULT_BOLD item/)
   assert.doesNotMatch(longTop, /\*\*RESULT_BOLD/, "bold markers must be concealed")
   const longTopAnsi = readFileSync(join(evidence, "05-long-result-top.ansi"), "utf8")
+  const detailStyles = {
+    active: cellStyle(longTopAnsi, "Result   "), idle: cellStyle(longTopAnsi, "Task"),
+    close: cellStyle(longTopAnsi, "✕"), metadata: cellStyle(longTopAnsi, "Status"),
+    body: cellStyle(longTopAnsi, "RESULT_START"),
+  }
+  writeFileSync(join(evidence, "detail-styles.json"), JSON.stringify(detailStyles, null, 2))
+  assert.ok(detailStyles.active.bold)
+  assert.notEqual(detailStyles.active.bg, detailStyles.idle.bg, "active tab must be an inverted pill, not brackets")
+  assert.notEqual(detailStyles.metadata.bg, detailStyles.body.bg, "metadata must have a distinct raised surface")
+  assert.equal(detailStyles.close.bg, detailStyles.metadata.bg, "idle close uses the raised surface")
   const detailLines = longTop.split("\n")
   const detailRow = detailLines.findIndex((line) => line.includes("╭─ Node details"))
   assert.ok(detailRow >= 0)
   const detailColumn = detailLines[detailRow].indexOf("╭─ Node details") + 12
+  const closeRow = detailLines.findIndex((line) => line.includes("✕"))
+  const closeColumn = detailLines[closeRow].indexOf("✕")
+  keys("-l", `\x1b[<35;${closeColumn + 1};${closeRow + 1}M`)
+  await sleep(250)
+  capture("05-close-hovered")
+  const hoverStyle = cellStyle(readFileSync(join(evidence, "05-close-hovered.ansi"), "utf8"), "✕")
+  assert.notEqual(hoverStyle.bg, detailStyles.close.bg, "hover gives the close button an error tint")
+  assert.notEqual(hoverStyle.fg, detailStyles.close.fg, "hover gives the close icon an error foreground")
+  keys("-l", `\x1b[<35;${detailColumn + 1};${detailRow + 1}M`)
+  await sleep(250)
+  capture("05-close-idle")
+  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-idle.ansi"), "utf8"), "✕"), detailStyles.close)
+  keys("-l", `\x1b[<35;${closeColumn + 1};${closeRow + 1}M`)
+  await sleep(150)
+  keys("Escape"); await sleep(200)
+  keys("-l", `\x1b[<35;${detailColumn + 1};${detailRow + 1}M`)
+  keys("Enter"); await sleep(350)
+  capture("05-close-reopened")
+  assert.deepEqual(cellStyle(readFileSync(join(evidence, "05-close-reopened.ansi"), "utf8"), "✕"), detailStyles.close, "reopening details away from the pointer resets hover")
+  checks.push("detail polish: inverted tabs, raised metadata, close hover/out and reset on reopen")
   if (!longTop.includes("RESULT_CODE inline")) keys("-l", `\x1b[<65;${detailColumn + 1};${detailRow + 6}M`)
   await waitFor(() => pane().includes("RESULT_CODE inline"), "inline code in the detail viewport")
   const codeScreen = capture("05-inline-code")
@@ -317,8 +349,8 @@ try {
   await sleep(500)
   const wheelScrolled = capture("05-detail-wheel-scrolled")
   assert.doesNotMatch(wheelScrolled, /Review: no verdict · judge · momus/)
-  assert.match(wheelScrolled, /p1 · Parallel card 1.*× close/)
-  assert.match(wheelScrolled, /\[Result\] +Task +\(t\)/)
+  assert.match(wheelScrolled, /p1 · Parallel card 1.*✕/)
+  assert.match(wheelScrolled, /Result +Task/)
   await sleep(500)
   const firstResultLine = (screen) => screen.match(/RESULT_LINE_\d+/)?.[0]
   assert.equal(firstResultLine(capture("05-detail-wheel-settled")), firstResultLine(wheelScrolled), "detail wheel scroll must not snap back")
@@ -327,9 +359,9 @@ try {
   assert.match(longEnd, /RESULT_END/, "PgDn must reach the end of a long result")
   assert.match(longTop, /Review: no verdict · judge · momus/)
   assert.doesNotMatch(longEnd, /Review: no verdict · judge · momus/, "metadata must scroll out of the detail viewport")
-  assert.match(longEnd, /p1 · Parallel card 1.*× close/)
-  assert.match(longEnd, /\[Result\] +Task +\(t\)/)
-  assert.equal(longEnd.split("\n").findIndex((line) => line.includes("× close")), longTop.split("\n").findIndex((line) => line.includes("× close")), "pinned bar must not jump when metadata scrolls away")
+  assert.match(longEnd, /p1 · Parallel card 1.*✕/)
+  assert.match(longEnd, /Result +Task/)
+  assert.equal(longEnd.split("\n").findIndex((line) => line.includes("✕")), longTop.split("\n").findIndex((line) => line.includes("✕")), "pinned bar must not jump when metadata scrolls away")
   selectedCard(longEnd, "p1")
   assert.doesNotMatch(longEnd, /RESULT_START/, "details must actually scroll, rather than grow outside the dialog")
   for (let i = 0; i < 30 && !pane().includes("RESULT_START"); i++) { keys("PageUp"); await sleep(100) }
@@ -341,7 +373,7 @@ try {
   await waitFor(() => { const screen = pane(); return screen.includes("TASK_HEADING") && !screen.includes("## TASK_HEADING") }, "task Markdown concealed on Task tab")
   const taskTab = capture("05-task-markdown-tab")
   assert.match(taskTab, /Review: no verdict · judge · momus/, "changing tabs must reset metadata to the top")
-  assert.match(taskTab, /Result +\[Task\] +\(t\)/, "t must switch the active tab to Task")
+  assert.match(taskTab, /Result +Task/, "t must retain the clean tab bar")
   assert.match(taskTab, /TASK_HEADING/)
   assert.doesNotMatch(taskTab, /## TASK_HEADING/, "task heading markers must be concealed")
   assert.match(taskTab, /TASK_BOLD requirement/)
@@ -349,6 +381,8 @@ try {
   assert.match(taskTab, /TASK_CODE token/)
   assert.doesNotMatch(taskTab, /`TASK_CODE`/, "task inline code markers must be concealed")
   const taskAnsi = readFileSync(join(evidence, "05-task-markdown-tab.ansi"), "utf8")
+  assert.equal(cellStyle(taskAnsi, "Task").bg, detailStyles.active.bg, "Task takes the active pill background")
+  assert.equal(cellStyle(taskAnsi, "Result   ").bg, detailStyles.idle.bg, "Result returns to the idle background")
   const taskStyles = { body: cellStyle(taskAnsi, "RESPONSIVE_FIXTURE_NODE_1"), heading: cellStyle(taskAnsi, "TASK_HEADING"), bold: cellStyle(taskAnsi, "TASK_BOLD"), code: cellStyle(taskAnsi, "TASK_CODE") }
   writeFileSync(join(evidence, "task-markdown-styles.json"), JSON.stringify(taskStyles, null, 2))
   assert.ok(taskStyles.heading.bold && taskStyles.heading.fg !== taskStyles.body.fg, `task heading must take Markdown heading style: ${JSON.stringify(taskStyles)}`)

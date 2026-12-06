@@ -5,7 +5,7 @@ import { render } from "@opentui/solid"
 import { Show, createSignal } from "solid-js"
 import { ModelIcon, acquireModelImage } from "../../src/tui/model-icon"
 import { MODEL_ICONS } from "../../src/tui/model-icons"
-import type { ThemeMode } from "../../src/tui/view"
+import { detailMetaBackdrop, type ThemeMode } from "../../src/tui/view"
 
 const setup = await createTestRenderer({ width: 30, height: 4 })
 const renderer = setup.renderer
@@ -17,6 +17,8 @@ Object.defineProperty(renderer, "resolution", { configurable: true, get: () => r
 const [mode, setMode] = createSignal<ThemeMode>("light")
 const [model, setModel] = createSignal("openai/gpt-6")
 const [shown, setShown] = createSignal(true)
+const [raised, setRaised] = createSignal(false)
+const metaTheme = () => ({ ...theme, background: { base: detailMetaBackdrop(theme, mode()) } })
 const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
 const renderedImages = () => descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
 const capabilities = (kitty_graphics: boolean, multiplexer?: "tmux") => {
@@ -28,7 +30,7 @@ const before = events.map((event) => renderer.listenerCount(event))
 try {
   capabilities(false)
   await render(() => <box flexDirection="row" gap={1}><Show when={shown()}>
-    <ModelIcon model={model()} renderer={renderer} theme={theme} mode={mode()} />
+    <ModelIcon model={model()} renderer={renderer} theme={raised() ? metaTheme() : theme} mode={mode()} />
     <ModelIcon model={model()} renderer={renderer} theme={theme} mode={mode()} />
     <text>agent</text>
   </Show></box>, renderer)
@@ -92,6 +94,19 @@ try {
   await setup.flush()
   for (const icon of renderedImages()) await icon.loadPromise
   assert.notDeepEqual(renderedImages()[0].image!.raw().data, light)
+  setRaised(true)
+  for (const cardMode of ["light", "dark"] as const) {
+    setMode(cardMode)
+    await setup.flush()
+    for (const icon of renderedImages()) await icon.loadPromise
+    const [metadata, graph] = renderedImages()
+    assert.equal(metadata.image!.info().hasAlpha, false)
+    assert.deepEqual([...metadata.image!.raw().data.slice(0, 4)], detailMetaBackdrop(theme, cardMode).toInts())
+    assert.deepEqual([...graph.image!.raw().data.slice(0, 4)], [18, 52, 86, 255])
+    assert.notEqual(metadata.source, graph.source)
+  }
+  setRaised(false)
+  await setup.flush()
   capabilities(true, "tmux")
   await setup.flush()
   assert.equal(renderedImages().length, 0)

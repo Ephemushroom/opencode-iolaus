@@ -571,19 +571,25 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   details first and otherwise opens the list; the palette can open either.
   Opening a flow without a node starts in graph-only mode; clicking a sidebar node opens directly to its details.
   In the Flow dialog, clicking a card or pressing `Enter`/`Space`/`d` opens node details on demand (`detailLayout`:
-  side-by-side right split drawer when `contentWidth >= 92`, full-width detail page with `‹ Graph` below 92); `d`, `× close`,
+  side-by-side right split drawer when `contentWidth >= 92`, full-width detail page with `‹ Graph` below 92); `d`, the `✕` icon button,
   or the first `Esc` closes details back to the graph, and a second `Esc` closes the dialog and restores the input
   draft/cursor. `Backspace` or `h` returns from the narrow detail page to the graph, or otherwise back to the list with its
   filter, loaded depth and selection. Target-scoped keymaps own single-letter actions only while focused (`o` opens the
-  selected child session, `t` switches between `Result` and `Task` tabs, `c` cancels a run after confirmation, `PgUp`/`PgDn`
+  selected child session, as does `Enter` while details are open; `Space` only opens details. `t` switches between `Result`
+  and `Task` tabs, `c` cancels a run after confirmation, `PgUp`/`PgDn`
   scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
   gates-first ordering in the overview. The compact dialog header shows status, progress, review summary, activity/outcome
   and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
-  metadata scrolls with the Markdown body and resets to the top on node/tab changes. Details show the actual execution
-  model ID and each fallback/failed model with its family icon. `model-icon.tsx` shares renderer-owned native images,
+  active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
+  The close icon uses the raised surface and error tint on hover. Indistinguishable raised/dialog tokens get a subtle tint.
+  The raised, aligned Key-Value metadata card scrolls with
+  Markdown and resets on node/tab changes. Status retains the full execution model; Failed and Fallbacks use short model
+  labels with full-ID family icons. Fallbacks appear only after a model failure. Dependencies show only fan-in/fan-out in
+  split mode, all nonempty edges on narrow pages, and never empty endpoints. Metadata icons composite onto the exact
+  raised card backdrop; graph icons retain the dialog backdrop. `model-icon.tsx` shares renderer-owned native images,
   retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching
   the 2x1 cell pixel geometry (48x48 until resolution arrives), preventing transparent background holes and aspect distortion.
   Cache keys include family, mode, backdrop and dimensions; capability, resize and frame events refresh geometry.

@@ -118,7 +118,7 @@ test("composed icons are opaque surface-matched squares cached by owner, backgro
   }
   try {
     for (const spec of Object.values(MODEL_ICONS)) for (const mode of ["light", "dark"] as const) {
-      const bg = mode === "light" ? "#fafafa" : "#18181b"
+      const bg = mode === "light" ? "#efeff0" : "#232329"
       const backdrop = [...modelIconBackdrop(RGBA.fromHex(bg), mode), 255]
       const { image } = acquire(spec, mode, bg, 34, 44)
       expect(image.info()).toMatchObject({ width: 34, height: 44, hasAlpha: false })

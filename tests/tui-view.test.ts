@@ -11,6 +11,8 @@ import {
   connector,
   contrastRatio,
   defaultDetailTab,
+  detailChipColors,
+  detailMetaBackdrop,
   depths,
   describeNodeReview,
   dialogLayers,
@@ -124,9 +126,59 @@ test("detail metadata trims agent kind, first attempt and isolated relationships
   const isolated = node("3-alone", "running", [], { title: "Alone" })
   const calls = { ...run, observed: true, nodes: [parent, child, isolated] }
   expect(nodeRelations(isolated, calls)).toBeUndefined()
-  expect(nodeRelations(parent, calls)).toBe("Parent: root  ·  Children: #2 Child")
-  expect(nodeRelations(child, calls)).toBe("Parent: #1 Parent  ·  Children: none")
-  expect(nodeRelations(child, { ...calls, observed: false })).toBe("↑ 1-parent  ·  ↓ none")
+  expect(nodeRelations(parent, calls)).toBeUndefined()
+  expect(nodeRelations(child, calls)).toBeUndefined()
+  expect(nodeRelations(parent, calls, { narrow: true })).toBe("Children: #2 Child")
+  expect(nodeRelations(child, calls, { narrow: true })).toBe("Parent: #1 Parent")
+  expect(nodeRelations(child, { ...calls, observed: false }, { narrow: true })).toBe("After: 1-parent")
+})
+
+test("smart dependencies show complex wide edges and all nonempty narrow edges", () => {
+  const source = node("source", "completed")
+  const left = node("left", "completed", ["source"])
+  const right = node("right", "completed", ["source"])
+  const join = node("join", "completed", ["left", "right"])
+  const tail = node("tail", "completed", ["join"])
+  const graph = { ...run, nodes: [source, left, right, join, tail] }
+  expect(nodeRelations(source, graph)).toBe("Next: left, right")
+  expect(nodeRelations(join, graph)).toBe("After: left, right  ·  Next: tail")
+  expect(nodeRelations(left, graph)).toBeUndefined()
+  expect(nodeRelations(tail, graph)).toBeUndefined()
+  expect(nodeRelations(left, graph, { narrow: true })).toBe("After: source  ·  Next: join")
+  expect(nodeRelations(join, { ...graph, observed: true })).toBe("Parent: left, right  ·  Children: tail")
+  for (const selected of graph.nodes) for (const narrow of [true, false]) {
+    expect(nodeRelations(selected, graph, { narrow }) ?? "").not.toMatch(/none|root/)
+  }
+})
+
+test("detail raised surfaces and controls preserve theme tokens and meet AA in both modes", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const fallback = mode === "light" ? "#efeff0" : "#232329"
+    expect(detailMetaBackdrop(theme, mode).toInts()).toEqual(RGBA.fromHex(fallback).toInts())
+    const raised = RGBA.fromHex(mode === "light" ? "#eeeeef" : "#29292f")
+    const feedback = { base: RGBA.fromHex(mode === "light" ? "#ffdddd" : "#442222") }
+    const palette: DagTheme = { ...theme, background: {
+      base: RGBA.fromHex(mode === "light" ? "#ffffff" : "#121212"), raised: { base: raised, high: raised },
+      feedback: { success: feedback, error: feedback, warning: feedback, info: feedback },
+    } }
+    expect(detailMetaBackdrop(palette, mode)).toBe(raised)
+    for (const mock of [theme, palette]) for (const tone of ["neutral", "primary", "success", "error", "info", "warning", "tab", "close"] as const) {
+      const { fg, bg } = detailChipColors(mock, mode, tone)
+      expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5)
+      expect(bg.toInts()[3]).toBe(255)
+    }
+    expect(detailChipColors(palette, mode, "success").bg).toBe(feedback.base)
+    expect(detailChipColors(palette, mode, "neutral").bg).toBe(raised)
+    expect(detailChipColors(palette, mode, "tab").bg).toBe(theme.text.action.primary.base)
+    const flat = { ...palette, background: { base: raised, raised: { base: raised } } }
+    expect(contrastRatio(detailMetaBackdrop(flat, mode), raised)).toBeGreaterThan(1.05)
+    expect(detailMetaBackdrop(flat, mode).toInts()[3]).toBe(255)
+    const flatFeedback = { ...flat, background: { ...flat.background, raised: { base: raised, high: raised }, feedback: { error: { base: raised } } } }
+    expect(detailChipColors(flatFeedback, mode, "neutral").bg.toInts()).toEqual(detailMetaBackdrop(flat, mode).toInts())
+    const errorChip = detailChipColors(flatFeedback, mode, "error")
+    expect(errorChip.bg.toInts()).not.toEqual(raised.toInts())
+    expect(contrastRatio(errorChip.fg, errorChip.bg)).toBeGreaterThanOrEqual(4.5)
+  }
 })
 
 test("location labels distinguish actual worktrees, references and default directories", () => {
@@ -135,11 +187,11 @@ test("location labels distinguish actual worktrees, references and default direc
   expect(formatDisplayPath(`${homedir()}-other/repo`)).toBe(`${homedir()}-other/repo`)
   expect(nodeLocationLabel({ directory })).toBe("~/repo")
   expect(nodeLocationLabel({ directory }, false, directory)).toBeUndefined()
-  expect(nodeLocationLabel({}, true, directory)).toBe("dir: ~/repo")
-  expect(nodeLocationLabel({ branch: "main" }, true, directory)).toBe("dir: ~/repo (main)")
+  expect(nodeLocationLabel({}, true, directory)).toBe("~/repo")
+  expect(nodeLocationLabel({ branch: "main" }, true, directory)).toBe("~/repo (main)")
   expect(nodeLocationLabel(tree)).toBe("wt · feature")
   expect(nodeLocationLabel({ worktree: true })).toBe("wt")
-  expect(nodeLocationLabel(tree, true)).toBe("wt: ~/repo (feature)")
+  expect(nodeLocationLabel(tree, true)).toBe("~/repo (wt · feature)")
   expect(nodeLocationLabel({ ...tree, reference: "repo-a" })).toBe("@repo-a · wt")
   expect(nodeLocationLabel({ ...tree, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo (wt · feature)")
   expect(nodeLocationLabel({ directory, reference: "repo-a" }, true)).toBe("@repo-a: ~/repo")
@@ -648,6 +700,14 @@ test("model summaries, card model lines, node chains, doing summary, and collaps
     fallbacks: ["p/last"],
     failed: ["p/first"],
   })
+  for (const failedModels of [undefined, []]) {
+    expect(nodeModelChain(node("w", "running", [], { fallbackModels: ["p/last"], failedModels })).fallbacks).toEqual([])
+  }
+  const chain = nodeModelChain(node("w", "running", [], { model: "p/next#high", fallbackModels: ["openai/custom#high"], failedModels: ["proxy/claude-old"] }))
+  expect(chain.model).toBe("p/next#high")
+  expect(chain.failed.map(shortModelId)).toEqual(["claude-old"])
+  expect(chain.fallbacks.map(shortModelId)).toEqual(["custom#high"])
+  expect(nodeModelChain(node("w", "running", [], { failedModels: ["p/first"] })).fallbacks).toEqual([])
 
   expect(defaultDetailTab(undefined)).toBe("task")
   expect(defaultDetailTab(node("running", "running", [], { task: "Build UI" }))).toBe("task")
