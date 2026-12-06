@@ -11,6 +11,7 @@ import { useDagData, useNow, useWideDialog } from "./hooks"
 import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, dialogWidth, revealScroll } from "./layout"
 import { openNodeSession, sessionUnavailable } from "./navigation"
 import { ModelIcon } from "./model-icon"
+import { IconButton, iconButtonPixelSupport } from "./icon-button"
 import { resolveModelFamily } from "./model-icons"
 import { Capsule, CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import {
@@ -269,13 +270,13 @@ export function DagDialog(props: {
   const metaBg = createMemo(() => detailMetaBackdrop(theme(), context.themeMode))
   const metaTheme = createMemo(() => calibratedTheme({ ...theme(), background: { ...theme().background, base: metaBg() } }, context.themeMode))
   const rounded = roundedCapsuleSupport(context.renderer)
+  const pixelButtons = iconButtonPixelSupport(context.renderer)
   const capsules = createMemo(() => ({
     worktree: capsuleColors(theme(), context.themeMode, "worktree"),
     reference: capsuleColors(theme(), context.themeMode, "reference"),
     detail: capsuleColors(metaTheme(), context.themeMode, "neutral"),
   }))
   const chips = createMemo(() => ({
-    neutral: detailChipColors(theme(), context.themeMode, "neutral"),
     primary: detailChipColors(theme(), context.themeMode, "primary"),
     success: detailChipColors(theme(), context.themeMode, "success"),
     error: detailChipColors(theme(), context.themeMode, "error"),
@@ -292,10 +293,6 @@ export function DagDialog(props: {
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
   const [detailOpen, setDetailOpen] = createSignal(props.initialDetailOpen ?? Boolean(props.nodeID))
-  const [outerCloseHovered, setOuterCloseHovered] = createSignal(false)
-  const [collapseHovered, setCollapseHovered] = createSignal(false)
-  createEffect(on(detailOpen, () => setCollapseHovered(false)))
-  onCleanup(() => { setOuterCloseHovered(false); setCollapseHovered(false) })
   const [detailTab, setDetailTab] = createSignal<DetailTab>(defaultDetailTab(current()))
   const [tabPinned, setTabPinned] = createSignal(false)
   const activeTab = createMemo(() => resolveDetailTab(current(), detailTab()))
@@ -827,11 +824,7 @@ export function DagDialog(props: {
         <Show when={props.onBack} fallback={<box />}>
           <text flexShrink={0} fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) props.onBack?.() }}>‹ All flows</text>
         </Show>
-        <text width={3} height={1} flexShrink={0} marginLeft={2} attributes={1}
-          bg={outerCloseHovered() ? chips().error.bg : chips().close.bg}
-          fg={outerCloseHovered() ? chips().error.fg : chips().close.fg}
-          onMouseOver={() => setOuterCloseHovered(true)} onMouseOut={() => setOuterCloseHovered(false)}
-          onMouseUp={(event) => { if (event.button === 0) close() }}>{" ✕ "}</text>
+        <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>
       <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>
         {(value) => {
@@ -868,7 +861,7 @@ export function DagDialog(props: {
           return theme().text.muted
         }
         const separatorWidth = () => Math.max(10, (layout().detailWidth || contentWidth() || 80) - 4)
-        const hasActions = () => hasSession() || waiting() || answerable() || hasPendingPrompt() || retryable()
+        const hasActions = () => waiting() || answerable() || hasPendingPrompt() || retryable()
         return <>
         <box flexDirection="row" width="100%" height={1} flexShrink={0}>
           <text flexShrink={0} wrapMode="none" fg={runStatusColor(value(), theme(), context.themeMode)}>{statusText()}</text>
@@ -977,11 +970,10 @@ export function DagDialog(props: {
                           <text flexShrink={0} fg={nodeStatusColor(node(), theme(), context.themeMode)} attributes={1}>{`${nodeLiveGlyph(node(), frame())} `}</text>
                           <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{displayNodeName(node(), value().observed).heading}</text>
                         </box>
-                        <text width={3} height={1} flexShrink={0} marginLeft={1} attributes={1}
-                          bg={collapseHovered() ? chips().collapseHover.bg : chips().close.bg}
-                          fg={collapseHovered() ? chips().collapseHover.fg : chips().close.fg}
-                          onMouseOver={() => setCollapseHovered(true)} onMouseOut={() => setCollapseHovered(false)}
-                          onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>{" » "}</text>
+                        <box flexDirection="row" flexShrink={0} marginLeft={1} gap={pixelButtons().supported ? 0 : 1}>
+                          <Show when={hasSession()}><IconButton kind="open" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().collapseHover} onPress={() => void open()} /></Show>
+                          <IconButton kind="collapse" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().collapseHover} onPress={() => setDetailOpen(false)} />
+                        </box>
                       </box>
                       <Show when={canSwitchTab() || hasActions()}>
                         <box flexDirection="row" height={1} flexShrink={0} justifyContent="space-between" columnGap={2}>
@@ -1009,9 +1001,6 @@ export function DagDialog(props: {
                           </Show>
                           <Show when={hasActions()}>
                             <box flexDirection="row" gap={1} flexShrink={1}>
-                              <Show when={hasSession()}>
-                                <text wrapMode="none" truncate bg={chips().neutral.bg} fg={chips().neutral.fg} onMouseUp={(event) => { if (event.button === 0) void open() }}>{" ↗ Open session "}</text>
-                              </Show>
                               <Show when={waiting()}>
                                 <text wrapMode="none" truncate bg={chips().success.bg} fg={chips().success.fg} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>{" ✓ Approve "}</text>
                                 <text wrapMode="none" truncate bg={chips().error.bg} fg={chips().error.fg} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>{" × Reject "}</text>
