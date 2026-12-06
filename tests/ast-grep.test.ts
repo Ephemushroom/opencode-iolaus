@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import { resolveAstGrepBinary } from "../src/ast-grep/binary"
 import { blockedResources, evaluate, wildcardMatch, type PermissionRule } from "../src/ast-grep/permissions"
-import { AST_GREP_NAMESPACE, createAstGrepTools } from "../src/ast-grep/tools"
+import { AST_GREP_NAMESPACE, createAstGrepTools, type AstGrepHost } from "../src/ast-grep/tools"
 import { parseOptions } from "../src/options"
 import { registerAgents } from "../src/registration"
 import { agentID } from "../src/prompts/catalog"
@@ -34,9 +34,9 @@ function project(): string {
   return directory
 }
 
-function tools(root: string, rules: readonly PermissionRule[]) {
+function tools(root: string, rules: readonly PermissionRule[], references?: AstGrepHost["references"]) {
   const calls: Record<string, unknown>[] = []
-  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, rules: async () => rules, trace: (_event, data) => calls.push(data) })
+  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, rules: async () => rules, references, trace: (_event, data) => calls.push(data) })
   const byName = Object.fromEntries(list.map((tool) => [tool.name, tool]))
   const context = { sessionID: "ses_test", agent: "iolaus-test", messageID: "msg", id: "call", signal: new AbortController().signal, progress: async () => {} }
   const call = async (name: string, input: Record<string, unknown>) => ((await byName[name]!.execute(input as never, context as never)) as { output: Record<string, any> }).output
@@ -161,6 +161,32 @@ test("binary resolution requires a candidate that answers --version as ast-grep"
   expect(resolveAstGrepBinary({ env: { PATH: directory }, directories: [directory] })).toBeUndefined()
   expect(resolveAstGrepBinary({ env: { IOLAUS_AST_GREP_BIN: join(directory, "missing") } })).toBeUndefined()
   if (sgPath) expect(resolveAstGrepBinary({ env: { IOLAUS_AST_GREP_BIN: sgPath } })).toBe(sgPath)
+})
+
+withSg("reference roots allow scoped reads and local writes without widening session edit rules", async () => {
+  const root = project(), home = join(root, "home")
+  mkdirSync(home)
+  const references: NonNullable<AstGrepHost["references"]> = async () => [
+    { name: "repo", path: root, source: { type: "local" } },
+    { name: "git", path: root, source: { type: "git" } },
+  ]
+  const rules: PermissionRule[] = [...ALLOW_ALL, { action: "external_directory", resource: "*", effect: "deny" }]
+  const worker = tools(home, rules, references)
+  const input = { reference: "repo", pattern: "console.log($A)", language: "typescript", paths: ["src"] }
+  expect(await worker.call("search", input)).toMatchObject({ ok: true, workdir: root, counts: { totalMatches: 2 } })
+  for (const reference of ["", " ", 42, "unknown"]) expect(await worker.call("search", { ...input, reference })).toMatchObject({ ok: false })
+  expect(await tools(home, rules).call("search", input)).toMatchObject({ ok: false })
+  expect(await worker.call("search", { ...input, paths: ["../"] })).toMatchObject({ ok: false, error: { message: expect.stringContaining("external_directory") } })
+  const rewrite = { ...input, rewrite: "logger.info($A)" }
+  const scan = { reference: "repo", inlineRules: "id: console\nlanguage: typescript\nrule:\n  pattern: console.log($A)\nfix: logger.info($A)\n", paths: ["src"] }
+  expect(await worker.call("search", { ...input, reference: "git" })).toMatchObject({ ok: true })
+  for (const [name, args] of [["rewrite", rewrite], ["scan", scan]] as const) {
+    expect(await worker.call(name, { ...args, reference: "git" })).toMatchObject({ ok: true, applied: false })
+    expect(await worker.call(name, { ...args, reference: "git", apply: true })).toMatchObject({ ok: false, error: { message: expect.stringContaining("read-only git") } })
+    expect(await tools(home, [...PLANNER, rules[1]], references).call(name, { ...args, paths: [".iolaus/plans"], includeHidden: true, apply: true })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } })
+  }
+  expect(readFileSync(join(root, ".iolaus/plans/p.ts"), "utf8")).toBe("console.log(plan)\n")
+  expect(await worker.call("rewrite", { ...rewrite, apply: true })).toMatchObject({ ok: true, applied: true })
 })
 
 test("astGrep option is a boolean and read-only specialists may reach Code Mode", async () => {

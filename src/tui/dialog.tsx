@@ -429,7 +429,7 @@ export function DagDialog(props: {
   }
   // The user asked for a scroll position, so the reveal stops instead of snapping the list back to the selection.
   const haltReveal = () => stopReveal("scroll")
-  createEffect(on([selected, contentWidth, graphInnerWidth, height, graphContent, detailOpen], startReveal))
+  createEffect(on([selected, contentWidth, graphInnerWidth, height, detailOpen], startReveal))
   onCleanup(() => stopReveal("closed"))
   createEffect(on(selected, () => {
     setTabPinned(false)

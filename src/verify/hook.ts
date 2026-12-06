@@ -1,9 +1,9 @@
-import { resolve } from "node:path"
+import { relative, resolve } from "node:path"
 import { Effect, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { canonicalProject } from "../database"
 import { loadVerifyConfig, MUTATION_TOOLS } from "./config"
-import { externalProjectRoot, inside, mutatedPaths, renderReport, verify } from "./run"
+import { externalProjectRoot, inside, mutatedPaths, projectRootForFile, renderReport, verify } from "./run"
 
 export interface VerifyHost {
   readonly directory: (sessionID: string) => Promise<string>
@@ -38,7 +38,10 @@ export function registerVerifyHook(ctx: { tool: Pick<Context["tool"], "hook"> },
       }
       const groups = new Map<string, string[]>()
       const local = paths.filter((path) => inside(directory, path))
-      if (local.length) groups.set(directory, local)
+      for (const path of local) {
+        const root = host.config === undefined ? projectRootForFile(path, directory) : directory
+        groups.set(root, [...(groups.get(root) ?? []), path])
+      }
       const external = paths.filter((path) => !inside(directory, path))
       if (external.length && host.roots) {
         try {
@@ -56,14 +59,15 @@ export function registerVerifyHook(ctx: { tool: Pick<Context["tool"], "hook"> },
       }
       const reports: string[] = []
       for (const [root, changed] of groups) {
-        const config = loadVerifyConfig(root, host.config)
+        const config = loadVerifyConfig(root, host.config, inside(directory, root) ? directory : root)
         if (config.source === "disabled") continue
         const report = await verify(config, root, changed, signal)
         if (signal.aborted) return
-        const diagnostic = (item: { path: string; line?: number; message: string }) => ({ ...item, path: resolve(root, item.path) })
+        const displayPath = (path: string) => inside(directory, root) ? relative(directory, resolve(root, path)) : resolve(root, path)
+        const diagnostic = (item: { path: string; line?: number; message: string }) => ({ ...item, path: displayPath(item.path) })
         reports.push(renderReport(root === directory ? report : {
-          paths: report.paths.map((path) => resolve(root, path)),
-          checkers: report.checkers.map((checker) => ({ ...checker, name: `${checker.name} (${root})`, diagnostics: checker.diagnostics.map(diagnostic) })),
+          paths: report.paths.map(displayPath),
+          checkers: report.checkers.map((checker) => ({ ...checker, name: `${checker.name} (${inside(directory, root) ? relative(directory, root) : root})`, diagnostics: checker.diagnostics.map(diagnostic) })),
           comments: report.comments.map(diagnostic),
         }))
         host.trace?.("iolaus.verify.ran", {

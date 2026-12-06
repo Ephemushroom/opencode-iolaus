@@ -17,6 +17,7 @@ import { DagStore } from "../src/dag/store"
 import { ensureWorktree, sameRepository } from "../src/dag/worktree"
 import type { DagDefinition, DagNodeDefinition } from "../src/dag/types"
 import { nodeLocationLabel } from "../src/tui/view"
+import { expandTemplate } from "../src/dag/templates"
 
 const cleanup: (() => void)[] = []
 afterEach(() => { while (cleanup.length) cleanup.pop()!() })
@@ -71,6 +72,27 @@ test("aliases resolve asynchronously once per preparation; node defaults, amend,
   const amended = await host.api.wait(run.runID, "owner")
   expect(amended.nodes.find((item) => item.definition.id === "a")?.definition.directory).toBe(f.repoB)
   expect(host.calls.filter((input) => input.node.id === "a")).toHaveLength(2)
+})
+
+test("ultrawork and team templates resolve reference defaults and team worktrees branch from the reference", async () => {
+  const fixtureData = fixture()
+  const host = controller(fixtureData, { defaultModel: () => "test/model" }, () => "VERDICT: PASS")
+  const native = createOpenCodeDagRunner({ location: { directory: fixtureData.home }, experimental: { generate: {} }, session: {
+    create: (input: Record<string, unknown>) => Effect.succeed({ ...input, id: "ses_template" }),
+  } } as never)
+  for (const template of ["ultrawork", "team"]) {
+    const run = await host.api.create(expandTemplate({ template, task: "work", reference: "repo-a", gate: false, iterations: 1 }), "owner")
+    const done = await host.api.wait(run.runID, "owner")
+    expect(done.status).toBe("completed")
+    expect(done.definition).toMatchObject({ reference: "repo-a", directory: fixtureData.repoA })
+    for (const input of host.calls.filter((input) => input.runID === run.runID)) {
+      expect(input.directory).toBe(fixtureData.repoA)
+      if (!input.node.worktree) continue
+      const execution = await Effect.runPromise(native.start(input))
+      expect(sameRepository(execution.directory!, fixtureData.repoA)).toBe(true)
+      expect(sameRepository(execution.directory!, fixtureData.home)).toBe(false)
+    }
+  }
 })
 
 test("unknown/git references, unrelated targets, mismatched pairs and non-agent routing fail closed", async () => {

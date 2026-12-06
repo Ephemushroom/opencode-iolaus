@@ -14,6 +14,8 @@ export interface DagTemplateInput {
   /** The task, in the user's words. Becomes the planner's / worker's prompt body. */
   readonly task: string
   readonly name?: string
+  readonly reference?: string
+  readonly directory?: string
   /** Reviewer lane; defaults to `momus` for plans and `metis`-free `momus` for goals. */
   readonly reviewer?: string
   readonly reviewKind?: "judge" | "agent"
@@ -211,7 +213,7 @@ export function expandTemplate(raw: unknown): DagDefinition {
   const input = raw as Record<string, unknown>
   if (!DAG_TEMPLATE_NAMES.includes(input.template as DagTemplateName)) throw new DagValidationError(`Unknown DAG template: ${String(input.template)}; expected ${DAG_TEMPLATE_NAMES.join(" | ")}`)
   if (typeof input.task !== "string" || !input.task.trim()) throw new DagValidationError("template task must be a nonempty string")
-  for (const key of ["name", "reviewer", "executor", "lead"]) if (input[key] !== undefined && (typeof input[key] !== "string" || !(input[key] as string).trim())) throw new DagValidationError(`template ${key} must be a nonempty string`)
+  for (const key of ["name", "reviewer", "executor", "lead", "reference", "directory"]) if (input[key] !== undefined && (typeof input[key] !== "string" || !(input[key] as string).trim())) throw new DagValidationError(`template ${key} must be a nonempty string`)
   if (input.gate !== undefined && typeof input.gate !== "boolean") throw new DagValidationError("template gate must be a boolean")
   if (input.reviewKind !== undefined && input.reviewKind !== "judge" && input.reviewKind !== "agent") throw new DagValidationError("template reviewKind must be judge or agent")
   if (input.maxAttempts !== undefined && (!Number.isInteger(input.maxAttempts) || (input.maxAttempts as number) < 1)) throw new DagValidationError("template maxAttempts must be a positive integer")
@@ -229,5 +231,7 @@ export function expandTemplate(raw: unknown): DagDefinition {
     return { ...rest, ...(reviewKind === "agent" ? { review: true } : { kind: "judge" }), prompt: node.prompt + instructions }
   })
   return { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
+    ...(typed.reference !== undefined ? { reference: typed.reference } : {}),
+    ...(typed.directory !== undefined ? { directory: typed.directory } : {}),
     ...("loop" in built ? { loop: { ...built.loop, reviewerPrompt: built.loop.reviewerPrompt + instructions } } : {}) }
 }

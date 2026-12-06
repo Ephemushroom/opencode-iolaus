@@ -123,6 +123,8 @@ const inputSchema = {
       properties: {
         template: { type: "string", enum: [...DAG_TEMPLATE_NAMES] },
         task: { type: "string" }, name: { type: "string" }, reviewer: { type: "string" }, executor: { type: "string" }, lead: { type: "string" },
+        reference: DEFINITION_SCHEMA.properties.reference,
+        directory: DEFINITION_SCHEMA.properties.directory,
         reviewKind: { type: "string", enum: ["judge", "agent"], description: "judge is a text-only single call; agent can inspect files/diffs and run checks. Default judge, except hyperplan defaults to agent." },
         gate: { type: "boolean" }, maxAttempts: { type: "integer", minimum: 1 },
         iterations: { type: "integer", minimum: 1, maximum: MAX_LOOP_ROUNDS }, members: { type: "array", items: { type: "string" }, minItems: 2 },

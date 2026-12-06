@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join, relative, isAbsolute, resolve, sep } from "node:path"
 
 export const MUTATION_TOOLS = new Set(["edit", "write", "patch", "apply_patch"])
 
@@ -69,21 +69,29 @@ export function parseVerifyConfig(value: Record<string, unknown>): Omit<VerifyCo
 /** A checker may declare how to parse its output; `location` (default) is `file(line,col)` / `file:line:col`. */
 export type DiagnosticFormat = "location" | "json"
 
-function bin(directory: string, name: string): string {
-  const local = join(directory, "node_modules", ".bin", name)
-  return existsSync(local) ? local : name
+function bin(directory: string, name: string, boundaryRoot: string): string {
+  const boundary = resolve(boundaryRoot)
+  let current = resolve(directory)
+  while (true) {
+    const distance = relative(boundary, current)
+    if (distance === ".." || distance.startsWith(`..${sep}`) || isAbsolute(distance)) return name
+    const local = join(current, "node_modules", ".bin", name)
+    if (existsSync(local)) return local
+    if (current === boundary) return name
+    current = dirname(current)
+  }
 }
 
 /**
  * With no config, checkers are detected from marker files. Every detected
  * command is read-only (no `--fix`, no `--write`) and prints file locations.
  */
-export function detectCheckers(directory: string): Checker[] {
+export function detectCheckers(directory: string, boundaryRoot = directory): Checker[] {
   const has = (...names: string[]) => names.some((name) => existsSync(join(directory, name)))
   const checkers: Checker[] = []
-  if (has("tsconfig.json")) checkers.push({ name: "tsc", argv: [bin(directory, "tsc"), "--noEmit", "--pretty", "false"], extensions: [".ts", ".tsx", ".mts", ".cts"] })
-  if (has("biome.json", "biome.jsonc")) checkers.push({ name: "biome", argv: [bin(directory, "biome"), "lint", "--reporter=github", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".json", ".css"] })
-  else if (has("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", ".eslintrc.json", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc")) checkers.push({ name: "eslint", argv: [bin(directory, "eslint"), "--format", "unix", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"] })
+  if (has("tsconfig.json")) checkers.push({ name: "tsc", argv: [bin(directory, "tsc", boundaryRoot), "--noEmit", "--pretty", "false"], extensions: [".ts", ".tsx", ".mts", ".cts"] })
+  if (has("biome.json", "biome.jsonc")) checkers.push({ name: "biome", argv: [bin(directory, "biome", boundaryRoot), "lint", "--reporter=github", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".json", ".css"] })
+  else if (has("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", ".eslintrc.json", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc")) checkers.push({ name: "eslint", argv: [bin(directory, "eslint", boundaryRoot), "--format", "unix", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"] })
   if (has("pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py", "requirements.txt")) checkers.push({ name: "ruff", argv: ["ruff", "check", "--output-format", "concise", "--no-fix", "."], extensions: [".py", ".pyi"] })
   if (has("Cargo.toml")) checkers.push({ name: "cargo", argv: ["cargo", "check", "--quiet", "--message-format=short"], extensions: [".rs"] })
   if (has("go.mod")) checkers.push({ name: "go vet", argv: ["go", "vet", "./..."], extensions: [".go"] })
@@ -93,11 +101,11 @@ export function detectCheckers(directory: string): Checker[] {
 /**
  * An explicit global verify section suppresses checker detection.
  */
-export function loadVerifyConfig(directory: string, config?: Record<string, unknown>): VerifyConfig {
+export function loadVerifyConfig(directory: string, config?: Record<string, unknown>, boundaryRoot = directory): VerifyConfig {
   if (config) {
     const parsed = parseVerifyConfig(config)
     const disabled = parsed.checkers.length === 0 && parsed.commentPattern === null
     return { ...parsed, source: disabled ? "disabled" : "config" }
   }
-  return { checkers: detectCheckers(directory), timeoutMs: DEFAULT_TIMEOUT_MS, commentPattern: DEFAULT_COMMENT_PATTERN, source: "detected" }
+  return { checkers: detectCheckers(directory, boundaryRoot), timeoutMs: DEFAULT_TIMEOUT_MS, commentPattern: DEFAULT_COMMENT_PATTERN, source: "detected" }
 }

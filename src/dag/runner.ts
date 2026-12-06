@@ -6,6 +6,8 @@ import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuest
 import { ensureWorktree, nodeWorktree } from "./worktree"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
+import { canonicalProject } from "../database"
+import { inside } from "../verify/run"
 
 export interface DagExecutionResult {
   readonly payload: JsonValue
@@ -25,6 +27,7 @@ export interface DagRunnerStart {
   readonly identity?: DagExecutionIdentity
   /** The run's working directory; omitted, the plugin's project directory. */
   readonly directory?: string
+  readonly planDirectory?: string
   /**
    * A model-failure retry: switch this earlier execution's session to the node's model and tell it to continue,
    * instead of creating a new session. Its history (task, supplements, completed tools) stays in place.
@@ -292,7 +295,11 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },
-        ...(input.runID ? { permissions: [{ action: "question", resource: "*", effect: "deny" as const }] } : {}),
+        ...(input.runID ? { permissions: [
+          { action: "question", resource: "*", effect: "deny" as const },
+          ...(input.planDirectory && !inside(canonicalProject(directory), canonicalProject(input.planDirectory))
+            ? [input.planDirectory, `${input.planDirectory}/*`].map((resource) => ({ action: "external_directory", resource, effect: "allow" as const })) : []),
+        ] } : {}),
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })

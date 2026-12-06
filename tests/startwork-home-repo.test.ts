@@ -9,7 +9,8 @@ import { createDagController, type DagController, type DagControllerOptions } fr
 import { resolveDirectories, type DagReference } from "../src/dag/directory"
 import { DagValidationError } from "../src/dag/errors"
 import { validateDefinition } from "../src/dag/graph"
-import { runnerFromPromise } from "../src/dag/runner"
+import { createOpenCodeDagRunner, runnerFromPromise, type DagRunnerStart } from "../src/dag/runner"
+import { evaluate, type PermissionRule } from "../src/ast-grep/permissions"
 import { ensureWorktree } from "../src/dag/worktree"
 import type { DagDefinition } from "../src/dag/types"
 import { parseOptions } from "../src/options"
@@ -241,6 +242,35 @@ test("the scheduler runs different repositories together and never overlaps the 
   expect((await Effect.runPromise(host.node(run.runID, "owner", "fix"))).status).toBe("skipped")
   await Effect.runPromise(host.approve(run.runID, "owner", "accept"))
   expect((await Effect.runPromise(host.wait(run.runID, "owner"))).status).toBe("completed")
+})
+
+test("authorized runs pass authoritative plan access scoped to exactly one plan to foreign sessions", async () => {
+  const fixtureData = fixture(), calls: DagRunnerStart[] = []
+  writePlan(fixtureData.home, [ticketText("repo-a")])
+  const paused = Promise.withResolvers<void>()
+  const host = controller(fixtureData, {
+    runner: runnerFromPromise({ async start(input) { calls.push(input); return { nodeID: input.node.id, attempt: 1, sessionID: `ses_${input.node.id}` } }, async wait() { return { payload: { text: "VERDICT: PASS" } } }, async cancel() {} }),
+    onEvent: (event) => { if (event.type === "node.waiting") paused.resolve() },
+  })
+  await Effect.runPromise(host.create(prepare(fixtureData).definition, "owner", "cross-sync"))
+  await paused.promise
+  const planDirectory = join(fixtureData.home, ".iolaus/plans/cross-sync")
+  expect(calls.length).toBeGreaterThan(0)
+  expect(calls.every((input) => input.planDirectory === planDirectory)).toBe(true)
+  const sessions: { permissions?: PermissionRule[] }[] = []
+  const runner = createOpenCodeDagRunner({ location: { directory: fixtureData.home }, experimental: { generate: {} }, session: {
+    create: (input: { permissions?: PermissionRule[] }) => { sessions.push(input); return Effect.succeed({ id: "ses_plan" }) },
+  } } as never)
+  const input = calls[0]
+  await Effect.runPromise(runner.start(input))
+  const rules: PermissionRule[] = [{ action: "external_directory", resource: "*", effect: "deny" }, ...sessions[0].permissions ?? []]
+  for (const path of [planDirectory, join(planDirectory, "spec.md"), join(planDirectory, "tickets/01-slice.md")]) expect(evaluate("external_directory", path, rules)).toBe("allow")
+  for (const path of [`${planDirectory}-other/spec.md`, join(fixtureData.home, "file.txt")]) expect(evaluate("external_directory", path, rules)).toBe("deny")
+  expect(evaluate("edit", join(planDirectory, "spec.md"), rules)).toBe("ask")
+  for (const extra of [{ planDirectory: undefined }, { runID: undefined }, { node: { ...input.node, directory: fixtureData.home } }]) {
+    await Effect.runPromise(runner.start({ ...input, ...extra }))
+    expect(sessions.at(-1)?.permissions?.some((rule) => rule.action === "external_directory")).not.toBe(true)
+  }
 })
 
 test("foreign lineage anchors Atlas and nested Atlas to Home Repo, including tool and reply admission and revocation", async () => {

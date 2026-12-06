@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs"
 import { isAbsolute, relative, resolve } from "node:path"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import {
@@ -6,15 +7,17 @@ import {
   type NormalizedMatch,
 } from "@iolaus/ast-grep-core"
 import { blockedResources, type PermissionRule } from "./permissions"
+import type { DagReference } from "../dag/directory"
 
 export const AST_GREP_NAMESPACE = "ast_grep"
 export const AST_GREP_NAMESPACE_DESCRIPTION =
-  "Structural code search and codemods with ast-grep. Prefer ast_grep.search over grep whenever the question is about code shape (calls, declarations, imports, JSX, class members) rather than text; use ast_grep.rewrite for codemods (dry-run by default) and ast_grep.scan for YAML rules. Paths are relative to the session directory."
+  "Structural code search and codemods with ast-grep. Prefer ast_grep.search over grep whenever the question is about code shape (calls, declarations, imports, JSX, class members) rather than text; use ast_grep.rewrite for codemods (dry-run by default) and ast_grep.scan for YAML rules. Paths are relative to the session directory or the registered reference root."
 
 /** What the tools need from the host, per call. */
 export interface AstGrepHost {
   readonly directory: (sessionID: string) => Promise<string>
   readonly rules: (sessionID: string, agent: string) => Promise<readonly PermissionRule[]>
+  readonly references?: () => Promise<readonly DagReference[]>
   readonly trace?: (event: string, data: Record<string, unknown>) => void
 }
 
@@ -27,7 +30,7 @@ const STRICTNESS = ["cst", "smart", "ast", "relaxed", "signature"] as const
 const PATTERN_BYTES_NOTE = "Max 16 KiB (16384 BYTES, UTF-8) — the limit counts bytes, not characters."
 const REWRITE_BYTES_NOTE = "Max 64 KiB (65536 BYTES, UTF-8) — the limit counts bytes, not characters."
 
-const paths = { type: "array", minItems: 1, maxItems: 64, items: { type: "string", minLength: 1, maxLength: 4096 }, description: "Files or directories, relative to the session directory. Required — there is no implicit '.' default." } as const
+const paths = { type: "array", minItems: 1, maxItems: 64, items: { type: "string", minLength: 1, maxLength: 4096 }, description: "Files or directories, relative to the session directory or reference root. Required — there is no implicit '.' default." } as const
 const globs = { type: "array", maxItems: 32, items: { type: "string", minLength: 1, maxLength: 1024 }, description: "Optional include/exclude globs passed through to ast-grep." } as const
 const maxMatches = { type: "integer", minimum: 1, maximum: 500, description: "Maximum matches to return (default 50)." } as const
 const timeoutMs = { type: "integer", minimum: 1000, maximum: 300000, description: "Whole-call timeout budget in milliseconds (default 300000)." } as const
@@ -38,6 +41,7 @@ const language = { type: "string", enum: [...LANGUAGES], description: "Language 
 const selector = { type: "string", minLength: 1, maxLength: 128, description: "Optional sub-node selector." } as const
 const strictness = { type: "string", enum: [...STRICTNESS], description: "Match strictness (default smart)." } as const
 const force = { type: "boolean", description: "Bypass non-fatal pattern hint rejections." } as const
+const reference = { type: "string", minLength: 1, description: "Registered reference alias. Paths are relative to its canonical root instead of the session directory. Git references allow only read-only searches and dry runs." } as const
 
 const match = {
   type: "object",
@@ -91,26 +95,41 @@ function scopeError(directory: string, targets: readonly string[], rules: readon
   return blocked.length ? `Outside the session directory and not allowed by external_directory permission: ${blocked.join(", ")}. Use native read or grep, which can ask for approval.` : undefined
 }
 
-function editVeto(directory: string, rules: readonly PermissionRule[]) {
+function editVeto(sessionDirectory: string, directory: string, rules: readonly PermissionRule[]) {
   return (matches: readonly NormalizedMatch[]): string | undefined => {
-    const files = [...new Set(matches.map((m) => relative(directory, resolve(directory, m.path))))]
+    const files = [...new Set(matches.map((match) => {
+      const path = resolve(directory, match.path)
+      return inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path
+    }))]
     const blocked = blockedResources("edit", files, rules)
     return blocked.length ? `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.` : undefined
   }
 }
 
 export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
-  const run = (kind: "search" | "rewrite" | "scan", execute: (raw: Record<string, unknown>, directory: string, rules: readonly PermissionRule[], context: ToolContext) => Promise<Payload>) =>
+  const run = (kind: "search" | "rewrite" | "scan", execute: (raw: Record<string, unknown>, directory: string, rules: readonly PermissionRule[], context: ToolContext, sessionDirectory: string) => Promise<Payload>) =>
     async (raw: unknown, context: ToolContext) => {
       const sessionID = String(context.sessionID)
       const input = (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
       let payload: Payload
       if (input.workdir !== undefined) payload = invalid(kind, "workdir is fixed to the session directory; pass paths relative to it instead.")
       else {
-        const [directory, rules] = await Promise.all([host.directory(sessionID), host.rules(sessionID, String(context.agent))])
+        const [sessionDirectory, rules] = await Promise.all([host.directory(sessionID), host.rules(sessionID, String(context.agent))])
+        let directory = sessionDirectory
+        let referenceError: string | undefined
+        if (input.reference !== undefined) {
+          try {
+            if (typeof input.reference !== "string" || !input.reference.trim()) throw new Error("reference must be a nonempty alias")
+            const target = (await host.references?.())?.find((entry) => entry.name === input.reference)
+            if (!target) throw new Error(`Unknown reference: ${input.reference}`)
+            if (target.source.type === "git" && kind !== "search" && input.apply === true) throw new Error(`Cannot apply changes to read-only git reference: ${input.reference}`)
+            directory = realpathSync(target.path)
+          } catch (error) { referenceError = error instanceof Error ? error.message : String(error) }
+        }
         const targets = [...(Array.isArray(input.paths) ? input.paths.filter((p): p is string => typeof p === "string") : []), ...(typeof input.ruleFile === "string" ? [input.ruleFile] : [])]
-        const scoped = scopeError(directory, targets, rules)
-        payload = scoped ? invalid(kind, scoped) : await execute(input, directory, rules, context)
+        const scoped = referenceError ?? scopeError(directory, targets, rules)
+        const { reference: _reference, ...args } = input
+        payload = scoped ? invalid(kind, scoped) : await execute(args, directory, rules, context, sessionDirectory)
       }
       host.trace?.("iolaus.ast_grep.call", {
         tool: kind, sessionID, agent: String(context.agent), ok: payload.ok, code: payload.error?.code ?? null,
@@ -122,8 +141,8 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
   return [
     {
       name: "search",
-      description: `${SEARCH_TOOL_DESCRIPTION} Paths are relative to the session directory.`,
-      input: { type: "object", properties: { pattern, language, paths, globs, selector, strictness, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "language", "paths"], additionalProperties: false },
+      description: `${SEARCH_TOOL_DESCRIPTION} Paths are relative to the session directory or the registered reference root.`,
+      input: { type: "object", properties: { reference, pattern, language, paths, globs, selector, strictness, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "language", "paths"], additionalProperties: false },
       output,
       options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "grep" },
       execute: run("search", async (raw, directory, _rules, context) => {
@@ -134,21 +153,21 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
     },
     {
       name: "rewrite",
-      description: `${REWRITE_TOOL_DESCRIPTION} Applying also requires edit permission on every file in the preview. Paths are relative to the session directory.`,
-      input: { type: "object", properties: { pattern, rewrite: { type: "string", description: `Replacement code; empty deletes the match. ${REWRITE_BYTES_NOTE}` }, language, paths, globs, selector, strictness, apply: { type: "boolean", description: "Write the rewrite to disk. Default false (dry run)." }, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "rewrite", "language", "paths"], additionalProperties: false },
+      description: `${REWRITE_TOOL_DESCRIPTION} Applying also requires edit permission on every file in the preview. Paths are relative to the session directory or reference root; git references are read-only.`,
+      input: { type: "object", properties: { reference, pattern, rewrite: { type: "string", description: `Replacement code; empty deletes the match. ${REWRITE_BYTES_NOTE}` }, language, paths, globs, selector, strictness, apply: { type: "boolean", description: "Write the rewrite to disk. Default false (dry run)." }, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "rewrite", "language", "paths"], additionalProperties: false },
       output,
       options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" },
-      execute: run("rewrite", (raw, directory, rules, context) =>
-        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(directory, rules) })),
+      execute: run("rewrite", (raw, directory, rules, context, sessionDirectory) =>
+        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, rules) })),
     },
     {
       name: "scan",
-      description: `${SCAN_TOOL_DESCRIPTION} Applying fixes also requires edit permission on every file in the preview. Paths are relative to the session directory.`,
-      input: { type: "object", properties: { ruleFile: { type: "string", minLength: 1, maxLength: 4096, description: "Path to a YAML rule file. Mutually exclusive with inlineRules." }, inlineRules: { type: "string", minLength: 1, description: `Inline YAML rule text. Mutually exclusive with ruleFile. ${REWRITE_BYTES_NOTE}` }, paths, globs, maxMatches, timeoutMs, includeHidden, followSymlinks, includeMetadata: { type: "boolean", description: "Include rule metadata in each match." }, apply: { type: "boolean", description: "Write rule fixes to disk. Default false (dry run)." } }, required: ["paths"], additionalProperties: false },
+      description: `${SCAN_TOOL_DESCRIPTION} Applying fixes also requires edit permission on every file in the preview. Paths are relative to the session directory or reference root; git references are read-only.`,
+      input: { type: "object", properties: { reference, ruleFile: { type: "string", minLength: 1, maxLength: 4096, description: "Path to a YAML rule file. Mutually exclusive with inlineRules." }, inlineRules: { type: "string", minLength: 1, description: `Inline YAML rule text. Mutually exclusive with ruleFile. ${REWRITE_BYTES_NOTE}` }, paths, globs, maxMatches, timeoutMs, includeHidden, followSymlinks, includeMetadata: { type: "boolean", description: "Include rule metadata in each match." }, apply: { type: "boolean", description: "Write rule fixes to disk. Default false (dry run)." } }, required: ["paths"], additionalProperties: false },
       output,
       options: { namespace: AST_GREP_NAMESPACE, permission: "grep" },
-      execute: run("scan", (raw, directory, rules, context) =>
-        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(directory, rules) })),
+      execute: run("scan", (raw, directory, rules, context, sessionDirectory) =>
+        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, rules) })),
     },
   ] as unknown as Info[]
 }

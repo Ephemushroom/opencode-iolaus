@@ -37,6 +37,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Runtime
 
+- Reference MCP reattachment fingerprints `opencode.json`/`opencode.jsonc` by mtime and size,
+  reconciles reference-owned servers, and reloads only changed server maps. `reference.updated`
+  removes retired roots and invalidates signatures; traces include `updated` and `removed`.
+
 - Home Repo support: Prometheus and planning children may write root or nested
   `GLOSSARY.md` / `GLOSSARY-MAP.md`. Attaching a registered local reference loads
   its JSON/JSONC MCP servers with `referenceMcp: "remote-only"` by default (`"all"`
@@ -49,8 +53,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   in that repository. Git-source references and unrelated directories are refused.
   Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
 
-- Iolaus is written against `@opencode/plugin/effect` targeting OpenCode 2.4.3
-  (`@opencode/plugin: 2.4.3`, `@opencode/schema: 2.4.3`). The entry is
+- Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.5
+  (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.5`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
   `command.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
   `tool.hook`, `rpc.register`) is an Effect in the plugin's `Scope`, and the
@@ -280,7 +284,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   propagates it to nested Atlas; tools and replies revalidate there, so deleting
   or invalidating the authoritative plan revokes writes. Authorized run directories
   cannot be amended. Foreign ticket prompts use absolute Home Repo plan paths;
-  reading them still requires host external-directory permission.
+  foreign children receive exact-directory and descendant external-directory allows for that
+  authorized plan only. Edit permissions and Atlas plan revalidation remain unchanged.
   Reviews/fix inspect all targets from Home Repo, or run in the sole target.
   After `accept`, `--make-pr` adds one authorized `pr-<repo>` per repository and
   `--ship` adds its `ship-<repo>` (single-target IDs stay `pr`/`ship`). PR tasks use
@@ -309,8 +314,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `astGrep: false` option disables them. `search` and `scan` carry `grep`
   permission and `rewrite` carries `edit`, so the host hides them per agent.
   Plugin tools cannot raise permission prompts, so writes re-check `edit` on
-  every previewed file and paths outside the session directory re-check
-  `external_directory`; only an explicit `allow` passes.
+  every previewed file. All tools accept a registered `reference` alias as their canonical
+  workdir; Git references permit only reads/dry runs. Paths outside the chosen root re-check
+  `external_directory`; only an explicit `allow` passes. Edit resources stay session-relative
+  or absolute outside the session, so reference routing cannot borrow local planner allowances.
 - `src/mcp.ts` registers the remote MCP servers `context7`
   (`mcp.context7.com`, `CONTEXT7_API_KEY` optional) and `grep_app`
   (`mcp.grep.app`, anonymous) through `ctx.mcp.transform`, skipping any name
@@ -364,6 +371,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   in other files is still a pass for this edit. Hook failures never
   fail the edit. GPT model IDs get `patch` instead of `edit`/`write`; paths are
   taken from `*** Update/Add File:` headers as well as `filePath`/`path`.
+  Auto-detected local checks use the nearest checker root within the session and find hoisted
+  binaries up to the session root; nested diagnostics use repo-relative paths and package labels.
+  Explicit global checker configuration retains the session-root working directory.
 - DAG nodes execute through native OpenCode child sessions using the registered
   Iolaus Agent IDs: `sisyphus`, `hephaestus`, `prometheus`,
   `atlas`, the specialists, or a category lane named after the category
@@ -475,7 +485,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `review: true`, so its verdict still shows without changing how it runs.
   Stored `includes` conditions keep their original meaning.
   `reviewer`, `executor`, `gate: false`, `iterations`
-  and `maxAttempts` are overrides. Templates have no tier exemption: admission
+  and `maxAttempts` are overrides. All templates accept `reference`/`directory` run defaults,
+  preserved by planning inheritance; team worktrees branch from that target. Templates have no tier exemption: admission
   checks the expanded nodes, overrides included. `ultrawork` fits Sisyphus,
   `goal-review` Hephaestus, `hyperplan` Prometheus; `plan-review` mixes
   Prometheus and Sisyphus, so every Iolaus primary is refused it.
@@ -578,6 +589,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   cursor `{updatedAt, runID}` returned as `nextCursor` when an older page exists.
   Both return the session's full project-scoped `total`. RPC output omits
   undefined fields (host validates JSON before the schema).
+  Graph content remeasurement does not restart selected-card reveal; manual scrolling is retained.
   Do not claim a feature as
   implemented until its runtime QA evidence exists under `.iolaus/evidence/`.
 

@@ -1,6 +1,6 @@
 {
   "name": "opencode-iolaus",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Iolaus for OpenCode 2: OMO-derived agents, explicit modes, model-family selection, durable DAG orchestration and TUI.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE.md",
@@ -32,7 +32,7 @@
     "prepack": "bun run check:package"
   },
   "peerDependencies": {
-    "@opencode/plugin": "2.4.3",
+    "@opencode/plugin": "^2.4.3",
     "effect": "4.1.0",
     "@opentui/core": ">=0.9.9",
     "@opentui/solid": ">=0.9.9",
@@ -45,15 +45,15 @@
     "zod": "4.1.8"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.4.3",
+    "@opencode/plugin": "2.4.5",
     "@opentui/solid": "0.9.9",
     "solid-js": "1.9.12",
     "@types/bun": "latest",
     "@types/js-yaml": "^4.0.9",
     "typescript": "^5.9.3",
     "js-yaml": "4.1.1",
-    "@opencode/schema": "2.4.3",
-    "@opencode/theme": "2.4.3",
+    "@opencode/schema": "2.4.5",
+    "@opencode/theme": "2.4.5",
     "@opentui/core": "0.9.9"
   },
   "workspaces": [
