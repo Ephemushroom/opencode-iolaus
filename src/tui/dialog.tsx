@@ -1,6 +1,6 @@
 import { usePlugin } from "@opencode/plugin/tui"
 import type { Context } from "@opencode/plugin/tui/context"
-import { SyntaxStyle, type BoxRenderable, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
+import { SyntaxStyle, measureEditText, type BoxRenderable, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
 
 type FormInfo = NonNullable<ReturnType<Context["data"]["session"]["form"]["list"]>>[number]
 type FormField = FormInfo["fields"][number]
@@ -55,6 +55,7 @@ import {
   runLabelColor,
   runModelSummary,
   runReviewSummary,
+  runSharedWorktree,
   runStatusColor,
   runStatusGlyph,
   settledCount,
@@ -846,6 +847,14 @@ export function DagDialog(props: {
       <Show when={state().status === "ready" && !run()}><text fg={theme().text.muted}>This flow is no longer available.</text></Show>
       <Show when={run()}>{(value) => {
         const review = () => runReviewSummary(value())
+        const shared = createMemo(() => runSharedWorktree(value()))
+        const statusText = () => `${runStatusGlyph(value(), frame())} ${runHeadline(value(), now())}  `
+        const sharedWidth = () => {
+          const bar = progressBar(settledCount(value()), value().nodes.length)
+          const progress = `${bar.done}${bar.rest} ${bar.count}${value().generation > 1 ? ` · gen ${value().generation}` : ""}`
+          const summary = review()
+          return contentWidth() - measureEditText(`${statusText()}${progress}${summary ? `  ·  ${summary.label}` : ""}`, { widthMethod: context.renderer.widthMethod }) - 2
+        }
         const doing = () => runDoingSummary(value())
         const models = () => {
           const budget = Math.max(0, (contentWidth() || 80) - doing().length - 3)
@@ -861,12 +870,20 @@ export function DagDialog(props: {
         const separatorWidth = () => Math.max(10, (layout().detailWidth || contentWidth() || 80) - 4)
         const hasActions = () => hasSession() || waiting() || answerable() || hasPendingPrompt() || retryable()
         return <>
-        <box flexDirection="row" width="100%">
-          <text flexShrink={0} fg={runStatusColor(value(), theme(), context.themeMode)}>{`${runStatusGlyph(value(), frame())} ${runHeadline(value(), now())}  `}</text>
-          <Progress run={value()} context={context} theme={theme()} />
+        <box flexDirection="row" width="100%" height={1} flexShrink={0}>
+          <text flexShrink={0} wrapMode="none" fg={runStatusColor(value(), theme(), context.themeMode)}>{statusText()}</text>
+          <box flexShrink={0} height={1}><Progress run={value()} context={context} theme={theme()} /></box>
           <Show when={review()}>{(summary) => (
             <text flexShrink={1} wrapMode="none" truncate fg={toneColor(summary().tone, theme(), context.themeMode)}>{`  ·  ${summary().label}`}</text>
           )}</Show>
+          <Show when={shared()}>{(location) => <Show when={sharedWidth() >= 8}>
+            <box height={1} marginLeft={2} flexShrink={1} minWidth={0}>
+              <CapsuleRow width={sharedWidth()} rounded={rounded()} labels={[
+                ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),
+                { icon: "⎇", text: location().branch, ...capsules().worktree },
+              ]} />
+            </box>
+          </Show>}</Show>
         </box>
         <Show when={showRunDoingSummary(value())}><box flexDirection="row" width="100%">
           <text flexShrink={1} wrapMode="none" truncate fg={outcomeColor()}>{doing()}</text>
@@ -907,10 +924,10 @@ export function DagDialog(props: {
                           <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                         </box>
                         <Show when={displayNodeName(node, value().observed).secondary}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
-                        <Show when={nodeCardLocation(node, value().directory ?? target().directory)}>{(location) => <Show when={location().path} fallback={
+                        <Show when={nodeCardLocation(node, value().directory ?? target().directory, { omitSharedWorktree: Boolean(shared()) })}>{(location) => <Show when={location().path} fallback={
                           <CapsuleRow width={cardWidth() - 4} rounded={rounded()} labels={[
                             ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),
-                            ...(location().worktree ? [{ text: location().worktree!, ...capsules().worktree }] : []),
+                            ...(location().worktree ? [{ icon: "⎇", text: node.branch || "worktree", ...capsules().worktree }] : []),
                           ]} />
                         }>{(label) => <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>}</Show>
                         <box flexDirection="row">

@@ -204,15 +204,20 @@ export function supportsRoundedCapsules(
 
 export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: "worktree" | "reference" | "neutral") {
   const light = mode === "light"
-  const bg = RGBA.fromHex(tone === "worktree" ? light ? "#dcedfc" : "#1b3144"
-    : tone === "reference" ? light ? "#ece6f6" : "#363044"
+  const bg = RGBA.fromHex(tone === "worktree" ? light ? "#ecece8" : "#24242c"
+    : tone === "reference" ? light ? "#efebf5" : "#272430"
     : light ? "#d5d5d5" : "#3a3a3a")
-  const fg = tone === "worktree" ? RGBA.fromHex(light ? "#15599c" : "#7cc4fa")
-    : tone === "reference" ? RGBA.fromHex(light ? "#60478c" : "#c8b6ea") : theme.text.base
+  const fg = RGBA.fromHex(tone === "worktree" ? light ? "#52535a" : "#a8abb6"
+    : tone === "reference" ? light ? "#5e4e7e" : "#b1a4cc" : light ? "#525252" : "#b6b6b6")
   const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
-  const contrast = tone === "neutral" ? 1.10 : tone === "worktree" && !light ? 1.15 : 1.08
+  const contrast = tone === "neutral" ? 1.10 : 1.08
   const background = calibrateColor(bg, surface, mode, contrast)
-  return { bg: background, fg: calibrateColor(fg, { ...surface, background: { base: background } }, mode) }
+  const filled = { ...surface, background: { base: background } }
+  return {
+    bg: background,
+    fg: calibrateColor(fg, filled, mode),
+    ...(tone === "worktree" ? { iconFg: calibrateColor(RGBA.fromHex(light ? "#3b6b9b" : "#7ba6ce"), filled, mode) } : {}),
+  }
 }
 
 /** Return a palette whose semantic feedback/action colors meet WCAG AA contrast (4.5:1), memoized per palette/surface. */
@@ -1051,8 +1056,17 @@ export function formatDisplayPath(path: string): string {
 
 type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>
 
-export function nodeCardLocation(node: LocationNode, defaultDirectory?: string) {
+export function runSharedWorktree(run: Pick<DagViewRun, "nodes">) {
+  const agents = run.nodes.filter((node) => node.kind !== "gate" && node.kind !== "judge")
+  const first = agents[0]
+  if (agents.length < 2 || !agents.every((node) => node.worktree === true &&
+    (node.reference ?? "") === (first.reference ?? "") && (node.branch ?? "") === (first.branch ?? ""))) return undefined
+  return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch || "worktree" }
+}
+
+export function nodeCardLocation(node: LocationNode, defaultDirectory?: string, options?: { omitSharedWorktree?: boolean }) {
   if (node.kind === "gate" || node.kind === "judge") return undefined
+  if (options?.omitSharedWorktree && node.worktree) return undefined
   if (node.reference || node.worktree) return {
     reference: node.reference ? `@${node.reference}` : undefined,
     worktree: node.worktree ? `⎇ ${node.branch || "worktree"}` : undefined,

@@ -6,5 +6,7 @@ test("capsules stay inside adjacent cards, upgrade reactively, paint exact surfa
   expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
   expect(stdout).toContain("CAPSULE_RENDER_PASS")
   expect(stdout).toContain("CAPSULE_CARD_LAYOUTS_PASS 1440")
+  expect(stdout).toContain("CAPSULE_ICON_COLORS_PASS")
   expect(stdout).toContain("CAPSULE_TEXT_LAYOUTS_PASS 32")
+  expect(stdout).toContain("CAPSULE_COMPACT_LAYOUTS_PASS 10")
 }, 45000)
