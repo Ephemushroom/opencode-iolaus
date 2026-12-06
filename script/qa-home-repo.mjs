@@ -279,6 +279,7 @@ try {
   keys("Enter")
   await until(() => pane().includes("@repo-a") && pane().includes("@repo-b"), "reference labels on node cards")
   writeFileSync(join(evidence, "tui-cards.txt"), pane())
+  assert.match(pane(), /◎ quick/, "reference cards show a crisp model glyph and agent")
   keys("Enter")
   await until(() => pane().includes("Node details") && pane().includes("@repo-a:"), "reference detail metadata")
   const detailText = (screen) => {
@@ -288,6 +289,7 @@ try {
   assert.ok(detailText(pane()).includes(`repo-a-wt/iolaus-${run.runID.slice(0, 8)}-a`), "details must show actual worktree, not repository base")
   assert.ok(detailText(pane()).includes(`(wt·iolaus/${run.runID.slice(0, 8)}-a)`))
   writeFileSync(join(evidence, "tui-details.txt"), pane())
+  assert.match(pane(), /Done · quick · ◎ openai\/gpt-5\.5/)
   tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
   await until(() => pane().includes("Graph") && pane().includes("@repo-a:"), "narrow reference details")
   writeFileSync(join(evidence, "tui-narrow.txt"), pane())

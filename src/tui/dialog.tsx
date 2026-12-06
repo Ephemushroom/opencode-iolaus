@@ -10,6 +10,8 @@ import { trace } from "../trace"
 import { useDagData, useNow, useWideDialog } from "./hooks"
 import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, dialogWidth, revealScroll } from "./layout"
 import { openNodeSession, sessionUnavailable } from "./navigation"
+import { ModelIcon } from "./model-icon"
+import { resolveModelFamily } from "./model-icons"
 import {
   borderTitle,
   calibratedTheme,
@@ -876,6 +878,9 @@ export function DagDialog(props: {
                         <Show when={displayNodeName(node, value().observed).secondary}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
                         <Show when={nodeLocationLabel(node, false, value().directory ?? target().directory)}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
                         <box flexDirection="row">
+                          <Show when={node.kind !== "gate" && resolveModelFamily(node.model)}>
+                            <box flexShrink={0} marginRight={1}><ModelIcon model={node.model} renderer={context.renderer} theme={theme()} mode={context.themeMode} /></box>
+                          </Show>
                           <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{nodeCardModelLine(node)}</text>
                           <Show when={hint()}>{(badge) => (
                             <text flexShrink={0} marginLeft={1} fg={actionHintColor(badge().tone)} attributes={1}>{badge().label}</text>
@@ -980,13 +985,33 @@ export function DagDialog(props: {
                         <box flexDirection="row" flexWrap="wrap" columnGap={1}>
                           <text fg={nodeStatusColor(node(), theme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
                           <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
+                          <Show when={node().model}>
+                            <text fg={theme().text.muted}>·</text>
+                            <ModelIcon model={node().model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
+                            <text fg={theme().text.muted}>{node().model}</text>
+                          </Show>
+                          <Show when={node().attempt > 1}><text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text></Show>
                         </box>
                         <Show when={nodeLocationLabel(node(), true, value().directory ?? target().directory)}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
                         <Show when={modelChain()!.fallbacks.length > 0}>
-                          <text fg={theme().text.muted}>Fallbacks: {modelChain()!.fallbacks.join(" → ")}</text>
+                          <box flexDirection="row" flexWrap="wrap" columnGap={1}>
+                            <text fg={theme().text.muted}>Fallbacks:</text>
+                            <For each={modelChain()!.fallbacks}>{(model, index) => <>
+                              <Show when={index() > 0}><text fg={theme().text.muted}>→</text></Show>
+                              <ModelIcon model={model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
+                              <text fg={theme().text.muted}>{model}</text>
+                            </>}</For>
+                          </box>
                         </Show>
                         <Show when={modelChain()!.failed.length > 0}>
-                          <text fg={theme().text.feedback.error.base}>Failed models: {modelChain()!.failed.join(", ")}</text>
+                          <box flexDirection="row" flexWrap="wrap" columnGap={1}>
+                            <text fg={theme().text.feedback.error.base}>Failed models:</text>
+                            <For each={modelChain()!.failed}>{(model, index) => <>
+                              <Show when={index() > 0}><text fg={theme().text.feedback.error.base}>,</text></Show>
+                              <ModelIcon model={model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
+                              <text fg={theme().text.feedback.error.base}>{model}</text>
+                            </>}</For>
+                          </box>
                         </Show>
                         <Show when={nodeRelations(node(), value())}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
                         <text fg={theme().border?.base ?? theme().text.muted}>· · ·</text>
