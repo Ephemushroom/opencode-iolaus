@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 144ms · 3000.0 tok/s                                                                             IOLAUS_TUI_QA_DONE
+
+  ┃  ‹ All flows                                                                                                                                  esc close
+  ┃  Flow · Seeded history 001
+  ┃  ✓ done in 1s  ━━━━━━━━━━━━ 1/1
+     Outcome: completed (1/1 settled) · quick · gpt-5.5
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › archive                                ┃     │ ✓ archive · Archive check                                                                   ✕  │
+        ┃ Archive check                            ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-detail-header-      │
+                                                         │            polish/.iolaus/evidence/20261206-1800-tui-detail-polish-final/sandbox-bWTKgI/       │
+                                                         │            project                                                                             │
+                                                         │  Failed    ✳ claude-old, ◈ deepseek-old                                                        │
+                                                         │  Fallbacks ◎ gpt-fallback → ✦ gemini-fallback                                                  │
+                                                         │                                                                                                │
+                                                         │ Task                                                                                           │
+                                                         │ Check the archived run                                                                         │
+                                                         │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.…/evidence/20261206-1800-tui-detail-polish-final/sandbox-bWTKgI/project:main  15 (0%) · $0.01  ctrl+p commands    /…/202612…/sandbox-bWTKgI/project:main
+

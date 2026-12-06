@@ -20,6 +20,7 @@ export interface DagTheme {
   readonly text: {
     readonly base: RGBA
     readonly muted: RGBA
+    readonly faint?: RGBA
     readonly action: { readonly primary: { readonly base: RGBA } }
     readonly feedback: {
       readonly success: { readonly base: RGBA }
@@ -30,7 +31,13 @@ export interface DagTheme {
   }
   readonly background?: {
     readonly base: RGBA
-    readonly raised?: { readonly base: RGBA }
+    readonly raised?: { readonly base: RGBA; readonly high?: RGBA }
+    readonly feedback?: {
+      readonly success?: { readonly base: RGBA }
+      readonly warning?: { readonly base: RGBA }
+      readonly error?: { readonly base: RGBA }
+      readonly info?: { readonly base: RGBA }
+    }
   }
   readonly border?: { readonly base: RGBA }
   readonly increase?: (color: RGBA, amount?: number) => RGBA
@@ -141,6 +148,37 @@ export function calibrateColor(base: RGBA, theme: DagTheme, mode?: ThemeMode, mi
 }
 
 const paletteCache = new WeakMap<DagTheme, Map<string, DagTheme>>()
+
+export function detailMetaBackdrop(theme: DagTheme, mode: ThemeMode): RGBA {
+  const raised = theme.background?.raised?.base ?? RGBA.fromHex(mode === "light" ? "#efeff0" : "#232329")
+  const resolved = resolveBackdrop({ ...theme, background: { base: raised } }, mode)!
+  const surface = resolveBackdrop(theme, mode)!
+  if (contrastRatio(resolved, surface) >= 1.05) return resolved
+  const [red, green, blue] = surface.toInts()
+  return mixOpaque([red, green, blue], mode === "light" ? BLACK_RGBA : WHITE_RGBA, 0.08)
+}
+
+export function detailChipColors(theme: DagTheme, mode: ThemeMode, tone: "neutral" | "primary" | "success" | "error" | "info" | "warning" | "tab" | "close") {
+  const raised = detailMetaBackdrop(theme, mode)
+  const semantic = tone === "success" || tone === "error" || tone === "info" || tone === "warning"
+  const background = tone === "tab" ? theme.text.action.primary.base
+    : tone === "close" ? raised
+    : semantic ? theme.background?.feedback?.[tone]?.base ?? raised
+    : theme.background?.raised?.high ?? raised
+  const surface = { ...theme, background: { base: background } }
+  let bg = resolveBackdrop(surface, mode)!
+  const foreground = tone === "tab" ? resolveBackdrop(theme, mode)!
+    : tone === "close" ? theme.text.muted
+    : tone === "neutral" ? theme.text.base
+    : semantic ? theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
+    : theme.text.action.primary.base
+  const backdrop = resolveBackdrop(theme, mode)!
+  if (tone !== "tab" && tone !== "close" && contrastRatio(bg, backdrop) < 1.05) {
+    const [red, green, blue] = backdrop.toInts()
+    bg = semantic ? mixOpaque([red, green, blue], foreground, 0.12) : raised
+  }
+  return { bg, fg: calibrateColor(foreground, { ...surface, background: { base: bg } }, mode) }
+}
 
 function rgbaKey(color: RGBA | undefined): string {
   return color ? color.toInts().join(",") : ""
@@ -993,9 +1031,9 @@ export function nodeLocationLabel(
   }
   const directory = node.directory ?? defaultDirectory
   if (!directory) return node.reference ? `@${node.reference}` : undefined
-  const tag = node.reference ? `@${node.reference}` : node.worktree ? "wt" : "dir"
-  const info = [node.reference && node.worktree ? "wt" : "", node.branch].filter(Boolean).join(" · ")
-  return `${tag}: ${formatDisplayPath(directory)}${info ? ` (${info})` : ""}`
+  const prefix = node.reference ? `@${node.reference}: ` : ""
+  const info = [node.worktree ? "wt" : "", node.branch].filter(Boolean).join(" · ")
+  return `${prefix}${formatDisplayPath(directory)}${info ? ` (${info})` : ""}`
 }
 
 export interface NodeModelChain {
@@ -1007,7 +1045,7 @@ export interface NodeModelChain {
 export function nodeModelChain(node: Pick<DagViewNode, "model" | "fallbackModels" | "failedModels">): NodeModelChain {
   return {
     model: node.model || "none",
-    fallbacks: node.fallbackModels ?? [],
+    fallbacks: node.failedModels?.length ? node.fallbackModels ?? [] : [],
     failed: node.failedModels ?? [],
   }
 }
@@ -1037,16 +1075,20 @@ export function nodeDetailMetadata(node: DagViewNode): string {
   return [node.kind !== "agent" ? node.kind : "", node.agent || "human"].filter(Boolean).join(" · ")
 }
 
-export function nodeRelations(node: DagViewNode, run: DagViewRun): string | undefined {
+export function nodeRelations(node: DagViewNode, run: DagViewRun, options?: { narrow?: boolean }): string | undefined {
+  const parents = node.dependsOn
   const children = run.nodes.filter((candidate) => candidate.dependsOn.includes(node.id)).map((candidate) => candidate.id)
-  if (!node.dependsOn.length && !children.length) return undefined
+  if (!parents.length && !children.length) return undefined
+  const complex = parents.length > 1 || children.length > 1
+  if (!options?.narrow && !complex) return undefined
   const name = (id: string) => {
     const related = run.nodes.find((candidate) => candidate.id === id)
     return run.observed && related ? displayNodeName(related, true).heading : id
   }
-  const parents = node.dependsOn.map(name).join(", ") || (run.observed ? "root" : "none")
-  const descendants = children.map(name).join(", ") || "none"
-  return run.observed ? `Parent: ${parents}  ·  Children: ${descendants}` : `↑ ${parents}  ·  ↓ ${descendants}`
+  return [
+    parents.length ? `${run.observed ? "Parent" : "After"}: ${parents.map(name).join(", ")}` : "",
+    children.length ? `${run.observed ? "Children" : "Next"}: ${children.map(name).join(", ")}` : "",
+  ].filter(Boolean).join("  ·  ")
 }
 
 /** One-line summary of what the run is doing now, or its outcome once finished. */

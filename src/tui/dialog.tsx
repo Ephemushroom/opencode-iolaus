@@ -18,6 +18,8 @@ import {
   cardBorderColor,
   connector,
   defaultDetailTab,
+  detailChipColors,
+  detailMetaBackdrop,
   dialogLayers,
   dialogNodes,
   displayNodeName,
@@ -53,6 +55,7 @@ import {
   runStatusColor,
   runStatusGlyph,
   settledCount,
+  shortModelId,
   showRunDoingSummary,
   statusColor,
   toneColor,
@@ -259,6 +262,18 @@ export function DagDialog(props: {
 }) {
   const context = usePlugin()
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
+  const metaBg = createMemo(() => detailMetaBackdrop(theme(), context.themeMode))
+  const metaTheme = createMemo(() => calibratedTheme({ ...theme(), background: { ...theme().background, base: metaBg() } }, context.themeMode))
+  const chips = createMemo(() => ({
+    neutral: detailChipColors(theme(), context.themeMode, "neutral"),
+    primary: detailChipColors(theme(), context.themeMode, "primary"),
+    success: detailChipColors(theme(), context.themeMode, "success"),
+    error: detailChipColors(theme(), context.themeMode, "error"),
+    info: detailChipColors(theme(), context.themeMode, "info"),
+    warning: detailChipColors(theme(), context.themeMode, "warning"),
+    tab: detailChipColors(theme(), context.themeMode, "tab"),
+    close: detailChipColors(theme(), context.themeMode, "close"),
+  }))
   const { rpc, target, state, refresh, runs } = useDagData({ context, sessionID: props.sessionID, runID: props.runID })
   const run = createMemo(() => runs().find((run) => run.runID === props.runID))
   const nodes = createMemo(() => { const value = run(); return value ? dialogNodes(value) : [] })
@@ -266,6 +281,9 @@ export function DagDialog(props: {
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
   const [detailOpen, setDetailOpen] = createSignal(props.initialDetailOpen ?? Boolean(props.nodeID))
+  const [closeHovered, setCloseHovered] = createSignal(false)
+  createEffect(on(detailOpen, () => setCloseHovered(false)))
+  onCleanup(() => setCloseHovered(false))
   const [detailTab, setDetailTab] = createSignal<DetailTab>(defaultDetailTab(current()))
   const [tabPinned, setTabPinned] = createSignal(false)
   const activeTab = createMemo(() => resolveDetailTab(current(), detailTab()))
@@ -725,6 +743,7 @@ export function DagDialog(props: {
       { id: "iolaus.dag.details.open", title: "Iolaus Flow: open node details", bind: "return,space", enabled: () => !detailOpen() && Boolean(current()), run: () => setDetailOpen(true) },
       { id: "iolaus.dag.details.toggle", title: "Iolaus Flow: toggle node details", bind: "d", enabled: () => Boolean(current()), run: () => setDetailOpen((v) => !v) },
       { id: "iolaus.dag.open", title: "Iolaus Flow: open agent session", bind: "o", run: open },
+      { id: "iolaus.dag.details.session", title: "Iolaus Flow: enter agent session", bind: "return", enabled: () => detailOpen() && hasSession(), run: open },
       { id: "iolaus.dag.tab", title: "Iolaus Flow: switch result and task", bind: "t", enabled: () => detailOpen() && canSwitchTab(), run: toggleDetailTab },
       {
         id: "iolaus.dag.back",
@@ -776,7 +795,7 @@ export function DagDialog(props: {
     const parts: string[] = detailOpen()
       ? ["↑/↓ node", ...(canSwitchTab() ? ["t result/task"] : [])]
       : ["↑/↓ select", "Enter/click details"]
-    if (hasSession()) parts.push("o session")
+    if (hasSession()) parts.push(detailOpen() ? "Enter/o session" : "o session")
     if (answerable()) parts.push("i reply")
     if (hasPendingPrompt()) parts.push("p prompt")
     if (waiting()) parts.push("a approve · r reject")
@@ -923,7 +942,11 @@ export function DagDialog(props: {
                           <text flexShrink={0} fg={nodeStatusColor(node(), theme(), context.themeMode)} attributes={1}>{`${nodeLiveGlyph(node(), frame())} `}</text>
                           <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{displayNodeName(node(), value().observed).heading}</text>
                         </box>
-                        <text flexShrink={0} marginLeft={1} fg={theme().text.muted} onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>× close</text>
+                        <text width={3} height={1} flexShrink={0} marginLeft={1} attributes={1}
+                          bg={closeHovered() ? chips().error.bg : chips().close.bg}
+                          fg={closeHovered() ? chips().error.fg : chips().close.fg}
+                          onMouseOver={() => setCloseHovered(true)} onMouseOut={() => setCloseHovered(false)}
+                          onMouseUp={(event) => { if (event.button === 0) setDetailOpen(false) }}>{" ✕ "}</text>
                       </box>
                       <Show when={canSwitchTab() || hasActions()}>
                         <box flexDirection="row" height={1} flexShrink={0} justifyContent="space-between" columnGap={2}>
@@ -931,40 +954,41 @@ export function DagDialog(props: {
                             <box flexDirection="row" flexShrink={1} minWidth={0} gap={2}>
                               <text
                                 flexShrink={1} wrapMode="none" truncate
-                                fg={activeTab() === "result" ? theme().text.action.primary.base : theme().text.muted}
+                                bg={activeTab() === "result" ? chips().tab.bg : undefined}
+                                fg={activeTab() === "result" ? chips().tab.fg : theme().text.muted}
                                 attributes={activeTab() === "result" ? 1 : 0}
                                 onMouseUp={(event) => { if (event.button === 0) selectTab("result") }}
                               >
-                                {activeTab() === "result" ? `[${resTabLabel()}]` : resTabLabel()}
+                                {` ${resTabLabel()} `}
                               </text>
                               <text
                                 flexShrink={0} wrapMode="none"
-                                fg={activeTab() === "task" ? theme().text.action.primary.base : theme().text.muted}
+                                bg={activeTab() === "task" ? chips().tab.bg : undefined}
+                                fg={activeTab() === "task" ? chips().tab.fg : theme().text.muted}
                                 attributes={activeTab() === "task" ? 1 : 0}
                                 onMouseUp={(event) => { if (event.button === 0) selectTab("task") }}
                               >
-                                {activeTab() === "task" ? "[Task]" : "Task"}
+                                {" Task "}
                               </text>
-                              <text flexShrink={0} wrapMode="none" fg={theme().text.muted}>(t)</text>
                             </box>
                           </Show>
                           <Show when={hasActions()}>
                             <box flexDirection="row" gap={1} flexShrink={1}>
                               <Show when={hasSession()}>
-                                <text wrapMode="none" truncate fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void open() }}>[Open session (o)]</text>
+                                <text wrapMode="none" truncate bg={chips().neutral.bg} fg={chips().neutral.fg} onMouseUp={(event) => { if (event.button === 0) void open() }}>{" ↗ Open session "}</text>
                               </Show>
                               <Show when={waiting()}>
-                                <text wrapMode="none" truncate fg={theme().text.feedback.success.base} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>[Approve (a)]</text>
-                                <text wrapMode="none" truncate fg={theme().text.feedback.error.base} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>[Reject (r)]</text>
+                                <text wrapMode="none" truncate bg={chips().success.bg} fg={chips().success.fg} onMouseUp={(event) => { if (event.button === 0) void decide("approve") }}>{" ✓ Approve "}</text>
+                                <text wrapMode="none" truncate bg={chips().error.bg} fg={chips().error.fg} onMouseUp={(event) => { if (event.button === 0) void decide("reject") }}>{" × Reject "}</text>
                               </Show>
                               <Show when={answerable()}>
-                                <text wrapMode="none" truncate fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply (i)]</text>
+                                <text wrapMode="none" truncate bg={chips().info.bg} fg={chips().info.fg} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>{" ↩ Reply "}</text>
                               </Show>
                               <Show when={hasPendingPrompt()}>
-                                <text wrapMode="none" truncate fg={theme().text.feedback.warning.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>[Handle prompt (p)]</text>
+                                <text wrapMode="none" truncate bg={chips().warning.bg} fg={chips().warning.fg} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt() }}>{" ! Handle prompt "}</text>
                               </Show>
                               <Show when={retryable()}>
-                                <text wrapMode="none" truncate fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>[Retry node]</text>
+                                <text wrapMode="none" truncate bg={chips().primary.bg} fg={chips().primary.fg} onMouseUp={(event) => { if (event.button === 0) void decide("retry") }}>{" ↻ Retry node "}</text>
                               </Show>
                             </box>
                           </Show>
@@ -981,40 +1005,51 @@ export function DagDialog(props: {
                       scrollX={false}
                       contentOptions={{ flexDirection: "column", gap: 1 }}
                     >
-                      <box flexDirection="column" flexShrink={0}>
-                        <box flexDirection="row" flexWrap="wrap" columnGap={1}>
-                          <text fg={nodeStatusColor(node(), theme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
-                          <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
-                          <Show when={node().model}>
-                            <text fg={theme().text.muted}>·</text>
-                            <ModelIcon model={node().model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
-                            <text fg={theme().text.muted}>{node().model}</text>
-                          </Show>
-                          <Show when={node().attempt > 1}><text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text></Show>
+                      <box flexDirection="column" flexShrink={0} backgroundColor={metaBg()} paddingLeft={1} paddingRight={1}>
+                        <box flexDirection="row">
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Status</text>
+                          <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
+                            <text fg={nodeStatusColor(node(), metaTheme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
+                            <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
+                            <Show when={node().model}>
+                              <text fg={theme().text.muted}>·</text>
+                              <ModelIcon model={node().model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
+                              <text fg={theme().text.base} attributes={1}>{node().model}</text>
+                            </Show>
+                            <Show when={node().attempt > 1}><text fg={theme().text.muted}>{`· attempt ${node().attempt}`}</text></Show>
+                          </box>
                         </box>
-                        <Show when={nodeLocationLabel(node(), true, value().directory ?? target().directory)}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
-                        <Show when={modelChain()!.fallbacks.length > 0}>
-                          <box flexDirection="row" flexWrap="wrap" columnGap={1}>
-                            <text fg={theme().text.muted}>Fallbacks:</text>
-                            <For each={modelChain()!.fallbacks}>{(model, index) => <>
-                              <Show when={index() > 0}><text fg={theme().text.muted}>→</text></Show>
-                              <ModelIcon model={model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
-                              <text fg={theme().text.muted}>{model}</text>
-                            </>}</For>
-                          </box>
-                        </Show>
+                        <Show when={nodeLocationLabel(node(), true, value().directory ?? target().directory)}>{(label) => <box flexDirection="row">
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Dir</text>
+                          <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>
+                        </box>}</Show>
                         <Show when={modelChain()!.failed.length > 0}>
-                          <box flexDirection="row" flexWrap="wrap" columnGap={1}>
-                            <text fg={theme().text.feedback.error.base}>Failed models:</text>
-                            <For each={modelChain()!.failed}>{(model, index) => <>
-                              <Show when={index() > 0}><text fg={theme().text.feedback.error.base}>,</text></Show>
-                              <ModelIcon model={model} renderer={context.renderer} theme={theme()} mode={context.themeMode} />
-                              <text fg={theme().text.feedback.error.base}>{model}</text>
-                            </>}</For>
+                          <box flexDirection="row">
+                            <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Failed</text>
+                            <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
+                              <For each={modelChain()!.failed}>{(model, index) => <>
+                                <ModelIcon model={model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
+                                <text fg={metaTheme().text.feedback.error.base}>{index() + 1 < modelChain()!.failed.length ? `${shortModelId(model)},` : shortModelId(model)}</text>
+                              </>}</For>
+                            </box>
                           </box>
                         </Show>
-                        <Show when={nodeRelations(node(), value())}>{(label) => <text fg={theme().text.muted}>{label()}</text>}</Show>
-                        <text fg={theme().border?.base ?? theme().text.muted}>· · ·</text>
+                        <Show when={modelChain()!.fallbacks.length > 0}>
+                          <box flexDirection="row">
+                            <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Fallbacks</text>
+                            <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
+                              <For each={modelChain()!.fallbacks}>{(model, index) => <>
+                                <Show when={index() > 0}><text fg={theme().text.muted}>→</text></Show>
+                                <ModelIcon model={model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
+                                <text fg={theme().text.base}>{shortModelId(model)}</text>
+                              </>}</For>
+                            </box>
+                          </box>
+                        </Show>
+                        <Show when={nodeRelations(node(), value(), { narrow: layout().mode === "page" })}>{(label) => <box flexDirection="row">
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{value().observed ? "Calls" : "Flow"}</text>
+                          <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>
+                        </box>}</Show>
                       </box>
                       <Show when={node().question}>{(q) => {
                         const parsed = createMemo(() => parseQuestionOptions(q().text))
@@ -1030,7 +1065,7 @@ export function DagDialog(props: {
                             <For each={parsed().options}>{(option, index) => <text fg={theme().text.base}>  {index() + 1}. {option}</text>}</For>
                           </Show>
                           <Show when={q().phase === "awaiting_answer"}>
-                            <text fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>[Reply to question (i)]</text>
+                            <text fg={statusColor("waiting_input", theme(), context.themeMode)} onMouseUp={(event) => { if (event.button === 0) void replyToQuestion() }}>↩ Reply to question</text>
                           </Show>
                         </box>
                       }}</Show>
@@ -1042,11 +1077,11 @@ export function DagDialog(props: {
                               <text fg={theme().text.base}>Permission · {perm().action}{perm().sessionID !== node().sessionID ? ` · session ${perm().sessionID.slice(-8)}` : ""}</text>
                               <text fg={theme().text.muted}>Resources: {perm().resources.join(", ") || "none"}</text>
                               <Show when={perm().message}><text fg={theme().text.muted}>{perm().message}</text></Show>
-                              <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt(perm()) }}>[Handle permission (p)]</text>
+                              <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt(perm()) }}>Handle permission</text>
                             </>}</Show>
                             <Show when={prompt.kind === "form" && prompt}>{(form) => <>
                               <text fg={theme().text.base}>Form · {form().title}{form().sessionID !== node().sessionID ? ` · session ${form().sessionID.slice(-8)}` : ""}</text>
-                              <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt(form()) }}>[Answer form (p)]</text>
+                              <text fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) void handleHostPrompt(form()) }}>Answer form</text>
                             </>}</Show>
                           </box>}</For>
                         </box>
