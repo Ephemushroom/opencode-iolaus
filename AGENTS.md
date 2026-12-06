@@ -599,7 +599,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `node script/sync-model-icons.mjs`; header/list summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
   capture their session location. Worktree/branch labels come from filesystem Git metadata without subprocesses; cards
-  show reference capsules, blue worktree capsules (`⎇ branch`) or muted non-default paths. Known modern terminals use
+  show softened reference capsules, A1-lite worktree capsules (`⎇ branch`) with low-chroma neutral fills and gray text
+  (only the branch glyph is slate blue), or muted non-default paths. Text and icons meet AA contrast;
+  capsule fills separate from the dialog by at least 1.08:1 (neutral detail capsules: 1.10:1 against the metadata card).
+  Two or more agent nodes all marked worktree with identical reference and branch hoist their shared capsules to the
+  single-row status/progress header, removing the card location row. Gates and judges do not participate; mixed locations
+  and single agents retain card capsules. Header capsules truncate to the remaining display cells or hide below eight cells,
+  preserving status/progress and the narrow detail Worktree row. Known modern terminals use
   rounded Powerline caps, updated on capability detection; tmux, screen and unknown terminals use flat padded capsules.
   `CapsuleRow` budgets measured display cells within the card's inner width, preserving short labels and sharing space
   between longer labels; the native renderer matrix in `tests/fixtures/capsule-render.tsx` guards both borders and text.

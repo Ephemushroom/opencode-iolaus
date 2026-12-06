@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃
+
+  ‹ All flows                                                       ✕       ✕
+  Flow · Shared worktree header
+  ⏸ waiting approval · 5s  ━━━━━━━━━━━━ 4/5  ·  Review passed           ⎇ iol
+  Awaiting approval: accept · quick · gpt-5.5
+
+  ╭─ Node details ───────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ shared3 · QA_NODE:shared3                          »  │
+  │  Result    Task                                  ↗ Open session  │
+  │ ──────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                       │
+  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-  │
+  │            iolaus-wt/iolaus-tui-capsule-tone-hoist/.iolaus/      │       ▄
+  │            evidence/20261206-2220-capsule-tone-home-dark-final/  │       █
+  │            sandbox-eKDNeD/repo-a-wt/iolaus-5e2d4faf-a            │       █
+  │  Worktree   ⎇ iolaus/5e2d4faf-a                                  │       █
+  │  Flow      Next: review                                          │       █
+  │                                                                  │       █
+  │ ATTACH_DONE                                                      │       █
+  │                                                                  │       █
+  ╰──────────────────────────────────────────────────────────────────╯       █
+
+  ↑/↓ node · t result/ta...raph · PgUp/PgDn scroll · Esc close details   close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀
+  /…/20…/sandbox-eKDNeD/project:main  15 (0%) · $0.00  ctrl+p commands  mmands
+

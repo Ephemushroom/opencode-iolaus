@@ -18,6 +18,7 @@ const [alias, setAlias] = createSignal("opencode-iolaus-a")
 const [worktree, setWorktree] = createSignal(true)
 const [branch, setBranch] = createSignal("iolaus/056f1e73-a")
 const [caps, setCaps] = createSignal(true)
+const [compactWidth, setCompactWidth] = createSignal(0)
 const text = RGBA.fromHex("#eeeeee")
 const theme = () => ({
   background: { base: RGBA.fromHex(mode() === "dark" ? "#121212" : "#ffffff") },
@@ -32,7 +33,7 @@ function Rows() {
   return <box width={width()} backgroundColor={theme().background.base}>
     <CapsuleRow width={width()} rounded={rounded()} labels={[
       { text: "@repo-a", ...capsuleColors(theme(), mode(), "reference") },
-      { text: "⎇ feature/very-long-branch-that-must-truncate", ...colors() },
+      { icon: "⎇", text: "feature/very-long-branch-that-must-truncate", ...colors() },
     ]} />
     <box width="100%" backgroundColor={metaBg()} flexDirection="row">
       <text width={10} flexShrink={0}>Worktree</text>
@@ -44,7 +45,7 @@ function Card() {
   return <box width={cardWidth()} flexShrink={0} flexDirection="column" paddingLeft={1} paddingRight={1} border borderStyle="rounded">
     <CapsuleRow width={cardWidth() - 4} rounded={caps()} labels={[
       { text: `@${alias()}`, ...capsuleColors(theme(), mode(), "reference") },
-      ...(worktree() ? [{ text: `⎇ ${branch()}`, ...colors() }] : []),
+      ...(worktree() ? [{ icon: "⎇", text: branch(), ...colors() }] : []),
     ]} />
   </box>
 }
@@ -53,6 +54,7 @@ try {
   await render(() => <box backgroundColor={theme().background.base}>
     <Show when={shown()}><Rows /></Show>
     <Show when={cards()}><box flexDirection="row" gap={1}><Card /><Card /></box></Show>
+    <Show when={compactWidth()}><Capsule icon="⎇" text="branch" width={compactWidth()} rounded={caps()} {...colors()} /></Show>
   </box>, renderer)
   await setup.flush()
   assert.equal(renderer.listenerCount("capabilities"), before + 1)
@@ -106,17 +108,30 @@ try {
       const content = line.slice(start + 1, start + nextWidth - 1)
       assert.match(content, /@/, context)
       if (length <= 6) assert.ok(content.includes(`@${alias()}`), context)
-      if (hasWorktree) assert.match(content, /⎇/, context)
+      if (hasWorktree) assert.match(content, /⎇\s*\S/, context)
       if (rounded) {
         assert.equal(content.match(/\uE0B6/g)?.length, hasWorktree ? 2 : 1, context)
         assert.equal(content.match(/\uE0B4/g)?.length, hasWorktree ? 2 : 1, context)
         assert.doesNotMatch(content, /\uE0B6\s*\uE0B4/, context)
       } else assert.doesNotMatch(content, /\uE0B6|\uE0B4/, context)
     }
+    if (hasWorktree) {
+      const spans = setup.captureSpans().lines[1].spans
+      const icons = spans.filter((span) => span.text.includes("⎇"))
+      assert.equal(icons.length, 2, context)
+      for (const icon of icons) {
+        assert.deepEqual(icon.fg.toInts(), colors().iconFg!.toInts(), context)
+        assert.deepEqual(icon.bg.toInts(), colors().bg.toInts(), context)
+      }
+      const branches = spans.filter((span) => span.text.trim() && !/[⎇\uE0B6\uE0B4]/.test(span.text) && span.bg.toInts().join() === colors().bg.toInts().join())
+      assert.equal(branches.length, 2, context)
+      for (const label of branches) assert.deepEqual(label.fg.toInts(), colors().fg.toInts(), context)
+    }
     if ([24, 27, 30].includes(nextWidth) && hasWorktree && [1, 17, 40].includes(length)) console.log(`CAPSULE_CARD_SAMPLE ${context}`)
     layouts++
   }
   console.log(`CAPSULE_CARD_LAYOUTS_PASS ${layouts}`)
+  console.log("CAPSULE_ICON_COLORS_PASS")
   for (const rounded of [true, false]) for (const nextWidth of [24, 27, 30, 44]) for (const [nextAlias, nextBranch] of [
     ["o", "main"],
     ["opencode-iolaus-upstream", "a"],
@@ -147,6 +162,22 @@ try {
     console.log(`CAPSULE_TEXT_SAMPLE ${context}`)
   }
   console.log("CAPSULE_TEXT_LAYOUTS_PASS 32")
+  setCards(false)
+  for (const rounded of [true, false]) for (const nextWidth of [3, 4, 5, 6, 8]) {
+    setCaps(rounded)
+    setCompactWidth(nextWidth)
+    await setup.flush()
+    const line = setup.captureCharFrame().split("\n")[0]
+    assert.equal(line.slice(nextWidth).trim(), "")
+    assert.ok(line.slice(1, nextWidth - 1).trim(), JSON.stringify({ rounded, nextWidth, line }))
+    if (nextWidth >= 4) assert.match(line, /⎇\s*\S/)
+    else assert.doesNotMatch(line, /⎇/)
+    if (rounded) {
+      assert.equal(line[0], "\uE0B6")
+      assert.equal(line[nextWidth - 1], "\uE0B4")
+    }
+  }
+  console.log("CAPSULE_COMPACT_LAYOUTS_PASS 10")
   console.log("CAPSULE_RENDER_PASS")
 } finally {
   await setup.dispose()

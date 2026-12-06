@@ -67,6 +67,7 @@ import {
   runModelPairs,
   runModelSummary,
   runReviewSummary,
+  runSharedWorktree,
   runStatusColor,
   runStatusGlyph,
   settledCount,
@@ -214,6 +215,7 @@ test("structured locations retain both badges and deduplicate wide detail metada
   const directory = join(homedir(), "repo-wt/task")
   const tree = { directory, reference: "repo-a", worktree: true, branch: "feature/long/name" }
   expect(nodeCardLocation(tree)).toEqual({ reference: "@repo-a", worktree: "⎇ feature/long/name" })
+  expect(nodeCardLocation(tree, directory, { omitSharedWorktree: true })).toBeUndefined()
   expect(nodeCardLocation({ directory })).toEqual({ path: "~/repo-wt/task" })
   expect(nodeCardLocation({ directory }, directory)).toBeUndefined()
   expect(nodeCardLocation({ branch: "main" }, directory)).toBeUndefined()
@@ -253,8 +255,26 @@ test("rounded capsules require known terminals and exclude multiplexers even wit
   expect(Bun.stringWidth("\uE0B4")).toBe(1)
 })
 
-test("capsules have AA text, distinct surfaces, blue worktrees and neutral detail fills", () => {
-  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#735a82"]) {
+test("shared worktrees hoist only matching locations across two or more agents", () => {
+  const tree = { worktree: true, branch: "feature/shared", reference: "repo-a" }
+  const first = node("first", "completed", [], tree)
+  const second = node("second", "pending", ["first"], tree)
+  const shared = { branch: "feature/shared", reference: "@repo-a" }
+  expect(runSharedWorktree({ nodes: [first, second] })).toEqual(shared)
+  expect(runSharedWorktree({ nodes: [first, second, node("gate", "pending", [], { kind: "gate" }), node("judge", "pending", [], { kind: "judge" })] })).toEqual(shared)
+  expect(runSharedWorktree({ nodes: [] })).toBeUndefined()
+  expect(runSharedWorktree({ nodes: [first] })).toBeUndefined()
+  expect(runSharedWorktree({ nodes: [first, node("gate", "pending", [], { kind: "gate" })] })).toBeUndefined()
+  for (const different of [{ branch: "other" }, { reference: "repo-b" }, { reference: undefined }, { worktree: false }, { worktree: undefined }, { branch: undefined }]) {
+    expect(runSharedWorktree({ nodes: [first, { ...second, ...different }] })).toBeUndefined()
+  }
+  expect(runSharedWorktree({ nodes: [first, second].map((item) => ({ ...item, branch: undefined, reference: undefined })) })).toEqual({ branch: "worktree", reference: undefined })
+  expect(runSharedWorktree({ nodes: [{ ...first, branch: "", reference: "" }, { ...second, branch: undefined, reference: undefined }] })).toEqual({ branch: "worktree", reference: undefined })
+})
+
+test("A1-lite capsules have neutral fills and text, slate-blue icons and AA contrast", () => {
+  const chroma = (color: RGBA) => { const channels = color.toInts().slice(0, 3); return Math.max(...channels) - Math.min(...channels) }
+  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#735a82", "#24242c", "#ecece8", "#272430", "#efebf5"]) {
     const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
     const worktree = capsuleColors(palette, mode, "worktree")
     const reference = capsuleColors(palette, mode, "reference")
@@ -264,10 +284,16 @@ test("capsules have AA text, distinct surfaces, blue worktrees and neutral detai
       expect(contrastRatio(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5)
       expect(colors.bg.toInts()[3]).toBe(255)
     }
-    expect(contrastRatio(worktree.bg, palette.background.base)).toBeGreaterThanOrEqual(mode === "dark" ? 1.15 : 1.08)
+    expect(contrastRatio(worktree.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
     expect(contrastRatio(reference.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
     expect(worktree.bg.toInts()).not.toEqual(reference.bg.toInts())
-    expect(worktree.fg.toInts()[2]).toBeGreaterThan(worktree.fg.toInts()[0])
+    expect(chroma(worktree.bg)).toBeLessThanOrEqual(12)
+    expect(chroma(worktree.fg)).toBeLessThanOrEqual(16)
+    expect(contrastRatio(worktree.iconFg!, worktree.bg)).toBeGreaterThanOrEqual(4.5)
+    expect(worktree.iconFg!.toInts()[2]).toBeGreaterThan(worktree.iconFg!.toInts()[0])
+    expect(reference.iconFg).toBeUndefined()
+    expect(neutral.iconFg).toBeUndefined()
+    expect(chroma(neutral.fg)).toBe(0)
     expect(contrastRatio(neutral.bg, metaBg)).toBeGreaterThanOrEqual(1.10)
     const channels = neutral.bg.toInts().slice(0, 3)
     expect(Math.max(...channels) - Math.min(...channels)).toBe(0)

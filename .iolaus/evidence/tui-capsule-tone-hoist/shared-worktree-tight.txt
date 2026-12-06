@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃
+
+  ‹ All flows                                                       ✕
+  Flow · Shared worktree header
+  ⏸ waiting approval · 5s  ━━━━━━━━━━━━ 4/5  ·  Review passed
+  Awaiting approval: accept · quick · gpt-5.5
+
+                            · 3 in parallel
+                                  │
+                                  ▼
+                      ╭─ ✓ Review passed ──────╮
+                      │ ↑ review             ⚖ │
+                      │ QA_SHARED_REVIEW       │
+                      │ ◎ quick                │                     ▄
+                      ╰────────────────────────╯                     █
+                                  │                                  █
+                                  ▼                                  █
+                      ┏━ ⏸ Waiting approval ━━━┓                     █
+                      ┃ › accept             ◇ ┃                     █
+                      ┃ ← review               ┃                     █
+                      ┃ human · gate       a/r ┃                     █
+                      ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                     █
+
+  ↑/↓ select · Enter/click d...ksp list · PgUp/PgDn scroll · Esc close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/20…/sandbox-eKDNeD/project:main  15 (0%) · $0.00  ctrl+p commands
+

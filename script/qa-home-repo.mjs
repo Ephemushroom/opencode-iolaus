@@ -250,6 +250,21 @@ try {
   assert.match(run.nodes.find((node) => node.id === "join").result, /JOIN_DONE/)
   assert.equal(parallel.size, 2)
   results.push({ name: "parallel reference worktrees and downstream fan-in", verdict: "PASS", runID: run.runID, locations })
+  const sharedLocation = { reference: flowReferences.a, directory: run.nodes.find((node) => node.id === "a").directory }
+  cases.shared = { action: "create", definition: {
+    name: "Shared worktree header", ...sharedLocation,
+    nodes: [node("shared1", sharedLocation), node("shared2", sharedLocation), node("shared3", sharedLocation),
+      { id: "review", kind: "judge", agent: "quick", prompt: "QA_SHARED_REVIEW", dependsOn: ["shared1", "shared2", "shared3"], review: true },
+      { id: "accept", kind: "gate", prompt: "Approve shared worktree?", dependsOn: ["review"] }],
+  } }
+  const sharedOwner = await create("sisyphus")
+  await prompt(sharedOwner, "QA_CASE:shared")
+  const sharedRun = await until(async () => { const current = (await rpc(sharedOwner)).output.runs[0]; return current?.status === "paused" ? current : undefined }, "shared-worktree flow")
+  for (const child of sharedRun.nodes.filter((node) => node.kind === "agent")) {
+    assert.equal(child.worktree, true)
+    assert.equal(child.reference, flowReferences.a)
+    assert.equal(child.branch, run.nodes.find((node) => node.id === "a").branch)
+  }
   const editor = await create("build", [{ action: "external_directory", resource: `${repoA}/*`, effect: "allow" }])
   await prompt(editor, "QA_EDIT")
   await wait(editor)
@@ -274,9 +289,10 @@ try {
   tuiEnv = { ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8" }
   tmux("new-session", "-d", "-s", "home-repo", "-x", "180", "-y", "45", "-c", project, `${JSON.stringify(binary)} --standalone --session ${owner}`)
   tuiProcesses.add(Number(tmux("display-message", "-p", "-t", "home-repo:0.0", "#{pane_pid}").trim()))
-  const pane = () => tmux("capture-pane", "-p", "-t", "home-repo:0.0")
-  const ansiPane = () => tmux("capture-pane", "-p", "-e", "-t", "home-repo:0.0")
-  const keys = (...values) => tmux("send-keys", "-t", "home-repo:0.0", ...values)
+  let tuiTarget = "home-repo:0.0"
+  const pane = () => tmux("capture-pane", "-p", "-t", tuiTarget)
+  const ansiPane = () => tmux("capture-pane", "-p", "-e", "-t", tuiTarget)
+  const keys = (...values) => tmux("send-keys", "-t", tuiTarget, ...values)
   await until(() => traces().some((item) => item.event === "iolaus.tui.loaded") && pane().includes("Home Repo parallel"), "TUI flow sidebar")
   trackTui()
   keys("C-x")
@@ -303,7 +319,13 @@ try {
   const blue = cellStyle(cardAnsi, "⎇")
   assert.ok(contrast(blue.fg, blue.bg) >= 4.5)
   const [red, , blueChannel] = blue.fg.split(",").map(Number)
-  assert.ok(blueChannel > red, "worktree capsule is blue")
+  assert.ok(blueChannel > red, "only the branch glyph is slate blue")
+  const chroma = (color) => { const channels = color.split(",").map(Number); return Math.max(...channels) - Math.min(...channels) }
+  const branchText = cellStyle(cardAnsi, "⎇", 2)
+  assert.ok(chroma(blue.bg) <= 12, "worktree fill is neutral")
+  assert.ok(chroma(branchText.fg) <= 16, "branch text is muted gray")
+  assert.equal(branchText.bg, blue.bg)
+  assert.ok(contrast(branchText.fg, branchText.bg) >= 4.5)
   assert.notEqual(blue.bg, cellStyle(cardAnsi, cardReferences.a).bg, "reference has its own tint")
   assert.match(pane(), /◎ quick/, "reference cards show a crisp model glyph and agent")
   keys("Enter")
@@ -337,6 +359,48 @@ try {
   keys("Escape")
   await until(() => !pane().includes("Node details") && pane().includes(cardReferences.a), "close narrow detail page")
   results.push({ name: "real TUI reference cards and wide/narrow node details", verdict: "PASS", themeMode, flowReferences, longReferences })
+  tmux("new-window", "-t", "home-repo", "-n", "shared", "-c", project, `${JSON.stringify(binary)} --standalone --session ${sharedOwner}`)
+  tuiTarget = "home-repo:1.0"
+  tuiProcesses.add(Number(tmux("display-message", "-p", "-t", tuiTarget, "#{pane_pid}").trim()))
+  tmux("resize-window", "-t", "home-repo:1", "-x", "180", "-y", "45")
+  await until(() => pane().includes("Shared worktree header"), "shared flow sidebar")
+  trackTui()
+  keys("C-x")
+  await delay(150)
+  keys("d")
+  await until(() => pane().includes("Flow · Shared worktree header") && pane().includes("⎇"), "hoisted shared worktree header")
+  const assertSharedHeader = (screen, visible, columns) => {
+    const lines = screen.split("\n")
+    const status = lines.find((line) => line.includes("waiting approval"))
+    assert.ok(status?.includes("4/5"), "status and progress remain intact")
+    assert.equal(status.includes("⎇"), visible, "header capsule visibility follows remaining space")
+    assert.equal(status.includes("@"), visible, "reference hides with the worktree capsule")
+    assert.ok(screen.includes("✕"), "resize completed without clipping dialog controls")
+    assert.equal((screen.match(/⎇/g) ?? []).length, visible ? 1 : 0, "shared cards have no duplicate branch capsules")
+    const cardLines = lines.filter((line) => /[│┃]/.test(line))
+    assert.ok(cardLines.every((line) => !line.includes("⎇") && !line.includes(cardReferences.a)), "shared cards omit both location capsules")
+    assert.ok(lines.every((line) => line.trimEnd().length <= columns), "no horizontal spills")
+  }
+  assertSharedHeader(pane(), true, 180)
+  assert.ok(pane().split("\n").find((line) => line.includes("waiting approval")).includes(branch))
+  writeFileSync(join(evidence, "tui-shared-header.txt"), pane())
+  writeFileSync(join(evidence, "tui-shared-header.ansi"), ansiPane())
+  tmux("resize-window", "-t", "home-repo:1", "-x", "80", "-y", "30")
+  await until(() => pane().includes("4/5") && pane().includes("✕") && pane().includes("⎇") && !pane().includes(branch), "narrow shared header fits")
+  assertSharedHeader(pane(), true, 80)
+  assert.match(pane().split("\n").find((line) => line.includes("waiting approval")), /⎇\s*\S/, "truncated header retains branch text")
+  writeFileSync(join(evidence, "tui-shared-narrow.txt"), pane())
+  writeFileSync(join(evidence, "tui-shared-narrow.ansi"), ansiPane())
+  tmux("resize-window", "-t", "home-repo:1", "-x", "72", "-y", "30")
+  await until(() => !pane().includes("⎇") && !pane().includes("@") && pane().includes("✕") && pane().includes("4/5"), "tight shared header hides capsules")
+  assertSharedHeader(pane(), false, 72)
+  writeFileSync(join(evidence, "tui-shared-tight.txt"), pane())
+  tmux("resize-window", "-t", "home-repo:1", "-x", "80", "-y", "30")
+  keys("k", "k", "Enter")
+  await until(() => pane().includes("Node details") && pane().includes("Worktree"), "shared narrow details retain worktree")
+  assert.match(pane(), /Worktree +⎇ iolaus\//)
+  writeFileSync(join(evidence, "tui-shared-narrow-details.txt"), pane())
+  results.push({ name: "shared-worktree hoisted header, deduplicated cards and narrow fallback", verdict: "PASS", themeMode, runID: sharedRun.runID })
   assert.deepEqual(mockErrors, [])
 } catch (error) { failure = String(error?.stack ?? error) }
 finally {
