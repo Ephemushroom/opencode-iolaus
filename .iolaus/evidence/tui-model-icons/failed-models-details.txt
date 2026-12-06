@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              Flow · execute                +
+
+     Build · GPT-5.5 · 118ms · 3750.0 tok/s                                                                             IOLAUS_TUI_QA_DONE
+
+  ┃  ‹ All flows                                                                                                                                  esc close
+  ┃  Flow · Seeded history 001
+  ┃  ✓ done in 1s  ━━━━━━━━━━━━ 1/1
+     Outcome: completed (1/1 settled) · quick · gpt-5.5
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › archive                                ┃     │ ✓ archive · Archive check                                                              × close │
+        ┃ Archive check                            ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ quick                                  ┃     │ Done · quick · ◎ openai/gpt-5.5                                                                │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │ dir: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-model-icons/.iolaus/      │
+                                                         │ evidence/model-icons-tui-final/sandbox-ukCfGF/project                                          │
+                                                         │ Failed models: ✳ anthropic/claude-old , ◈ ds-bryan/deepseek-old                                │
+                                                         │ · · ·                                                                                          │
+                                                         │                                                                                                │
+                                                         │ Task                                                                                           │
+                                                         │ Check the archived run                                                                         │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/iolaus-tu…/.iolaus/evidence/model-icons-tui-final/sandbox-ukCfGF/project:main  15 (0%) · $0.01  ctrl+p commands    /…/model-…/sandbox-ukCfGF/project:main
+

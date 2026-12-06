@@ -560,7 +560,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   to `dialogWidth` (terminal width − 8, up to 200) on mount and clears it on cleanup. The split gives the graph
   ~34% (34–56 columns); a pane too narrow for two cards side by side stacks full-width cards. The graph, list and sidebar show review state
   and round when known. Node cards scale width via `adaptiveCardWidth`, carry their status in the border title,
-  show the agent, model and actionable shortcut badge (`a/r`, `i reply`, `p prompt`), and are joined row to row by fork/join
+  show a model-family icon beside the agent and actionable shortcut badge (`a/r`, `i reply`, `p prompt`), and are joined row to row by fork/join
   connectors (`connector` in `src/tui/view.ts`); task prompts, agent replies, questions and approval requests render through
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
@@ -583,6 +583,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   metadata scrolls with the Markdown body and resets to the top on node/tab changes. Details show the actual execution
+  model ID and each fallback/failed model with its family icon. `model-icon.tsx` shares renderer-owned native images,
+  retiring the last cache lease at idle. Kitty/Sixel capability probes upgrade icons reactively; tmux and text terminals
+  use contrast-calibrated one-cell glyphs, never image blocks. Embedded LobeHub MIT PNGs are generated offline with
+  `node script/sync-model-icons.mjs`; header/list summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
   capture their session location. Worktree/branch labels come from filesystem Git metadata without subprocesses; cards
   show only references, worktrees or non-default directories. Default agent kind, first attempt and empty relationships are hidden.

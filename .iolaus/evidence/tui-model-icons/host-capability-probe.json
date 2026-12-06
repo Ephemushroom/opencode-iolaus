@@ -1,0 +1,11 @@
+{
+  "verdict": "PASS",
+  "checks": [
+    "all families use text before pixel capabilities",
+    "all 13 families upgrade to loaded native Kitty images on the real host",
+    "mounted OpenAI image switches to its dark variant",
+    "tmux downgrades all native images to text"
+  ],
+  "listenersBefore": 0,
+  "listenersAfter": 0
+}

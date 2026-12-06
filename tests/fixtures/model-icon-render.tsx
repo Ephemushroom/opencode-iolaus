@@ -1,0 +1,113 @@
+import assert from "node:assert/strict"
+import { ImageRenderable, TextRenderable, RGBA, type Renderable } from "@opentui/core"
+import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testing"
+import { render } from "@opentui/solid"
+import { Show, createSignal } from "solid-js"
+import { ModelIcon, acquireModelImage } from "../../src/tui/model-icon"
+import { MODEL_ICONS } from "../../src/tui/model-icons"
+import type { ThemeMode } from "../../src/tui/view"
+
+const setup = await createTestRenderer({ width: 30, height: 4 })
+const renderer = setup.renderer
+const color = RGBA.fromHex("#ffffff")
+const theme = { text: { base: color, muted: color, action: { primary: { base: color } }, feedback: { success: { base: color }, warning: { base: color }, error: { base: color } } } }
+const [mode, setMode] = createSignal<ThemeMode>("light")
+const [model, setModel] = createSignal("openai/gpt-6")
+const [shown, setShown] = createSignal(true)
+const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
+const renderedImages = () => descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+const capabilities = (kitty_graphics: boolean, multiplexer?: "tmux") => {
+  const caps = setRendererCapabilities(renderer, { kitty_graphics, multiplexer })
+  renderer.emit("capabilities", caps)
+}
+const before = renderer.listenerCount("capabilities")
+try {
+  capabilities(false)
+  await render(() => <box flexDirection="row" gap={1}><Show when={shown()}>
+    <ModelIcon model={model()} renderer={renderer} theme={theme} mode={mode()} />
+    <ModelIcon model={model()} renderer={renderer} theme={theme} mode={mode()} />
+    <text>agent</text>
+  </Show></box>, renderer)
+  await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
+  assert.equal(descendants(renderer.root).filter((node) => node instanceof TextRenderable).length, 3)
+  capabilities(true)
+  await setup.flush()
+  const icons = renderedImages()
+  assert.equal(icons.length, 2)
+  assert.equal(icons[0].source, icons[1].source)
+  for (const icon of icons) {
+    await icon.loadPromise
+    assert.equal(icon.effectiveProtocol, "kitty")
+    assert.equal(icon.image?.width, 48)
+    assert.equal(icon.width, 2)
+    assert.equal(icon.height, 1)
+  }
+  const light = icons[0].image!.raw().data
+  setMode("dark")
+  await setup.flush()
+  for (const icon of renderedImages()) await icon.loadPromise
+  assert.notDeepEqual(renderedImages()[0].image!.raw().data, light)
+  capabilities(true, "tmux")
+  await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { sixel: true }))
+  await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: 300, height: 80 }) })
+  renderer.requestRender()
+  await setup.renderOnce()
+  await setup.flush()
+  assert.equal(renderedImages().length, 2)
+  for (const icon of renderedImages()) assert.equal(icon.effectiveProtocol, "sixel")
+  capabilities(false)
+  await setup.flush()
+  setModel("local/custom")
+  await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /◎/)
+  assert.match(setup.captureCharFrame(), /agent/)
+  setModel("deepseek-flash")
+  capabilities(true)
+  await setup.flush()
+  const broken = renderedImages()[0]
+  broken.onError?.(new Error("QA native image failure"))
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /◈/)
+  const bytes = MODEL_ICONS.gemini.png("light")
+  const saved = bytes.slice()
+  try {
+    bytes.fill(0)
+    setMode("light")
+    setModel("gemini-flash")
+    await setup.flush()
+    assert.equal(renderedImages().length, 0)
+    assert.match(setup.captureCharFrame(), /✦ ✦ agent/)
+  } finally { bytes.set(saved) }
+  setShown(false)
+  await setup.flush()
+  assert.equal(renderer.listenerCount("capabilities"), before)
+  const first = acquireModelImage(renderer, MODEL_ICONS.claude, "light")
+  const second = acquireModelImage(renderer, MODEL_ICONS.claude, "light")
+  assert.equal(first.image, second.image)
+  first.release()
+  assert.equal(second.image.width, 48)
+  second.release()
+  second.release()
+  await renderer.idle()
+  assert.throws(() => second.image.width, /disposed/)
+  const other = await createTestRenderer({ width: 10, height: 2 })
+  try {
+    const local = acquireModelImage(renderer, MODEL_ICONS.kimi, "light")
+    const foreign = acquireModelImage(other.renderer, MODEL_ICONS.kimi, "light")
+    assert.notEqual(local.image, foreign.image)
+    local.release()
+    foreign.release()
+    await Promise.all([renderer.idle(), other.renderer.idle()])
+    assert.throws(() => foreign.image.width, /disposed/)
+  } finally { await other.dispose() }
+  console.log("MODEL_ICON_RENDER_PASS")
+} finally {
+  await setup.dispose()
+}

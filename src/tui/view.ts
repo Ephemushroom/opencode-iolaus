@@ -969,13 +969,10 @@ export function runModelSummary(run: DagViewRun, maxWidth = 72): string {
   return `${clipped}${suffix}`
 }
 
-/** Compact agent and short model label for a node card. */
+/** Compact card label; the adjacent ModelIcon identifies the model family. */
 export function nodeCardModelLine(node: Pick<DagViewNode, "kind" | "agent" | "model">): string {
   if (node.kind === "gate") return "human · gate"
-  const agent = node.agent.trim()
-  const model = shortModelId(node.model.trim())
-  if (agent && model) return `${agent} · ${model}`
-  return agent || model || "unassigned"
+  return node.agent.trim() || "unassigned"
 }
 
 export function formatDisplayPath(path: string): string {
@@ -1037,7 +1034,7 @@ export function showRunDoingSummary(run: DagViewRun): boolean {
 }
 
 export function nodeDetailMetadata(node: DagViewNode): string {
-  return [node.kind !== "agent" ? node.kind : "", node.agent || "human", node.model, node.attempt > 1 ? `attempt ${node.attempt}` : ""].filter(Boolean).join(" · ")
+  return [node.kind !== "agent" ? node.kind : "", node.agent || "human"].filter(Boolean).join(" · ")
 }
 
 export function nodeRelations(node: DagViewNode, run: DagViewRun): string | undefined {

@@ -24,6 +24,8 @@ const config = join(sandbox, "config")
 const formFixture = join(sandbox, "qa-form-entry.ts")
 const formPlugin = join(sandbox, "qa-form-plugin")
 const formResult = join(sandbox, "qa-form-result.json")
+const iconPlugin = join(sandbox, "qa-icon-plugin")
+const iconResult = join(evidence, "model-icons-host.json")
 const tracePath = join(evidence, "trace.ndjson")
 const tmuxLog = join(evidence, "tmux.log")
 mkdirSync(project, { recursive: true })
@@ -54,6 +56,9 @@ export default Plugin.define({ id: "iolaus.qa.form", setup(context) {
 } })
 `)
 execFileSync("bun", ["build", formFixture, "--target=node", "--packages=external", `--outfile=${join(formPlugin, "tui.js")}`], { cwd: packageRoot })
+mkdirSync(iconPlugin)
+writeFileSync(join(iconPlugin, "package.json"), JSON.stringify({ name: "iolaus-qa-icons", type: "module", exports: { "./tui": "./model-icon-host.js" } }))
+execFileSync("bun", ["-e", `import solidPlugin from "@opentui/solid/bun-plugin"; const result = await Bun.build({ entrypoints: ["tests/fixtures/model-icon-host.tsx"], outdir: ${JSON.stringify(iconPlugin)}, target: "node", plugins: [solidPlugin], external: ["@opencode/plugin/*", "@opentui/core", "@opentui/core/*", "@opentui/solid", "solid-js", "solid-js/*"] }); if (!result.success) throw new AggregateError(result.logs)`], { cwd: packageRoot })
 
 const realHome = homedir()
 const realConfig = join(realHome, ".config/opencode/opencode.json")
@@ -191,7 +196,8 @@ const env = {
   OPENCODE_DISABLE_MODELS_FETCH: "1",
   IOLAUS_TRACE: tracePath,
   IOLAUS_HOME: join(home, ".iolaus"),
-  OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage, formPlugin], keybinds: { "theme.switch_mode": "f6" } }),
+  OPENCODE_CLI_CONFIG_CONTENT: JSON.stringify({ plugins: [localPackage, formPlugin, iconPlugin], keybinds: { "theme.switch_mode": "f6" } }),
+  IOLAUS_QA_ICONS: iconResult,
 }
 
 const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["-e", `
@@ -212,7 +218,9 @@ const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["
       const definition = { name, nodes: [node] }
       store.createRun({ runID, ownerSessionID, name, generation: 1, status: "completed", definition,
         fingerprint: graphFingerprint(definition), createdAt, updatedAt,
-        nodes: [{ definition: node, fingerprint: nodeFingerprint(node), status: "completed", attempt: 1, createdAt, updatedAt }],
+        nodes: [{ definition: node, fingerprint: nodeFingerprint(node), status: "completed", attempt: 1, createdAt, updatedAt,
+          ...(index === 1 ? { recovery: { failedModels: ["anthropic/claude-old", "ds-bryan/deepseek-old"] } } : {}),
+        }],
       })
     }
     console.log(JSON.stringify({ before, total: store.countRuns(ownerSessionID) }))
@@ -320,6 +328,9 @@ try {
   assert.ok(isolation.databasePaths.every((path) => path.startsWith(`${sandbox}/`)), "standalone process opened a DB outside sandbox")
   await sleep(1500)
   screens.idle = capture("01-idle")
+  keys("F8")
+  for (let attempt = 0; attempt < 50 && !existsSync(iconResult); attempt++) await sleep(200)
+  assert.equal(JSON.parse(readFileSync(iconResult, "utf8")).verdict, "PASS", "real host pixel icon probe")
   // Cycle the primary agents with Shift+Tab (the host footer shows "shift+tab agents") and record each footer, back to Build.
   const footers = []
   for (let i = 0; i < 10; i++) {
@@ -344,13 +355,13 @@ try {
   assert.doesNotMatch(screens.runningDialog, /Node details/, "opening generically without a nodeID must start in graph-only mode")
   assertBreathingRoom(screens.runningDialog, "02-dialog-while-running")
   assert.match(screens.runningDialog, /Running: plan · Write the plan · prometheus · gpt-5\.5, momus · gpt-5\.5, sisyphus · gpt-5\.5/)
-  assert.match(screens.runningDialog, /┃ prometheus · gpt-5\.5 +┃/, "the selected plan card must show its agent and model")
+  assert.match(screens.runningDialog, /┃ ◎ prometheus +┃/, "the selected plan card must show its crisp model glyph and agent")
   assert.match(screens.runningDialog, /Awaiting review #1/)
   keys("Enter"); await sleep(600)
   screens.runningDialogDetails = capture("02-dialog-while-running-details")
   assert.match(screens.runningDialogDetails, /Node details/, "Enter must open the right split detail drawer on demand")
   assert.match(screens.runningDialogDetails, /× close/, "wide split drawer must offer a clickable close control")
-  assert.match(screens.runningDialogDetails, /Running · prometheus · openai\/gpt-5\.5/)
+  assert.match(screens.runningDialogDetails, /Running · prometheus · ◎ openai\/gpt-5\.5/)
   assert.doesNotMatch(screens.runningDialogDetails, /· agent ·|· attempt 1/)
   assert.match(screens.runningDialogDetails, /Write the work plan for this task into \.iolaus\/plans\//)
   assert.doesNotMatch(screens.runningDialogDetails, /`\.iolaus\/plans\/`/, "task Markdown must conceal inline code backticks")
@@ -812,7 +823,7 @@ await waitForScreen("09-list-second-selected", /› ✓ Flow · TUI history 3\b/
 keys("Enter")
 await waitForScreen("09-graph-from-list", details("TUI history 3"))
 keys("Enter")
-screens.historyDetails = await waitForScreen("09-details-from-list", /Fallbacks: openai\/gpt-5\.5-fallback/)
+screens.historyDetails = await waitForScreen("09-details-from-list", /Fallbacks: ◎ openai\/gpt-5\.5-fallback/)
 const detailOpened = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")
 assert.ok(detailOpened?.runID, "opening the selected history run must trace its run ID")
 keys("BSpace")
@@ -875,6 +886,8 @@ keys("Enter")
 await waitForScreen("10-history-oldest-graph", details(oldestName))
 keys("Enter")
 screens.oldestDetails = await waitForScreen("10-history-oldest-details", /Check the archived run/)
+assert.match(screens.oldestDetails, /Failed models: ✳ anthropic\/claude-old/)
+assert.match(screens.oldestDetails, /◈ ds-bryan\/deepseek-old/)
 assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")?.runID, oldestRunID)
 keys("h")
 screens.oldestRestored = await waitForScreen("10-history-restored", new RegExp(`${pageCount(history.total).source}[\\s\\S]*${oldestSelected.source}`))
