@@ -1,0 +1,201 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.5",
+  "mode": "light",
+  "colors": [
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    }
+  ],
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/tmux.log",
+  "nativeTuiLoaded": true,
+  "screens": [
+    "idle",
+    "agents",
+    "running",
+    "runningDialog",
+    "runningDialogDetails",
+    "runningDialogClosedDetails",
+    "runningDialogScrolled",
+    "runningAfterScroll",
+    "reviewing",
+    "reviewingGraph",
+    "gate",
+    "narrowStatus",
+    "narrowStatusClick",
+    "narrowStatusDetails",
+    "narrowAfterClick",
+    "wideAgain",
+    "typing",
+    "dialogGraph",
+    "dialog",
+    "narrowDialog",
+    "narrowBackToGraph",
+    "closedByX",
+    "escaped",
+    "manualHidden",
+    "manualTyping",
+    "manualShown",
+    "clickedReview",
+    "clickedReviewTask",
+    "clicked",
+    "previousNode",
+    "reviewDownstream",
+    "reviseNode",
+    "clickedChild",
+    "failedReview",
+    "childDuringRun",
+    "ownerDuringRun",
+    "ownerHiddenAfterChild",
+    "ownerShownAfterChild",
+    "reopened",
+    "completed",
+    "opened",
+    "switched",
+    "returned",
+    "returnedLater",
+    "afterClose",
+    "narrowFinished",
+    "hiddenSidebar",
+    "commands",
+    "palette",
+    "afterPalette",
+    "questionGraph",
+    "question",
+    "questionCompleted",
+    "footerList",
+    "historyDetails",
+    "backToList",
+    "narrowList",
+    "historyEscape",
+    "fullCount",
+    "historyPage1",
+    "nextHistoryPage",
+    "lastHistoryPage",
+    "oldestHistory",
+    "oldestDetails",
+    "oldestRestored"
+  ],
+  "nodeOrder": [
+    "plan",
+    "review",
+    "plan1",
+    "review1",
+    "approve",
+    "execute"
+  ],
+  "sidebarPresence": {
+    "owner": {
+      "mounted": 8,
+      "live": 0
+    },
+    "child": {
+      "mounted": 2,
+      "live": 0
+    },
+    "sessions": 2
+  },
+  "questionReply": true,
+  "optionalFormReply": {
+    "action": "submit",
+    "answer": {
+      "name": "qa-name"
+    }
+  },
+  "pagedHistory": {
+    "seeded": 501,
+    "total": 508,
+    "pages": [
+      400,
+      508
+    ],
+    "oldestRunID": "qa-history-001"
+  },
+  "requestCount": 49,
+  "realBefore": {
+    "config": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
+    "database": "db0cda7c7368b4f834c9c99d9360fe2de2dbe611900002ddedbf6e112d36681b"
+  },
+  "realAfter": {
+    "config": "bf996185a42ba433450ebc8b994e0ed64627d37447134510103a978669e1d8dc",
+    "database": "9858fe8e729b9ca8e952d60a0af6c47a7cf76313338c90bfabd6d37934ebe18e"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "hostDatabaseUsers": {
+    "before": [
+      54291,
+      90433,
+      90681
+    ],
+    "after": [
+      54291,
+      90433,
+      90681
+    ]
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/project",
+    "databasePaths": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db-wal"
+    ],
+    "databasePathsAtEnd": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-pixel-icon-buttons/.iolaus/evidence/20261206-2310-pixel-buttons-tui-light/sandbox-HFN5Mi/home/.iolaus/iolaus.db-wal"
+    ]
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      84151,
+      84255
+    ],
+    "survivors": []
+  },
+  "sandboxRemoved": true,
+  "omitted": "No provider credentials, auth files, prompts, or inherited secret-bearing environment values were recorded."
+}

@@ -4,6 +4,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { trace } from "../trace"
 import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
+import { IconButton } from "./icon-button"
 import {
   calibratedTheme,
   detailChipColors,
@@ -44,8 +45,6 @@ export function DagListDialog(props: {
     error: detailChipColors(theme(), context.themeMode, "error"),
     tab: detailChipColors(theme(), context.themeMode, "tab"),
   }))
-  const [closeHovered, setCloseHovered] = createSignal(false)
-  onCleanup(() => setCloseHovered(false))
   const [selectedRunID, setSelectedRunID] = createSignal<string | undefined>(props.initialSelectedRunID)
   const { state, runs, loadOlder } = useDagListData({ context, sessionID: props.sessionID, initialPageCount: props.initialPageCount, selectedRunID })
   const more = () => state().nextCursor !== undefined
@@ -207,11 +206,7 @@ export function DagListDialog(props: {
             }}</For>
           </box>
         </box>
-        <text width={3} height={1} flexShrink={0} marginLeft={2} attributes={1}
-          bg={closeHovered() ? chips().error.bg : chips().close.bg}
-          fg={closeHovered() ? chips().error.fg : chips().close.fg}
-          onMouseOver={() => setCloseHovered(true)} onMouseOut={() => setCloseHovered(false)}
-          onMouseUp={(event) => { if (event.button === 0) close() }}>{" ✕ "}</text>
+        <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>
 
       <Show when={state().status === "loading"}>

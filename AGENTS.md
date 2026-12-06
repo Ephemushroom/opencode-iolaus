@@ -584,7 +584,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
-  Outer Flow and All flows dialogs use `✕` close buttons with error tint on hover; details use `»` to collapse the drawer with a distinct neutral hover highlight. All flows filters use inverted active pills with stable padding.
+  `icon-button.tsx` renders 3x1 anti-aliased rounded SDF pixel buttons: ExternalLink opens the session beside
+  PanelRightClose in the Node details title row; Close X dismisses outer Flow/All flows dialogs. Open/collapse hover
+  stays neutral; close hover uses the error tint. Kitty and resolved Sixel use opaque surface-composited native images,
+  pre-acquiring idle/hover leases and retiring them at renderer idle. Geometry follows terminal pixels (72x48 before
+  resolution); tmux/plain terminals and image errors use padded `→`/`»`/`✕` text, with a one-cell control gap.
+  The tabs/actions row is omitted when neither tabs nor pending actions exist; session navigation stays in the title row
+  and the `Enter/o session` footer. All flows filters use inverted active pills with stable padding.
   Idle icon buttons use the raised surface. Indistinguishable raised/dialog tokens get a subtle tint.
   The raised, aligned Key-Value metadata card scrolls with
   Markdown and resets on node/tab changes. Status retains the full execution model; Failed and Fallbacks use short model
