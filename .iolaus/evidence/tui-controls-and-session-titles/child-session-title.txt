@@ -1,0 +1,45 @@
+ ⠸ IOLAUS_TUI_QA_DONE              [Flow] plan-review: IOLAUS_TU +
+
+  ┃                                                                                                                     [Flow] plan-review: IOLAUS_TUI_TASK
+  ┃  Round 1: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in .           · plan1
+  ┃  iolaus/plans/, and return the revised plan in full.
+  ┃                                                                                                                     Context
+  ┃  TASK:                                                                                                              15 tokens
+  ┃  IOLAUS_TUI_TASK                                                                                                    0% used
+  ┃                                                                                                                     $0.00 spent
+
+     IOLAUS_TUI_PLAN_V2                                                                                                  Iolaus
+                                                                                                                         No active flows
+     Prometheus · GPT-5.5 · 2.5s · 1250.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Prometheus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/20261206-1850-tui-controls-dark/sandbox-96CcgG/project:main   15 (0%) · $0.00  ctrl+p commands    /…/202612…/sandbox-96CcgG/project:main
+

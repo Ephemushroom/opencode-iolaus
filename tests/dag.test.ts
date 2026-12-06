@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createDagController as createEffectController, resolveInputs } from "../src/dag/controller"
 import { promiseController } from "../src/dag/promise"
-import { composePrompt, runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
+import { composePrompt, createOpenCodeDagRunner, formatFlowSessionTitle, runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import { evaluateCondition, selectField } from "../src/dag/condition"
 import { canonicalJson } from "../src/dag/canonical-json"
 import { fingerprint, graphFingerprint } from "../src/dag/fingerprint"
@@ -73,6 +73,82 @@ test("dependency frontier starts independent roots and then unlocks descendants"
   expect(completed.status).toBe("completed")
   expect(runner.started).toEqual(["a", "b", "c"])
   controller.close()
+})
+
+test("controller passes the run name to every runner start", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-test-"))
+  const names: (string | undefined)[] = []
+  const runner = fakeRunner()
+  const controller = createDagController({ directory, runner: { ...runner, start: async (input) => {
+    names.push(input.runName)
+    return runner.start(input)
+  } } })
+  try {
+    const run = await controller.create({ ...definition([node("work"), node("review", ["work"])]), name: "Readable flow" }, "caller")
+    expect((await controller.wait(run.runID, "caller")).status).toBe("completed")
+    expect(names).toEqual(["Readable flow", "Readable flow"])
+  } finally { controller.close() }
+})
+
+test("flow session titles describe the task and retain the step without duplicate tags", () => {
+  for (const title of ["实现详情顶部按钮分层、浅灰 KV 卡片与智能降噪", "Improve the details header"]) {
+    expect(formatFlowSessionTitle({ id: "work", title }, "Ignored run")).toBe(`[Flow] ${title} (work)`)
+  }
+  expect(formatFlowSessionTitle({ id: "work", title: "  Improve\n the\t header  (WORK) " })).toBe("[Flow] Improve the header (WORK)")
+  expect(formatFlowSessionTitle({ id: "review", title: "Review the authentication paths" })).toBe("[Flow] Review the authentication paths (review)")
+  expect(formatFlowSessionTitle({ id: "work" })).toBe("[Flow] work")
+  expect(formatFlowSessionTitle({ id: "work", title: " \n " }, " \t ")).toBe("[Flow] work")
+  expect(formatFlowSessionTitle({ id: "work", title: "WORK" })).toBe("[Flow] work")
+  expect(formatFlowSessionTitle({ id: "work" }, "  A\n useful\t run  ")).toBe("[Flow] A useful run · work")
+})
+
+test("template and loop boilerplate use the flow name instead", () => {
+  for (const title of [undefined, "", "PLAN1", "Do the work", "Write the plan", "Review the plan", "Review the work",
+    "Review the integrated work", "Execute the approved plan", "Split the work", "Integrate the branches",
+    "Distill the positions", "Approve the plan", "Accept the work", "Accept the team's branch", "Fix round 1",
+    "Review round 2", "Judge round 3", "Analyse (deep-low)", "Attack the others (oracle)", "Defend the position (quick)", "Assignment 2 (member)"]) {
+    expect(formatFlowSessionTitle({ id: "plan1", title }, "plan-review: IOLAUS_TUI_TASK")).toBe("[Flow] plan-review: IOLAUS_TUI_TASK · plan1")
+  }
+})
+
+test("long session titles truncate by code point before the intact step tag", () => {
+  const long = "实现𠮷 task ".repeat(30)
+  for (const [title, name, suffix] of [[long, undefined, " (work)"], [`${long}(WORK)`, undefined, " (WORK)"], [undefined, long, " · work"]] as const) {
+    const result = formatFlowSessionTitle({ id: "work", title }, name)
+    expect([...result].length).toBeLessThanOrEqual(72)
+    expect(result).toEndWith(`…${suffix}`)
+    expect(result).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u)
+  }
+  const exact = "a".repeat(58)
+  expect(formatFlowSessionTitle({ id: "work", title: exact })).toBe(`[Flow] ${exact} (work)`)
+})
+
+test("native session creation receives the formatted title without changing identity metadata", async () => {
+  const created: { title: string; metadata: unknown }[] = []
+  const runner = createOpenCodeDagRunner({ location: { directory: "/p" }, experimental: {}, session: {
+    create: (input: { title: string; metadata: unknown }) => {
+      created.push(input)
+      return Effect.succeed({ id: "ses_new", location: { directory: "/p" } })
+    },
+  } } as never)
+  for (const title of [undefined, "Build readable titles"]) {
+    await Effect.runPromise(runner.start({ node: { ...node("work"), title }, runID: "run", runName: "Named run", prompt: "task", attempt: 1 }))
+  }
+  expect(created.map((input) => input.title)).toEqual(["[Flow] Named run · work", "[Flow] Build readable titles (work)"])
+  for (const input of created) expect(input.metadata).toEqual({ iolaus_dag_node: "work", iolaus_dag_attempt: 1, iolaus_dag_run: "run" })
+})
+
+test("the 72-code-point hard cap preserves fitting IDs and truncates oversized IDs only as a last resort", () => {
+  for (const size of [61, 62, 63, 64, 65, 66, 100]) {
+    const id = "𠮷".repeat(size)
+    for (const [title, runName, suffix] of [["A task", undefined, ` (${id})`], [undefined, "A run", ` · ${id}`], [undefined, undefined, id]] as const) {
+      const result = formatFlowSessionTitle({ id, title }, runName)
+      expect([...result].length).toBeLessThanOrEqual(72)
+      if (7 + [...suffix].length <= 72) expect(result).toEndWith(suffix)
+      else if (size <= 65) expect(result).toBe(`[Flow] ${id}`)
+      else expect(result).toBe(`[Flow] ${"𠮷".repeat(64)}…`)
+    }
+  }
 })
 
 test("independent roots run concurrently up to maxParallel", async () => {

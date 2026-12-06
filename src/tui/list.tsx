@@ -6,6 +6,7 @@ import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
 import {
   calibratedTheme,
+  detailChipColors,
   filterRuns,
   nextRunListFilter,
   orderRunsForList,
@@ -38,6 +39,13 @@ export function DagListDialog(props: {
 }) {
   const context = usePlugin()
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
+  const chips = createMemo(() => ({
+    close: detailChipColors(theme(), context.themeMode, "close"),
+    error: detailChipColors(theme(), context.themeMode, "error"),
+    tab: detailChipColors(theme(), context.themeMode, "tab"),
+  }))
+  const [closeHovered, setCloseHovered] = createSignal(false)
+  onCleanup(() => setCloseHovered(false))
   const [selectedRunID, setSelectedRunID] = createSignal<string | undefined>(props.initialSelectedRunID)
   const { state, runs, loadOlder } = useDagListData({ context, sessionID: props.sessionID, initialPageCount: props.initialPageCount, selectedRunID })
   const more = () => state().nextCursor !== undefined
@@ -188,20 +196,22 @@ export function DagListDialog(props: {
               return (
                 <text
                   flexShrink={0}
-                  fg={active() ? theme().text.action.primary.base : theme().text.muted}
+                  bg={active() ? chips().tab.bg : undefined}
+                  fg={active() ? chips().tab.fg : theme().text.muted}
                   attributes={active() ? 1 : 0}
                   onMouseUp={(event) => { if (event.button === 0) selectFilter(option.value) }}
                 >
-                  {active() ? `[${option.label}]` : option.label}
+                  {` ${option.label} `}
                 </text>
               )
             }}</For>
           </box>
         </box>
-        <box flexDirection="row" flexShrink={0} marginLeft={2} onMouseUp={(event) => { if (event.button === 0) close() }}>
-          <text fg={theme().text.base}>esc</text>
-          <text fg={theme().text.muted}> close</text>
-        </box>
+        <text width={3} height={1} flexShrink={0} marginLeft={2} attributes={1}
+          bg={closeHovered() ? chips().error.bg : chips().close.bg}
+          fg={closeHovered() ? chips().error.fg : chips().close.fg}
+          onMouseOver={() => setCloseHovered(true)} onMouseOut={() => setCloseHovered(false)}
+          onMouseUp={(event) => { if (event.button === 0) close() }}>{" ✕ "}</text>
       </box>
 
       <Show when={state().status === "loading"}>
