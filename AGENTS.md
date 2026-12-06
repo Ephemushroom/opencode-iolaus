@@ -551,7 +551,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
-  use `[Flow] <title> (<node>)`, or `[Flow] <run> · <node>` for generic/untitled nodes (falling back to `[Flow] <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
+  use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
   prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
   tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
@@ -599,7 +599,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `node script/sync-model-icons.mjs`; header/list summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
   capture their session location. Worktree/branch labels come from filesystem Git metadata without subprocesses; cards
-  show only references, worktrees or non-default directories. Default agent kind, first attempt and empty relationships are hidden.
+  show reference capsules, blue worktree capsules (`⎇ branch`) or muted non-default paths. Known modern terminals use
+  rounded Powerline caps, updated on capability detection; tmux, screen and unknown terminals use flat padded capsules.
+  `CapsuleRow` budgets measured display cells within the card's inner width, preserving short labels and sharing space
+  between longer labels; the native renderer matrix in `tests/fixtures/capsule-render.tsx` guards both borders and text.
+  Detail Dir stays path-only (with `@repo:` when routed). Wide details omit duplicate worktree rows; narrow pages show
+  a neutral Worktree/Branch capsule on the raised metadata surface. Default agent kind, first attempt and empty relationships are hidden.
   RPC updates refresh the view and notify waiting gates without
   opening dialogs or stealing input. `script/qa-tui.mjs` and `script/qa-tui-responsive.mjs` drive real TUI typing,
   cursor restoration, mouse/keyboard/palette entry, breathing margins, on-demand split/page details, Markdown rendering, narrow layout and actions.

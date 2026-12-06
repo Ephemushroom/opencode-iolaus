@@ -7,6 +7,7 @@ import http from "node:http"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { cellStyle, contrast } from "./qa-tui-controls.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-home-repo`))
@@ -19,6 +20,11 @@ const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = j
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const trace = join(evidence, "trace.ndjson"), localReceipt = join(sandbox, "local-cwd.txt")
 const results = [], requests = [], mockErrors = [], processes = []
+const longReferences = process.env.IOLAUS_QA_LONG_REFERENCES === "1"
+const flowReferences = longReferences ? { a: "opencode-iolaus-upstream", b: "oh-my-openagent-fork" } : { a: "repo-a", b: "repo-b" }
+const cardReferences = longReferences ? { a: "@op", b: "@oh" } : { a: "@repo-a", b: "@repo-b" }
+const themeMode = process.env.IOLAUS_QA_THEME ?? "dark"
+assert.ok(themeMode === "light" || themeMode === "dark")
 const tuiProcesses = new Set()
 let tuiEnv
 const socket = `.qa-${process.pid}.sock`
@@ -51,7 +57,7 @@ const node = (id, extra = {}) => ({ id, agent: "quick", prompt: `QA_NODE:${id}`,
 const cases = {
   template: { action: "create", template: { template: "ultrawork", task: "QA_TEMPLATE", reference: "repo-a", gate: false, iterations: 1 } },
   flow: { action: "create", definition: { name: "Home Repo parallel", maxParallel: 2, nodes: [
-    node("a", { reference: "repo-a", worktree: true }), node("b", { reference: "repo-b", worktree: true }),
+    node("a", { reference: flowReferences.a, worktree: true }), node("b", { reference: flowReferences.b, worktree: true }),
     node("join", { dependsOn: ["a", "b"], inputs: [{ node: "*" }] }),
   ] } },
   unknown: { action: "create", definition: { name: "Unknown alias", nodes: [node("bad", { reference: "unknown" })] } },
@@ -139,7 +145,7 @@ try {
   symlinkSync(join(root, "node_modules/.bin/tsc"), join(project, "node_modules/.bin/tsc"))
   writeFileSync(join(project, "packages/sub/tsconfig.json"), '{"compilerOptions":{"types":[]},"include":["a.ts"]}')
   writeFileSync(join(project, "packages/sub/a.ts"), "export const nested: number = 1\n")
-  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { "repo-a": { path: repoA }, "repo-b": { path: repoB } } }))
+  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { "repo-a": { path: repoA }, "repo-b": { path: repoB }, [flowReferences.a]: { path: repoA }, [flowReferences.b]: { path: repoB } } }))
   for (const directory of [project, repoA, repoB]) {
     git(directory, "init", "-q", "-b", "main")
     writeFileSync(join(directory, ".gitignore"), "node_modules/\n.iolaus/\n")
@@ -230,7 +236,7 @@ try {
     const session = (await api("GET", `/api/session/${child.sessionID}`)).data
     const expected = `${repository}-wt/iolaus-${run.runID.slice(0, 8)}-${id}`
     assert.equal(session.location.directory, expected)
-    assert.equal(child.reference, `repo-${id}`)
+    assert.equal(child.reference, flowReferences[id])
     assert.equal(child.directory, expected)
     assert.equal(child.worktree, true)
     assert.equal(child.branch, `iolaus/${run.runID.slice(0, 8)}-${id}`)
@@ -264,11 +270,12 @@ try {
   mkdirSync(localPackage)
   symlinkSync(join(root, "dist"), join(localPackage, "dist"))
   writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
-  writeFileSync(join(config, "opencode/cli.json"), JSON.stringify({ plugins: [localPackage], theme: { name: "opencode", mode: "dark" } }))
+  writeFileSync(join(config, "opencode/cli.json"), JSON.stringify({ plugins: [localPackage], theme: { name: "opencode", mode: themeMode } }))
   tuiEnv = { ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8" }
   tmux("new-session", "-d", "-s", "home-repo", "-x", "180", "-y", "45", "-c", project, `${JSON.stringify(binary)} --standalone --session ${owner}`)
   tuiProcesses.add(Number(tmux("display-message", "-p", "-t", "home-repo:0.0", "#{pane_pid}").trim()))
   const pane = () => tmux("capture-pane", "-p", "-t", "home-repo:0.0")
+  const ansiPane = () => tmux("capture-pane", "-p", "-e", "-t", "home-repo:0.0")
   const keys = (...values) => tmux("send-keys", "-t", "home-repo:0.0", ...values)
   await until(() => traces().some((item) => item.event === "iolaus.tui.loaded") && pane().includes("Home Repo parallel"), "TUI flow sidebar")
   trackTui()
@@ -277,28 +284,59 @@ try {
   keys("d")
   await until(() => /All flows/.test(pane()), "TUI flow list")
   keys("Enter")
-  await until(() => pane().includes("@repo-a") && pane().includes("@repo-b"), "reference labels on node cards")
+  await until(() => pane().includes(cardReferences.a) && pane().includes(cardReferences.b), "reference labels on node cards")
   writeFileSync(join(evidence, "tui-cards.txt"), pane())
+  const branch = `⎇ iolaus/${run.runID.slice(0, 8)}-a`
+  const assertCardCapsules = (screen) => {
+    for (const reference of Object.values(cardReferences)) {
+      const line = screen.split("\n").find((line) => line.includes(reference))
+      assert.ok(line, `missing reference ${reference}`)
+      const contents = line.split(/[│┃]/).find((part) => part.includes(reference))
+      assert.ok(contents.includes("⎇"), `reference and worktree must remain inside the same card: ${line}`)
+    }
+  }
+  assertCardCapsules(pane())
+  if (!longReferences) assert.ok(pane().includes(branch), "short reference leaves room for the full branch")
+  assert.doesNotMatch(pane(), /wt ·|\uE0B6|\uE0B4/, "tmux uses flat capsules without legacy prefixes")
+  const cardAnsi = ansiPane()
+  writeFileSync(join(evidence, "tui-cards.ansi"), cardAnsi)
+  const blue = cellStyle(cardAnsi, "⎇")
+  assert.ok(contrast(blue.fg, blue.bg) >= 4.5)
+  const [red, , blueChannel] = blue.fg.split(",").map(Number)
+  assert.ok(blueChannel > red, "worktree capsule is blue")
+  assert.notEqual(blue.bg, cellStyle(cardAnsi, cardReferences.a).bg, "reference has its own tint")
   assert.match(pane(), /◎ quick/, "reference cards show a crisp model glyph and agent")
   keys("Enter")
-  await until(() => pane().includes("Node details") && pane().includes("@repo-a:"), "reference detail metadata")
+  await until(() => pane().includes("Node details") && pane().includes(`@${flowReferences.a}:`), "reference detail metadata")
+  assertCardCapsules(pane())
   const detailText = (screen) => {
     const lines = screen.split("\n"), column = lines.find((line) => line.includes("Node details")).indexOf("╭─ Node details")
     return lines.map((line) => line.slice(column)).join("").replace(/[│┃\s]/g, "")
   }
   assert.ok(detailText(pane()).includes(`repo-a-wt/iolaus-${run.runID.slice(0, 8)}-a`), "details must show actual worktree, not repository base")
-  assert.ok(detailText(pane()).includes(`(wt·iolaus/${run.runID.slice(0, 8)}-a)`))
+  assert.ok(!detailText(pane()).includes(`(wt·iolaus/${run.runID.slice(0, 8)}-a)`))
+  assert.doesNotMatch(pane(), /Worktree|\(wt|\(main\)/, "wide details omit duplicate worktree metadata")
   writeFileSync(join(evidence, "tui-details.txt"), pane())
   assert.match(pane(), /Status +Done · quick · ◎ openai\/gpt-5\.5/)
-  assert.match(pane(), /Dir +@repo-a:/)
+  assert.match(pane(), new RegExp(`Dir +@${flowReferences.a}:`))
   assert.match(pane(), /✕/)
   assert.doesNotMatch(pane(), /Fallbacks|dir:|· · ·/)
   tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
-  await until(() => pane().includes("Graph") && pane().includes("@repo-a:"), "narrow reference details")
+  await until(() => pane().includes("Graph") && pane().includes(`@${flowReferences.a}:`), "narrow reference details")
+  await until(() => pane().includes(`Worktree`) && pane().includes(branch), "narrow neutral worktree capsule")
+  assert.match(pane(), /Worktree +⎇ iolaus\//)
+  assert.doesNotMatch(pane(), /wt ·|\uE0B6|\uE0B4/)
+  const narrowAnsi = ansiPane()
+  writeFileSync(join(evidence, "tui-narrow.ansi"), narrowAnsi)
+  const neutral = cellStyle(narrowAnsi, branch)
+  const channels = neutral.bg.split(",").map(Number)
+  assert.equal(Math.max(...channels) - Math.min(...channels), 0, "narrow detail capsule is neutral gray")
+  assert.ok(contrast(neutral.fg, neutral.bg) >= 4.5)
+  assert.ok(contrast(neutral.bg, cellStyle(narrowAnsi, "Worktree").bg) >= 1.10)
   writeFileSync(join(evidence, "tui-narrow.txt"), pane())
   keys("Escape")
-  await until(() => !pane().includes("Node details") && pane().includes("@repo-a"), "close narrow detail page")
-  results.push({ name: "real TUI reference cards and wide/narrow node details", verdict: "PASS" })
+  await until(() => !pane().includes("Node details") && pane().includes(cardReferences.a), "close narrow detail page")
+  results.push({ name: "real TUI reference cards and wide/narrow node details", verdict: "PASS", themeMode, flowReferences, longReferences })
   assert.deepEqual(mockErrors, [])
 } catch (error) { failure = String(error?.stack ?? error) }
 finally {

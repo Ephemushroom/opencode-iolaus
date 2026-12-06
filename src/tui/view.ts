@@ -1,4 +1,4 @@
-import { RGBA } from "@opentui/core"
+import { RGBA, type TerminalCapabilities } from "@opentui/core"
 import { homedir } from "node:os"
 import { sep } from "node:path"
 import type { DagView, HostPrompt } from "../dag/rpc"
@@ -189,6 +189,30 @@ export function detailChipColors(theme: DagTheme, mode: ThemeMode, tone: "neutra
 
 function rgbaKey(color: RGBA | undefined): string {
   return color ? color.toInts().join(",") : ""
+}
+
+const ROUNDED_TERMINALS = /(?:wezterm|ghostty|kitty|iterm|alacritty|warp|rio|tabby|hyper|vscode)/i
+
+export function supportsRoundedCapsules(
+  capabilities?: Pick<TerminalCapabilities, "terminal" | "multiplexer"> | null,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  if (capabilities?.multiplexer === "tmux" || capabilities?.multiplexer === "screen" || env.TMUX || env.STY) return false
+  return ROUNDED_TERMINALS.test(capabilities?.terminal?.name ?? "") || ROUNDED_TERMINALS.test(env.TERM_PROGRAM ?? "") ||
+    Boolean(env.WEZTERM_EXECUTABLE || env.KITTY_WINDOW_ID || env.GHOSTTY_RESOURCES_DIR)
+}
+
+export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: "worktree" | "reference" | "neutral") {
+  const light = mode === "light"
+  const bg = RGBA.fromHex(tone === "worktree" ? light ? "#dcedfc" : "#1b3144"
+    : tone === "reference" ? light ? "#ece6f6" : "#363044"
+    : light ? "#d5d5d5" : "#3a3a3a")
+  const fg = tone === "worktree" ? RGBA.fromHex(light ? "#15599c" : "#7cc4fa")
+    : tone === "reference" ? RGBA.fromHex(light ? "#60478c" : "#c8b6ea") : theme.text.base
+  const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
+  const contrast = tone === "neutral" ? 1.10 : tone === "worktree" && !light ? 1.15 : 1.08
+  const background = calibrateColor(bg, surface, mode, contrast)
+  return { bg: background, fg: calibrateColor(fg, { ...surface, background: { base: background } }, mode) }
 }
 
 /** Return a palette whose semantic feedback/action colors meet WCAG AA contrast (4.5:1), memoized per palette/surface. */
@@ -1025,22 +1049,38 @@ export function formatDisplayPath(path: string): string {
   return path === home ? "~" : path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path
 }
 
-export function nodeLocationLabel(
-  node: Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>,
-  detail = false,
-  defaultDirectory?: string,
-): string | undefined {
+type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>
+
+export function nodeCardLocation(node: LocationNode, defaultDirectory?: string) {
   if (node.kind === "gate" || node.kind === "judge") return undefined
-  if (!detail) {
-    if (node.reference) return `@${node.reference}${node.worktree ? " · wt" : ""}`
-    if (node.worktree) return node.branch ? `wt · ${node.branch}` : "wt"
-    return node.directory && node.directory !== defaultDirectory ? formatDisplayPath(node.directory) : undefined
+  if (node.reference || node.worktree) return {
+    reference: node.reference ? `@${node.reference}` : undefined,
+    worktree: node.worktree ? `⎇ ${node.branch || "worktree"}` : undefined,
   }
+  return node.directory && node.directory !== defaultDirectory ? { path: formatDisplayPath(node.directory) } : undefined
+}
+
+export function nodeDetailLocation(
+  node: LocationNode,
+  defaultDirectory?: string,
+  options?: { narrow?: boolean },
+) {
+  if (node.kind === "gate" || node.kind === "judge") return undefined
   const directory = node.directory ?? defaultDirectory
-  if (!directory) return node.reference ? `@${node.reference}` : undefined
-  const prefix = node.reference ? `@${node.reference}: ` : ""
-  const info = [node.worktree ? "wt" : "", node.branch].filter(Boolean).join(" · ")
-  return `${prefix}${formatDisplayPath(directory)}${info ? ` (${info})` : ""}`
+  return {
+    directory: directory ? `${node.reference ? `@${node.reference}: ` : ""}${formatDisplayPath(directory)}`
+      : node.reference ? `@${node.reference}` : undefined,
+    badge: options?.narrow && (node.worktree || node.branch) ? {
+      label: node.worktree ? "Worktree" : "Branch",
+      text: `⎇ ${node.branch || "worktree"}`,
+    } : undefined,
+  }
+}
+
+export function nodeLocationLabel(node: LocationNode, detail = false, defaultDirectory?: string): string | undefined {
+  if (detail) return nodeDetailLocation(node, defaultDirectory)?.directory
+  const location = nodeCardLocation(node, defaultDirectory)
+  return location ? [location.reference, location.worktree, location.path].filter(Boolean).join(" · ") : undefined
 }
 
 export interface NodeModelChain {

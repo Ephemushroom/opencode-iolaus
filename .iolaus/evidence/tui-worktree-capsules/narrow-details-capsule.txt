@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 +
+
+  ┃
+
+  ‹ All flows                                                               ✕
+  Flow · Home Repo parallel
+  ✓ done in 1s  ━━━━━━━━━━━━ 3/3
+  Outcome: completed (3/3 settled) · quick · gpt-5.5
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ a · QA_NODE:a                                              »  │
+  │  Result    Task                                          ↗ Open session  │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                             █ │
+  │  Dir       @opencode-iolaus-upstream: /Users/Bryan/Programme/Project/  █ │
+  │            AI/opencode-iolaus-wt/iolaus-tui-worktree-capsules/.iolaus/ █ │
+  │            evidence/20261206-capsule-sizing-final-home-dark/sandbox-   █ │
+  │            hSwscQ/repo-a-wt/iolaus-42f5a79a-a                          █ │
+  │  Worktree   ⎇ iolaus/42f5a79a-a                                        █ │
+  │  Flow      Next: join                                                  █ │
+  │                                                                        █ │
+  │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-tui-█ │
+  │ worktree-capsules/.iolaus/evidence/20261206-capsule-sizing-final-home-   │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/20261206-c…/sandbox-hSwscQ/project:main  15 (0%) · $0.00  ctrl+p commands
+
