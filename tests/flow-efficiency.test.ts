@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DateTime, Effect } from "effect"
@@ -163,6 +163,40 @@ const delivered = async (host: ReturnType<typeof nativeHost>, input: DagRunnerSt
   return ref
 }
 
+test.each([undefined, "ses_owner"])("native creation stamps only a supplied owner session (%s)", async (ownerSessionID) => {
+  const host = nativeHost()
+  const ref = await delivered(host, { ...initial("work"), ownerSessionID })
+  const metadata = { iolaus_dag_run: "run", iolaus_dag_node: "work", iolaus_dag_attempt: 1, iolaus_execution_token: "work",
+    ...(ownerSessionID ? { owner_session_id: ownerSessionID } : {}) }
+  expect(host.calls.find((call) => call.kind === "create")?.input).toMatchObject({ metadata })
+  expect(host.sessions.get(ref.sessionID)!.metadata).toEqual(metadata)
+})
+
+test.each(["reuse", "resume"])("native %s stamps legacy ownership, updates stale ownership and preserves omitted ownership", async (mode) => {
+  for (const previousOwner of [undefined, "ses_previous"]) for (const ownerSessionID of [undefined, "ses_owner"]) {
+    const host = nativeHost()
+    const source = await delivered(host, { ...initial("work"), ownerSessionID: previousOwner })
+    const session = host.sessions.get(source.sessionID)!
+    session.metadata.unrelated = "preserved"
+    if (mode === "resume") session.outcome = "failed"
+    const input = { ...initial(mode === "reuse" ? "fix" : "work", "next"), ownerSessionID,
+      ...(mode === "reuse" ? { reuseSession: { fromNodeID: "work", ref: source } } : { attempt: 2, continueFrom: source }) }
+    const ref = await Effect.runPromise(host.runner.start(input))
+    await Effect.runPromise(host.runner.admit!(ref))
+    session.outcome = "succeeded"
+    expect((await Effect.runPromise(host.runner.wait(ref))).payload).toEqual({ text: "current reply" })
+    expect(ref.sessionID).toBe(source.sessionID)
+    const expectedOwner = ownerSessionID ?? previousOwner
+    const metadata = { iolaus_dag_run: "run", iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt,
+      iolaus_execution_token: "next", unrelated: "preserved", ...(expectedOwner ? { owner_session_id: expectedOwner } : {}) }
+    expect(host.calls.filter((call) => call.kind === "update")).toEqual([{ kind: "update", input: {
+      sessionID: source.sessionID, ...(mode === "reuse" ? { title: "↳ fix" } : {}), metadata,
+    } }])
+    expect(session.metadata).toEqual(metadata)
+    expect(host.calls.filter((call) => call.kind === "create")).toHaveLength(1)
+  }
+})
+
 test("native reuse switches agent/model, restamps ownership, filters only duplicated inputs and isolates the reply", async () => {
   const host = nativeHost()
   const source = await delivered(host, initial("work"))
@@ -222,6 +256,21 @@ function setup(options: Partial<DagControllerOptions> = {}) {
   const record = (sessionID: string, kind: ReceiptKind, category = "test", ok = true) => receipts.record({ sessionID, messageID: `msg_${serial}`, callID: `call_${serial++}`, kind, category, ok, summary: kind === "command" ? "bun test" : '["file.ts"]' })
   return { directory, databasePath, host, effect, controller, receipts, record }
 }
+
+test("controller stamps the run owner on local and cross-repository reference/directory children", async () => {
+  const foreign = realpathSync(temp())
+  const fixture = setup({ resolveReferences: () => Effect.succeed([{ name: "foreign", path: foreign, source: { type: "local" as const } }]) })
+  const run = await fixture.controller.create(graph([node("local"), node("reference", { reference: "foreign" }), node("directory", { directory: foreign })]), "ses_owner")
+  const done = await fixture.controller.wait(run.runID, "ses_owner")
+  expect(done.status).toBe("completed")
+  expect(fixture.host.calls.filter((call) => call.kind === "create")).toHaveLength(3)
+  for (const entry of done.nodes) {
+    const session = fixture.host.sessions.get(entry.execution!.sessionID)!
+    expect(session.metadata).toEqual({ owner_session_id: run.ownerSessionID, iolaus_dag_run: run.runID,
+      iolaus_dag_node: entry.definition.id, iolaus_dag_attempt: 1, iolaus_execution_token: entry.runtime!.identity.token })
+    expect(session.location.directory).toBe(entry.definition.id === "local" ? fixture.directory : foreign)
+  }
+})
 
 test("controller reuse follows the latest session owner through same-session review and escalates fix models", async () => {
   const fixture = setup()

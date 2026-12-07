@@ -609,7 +609,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const inputs = buildInputs(node, run)
       const wantsReuse = node.definition.sessionFrom !== undefined && node.attempt === 1 && !continueFrom
       const source = wantsReuse ? reuseSource(run, node) : undefined
-      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name,
+      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name, ownerSessionID: run.ownerSessionID,
         ...(source ? { reuseSession: { fromNodeID: node.definition.sessionFrom!, ref: source } } : {}),
         ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}), ...(run.authorizedPlan ? { planDirectory: join(run.definition.directory ?? options.directory, PLANS_DIR, run.authorizedPlan) } : {}) })
       const ref: DagExecutionRef = { ...started, identity: node.runtime?.identity, turnMessageID: node.runtime?.turnMessageID,

@@ -411,7 +411,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   on creation: the runner stores the child execution ref before prompting it
   and records metadata `iolaus_dag_node`, `iolaus_dag_attempt`,
   `iolaus_dag_run`, so recovery and tier checks work on any host that keeps
-  session creation usable.
+  session creation usable. Fresh, reused and continued Flow sessions also stamp tool-agnostic `owner_session_id` for observers, not authorization.
 - Agent tiers (`src/roles/tier.ts`). Three top-level workflows, four primaries
   (`PRIMARY_AGENTS`): Sisyphus, Hephaestus, Prometheus → Atlas. Every other
   Iolaus agent and category lane is a shared lower worker. Rule: a primary may
