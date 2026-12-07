@@ -69,6 +69,8 @@ The slash commands have OMO-style keyword aliases. A leading keyword selects the
 
 `mass-ulw` is a mode, not a template: no built-in graph exists because the task decides the phases. The mandate is in the mode prompt: the first run must exist before implementation starts, and each later phase is a new run fed by `inputs` from the previous one.
 
+Ultrawork keeps **light** as the default. Pin heavy with `ulw heavy <task>`, `ulw --heavy <task>`, or `/ulw --heavy <task>` (also `/ultrawork` and `/ultra`); pin light with `ulw light <task>` or `ulw --light <task>`. `ulw --no-review <task>` explicitly skips review, including when chained after `--heavy`. Leading options are removed from the task passed to the template. Bare `heavy`/`light` count only immediately after the mode prefix with a nonempty task; `ulw heavy` and `ulw fix heavy query` keep those words as task text. Repeated tier flags use the last value. Without explicit options, the existing risk-based classification remains in effect.
+
 Prometheus → Atlas is one workflow with a hand-off only you make: Prometheus writes the plan and stops, and Atlas starts when you run `/start-work <plan>` and the plan validates.
 
 Each primary has one job, and the plugin enforces it in code rather than in prompt text:

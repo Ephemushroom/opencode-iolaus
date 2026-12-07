@@ -205,6 +205,40 @@ test("mode dispatch drops the native default prompt and keeps env, tool catalog 
   expect(event.system).toHaveLength(4)
 })
 
+test("ultrawork context pins explicit tier and review flags from the latest real user request", async () => {
+  for (const [text, expected] of [
+    ["ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ["ulw --heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ["/ultrawork --heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ["/ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    [`${modeMarker("ultrawork")}\n--heavy fix auth`, { tier: "heavy", task: "fix auth" }],
+    [`${modeMarker("ultrawork")}\nheavy fix auth`, { tier: "heavy", task: "fix auth" }],
+    ["ulw light fix typo", { tier: "light", task: "fix typo" }],
+    ["ulw --light fix typo", { tier: "light", task: "fix typo" }],
+    ["ulw --no-review fix typo", { review: false, task: "fix typo" }],
+    ["ulw --heavy --no-review fix auth", { tier: "heavy", review: false, task: "fix auth" }],
+  ] as const) {
+    const event = context("build")
+    event.messages = [
+      { role: "user", content: [{ type: "text", text }] },
+      { role: "user", content: [{ type: "text", text: "Flow completed" }], metadata: { iolaus_flow_notice: "notice" } },
+    ]
+    await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
+    const template = event.system.at(-1)!.text.match(/and template (\{.*\}); do not start/)![1]
+    expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
+  }
+})
+
+test("explicit ultrawork flags never inject owner mode instructions into scheduled children", async () => {
+  const child = context("build")
+  child.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\n--heavy fix auth` }] }]
+  await Effect.runPromise(composeContext(child, {
+    ...catalogs, flowChild: { scheduledChild: true, askAvailable: false, drainingQuestion: false },
+  }, parseOptions({})))
+  expect(child.system.some((part) => part.text.includes("<iolaus-mode-dag"))).toBe(false)
+  expect(child.system.at(-1)?.text).toContain("<iolaus-flow-child>")
+})
+
 test("omitted agent and mode selections disable their context paths", async () => {
   const event = context()
   event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("team")}\nWork` }] }]
