@@ -55,6 +55,11 @@ test("session ancestry determines authority, not prompt markers or a child model
   expect(tierDenial(await source("atlas-owner"), "atlas", "cache")).toBeUndefined()
   sessions.forgedDag = { agent: "atlas", metadata: { iolaus_dag_node: "t01", iolaus_dag_run: "run" } }
   expect(tierDenial(await source("forgedDag"), "atlas")).toContain("boundary")
+  for (const id of ["internal", "ticket", "forgedDag"]) {
+    const before = await source(id)
+    sessions[id]!.metadata!.owner_session_id = "unverified-owner"
+    expect(await source(id)).toEqual(before)
+  }
 })
 
 test("controller rejects expanded targets at create/amend/retry and before launch", async () => {

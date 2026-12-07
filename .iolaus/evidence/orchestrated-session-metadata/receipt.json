@@ -1,0 +1,86 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.5",
+  "checks": [
+    {
+      "name": "local",
+      "sessionID": "ses_db04802c6ffeNX5H1rgJ2T9D3G",
+      "ownerSessionID": "ses_db04804a3ffezSejV3dx9KE0Wr",
+      "metadata": {
+        "iolaus_dag_node": "reuse",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_db04804a3ffezSejV3dx9KE0Wr",
+        "iolaus_execution_token": "0733db1a-03d6-4611-9c18-af5eb57120b5",
+        "iolaus_dag_run": "e2a2ec41-004d-4562-8ea8-f64e395d39ab"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "name": "reuse",
+      "sessionID": "ses_db04802c6ffeNX5H1rgJ2T9D3G",
+      "ownerSessionID": "ses_db04804a3ffezSejV3dx9KE0Wr",
+      "metadata": {
+        "iolaus_dag_node": "reuse",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_db04804a3ffezSejV3dx9KE0Wr",
+        "iolaus_execution_token": "0733db1a-03d6-4611-9c18-af5eb57120b5",
+        "iolaus_dag_run": "e2a2ec41-004d-4562-8ea8-f64e395d39ab"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "name": "reference",
+      "sessionID": "ses_db04802c6ffdfWzZB09lzqIFhe",
+      "ownerSessionID": "ses_db04804a3ffezSejV3dx9KE0Wr",
+      "metadata": {
+        "iolaus_dag_node": "reference",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_db04804a3ffezSejV3dx9KE0Wr",
+        "iolaus_execution_token": "33a52456-cec0-4c5f-8b5a-75813fc71b0d",
+        "iolaus_dag_run": "e2a2ec41-004d-4562-8ea8-f64e395d39ab"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "name": "directory",
+      "sessionID": "ses_db04802c5ffeg2cNyNKUrbfyjo",
+      "ownerSessionID": "ses_db04804a3ffezSejV3dx9KE0Wr",
+      "metadata": {
+        "iolaus_dag_node": "directory",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_db04804a3ffezSejV3dx9KE0Wr",
+        "iolaus_execution_token": "ef01839c-bd8e-494a-8de9-f90810308136",
+        "iolaus_dag_run": "e2a2ec41-004d-4562-8ea8-f64e395d39ab"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "name": "reuse retains session; owner has no delegation metadata",
+      "verdict": "PASS"
+    },
+    {
+      "name": "database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-orchestrated-session-metadata/.iolaus/evidence/orchestrated-session-metadata/sandbox/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "pluginSha256": "3e1ed993810bd367cf372bdaa2024c39d639107d168ccc7962c1a6d49e4a80f5",
+  "limitations": [
+    "Live QA covers fresh, cross-repository and reused sessions; model-failure continuation is covered by unit tests.",
+    "Only isolated sandbox state was inspected; no real host configuration or database was opened."
+  ]
+}
