@@ -19,6 +19,10 @@ export interface DagTemplateInput {
   /** Reviewer lane; defaults to `momus` for plans and `metis`-free `momus` for goals. */
   readonly reviewer?: string
   readonly reviewKind?: "judge" | "agent"
+  readonly review?: boolean | "judge" | "agent"
+  readonly tier?: "light" | "heavy"
+  readonly fixSessionReuse?: boolean
+  readonly reviewSessionMode?: "fresh" | "same-session"
   /** Executor lane for the post-approval step; defaults to `sisyphus`. */
   readonly executor?: string
   /** Set false to run the executor immediately after a passing review. Default true: a human gate sits between review and execution. */
@@ -216,6 +220,12 @@ export function expandTemplate(raw: unknown): DagDefinition {
   for (const key of ["name", "reviewer", "executor", "lead", "reference", "directory"]) if (input[key] !== undefined && (typeof input[key] !== "string" || !(input[key] as string).trim())) throw new DagValidationError(`template ${key} must be a nonempty string`)
   if (input.gate !== undefined && typeof input.gate !== "boolean") throw new DagValidationError("template gate must be a boolean")
   if (input.reviewKind !== undefined && input.reviewKind !== "judge" && input.reviewKind !== "agent") throw new DagValidationError("template reviewKind must be judge or agent")
+  if (input.review !== undefined && ![true, false, "judge", "agent"].includes(input.review as never)) throw new DagValidationError("template review must be boolean, judge or agent")
+  if (input.review === false && input.reviewKind !== undefined) throw new DagValidationError("template review: false conflicts with reviewKind")
+  if (typeof input.review === "string" && input.reviewKind !== undefined && input.review !== input.reviewKind) throw new DagValidationError("template review conflicts with reviewKind")
+  if (input.tier !== undefined && input.tier !== "light" && input.tier !== "heavy") throw new DagValidationError("template tier must be light or heavy")
+  if (input.fixSessionReuse !== undefined && typeof input.fixSessionReuse !== "boolean") throw new DagValidationError("template fixSessionReuse must be a boolean")
+  if (input.reviewSessionMode !== undefined && input.reviewSessionMode !== "fresh" && input.reviewSessionMode !== "same-session") throw new DagValidationError("template reviewSessionMode must be fresh or same-session")
   if (input.maxAttempts !== undefined && (!Number.isInteger(input.maxAttempts) || (input.maxAttempts as number) < 1)) throw new DagValidationError("template maxAttempts must be a positive integer")
   if (input.iterations !== undefined && (!Number.isInteger(input.iterations) || (input.iterations as number) < 1 || (input.iterations as number) > MAX_LOOP_ROUNDS)) throw new DagValidationError(`template iterations must be an integer from 1 to ${MAX_LOOP_ROUNDS}`)
   // Team members may repeat a lane (two deep-low workers); hyperplan members must differ, or the debate has one voice.
@@ -223,15 +233,23 @@ export function expandTemplate(raw: unknown): DagDefinition {
   const typed = input as unknown as DagTemplateInput
   const built = typed.template === "plan-review" ? planReview(typed) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed) }
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
-  const reviewKind = typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
+  const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
+  const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
   const instructions = reviewKind === "agent" ? "\nInspect actual files and diffs and run relevant checks rather than trusting the report alone." : ""
-  const nodes = built.nodes.map((node): DagNodeDefinition => {
+  const source = built.nodes.find((node) => node.id === "review")!.dependsOn[0]!
+  const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
+    if (!enabled && (node.dependsOn.includes("review") || node.id === "execute")) {
+      const { when, ...rest } = node
+      return { ...rest, dependsOn: node.dependsOn.map((id) => id === "review" ? source : id),
+        ...(node.inputs ? { inputs: node.inputs.filter((input) => input.node !== "review") } : {}),
+        prompt: node.prompt.replaceAll("passed review", "is ready for approval") }
+    }
     if (node.id !== "review") return node
     const { kind, review, ...rest } = node
-    return { ...rest, ...(reviewKind === "agent" ? { review: true } : { kind: "judge" }), prompt: node.prompt + instructions }
+    return { ...rest, ...(reviewKind === "agent" ? { review: true, ...(typed.reviewSessionMode === "same-session" ? { sessionFrom: source } : {}) } : { kind: "judge" }), prompt: node.prompt + instructions }
   })
   return { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
     ...(typed.reference !== undefined ? { reference: typed.reference } : {}),
     ...(typed.directory !== undefined ? { directory: typed.directory } : {}),
-    ...("loop" in built ? { loop: { ...built.loop, reviewerPrompt: built.loop.reviewerPrompt + instructions } } : {}) }
+    ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: built.loop.reviewerPrompt.replaceAll("Review it fresh against the same standard; ", "") + instructions } } : {}) }
 }

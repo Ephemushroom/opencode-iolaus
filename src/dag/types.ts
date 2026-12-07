@@ -1,4 +1,5 @@
 import type { NodeRecovery } from "./rescue"
+import type { NodeReceiptSummary } from "./receipts"
 
 export type JsonPrimitive = string | number | boolean | null
 export type JsonValue = JsonPrimitive | JsonValue[] | { readonly [key: string]: JsonValue }
@@ -109,6 +110,7 @@ export interface DagNodeDefinition {
    * of its fingerprint.
    */
   readonly review?: true
+  readonly sessionFrom?: string
 }
 
 /**
@@ -127,6 +129,10 @@ export interface DagLoop {
   readonly maxRounds: number
   /** Nodes that wait on the latest review (e.g. the accept gate); their dependsOn/when are rewritten to the newest review. */
   readonly tail?: readonly string[]
+  readonly reuseSession?: boolean
+  readonly fixModel?: string
+  readonly deltaReview?: boolean
+  readonly stopOnRepeat?: boolean
 }
 
 export interface DagDefinition {
@@ -174,6 +180,15 @@ export type DagObservedUpdate =
   | { readonly status: "completed"; readonly text: string; readonly model?: string }
   | { readonly status: "failed" | "interrupted"; readonly error: string }
 
+export type SessionReuseFallback = "missing_source" | "context_budget_exceeded" | "host_unsupported" | "session_unavailable" | "different_directory"
+
+export interface SessionReusedFrom {
+  readonly nodeID: string
+  readonly sessionID: string
+  readonly switchedModel?: { readonly from: string; readonly to: string }
+  readonly switchedAgent?: { readonly from: string; readonly to: string }
+}
+
 export interface DagExecutionRef {
   readonly nodeID: string
   readonly attempt: number
@@ -182,6 +197,9 @@ export interface DagExecutionRef {
   readonly directory?: string
   readonly turnMessageID?: string
   readonly questionID?: string
+  readonly claimNudge?: true
+  readonly reusedFrom?: SessionReusedFrom
+  readonly reuseFallback?: SessionReuseFallback
 }
 
 export interface DagExecutionIdentity {
@@ -201,6 +219,9 @@ export interface DagExecutionState {
   readonly initial: "pending" | "admitted" | "unresolved"
   readonly inputRevision: number
   readonly turnMessageID?: string
+  readonly receiptWatermark?: number
+  readonly claimNudges?: number
+  readonly claimNudge?: { readonly messageID: string; readonly phase: "reserved" | "admitted" | "unresolved" }
 }
 
 export interface DagQuestion {
@@ -277,6 +298,10 @@ export interface DagResultEnvelope {
     readonly model: string
     /** Set when the owner-model rescue produced this result: `from` is the model it took over from. */
     readonly rescue?: { readonly decisionID: string; readonly model: string; readonly from: string }
+    readonly sessionReusedFrom?: SessionReusedFrom
+    readonly sessionReuseFallback?: SessionReuseFallback
+    readonly git?: { readonly head?: string; readonly dirtyHash?: string }
+    readonly receipt?: NodeReceiptSummary
   }
   readonly createdAt: number
 }
@@ -345,6 +370,10 @@ export interface DagEvent {
     | "node.steering"
     | "node.rescued"
     | "node.rescue-skipped"
+    | "node.session_reused"
+    | "node.session_reuse_fallback"
+    | "node.claim_nudged"
+    | "node.claim_unverified"
   readonly payload?: JsonValue
   readonly createdAt: number
 }

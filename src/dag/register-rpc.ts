@@ -82,6 +82,28 @@ function runView(run: DagRunRecord, nodes: NodeView[]): RunView {
   }
 }
 
+function projectSessionReusedFrom(node: DagNodeRecord): NodeView["sessionReusedFrom"] {
+  const reused = node.result?.provenance.sessionReusedFrom ?? node.execution?.reusedFrom
+  if (!reused) return undefined
+  return {
+    nodeID: reused.nodeID,
+    ...(reused.switchedModel ? { switchedModel: { from: reused.switchedModel.from, to: reused.switchedModel.to } } : {}),
+    ...(reused.switchedAgent ? { switchedAgent: { from: reused.switchedAgent.from, to: reused.switchedAgent.to } } : {}),
+  }
+}
+
+function projectReceipt(node: DagNodeRecord): NodeView["receipt"] {
+  const receipt = node.result?.provenance.receipt
+  if (!receipt) return undefined
+  return {
+    status: receipt.status,
+    checksPassed: [...receipt.checksPassed],
+    ...(receipt.unverifiedClaims?.length ? { unverifiedClaims: [...receipt.unverifiedClaims] } : {}),
+    ...(receipt.unresolvedVerifyIssues ? { unresolvedVerifyIssues: receipt.unresolvedVerifyIssues } : {}),
+    ...(receipt.nudges ? { nudges: receipt.nudges } : {}),
+  }
+}
+
 function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection): Effect.Effect<NodeView> {
   return Effect.gen(function* () {
     const { kind, prompt } = node.definition
@@ -89,6 +111,8 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
     const phase = question?.phase === "open" ? question.answeredBy ? "answer_received" : "awaiting_answer"
       : question?.phase === "reserved" ? "resuming" : question?.phase === "unresolved" ? "unresolved" : undefined
     const prompts = host ? yield* host.project(run, node) : undefined
+    const sessionReusedFrom = projectSessionReusedFrom(node)
+    const receipt = projectReceipt(node)
     return {
       ...nodeOverview(run, node),
       ...(kind === "gate" ? { prompt } : prompt ? { task: prompt.length > TASK_LIMIT ? `${prompt.slice(0, TASK_LIMIT - 1)}…` : prompt } : {}),
@@ -98,6 +122,8 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
         ...(question.answeredBy ? { answeredBy: question.answeredBy } : {}) } } : {}),
       ...(prompts?.hostPrompts.length ? { hostPrompts: prompts.hostPrompts } : {}),
       ...(prompts?.promptSessions.length ? { promptSessions: prompts.promptSessions } : {}),
+      ...(sessionReusedFrom ? { sessionReusedFrom } : {}),
+      ...(receipt ? { receipt } : {}),
     }
   })
 }

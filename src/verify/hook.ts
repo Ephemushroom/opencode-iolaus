@@ -2,6 +2,7 @@ import { relative, resolve } from "node:path"
 import { Effect, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { canonicalProject } from "../database"
+import type { ReceiptEntry } from "../dag/receipts"
 import { loadVerifyConfig, MUTATION_TOOLS } from "./config"
 import { externalProjectRoot, inside, mutatedPaths, projectRootForFile, renderReport, verify } from "./run"
 
@@ -10,6 +11,7 @@ export interface VerifyHost {
   readonly trace?: (event: string, data: Record<string, unknown>) => void
   readonly config?: Record<string, unknown>
   readonly roots?: () => Promise<readonly string[]>
+  readonly onReceipt?: (entry: ReceiptEntry) => void
 }
 
 type AfterEvent = {
@@ -17,6 +19,8 @@ type AfterEvent = {
   readonly input: unknown
   readonly sessionID: string
   readonly agent: string
+  readonly id?: string
+  readonly messageID?: string
 } & ({ readonly status: "completed"; result: { output?: unknown; content?: unknown } } | { readonly status: "error"; error: unknown })
 
 /**
@@ -32,6 +36,14 @@ export function registerVerifyHook(ctx: { tool: Pick<Context["tool"], "hook"> },
       const directory = await host.directory(e.sessionID)
       if (signal.aborted) return
       const paths = mutatedPaths(e.input, directory)
+      const callID = e.id ?? crypto.randomUUID()
+      const receipt = (entry: Pick<ReceiptEntry, "kind" | "category" | "summary" | "ok" | "issueCount">, suffix = "") => {
+        try { host.onReceipt?.({ sessionID: e.sessionID, messageID: e.messageID ?? "", callID: `${callID}${suffix}`, ...entry }) }
+        catch (error) {
+          try { host.trace?.("iolaus.receipt.failed", { tool: e.tool, sessionID: e.sessionID, error: String(error) }) } catch {}
+        }
+      }
+      receipt({ kind: "mutation", category: e.tool, summary: JSON.stringify(paths).slice(0, 200), ok: true })
       if (!paths.length) {
         host.trace?.("iolaus.verify.skipped", { tool: e.tool, reason: "no paths in input", keys: typeof e.input === "object" && e.input ? Object.keys(e.input) : [] })
         return
@@ -63,6 +75,11 @@ export function registerVerifyHook(ctx: { tool: Pick<Context["tool"], "hook"> },
         if (config.source === "disabled") continue
         const report = await verify(config, root, changed, signal)
         if (signal.aborted) return
+        for (const checker of report.checkers) receipt({
+          kind: "verify", category: checker.name,
+          summary: JSON.stringify(report.paths.map((path) => resolve(root, path))).slice(0, 200),
+          ok: checker.ok && checker.diagnostics.length === 0, issueCount: checker.diagnostics.length,
+        }, `:${root}`)
         const displayPath = (path: string) => inside(directory, root) ? relative(directory, resolve(root, path)) : resolve(root, path)
         const diagnostic = (item: { path: string; line?: number; message: string }) => ({ ...item, path: displayPath(item.path) })
         reports.push(renderReport(root === directory ? report : {

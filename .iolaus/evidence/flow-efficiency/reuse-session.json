@@ -1,0 +1,44 @@
+{
+  "id": "ses_db0c56a04ffe37tbOWx701ONUs",
+  "projectID": "472f59cebca538fc7cea0cc59af7936f55c7ec1b",
+  "agent": "quick",
+  "model": {
+    "id": "gpt-5.4",
+    "providerID": "openai",
+    "variant": "default"
+  },
+  "cost": 0.00030000000000000003,
+  "tokens": {
+    "input": 20,
+    "output": 10,
+    "reasoning": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "outcome": "succeeded",
+  "time": {
+    "created": 1796625569281,
+    "updated": 1796625569397,
+    "busy": 1796625569380,
+    "idle": 1796625569398
+  },
+  "title": "↳ reuse · work1",
+  "metadata": {
+    "iolaus_dag_node": "work1",
+    "iolaus_dag_attempt": 1,
+    "iolaus_execution_token": "5b6f7f26-d44f-42ff-9bc7-2f85a650913a",
+    "iolaus_dag_run": "09257a37-d6d7-4007-a6f2-ccffa5a5d39a"
+  },
+  "permissions": [
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "location": {
+    "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-flow-efficiency-qa-vTPUy1/project"
+  }
+}

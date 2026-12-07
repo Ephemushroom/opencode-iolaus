@@ -94,6 +94,15 @@ export function openDatabase(path: string): Database {
       session_id TEXT NOT NULL, kind TEXT NOT NULL, value_json TEXT NOT NULL,
       updated_at INTEGER NOT NULL, PRIMARY KEY (session_id, kind)
     );
+    CREATE TABLE IF NOT EXISTS session_receipts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL, message_id TEXT NOT NULL, call_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('mutation', 'verify', 'command')),
+      category TEXT NOT NULL, summary TEXT NOT NULL, ok INTEGER NOT NULL,
+      issue_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+      UNIQUE(session_id, call_id, kind, category)
+    );
+    CREATE INDEX IF NOT EXISTS session_receipts_session ON session_receipts(session_id, id DESC);
     CREATE INDEX IF NOT EXISTS dag_runs_project_owner ON dag_runs(project, owner_session_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS dag_nodes_status ON dag_nodes(run_id, status);
     CREATE INDEX IF NOT EXISTS dag_events_run ON dag_events(run_id, sequence);

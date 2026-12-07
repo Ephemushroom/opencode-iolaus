@@ -123,6 +123,9 @@ export function buildDelegationTable(agents: AvailableAgent[]): string {
     for (const trigger of agent.metadata.triggers) {
       rows.push(`- **${trigger.domain}** → \`${agent.name}\` - ${trigger.trigger}`)
     }
+    if (agent.name === "momus" && agent.metadata.avoidWhen?.length) {
+      rows.push("", "**Skip Momus when:**", ...agent.metadata.avoidWhen.map((entry) => `- ${entry}`), "")
+    }
   }
 
   return rows.join("\n")

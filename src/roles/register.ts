@@ -124,7 +124,11 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         trace("iolaus.startwork.started", { sessionID, plan: result.plan.slug, runID: run.runID, tickets: result.plan.tickets.map((t) => t.id) })
         const where = deliveries.length ? ` in ${deliveries.map((delivery) => `the worktree ${delivery.directory} on branch ${delivery.branch}`).join(", ")}` : ""
         const after = parsed.args.ship ? " After approval Atlas opens each repository's PR, watches CI until it passes, merges it and removes the worktree." : parsed.args.makePr ? " After approval Atlas opens each repository's PR; report its URL." : ""
-        event.prompt.text = `${commandMarker("start-work")}\nIolaus started run ${run.runID} for plan "${result.plan.slug}"${where}: ${result.plan.tickets.length} ticket(s), each in its own Atlas session, then Standards and Spec reviews, a fix pass if either fails, and an accept gate.${after} Report the run_id and remain available while it continues in the background. Use iolaus_flow snapshot or node on demand; wait blocks across gates and child questions. Gate, question and completion/failure notices wake this conversation. When it pauses at the accept gate, show the user both reviews and ask for their decision. Live steering of authorized-plan flows is not supported.`
+        const reviews = parsed.args.noReview || (parsed.args.light && result.plan.tickets.length === 1)
+          ? "no independent review (ticket verification and claim receipts), then an accept gate"
+          : parsed.args.light ? "one combined Standards and Spec review, a fix pass if it fails, and an accept gate"
+          : "Standards and Spec reviews, a fix pass if either fails, and an accept gate"
+        event.prompt.text = `${commandMarker("start-work")}\nIolaus started run ${run.runID} for plan "${result.plan.slug}"${where}: ${result.plan.tickets.length} ticket(s), each in its own Atlas session, then ${reviews}.${after} Report the run_id and remain available while it continues in the background. Use iolaus_flow snapshot or node on demand; wait blocks across gates and child questions. Gate, question and completion/failure notices wake this conversation. When it pauses at the accept gate, show the user the verification evidence and any reviews and ask for their decision. Live steering of authorized-plan flows is not supported.`
         return
       }
       if (agent !== "hephaestus" || !isGoalSessionInfo({ ...session, agent })) return

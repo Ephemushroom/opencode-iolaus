@@ -1,0 +1,88 @@
+{
+  "name": "light",
+  "owner": "ses_db0c56e5affeQW9w6lWg9G9C4G",
+  "view": {
+    "runID": "67f84e2b-961a-4721-b789-a58be7104479",
+    "name": "ultrawork: QA_EFF_CHILD:light",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796625568607,
+    "updatedAt": 1796625569072,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:light",
+        "sessionID": "ses_db0c56c88ffenPHkbYlN55cDMk",
+        "result": "{\"text\":\"QA_DONE:light\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-flow-efficiency-qa-vTPUy1/project"
+      }
+    ]
+  },
+  "definition": {
+    "maxParallel": 1,
+    "name": "ultrawork: QA_EFF_CHILD:light",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "prompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:light",
+        "title": "Do the work"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "67f84e2b-961a-4721-b789-a58be7104479",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"prompt\":\"<iolaus-mode:ultrawork>\\n<iolaus-dag-child>\\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\\n\\nGOAL:\\nQA_EFF_CHILD:light\",\"title\":\"Do the work\"}",
+      "fingerprint": "375d445c0cf11cd49bdb9bbdd7129d81aedfe7d618ba60f7654d88f0fd40dd59",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796625569072,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:light\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-flow-efficiency-qa-vTPUy1/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"6f5a66bd-da61-491c-b5fc-33868074de02\"},\"nodeID\":\"work\",\"sessionID\":\"ses_db0c56c88ffenPHkbYlN55cDMk\",\"turnMessageID\":\"msg_6f5a66bdda61491cb5fc33868074de02\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"67f84e2b-961a-4721-b789-a58be7104479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-flow-efficiency-qa-vTPUy1/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"6f5a66bd-da61-491c-b5fc-33868074de02\"},\"nodeID\":\"work\",\"sessionID\":\"ses_db0c56c88ffenPHkbYlN55cDMk\",\"turnMessageID\":\"msg_6f5a66bdda61491cb5fc33868074de02\"}",
+      "created_at": 1796625568607,
+      "updated_at": 1796625569072
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:light"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

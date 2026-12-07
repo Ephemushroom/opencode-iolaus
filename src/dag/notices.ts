@@ -30,7 +30,9 @@ export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQues
         const judgeNodeID = explicit ? payload.judgeNodeID : exhausted!.judgeNodeID
         const rounds = explicit ? payload.rounds : exhausted!.rounds
         const maxRounds = explicit ? payload.maxRounds : exhausted!.maxRounds
-        const reason = stopReason === "judge_stopped"
+        const reason = stopReason === "same_failure_signature"
+          ? `two consecutive reviews reported the same blocking failure signature after ${rounds} rounds (review node ${reviewNodeID}); the repair loop stopped early`
+          : stopReason === "judge_stopped"
           ? `after ${rounds} failed review rounds (review node ${reviewNodeID}), continuation judge ${judgeNodeID} decided NOT to enter round ${Number(rounds) + 1} of ${maxRounds}`
           : `its review loop reached its ${maxRounds}-round limit without passing (review node ${reviewNodeID})`
         text = `The run failed because ${reason}. Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (${stopReason === "judge_stopped" ? `${judgeNodeID} and ` : ""}${reviewNodeID}), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.`

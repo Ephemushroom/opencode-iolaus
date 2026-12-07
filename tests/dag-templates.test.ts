@@ -100,7 +100,7 @@ test("routing is fail-closed: a lane without a model is rejected as model_unavai
 
 test("all templates' verdict conditions test only the review's final non-empty line", () => {
   for (const template of DAG_TEMPLATE_NAMES) {
-    const definition = expandTemplate({ template, task: "t" })
+    const definition = expandTemplate({ template, task: "t", review: true })
     const gate = definition.nodes.find((node) => node.kind === "gate")
     if (!gate?.when) throw new Error(`No gate condition in ${template}`)
     const passes = (text: string) => evaluateCondition(gate.when!, new Map([["review", { text }]]))
@@ -173,19 +173,19 @@ test("goal-review run: failing every round up to iterations leaves the run witho
 })
 
 test("ultrawork template is a dynamic loop: the graph grows one fix/review pair per FAIL and stops at PASS or maxRounds", async () => {
-  const def = expandTemplate({ template: "ultrawork", task: "Make it work", iterations: 3 })
+  const def = expandTemplate({ template: "ultrawork", tier: "heavy", task: "Make it work", iterations: 3 })
   validateDefinition(applyDefaultModels(def, (a) => lanes(a) ?? "openai/gpt-5.5"))
   expect(def.nodes.map((n) => n.id)).toEqual(["work", "review", "accept"])
   expect(def.nodes.find((n) => n.id === "review")?.kind).toBe("judge")
   expect(def.loop).toMatchObject({ review: "review", fix: "work", maxRounds: 3, tail: ["accept"] })
   expect(def.nodes.find((n) => n.id === "work")?.prompt.startsWith("<iolaus-mode:ultrawork>\n")).toBe(true)
-  expect(() => expandTemplate({ template: "ultrawork", task: "x", iterations: 0 })).toThrow(/iterations/)
+  expect(() => expandTemplate({ template: "ultrawork", tier: "heavy", task: "x", iterations: 0 })).toThrow(/iterations/)
 
   // Two FAILs then a PASS: graph grows to work, review, work1, review1, work2, review2, accept; the gate waits on review2.
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ review: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`Still no.\n${REVIEW_VERDICT_FAIL}`], "review-judge": [LOOP_JUDGE_CONTINUE], review2: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create(expandTemplate({ template: "ultrawork", task: "t", iterations: 3 }), "owner")
+  const run = await controller.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", iterations: 3 }), "owner")
   let snap = (await controller.snapshot(run.runID, "owner")).run
   for (let i = 0; i < 100 && snap.status !== "paused"; i++) { await new Promise((r) => setTimeout(r, 20)); snap = (await controller.snapshot(run.runID, "owner")).run }
   expect(snap.status).toBe("paused")
@@ -205,7 +205,7 @@ test("ultrawork template is a dynamic loop: the graph grows one fix/review pair 
   // First review passes: nothing grows, gate waits on the original review.
   const early = scriptedRunner({ review: [`Fine.\n${REVIEW_VERDICT_PASS}`] })
   const second = createDagController({ directory: mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-")), runner: early, defaultModel: lanes })
-  const run2 = await second.create(expandTemplate({ template: "ultrawork", task: "t", iterations: 3, gate: false }), "owner")
+  const run2 = await second.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", iterations: 3, gate: false }), "owner")
   const done = await second.wait(run2.runID, "owner")
   expect(done.definition.nodes.map((n) => n.id)).toEqual(["work", "review"])
   expect(early.started).toEqual(["work", "review"])
@@ -213,7 +213,7 @@ test("ultrawork template is a dynamic loop: the graph grows one fix/review pair 
   // maxRounds reached with FAIL: run fails without opening its gate, no further growth.
   const stubborn = scriptedRunner({ review: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`No.\n${REVIEW_VERDICT_FAIL}`] })
   const third = createDagController({ directory: mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-")), runner: stubborn, defaultModel: lanes })
-  const run3 = await third.create(expandTemplate({ template: "ultrawork", task: "t", iterations: 2 }), "owner")
+  const run3 = await third.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", iterations: 2 }), "owner")
   const exhausted = await third.wait(run3.runID, "owner")
   expect(exhausted.status).toBe("failed")
   expect(stubborn.started).toEqual(["work", "review", "work1", "review1"])
@@ -317,7 +317,7 @@ test("a loop whose review is its last node grows its fix round instead of comple
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ work: ["w"], review: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`Yes.\n${REVIEW_VERDICT_PASS}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create(expandTemplate({ template: "ultrawork", task: "t", gate: false, iterations: 3 }), "owner")
+  const run = await controller.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", gate: false, iterations: 3 }), "owner")
   const done = await controller.wait(run.runID, "owner")
   const events = (await controller.snapshot(run.runID, "owner")).events.map((event) => event.type)
   expect(done.status).toBe("completed")
@@ -334,7 +334,7 @@ test("a gate:false loop that keeps failing stops at maxRounds and fails", async 
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
   const runner = scriptedRunner({ review: [`No.\n${REVIEW_VERDICT_FAIL}`], review1: [`Still no.\n${REVIEW_VERDICT_FAIL}`] })
   const controller = createDagController({ directory, runner, defaultModel: lanes })
-  const run = await controller.create(expandTemplate({ template: "ultrawork", task: "t", gate: false, iterations: 2 }), "owner")
+  const run = await controller.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", gate: false, iterations: 2 }), "owner")
   const done = await controller.wait(run.runID, "owner")
   expect(done.status).toBe("failed")
   expect((await controller.snapshot(run.runID, "owner")).events.slice(-2).map((event) => event.type)).toEqual(["loop.exhausted", "run.failed"])
@@ -344,7 +344,7 @@ test("a gate:false loop that keeps failing stops at maxRounds and fails", async 
 })
 
 test("a loop that cannot grow is refused, and only agent or judge nodes can be marked as a review", () => {
-  const def = expandTemplate({ template: "ultrawork", task: "t" })
+  const def = expandTemplate({ template: "ultrawork", tier: "heavy", task: "t" })
   const loop = def.loop
   if (!loop) throw new Error("ultrawork must carry a loop")
   expect(() => validateDefinition({ ...def, loop: { ...loop, passIncludes: "" } })).toThrow(/passIncludes/)
@@ -384,7 +384,7 @@ test("a refused growth fails the run instead of leaving it running", async () =>
     admit: (_owner, definition) => definition.nodes.some((node) => node.id === "work1")
       ? Effect.fail(new DagValidationError("admission denied"))
       : Effect.void })
-  const run = await controller.create(expandTemplate({ template: "ultrawork", task: "t", gate: false, iterations: 3 }), "owner")
+  const run = await controller.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", gate: false, iterations: 3 }), "owner")
   let state = (await controller.snapshot(run.runID, "owner")).run
   for (let i = 0; i < 200 && state.status !== "completed" && state.status !== "failed"; i++) {
     await new Promise((resolve) => setTimeout(resolve, 10))
@@ -727,7 +727,7 @@ test("a growth refused for an earlier generation does not fail the run amended s
     admit: (_owner, definition) => definition.nodes.some((node) => node.id === "work1")
       ? Effect.promise(() => { asked.resolve(); return decided.promise }).pipe(Effect.andThen(Effect.fail(new DagValidationError("admission denied"))))
       : Effect.void })
-  const first = expandTemplate({ template: "ultrawork", task: "t", gate: false, iterations: 3 })
+  const first = expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", gate: false, iterations: 3 })
   const run = await controller.create(first, "owner")
   await asked.promise
   // The amendment replaces the loop with a gate while generation 1's growth is still waiting for its admission.
@@ -775,7 +775,7 @@ test("retrying a stored grown loop that validation would now refuse reruns its n
 
 test("a review that fails while a sibling settles still reaches its gate after the repair", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-tpl-"))
-  const base = expandTemplate({ template: "ultrawork", task: "t", iterations: 3 })
+  const base = expandTemplate({ template: "ultrawork", tier: "heavy", task: "t", iterations: 3 })
   const [work, review, accept] = base.nodes
   // `side` runs beside the review and settles in the same instant, just ahead of it.
   const definition: DagDefinition = { ...base, maxParallel: 2, nodes: [work!, { id: "side", agent: "sisyphus", prompt: "side", dependsOn: ["work"] }, review!, accept!] }

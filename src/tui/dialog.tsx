@@ -39,8 +39,10 @@ import {
   nodeLabelColor,
   nodeLiveGlyph,
   nodeModelChain,
+  nodeReceiptSummary,
   nodeResult,
   nodeRelations,
+  nodeSessionReuseLabel,
   nodeStatusColor,
   nodeStatusFallbacks,
   nodeStatusLabel,
@@ -1074,6 +1076,14 @@ export function DagDialog(props: {
                             </box>
                           </box>
                         </Show>
+                        <Show when={nodeSessionReuseLabel(node())}>{(label) => <box flexDirection="row">
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Session</text>
+                          <text flexGrow={1} flexShrink={1} fg={theme().text.muted}>{label()}</text>
+                        </box>}</Show>
+                        <Show when={nodeReceiptSummary(node())}>{(summary) => <box flexDirection="row">
+                          <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Receipt</text>
+                          <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
+                        </box>}</Show>
                         <Show when={nodeRelations(node(), value(), { narrow: layout().mode === "page" })}>{(label) => <box flexDirection="row">
                           <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{value().observed ? "Calls" : "Flow"}</text>
                           <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>

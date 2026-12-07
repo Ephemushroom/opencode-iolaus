@@ -18,7 +18,7 @@ export function mutatedPaths(input: unknown, directory: string): string[] {
     const text = record[key]
     if (typeof text !== "string" || !text.includes("*** ")) continue
     for (const line of text.split(/\r?\n/)) {
-      for (const prefix of ["*** Add File: ", "*** Update File: ", "*** Move to: "]) if (line.startsWith(prefix)) add(line.slice(prefix.length))
+      for (const prefix of ["*** Add File: ", "*** Update File: ", "*** Move to: ", "*** Delete File: "]) if (line.startsWith(prefix)) add(line.slice(prefix.length))
     }
   }
   return [...found]

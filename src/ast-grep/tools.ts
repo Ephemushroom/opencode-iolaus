@@ -19,6 +19,7 @@ export interface AstGrepHost {
   readonly rules: (sessionID: string, agent: string) => Promise<readonly PermissionRule[]>
   readonly references?: () => Promise<readonly DagReference[]>
   readonly trace?: (event: string, data: Record<string, unknown>) => void
+  readonly onMutation?: (event: { sessionID: string; messageID?: string; callID?: string; tool: string; paths: readonly string[] }) => void
 }
 
 const LANGUAGES = [
@@ -130,6 +131,14 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
         const scoped = referenceError ?? scopeError(directory, targets, rules)
         const { reference: _reference, ...args } = input
         payload = scoped ? invalid(kind, scoped) : await execute(args, directory, rules, context, sessionDirectory)
+        if (kind === "rewrite" && input.apply === true && payload.applied === true) {
+          const paths = [...new Set((payload.matches ?? []).flatMap((match) =>
+            match && typeof match === "object" && "path" in match && typeof match.path === "string" ? [resolve(directory, match.path)] : []))]
+          try { host.onMutation?.({ sessionID, messageID: String(context.messageID), callID: String(context.id), tool: "ast_grep.rewrite", paths }) }
+          catch (error) {
+            try { host.trace?.("iolaus.receipt.failed", { tool: "ast_grep.rewrite", sessionID, error: String(error) }) } catch {}
+          }
+        }
       }
       host.trace?.("iolaus.ast_grep.call", {
         tool: kind, sessionID, agent: String(context.agent), ok: payload.ok, code: payload.error?.code ?? null,

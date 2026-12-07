@@ -415,7 +415,7 @@ test("history pages all 501 owned runs with light nodes; snapshot can include an
     expect(current.nodes[1]).toMatchObject({ id: "review", title: "Review work", status: "completed", kind: "judge", agent: "momus",
       model: "p/current", attempt: 1, dependsOn: ["work"], review: { verdict: "pass" } })
     for (const node of current.nodes) {
-      for (const field of ["result", "task", "prompt", "error", "question", "hostPrompts", "promptSessions"]) expect(node).not.toHaveProperty(field)
+      for (const field of ["result", "task", "prompt", "error", "question", "hostPrompts", "promptSessions", "sessionReusedFrom", "receipt"]) expect(node).not.toHaveProperty(field)
     }
 
     const snapshot = (runID?: string) => Effect.runPromise(dagView(controller, "owner", undefined, runID))
@@ -485,4 +485,109 @@ test("an owner's running flow counts from another location of the same database,
   expect(await Effect.runPromise(moved.ownerRunning("owner"))).toBe(false)
   stuck.resolve()
   await Effect.runPromise(moved.close)
+})
+
+test("RPC details project sessionReusedFrom and receipt without emitting undefined keys or bloating list overview", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-view-efficiency-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const completedBase = answered(record("fix", { dependsOn: ["work"] }), { text: "fixed" })
+  const completed: DagNodeRecord = {
+    ...completedBase,
+    result: {
+      ...completedBase.result!,
+      provenance: {
+        ...completedBase.result!.provenance,
+        sessionReusedFrom: {
+          nodeID: "work",
+          sessionID: "ses_work",
+          switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" },
+          switchedAgent: { from: "quick", to: "deep-high" },
+        },
+        receipt: {
+          status: "unverified",
+          mutatedFiles: ["src/a.ts"],
+          checksPassed: ["typecheck"],
+          unverifiedClaims: ["test"],
+          unresolvedVerifyIssues: 2,
+          nudges: 1,
+        },
+      },
+    },
+  }
+  const minimalReceiptBase = answered(record("clean", { dependsOn: ["work"] }), { text: "ok" })
+  const minimalReceipt: DagNodeRecord = {
+    ...minimalReceiptBase,
+    result: {
+      ...minimalReceiptBase.result!,
+      provenance: {
+        ...minimalReceiptBase.result!.provenance,
+        sessionReusedFrom: { nodeID: "work", sessionID: "ses_work" },
+        receipt: { status: "verified", mutatedFiles: ["src/b.ts"], checksPassed: ["test", "typecheck"], unverifiedClaims: [], unresolvedVerifyIssues: 0, nudges: 0 },
+      },
+    },
+  }
+  const active = record("running-reuse", { dependsOn: ["work"] }, {
+    status: "running",
+    attempt: 1,
+    execution: {
+      nodeID: "running-reuse",
+      attempt: 1,
+      sessionID: "ses_work",
+      reusedFrom: { nodeID: "work", sessionID: "ses_work", switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" } },
+    },
+  })
+  const plain = answered(record("work"), { text: "done" })
+  store.createRun(runOf("efficiency", [plain, completed, minimalReceipt, active]))
+  store.close()
+
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    const rawList = await Effect.runPromise(dagListView(controller, "owner"))
+    expect(JSON.parse(JSON.stringify(rawList))).toStrictEqual(rawList)
+    const parsedList = DagListViewSchema.parse(rawList)
+    for (const item of parsedList.runs[0].nodes) {
+      expect(item).not.toHaveProperty("sessionReusedFrom")
+      expect(item).not.toHaveProperty("receipt")
+    }
+
+    const rawSnapshot = await Effect.runPromise(dagView(controller, "owner"))
+    expect(JSON.parse(JSON.stringify(rawSnapshot))).toStrictEqual(rawSnapshot)
+    const parsedSnapshot = DagViewSchema.parse(rawSnapshot)
+    const [plainView, completedView, minimalView, activeView] = parsedSnapshot.runs[0].nodes
+
+    expect(plainView).not.toHaveProperty("sessionReusedFrom")
+    expect(plainView).not.toHaveProperty("receipt")
+
+    expect(completedView.sessionReusedFrom).toStrictEqual({
+      nodeID: "work",
+      switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" },
+      switchedAgent: { from: "quick", to: "deep-high" },
+    })
+    expect(completedView.sessionReusedFrom).not.toHaveProperty("sessionID")
+    expect(completedView.receipt).toStrictEqual({
+      status: "unverified",
+      checksPassed: ["typecheck"],
+      unverifiedClaims: ["test"],
+      unresolvedVerifyIssues: 2,
+      nudges: 1,
+    })
+    expect(completedView.receipt).not.toHaveProperty("mutatedFiles")
+
+    expect(minimalView.sessionReusedFrom).toStrictEqual({ nodeID: "work" })
+    expect(minimalView.sessionReusedFrom).not.toHaveProperty("switchedModel")
+    expect(minimalView.sessionReusedFrom).not.toHaveProperty("switchedAgent")
+    expect(minimalView.receipt).toStrictEqual({ status: "verified", checksPassed: ["test", "typecheck"] })
+    expect(minimalView.receipt).not.toHaveProperty("unverifiedClaims")
+    expect(minimalView.receipt).not.toHaveProperty("unresolvedVerifyIssues")
+    expect(minimalView.receipt).not.toHaveProperty("nudges")
+
+    expect(activeView.sessionReusedFrom).toStrictEqual({
+      nodeID: "work",
+      switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" },
+    })
+    expect(activeView.sessionReusedFrom).not.toHaveProperty("switchedAgent")
+    expect(activeView).not.toHaveProperty("receipt")
+  } finally {
+    await Effect.runPromise(controller.close)
+  }
 })

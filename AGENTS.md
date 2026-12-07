@@ -258,6 +258,16 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `.iolaus/evidence/owner-rescue/same-session-probe/run3` (OpenAI→Anthropic switch on a failed session). The earlier
   fresh-session handoff design and its `session.inbox.list` host patch are superseded; their evidence directories
   are historical only.
+- Cross-node same-session reuse (`sessionFrom` in `types.ts`, `graph.ts`, `startReuse` in `runner.ts`): an `agent`
+  node may name a settled upstream `agent` node (`dependsOn`-ordered; concurrent consumers sharing one root session
+  are refused at validation) to reuse its child session on `attempt === 1` (unless `continueFrom` is set). The runner
+  switches agent (`session.switchAgent`) and model (`session.switchModel`) if needed, re-stamps `iolaus_dag_run`,
+  `iolaus_dag_node`, `iolaus_dag_attempt`, and `iolaus_execution_token` via `session.update`, replaces `iolaus.dag.inputs`
+  (filtering out `fromNodeID`), prepends `<iolaus-session-reuse>`, and isolates the new reply via `turnBoundary`.
+  Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded` at >80
+  messages / >240,000 JSON chars / >=2 completed compactions, `missing_source`) fall back to a fresh session. Records
+  `provenance.sessionReusedFrom` / `sessionReuseFallback` and `node.session_reused` / `node.session_reuse_fallback`;
+  `cancel` deduplicates `sessionID` before stopping children.
 - Worktrees (`src/dag/worktree.ts`): run/node `directory` admission follows the
   Home Repo rules above, checked at create/amend/growth. The node directory
   overrides the run directory as the child's base; a node's
@@ -266,7 +276,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Branches outside `iolaus/<slug>` are refused. `lineage` also finds a run owned
   by another project when that run's `directory` is this project, since the
   worktree's own plugin instance serves those children.
-- `/start-work <plan> [--worktree [path]] [--parallel] [--make-pr] [--ship]`
+- `/start-work <plan> [--worktree [path]] [--parallel] [--light] [--no-review] [--make-pr] [--ship]`
   (`roles/plan.ts`, `targets.ts`, `startwork.ts`): tickets may name one local
   reference with `**Repo:** <alias>`; omission targets the owner directory.
   Preflight rejects all unknown/git aliases, multi-repo explicit worktree paths
@@ -287,6 +297,11 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   foreign children receive exact-directory and descendant external-directory allows for that
   authorized plan only. Edit permissions and Atlas plan revalidation remain unchanged.
   Reviews/fix inspect all targets from Home Repo, or run in the sole target.
+  Review prompts enforce a <=400-word blocker-first boundary and fail-fast
+  `VERDICT: PASS` on empty `git diff`/`git status`. `--no-review` skips all
+  reviews and `fix`; `--light` skips independent review on single-ticket plans or
+  merges Standards and Spec into one `review` node (`review: true`) on multi-ticket
+  plans. Single-ticket `fix` nodes set `sessionFrom` to reuse that ticket's Atlas session.
   After `accept`, `--make-pr` adds one authorized `pr-<repo>` per repository and
   `--ship` adds its `ship-<repo>` (single-target IDs stay `pr`/`ship`). PR tasks use
   a show-me body: summary, actual verification/evidence, review/risk/rollback;
@@ -374,6 +389,19 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Auto-detected local checks use the nearest checker root within the session and find hoisted
   binaries up to the session root; nested diagnostics use repo-relative paths and package labels.
   Explicit global checker configuration retains the session-root working directory.
+- SQLite `session_receipts` and 0-token `claim-receipt` (`src/database.ts`,
+  `src/dag/receipts.ts`, `options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
+  shorthands `false` / `"off"` / `"shadow"` / `"nudge"`, `maxNudges: 1 | 2`):
+  prunes rows older than 30 days on open. When not `"off"`, `verify/hook.ts`
+  (`edit`/`write`/`patch`/`apply_patch`), `ast-grep/tools.ts` (`rewrite` with `apply: true`
+  and `applied: true`), and `registerCommandReceiptHook` (`shell`/`bash` single commands
+  classified into `test` | `typecheck` | `build` | `lint`) record `mutation`, `verify`,
+  and `command` receipts. Scheduled `agent` nodes record `receiptWatermark` at start
+  (preserved across `continueFrom`) and evaluate receipts at `finish()`: clean if no
+  mutations, else checks `unresolvedVerifyIssues` and conservative `detectPassedClaims`
+  against `ok = 1` records after `lastMutationID`. `"nudge"` issues `<iolaus-claim-receipt>`
+  (`node.claim_nudged`) up to `maxNudges`; `"shadow"` or exhausted budget settles with
+  `provenance.receipt` (`status: "unverified"`, `node.claim_unverified`).
 - DAG nodes execute through native OpenCode child sessions using the registered
   Iolaus Agent IDs: `sisyphus`, `hephaestus`, `prometheus`,
   `atlas`, the specialists, or a category lane named after the category
@@ -443,23 +471,36 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   with `template` and no `definition`) into ordinary definitions. `plan-review`:
   `plan` (prometheus) → `review` (momus judge) → `approve` gate → `execute`
   (default sisyphus). `goal-review`: `work` (default hephaestus) → `review`
-  → `accept` gate. Both start with one review and carry a `loop` spec, like
-  `ultrawork`: a FAIL appends `plan<n>`/`work<n>` and a fresh `review<n>` (which
-  also receives the previous review) and rewires the tail (gate, executor) to it,
-  up to `iterations` rounds. `MAX_LOOP_ROUNDS = 3` caps new/amended loops and template
-  iterations; stored higher caps still grow and retry under their original limit.
+  → `accept` gate. `ultrawork` defaults to `tier: "light"` (no `review` or `loop`,
+  preserving the optional `accept` gate) and enables review when given `tier: "heavy"`,
+  `review: true | "judge" | "agent"`, or `reviewKind`. All templates accept `review: false`
+  to omit review and loops (conflicting `review` and `reviewKind` values are rejected),
+  `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"`
+  (default `"fresh"`, setting `sessionFrom` on `"agent"` reviews). Reviewed `plan-review`,
+  `goal-review`, and `ultrawork` runs start with one review and carry a `loop` spec
+  (`reuseSession: true`, `deltaReview: true`, `stopOnRepeat: true` by default): a FAIL
+  appends `plan<n>`/`work<n>` (reusing `previousWork` via `sessionFrom` when `reuseSession !== false`,
+  with optional `loop.fixModel`) and a fresh `review<n>` (appending Delta-only re-review
+  instructions and `provenance.git` `{ head, dirtyHash }` anchors when `deltaReview !== false`),
+  and rewires the tail (gate, executor) to it, up to `iterations` rounds. `MAX_LOOP_ROUNDS = 3`
+  caps new/amended loops and template iterations (`iterations: 1` disables auto-growth);
+  stored higher caps still grow and retry under their original limit.
   The tool exposes a typed `definition.loop` schema: define round 1 plus the loop,
   never statically pre-unroll review/fix chains with `when`. Round 1 FAIL grows round 2
-  automatically. After round 2 FAIL with rounds left, a lightweight `kind: "judge"`
+  automatically. When `stopOnRepeat !== false`, consecutive identical normalized blocker
+  signatures (`failureSignature`) stop early as `stopReason: "same_failure_signature"`
+  without growing round 3 or invoking a continuation judge (and blanket `retry` without
+  `node_id` is refused). Otherwise after round 2 FAIL with rounds left, a lightweight `kind: "judge"`
   (`<review>-judge`, then first free canonical suffix starting at 2) reads upstream
   work/review history and inherits the reviewer's lane/model/fallbacks/attempt cap.
   The tail waits on both the failed review and this judge, with its condition unchanged.
   Only `DECISION: CONTINUE` on the last non-empty line permits the next round; STOP
   wins over CONTINUE and missing/ambiguous tokens fail closed. The next fix receives
   the previous work, review and judge guidance; the tail then follows the new review.
-  Continuation judges are not review rounds in the view. If round 3 still fails, or
-  the judge stops after round 2, and all nodes completed/reused/skipped, `loop.exhausted`
-  then `run.failed` terminate the run with `stopReason: max_rounds | judge_stopped`.
+  Continuation judges are not review rounds in the view. If round 3 still fails,
+  the judge stops after round 2, or blockers repeat identically, and all nodes
+  completed/reused/skipped, `loop.exhausted` then `run.failed` terminate the run with
+  `stopReason: max_rounds | judge_stopped | same_failure_signature`.
   Stored higher caps retain their limit, with a continuation judge before each round
   after round 2. One waking failure notice
   tells the owner to stop patching, diagnose non-convergence and rethink with the user,
@@ -533,7 +574,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   matching template and remain available for user interaction (calling `wait`
   is optional and blocks until terminal state, including across gates); a
   paused gate is the user's decision. The
-  `ultrawork` template starts with one work/review pair and an `accept` gate;
+  `ultrawork` template defaults to `tier: "light"` (`work` + optional `accept` gate, no review/loop);
+  passing `tier: "heavy"`, `review`, or `reviewKind` adds a review/fix loop (`work` → `review` → `accept`), and
   worker prompts carry the ultrawork marker plus
   `<iolaus-dag-child>`, which suppresses the DAG block so a child does the work
   instead of spawning another run. The loop is dynamic (`src/dag/loop.ts`): the
