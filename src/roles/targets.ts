@@ -67,7 +67,7 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
     return { identity: source.identity, id, label, ...(source.ticket.repo ? { reference: source.ticket.repo } : {}), directory: canonicalProject(effective), base: gitHead(effective), ...(delivery ? { delivery } : {}) }
   })
   const deliveries = repositories.flatMap((target) => target.delivery ? [target.delivery] : [])
-  if (!routed) return { definition: compilePlan(plan, repositories[0].base, deliveries[0]), deliveries }
+  if (!routed) return { definition: compilePlan(plan, repositories[0].base, deliveries[0], undefined, args), deliveries }
   const tickets = new Map(sources.map((source) => [source.ticket.id, repositories.find((target) => target.identity === source.identity)!]))
-  return { definition: compilePlan(plan, undefined, undefined, { planRoot: owner, parallel: args.parallel ?? false, repositories, tickets }), deliveries }
+  return { definition: compilePlan(plan, undefined, undefined, { planRoot: owner, parallel: args.parallel ?? false, repositories, tickets }, args), deliveries }
 }

@@ -4,7 +4,7 @@
       "source": "iolaus@c877b539c75a44167d5b5bd1f31789752d77eac2:src/omo/agents/iolaus-flow-section.ts",
       "path": "src/omo/agents/iolaus-flow-section.ts",
       "sourceSha256": "5a1181ab3e3e943e245ef1526b4240f61b72c5bb31a3089556b926700eaae7f7",
-      "activeSha256": "68c1b321ebf948af6151acf5fb8d67c0795ed5dcf0c50e9e0f30c4bf76eab54b"
+      "activeSha256": "53cb5768a0a3f6e4134afa282b9828136fc8af3465dbb5ede45cafa16fc4baef"
     },
     {
       "source": "iolaus@002aa40c0df431decd9c73f16881d83312657491:src/omo/agents/sisyphus/claude-opus-5-5.ts",
@@ -28,7 +28,7 @@
       "source": "reference/omo/packages/agents-core/src/dynamic-agent-core-sections.ts",
       "path": "src/omo/agents/dynamic-agent-core-sections.ts",
       "sourceSha256": "57d4a93e5ab1dec1372180740d63b6e2db54b554dc9eb761884891fb6aea4b2c",
-      "activeSha256": "ac710f36687b86076447d44ed2b62829b9735cf10b3c2a261cc4bb87ef4e0593"
+      "activeSha256": "bbabb07b643467ae289a185a6e0c83f5329835f1bea481b6ab987222a3f678dc"
     },
     {
       "source": "reference/omo/packages/agents-core/src/dynamic-agent-prompt-types.ts",

@@ -23,6 +23,18 @@ const node = z.object({
   worktree: z.boolean().optional(), branch: z.string().optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),
   promptSessions: z.array(z.object({ sessionID: id, directory: z.string() })).optional(),
+  sessionReusedFrom: z.object({
+    nodeID: id,
+    switchedModel: z.object({ from: z.string(), to: z.string() }).optional(),
+    switchedAgent: z.object({ from: z.string(), to: z.string() }).optional(),
+  }).optional(),
+  receipt: z.object({
+    status: z.enum(["clean", "verified", "unverified"]),
+    checksPassed: z.array(z.string()),
+    unverifiedClaims: z.array(z.string()).optional(),
+    unresolvedVerifyIssues: z.number().int().nonnegative().optional(),
+    nudges: z.number().int().nonnegative().optional(),
+  }).optional(),
 })
 export const DagViewSchema = z.object({
   total: z.number().int().nonnegative(),

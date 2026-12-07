@@ -13,6 +13,7 @@ import type { PlanTargets } from "./targets"
 const SMELL_BASELINE = `Smell baseline (judgement calls; a documented repo standard overrides any of them): Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest.`
 
 const VERDICT = `End your reply with exactly one line, "${REVIEW_VERDICT_PASS}" or "${REVIEW_VERDICT_FAIL}". FAIL only for findings that must be fixed before the work can be accepted; list those first.`
+const REVIEW_BOUNDARY = `Use at most 400 words, blockers first. Skip rules already enforced by tooling. If git diff and git status show no substantive changes, immediately return VERDICT: PASS.`
 
 export function gitHead(directory: string): string | undefined {
   try {
@@ -32,11 +33,13 @@ export interface StartWorkArgs {
   readonly makePr: boolean
   readonly ship: boolean
   readonly parallel?: boolean
+  readonly light?: boolean
+  readonly noReview?: boolean
 }
 
 export function parseStartWork(args: string): { readonly ok: true; readonly args: StartWorkArgs } | { readonly ok: false; readonly error: string } {
   const tokens = args.trim().split(/\s+/).filter(Boolean)
-  let plan = "", worktree = false, worktreePath: string | undefined, makePr = false, ship = false, parallel = false
+  let plan = "", worktree = false, worktreePath: string | undefined, makePr = false, ship = false, parallel = false, light = false, noReview = false
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]
     if (token === "--worktree") {
@@ -47,13 +50,15 @@ export function parseStartWork(args: string): { readonly ok: true; readonly args
     } else if (token === "--make-pr") makePr = true
     else if (token === "--ship") ship = true
     else if (token === "--parallel") parallel = true
-    else if (token.startsWith("--")) return { ok: false, error: `unknown /start-work option ${token}; expected --worktree [path], --parallel, --make-pr or --ship` }
+    else if (token === "--light") light = true
+    else if (token === "--no-review") noReview = true
+    else if (token.startsWith("--")) return { ok: false, error: `unknown /start-work option ${token}; expected --worktree [path], --parallel, --light, --no-review, --make-pr or --ship` }
     else if (!plan) plan = token
     else return { ok: false, error: `unexpected argument "${token}"; name one plan` }
   }
   makePr ||= ship
   worktree ||= makePr
-  return { ok: true, args: { plan, worktree, ...(worktreePath ? { worktreePath } : {}), makePr, ship, ...(parallel ? { parallel } : {}) } }
+  return { ok: true, args: { plan, worktree, ...(worktreePath ? { worktreePath } : {}), makePr, ship, ...(parallel ? { parallel } : {}), ...(light ? { light } : {}), ...(noReview ? { noReview } : {}) } }
 }
 
 /** Where a worktree run delivers: its directory and branch, the main worktree, and how far to take the PR. */
@@ -71,7 +76,7 @@ export interface Delivery {
  * a Spec review side by side, one fix pass when either fails, and an accept gate.
  * Tickets sharing a repository run one at a time; independent repositories may run in parallel.
  */
-export function compilePlan(plan: Plan, base?: string, delivery?: Delivery, targets?: PlanTargets): DagDefinition {
+export function compilePlan(plan: Plan, base?: string, delivery?: Delivery, targets?: PlanTargets, options: Pick<StartWorkArgs, "light" | "noReview"> = {}): DagDefinition {
   const reviewTarget = targets?.repositories.length === 1 ? targets.repositories[0] : undefined
   const location = (target: NonNullable<typeof reviewTarget> | undefined) => target ? { directory: target.directory, ...(target.reference ? { reference: target.reference } : {}) } : {}
   const planPath = (path: string, directory = reviewTarget?.directory ?? targets?.planRoot) => targets && directory !== targets.planRoot ? join(targets.planRoot, path) : path
@@ -116,10 +121,14 @@ Report the files you changed and, for every acceptance criterion in the ticket, 
     }
   })
   const all = tickets.map((node) => node.id)
-  const failed = { any: ["review-standards", "review-spec"].map((node) => reviewVerdictCondition(node, "fail")) }
+  const reviewIDs = options.noReview || (options.light && tickets.length === 1) ? [] : options.light ? ["review"] : ["review-standards", "review-spec"]
+  const reviewed = reviewIDs.length > 0
+  const reviewSummary = !reviewed ? "without independent review; rely on ticket verification and claim receipts" : options.light ? "with one combined Standards and Spec review" : "on the Standards and Spec axes"
+  const failed = { any: reviewIDs.map((node) => reviewVerdictCondition(node, "fail")) }
+  const reports = [...reviewIDs, ...(reviewed ? ["fix"] : [])]
   const deliveries = targets ? targets.repositories.flatMap((target) => target.delivery ? [{ delivery: target.delivery, target }] : []) : delivery ? [{ delivery, target: undefined }] : []
   const deliveryID = (kind: string, target: typeof reviewTarget) => targets && targets.repositories.length > 1 ? `${kind}-${target!.id}` : kind
-  const pr: DagNodeDefinition[] = deliveries.flatMap(({ delivery, target }) => delivery.pr ? [{ id: deliveryID("pr", target), title: target ? `Open the pull request: ${target.label}` : "Open the pull request", agent: "atlas", ...location(target), dependsOn: ["accept"], inputs: [...all.map((node) => ({ node })), { node: "review-standards" }, { node: "review-spec" }, { node: "fix" }], maxAttempts: 2, prompt: `${ticketMarker(plan.slug, deliveryID("pr", target))}
+  const pr: DagNodeDefinition[] = deliveries.flatMap(({ delivery, target }) => delivery.pr ? [{ id: deliveryID("pr", target), title: target ? `Open the pull request: ${target.label}` : "Open the pull request", agent: "atlas", ...location(target), dependsOn: ["accept"], inputs: [...all, ...reports].map((node) => ({ node })), maxAttempts: 2, prompt: `${ticketMarker(plan.slug, deliveryID("pr", target))}
 The work on plan "${plan.slug}" was accepted. Deliver it as a pull request from branch ${delivery.branch} in this worktree (${delivery.directory}):
 1. Commit every change of the plan's work on ${delivery.branch} (split into a few meaningful commits in the repository's commit style when that helps a reviewer). Do not commit .iolaus/ unless it is already tracked.
 2. Push the branch: git push -u origin ${delivery.branch}.
@@ -140,16 +149,19 @@ Report the merge commit and whether the worktree was removed.` }] : [])
     ...(delivery ? { directory: delivery.directory } : {}),
     nodes: [
       ...tickets,
+      ...(!reviewed ? [] : options.light ? [{ id: "review", title: "Review standards and spec", agent: "momus", review: true as const, ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review plan "${plan.slug}" against repository standards and ${spec}, including all ticket acceptance criteria. Read ${diff}. Use the ticket reports in <iolaus-dag-inputs>. Report only blocking defects, with file and requirement evidence. ${targets ? `Inspect every target:\n${repositories}\n` : ""}${REVIEW_BOUNDARY}\n${VERDICT}` }] : [
       { id: "review-standards", title: "Review against the standards", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review the implementation of plan "${plan.slug}" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
 ${targets ? `Review every touched repository against its own standards:\n${repositories}\n` : ""}Report each violation with file, hunk and the rule it breaks; name baseline smells as judgement calls. Skip anything tooling already enforces. Do not judge whether the spec was met.
 ${SMELL_BASELINE}
+${REVIEW_BOUNDARY}
 ${VERDICT}` },
       { id: "review-spec", title: "Review against the spec", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review the implementation of plan "${plan.slug}" on the Spec axis only: does the change do what ${spec} and the tickets (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}) ask? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
 ${targets ? `Inspect the coordinated change in every target:\n${repositories}\n` : ""}Report (a) requirements missing or partial, (b) behaviour that was not asked for, (c) requirements that look implemented but wrong, quoting the spec or ticket line for each. Do not judge code style.
-${VERDICT}` },
-      { id: "fix", title: "Fix the review findings", agent: "atlas", ...location(reviewTarget), dependsOn: ["review-standards", "review-spec"], inputs: [{ node: "review-standards" }, { node: "review-spec" }], when: failed, maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "review")}
-The reviews of plan "${plan.slug}" are in <iolaus-dag-inputs>. Fix every finding marked as blocking, within the plan's scope (${spec}), then re-run the affected tests and the full suite. Report each finding with what you changed and the evidence.${targets ? `\nApply fixes only in the exact target directories/worktrees, using absolute paths or git -C:\n${repositories}` : ""}` },
-      { id: "accept", title: "Accept the plan's work", kind: "gate", dependsOn: ["review-standards", "review-spec", "fix"], inputs: [{ node: "review-standards" }, { node: "review-spec" }, { node: "fix" }], prompt: `Plan "${plan.slug}" is implemented (${plan.tickets.length} tickets${delivery ? ` on branch ${delivery.branch} in ${delivery.directory}` : ""}) and reviewed on the Standards and Spec axes. ${ship.length ? "Approve to open the PR and merge it once CI passes" : pr.length ? "Approve to open the PR" : "Approve to accept the work"} or reject to stop.${targets ? `\nRepositories:\n${repositories}` : ""}` },
+${REVIEW_BOUNDARY}
+${VERDICT}` }]),
+      ...(reviewed ? [{ id: "fix", title: "Fix the review findings", agent: "atlas", ...location(reviewTarget), dependsOn: reviewIDs, inputs: [...(tickets.length === 1 ? all : []), ...reviewIDs].map((node) => ({ node })), ...(tickets.length === 1 ? { sessionFrom: all[0] } : {}), when: failed, maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "review")}
+The reviews of plan "${plan.slug}" are in <iolaus-dag-inputs>. Fix every finding marked as blocking, within the plan's scope (${spec}), then re-run the affected tests and the full suite. Report each finding with what you changed and the evidence.${targets ? `\nApply fixes only in the exact target directories/worktrees, using absolute paths or git -C:\n${repositories}` : ""}` }] : []),
+      { id: "accept", title: "Accept the plan's work", kind: "gate", dependsOn: reviewed ? reports : all, inputs: (reviewed ? reports : all).map((node) => ({ node })), prompt: `Plan "${plan.slug}" is implemented (${plan.tickets.length} tickets${delivery ? ` on branch ${delivery.branch} in ${delivery.directory}` : ""}) ${reviewSummary}. ${ship.length ? "Approve to open the PR and merge it once CI passes" : pr.length ? "Approve to open the PR" : "Approve to accept the work"} or reject to stop.${targets ? `\nRepositories:\n${repositories}` : ""}` },
       ...pr,
       ...ship,
     ],

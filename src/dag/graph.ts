@@ -80,6 +80,10 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
     // predicate, so a loop accepted here can always grow and a stored malformed one is never half-read.
     const problem = loopProblem(loop)
     if (problem) throw new DagValidationError(problem)
+    if (loop.fixModel !== undefined && (typeof loop.fixModel !== "string" || !loop.fixModel.trim() || !loop.fixModel.includes("/")))
+      throw new DagValidationError("Loop fixModel must be a provider/model string")
+    for (const key of ["reuseSession", "deltaReview", "stopOnRepeat"] as const)
+      if (loop[key] !== undefined && typeof loop[key] !== "boolean") throw new DagValidationError(`Loop ${key} must be a boolean`)
     for (const id of loop.tail ?? []) if (!nodes.has(id)) throw new DagValidationError(`Loop tail node is unknown: ${id}`)
   }
   const visiting = new Set<string>()
@@ -108,6 +112,22 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
   }
   for (const node of definition.nodes) for (const input of node.inputs ?? []) {
     if (input.node !== "*" && !above(node.id).has(input.node)) throw new DagValidationError(`Input node ${input.node} is not upstream of ${node.id}: add it to dependsOn`)
+  }
+  for (const node of definition.nodes) {
+    if (node.sessionFrom === undefined) continue
+    if ((node.kind ?? "agent") !== "agent") throw new DagValidationError(`Only agent nodes can reuse sessions: ${node.id}`)
+    const source = nodes.get(node.sessionFrom)
+    if (!source || (source.kind ?? "agent") !== "agent") throw new DagValidationError(`sessionFrom must name an agent node: ${node.id}`)
+    if (!above(node.id).has(source.id)) throw new DagValidationError(`sessionFrom ${source.id} is not upstream of ${node.id}`)
+  }
+  const root = (node: DagNodeDefinition): string => node.sessionFrom === undefined ? node.id : root(nodes.get(node.sessionFrom)!)
+  const groups = new Map<string, DagNodeDefinition[]>()
+  for (const node of definition.nodes.filter((node) => node.sessionFrom !== undefined)) {
+    const key = root(node)
+    const peers = groups.get(key) ?? []
+    for (const peer of peers) if (!above(node.id).has(peer.id) && !above(peer.id).has(node.id))
+      throw new DagValidationError(`Concurrent sessionFrom reuse of ${key}: ${peer.id} and ${node.id} must be ordered`)
+    groups.set(key, [...peers, node])
   }
 }
 

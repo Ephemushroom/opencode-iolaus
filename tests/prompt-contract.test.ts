@@ -2,9 +2,10 @@ import { expect, test } from "bun:test"
 import { buildIolausFlowSection } from "../src/omo/agents/iolaus-flow-section"
 import { buildSisyphusPromptForModel } from "../src/prompts/sisyphus-route"
 import { buildDynamicHephaestusPrompt } from "../src/omo/agents/hephaestus/prompt-router"
-import { buildSisyphusJuniorPrompt } from "../src/omo/agents"
+import { buildSisyphusJuniorPrompt, momusPromptMetadata } from "../src/omo/agents"
+import { buildDelegationTable } from "../src/omo/agents/dynamic-agent-core-sections"
 import { renderAgent, renderMode } from "../src/prompts/render"
-import { nativeBindings } from "../src/prompts/native-bindings"
+import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
 import { modeDagInstruction } from "../src/prompts/mode-dag"
 
 /**
@@ -60,6 +61,55 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
     expectNoAbsentTools(prompt, model)
     expect({ model, flow: prompt.includes("iolaus_flow") }).toEqual({ model, flow: true })
   }
+})
+
+test("Momus skip metadata reaches Sisyphus alongside its delegation triggers", () => {
+  const agents = [{ name: "momus", description: "Reviewer", metadata: momusPromptMetadata }]
+  for (const model of [
+    "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
+    "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra",
+    "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "google/gemini-4", "custom/unknown-model",
+  ]) {
+    const prompt = buildSisyphusPromptForModel(model, agents, [], [], [], false)
+    expectNoAbsentTools(prompt, `Momus metadata on ${model}`)
+    for (const entry of momusPromptMetadata.avoidWhen!) expect(prompt).toContain(entry)
+    for (const trigger of momusPromptMetadata.triggers) expect(prompt).toContain(trigger.trigger)
+  }
+  expect(buildDelegationTable([])).not.toContain("Skip Momus")
+  expect(buildDelegationTable([{ name: "momus", description: "Reviewer", metadata: { category: "advisor", cost: "EXPENSIVE", triggers: [] } }])).not.toContain("Skip Momus")
+})
+
+test("the first Flow example coordinates work without adding a reviewer", () => {
+  const section = buildIolausFlowSection()
+  const example = section.match(/<flow_example>\s*iolaus_flow action="create" definition=([\s\S]*?)\s*<\/flow_example>/)
+  expect(example).not.toBeNull()
+  const definition = JSON.parse(example![1])
+  expect(definition.loop).toBeUndefined()
+  expect(definition.nodes.some((node: { agent: string; review?: boolean; kind?: string }) => node.agent === "momus" || node.review || node.kind === "judge")).toBe(false)
+  expect(definition.nodes.at(-1).dependsOn).toEqual(["read", "tests"])
+  expect(definition.nodes.at(-1).inputs).toEqual([{ node: "*" }])
+  expect(section.indexOf("<flow_example>")).toBeLessThan(section.indexOf('"loop":'))
+  expect(section).toContain("Review Earning Rule")
+  expect(section).toContain("Reviewers cost an extra agent run: earn them with a written plan, heavy/high-risk scope, or an explicit user request")
+  expect(section).toContain("sessionFrom")
+  expect(section).toContain("Delta-only re-review")
+})
+
+test("routing uses the task ladder and documents review-free and evidence contracts", () => {
+  for (const contract of [NATIVE_ROUTING_GATE, nativeBindings(true)]) {
+    expectNoAbsentTools(contract, "task ladder")
+    for (const tier of ["L0 Trivial", "L1 Light", "L2 Heavy", "L3 Spec / Multi-repo"]) expect(contract).toContain(tier)
+    for (const option of ['review: false', 'tier: "light"', '"heavy"', "sessionFrom", "Delta-only", "0-token claim-receipt"]) expect(contract).toContain(option)
+    expect(contract).not.toContain("If you cannot tell whether delivery stages are independent, choose Flow")
+  }
+  expect(nativeBindings(false)).not.toContain("sessionFrom")
+  const ultrawork = modeDagInstruction("ultrawork")!
+  expect(ultrawork).toContain('tier: "light" | "heavy"')
+  expect(ultrawork).toContain("light is the default")
+  expect(ultrawork).toContain("no extra reviewer")
+  expect(ultrawork).toContain('"tier":')
+  expect(modeDagInstruction("hyperplan")).not.toContain('"tier":')
+  expect(modeDagInstruction("team")).not.toContain('"tier":')
 })
 
 test("owner contracts distinguish waking notices from silent ones and reply from steering", () => {

@@ -1,4 +1,5 @@
 import { MCP_NAMES, type McpName } from "./mcp"
+import type { ClaimReceiptMode } from "./dag/receipts"
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, type AgentName, type CategoryName, type ModeName } from "./prompts/catalog"
 
 export interface Options {
@@ -18,6 +19,7 @@ export interface Options {
   /** `background_task.defaultConcurrency`: most DAG nodes one run may execute at once; a run's own `maxParallel` can only lower it. */
   defaultConcurrency: number
   rescue: { ownerModel: boolean }
+  claimReceipt: { mode: ClaimReceiptMode; maxNudges: number }
 }
 
 function selection<T extends string>(value: unknown, allowed: readonly T[], name: string): T[] {
@@ -29,7 +31,7 @@ function selection<T extends string>(value: unknown, allowed: readonly T[], name
 }
 
 export function parseOptions(input: Record<string, unknown>): Options {
-  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue"].includes(key))
+  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue", "claimReceipt"].includes(key))
   if (unknown.length) throw new TypeError(`Unknown Iolaus options: ${unknown.join(", ")}`)
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") {
     throw new TypeError("Iolaus enabled must be a boolean")
@@ -41,6 +43,7 @@ export function parseOptions(input: Record<string, unknown>): Options {
     throw new TypeError("Iolaus gh must be a boolean")
   }
   const background = input.background_task
+  const claimReceipt = parseClaimReceipt(input.claimReceipt)
   const referenceMcp = input.referenceMcp ?? "remote-only"
   if (input.referenceMcp === null || (referenceMcp !== false && referenceMcp !== "remote-only" && referenceMcp !== "all")) {
     throw new TypeError('Iolaus referenceMcp must be "remote-only", "all" or false')
@@ -75,5 +78,18 @@ export function parseOptions(input: Record<string, unknown>): Options {
     verify: input.verify === undefined ? true : (input.verify as boolean | Record<string, unknown>),
     defaultConcurrency: ((background as { defaultConcurrency?: number } | undefined)?.defaultConcurrency) ?? 5,
     rescue: { ownerModel: typeof rescue === "object" && rescue !== null && "ownerModel" in rescue && rescue.ownerModel === true },
+    claimReceipt,
   }
+}
+
+function parseClaimReceipt(value: unknown): Options["claimReceipt"] {
+  if (value === undefined) return { mode: "nudge", maxNudges: 1 }
+  if (value === false) return { mode: "off", maxNudges: 1 }
+  if (value === "off" || value === "shadow" || value === "nudge") return { mode: value, maxNudges: 1 }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("Iolaus claimReceipt must be false, a mode or an object")
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((key) => key !== "mode" && key !== "maxNudges")) throw new TypeError("Unknown Iolaus claimReceipt option")
+  if (record.mode !== undefined && record.mode !== "off" && record.mode !== "shadow" && record.mode !== "nudge") throw new TypeError('Iolaus claimReceipt.mode must be "off", "shadow" or "nudge"')
+  if (record.maxNudges !== undefined && (!Number.isInteger(record.maxNudges) || (record.maxNudges as number) < 1 || (record.maxNudges as number) > 2)) throw new TypeError("Iolaus claimReceipt.maxNudges must be an integer from 1 to 2")
+  return { mode: record.mode as ClaimReceiptMode | undefined ?? "nudge", maxNudges: record.maxNudges as number | undefined ?? 1 }
 }

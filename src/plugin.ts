@@ -35,6 +35,7 @@ import { createOpenCodeDagNotifier, QUIET_NOTICE } from "./dag/notices"
 import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
 import { createHostPromptObserver, type HostPromptObserver } from "./dag/host-prompts"
 import { createFlowHold } from "./dag/hold"
+import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 
 /** Session directory for a call, falling back to the plugin's own location. */
@@ -83,6 +84,8 @@ export default Plugin.define({
     let hostPrompts: HostPromptObserver | undefined
     const state = new SessionStateStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => state.close()))
+    const receipts = new ReceiptStore(home.database)
+    yield* Effect.addFinalizer(() => Effect.sync(() => receipts.close()))
     const getTierSession = (sessionID: string): Effect.Effect<TierSession, DagValidationError> => ctx.session.get({ sessionID: sessionID as never }).pipe(
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
@@ -105,6 +108,8 @@ export default Plugin.define({
       runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn)),
       replaceExisting: true,
       rescue: options.rescue,
+      receiptStore: receipts,
+      claimReceipt: options.claimReceipt,
       recoveryReady: Deferred.await(recoveryReady),
       defaultModel,
       fallbackModels,
@@ -181,6 +186,7 @@ export default Plugin.define({
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
         rules: (sessionID, agent) => Effect.runPromise(permissionRules(ctx, sessionID, agent)),
         references: () => ctx.reference ? Effect.runPromise(ctx.reference.list().pipe(Effect.map((result) => result.data))) : Promise.resolve([]),
+        onMutation: (event) => { if (options.claimReceipt.mode !== "off") receipts.record({ sessionID: event.sessionID, messageID: event.messageID ?? "", callID: event.callID ?? crypto.randomUUID(), kind: "mutation", category: event.tool, summary: JSON.stringify(event.paths), ok: true }) },
         trace,
       })
       yield* ctx.tool.transform((editor) => {
@@ -199,12 +205,14 @@ export default Plugin.define({
       })
     }
 
-    if (options.verify !== false) {
+    if (options.claimReceipt.mode !== "off") yield* registerCommandReceiptHook(ctx, receipts, trace)
+    if (options.verify !== false || options.claimReceipt.mode !== "off") {
       yield* registerVerifyHook(ctx, {
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
         roots: () => Effect.runPromise(localReferenceRoots(ctx)),
         trace,
-        config: typeof options.verify === "object" ? options.verify : undefined,
+        onReceipt: (entry) => { if (options.claimReceipt.mode !== "off") receipts.record(entry) },
+        config: options.verify === false ? { checkers: [], commentPattern: null } : typeof options.verify === "object" ? options.verify : undefined,
       })
     }
     trace("iolaus.verify.registered", { enabled: options.verify !== false, configured: typeof options.verify === "object" })

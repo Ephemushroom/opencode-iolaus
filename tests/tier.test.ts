@@ -93,7 +93,7 @@ test("expanded template overrides and explicit judge models have no tier excepti
   const caller = { agent: "sisyphus", primaryAllowed: true, atlasTicket: false, native: false }
   const session = { agent: "sisyphus" }
   const check = (template: object) => admitTier(caller, session, expandTemplate(template))
-  expect(() => check({ template: "ultrawork", task: "x", reviewer: "hephaestus" })).toThrow("boundary")
+  expect(() => check({ template: "ultrawork", task: "x", review: true, reviewer: "hephaestus" })).toThrow("boundary")
   expect(() => check({ template: "ultrawork", task: "x", executor: "hephaestus" })).toThrow("boundary")
   expect(() => check({ template: "hyperplan", task: "x", members: ["sisyphus", "quick"] })).toThrow("boundary")
   expect(() => check({ template: "goal-review", task: "x" })).toThrow("boundary")

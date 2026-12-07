@@ -28,14 +28,13 @@ export interface IolausFlowSectionOptions {
 
 const FLOW_EXAMPLE = `<flow_example>
 iolaus_flow action="create" definition={
-  "name": "port the settings page",
+  "name": "update settings validation",
   "nodes": [
-    { "id": "read",   "agent": "explore", "prompt": "Map how src/settings renders today and which tests cover it." },
-    { "id": "port",   "agent": "deep-low", "dependsOn": ["read"],
-      "prompt": "Rewrite src/settings against the new schema. Done means: types compile, the page renders with the existing data, and the layout is unchanged.",
-      "inputs": [{ "node": "read" }] },
-    { "id": "verify", "agent": "deep-low", "dependsOn": ["port"],
-      "prompt": "Run the settings tests and the dev server, load the page, and report what you saw." }
+    { "id": "read", "agent": "explore", "prompt": "Map the existing validation pattern in src/settings." },
+    { "id": "tests", "agent": "explore", "prompt": "Map settings test fixtures and how to run them." },
+    { "id": "implement", "agent": "deep-low", "dependsOn": ["read", "tests"],
+      "prompt": "Apply the requested settings validation using the existing pattern. Run the tests and dev server, exercise the page, and report the results.",
+      "inputs": [{ "node": "*" }] }
   ]
 }
 </flow_example>`;
@@ -52,7 +51,7 @@ Work one part of a larger flow. Your prompt carries what done means for that par
 
 ## What it gives you
 
-- **Fresh context per node.** Each node runs in a new session and returns only its result, so the orchestrator holds conclusions instead of every file it read and every command it ran.
+- **Fresh context per node.** Agent nodes default to new sessions and return only their results, so the orchestrator holds conclusions instead of every file and command. A sequential follow-up can explicitly reuse a settled upstream agent's session with \`sessionFrom\`.
 - **The right lane per node.** Every node names its own \`agent\` lane, and each lane carries its own pinned model, so one run can put reading on \`explore\`, implementation on \`deep-low\`, review on a \`momus\` judge and escalation on \`deep-high\` - without your own session changing model.
 - **Dependency order.** A node can declare \`dependsOn\` and receive an upstream result through \`inputs: [{"node": "<id>"}]\` instead of having it pasted into a prompt.
 - **Parallel work that joins.** Independent nodes run at the same time; a downstream node binds \`inputs: [{"node": "*"}]\` and sees every upstream result with its producer.
@@ -61,17 +60,23 @@ Work one part of a larger flow. Your prompt carries what done means for that par
 
 ## Pick the shape, not the size
 
-Do work you can finish yourself directly. When orchestrating a delivery, choose the tool for the whole delivery before assigning its first step. Implementation and preview edits can run in parallel inside a Flow; browser verification depends on the edits it exercises, and a fix consumes the review findings. Those handoffs still exist if you relay the findings yourself.
+Do work you can finish yourself directly. For light delegated work, use one self-contained subagent; the implementer verifies its own change. Choose Flow only when real dependencies, parallel fan-in, worktree isolation, recovery or a human gate pay for coordination. Different lanes or a standalone review alone do not require a Flow.
 
 A flow earns its cost when the work has one of these shapes, whatever its size:
 
-- **Work → review → fix.** Something must be judged and a FAIL must send the work back. A \`loop\` grows the next fix/review round by itself when the review settles FAIL; a subagent cannot act on a verdict.
 - **A step consumes another's result as input.** Declare \`dependsOn\` and bind the upstream with \`inputs: [{"node": "<id>"}]\`; the payload arrives with its provenance instead of being pasted into the next prompt by hand.
+- **Parallel branches need integration or isolation.** Use a fan-in node for a shared result and worktrees for overlapping writes.
 - **A human decides mid-way.** A \`kind: "gate"\` node enters \`waiting_approval\` until the user decides.
 - **A step needs recovery.** Retry resets the node and its dependents, preserving unaffected branches. Native calls are observed, not scheduled: their records cannot be retried, resumed, amended or rescued by Flow.
-- **The parts need different lanes.** Reading, implementing, reviewing and escalating are different jobs with different lane contracts and, usually, different models. One flow composes them; a sequence of subagent calls makes you carry each result across by hand.
+- **An earned review needs a fix loop.** A \`loop\` grows a fix/review round when review settles FAIL; include it only when review is warranted.
 
 For an isolated change or independent lookups in the same repository whose answers go straight to you, use \`subagent\`. Sharing a checkout alone does not make read-only lookups dependent.
+
+## Review-free dependency and parallel example
+
+The two lookups run in parallel and feed one implementation node, which verifies its own work. No reviewer or loop is needed. For built-in templates, use \`review: false\` or \`tier: "light"\` for review-free work.
+
+${FLOW_EXAMPLE}
 
 ## Each node runs on the lane you choose
 
@@ -89,7 +94,11 @@ For Home Repo orchestration, agent nodes may set \`reference\` to a registered l
 
 ## Choose the review surface
 
+**Review Earning Rule:** Reviewers cost an extra agent run: earn them with a written plan, heavy/high-risk scope, or an explicit user request. Never add one merely for ambition, trivial work or routine light changes; honor an explicit skip. Use \`tier: "heavy"\` to opt into reviewed delivery.
+
 \`kind: "judge"\` makes one text-only model call with no session or tools. Use it when the supplied evidence is sufficient. When review needs to read actual code/diffs or run checks, use an agent reviewer with \`review: true\`, or template \`reviewKind: "agent"\`. Have it inspect the actual work rather than trust the worker's report alone.
+
+For a sequential fix, set \`sessionFrom: "work"\` on the agent node and keep \`work\` upstream through \`dependsOn\`. This reuses the implementation context; it does not share a session between parallel branches. Reuse can fall back to fresh context, so inspect provenance. Delta-only re-review in round 2+ verifies previous blockers and regressions in the incremental diff, not already-passed areas or new style nitpicks.
 
 For review/fix cycles, define only the first work/review pair plus \`definition.loop\` (maximum 3 rounds, first round included). Never pre-unroll static \`fix1/review2/fix2/review3\` chains with \`when\`. Round 1 \`VERDICT: FAIL\` grows round 2 automatically. If round 2 also fails with a 3-round cap, a lightweight continuation \`judge\` evaluates rounds 1-2: \`DECISION: CONTINUE\` enters final round 3 with focused guidance; \`DECISION: STOP\` stops immediately. Missing or ambiguous decisions fail closed; STOP wins on the final line. A compact definition:
 
@@ -97,14 +106,12 @@ For review/fix cycles, define only the first work/review pair plus \`definition.
 {"name":"implement and review","nodes":[
   {"id":"work","agent":"deep-low","prompt":"Implement the requested change and verify it."},
   {"id":"review","agent":"momus","review":true,"dependsOn":["work"],"inputs":[{"node":"work"}],"prompt":"Inspect files/diffs and run relevant checks. End with VERDICT: PASS or VERDICT: FAIL."}
-],"loop":{"review":"review","fix":"work","executorPrompt":"Fix the review findings and verify the change.","reviewerPrompt":"Inspect the fixed files/diffs and rerun relevant checks. End with VERDICT: PASS or VERDICT: FAIL.","failIncludes":"VERDICT: FAIL","passIncludes":"VERDICT: PASS","maxRounds":3}}
+],"loop":{"review":"review","fix":"work","executorPrompt":"Fix the review findings and verify the change.","reviewerPrompt":"Delta-only re-review: verify previous blockers and regressions in the incremental diff. Run relevant checks. End with VERDICT: PASS or VERDICT: FAIL.","failIncludes":"VERDICT: FAIL","passIncludes":"VERDICT: PASS","maxRounds":3}}
 \`\`\`
 
 If round 3 still fails, or the continuation judge stops after round 2, the run terminates as failed (\`loop.exhausted\` then \`run.failed\`) and wakes the owner. Stop patching and do not launch another fix loop. Inspect the snapshot or node (including the continuation judge), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to rethink with the user.
 
 Give a node the completion condition of the step it owns, so the child can tell when it is done. Reserve \`deep-high\` for a node whose central decision cannot be settled from what it can read and run.
-
-${FLOW_EXAMPLE}
 
 After creation, report the run ID and stay available. Completion, failure, gates and child questions wake the owner automatically (queued if busy); cancellation and owner-model rescue do not wake it. Use \`snapshot\` or \`node\` to inspect committed outcomes. Do not block on \`wait\` when a gate or question can need your attention. A gate is the user's decision: approve or reject only on their word.
 

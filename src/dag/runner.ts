@@ -2,7 +2,7 @@ import { DateTime, Effect } from "effect"
 import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
-import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
+import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagResolvedInput, DagSteerRequest, DagTurnIdentity, JsonValue, SessionReuseFallback } from "./types"
 import { ensureWorktree, nodeWorktree } from "./worktree"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
@@ -34,6 +34,7 @@ export interface DagRunnerStart {
    * instead of creating a new session. Its history (task, supplements, completed tools) stays in place.
    */
   readonly continueFrom?: DagExecutionRef
+  readonly reuseSession?: { readonly fromNodeID: string; readonly ref: DagExecutionRef; readonly maxContextMessages?: number; readonly maxContextChars?: number }
 }
 
 /** Executes one DAG node. Every method is an Effect so the scheduler can compose, interrupt and retry it. */
@@ -48,6 +49,7 @@ export interface DagRunner {
   verify?(ref: DagExecutionRef): Effect.Effect<void, DagRunnerError>
   verifyTurn?(ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]): Effect.Effect<boolean, DagRunnerError>
   reply?(ref: DagExecutionRef, question: DagQuestion): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
+  nudge?(ref: DagExecutionRef, text: string, messageID: string): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
   steer?(ref: DagExecutionRef, request: DagSteerRequest): Effect.Effect<{ readonly messageID: string }, DagRunnerError>
   /**
    * Picks up a child started by an earlier controller (plugin reload or restart) without prompting it again: waits
@@ -67,6 +69,7 @@ export interface DagRunnerPromise {
   verify?(ref: DagExecutionRef): Promise<void>
   verifyTurn?(ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]): Promise<boolean>
   reply?(ref: DagExecutionRef, question: DagQuestion): Promise<{ readonly messageID: string }>
+  nudge?(ref: DagExecutionRef, text: string, messageID: string): Promise<{ readonly messageID: string }>
   steer?(ref: DagExecutionRef, request: DagSteerRequest): Promise<{ readonly messageID: string }>
   /** Optional; a runner without it treats every child from an earlier controller as never prompted. */
   reattach?(ref: DagExecutionRef, requests?: readonly DagSteerRequest[]): Promise<DagExecutionResult | undefined>
@@ -112,6 +115,7 @@ export function runnerFromPromise(runner: DagRunnerPromise): DagRunner {
     ...(runner.verify ? { verify: (ref: DagExecutionRef) => lift(ref.nodeID, () => runner.verify!(ref)) } : {}),
     ...(runner.verifyTurn ? { verifyTurn: (ref: DagExecutionRef, assistantID?: string, requests?: readonly DagSteerRequest[]) => lift(ref.nodeID, () => runner.verifyTurn!(ref, assistantID, requests)) } : {}),
     ...(runner.reply ? { reply: (ref: DagExecutionRef, question: DagQuestion) => lift(ref.nodeID, () => runner.reply!(ref, question)) } : {}),
+    ...(runner.nudge ? { nudge: (ref: DagExecutionRef, text: string, messageID: string) => lift(ref.nodeID, () => runner.nudge!(ref, text, messageID)) } : {}),
     ...(runner.steer ? { steer: (ref: DagExecutionRef, request: DagSteerRequest) => lift(ref.nodeID, () => runner.steer!(ref, request)) } : {}),
     reattach: (ref, requests) => runner.reattach ? lift(ref.nodeID, () => runner.reattach!(ref, requests)) : Effect.succeed(undefined),
     cancel: (ref) => lift(ref.nodeID, () => runner.cancel(ref)),
@@ -147,7 +151,7 @@ const ENTRY_MAX_BYTES = 256 * 1024
  * `switchModel` and `update` enable same-session continuation; without them a retry starts a new session.
  * Without `instructions` a child's inputs stay in its prompt.
  */
-type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "update" | "instructions">>
+type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "switchAgent" | "update" | "instructions">>
 type GenerateApi = Pick<Context["experimental"]["generate"], "text">
 
 function runnerError(nodeID: string, model = false) {
@@ -166,7 +170,9 @@ export function turnIdentity(ref: DagExecutionRef): DagTurnIdentity | undefined 
 
 export function turnIndex(messages: readonly Message[], ref: DagExecutionRef): number {
   const id = ref.turnMessageID ?? (ref.identity && initialMessageID(ref.identity.token))
-  return messages.findIndex((message) => ref.questionID
+  return messages.findIndex((message) => ref.claimNudge
+    ? message.type === "synthetic" && message.id === id && message.metadata?.iolaus_claim_nudge === true && message.metadata?.iolaus_execution_token === ref.identity?.token
+    : ref.questionID
     ? message.type === "synthetic" && message.id === id && message.metadata?.iolaus_input_question === ref.questionID
       && message.metadata?.iolaus_execution_token === ref.identity?.token
     : message.type === "user" && (!id || message.id === id))
@@ -188,7 +194,7 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
 export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
-  const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string }>()
+  const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean }>()
   const { instructions } = ctx.session
   const verify = (ref: DagExecutionRef) => Effect.gen(function* () {
     if (!ref.identity || ref.sessionID.startsWith(JUDGE_REF)) return
@@ -208,6 +214,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     // Written before the prompt, so the child's first step already has its inputs.
     if (prompt.inputs !== undefined && instructions) yield* instructions.entry.put({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY, value: prompt.inputs })
       .pipe(Effect.mapError(runnerError(ref.nodeID)))
+    else if (prompt.clearInputs && instructions) yield* instructions.entry.remove({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt.text, delivery: "queue",
       ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)
@@ -221,7 +228,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     yield* verify(ref)
     let after = ref.turnMessageID ? turnBoundary(messages, ref, deliveredAt) : -1
     if (ref.turnMessageID && after < 0) return yield* new DagRunnerError({
-      message: ref.questionID ? "question_delivery_unresolved: reply marker was not delivered" : "Initial Flow turn marker was not delivered",
+      message: ref.claimNudge ? "claim_nudge_delivery_unresolved: nudge marker was not delivered" : ref.questionID ? "question_delivery_unresolved: reply marker was not delivered" : "Initial Flow turn marker was not delivered",
       nodeID: ref.nodeID, nonRetryable: true,
     })
     for (const request of requests) {
@@ -239,7 +246,45 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     if (session.outcome === "interrupted") return yield* new DagRunnerError({ message: "Iolaus DAG child session was interrupted", nodeID: ref.nodeID })
     return { payload: { text } }
   })
-  const { switchModel, update } = ctx.session
+  const { switchModel, switchAgent, update } = ctx.session
+  const startReuse = (input: DagRunnerStart, reuse: NonNullable<DagRunnerStart["reuseSession"]>, directory: string): Effect.Effect<DagExecutionRef | SessionReuseFallback, DagRunnerError> => Effect.gen(function* () {
+    if (!switchModel || !update || !input.identity || !input.node.model) return "host_unsupported"
+    const sessionID = reuse.ref.sessionID as never
+    const available = yield* Effect.exit(Effect.gen(function* () {
+      yield* quiescence.settle(reuse.ref.sessionID)
+      const session = yield* ctx.session.get({ sessionID })
+      const messages = yield* ctx.session.context({ sessionID })
+      return { session, messages }
+    }))
+    if (available._tag === "Failure" || !available.value.session || available.value.session.outcome !== "succeeded") return "session_unavailable"
+    const { session, messages } = available.value
+    if (session.agent !== input.node.agent && !switchAgent) return "host_unsupported"
+    if (session.location.directory !== directory) return "different_directory"
+    if (messages.length > (reuse.maxContextMessages ?? 80) || JSON.stringify(messages).length > (reuse.maxContextChars ?? 240_000)
+      || messages.filter((message) => message.type === "compaction" && message.status === "completed").length >= 2) return "context_budget_exceeded"
+    const checked = yield* Effect.exit(verify(reuse.ref))
+    if (checked._tag === "Failure") return "session_unavailable"
+    const previousModel = session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown"
+    const targetModel = normalizedModel(input.node.model)
+    const switchedAgent = session.agent !== input.node.agent ? { from: String(session.agent), to: input.node.agent! } : undefined
+    const switchedModel = previousModel !== targetModel ? { from: previousModel, to: targetModel } : undefined
+    if (switchedAgent) yield* switchAgent!({ sessionID, agent: Agent.ID.make(switchedAgent.to) }).pipe(Effect.mapError(runnerError(input.node.id)))
+    if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(input.node.model) }).pipe(Effect.mapError(runnerError(input.node.id)))
+    yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName), metadata: { ...session.metadata,
+      iolaus_dag_run: input.runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity.token } as never }).pipe(Effect.mapError(runnerError(input.node.id)))
+    let inputs = input.inputs
+    if (inputs?.startsWith("<iolaus-dag-inputs>")) {
+      const resolved = JSON.parse(inputs.slice("<iolaus-dag-inputs>".length, -"</iolaus-dag-inputs>".length)) as DagResolvedInput[]
+      const retained = resolved.filter((entry) => entry.node !== reuse.fromNodeID)
+      inputs = retained.length ? `<iolaus-dag-inputs>${JSON.stringify(retained)}</iolaus-dag-inputs>` : undefined
+    }
+    const entry = inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(inputs)).length <= ENTRY_MAX_BYTES
+    const prompt = `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}">\nUse the existing history and workspace. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
+    pendingPrompts.set(reuse.ref.sessionID, { text: entry ? prompt : composePrompt({ prompt, inputs }), ...(entry ? { inputs } : { clearInputs: true }) })
+    return { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory,
+      turnMessageID: initialMessageID(input.identity.token), reusedFrom: { nodeID: reuse.fromNodeID, sessionID: reuse.ref.sessionID,
+        ...(switchedAgent ? { switchedAgent } : {}), ...(switchedModel ? { switchedModel } : {}) } }
+  })
   /**
    * Continues an earlier execution's session on the node's model: wait for it to stop, check it is still that
    * execution, switch the model, re-stamp the execution token and queue a continue prompt for `admit`.
@@ -258,7 +303,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     yield* update!({ sessionID, metadata: { ...session.metadata, iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity!.token } as never }).pipe(Effect.mapError(runnerError(nodeID)))
     // The session keeps its inputs entry; only the continue prompt is new.
     pendingPrompts.set(from.sessionID, { text: continuationPrompt(previous, input.node.model!) })
-    return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory }
+    return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory,
+      ...(from.reusedFrom ? { reusedFrom: from.reusedFrom } : {}), ...(from.reuseFallback ? { reuseFallback: from.reuseFallback } : {}) }
   })
   return {
     ...(switchModel && update ? { continues: true } : {}),
@@ -289,6 +335,12 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       }).pipe(Effect.mapError(runnerError(ref.nodeID)))
       return { messageID: String(receipt.id) }
     }),
+    nudge: (ref, text, messageID) => Effect.gen(function* () {
+      yield* verify(ref)
+      const receipt = yield* ctx.session.synthetic({ sessionID: ref.sessionID as never, id: messageID as never, text, delivery: "queue", resume: true,
+        metadata: { iolaus_claim_nudge: true, iolaus_execution_token: ref.identity!.token } }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+      return { messageID: String(receipt.id) }
+    }),
     steer: (ref, request) => Effect.gen(function* () {
       yield* verify(ref)
       const receipt = yield* ctx.session.synthetic({ sessionID: ref.sessionID as never, id: request.messageID as never,
@@ -308,6 +360,13 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       if (input.node.agent === undefined) return yield* new DagRunnerError({ message: `Iolaus DAG node ${input.node.id} has no execution target`, nodeID: input.node.id })
       if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity) return yield* resume(input, input.continueFrom)
       let directory = input.node.directory ?? input.directory ?? ctx.location.directory
+      let reuseFallback: SessionReuseFallback | undefined
+      if (input.reuseSession) {
+        const target = input.node.worktree ? nodeWorktree(directory, input.runID ?? "run", input.node.id).path : directory
+        const reused = yield* startReuse(input, input.reuseSession, target)
+        if (typeof reused !== "string") return reused
+        reuseFallback = reused
+      }
       const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
       let prompt = entry ? input.prompt : composePrompt(input)
       if (input.node.worktree) {
@@ -329,7 +388,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })
-      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: session.location?.directory ?? directory, ...(input.identity ? { identity: input.identity } : {}) }
+      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: session.location?.directory ?? directory, ...(input.identity ? { identity: input.identity } : {}), ...(reuseFallback ? { reuseFallback } : {}) }
     }),
     wait: (ref, requests) => Effect.gen(function* () {
       if (ref.sessionID.startsWith(JUDGE_REF)) {

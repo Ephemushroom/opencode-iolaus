@@ -89,13 +89,48 @@ export function loopState(definition: DagDefinition): { readonly latestReview: s
   return { latestReview: latest?.id ?? loop.review, rounds }
 }
 
-export function loopExhausted(run: DagRunRecord): { readonly nodeID: string; readonly rounds: number; readonly maxRounds: number; readonly stopReason: "max_rounds" | "judge_stopped"; readonly judgeNodeID?: string } | undefined {
+export function failureSignature(payload: JsonValue | undefined): string | undefined {
+  const text = typeof payload === "string" ? payload : payload && typeof payload === "object" && !Array.isArray(payload) && typeof payload.text === "string" ? payload.text : ""
+  const lines = text.trim().split(/[\r\n\u2028\u2029]+/)
+  if (/VERDICT:\s*(?:FAIL|PASS)/i.test(lines.at(-1) ?? "")) lines.pop()
+  const normalized = lines.join(" ").toLowerCase()
+    .replace(/:\d+(?::\d+)?|\b(?:line|column|col)\s*\d+(?:\s*[-:,]\s*\d+)?|#l\d+(?:-l?\d+)?/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ")
+  return normalized.replaceAll(" ", "").length >= 16 ? normalized : undefined
+}
+
+function repeatedFailure(run: DagRunRecord, record: DagNodeRecord): boolean {
+  const loop = run.definition.loop!
+  if (loop.stopOnRepeat === false) return false
+  const signature = failureSignature(record.result?.payload)
+  if (!signature) return false
+  const byID = new Map(run.nodes.map((node) => [node.definition.id, node]))
+  let frontier = [...record.definition.dependsOn]
+  const visited = new Set<string>()
+  while (frontier.length) {
+    const next: string[] = []
+    for (const id of frontier) {
+      if (visited.has(id)) continue
+      visited.add(id)
+      const previous = byID.get(id)
+      if (!previous) continue
+      if (scheduledRound(id, loop.review) !== undefined)
+        return (previous.status === "completed" || previous.status === "reused") && reviewVerdict(previous.result?.payload, loop) === "fail" && failureSignature(previous.result?.payload) === signature
+      next.push(...previous.definition.dependsOn)
+    }
+    frontier = next
+  }
+  return false
+}
+
+export function loopExhausted(run: DagRunRecord): { readonly nodeID: string; readonly rounds: number; readonly maxRounds: number; readonly stopReason: "max_rounds" | "judge_stopped" | "same_failure_signature"; readonly judgeNodeID?: string } | undefined {
   const loop = run.definition.loop
   const state = loopState(run.definition)
   if (!loop || !state || loopProblem(loop)) return undefined
   const record = run.nodes.find((node) => node.definition.id === state.latestReview)
   if ((record?.status !== "completed" && record?.status !== "reused") || reviewVerdict(record.result?.payload, loop) !== "fail") return undefined
   const result = { nodeID: state.latestReview, rounds: state.rounds, maxRounds: loop.maxRounds }
+  if (repeatedFailure(run, record)) return { ...result, stopReason: "same_failure_signature" }
   if (state.rounds >= loop.maxRounds) return { ...result, stopReason: "max_rounds" }
   if (state.rounds >= LOOP_JUDGE_AFTER_ROUNDS) {
     const judge = continuationJudge(run.definition, state.latestReview)
@@ -134,6 +169,7 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   const record = run.nodes.find((node) => node.definition.id === settled)
   if (!record || record.status !== "completed") return undefined
   if (reviewVerdict(record.result?.payload, loop) !== "fail") return undefined
+  if (repeatedFailure(run, record)) return undefined
   if (state.rounds >= loop.maxRounds) return undefined
   // `round` is the budget and the number the prompts name. The id suffix only has to be free, so a stored node that
   // already carries the canonical name (`review1` beside `review`) is never duplicated.
@@ -179,9 +215,14 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   // The work this review judged: the fix it depends on, which is `fix<round - 1>` whenever the names are canonical.
   const previousWork = record.definition.dependsOn.find((id) => scheduledRound(id, loop.fix) !== undefined)
     ?? (round === 1 ? loop.fix : `${loop.fix}${round - 1}`)
-  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined }
+  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined,
+    ...(loop.reuseSession !== false && (executor.kind ?? "agent") === "agent" ? { sessionFrom: previousWork } : {}),
+    ...(loop.fixModel ? { model: loop.fixModel } : {}) }
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
-  const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${round}`, prompt: loop.reviewerPrompt.replaceAll("{round}", String(round)), dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined }
+  const git = record.result?.provenance.git
+  const delta = loop.deltaReview !== false ? `\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.${git?.head ? ` Previous review HEAD: ${git.head}; inspect git diff ${git.head} and the current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""
+  const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${round}`, prompt: loop.reviewerPrompt.replaceAll("{round}", String(round)) + delta, dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined,
+    ...(reviewer.sessionFrom ? { sessionFrom: fixID } : {}) }
   // Tail nodes follow the newest review, and their inputs naming the previous work read the newest work.
   const nodes = run.definition.nodes.map((node) => tail.has(node.id)
     ? {

@@ -219,7 +219,7 @@ test("owner modes launch a Flow but scheduled work and loop fixes never receive 
   expect(modeDagInstruction("ultrawork")).toContain('"template": "ultrawork"')
   expect(modeDagInstruction("hyperplan")).toContain('"template": "hyperplan"')
   expect(modeDagInstruction("team")).toContain('"template": "team"')
-  const definition = expandTemplate({ template: "ultrawork", task: "t" })
+  const definition = expandTemplate({ template: "ultrawork", tier: "heavy", task: "t" })
   for (const prompt of [definition.nodes.find((node) => node.id === "work")!.prompt, definition.loop!.executorPrompt]) {
     expect(prompt).toContain(DAG_CHILD_MARKER)
     const child = context("build")

@@ -43,7 +43,9 @@ import {
   nodeLabelColor,
   nodeLiveGlyph,
   nodeModelChain,
+  nodeReceiptSummary,
   nodeResult,
+  nodeSessionReuseLabel,
   nodeStatusColor,
   nodeStatusFallbacks,
   nodeStatusLabel,
@@ -966,4 +968,53 @@ test("the run's review summary follows the review furthest downstream, not the h
     node("review1", "completed", ["work1"], { kind: "judge", review: { verdict: "pass", round: 2 } }),
   ] }
   expect(runReviewSummary(grown)).toMatchObject({ state: "passed", round: 2 })
+})
+
+test("session reuse and receipt formatters stay silent when absent or clean without checks, and summarize switches/evidence cleanly", () => {
+  expect(nodeSessionReuseLabel(node("work", "completed"))).toBeUndefined()
+  expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
+    sessionReusedFrom: { nodeID: "work" },
+  }))).toBe("reused from work")
+  expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
+    sessionReusedFrom: { nodeID: "work", switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" } },
+  }))).toBe("reused from work · gpt-5.4 → gpt-5.5")
+  expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
+    sessionReusedFrom: {
+      nodeID: "work",
+      switchedAgent: { from: "quick", to: "deep-high" },
+      switchedModel: { from: "openai/gpt-5.4", to: "anthropic/claude-opus-4" },
+    },
+  }))).toBe("reused from work · quick → deep-high · gpt-5.4 → claude-opus-4")
+
+  expect(nodeReceiptSummary(node("work", "completed"))).toBeUndefined()
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "clean", checksPassed: [] },
+  }))).toBeUndefined()
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: [] },
+  }))).toBeUndefined()
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "clean", checksPassed: ["test"] },
+  }))).toEqual({ text: "✓ test", tone: "success" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: ["test", "typecheck"] },
+  }))).toEqual({ text: "✓ test, typecheck", tone: "success" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: ["test"], nudges: 1 },
+  }))).toEqual({ text: "✓ test · 1 nudge", tone: "success" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: ["test"], nudges: 2 },
+  }))).toEqual({ text: "✓ test · 2 nudges", tone: "success" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "unverified", checksPassed: [], unverifiedClaims: ["test"] },
+  }))).toEqual({ text: "⚠ unverified: test", tone: "warning" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "unverified", checksPassed: [], unresolvedVerifyIssues: 1 },
+  }))).toEqual({ text: "⚠ 1 verify issue", tone: "warning" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "unverified", checksPassed: ["lint"], unverifiedClaims: ["test", "build"], unresolvedVerifyIssues: 3, nudges: 1 },
+  }))).toEqual({ text: "⚠ unverified: test, build · 3 verify issues · 1 nudge", tone: "warning" })
+  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "unverified", checksPassed: [] },
+  }))).toEqual({ text: "⚠ unverified", tone: "warning" })
 })

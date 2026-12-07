@@ -1111,6 +1111,37 @@ export function nodeModelChain(node: Pick<DagViewNode, "model" | "fallbackModels
   }
 }
 
+export function nodeSessionReuseLabel(node: Pick<DagViewNode, "sessionReusedFrom">): string | undefined {
+  const reused = node.sessionReusedFrom
+  if (!reused) return undefined
+  const parts = [`reused from ${reused.nodeID}`]
+  if (reused.switchedAgent) parts.push(`${reused.switchedAgent.from} → ${reused.switchedAgent.to}`)
+  if (reused.switchedModel) parts.push(`${shortModelId(reused.switchedModel.from)} → ${shortModelId(reused.switchedModel.to)}`)
+  return parts.join(" · ")
+}
+
+export interface NodeReceiptDisplay {
+  readonly text: string
+  readonly tone: "success" | "warning"
+}
+
+export function nodeReceiptSummary(node: Pick<DagViewNode, "receipt">): NodeReceiptDisplay | undefined {
+  const receipt = node.receipt
+  if (!receipt) return undefined
+  const nudges = receipt.nudges && receipt.nudges > 0 ? `${receipt.nudges} ${receipt.nudges === 1 ? "nudge" : "nudges"}` : undefined
+  if (receipt.status === "unverified") {
+    const issues: string[] = []
+    if (receipt.unverifiedClaims?.length) issues.push(`unverified: ${receipt.unverifiedClaims.join(", ")}`)
+    if (receipt.unresolvedVerifyIssues && receipt.unresolvedVerifyIssues > 0) {
+      issues.push(`${receipt.unresolvedVerifyIssues} verify ${receipt.unresolvedVerifyIssues === 1 ? "issue" : "issues"}`)
+    }
+    const lead = issues.length ? issues.join(" · ") : "unverified"
+    return { text: `⚠ ${[lead, nudges].filter(Boolean).join(" · ")}`, tone: "warning" }
+  }
+  if (receipt.checksPassed.length === 0) return undefined
+  return { text: `✓ ${[receipt.checksPassed.join(", "), nudges].filter(Boolean).join(" · ")}`, tone: "success" }
+}
+
 export function displayNodeName(
   node: Pick<DagViewNode, "id" | "title"> & Partial<Pick<DagViewNode, "dependsOn">>,
   observed = false,
