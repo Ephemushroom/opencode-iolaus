@@ -35,28 +35,31 @@ function segmentDistance(px: number, py: number, startX: number, startY: number,
 
 function iconDistance(kind: IconButtonKind, nx: number, ny: number) {
   const segment = (startX: number, startY: number, endX: number, endY: number) => segmentDistance(nx, ny, startX, startY, endX, endY)
-  if (kind === "close") return Math.min(segment(-0.56, -0.56, 0.56, 0.56), segment(-0.56, 0.56, 0.56, -0.56))
-  if (kind === "open") return Math.min(
-    segment(-0.62, -0.62, -0.05, -0.62), segment(-0.62, -0.62, -0.62, 0.62),
-    segment(-0.62, 0.62, 0.62, 0.62), segment(0.62, 0.05, 0.62, 0.62),
-    segment(-0.04, 0.04, 0.68, -0.68), segment(0.68 - 0.44, -0.68, 0.68, -0.68),
-    segment(0.68, -0.68, 0.68, -0.68 + 0.44),
-  )
+  if (kind === "close") return Math.min(segment(-0.54, -0.54, 0.54, 0.54), segment(-0.54, 0.54, 0.54, -0.54))
+  if (kind === "open") {
+    const b = 0.66, gap = 0.04, a = 0.72, head = 0.48
+    return Math.min(
+      segment(-b, -b, -gap, -b), segment(-b, -b, -b, b),
+      segment(-b, b, b, b), segment(b, gap, b, b),
+      segment(-gap, gap, a, -a), segment(a - head, -a, a, -a),
+      segment(a, -a, a, -a + head),
+    )
+  }
   return Math.min(
-    Math.abs(sdRoundedBox(nx, ny, 0, 0, 0.72, 0.60, 0.20)),
-    segment(0.24, -0.60, 0.24, 0.60),
-    segment(-0.34, -0.26, -0.06, 0), segment(-0.06, 0, -0.34, 0.26),
+    Math.abs(sdRoundedBox(nx, ny, 0, 0, 0.78, 0.66, 0.20)),
+    segment(0.24, -0.66, 0.24, 0.66),
+    segment(-0.38, -0.28, -0.06, 0), segment(-0.06, 0, -0.38, 0.28),
   )
 }
 
 export function rasterizeIconButton(kind: IconButtonKind, width: number, height: number, surface: RGB, bg: RGB, fg: RGB) {
-  const padX = Math.max(1, Math.round(width * 0.08))
-  const padY = Math.max(1, Math.round(height * 0.11))
+  const padX = Math.max(1, Math.round(width * 0.05))
+  const padY = Math.max(1, Math.round(height * 0.05))
   const btnW = Math.max(2, width - padX * 2), btnH = Math.max(2, height - padY * 2)
   const radius = Math.max(1, Math.min(btnW, btnH) * 0.24)
   const cx = width / 2, cy = height / 2
-  const iconHalf = Math.max(1, Math.min(btnW, btnH) * 0.28)
-  const strokePx = Math.max(1.1, iconHalf * 0.215)
+  const iconHalf = Math.max(1, Math.min(btnW, btnH) * 0.38)
+  const strokePx = Math.max(1.3, iconHalf * 0.18)
   const strokeNorm = (strokePx * 0.5) / iconHalf
   const pixels = new Uint8Array(width * height * 4)
   for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {

@@ -41,6 +41,33 @@ test("SDF buttons have opaque surface corners, pill interiors and smooth distinc
   for (const kind of kinds) expect(rasterizeIconButton(kind, 1, 1, [0, 0, 0], [20, 20, 20], [255, 255, 255])[3]).toBe(255)
 })
 
+test("51x44 pill and icon proportions match adjacent heading height without clipping", () => {
+  const width = 51, height = 44
+  const surface = [250, 250, 250] as const, bg = [224, 224, 224] as const, fg = [32, 32, 32] as const
+  for (const kind of kinds) {
+    const pixels = rasterizeIconButton(kind, width, height, surface, bg, fg)
+    let pillMinX = width, pillMaxX = -1, pillMinY = height, pillMaxY = -1
+    let iconMinY = height, iconMaxY = -1
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const r = pixels[(y * width + x) * 4]!
+      if (r < surface[0] - 2) {
+        pillMinX = Math.min(pillMinX, x); pillMaxX = Math.max(pillMaxX, x)
+        pillMinY = Math.min(pillMinY, y); pillMaxY = Math.max(pillMaxY, y)
+      }
+      if (r < (bg[0] + fg[0]) / 2) {
+        iconMinY = Math.min(iconMinY, y); iconMaxY = Math.max(iconMaxY, y)
+      }
+    }
+    const pillW = pillMaxX - pillMinX + 1
+    const pillH = pillMaxY - pillMinY + 1
+    const iconH = iconMaxY - iconMinY + 1
+    expect(pillW).toBeGreaterThanOrEqual(Math.ceil(width * 0.82))
+    expect(pillH).toBeGreaterThanOrEqual(Math.ceil(height * 0.85))
+    expect(iconH).toBeGreaterThanOrEqual(Math.ceil(height * 0.42))
+    expect(iconH).toBeLessThanOrEqual(Math.floor(height * 0.70))
+  }
+})
+
 test("native button images share owner-scoped leases, distinguish every key field and retire at idle", async () => {
   const setup = await createTestRenderer({ width: 30, height: 6 })
   const other = await createTestRenderer({ width: 30, height: 6 })
