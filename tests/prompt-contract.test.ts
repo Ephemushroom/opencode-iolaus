@@ -6,7 +6,8 @@ import { buildSisyphusJuniorPrompt, momusPromptMetadata } from "../src/omo/agent
 import { buildDelegationTable } from "../src/omo/agents/dynamic-agent-core-sections"
 import { renderAgent, renderMode } from "../src/prompts/render"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
-import { modeDagInstruction } from "../src/prompts/mode-dag"
+import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/mode-dag"
+import { modeMarker } from "../src/prompts/catalog"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -125,6 +126,63 @@ test("owner contracts distinguish waking notices from silent ones and reply from
     const instruction = modeDagInstruction(mode)
     expect(instruction).toMatch(/wake notice.*inspect the existing run/i)
     expect(instruction).not.toMatch(/then wait for it|queued without waking this conversation/i)
+  }
+})
+
+test("ultrawork directives consume only leading options and preserve task text", () => {
+  for (const prefix of ["ulw", "ultrawork", "/ulw", "/ultrawork", "/ultra", `${modeMarker("ultrawork")}\n`]) {
+    for (const tier of ["heavy", "light"] as const) {
+      for (const option of [tier, `--${tier}`]) {
+        expect(parseUltraworkDirective(`${prefix} ${option} fix auth`)).toEqual({ tier, task: "fix auth" })
+      }
+    }
+    expect(parseUltraworkDirective(`${prefix} --no-review fix typo`)).toEqual({ review: false, task: "fix typo" })
+  }
+  expect(parseUltraworkDirective('"/ulw --heavy fix auth"')).toEqual({ tier: "heavy", task: "fix auth" })
+  expect(parseUltraworkDirective('  "ULW HeAvY fix auth"  ')).toEqual({ tier: "heavy", task: "fix auth" })
+  expect(parseUltraworkDirective("/ULTRA LIGHT fix typo")).toEqual({ tier: "light", task: "fix typo" })
+  expect(parseUltraworkDirective("ulw --heavy --no-review fix auth")).toEqual({ tier: "heavy", review: false, task: "fix auth" })
+  expect(parseUltraworkDirective("ulw --no-review --light fix typo")).toEqual({ tier: "light", review: false, task: "fix typo" })
+  expect(parseUltraworkDirective("ulw heavy --no-review fix auth")).toEqual({ tier: "heavy", review: false, task: "fix auth" })
+  expect(parseUltraworkDirective("ulw --heavy --light fix typo")).toEqual({ tier: "light", task: "fix typo" })
+  expect(parseUltraworkDirective("ulw --light --heavy fix auth")).toEqual({ tier: "heavy", task: "fix auth" })
+  expect(parseUltraworkDirective('ulw --heavy fix  "auth"\nkeep\tspacing')).toEqual({ tier: "heavy", task: 'fix  "auth"\nkeep\tspacing' })
+  for (const [option, expected] of [["--heavy", { tier: "heavy" }], ["--light", { tier: "light" }], ["--no-review", { review: false }]] as const) {
+    expect(parseUltraworkDirective(option)).toEqual({ ...expected, task: "" })
+    expect(parseUltraworkDirective(`ulw ${option}`)).toEqual({ ...expected, task: "" })
+  }
+  for (const task of ["fix heavy query", "fix light query", "heavy", "light", "heavylifting now", "--heavyish fix auth", "fix --heavy auth", "--unknown --heavy fix auth"]) {
+    expect(parseUltraworkDirective(`ulw ${task}`)).toEqual({ task })
+  }
+  expect(parseUltraworkDirective("ulw --no-review heavy query")).toEqual({ review: false, task: "heavy query" })
+  expect(parseUltraworkDirective("ulw --light heavy query")).toEqual({ tier: "light", task: "heavy query" })
+  for (const text of ["heavy fix auth", "light fix typo", "ulwish --heavy fix auth", "ultra heavy fix auth", `${DAG_CHILD_MARKER}\nulw --heavy fix auth`]) {
+    expect(parseUltraworkDirective(text)).toEqual({ task: text })
+  }
+  expect(parseUltraworkDirective(`${modeMarker("ultrawork")}\n${DAG_CHILD_MARKER}\n--heavy fix auth`)).toEqual({ task: `${DAG_CHILD_MARKER}\n--heavy fix auth` })
+})
+
+test("explicit ultrawork options pin template fields and encode the cleaned task verbatim", () => {
+  for (const [text, expected] of [
+    ["ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ["ulw --heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ["ulw light fix typo", { tier: "light", task: "fix typo" }],
+    ["ulw --light fix typo", { tier: "light", task: "fix typo" }],
+    ["ulw --no-review fix typo", { review: false, task: "fix typo" }],
+    ["ulw --heavy --no-review fix auth", { tier: "heavy", review: false, task: "fix auth" }],
+    ['"/ulw --heavy fix \\"auth\\""', { tier: "heavy", task: 'fix \\"auth\\"' }],
+    ['ulw --heavy fix  "auth"\nkeep\tspacing', { tier: "heavy", task: 'fix  "auth"\nkeep\tspacing' }],
+  ] as const) {
+    const instruction = modeDagInstruction("ultrawork", text)!
+    const template = instruction.match(/and template (\{.*\}); do not start/)![1]
+    expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
+    expect(instruction).not.toContain('"tier": <')
+  }
+  for (const text of ["ulw fix typo", "ulw fix heavy query", "ulw heavy", `${modeMarker("ultrawork")}\nDo the work`]) {
+    expect(modeDagInstruction("ultrawork", text)).toBe(modeDagInstruction("ultrawork"))
+  }
+  for (const mode of ["hyperplan", "team", "mass-ulw"] as const) {
+    expect(modeDagInstruction(mode, "ulw --heavy task")).toBe(modeDagInstruction(mode))
   }
 })
 

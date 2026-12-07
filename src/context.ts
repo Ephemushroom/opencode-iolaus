@@ -10,7 +10,7 @@ import {
   categorizeTools, metisPromptMetadata, momusPromptMetadata, type AgentPromptMetadata,
 } from "./omo/agents"
 import { trace } from "./trace"
-import { DAG_MODE_TEMPLATES, modeDagInstruction } from "./prompts/mode-dag"
+import { DAG_MODE_TEMPLATES, modeDagInstruction, parseUltraworkDirective } from "./prompts/mode-dag"
 import { flowChildContract, ROLE_CONTRACTS } from "./roles/contract"
 import { isTopLevel } from "./roles/tier"
 import { ASK_TOOL_NAME, type FlowChildContext } from "./dag/ask"
@@ -72,7 +72,8 @@ export function composeContext(
   if (!scheduledChild || drainingQuestion || ctx.flowChild?.askAvailable === false) delete event.tools[ASK_TOOL_NAME]
   const name = agentName(event.agent)
   const category = categoryName(event.agent)
-  const mode = scheduledChild ? undefined : explicitMode(lastUserText(event.messages))
+  const userText = lastUserText(event.messages)
+  const mode = scheduledChild ? undefined : explicitMode(userText)
   const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
   const marker = name && options.agents.includes(name) ? agentMarker(name)
     : category && options.categories.includes(category) ? categoryMarker(category) : undefined
@@ -109,9 +110,10 @@ export function composeContext(
   }
   if (selectedMode) {
     const removed = dropNativeDefaultPrompt(event.system)
-    const instruction = modeDagInstruction(selectedMode)
+    const instruction = modeDagInstruction(selectedMode, userText)
     event.system.push({ type: "text", text: bindNative(`${renderMode(selectedMode, model, name)}${instruction ? `\n\n${instruction}` : ""}`, homeText) })
-    trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null })
+    const directive = selectedMode === "ultrawork" ? parseUltraworkDirective(userText) : undefined
+    trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   }
   if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
     askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, deepLow: category === "deep-low",

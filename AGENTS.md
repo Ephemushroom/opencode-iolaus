@@ -590,6 +590,15 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   distills, Prometheus plans, Momus reviews, gate. `team` runs its template. `opencode run "/<mode> ..."` resolves the command client-side, so
   the command's `execute` (and `iolaus.mode.dispatched`) is not involved; the
   context hook is what makes the mode a DAG.
+  `parseUltraworkDirective` in `mode-dag.ts` parses leading options for that hook:
+  `ulw heavy <task>` / `ulw --heavy <task>` / `/ulw --heavy <task>` pin heavy;
+  `ulw light <task>` / `ulw --light <task>` pin light; `ulw --no-review <task>`
+  passes `review: false` even with heavy. `/ultrawork`, `/ultra` and dispatched
+  mode markers share the parser. Bare tier words count only first after the prefix
+  with remaining task text; repeated tier flags use the last value. Cleaned task
+  text is passed verbatim. No flags preserves the existing light-default risk
+  classification; scheduled children skip mode injection. `iolaus.mode.rendered`
+  records the explicit tier or null.
 - The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions

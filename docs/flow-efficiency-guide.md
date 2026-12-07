@@ -29,6 +29,22 @@
 
 Iolaus 提供 5 个内置 DAG 模板：`ultrawork`、`goal-review`、`plan-review`、`hyperplan`、`team`。
 
+可以直接在任务前指定档位，参数由代码解析后写入模式指令，不再依赖模型猜测：
+
+```text
+ulw heavy <task>
+ulw --heavy <task>
+/ulw --heavy <task>
+/ultrawork --heavy <task>
+ulw light <task>
+ulw --light <task>
+ulw --no-review <task>
+```
+
+`/ultra` 同样支持这些前置参数。`heavy` / `--heavy` 锁定重档，`light` / `--light` 锁定轻档（无额外 reviewer）；`--no-review` 显式传入 `review: false`，可与档位串联，例如 `ulw --heavy --no-review <task>`，跳过审查优先。重复档位参数以最后一个为准。参数会从传给模板的 `task` 中移除，其余任务内容保持原样。
+
+裸词 `heavy` / `light` 仅在模式前缀后的第一个位置且后面还有非空内容时作为档位；`ulw heavy`、`ulw fix heavy query` 不会误删任务词。未指定参数时保持原有风险分类规则，**light 仍为默认档位**。
+
 ### 2.1 各模板默认行为对比
 
 | 模板 | 默认 `tier` | 默认是否生成 `review` | 默认 `reviewKind` | 支持 `review: false` | 支持 `iterations: 1` |
@@ -469,7 +485,7 @@ WHERE run_id = '<run_id>';
 
 **Q1：升级后 `/ultrawork` 默认不走 Momus Review 了，我想对某个重要任务强制做严格审查怎么办？**
 - 在通过 `iolaus_flow` 调用模板时传 `"tier": "heavy"`（或直接传 `"review": "agent"`）；
-- 如果是通过 `/ultrawork <task>` 触发，可以直接在提示中明确写明需要严格审查，或在调用指令中要求按 Heavy 级处理（`mode-dag` 指令会引导模型选择 `tier: "heavy"`）。
+- 通过 `ulw heavy <task>` 或 `/ultrawork --heavy <task>` 可显式锁定 `tier: "heavy"`；具体参数见第 2 节。
 
 **Q2：为什么我跑了 `bun run typecheck && bun test`，却没有在 `session_receipts` 里看到 `typecheck` 和 `test` 收据？**
 - 为避免复杂 shell 管道/串接导致误判部分失败命令为“成功”，`classifyShellCommand` 仅对**单条无串接命令**分类（包含 `;`、`&`、`|`、换行、反引号或 `$(` 会返回不记录）。请让 worker 分别执行独立的检查命令（例如先 `bun run typecheck`，再 `bun test`），或在回复中明确如实说明实际运行情况。

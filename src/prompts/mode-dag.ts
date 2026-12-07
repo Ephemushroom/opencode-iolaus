@@ -13,6 +13,33 @@ Team mode: the task is built by several workers in parallel, each on its own git
 
 export const DAG_CHILD_MARKER = "<iolaus-dag-child>"
 
+export type UltraworkTierOption = "light" | "heavy"
+export type UltraworkDirective = { readonly tier?: UltraworkTierOption; readonly review?: false; readonly task: string }
+
+export function parseUltraworkDirective(text: string): UltraworkDirective {
+  let task = text.trim()
+  const prefix = task.match(/^(?:<iolaus-mode:ultrawork>\n|"?(?:\/(?:ultrawork|ulw|ultra)|ultrawork|ulw)(?=\s|"|$))/i)
+  if (prefix) {
+    task = task.slice(prefix[0].length).trim()
+    if (prefix[0].startsWith('"') && task.endsWith('"')) task = task.slice(0, -1).trim()
+  }
+  let tier: UltraworkTierOption | undefined
+  let review: false | undefined
+  const bare = prefix && task.match(/^(heavy|light)\s+(?=\S)/i)
+  if (bare) {
+    tier = bare[1].toLowerCase() === "heavy" ? "heavy" : "light"
+    task = task.slice(bare[0].length)
+  }
+  while (true) {
+    const flag = task.match(/^(--heavy|--light|--no-review)(?=\s|$)/)
+    if (!flag) break
+    if (flag[1] === "--no-review") review = false
+    else tier = flag[1] === "--heavy" ? "heavy" : "light"
+    task = task.slice(flag[0].length).trimStart()
+  }
+  return { ...(tier ? { tier } : {}), ...(review === false ? { review } : {}), task }
+}
+
 /**
  * `mass-ulw`: unlike the template modes, nobody hands the agent a graph. The
  * agent writes the dependency graph itself and drives it through iolaus_flow,
@@ -30,7 +57,7 @@ Mass ultrawork: the task is large enough that its parts must be ordered. You def
 </iolaus-mass-ulw-mode>`
 
 /** Appended to a mode prompt: what the first tool call must be, per mode. */
-export function modeDagInstruction(mode: ModeName): string | undefined {
+export function modeDagInstruction(mode: ModeName, userText?: string): string | undefined {
   if (mode === "mass-ulw") {
     return `<iolaus-mode-dag mode="mass-ulw">
 This mode runs through iolaus_flow. Write the dependency graph first and create it with action "create": one run per phase, every edge an explicit \`dependsOn\`, every node's completion condition in the node that consumes its result. Create the first phase, report its run_id, and end the turn rather than blocking on wait. On a wake notice, inspect the existing run: handle gates and child questions as described in the native contract. Start the next phase only after verifying the previous phase's committed success; bind its results through \`inputs\`. Do not start implementing inside this turn before the first run exists.
@@ -38,10 +65,23 @@ This mode runs through iolaus_flow. Write the dependency graph first and create 
   }
   const template = DAG_MODE_TEMPLATES[mode]
   if (!template) return undefined
-  const tierInstruction = template === "ultrawork"
+  let tierInstruction = template === "ultrawork"
     ? ` Classify the task before creating the run: light is the default for known patterns and routine local changes, with no extra reviewer. Choose heavy only for new abstractions, security/auth, schema migrations, concurrency/state machines, cross-domain refactors, or an explicit user review request. Pass tier: "light" | "heavy" in the template object with the selected value. Light work still requires the implementer's real checks and evidence; heavy work earns review, same-session fixes and Delta-only re-review. Honor an explicit skip with review: false.`
     : ""
+  let taskInstruction = "<the user's task, verbatim>"
+  let optionsInstruction = template === "ultrawork" ? ', "tier": <"light" or "heavy", as classified above>' : ""
+  const directive = template === "ultrawork" && userText !== undefined ? parseUltraworkDirective(userText) : undefined
+  if (directive && (directive.tier !== undefined || directive.review === false)) {
+    tierInstruction = directive.review === false
+      ? ' The user explicitly requested no review. Pass "review": false and omit reviewKind; this overrides tier-based review.'
+      : directive.tier === "heavy"
+        ? ' The user explicitly pinned heavy tier. Pass "tier": "heavy"; do not downgrade to light.'
+        : ' The user explicitly pinned light tier. Pass "tier": "light" with no extra reviewer; omit review and reviewKind.'
+    tierInstruction += " Pass the cleaned task below verbatim, without the mode prefix or option tokens. The implementer still runs real checks and reports evidence."
+    taskInstruction = JSON.stringify(directive.task)
+    optionsInstruction = `${directive.tier ? `, "tier": "${directive.tier}"` : ""}${directive.review === false ? ', "review": false' : ""}`
+  }
   return `<iolaus-mode-dag template="${template}">
-This mode runs as an Iolaus DAG.${tierInstruction} On the initial request, call iolaus_flow with action "create" and template {"template": "${template}", "task": <the user's task, verbatim>${template === "ultrawork" ? ', "tier": <"light" or "heavy", as classified above>' : ""}}; do not start the work yourself. Creation returns while the flow continues: report its run_id and end the turn. Do not block on wait across gates or child questions. Completion, failure, gates, and child questions wake this conversation (queued if busy); cancellation and owner-model rescue do not. On a wake notice, inspect the existing run with snapshot or node rather than creating another. Present gates for the user's decision; use reply to answer a child question as described in the native contract. Inspect the committed results before reporting an outcome.${template === "team" ? " Pass members (and lead) in the template when the task calls for other lanes than the defaults. Report the integration branch; merging it is the user's decision." : ""}${template === "hyperplan" ? " The approved plan is in .iolaus/plans/<plan>/; tell the user that /start-work <plan> hands it to Atlas." : ""}
+This mode runs as an Iolaus DAG.${tierInstruction} On the initial request, call iolaus_flow with action "create" and template {"template": "${template}", "task": ${taskInstruction}${optionsInstruction}}; do not start the work yourself. Creation returns while the flow continues: report its run_id and end the turn. Do not block on wait across gates or child questions. Completion, failure, gates, and child questions wake this conversation (queued if busy); cancellation and owner-model rescue do not. On a wake notice, inspect the existing run with snapshot or node rather than creating another. Present gates for the user's decision; use reply to answer a child question as described in the native contract. Inspect the committed results before reporting an outcome.${template === "team" ? " Pass members (and lead) in the template when the task calls for other lanes than the defaults. Report the integration branch; merging it is the user's decision." : ""}${template === "hyperplan" ? " The approved plan is in .iolaus/plans/<plan>/; tell the user that /start-work <plan> hands it to Atlas." : ""}
 </iolaus-mode-dag>`
 }
