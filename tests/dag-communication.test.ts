@@ -563,6 +563,11 @@ test("tiered notices are atomic and a second SQLite connection cannot re-claim a
   for (const type of ["run.completed", "run.failed", "node.waiting", "node.waiting_input", "run.cancelled", "node.rescued"] as const) {
     const notice = noticeFor({ ...event(type), eventID: "event", sequence: 1 }, row, question)
     expect(notice?.resume).toBe(type !== "run.cancelled" && type !== "node.rescued")
+    if (type === "node.waiting_input") {
+      expect(notice?.text).toContain(`Node child asks question ${question.questionID}: ${JSON.stringify(question.question)}.`)
+      expect(notice?.text).toContain("prefer the native question tool (when available) over plain-text prose")
+      expect(notice?.text).toContain("answer if established by conversation context")
+    }
   }
   const primary = new DagStore(host.databasePath, host.directory), secondary = new DagStore(host.databasePath, host.directory)
   disposers.push(() => { secondary.close(); primary.close() })
@@ -627,7 +632,7 @@ test("host prompt observer projects descendants, will not resurrect resolved per
   const events = await runEffect(Queue.unbounded<unknown>())
   const sdk = { event: { subscribe: () => Stream.fromQueue(events) },
     session: {
-      get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessionID === root.id ? root : sessionID === child.id ? child : undefined).pipe(Effect.flatMap((info) => info ? Effect.succeed(info) : Effect.fail("unknown"))),
+      get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessionID === root.id ? root : sessionID === child.id ? child : sessionID === "owner" ? { id: "owner", location: root.location } : undefined).pipe(Effect.flatMap((info) => info ? Effect.succeed(info) : Effect.fail("unknown"))),
       list: ({ parentID }: { parentID: string }) => Effect.succeed({ data: parentID === root.id ? [child] : [], cursor: {} }),
     },
     permission: {
@@ -648,6 +653,7 @@ test("host prompt observer projects descendants, will not resurrect resolved per
     yield* Effect.promise(() => listing.promise)
     yield* Queue.offer(events, { type: "permission.asked", data: permission })
     yield* Effect.promise(() => permissionAdded.promise)
+    yield* Queue.offer(events, { type: "form.created", data: { form: { id: "frm_gate", sessionID: "owner", title: "Gate", metadata: { iolaus_gate_form: true } } } })
     yield* Queue.offer(events, { type: "form.created", data: { form: { id: "frm_a", sessionID: descendant, title: "Confirm", fields: [{ secret: true }] } } })
     yield* Effect.promise(() => formAdded.promise)
     const view = DagViewSchema.parse(yield* dagView(host.effect, "owner", observer))

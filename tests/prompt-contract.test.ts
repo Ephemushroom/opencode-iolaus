@@ -208,6 +208,11 @@ test("owner contracts distinguish waking notices from silent ones and reply from
     expect(contract).toMatch(/reply.*run_id.*node_id.*question_id.*answer/i)
     expect(contract).toContain("TUI")
     expect(contract).toContain("same child session")
+    expect(contract).toContain("native approval form")
+    expect(contract).toContain("concise summary of upstream results")
+    expect(contract).toContain("do not open a duplicate question prompt")
+    expect(contract).toContain("explicitly answers in chat")
+    expect(contract).toContain("prefer the native `question` tool (when available) over plain-text prose")
   }
   for (const mode of ["ultrawork", "hyperplan", "team", "mass-ulw"] as const) {
     const instruction = modeDagInstruction(mode)

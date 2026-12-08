@@ -285,8 +285,10 @@ try {
          : scenario.mode ? `/${scenario.mode} Read fixture.txt and report the result.`
          : scenario.dag ? "Run an Iolaus DAG and report the completed node result."
          : scenario.nativeRead ? "Read fixture.txt and report the result." : "Return IOLAUS_QA_DONE.")
-      const result = await run(scenario.name,args,fixture)
-      assert.equal(result.code,0)
+       const result = await run(scenario.name,args,fixture)
+       const nativeGate = scenario.route || scenario.template === true || (scenario.template === "ultrawork" && !scenario.gateless)
+       assert.equal(result.code, nativeGate ? 1 : 0)
+       if (nativeGate) assert.match(result.output, /Cancelled a request for input this run cannot answer: Flow gate/)
       const traces = existsSync(trace) ? readFileSync(trace,"utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : []
       assert.ok(traces.some((t) => t.event === "iolaus.loaded" && t.enabled === scenario.enabled), "Plugin did not load")
        // /ultrawork and /hyperplan switch the session to their owning agent (Sisyphus, Prometheus), which then renders.

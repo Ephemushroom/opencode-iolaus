@@ -275,9 +275,11 @@ try {
   assert.ok(ownerCount() > failureCount)
   passed("provider failure wakes the idle owner to inspect failure")
 
+  const holdsBeforeCancel = traced("iolaus.flow.hold").length
   const cancelled = await create("cancel", "silent cancellation", [node("work", "cancel")])
-  const cancelCount = ownerCount()
   await until(() => holds.has("cancel"), "running cancellation child")
+  await until(() => traced("iolaus.flow.hold").length > holdsBeforeCancel, "owner held before silent cancellation")
+  const cancelCount = ownerCount()
   await action(await view(cancelled), "cancel"); await release("cancel"); await status(cancelled, "cancelled")
   const silent = await until(async () => (await inbox()).find((item) => item.payload?.metadata?.iolaus_dag_run === cancelled), "queued cancellation")
   assert.equal(silent.delivery, "queue")
@@ -288,14 +290,62 @@ try {
   const gate = await create("gate", "approval", [node("work", "gate"), { id: "approve", kind: "gate", title: "approve", prompt: gateText, dependsOn: ["work"] }, node("tail", "downstream", ["approve"])])
   await release("gate")
   const approval = await status(gate, "paused")
-  await woke(gate, /waiting for the user's decision/)
+  const gateWake = await woke(gate, /waiting for the user's decision/)
+  assert.match(gateWake.notice.text, /native approval form.*concise summary.*Do not ask a duplicate question/)
   assert.ok((await context()).some((entry) => entry.content?.some?.((part) => part.text === "QA_GATE_PRESENTED_TO_USER")))
   assert.equal((await view(gate)).nodes.find((entry) => entry.id === "approve").status, "waiting_approval")
   assert.equal((await view(gate)).nodes.find((entry) => entry.id === "tail").status, "pending")
-  await action(approval, "reject", { nodeID: "approve", note: "QA explicit user rejection" })
-  assert.equal((await status(gate, "failed")).nodes.find((entry) => entry.id === "tail").status, "blocked")
-  await woke(gate, /The run failed/)
-  passed("gate wakes owner to present to user, stays pending, and only explicit rejection blocks successor")
+  const forms = async () => (await api("GET", `/api/session/${owner}/form`)).data
+  const gateForms = async (runID) => (await forms()).filter((form) => form.metadata?.iolaus_gate_form === true && form.metadata.iolaus_dag_run === runID)
+  const pendingForm = async (runID) => until(async () => (await gateForms(runID))[0], "native gate form")
+  const nativeForm = await pendingForm(gate)
+  assert.match(nativeForm.id, /^frm_iolaus_gate_[a-f0-9]{32}$/)
+  assert.deepEqual(nativeForm.metadata, { iolaus_gate_form: true, iolaus_dag_run: gate, iolaus_dag_node: "approve", iolaus_dag_generation: approval.generation, iolaus_dag_attempt: 1 })
+  assert.deepEqual(nativeForm.fields, [
+    { key: "decision", type: "string", required: true, title: "Decision", description: gateText, custom: false,
+      options: [{ value: "approve", label: "Approve", description: "Approve this gate and continue the Flow" }, { value: "reject", label: "Reject", description: "Reject this gate and stop downstream nodes" }] },
+    { key: "note", type: "string", required: false, title: "Note (optional)", description: "Optional approval or rejection reason passed to the Flow", placeholder: "Optional note...", maxLength: 4000 },
+  ])
+  assert.ok((await view(gate)).nodes.every((entry) => !entry.hostPrompts?.some((prompt) => prompt.id === nativeForm.id)))
+  await assert.rejects(api("POST", `/api/session/${owner}/form/${nativeForm.id}/reply`, { answer: { decision: "invalid" } }), /400/)
+  await reload()
+  assert.deepEqual((await gateForms(gate)).map((form) => form.id), [nativeForm.id])
+  await api("POST", `/api/session/${owner}/form/${nativeForm.id}/reply`, { answer: { decision: "approve", note: "QA_FORM_APPROVED" } })
+  const approved = await status(gate, "completed")
+  assert.equal(approved.nodes.find((entry) => entry.id === "tail").status, "completed")
+  assert.match(approved.nodes.find((entry) => entry.id === "approve").result, /QA_FORM_APPROVED/)
+  await woke(gate, /The run completed/)
+  assert.equal((await gateForms(gate)).length, 0)
+  passed("native gate Form.Info and deterministic ID accepted; invalid answer rejected; reload preserves exactly one form; native approval resumes downstream without an owner tool call", { formID: nativeForm.id })
+
+  const rejectedGate = await create("gate-reject", "RPC rejected gate", [{ id: "approve", kind: "gate", prompt: gateText }, node("tail", "downstream", ["approve"])])
+  const rejectedForm = await pendingForm(rejectedGate)
+  await woke(rejectedGate, /waiting for the user's decision/)
+  await action(await view(rejectedGate), "reject", { nodeID: "approve", note: "QA explicit user rejection" })
+  assert.equal((await status(rejectedGate, "failed")).nodes.find((entry) => entry.id === "tail").status, "blocked")
+  await until(async () => (await gateForms(rejectedGate)).length === 0, "RPC rejection clears native form")
+  assert.equal((await api("GET", `/api/session/${owner}/form/${rejectedForm.id}`)).data.state.status, "cancelled")
+  await woke(rejectedGate, /The run failed/)
+  passed("RPC rejection blocks downstream and cancels its pending native form")
+
+  const dismissedGate = await create("gate-dismiss", "dismissed gate", [{ id: "approve", kind: "gate", prompt: gateText }])
+  const dismissedForm = await pendingForm(dismissedGate)
+  await woke(dismissedGate, /waiting for the user's decision/)
+  await api("DELETE", `/api/session/${owner}/form/${dismissedForm.id}`)
+  await until(() => readFileSync(tracePath, "utf8").includes(`"formID":"${dismissedForm.id}"`), "form cancellation observed")
+  assert.equal((await view(dismissedGate)).nodes[0].status, "waiting_approval")
+  assert.equal((await gateForms(dismissedGate)).length, 0)
+  await action(await view(dismissedGate), "approve", { nodeID: "approve" })
+  await status(dismissedGate, "completed"); await woke(dismissedGate, /The run completed/)
+  passed("native dismissal leaves gate waiting; later explicit RPC approval succeeds")
+
+  const nativeReject = await create("gate-native-reject", "native rejected gate", [{ id: "approve", kind: "gate", prompt: gateText }, node("tail", "downstream", ["approve"])])
+  const rejectForm = await pendingForm(nativeReject)
+  await woke(nativeReject, /waiting for the user's decision/)
+  await api("POST", `/api/session/${owner}/form/${rejectForm.id}/reply`, { answer: { decision: "reject", note: "QA_FORM_REJECTED" } })
+  assert.equal((await status(nativeReject, "failed")).nodes.find((entry) => entry.id === "tail").status, "blocked")
+  await woke(nativeReject, /The run failed/)
+  passed("native rejection blocks downstream without an owner tool call")
 
   const downstream = { ...node("after", "downstream", ["work"]), inputs: [{ node: "work" }] }
   const userRun = await create("user", "user question", [node("work", "ask-user"), downstream], true)
@@ -314,6 +364,7 @@ try {
   assert.ok(requests.some((entry) => entry.owner && entry.system.includes('<iolaus-mode-dag template="ultrawork">')))
   passed("scheduled ultrawork child has iolaus_ask but no native question or parent mode")
   await woke(userRun, /Which QA color/)
+  assert.match((await noticeMessages(userRun, /Which QA color/))[0].text, /prefer the native question tool \(when available\) over plain-text prose/)
   const questionWakeCount = ownerCount(); await reload(); await assertQuiet(questionWakeCount)
   const recovered = await pendingQuestion(userRun)
   assert.equal(recovered.work.sessionID, pending.work.sessionID)
@@ -474,7 +525,8 @@ finally {
   cleanup.sandboxRemoved = !sandbox || !existsSync(sandbox)
 }
 if (!Object.values(cleanup).every(Boolean)) failure ??= "sandbox cleanup failed"
-const receipt = { verdict: failure ? "FAIL" : "PASS", version, checks, requestCount: requests.length, cleanup, failure, errors }
+const buildHashes = Object.fromEntries(["index.js", "prompts.js", "tui.js"].map((file) => [file, createHash("sha256").update(readFileSync(join(root, "dist", file))).digest("hex")]))
+const receipt = { verdict: failure ? "FAIL" : "PASS", version, command: `node script/qa-flow-communication.mjs ${relative(root, evidence)}`, buildHashes, checks, requestCount: requests.length, cleanup, failure, errors }
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n")
 console.log(JSON.stringify({ ...receipt, checks: checks.length }, null, 2))
 process.exitCode = failure ? 1 : 0

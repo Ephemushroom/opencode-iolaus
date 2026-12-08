@@ -174,6 +174,16 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   owner (`resume: true`); cancellation and owner-model rescue stay queued without
   waking. Durable IDs prevent duplicate wakeups on reload. Observed native calls
   send no Flow notice; only the user decides gates.
+- `src/dag/gate-forms.ts` bridges waiting gates to native owner-session approval forms,
+  keyed by run/node/generation/attempt. Per-owner locks reconcile tagged forms on events
+  and after recovery readiness; reload rebinds pending forms and external resolution cancels
+  stale ones. Form replies call generation-fenced approve/reject; dismissal leaves the gate
+  waiting without immediately reopening its card. Hosts without `session.form` keep the
+  existing chat/TUI path. Noninteractive `opencode run --auto` cancels native input forms and
+  exits 1; the gate remains waiting for an explicit decision through an interactive client.
+  The waking gate notice asks the owner to summarize upstream results,
+  not ask a duplicate question or decide. For child questions the owner answers from established
+  context, or prefers native `question` when user input is needed, then relays via Flow `reply`.
 - An owner stays working while a flow it owns runs (`src/dag/hold.ts`, wired in
   `src/plugin.ts`). The host has no call that marks a session busy: busy is an
   execution that has not ended, and `experimental.idle` is its last step. The
@@ -201,7 +211,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   without settling its dependents. The owner can call `iolaus_flow reply`, or
   the user can reply in the TUI (`i`); the first answer wins, identical repeats
   are idempotent, and recovery continues the same child session.
-- Host permission and form prompts on verified Flow children or descendants
+- Host permission and form prompts on verified Flow children or descendants (`src/dag/host-prompts.ts`)
   appear in the RPC view without waking the owner. Use `p` in the TUI; permissions
   offer Allow once or Reject. Flow colors are calibrated against the active theme
   surface; settled cards use neutral borders and only the success glyph is tinted.
