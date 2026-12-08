@@ -4,8 +4,9 @@ import { join, resolve } from "node:path"
 
 /**
  * Iolaus reads configuration only from `IOLAUS_HOME/iolaus.json` (default
- * `~/.iolaus/iolaus.json`). The project layer holds plans and QA evidence. Skills
- * and memory are the host's (and the user's plugins') concern, not Iolaus's.
+ * `~/.iolaus/iolaus.json`). The project layer holds plans and QA evidence.
+ * User skills and cross-session memory come from the host and its plugins;
+ * Iolaus owns no skills directory or memory store.
  */
 export interface IolausHome {
   readonly user: string
@@ -53,5 +54,5 @@ export function provisionHome(home: IolausHome): ProvisionResult {
 
 /** Sentence appended to every rendered prompt so agents write to the right place. */
 export function homeContract(home: IolausHome): string {
-  return `<iolaus-home>Iolaus config: ${home.user}/iolaus.json. DAG and session state: ${home.database}; plans belong in ${home.projectPlans}. Skills and cross-session memory come from the host and its plugins, not from Iolaus.</iolaus-home>`
+  return `<iolaus-home>Iolaus config: ${home.user}/iolaus.json. DAG and session state: ${home.database}; plans belong in ${home.projectPlans}. User skills and cross-session memory come from the host and its plugins; Iolaus owns no skills directory or memory store.</iolaus-home>`
 }
