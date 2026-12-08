@@ -34,6 +34,7 @@ import { admitSteering, rescueRoleAllowed } from "./roles/steering"
 import { createOpenCodeDagNotifier, QUIET_NOTICE } from "./dag/notices"
 import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
 import { createHostPromptObserver } from "./dag/host-prompts"
+import { createGateFormBridge } from "./dag/gate-forms"
 import { createFlowHold, type FlowHold } from "./dag/hold"
 import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
@@ -133,6 +134,8 @@ export default Plugin.define({
     const rpcReady = yield* Deferred.make<Effect.Success<ReturnType<typeof registerDagRpc>>>()
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
+    const gateForms = createGateFormBridge(ctx, controller, trace, Deferred.await(recoveryReady))
+    listeners.push(gateForms.onEvent)
     listeners.push((event, sessionID) => Effect.gen(function* () {
       hold.changed(sessionID)
       yield* stateSync.refresh(sessionID)
@@ -170,6 +173,7 @@ export default Plugin.define({
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
+    yield* gateForms.start
     // Everything is registered: recovery may settle and launch nodes now. The host publishes `plugin.updated` only
     // when its plugin inventory changes, which a hot reload of this plugin does not, so that event cannot be the signal.
     yield* Deferred.succeed(recoveryReady, undefined)
