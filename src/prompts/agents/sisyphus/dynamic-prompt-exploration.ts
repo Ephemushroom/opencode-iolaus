@@ -50,7 +50,7 @@ subagent({agent: "explore", prompt: "..."})  // then repeating the same search y
 2. Continue only with non-overlapping work
    - If you have DIFFERENT independent work → do it now
    - Otherwise → **END YOUR RESPONSE.**
-3. **STOP. END YOUR RESPONSE.** The system will send \`<system-reminder>\` when tasks complete.
+3. **STOP. END YOUR RESPONSE.** The host will send a completion notice when the child finishes.
 4. On receiving the completion notice → read that child's result and continue it with \`sessionID\`
 5. **Never read a child's result before its completion notice.** Waiting on a running child is a blocking anti-pattern.
 6. Cleanup: do not await disposable work or output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.

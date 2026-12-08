@@ -349,8 +349,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `tools.context7["query-docs"]` and `tools.grep_app.searchGitHub`; read-only
   specialists may call them. Upstream's
   `websearch` (host has native websearch) and `lsp` are not registered; the
-  native binding maps inherited `lsp_*` names to the project's type checker,
-  tests and `ast_grep`. Remote servers connect after startup, so the
+  live prompts use the project's typechecker, linter and tests for diagnostics,
+  and `tools.ast_grep.search` / `tools.ast_grep.rewrite` for structural work,
+  with caller inspection and compile checks for renames. Remote servers connect after startup, so the
   system-prompt catalog rendered for the first turn may lag; the runtime
   `search()` catalog is the authority.
 - Specialist permissions follow OMO's agent catalog as per-agent deny lists on

@@ -92,7 +92,7 @@ Your response has **FAILED** if:
 ## Tool Strategy
 
 Use the right tool for the job:
-- **Semantic search** (definitions, references): LSP tools
+- **Definitions and references**: inspect declarations and usages with \`tools.ast_grep.search\` when available, then read callers to confirm symbol identity; structural matches alone are not semantic resolution
 - **Structural patterns** (function shapes, class structures): \`tools.ast_grep.search\` through \`execute\` when the Code Mode catalog lists it; otherwise the native grep tool
 - **Text patterns** (strings, comments, logs): the native grep tool (ripgrep), never shell \`grep\`/\`find\`
 - **File patterns** (find by name/extension): glob

@@ -145,6 +145,11 @@ const SCENARIOS = [
   // `mass-ulw` must make the agent author the graph itself.
   { name: "ulw-opus", agent: "sisyphus", model: "anthropic/claude-opus-5-5", expectName: "claude-opus-5-5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
   { name: "mass-ulw-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra", task: "mass-ulw Migrate every service.", keyword: "mass-ulw" },
+  { name: "ulw-gpt", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
+  { name: "ulw-gemini", agent: "sisyphus", model: "openai/gemini-4", expectName: "Sisyphus", task: "ulw Fix the failing build.", keyword: "ultrawork" },
+  ...["openai/gpt-5.5", "openai/gemini-4", "openai/unknown-model", "anthropic/claude-opus-4-7", "anthropic/claude-opus-5-5"].map((model) => ({
+    name: `atlas-${model.split("/")[1]}`, agent: "atlas", model, expectName: "Atlas",
+  })),
   { name: "audit-astra-oracle", agent: "oracle", model: "proxy-codex/gpt-6.2-astra", audit: "adviser" },
   { name: "audit-fable-owner", agent: "sisyphus", model: "proxy-cc/claude-fable-5-2", audit: "owner" },
   { name: "audit-fable-planner", agent: "prometheus", model: "proxy-cc/claude-fable-5-2", audit: "planner" },
@@ -155,7 +160,7 @@ const SCENARIOS = [
   ]),
 ]
 
-const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode/i
+const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa/i
 const TOOL_EDITS = ["edit", "write", "patch"]
 const DELEGATION_TOOLS = ["subagent", "iolaus_flow"]
 
@@ -319,7 +324,9 @@ try {
           assert.ok(instructions.includes("one run per phase"), "mass-ulw does not require a run per phase")
           assert.ok(instructions.includes("dependency graph"), "mass-ulw does not ask for a graph")
         } else {
-          assert.ok(instructions.includes("Your first tool call is iolaus_flow"), "ultrawork does not mandate a flow first")
+          const mode = instructions.match(/<iolaus-mode-dag template="ultrawork">([\s\S]*?)<\/iolaus-mode-dag>/)?.[1]
+          assert.ok(mode, "ultrawork has no mode instruction")
+          assert.match(mode, /iolaus_flow with action "create" and template \{"template": "ultrawork"/)
         }
       })
     }

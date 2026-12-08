@@ -220,7 +220,7 @@ ${antiPatterns}
 2. **Plan**: List files to modify, specific changes, dependencies, complexity estimate.
 3. **Decide**: Trivial (<10 lines, single file) -> self. Complex (multi-file, >100 lines) -> delegate.
 4. **Execute**: Surgical changes yourself, or provide exhaustive context in delegation prompts. Match existing patterns. Minimal diff. Search the codebase for similar patterns before writing code. Default to ASCII. Add comments only for non-obvious blocks. ${GPT_APPLY_PATCH_GUIDANCE}
-5. **Verify**: \`lsp_diagnostics\` on all modified files (zero errors) -> run related tests (\`foo.ts\` -> \`foo.test.ts\`) -> typecheck -> build if applicable (exit 0). Fix only issues your changes caused.
+5. **Verify**: project typechecker or linter covering all modified files (zero new errors) -> run related tests (\`foo.ts\` -> \`foo.test.ts\`) -> build if applicable (exit 0). Fix only issues your changes caused.
 
 If verification fails, return to step 1 with a materially different approach. After three attempts: stop, revert to last working state, document what you tried, consult Oracle. If Oracle cannot resolve, ask the user.
 
@@ -259,7 +259,7 @@ ${categorySkillsGuide}
 
 When delegating, check all available skills. User-installed skills get priority. Always evaluate all available skills before delegating. Example domain-skill mappings:
 - Frontend/UI work: \`frontend\` - Anti-slop design: bold typography, intentional color, meaningful motion
-- Browser testing: \`playwright\` - Browser automation, screenshots, verification
+- Browser testing: installed browser skills and tools - Browser automation, screenshots, verification
 - Git operations: \`git-master\` - Atomic commits, rebase/squash, blame/bisect
 - Tauri desktop app: \`tauri-macos-craft\` - macOS-native UI, vibrancy, traffic lights
 

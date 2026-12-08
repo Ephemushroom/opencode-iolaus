@@ -161,7 +161,7 @@ async function reply(body, instructions, input, session) {
     if (request === "model") args = { action: "create", definition: tierGraph("hephaestus", "openai/claude-opus-5-5") }
     if (request === "judge") args = { action: "create", definition: { ...tierGraph("hephaestus"), nodes: [{ ...tierGraph("hephaestus").nodes[0], kind: "judge" }] } }
     if (request === "executor") args = { action: "create", template: { template: "ultrawork", task: "tier QA", executor: "hephaestus" } }
-    if (request === "reviewer") args = { action: "create", template: { template: "ultrawork", task: "tier QA", reviewer: "hephaestus" } }
+    if (request === "reviewer") args = { action: "create", template: { template: "ultrawork", task: "tier QA", review: true, reviewer: "hephaestus" } }
     if (request === "member") args = { action: "create", template: { template: "hyperplan", task: "tier QA", members: ["quick", "sisyphus"] } }
     return outs.length ? { text: "TIER_PARENT_DONE" } : { call: { name: "iolaus_flow", args } }
   }

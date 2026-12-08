@@ -25,6 +25,8 @@ These modules include Iolaus-authored modifications and additions, including the
 
 The prompt-module migration removed unused Kimi/GLM agent bodies and frontmatter loading. Bundled Markdown is plain text. Model identification now recognizes shorthand `k2p5` through `k2p8` (including dotted/hyphenated forms) and `k3` aliases as Moonshot, consistently borrowing the Anthropic idiom for Sisyphus, Hephaestus, Junior and Atlas, as named Kimi models already did. Metis retains its live K2-code variant. The public `resolveVariant` matcher order and caller-supplied variant keys remain unchanged.
 
+Atlas's default, GPT, Gemini and Opus 4.7 bodies and Ultrawork's GPT and Gemini bodies have been rewritten around native Iolaus ticket execution, Flow ownership, human gates and real-surface verification. Useful model-family calibration is retained; obsolete harness tools and workflow concepts are removed from live prompts rather than translated at runtime. Prompt selection routing is unchanged by this rewrite.
+
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 
 ## LobeHub Icons

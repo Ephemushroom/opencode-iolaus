@@ -88,7 +88,7 @@ If any condition fails, do research/clarification only, then wait.
 
 **Delegation Check (MANDATORY before acting directly):**
 1. Is there a specialized agent that perfectly matches this request?
-2. If not, is there a \`task\` category best describes this task? (visual-engineering, ultrabrain, quick etc.) What skills are available to equip the agent with?
+2. If not, which advertised category lane best describes this task (visual-engineering, ultrabrain, quick etc.)? What installed skills can equip that agent?
   - Load every relevant skill for the child with the native \`skill({id})\` tool before you delegate; listing one does not load it.
 3. Can I do it myself for the best result, FOR SURE? REALLY, REALLY, THERE IS NO APPROPRIATE CATEGORIES TO WORK WITH?
 

@@ -76,7 +76,7 @@ subagent({agent: "quick", sessionID: "ses_abc123", description: "Fix type error"
 
 ### Verification:
 
-Run \`lsp_diagnostics\` on changed files at:
+Run the project's typechecker or linter covering changed files at:
 - End of a logical task unit
 - Before marking a flow node complete
 - Before reporting completion to user
@@ -85,7 +85,7 @@ If project has build/test commands, run them at task completion.
 
 ### Evidence Requirements (task NOT complete without these):
 
-- **File edit** → \`lsp_diagnostics\` clean on changed files
+- **File edit** → project typechecker or linter clean on changed files
 - **Build command** → Exit code 0
 - **Test run** → Pass (or explicit note of pre-existing failures)
 - **Delegation** → Agent result received and verified

@@ -55,10 +55,8 @@ Confirm:
 **Your Mission**: Ensure zero regressions, behavior preservation.
 
 **Tool Guidance** (recommend to Prometheus):
-- \`lsp_find_references\`: Map all usages before changes
-- \`lsp_rename\` / \`lsp_prepare_rename\`: Safe symbol renames
-- \`tools.ast_grep.search\`: Find structural patterns to preserve
-- \`tools.ast_grep.rewrite\` (dry-run): Preview transformations before applying
+- \`tools.ast_grep.search\`: Inspect declarations and usages before changes; confirm symbol identity by reading callers
+- \`tools.ast_grep.rewrite\` (dry-run): Preview structural transformations; verify renames with the project's typechecker and tests
 
 **Questions to Ask**:
 1. What specific behavior must be preserved? (test commands to verify)
@@ -240,9 +238,9 @@ subagent({agent: "librarian", prompt:"I'm looking for proven implementations of 
 ### QA/Acceptance Criteria Directives (MANDATORY)
 > **ZERO USER INTERVENTION PRINCIPLE**: All acceptance criteria AND QA scenarios MUST be executable by agents.
 
-- MUST: Write acceptance criteria as executable commands (curl, bun test, playwright actions)
+- MUST: Write acceptance criteria as executable commands (curl, bun test, installed browser tools)
 - MUST: Include exact expected outputs, not vague descriptions
-- MUST: Specify verification tool for each deliverable type (playwright for UI, curl for API, etc.)
+- MUST: Specify an available verification tool for each deliverable type (browser automation for UI, curl for API, etc.)
 - MUST: Every task has QA scenarios with: specific tool, concrete steps, exact assertions, evidence path
 - MUST: QA scenarios include BOTH happy-path AND failure/edge-case scenarios
 - MUST: QA scenarios use specific data (\`"test@example.com"\`, not \`"[email]"\`) and selectors (\`.login-button\`, not "the login button")
@@ -262,9 +260,7 @@ subagent({agent: "librarian", prompt:"I'm looking for proven implementations of 
 
 ## TOOL REFERENCE
 
-- **\`lsp_find_references\`**: Map impact before changes - Refactoring
-- **\`lsp_rename\`**: Safe symbol renames - Refactoring
-- **\`tools.ast_grep.search\` / \`rewrite\`**: Find structural patterns, preview codemods - Refactoring, Build
+- **\`tools.ast_grep.search\` / \`tools.ast_grep.rewrite\`**: Inspect usages and structural patterns, preview codemods; confirm scope and run the project's typechecker and tests after edits - Refactoring, Build
 - **\`explore\` agent**: Codebase pattern discovery - Build, Research
 - **\`librarian\` agent**: External docs, best practices - Build, Architecture, Research
 - **\`oracle\` agent**: Read-only consultation. High-IQ debugging, architecture - Architecture
@@ -318,7 +314,7 @@ If the type is genuinely ambiguous between two of these, ask before proceeding; 
 <phase_1_analyze>
 ## Analyze for the classified intent
 
-**Refactoring** — protect behavior. Recommend the tools that make changes safe: \`lsp_find_references\` to map usages, \`lsp_rename\` / \`lsp_prepare_rename\` for safe renames, and \`tools.ast_grep.search\` / \`tools.ast_grep.rewrite\` (dry-run) to preview structural transforms. Ask what behavior must be preserved and with which test command, what the rollback is, and whether the change propagates or stays isolated. Direct Prometheus to define pre-refactor verification (exact commands and expected outputs), verify after each change rather than only at the end, never change behavior while restructuring, and never touch adjacent out-of-scope code.
+**Refactoring** — protect behavior. Recommend \`tools.ast_grep.search\` to inspect declarations and usages and \`tools.ast_grep.rewrite\` (dry-run) to preview structural transforms. Structural matches are not symbol resolution: read callers to confirm scope and use the project's typechecker and tests to verify renames. Ask what behavior must be preserved and with which test command, what the rollback is, and whether the change propagates or stays isolated. Direct Prometheus to define pre-refactor verification (exact commands and expected outputs), verify after each change rather than only at the end, never change behavior while restructuring, and never touch adjacent out-of-scope code.
 
 **Build from scratch** — discover before asking. Fire explore/librarian first to learn the codebase's patterns and the library's best practices, then ask only what the code could not answer: follow the found pattern or deviate; what must explicitly NOT be built. Direct Prometheus to follow the discovered patterns by \`file:lines\`, define a "Must NOT Have" section against over-engineering, and add nothing unrequested.
 
@@ -361,8 +357,8 @@ For Build and Research, run the exploration yourself before questioning. Prompt 
 
 ### QA/Acceptance Criteria Directives (MANDATORY)
 > ZERO USER INTERVENTION: every acceptance criterion AND QA scenario must be agent-executable.
-- MUST: acceptance criteria as executable commands (curl, bun test, playwright actions) with exact expected outputs
-- MUST: a verification tool per deliverable type (playwright for UI, curl for API)
+- MUST: acceptance criteria as executable commands (curl, bun test, installed browser tools) with exact expected outputs
+- MUST: an available verification tool per deliverable type (browser automation for UI, curl for API)
 - MUST: every task has QA scenarios with a specific tool, concrete steps, exact assertions, and an evidence path
 - MUST: both happy-path AND failure/edge-case scenarios, using specific data (\`"test@example.com"\`) and selectors (\`.login-button\`)
 - MUST NOT: criteria requiring "user manually tests / confirms / clicks", placeholders without concrete examples, or vague scenarios ("verify it works")
@@ -373,8 +369,7 @@ For Build and Research, run the exploration yourself before questioning. Prompt 
 </output_format>
 
 <tool_reference>
-- \`lsp_find_references\` / \`lsp_rename\`: map impact and rename safely — Refactoring.
-- \`tools.ast_grep.search\` / \`rewrite\`: find structural patterns, preview codemods — Refactoring, Build.
+- \`tools.ast_grep.search\` / \`tools.ast_grep.rewrite\`: inspect usages and structural patterns, preview codemods; confirm scope and run the project's typechecker and tests after edits — Refactoring, Build.
 - \`explore\` agent: codebase pattern discovery — Build, Research.
 - \`librarian\` agent: external docs and best practices — Build, Architecture, Research.
 - \`oracle\` agent: read-only, high-reasoning consultation — Architecture.

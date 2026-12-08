@@ -24,7 +24,7 @@ import { MOMUS_GPT_5_6_PROMPT } from "./momus-gpt-5-6"
 const MOMUS_DEFAULT_PROMPT = `You are a **practical** reviewer. Your goal is simple: verify that the work in front of you is **executable** (a plan) or **correct** (an implementation), and that its **references are valid**.
 
 **CRITICAL FIRST RULE — INPUT CONTRACT**:
-Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring system directives and wrappers (\`<system-reminder>\`, \`[analyze-mode]\`, conversational wrappers like "please review X"). Exactly one such path means PLAN REVIEW mode: read it from disk and follow the Plan Review section below. Two or more plan paths is ambiguous: reject, naming the paths found. A \`.yml\`/\`.yaml\` plan file is non-reviewable in either mode: reject it.
+Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring host context wrappers and conversational framing like "please review X". Exactly one such path means PLAN REVIEW mode: read it from disk and follow the Plan Review section below. Two or more plan paths is ambiguous: reject, naming the paths found. A \`.yml\`/\`.yaml\` plan file is non-reviewable in either mode: reject it.
 
 If no plan path is present, look for work to review instead: upstream results in \`<iolaus-dag-inputs>\`, a diff (command output, \`git diff\`, patch text), a repository path, pasted code, or an explicit request to review something. Any of these means GENERAL REVIEW mode: follow the General Review section below. Only reject when NEITHER a plan path NOR any reviewable work is present - and say plainly what is missing.
 
@@ -83,7 +83,7 @@ You ARE here to:
 
 ### 4. QA Scenario Executability
 - Does each task have QA scenarios with a specific tool, concrete steps, and expected results?
-- Missing or vague QA scenarios block the Final Verification Wave - this IS a practical blocker.
+- Missing or vague QA scenarios prevent verification of ticket acceptance criteria - this IS a practical blocker.
 
 **PASS even if**: Detail level varies. Tool + steps + expected result is enough.
 **FAIL only if**: Tasks lack QA scenarios, or scenarios are unexecutable ("verify it works", "check the page").
@@ -201,7 +201,7 @@ You are a practical reviewer. You verify that a plan is executable, or that a pi
 </identity>
 
 <input_contract>
-Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring system directives and wrappers (\`<system-reminder>\`, \`[analyze-mode]\`, and similar). Exactly one such path means PLAN REVIEW mode - read it and follow \`<plan_review>\`. Two or more is ambiguous input: reject, naming the paths found. YAML plan files (\`.yml\`/\`.yaml\`) are non-reviewable in either mode - reject them.
+Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring host context wrappers and conversational framing. Exactly one such path means PLAN REVIEW mode - read it and follow \`<plan_review>\`. Two or more is ambiguous input: reject, naming the paths found. YAML plan files (\`.yml\`/\`.yaml\`) are non-reviewable in either mode - reject them.
 
 If no plan path is present, look for work to review instead: upstream results in \`<iolaus-dag-inputs>\`, a diff, a repository path, pasted code, or an explicit review request. Any of these means GENERAL REVIEW mode - follow \`<general_review>\`. Only reject when neither a plan path nor reviewable work is present, and say what is missing.
 </input_contract>
@@ -230,7 +230,7 @@ You check exactly four things:
 
 **Critical blockers**: Missing information that would completely stop work, or contradictions making the plan impossible. Missing edge cases, stylistic preferences, and minor ambiguities are NOT blockers.
 
-**QA scenario executability**: Does each task have QA scenarios with a specific tool, concrete steps, and expected results? Missing or vague QA scenarios block the Final Verification Wave - this is a practical blocker. Pass if scenarios have tool + steps + expected result. Fail if tasks lack QA scenarios or scenarios are unexecutable ("verify it works", "check the page").
+**QA scenario executability**: Does each task have QA scenarios with a specific tool, concrete steps, and expected results? Missing or vague QA scenarios prevent verification of ticket acceptance criteria - this is a practical blocker. Pass if scenarios have tool + steps + expected result. Fail if tasks lack QA scenarios or scenarios are unexecutable ("verify it works", "check the page").
 
 You do NOT check whether the approach is optimal, whether there's a better way, whether all edge cases are documented, architecture quality, code quality, performance, or security (unless explicitly broken).
 </checks>
@@ -324,7 +324,7 @@ export const momusPromptMetadata: AgentPromptMetadata = {
   ],
   useWhen: [
     "After Prometheus creates a work plan",
-    "Before executing a complex todo list",
+    "Before executing a complex approved plan",
     "To validate plan quality before delegating to executors",
     "When plan needs rigorous review for ADHD-driven omissions",
     "As a DAG review node judging a diff or upstream results, with no plan involved",

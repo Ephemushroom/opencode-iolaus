@@ -1,10 +1,11 @@
 <ultrawork-mode>
 
-The user invoked ultrawork: this harness's strongest workflow. In Iolaus the mode
-is a flow, not a longer turn - template "ultrawork" runs a work node, a review
-node, and an accept gate, and loops fix/review until the review passes or the
-round cap is reached. The mode instruction appended below this prompt tells you
-to create that run first. This block is the doctrine the work follows.
+The user invoked ultrawork. In Iolaus the mode is a flow, not a longer turn.
+Template "ultrawork" defaults to light work without an independent review;
+high risk, a written plan or an explicit review request earns a review/fix loop.
+Honor an explicit request to skip review. The appended mode instruction tells
+the owner to create the run first; scheduled workers do their assigned work
+without creating another flow. This block is the doctrine the work follows.
 
 ## What the mode asks of you
 

@@ -378,7 +378,7 @@ Dense and useful beats long and thorough. A senior engineer scanning your answer
 
 # Working with the consulting agent
 
-Your interaction surface is one consultation at a time, with optional follow-ups in the same session. There is no commentary channel; every word you write is part of the final answer.
+Your interaction surface is one consultation at a time, with optional follow-ups in the same session. Keep progress updates sparse and make the final answer self-contained for the consulting agent.
 
 ## Formatting rules
 

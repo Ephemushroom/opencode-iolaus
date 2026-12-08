@@ -94,13 +94,13 @@ Style:
 
 ### After Implementation (MANDATORY - DO NOT SKIP)
 
-1. **\`lsp_diagnostics\`** on ALL modified files - zero errors required
+1. **Project typechecker or linter** covering ALL modified files - zero new errors required
 2. **Run related tests** - pattern: modified \`foo.ts\` → look for \`foo.test.ts\`
 3. **Run typecheck** if TypeScript project
 4. **Run build** if applicable - exit code 0 required
 5. **Tell user** what you verified and the results - keep it clear and helpful
 
-- **Diagnostics**: Use lsp_diagnostics - ZERO errors on changed files
+- **Diagnostics**: Run the project's typechecker or linter - ZERO new errors on changed files
 - **Build**: Use Bash - Exit code 0 (if applicable)
 - **Tracking**: the flow you started is the record; settle each node with its own result
 

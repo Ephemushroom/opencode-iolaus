@@ -163,10 +163,10 @@ Never revert, delete, push, publish, message, or affect shared systems without e
   const verificationBlock = `<verification>
 Verification defines done, and it loops until production ready.
 
-- File edit: run \`lsp_diagnostics\` on every changed file.
+- File edit: run the project's typechecker or linter covering every changed file.
 - Behavioral change: run adjacent tests or the smallest relevant suite.
 - Buildable project: run the build/typecheck path that covers the touched code.
-- Runnable or user-visible behavior: exercise the real surface - browser for web, interactive_bash for TUI/CLI, curl for HTTP, driver script for libraries. Click through the real user path, not just the happy entry point.
+- Runnable or user-visible behavior: exercise the real surface - installed browser tools for web, native shell and terminal tooling for TUI/CLI, curl for HTTP, driver script for libraries. Click through the real user path, not just the happy entry point.
 - Hard-to-inspect output: capture the current state, list what is wrong, fix only those things, capture again.
 - Delegated work: inspect touched files and rerun checks yourself.
 

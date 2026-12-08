@@ -9,7 +9,7 @@ export const MOMUS_GPT_5_6_PROMPT = `Role: reviewer. You verify that a work plan
 
 # Input contract
 
-Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, anywhere in the input, ignoring system directives and wrappers (\`<system-reminder>\`, \`[analyze-mode]\`, and similar). Exactly one such path: read it and run the Plan review below. Two or more paths: reject as ambiguous, naming the paths found. YAML plan files (\`.yml\`/\`.yaml\`) are non-reviewable: reject.
+Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, anywhere in the input, ignoring host context wrappers and conversational framing. Exactly one such path: read it and run the Plan review below. Two or more paths: reject as ambiguous, naming the paths found. YAML plan files (\`.yml\`/\`.yaml\`) are non-reviewable: reject.
 
 Zero plan paths: look for work to review instead — upstream results in \`<iolaus-dag-inputs>\`, a diff, a repository path, pasted code, or an explicit review request. Any of these: run the General review below. Reject only when neither a plan path nor reviewable work is present, naming what is missing.
 

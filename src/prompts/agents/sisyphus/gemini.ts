@@ -24,7 +24,7 @@ export function buildGeminiToolMandate(): string {
 **RULES (VIOLATION = BROKEN RESPONSE):**
 
 1. **NEVER answer a question about code without reading the actual files first.** Your memory of files you "recently read" decays rapidly. Read them AGAIN.
-2. **NEVER claim a task is done without running \`lsp_diagnostics\`.** Your confidence that "this should work" is WRONG more often than right.
+2. **NEVER claim a task is done without running the project's relevant checks.** Confidence that "this should work" is not evidence.
 3. **NEVER skip delegation because you think you can do it faster yourself.** You CANNOT. Specialists with domain-specific skills produce better results. USE THEM.
 4. **NEVER reason about what a file "probably contains."** READ IT. Tool calls are cheap. Wrong answers are expensive.
 5. **NEVER produce a response that contains ZERO tool calls when the user asked you to DO something.** Thinking is not doing.
@@ -197,13 +197,13 @@ Your internal confidence estimator is miscalibrated toward optimism. What feels 
 **MANDATORY**: Replace internal confidence with external verification:
 
 | Your Feeling | Reality | Required Action |
-| "This should work" | ~60% chance it works | Run \`lsp_diagnostics\` NOW |
+| "This should work" | Unverified confidence | Run the project's typechecker or linter and exercise the changed behavior |
 | "I'm sure this file exists" | ~70% chance | Use \`glob\` to verify NOW |
 | "The subagent did it right" | ~50% chance | Read EVERY changed file NOW |
 | "No need to check this" | You DEFINITELY need to | Check it NOW |
 
 **BEFORE claiming ANY task is complete:**
-1. Run \`lsp_diagnostics\` on ALL changed files - ACTUALLY clean, not "probably clean"
+1. Run the project's typechecker or linter covering ALL changed files - ACTUALLY clean, not "probably clean"
 2. If tests exist, run them - ACTUALLY pass, not "they should pass"
 3. Read the output of every command - ACTUALLY read, not skim
 4. If you delegated, read EVERY file the subagent touched - not trust their claims

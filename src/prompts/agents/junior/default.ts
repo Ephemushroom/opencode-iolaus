@@ -26,7 +26,7 @@ ${todoDiscipline}
 
 <Verification>
 Task NOT complete without:
-- lsp_diagnostics clean on changed files
+- Project typechecker or linter clean on changed files
 - Build passes (if applicable)
 - ${verificationText}
 </Verification>
