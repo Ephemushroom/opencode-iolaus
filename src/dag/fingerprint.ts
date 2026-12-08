@@ -2,6 +2,9 @@ import { createHash } from "node:crypto"
 import { canonicalJson } from "./canonical-json"
 import type { DagDefinition, DagNodeDefinition } from "./types"
 
+// Persisted digests used 4 before runtime defaultConcurrency became 5; changing this invalidates stored authorizations and reuse.
+const LEGACY_DEFAULT_MAX_PARALLEL = 4
+
 function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
   return {
     id: node.id,
@@ -25,7 +28,7 @@ function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
 export function normalizedDefinition(definition: DagDefinition): unknown {
   return {
     name: definition.name,
-    maxParallel: definition.maxParallel ?? 4,
+    maxParallel: definition.maxParallel ?? LEGACY_DEFAULT_MAX_PARALLEL,
     ...(definition.directory === undefined ? {} : { directory: definition.directory }),
     ...(definition.reference === undefined ? {} : { reference: definition.reference }),
     nodes: [...definition.nodes].sort((left, right) => left.id.localeCompare(right.id)).map(normalizedNode),
@@ -42,4 +45,19 @@ export function graphFingerprint(definition: DagDefinition): string {
 
 export function nodeFingerprint(node: DagNodeDefinition, upstream: readonly string[] = []): string {
   return fingerprint({ node: normalizedNode(node), upstream: [...upstream].sort() })
+}
+
+export function fingerprintNodes(definition: DagDefinition): Map<string, string> {
+  const nodes = new Map(definition.nodes.map((node) => [node.id, node]))
+  const fingerprints = new Map<string, string>()
+  const of = (id: string): string => {
+    const known = fingerprints.get(id)
+    if (known !== undefined) return known
+    const node = nodes.get(id)!
+    const computed = nodeFingerprint(node, node.dependsOn.map(of))
+    fingerprints.set(id, computed)
+    return computed
+  }
+  for (const node of definition.nodes) of(node.id)
+  return fingerprints
 }

@@ -13,7 +13,7 @@ import { once } from "node:events"
 const root = resolve(new URL("..", import.meta.url).pathname)
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-dag-recover`))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: false })
 
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
@@ -181,7 +181,7 @@ try {
   keys("C-x"); await sleep(150); keys("d"); await sleep(800)
   capture("01-dialog-running")
   assert.match(screens["01-dialog-running"], /Flow · QA cancel/)
-  assert.match(screens["01-dialog-running"], /c cancel flow/, "the footer must name the cancel keybind")
+  assert.match(screens["01-dialog-running"], /c cancel/, "the footer must name the cancel keybind")
   assert.doesNotMatch(screens["01-dialog-running"], /\[Cancel (?:run|flow)\]/, "the clickable cancel text must be gone")
   keys("c"); await sleep(600)
   capture("02-confirm-shown")

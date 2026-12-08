@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-live`))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m3-")))
 mkdirSync(evidence, { recursive: false })
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-qa-")))
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
@@ -20,6 +20,11 @@ let active, hostVersion
 const SDK_PIN = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).peerDependencies["@opencode/plugin"].match(/\d+\.\d+\.\d+/)[0]
 const digest = (value) => createHash("sha256").update(value).digest("hex")
 const pretty = (text) => { try { return JSON.stringify(JSON.parse(text), null, 2) } catch { return text } }
+const messageText = (record) => {
+  const history = JSON.parse(record.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
+  const inputs = [...record.instructions.matchAll(/<context key="iolaus.dag.inputs">([\s\S]*?)<\/context>/g)].at(-1)?.[1] ?? ""
+  return `${history}\n${inputs}`
+}
 function hostState() {
   const home = homedir()
   const config = process.env.XDG_CONFIG_HOME ?? join(home, ".config")
@@ -81,7 +86,7 @@ const server = http.createServer(async (req, res) => {
     appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify(record) + "\n")
     assert.ok(requests.length < 200, "Unexpected model loop")
      let call
-     const messageText = (body.input ?? []).filter((item) => item?.type === "message").map((item) => JSON.stringify(item)).join("\n")
+     const messageText = JSON.stringify((body.input ?? []).filter((item) => item?.type === "message" && item.role === "user").at(-1) ?? "")
      const childNode = active.dag ? (messageText.match(/IOLAUS_DAG_NODE(?:_([A-Z]+))?/) ?? undefined) : undefined
      let text = "IOLAUS_QA_DONE"
      if (active.template === "ultrawork" && messageText.includes("Inspect the work and review history across rounds")) {
@@ -89,7 +94,7 @@ const server = http.createServer(async (req, res) => {
      } else if (active.template === "ultrawork" && messageText.includes("You are the reviewer node")) {
        // Scripted loop: round 0 and round 1 fail, round 2 passes.
        call = undefined
-       text = messageText.includes("Round 2:") ? "All scenarios verified.\nVERDICT: PASS" : "Scenario 3 lacks evidence.\nVERDICT: FAIL"
+        text = messageText.includes("Round 2:") ? "All scenarios verified.\nVERDICT: PASS" : messageText.includes("Round 1:") ? "Scenario 3 lacks evidence.\nVERDICT: FAIL" : "Scenario 2 lacks evidence.\nVERDICT: FAIL"
      } else if (active.template === "ultrawork" && (messageText.includes("Achieve this goal end to end") || messageText.includes("the reviewer rejected the work"))) {
        call = undefined; text = messageText.includes("Round 2:") ? "IOLAUS_ULTRAWORK_FIX2" : messageText.includes("Round 1:") ? "IOLAUS_ULTRAWORK_FIX1" : "IOLAUS_ULTRAWORK_WORK"
      } else if (active.template && messageText.includes("You are the reviewer node")) {
@@ -127,7 +132,7 @@ const server = http.createServer(async (req, res) => {
          : runID
            ? { name: "iolaus_flow", args: { action: active.template && priorDagResult?.status === "running" ? "snapshot" : "wait", run_id: runID } }
            : active.template === "ultrawork"
-             ? { name: "iolaus_flow", args: { action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", iterations: 3, executor: "sisyphus", ...(active.gateless ? { gate: false } : {}) } } }
+              ? { name: "iolaus_flow", args: { action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", review: true, iterations: 3, executor: "sisyphus", ...(active.gateless ? { gate: false } : {}) } } }
            : active.template === "unavailable"
              ? { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", reviewer: "iolaus-no-such-lane" } } }
            : active.template
@@ -325,9 +330,8 @@ try {
          for (const id of ["oracle", "explore", "librarian", "metis", "momus"]) assert.ok(sisyphus.instructions.includes(`→ \`${id}\` - `), `delegation trigger for ${id} missing from the Sisyphus prompt`)
        }
        if (scenario.name === "native") assert.ok(captured.every((r) => !r.instructions.includes("→ `oracle` - ")), "native agent prompt carries Iolaus delegation triggers")
-       if (scenario.fanin) {
-         const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
-         const merge = captured.map(messageText).find((text) => text.includes("IOLAUS_DAG_NODE_MERGE"))
+        if (scenario.fanin) {
+          const merge = captured.map(messageText).find((text) => text.includes("IOLAUS_DAG_NODE_MERGE"))
          assert.ok(merge, "Fan-in merge child was not prompted")
          const inputs = JSON.parse(merge.match(/<iolaus-dag-inputs>(.*?)<\/iolaus-dag-inputs>/s)[1])
          assert.deepEqual(inputs.map((i) => i.node), ["a", "b"], "Fan-in did not expand to every dependency")
@@ -352,7 +356,7 @@ try {
          const calls = traces.filter((t) => t.event === "iolaus.ast_grep.call")
          const source = readFileSync(join(fixture.project, "src", "a.ts"), "utf8")
          if (scenario.name === "astgrep-explore") {
-           assert.match(catalog, /- ast_grep \(2 tools\)/, "read-only explore must see only search and scan")
+            assert.match(catalog, /- ast_grep \(2 tools(?:, \d+ shown)?\)/, "read-only explore must see only search and scan")
            assert.ok(!catalog.includes("tools.ast_grep.rewrite("), "read-only explore must not see ast_grep.rewrite")
            assert.match(out, /"count": 2/, `structured search result missing: ${out}`)
            assert.ok(out.includes("src/a.ts:1") && out.includes("src/a.ts:2"), `match locations missing: ${out}`)
@@ -454,9 +458,8 @@ try {
          assert.ok(reviewed, "momus was not prompted with the plan-free diff to review")
          assert.ok(traces.some((t) => t.event === "iolaus.dag.node.completed" && t.nodeID === "node"), "momus DAG node did not complete")
        }
-       if (scenario.template === true) {
-         const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
-         const texts = captured.map(messageText)
+        if (scenario.template === true) {
+          const texts = captured.map(messageText)
          const order = traces.filter((t) => t.event === "iolaus.dag.node.completed").map((t) => t.nodeID)
          // One review up front; the FAIL grows plan1/review1 at run time.
          assert.deepEqual(order.slice(0, 4), ["plan", "review", "plan1", "review1"], `template nodes ran out of order: ${order}`)
@@ -496,9 +499,8 @@ try {
            assert.ok(traces.some((t) => t.event === "iolaus.dag.node.approved" && t.nodeID === "accept"), "accept gate was not approved")
          }
          assert.ok(traces.some((t) => t.event === "iolaus.dag.run.completed"), "ultrawork run did not complete")
-         const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
-         const texts = captured.map(messageText)
-         const work = texts.find((t) => t.includes("Achieve this goal end to end"))
+          const texts = captured.map(messageText)
+          const work = texts.find((t) => t.includes("Achieve this goal end to end"))
          assert.ok((work ?? "").includes("<iolaus-mode:ultrawork>"), "work child prompt lacks the ultrawork marker")
          assert.ok(traces.some((t) => t.event === "iolaus.mode.rendered" && t.dag === "ultrawork"), "commanding session did not render the DAG instruction")
          const fix2 = texts.find((t) => t.includes("Round 2: the reviewer rejected"))
@@ -521,9 +523,8 @@ try {
          assert.match(outputs[0], /model_unavailable.*review \(iolaus-no-such-lane\)/, `fail-closed error missing: ${outputs[0]}`)
          assert.ok(!traces.some((t) => t.event === "iolaus.dag.run.started"), "run was started despite an unroutable lane")
        }
-       if (scenario.route) {
-         const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
-         const texts = captured.map(messageText)
+        if (scenario.route) {
+          const texts = captured.map(messageText)
          for (const name of ["iolaus.dag.node.waiting", "iolaus.dag.run.paused", "iolaus.dag.node.approved", "iolaus.dag.node.skipped", "iolaus.dag.run.completed"]) {
            assert.ok(traces.some((t) => t.event === name), `Missing trace ${name}`)
          }

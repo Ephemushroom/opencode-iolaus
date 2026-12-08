@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs"
-import { isAbsolute, relative, resolve } from "node:path"
+import { relative, resolve } from "node:path"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import {
   executeRewrite, executeScan, executeSearch, searchInputSchema,
@@ -8,6 +8,7 @@ import {
 } from "@iolaus/ast-grep-core"
 import { blockedResources, type PermissionRule } from "./permissions"
 import type { DagReference } from "../dag/directory"
+import { relativeInside } from "../shared/paths"
 
 export const AST_GREP_NAMESPACE = "ast_grep"
 export const AST_GREP_NAMESPACE_DESCRIPTION =
@@ -82,7 +83,7 @@ function invalid(kind: string, message: string): Payload & Record<string, unknow
 
 function inside(directory: string, target: string): boolean {
   const rel = relative(directory, target)
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))
+  return relativeInside(rel) && !rel.startsWith("..")
 }
 
 /**

@@ -1,0 +1,196 @@
+{
+  "verdict": "FAIL",
+  "failure": "The input did not match the regular expression /◎ gpt-fallback +→ +✦ gemini-fallback/. Input:\n\n'   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +\\n' +\n  '\\n' +\n  '     Build · GPT-5.5 · 168ms · 1250.0 tok/s                                                                             IOLAUS_TUI_QA_DONE\\n' +\n  '\\n' +\n  '  ┃  ‹ All flows                                                                                                                                         ✕\\n' +\n  '  ┃  Flow · Seeded history 001\\n' +\n  '  ┃  ✓ done in 1s  ━━━━━━━━━━━━ 1/1\\n' +\n  '     Outcome: completed (1/1 settled) · quick · gpt-5.5\\n' +\n  '\\n' +\n  '        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮\\n' +\n  '        ┃ › archive                                ┃     │ ✓ archive · Archive check                                                                   »  │\\n' +\n  '        ┃ Archive check                            ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │\\n' +\n  '        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │\\n' +\n  '        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.      │\\n' +\n  '                                                         │            iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/project                │\\n' +\n  '                                                         │  Fallback  ✗ ✳ claude-old → ✗ ◈ deepseek-old → ✓ ◎ gpt-5.5 → ◎ gpt-fallback →                  │\\n' +\n  '                                                         │            ✦ gemini-fallback                                                                   │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │ Task                                                                                           │\\n' +\n  '                                                         │ Check the archived run                                                                         │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '  ┃                                                      │                                                                                                │\\n' +\n  '  ┃                                                      │                                                                                                │\\n' +\n  '  ┃                                                      │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '                                                         │                                                                                                │\\n' +\n  '  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯\\n' +\n  '  ┃\\n' +\n  '  ┃  ↑/↓ node · Bksp list · PgUp/PgDn scroll · Esc close details\\n' +\n  '  ┃\\n' +\n  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀\\n' +\n  '  /…/i…/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fo…/tui/sandbox-1eFBI7/project:main\\n' +\n  '\\n'\n",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.6",
+  "mode": "light",
+  "colors": [
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    },
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    }
+  ],
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/tmux.log",
+  "nativeTuiLoaded": true,
+  "screens": [
+    "idle",
+    "agents",
+    "running",
+    "runningDialog",
+    "runningDialogDetails",
+    "runningDialogClosedDetails",
+    "runningDialogScrolled",
+    "runningAfterScroll",
+    "reviewing",
+    "reviewingGraph",
+    "gate",
+    "narrowStatus",
+    "narrowStatusClick",
+    "narrowStatusDetails",
+    "narrowAfterClick",
+    "wideAgain",
+    "typing",
+    "dialogGraph",
+    "dialog",
+    "narrowDialog",
+    "narrowBackToGraph",
+    "closedByX",
+    "escaped",
+    "manualHidden",
+    "manualTyping",
+    "manualShown",
+    "clickedReview",
+    "clickedReviewTask",
+    "clicked",
+    "previousNode",
+    "reviewDownstream",
+    "reviseNode",
+    "clickedChild",
+    "failedReview",
+    "childDuringRun",
+    "ownerDuringRun",
+    "ownerHiddenAfterChild",
+    "ownerShownAfterChild",
+    "reopened",
+    "completed",
+    "opened",
+    "switched",
+    "returned",
+    "returnedLater",
+    "afterClose",
+    "narrowFinished",
+    "hiddenSidebar",
+    "commands",
+    "palette",
+    "afterPalette",
+    "questionGraph",
+    "question",
+    "questionCompleted",
+    "footerList",
+    "historyDetails",
+    "backToList",
+    "narrowList",
+    "historyEscape",
+    "fullCount",
+    "historyPage1",
+    "nextHistoryPage",
+    "lastHistoryPage",
+    "oldestHistory",
+    "oldestDetails"
+  ],
+  "nodeOrder": [
+    "plan",
+    "review",
+    "plan1",
+    "review1",
+    "approve",
+    "execute"
+  ],
+  "sidebarPresence": {
+    "owner": {
+      "mounted": 8,
+      "live": 0
+    },
+    "child": {
+      "mounted": 2,
+      "live": 0
+    },
+    "sessions": 2
+  },
+  "questionReply": true,
+  "optionalFormReply": {
+    "action": "submit",
+    "answer": {
+      "name": "qa-name"
+    }
+  },
+  "requestCount": 50,
+  "realBefore": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "3486c7ba8997037bba8e5127976eeae162ca61d7bbeb93a4f46cc1edbcda9177"
+  },
+  "realAfter": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "31f3613fd660c429ef2031ad04f3de1b32fef996e95e049179b3d1c4543b7c96"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "hostDatabaseUsers": {
+    "before": [
+      20664,
+      20774,
+      40440,
+      90433,
+      90681
+    ],
+    "after": [
+      20664,
+      20774,
+      40440,
+      90433,
+      90681
+    ]
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/project",
+    "databasePaths": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db-wal"
+    ],
+    "databasePathsAtEnd": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/home/.iolaus/iolaus.db-wal"
+    ]
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      26927,
+      26980
+    ],
+    "survivors": []
+  },
+  "sandboxRemoved": true,
+  "omitted": "No provider credentials, auth files, prompts, or inherited secret-bearing environment values were recorded."
+}

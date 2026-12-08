@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
@@ -13,7 +13,7 @@ const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
 const mode = process.env.IOLAUS_QA_THEME ?? "light"
 assert.ok(mode === "light" || mode === "dark")
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/20260924-iolaus-dag-tui"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m4-")))
 mkdirSync(evidence, { recursive: false })
 
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
@@ -44,7 +44,7 @@ writeFileSync(join(formPlugin, "package.json"), JSON.stringify({ name: "iolaus-q
 writeFileSync(formFixture, `
 import { writeFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin/tui"
-import { collectFormOutcome } from ${JSON.stringify(join(packageRoot, "src/tui/dialog.tsx"))}
+import { collectFormOutcome } from ${JSON.stringify(join(packageRoot, "src/tui/dialog-actions.ts"))}
 export default Plugin.define({ id: "iolaus.qa.form", setup(context) {
   context.keymap.layer(() => ({ commands: [{ bind: "f7", run: async () => {
     const result = await collectFormOutcome(context, { id: "frm_qa", sessionID: "ses_qa", title: "QA optional numeric fields", fields: [
@@ -900,7 +900,7 @@ keys("Enter")
 await waitForScreen("09-graph-from-list", details("TUI history 3"))
 keys("Enter")
 screens.historyDetails = await waitForScreen("09-details-from-list", /Status +Done/)
-assert.doesNotMatch(screens.historyDetails, /Fallbacks|gpt-5\.5-fallback/, "configured fallbacks stay hidden before any failure")
+assert.doesNotMatch(screens.historyDetails, /Fallback|gpt-5\.5-fallback/, "configured fallbacks stay hidden before any failure")
 const detailOpened = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")
 assert.ok(detailOpened?.runID, "opening the selected history run must trace its run ID")
 keys("BSpace")
@@ -964,9 +964,15 @@ await waitForScreen("10-history-oldest-graph", details(oldestName))
 keys("Enter")
 screens.oldestDetails = await waitForScreen("10-history-oldest-details", /Check the archived run/)
 assert.match(screens.oldestDetails, /Status +Done · quick · ◎ openai\/gpt-5\.5/, "Status retains the full execution model")
-assert.match(screens.oldestDetails, /Failed +✳ claude-old/)
-assert.match(screens.oldestDetails, /◈ deepseek-old/)
-assert.match(screens.oldestDetails, /Fallbacks +◎ gpt-fallback +→ +✦ gemini-fallback/)
+assert.match(screens.oldestDetails, /Fallback +✗ ✳ claude-old +→ +✗ ◈ deepseek-old/)
+assert.match(screens.oldestDetails, /✓ ◎ gpt-5\.5 +→/)
+assert.match(screens.oldestDetails, /◎ gpt-fallback +→[│\s]*✦ gemini-fallback/)
+assert.doesNotMatch(screens.oldestDetails, /Failed +|Fallbacks +/)
+const fallbackAnsi = readFileSync(join(evidence, "10-history-oldest-details.ansi"), "utf8")
+assert.equal(cellStyle(fallbackAnsi, "claude-old").strikethrough, true)
+assert.equal(cellStyle(fallbackAnsi, "deepseek-old").strikethrough, true)
+assert.equal(cellStyle(fallbackAnsi, "✓ ◎ gpt-5.5", 4).bold, true)
+assert.equal(cellStyle(fallbackAnsi, "gpt-fallback").strikethrough, false)
 assert.doesNotMatch(screens.oldestDetails, /anthropic\/claude-old|ds-bryan\/deepseek-old|openai\/gpt-fallback|google\/gemini-fallback/)
 assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")?.runID, oldestRunID)
 keys("h")

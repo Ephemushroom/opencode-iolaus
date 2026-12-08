@@ -1,0 +1,55 @@
+{
+  "verdict": "PASS",
+  "host": "OpenCode 2.4.6",
+  "checks": {
+    "typecheck": "PASS",
+    "package": "PASS",
+    "tests": {
+      "passed": 869,
+      "failed": 0,
+      "assertions": 91399,
+      "files": 46
+    },
+    "packDryRun": "PASS",
+    "diffCheck": "PASS"
+  },
+  "drivers": [
+    {
+      "name": "tui",
+      "verdict": "PASS",
+      "screens": 65
+    },
+    {
+      "name": "responsive",
+      "verdict": "PASS",
+      "checks": 15,
+      "screens": 28
+    },
+    {
+      "name": "flow-efficiency",
+      "verdict": "PASS",
+      "checks": 10
+    },
+    {
+      "name": "owner-rescue",
+      "verdict": "PASS",
+      "checks": 4
+    },
+    {
+      "name": "home-repo",
+      "verdict": "PASS",
+      "checks": 13
+    }
+  ],
+  "initialFailures": [
+    "owner-rescue: stale command receipt race; exact command correlation fixed",
+    "tui: same-line regex rejected valid wrapping; wrapped-chain assertion and ANSI strikethrough checks added"
+  ],
+  "archive": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/qa-followup-20261208-raw",
+  "bundles": {
+    "index": "a23d0d9579422d59b319f38d0cbc307c48a15dab853f21f17e38e9f279b3dd45",
+    "prompts": "0cf931f4d6ace304b009007543573e8e65e69cc40fd15238d3545c6bbc6d2db8",
+    "tui": "9464408766d8bb93e8e4f627c26a100d140147b1efbf9cf0f173adf2a8d3c058"
+  },
+  "cleanup": "cleanup.json"
+}

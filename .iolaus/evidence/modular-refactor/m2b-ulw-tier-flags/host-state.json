@@ -1,0 +1,14 @@
+{
+  "before": {
+    ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  },
+  "after": {
+    ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "verdict": "PASS",
+  "surface": "Node ESM import of dist/prompts.js",
+  "baselineCommit": "81313f538b8d7a6938278637062079d977604ed9",
+  "baselineMethod": "TS renderings captured before migration; bundled Markdown compared with raw original files, matching the build text loader rather than Bun runtime HTML defaults.",
+  "renders": 552,
+  "counts": {
+    "unchanged": 367,
+    "completionFix": 120,
+    "kimiAliasRouting": 65
+  },
+  "publicExportCount": 15,
+  "variantOrderPlannerFallbackAndEmptyTable": "PASS",
+  "unchangedMarkdown": [
+    "src/prompts/agents/atlas/gpt.md",
+    "src/prompts/agents/atlas/gemini.md",
+    "src/prompts/agents/atlas/default.md",
+    "src/prompts/agents/atlas/opus-4-7.md",
+    "src/prompts/modes/ultrawork/gpt.md",
+    "src/prompts/modes/ultrawork/gemini.md"
+  ],
+  "retiredSourcesAndYamlAbsent": true
+}

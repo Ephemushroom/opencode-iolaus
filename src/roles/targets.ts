@@ -1,10 +1,11 @@
 import { homedir } from "node:os"
 import { resolve } from "node:path"
-import { canonicalProject } from "../database"
+import { canonicalProject } from "../shared/paths"
 import type { DagReference } from "../dag/directory"
 import type { DagDefinition } from "../dag/types"
 import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from "../dag/worktree"
-import { PLANS_DIR, type Plan } from "./plan"
+import type { Plan } from "./plan"
+import { PLANS_DIR } from "../config/home"
 import { compilePlan, gitHead, type Delivery, type StartWorkArgs } from "./startwork"
 
 export interface PlanRepository {

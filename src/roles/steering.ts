@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { Agent } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import type { SessionStateStore } from "../database"
+import type { SessionStateStore } from "../state/database"
 import type { DagNodeRecord } from "../dag/types"
 import { DagValidationError } from "../dag/errors"
 import { FLOW_TOOL_NAME } from "../dag/tool"

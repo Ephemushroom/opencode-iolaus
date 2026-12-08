@@ -1,13 +1,22 @@
 import { expect, test } from "bun:test"
-import { buildIolausFlowSection } from "../src/omo/agents/iolaus-flow-section"
-import { buildSisyphusPromptForModel } from "../src/prompts/sisyphus-route"
-import { buildDynamicHephaestusPrompt } from "../src/omo/agents/hephaestus/prompt-router"
-import { buildSisyphusJuniorPrompt, momusPromptMetadata } from "../src/omo/agents"
-import { buildDelegationTable } from "../src/omo/agents/dynamic-agent-core-sections"
-import { renderAgent, renderMode } from "../src/prompts/render"
+import { Agent, Model } from "@opencode/plugin"
+import { Session } from "@opencode/schema/session"
+import type { SessionContext } from "@opencode/plugin/effect/session"
+import { Effect } from "effect"
+import { composeContext } from "../src/host/context"
+import { parseOptions } from "../src/config/options"
+import { agentMarker, categoryMarker } from "../src/host/registration"
+import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
+import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
+import { buildDynamicHephaestusPrompt } from "../src/prompts/agents/hephaestus/route"
+import { buildSisyphusJuniorPrompt } from "../src/prompts/agents/junior/route"
+import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
+import { buildDelegationTable } from "../src/prompts/sections/dynamic-agent-core-sections"
+import { renderAgent, renderCategory, renderMode } from "../src/prompts/render"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
-import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/mode-dag"
-import { modeMarker } from "../src/prompts/catalog"
+import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
+import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
+import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/dynamic-agent-tool-categorization"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -16,6 +25,10 @@ import { modeMarker } from "../src/prompts/catalog"
  * either calls a missing tool or stops waiting for a nudge that never comes.
  */
 const ABSENT = [
+  /interactive_bash/, /task_id/, /Final Verification Wave/, /DURABLE NOTEPAD/,
+  /All todos marked completed/i, /Manage todos/i, /\blsp_\w+/, /\btask\(/,
+  /context7_resolve-library-id|context7_query-docs|grep_app_searchGitHub|websearch_exa/,
+  /<system-reminder>/, /\.omo\//,
   /todowrite/i, /task_create/i, /TaskCreate/, /TaskUpdate/, /task_update/,
   /TODO CONTINUATION/, /TASK CONTINUATION/, /background_output/, /background_cancel/,
   /no cancel tool/i,
@@ -26,12 +39,69 @@ const ABSENT = [
   /`ulw-plan`|skill\(name="ulw-plan"\)/,
   // There is no `plan` agent in the catalog, and goal tools are Hephaestus-only.
   // Commit discipline belongs to the user's authorization, not to a mode prompt.
-  /agent:\s*"plan"/, /\bplan agent\b/i, /\bcreate_goal\b/, /\bCommit frequently\b/,
+  /agent:\s*"plan"/, /\bplan agent\b/i, /\bCommit frequently\b/,
 ]
 
-function expectNoAbsentTools(text: string, where: string) {
+function expectNoAbsentTools(text: string, where: string, goalOwner = false) {
   for (const pattern of ABSENT) expect({ where, match: text.match(pattern)?.[0] }).toEqual({ where, match: undefined })
+  if (!goalOwner) expect({ where, goal: text.match(/\bcreate_goal\b/)?.[0] }).toEqual({ where, goal: undefined })
 }
+
+const CONTRACT_MODELS = [
+  "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
+  "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-5.6", "openai/gpt-6-astra",
+  "openai/gpt-6.2-sol", "google/gemini-4", "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
+  "moonshot/kimi-k3", "zhipu/glm-5.2", "custom/deepseek-v4", "custom/unknown-model",
+]
+
+for (const model of CONTRACT_MODELS) {
+  test(`all rendered and composed prompt surfaces use native contracts on ${model}`, async () => {
+    const catalogs = {
+      agent: { list: () => Effect.succeed({ location: { directory: "/test" }, data: [
+        ...AGENT_NAMES, ...CATEGORY_NAMES,
+      ].map((name) => ({ ...Agent.Info.default(Agent.ID.make(name)), mode: "subagent" as const, description: name })) }) },
+      skill: { list: () => Effect.succeed({ location: { directory: "/test" }, data: [] }) },
+      session: { get: () => Effect.succeed({ parentID: undefined, metadata: {} }) },
+    } as never as Parameters<typeof composeContext>[1]
+    const options = parseOptions({})
+    const compose = async (name: string, marker: string, mode?: typeof MODE_NAMES[number]) => {
+      const event: SessionContext = {
+        sessionID: Session.ID.make("ses_contract"), agent: Agent.ID.make(name), model: Model.Ref.parse(model),
+        system: [{ type: "text", text: marker }],
+        messages: mode ? [{ role: "user", content: [{ type: "text", text: `${modeMarker(mode)}\nVerify the requested change.` }] }] : [],
+        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "iolaus_flow"]
+          .map((name) => [name, { description: name, input: { type: "object" as const } }])), options: {},
+      }
+      await Effect.runPromise(composeContext(event, catalogs, options))
+      const text = event.system.map((part) => part.text).join("\n")
+      expect(text).toContain("<iolaus-native-contract>")
+      expectNoAbsentTools(text, `composed ${name}/${mode ?? "agent"}/${model}`, name === "hephaestus")
+    }
+    for (const name of AGENT_NAMES) {
+      expectNoAbsentTools(renderAgent(name, { model }), `agent ${name}/${model}`)
+      await compose(name, agentMarker(name))
+    }
+    for (const name of CATEGORY_NAMES) {
+      expectNoAbsentTools(renderCategory(name, model), `category ${name}/${model}`)
+      await compose(name, categoryMarker(name))
+    }
+    for (const mode of MODE_NAMES) {
+      expectNoAbsentTools(renderMode(mode, model, "sisyphus"), `mode ${mode}/${model}`)
+      await compose("sisyphus", agentMarker("sisyphus"), mode)
+    }
+  })
+}
+
+test("tool display uses advertised native names without inventing tool families", () => {
+  const tools = categorizeTools(["grep", "glob", "read", "execute", "skill", "opencode_session_get"])
+  expect(tools).toEqual([
+    { name: "grep", category: "search" }, { name: "glob", category: "search" },
+    { name: "read", category: "other" }, { name: "execute", category: "other" },
+    { name: "skill", category: "command" }, { name: "opencode_session_get", category: "other" },
+  ])
+  expect(getToolsPromptDisplay(tools)).toBe("`grep`, `glob`")
+  expectNoAbsentTools("Implement the task (including tests) and report its result.", "ordinary English")
+})
 
 test("the flow section describes a capability, not a progress ledger", () => {
   const section = buildIolausFlowSection()
@@ -75,7 +145,7 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
     "moonshot/kimi-k2.6", "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "custom/unknown-model",
   ]
   for (const model of models) {
-    const prompt = buildSisyphusPromptForModel(model, [], [], [], [], false)
+    const prompt = buildSisyphusPromptForModel(model, [], [], [], [])
     expectNoAbsentTools(prompt, model)
     expect({ model, flow: prompt.includes("iolaus_flow") }).toEqual({ model, flow: true })
   }
@@ -88,7 +158,7 @@ test("Momus skip metadata reaches Sisyphus alongside its delegation triggers", (
     "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra",
     "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "google/gemini-4", "custom/unknown-model",
   ]) {
-    const prompt = buildSisyphusPromptForModel(model, agents, [], [], [], false)
+    const prompt = buildSisyphusPromptForModel(model, agents, [], [], [])
     expectNoAbsentTools(prompt, `Momus metadata on ${model}`)
     for (const entry of momusPromptMetadata.avoidWhen!) expect(prompt).toContain(entry)
     for (const trigger of momusPromptMetadata.triggers) expect(prompt).toContain(trigger.trigger)
@@ -210,7 +280,7 @@ test("Hephaestus and the category lanes work under the completion contract, with
     expect(prompt).toContain("Do not create a flow of your own")
   }
   for (const model of ["openai/gpt-5.5", "openai/gpt-6-astra", "moonshot/kimi-k3", "zhipu/glm-5.2"]) {
-    expectNoAbsentTools(buildSisyphusJuniorPrompt(model, false), `junior ${model}`)
+    expectNoAbsentTools(buildSisyphusJuniorPrompt(model), `junior ${model}`)
   }
 })
 

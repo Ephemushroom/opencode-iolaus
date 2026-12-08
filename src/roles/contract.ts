@@ -1,6 +1,7 @@
 import type { AgentName } from "../prompts/catalog"
 import { GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT } from "./goal"
-import { PLAN_FORMAT, PLANS_DIR } from "./plan"
+import { PLAN_FORMAT } from "../config/plan-format"
+import { PLANS_DIR } from "../config/home"
 
 export function flowChildContract({ askAvailable, drainingQuestion, deepLow }: {
   readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly deepLow: boolean
@@ -17,9 +18,8 @@ ${next}${deepLow && !drainingQuestion ? '\nUse "ESCALATE: deep-high" for a deep 
 }
 
 /**
- * Appended to a primary's rendered prompt. The retained OMO prose names tools,
- * skills and commands this host does not have; these blocks say what Iolaus
- * enforces instead. The enforcement itself is in the guard and the prompt hook.
+ * Appended to a primary's rendered prompt to describe Iolaus's live role
+ * boundaries. Enforcement lives in the guard and the prompt hook.
  */
 export const ROLE_CONTRACTS: Partial<Record<AgentName, string>> = {
   prometheus: `<iolaus-planner>
@@ -29,7 +29,7 @@ ${PLAN_FORMAT}
   atlas: `<iolaus-atlas>
 Iolaus gates Atlas in code. Without a plan Atlas only reads: edits, shell, delegation and new DAG runs are refused; tell the user to plan with Prometheus and run /start-work <plan>. /start-work compiles the plan's tickets into an iolaus_flow run: each ticket runs in its own fresh Atlas session, then Momus reviews the Standards and Spec axes side by side, one fix pass runs when either fails, and an accept gate waits for the user.
 - In the session that ran /start-work report its run_id and remain available while it runs. Inspect updates with iolaus_flow snapshot or node; use reply for a ticket's recorded question and approve or reject only on the user's word. Do not block on wait when a gate or child question can need your attention. Live steering of Atlas or authorized-plan flows is not supported; a solicited reply does not authorize scope changes.
-- In a ticket session you implement that one ticket. The retained prompt's task(), boulder and Final Verification Wave map to this ticket's acceptance criteria; delegate with native subagent where it helps and verify the result yourself.
+- In a ticket session you implement that one ticket and verify its acceptance criteria yourself; delegate with native subagent only where an independent specialist contribution helps.
 - Home Repo tickets may name one local **Repo:** alias. --parallel runs independent repositories concurrently, serializing tickets within each repository. --worktree, --make-pr and --ship deliver per repository; read the authoritative plan at the paths in your task.
 </iolaus-atlas>`,
   hephaestus: `<iolaus-goal-loop>

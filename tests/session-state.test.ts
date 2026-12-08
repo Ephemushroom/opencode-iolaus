@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
-import { SessionStateStore } from "../src/database"
+import { SessionStateStore } from "../src/state/database"
 import { setGoal, updateGoal } from "../src/roles/goal"
-import { createStateSync, sessionState, STATE_ENTRY_KEY } from "../src/session-state"
+import { createStateSync, sessionState, STATE_ENTRY_KEY } from "../src/state/session-state"
 import type { DagRunRecord } from "../src/dag/types"
 
 const directories: string[] = []

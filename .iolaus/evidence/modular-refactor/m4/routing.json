@@ -1,0 +1,19 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.6",
+  "requestCount": 7,
+  "omittedLocationReproducedEmpty": true,
+  "explicitRoutingFoundBothRuns": true,
+  "actionOnlyChangedProjectB": true,
+  "unrelatedOwnerHidden": true,
+  "before": [
+    "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "97f0e9fcd683f595f9fff02b79700b9b18ef1c30f81d093e1611423e9aef780b"
+  ],
+  "after": [
+    "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "97f0e9fcd683f595f9fff02b79700b9b18ef1c30f81d093e1611423e9aef780b"
+  ],
+  "sandboxRemoved": true,
+  "serverStopped": true
+}

@@ -7,11 +7,25 @@ Iolaus is a modified derivative of portions of oh-my-openagent (formerly oh-my-o
 - Source commit: `598cb66580bebaf39c5ea20ee4bef6cb7a906777`
 - Original license: Sustainable Use License, Version 1.0, reproduced in `LICENSE.md`.
 
-The original authors' copyright, license, and third-party notices remain in the retained source. Some historical package manifests describe a different license; the source root license and applicable component notices are authoritative.
+The original authors' copyright and license remain applicable to the retained source. The source root license and applicable component notices are authoritative.
 
-Iolaus changes the product identity, repository ownership and delivery process. The active edition retains prompt construction and model-family routing and replaces harness integration with a narrow OpenCode 2 adapter. Historical runtime implementations are kept solely as reference material, outside the build and package payload. Modified active files carry their source mapping in `reference/active-manifest.json` when introduced. Files ported from upstream after the snapshot (`packages/ast-grep-core/`, from `oh-my-openagent@ed0fb0601:packages/ast-grep-mcp`) record that upstream path and commit as their manifest `source`.
+Iolaus changes the product identity, repository ownership and delivery process. The active edition retains and modifies prompt construction and model-family routing and replaces harness integration with an independently maintained OpenCode 2 adapter. The historical source snapshot is no longer distributed in this repository.
 
-Reference files are byte-identical to the source commit. Historical `AGENTS.md` filenames are changed to `AGENTS.reference.md` to prevent archived development rules becoming active project instructions. `reference/manifest.json` records the path mapping and SHA-256 for every retained file.
+Retained-module provenance at the source commit above, except where noted:
+
+| Upstream package | Retained module |
+| --- | --- |
+| `packages/agents-core` | `src/prompts/agents/`, `src/prompts/sections/`: agent prompt builders, specialist prompts and shared sections |
+| `packages/prompts-core` | `src/prompts/agents/{atlas,prometheus}/`, `src/prompts/modes/`, `src/prompts/routing/variant-resolver.ts`: bundled Markdown prompts and variant resolution |
+| `packages/model-core` | `src/prompts/routing/detectors.ts`: retained model-family detectors, inlined without the workspace package |
+| `packages/omo-opencode2/src/agents/sisyphus-prompt.ts` | `src/prompts/agents/sisyphus/route.ts`: adapted prompt routing |
+| `oh-my-openagent@ed0fb0601:packages/ast-grep-mcp` | `packages/ast-grep-core/`: runner, pattern hints and executors without the MCP protocol layer |
+
+These modules include Iolaus-authored modifications and additions, including the Flow prompt contract (`src/prompts/sections/iolaus-flow-section.ts`) and Opus 5.5 tuning (`src/prompts/agents/sisyphus/claude-opus-5-5.ts`). Iolaus also supplies its own native bindings, model routing, durable DAG runtime, role policies and TUI integration; the mapping does not claim byte-identical upstream copies.
+
+The prompt-module migration removed unused Kimi/GLM agent bodies and frontmatter loading. Bundled Markdown is plain text. Model identification now recognizes shorthand `k2p5` through `k2p8` (including dotted/hyphenated forms) and `k3` aliases as Moonshot, consistently borrowing the Anthropic idiom for Sisyphus, Hephaestus, Junior and Atlas, as named Kimi models already did. Metis retains its live K2-code variant. The public `resolveVariant` matcher order and caller-supplied variant keys remain unchanged.
+
+Atlas's default, GPT, Gemini and Opus 4.7 bodies and Ultrawork's GPT and Gemini bodies have been rewritten around native Iolaus ticket execution, Flow ownership, human gates and real-surface verification. Useful model-family calibration is retained; obsolete harness tools and workflow concepts are removed from live prompts rather than translated at runtime. Prompt selection routing is unchanged by this rewrite.
 
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 
@@ -25,6 +39,32 @@ a 256-color intermediate palette) with `node script/sync-model-icons.mjs`.
 MIT License
 
 Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Bundled zod
+
+`zod` 4.1.8, https://github.com/colinhacks/zod, is bundled for schema validation.
+
+MIT License
+
+Copyright (c) 2025 Colin McDonnell
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

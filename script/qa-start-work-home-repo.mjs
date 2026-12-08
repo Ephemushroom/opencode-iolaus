@@ -4,13 +4,13 @@ import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import http from "node:http"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-start-work-home-repo`))
-assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")))
+assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m3-")))
 assert.ok(!existsSync(evidence), "Use a new evidence directory; previous receipts are immutable")
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))

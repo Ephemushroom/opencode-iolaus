@@ -1,0 +1,133 @@
+import { Cause, Exit } from "effect"
+import { DagRunnerError, errorMessage } from "./errors"
+import { activeExecution, activeQuestion, matchesQuestion, updateNode } from "./execution-state"
+import { normalizedModel, type NodeRecovery } from "./rescue"
+import { statusChange } from "./frontier"
+import type { RunChange, RunEvent } from "./commit"
+import type { QuestionMutation } from "./store"
+import type { DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagQuestion, DagResultEnvelope, DagRunRecord, DagSteerRequest, JsonValue } from "./types"
+
+export type SettlementValue = { ref: DagExecutionRef; payload: JsonValue; receipt?: DagResultEnvelope["provenance"]["receipt"]; git?: DagResultEnvelope["provenance"]["git"] }
+export type SettlementOutcome = Exit.Exit<SettlementValue, DagRunnerError>
+export type RescueLookup = { readonly ownerSessionID: string; readonly session?: DagExecutionRef }
+export type SettlementDecision = { readonly change: RunChange } | { readonly lookup: RescueLookup } | undefined
+
+export function replyText(payload: JsonValue): string | undefined {
+  if (typeof payload === "string") return payload
+  return payload !== null && typeof payload === "object" && !Array.isArray(payload) && typeof payload.text === "string" ? payload.text : undefined
+}
+
+export const ESCALATE_LINE = /^ESCALATE:\s*deep-high\s*$/m
+
+export function closedRecovery(recovery: NodeRecovery | undefined): NodeRecovery | undefined {
+  return recovery ? { failedModels: recovery.failedModels, ...(recovery.rescue ? { rescue: { ...recovery.rescue, settled: true } } : {}) } : undefined
+}
+
+export function executionRequests(requests: readonly DagSteerRequest[], node: DagNodeRecord): readonly DagSteerRequest[] {
+  return requests.filter((request) => request.execution.identity?.token === node.runtime?.identity.token && request.nodeID === node.definition.id
+    && (request.execution.turnMessageID === node.execution?.turnMessageID || request.state !== "delivered"))
+}
+
+interface SettlementFacts {
+  readonly steering: readonly DagSteerRequest[]
+  readonly questions: readonly DagQuestion[]
+  readonly continues: boolean
+  readonly escalation?: { readonly model: string; readonly fallbacks: readonly string[] }
+  readonly rescue: boolean
+  readonly ownerModel?: Exit.Exit<string, DagRunnerError>
+  readonly decisionID: string
+  readonly at: number
+}
+
+export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, outcome: SettlementOutcome, facts: SettlementFacts): SettlementDecision {
+  const live = activeExecution(current, node)
+  if (!live) return
+  const { runID } = current
+  const { at } = facts
+  const nodeID = node.definition.id
+  const requests = executionRequests(facts.steering, live)
+  if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return
+  const steered = facts.steering.some((request) => request.nodeID === nodeID)
+  const failed = Exit.isFailure(outcome) ? Cause.squash(outcome.cause) : undefined
+  const reached = (request: DagSteerRequest) => Exit.isSuccess(outcome)
+    || (failed instanceof DagRunnerError && failed.model === true && failed.deliveredRequests?.includes(request.requestID) === true)
+  const steering: DagSteerRequest[] = requests.map((request) => reached(request) ? { ...request, state: "delivered" } : { ...request, state: "unresolved", error: errorMessage(failed) })
+  const events: RunEvent[] = []
+  const transition = (run: DagRunRecord, type: RunEvent["type"], payload: JsonValue, questions: readonly QuestionMutation[] = []): SettlementDecision =>
+    ({ change: statusChange({ run, events: [...events, { type, nodeID, payload }], questions, steering }, at) })
+  const question = facts.questions.findLast((item) => matchesQuestion(live, item) && activeQuestion(item))
+  if (question?.phase === "open") {
+    const parked = Exit.isSuccess(outcome) && live.execution !== undefined
+    const error = parked ? undefined : `Question turn did not quiesce cleanly: ${errorMessage(failed)}`
+    const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: parked ? "waiting_input" : "interrupted", result: undefined, error,
+      recovery: parked ? { failedModels: [], ...value.recovery, continueFrom: live.execution } : closedRecovery(value.recovery), updatedAt: at }))
+    return transition(updated, parked ? "node.input_parked" : "node.failed", { questionID: question.questionID, ...(error ? { message: error } : {}) },
+      [{ previous: question, next: parked ? { ...question, parkedAt: at } : { ...question, phase: "unresolved", error } }])
+  }
+  const answered = facts.questions.some((item) => item.nodeID === nodeID && item.answer !== undefined)
+  const rescue = live.recovery?.rescue
+  const rescued = rescue !== undefined && !rescue.settled && normalizedModel(live.definition.model ?? "") === rescue.model
+  const emptyReply = Exit.isSuccess(outcome) && (outcome.value.payload === null || replyText(outcome.value.payload)?.trim() === "")
+  if (Exit.isSuccess(outcome) && !emptyReply) {
+    const { ref, payload } = outcome.value
+    const text = replyText(payload)
+    const escalated = live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
+    if (escalated && !steered && !rescued && !answered) {
+      const definition: DagNodeDefinition = { ...live.definition, agent: "deep-high", model: escalated.model, fallbackModels: escalated.fallbacks.length ? escalated.fallbacks : undefined,
+        prompt: `${live.definition.prompt}\n\n<iolaus-escalation from="deep-low">\nA deep-low attempt escalated this goal because its central decision cannot be settled from evidence alone. Its findings follow; build on them, settle the decision, and deliver.\n${text}\n</iolaus-escalation>` }
+      const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), status: "needs_retry", error: undefined, updatedAt: at }))
+      return transition(updated, "node.escalated", { from: "deep-low", to: "deep-high", model: escalated.model })
+    }
+    if (outcome.value.receipt?.status === "unverified") events.push({ type: "node.claim_unverified", nodeID, payload: { ...outcome.value.receipt, mutatedFiles: [...outcome.value.receipt.mutatedFiles], checksPassed: [...outcome.value.receipt.checksPassed], unverifiedClaims: [...outcome.value.receipt.unverifiedClaims ?? []] } })
+    const envelope: DagResultEnvelope = { runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "",
+      ...(ref.reusedFrom ? { sessionReusedFrom: ref.reusedFrom } : {}), ...(ref.reuseFallback ? { sessionReuseFallback: ref.reuseFallback } : {}),
+      ...(outcome.value.receipt ? { receipt: outcome.value.receipt } : {}), ...(outcome.value.git ? { git: outcome.value.git } : {}),
+      ...(rescued ? { rescue: { decisionID: rescue.decisionID, model: rescue.model, from: rescue.from } } : {}) }, createdAt: at }
+    const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: at }))
+    return transition(updated, "node.completed", envelope.payload)
+  }
+  const message = emptyReply ? "The child finished with an empty reply" : errorMessage(failed)
+  const modelFailure = emptyReply || (failed instanceof DagRunnerError && failed.model === true)
+  const [next, ...rest] = live.definition.fallbackModels ?? []
+  const nonRetryable = failed instanceof DagRunnerError && failed.nonRetryable === true
+  const delivered = requests.every(reached)
+  const session = (live.definition.kind ?? "agent") === "agent" && facts.continues
+    ? live.execution && live.runtime?.initial === "admitted" ? live.execution : live.recovery?.continueFrom : undefined
+  const continuable = modelFailure && !nonRetryable && delivered && (session !== undefined || (!steered && !answered))
+  const failedModels = live.definition.model ? [...new Set([...(live.recovery?.failedModels ?? []), normalizedModel(live.definition.model)])] : live.recovery?.failedModels ?? []
+  const retryRecovery: NodeRecovery = { failedModels, ...(session ? { continueFrom: session } : {}), ...(rescue ? { rescue } : {}) }
+  const retry = (definition: DagNodeDefinition, type: "node.fallback" | "node.rescued", payload: JsonValue, recovery: NodeRecovery = retryRecovery) => {
+    const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, recovery, status: "needs_retry", error: message, updatedAt: at }))
+    return transition(updated, type, payload)
+  }
+  if (continuable && !rescued && next !== undefined) {
+    return retry({ ...live.definition, model: next, fallbackModels: rest.length ? rest : undefined }, "node.fallback", { from: live.definition.model ?? null, to: next, message, ...(session ? { continued: true } : {}) })
+  }
+  const maxAttempts = live.definition.maxAttempts ?? 1
+  if (continuable && !rescued && live.attempt < maxAttempts) {
+    const updated = updateNode(current, nodeID, at, (value) => ({ ...value, recovery: retryRecovery, status: "needs_retry", error: message, updatedAt: at }))
+    return transition(updated, "node.failed", { message, status: "needs_retry", ...(session ? { continued: true } : {}) })
+  }
+  const rescueDomain = (live.definition.kind ?? "agent") === "agent" && !current.definition.observed && !current.authorizedPlan
+    && !current.definition.nodes.some((value) => value.agent === "atlas") && live.definition.agent !== "prometheus"
+  if (facts.rescue && continuable && !rescued && rescueDomain) {
+    let reason = "owner_rescue_spent"
+    if (!rescue) {
+      const decision = facts.ownerModel
+      if (!decision) return { lookup: { ownerSessionID: current.ownerSessionID, session } }
+      if (Exit.isFailure(decision)) reason = errorMessage(Cause.squash(decision.cause))
+      else if (failedModels.includes(normalizedModel(decision.value))) reason = "owner_model_already_failed"
+      else {
+        const model = decision.value
+        const reserved: NonNullable<NodeRecovery["rescue"]> = { decisionID: facts.decisionID, model: normalizedModel(model), from: live.definition.model ?? "", preRescueDefinition: live.definition, settled: false, decidedAt: at }
+        return retry({ ...live.definition, model, fallbackModels: undefined }, "node.rescued", { decisionID: reserved.decisionID, from: reserved.from, to: model, message, ...(session ? { continued: true } : {}) }, { ...retryRecovery, rescue: reserved })
+      }
+    }
+    events.push({ type: "node.rescue-skipped", nodeID, payload: { reason } })
+  }
+  const status: DagNodeRecord["status"] = (requests.length && !delivered) || (live.execution?.questionID && message.startsWith("question_delivery_unresolved:")) ? "interrupted"
+    : !modelFailure && !nonRetryable && !steered && !answered && live.attempt < maxAttempts ? "needs_retry" : "failed"
+  const recovery = live.recovery || failedModels.length ? { ...closedRecovery(live.recovery ?? { failedModels }), failedModels } : undefined
+  const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status, error: message, ...(recovery ? { recovery } : {}), updatedAt: at }))
+  return transition(updated, "node.failed", { message, status })
+}

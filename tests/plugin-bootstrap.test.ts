@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { Deferred, Effect, Stream } from "effect"
+import type { Tool } from "@opencode/plugin/effect"
+import type { Context } from "@opencode/plugin/effect/plugin"
+import plugin from "../src/plugin"
+
+test("bootstrap wires early events before RPC exposure and registers guards before observers", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "iolaus-bootstrap-"))
+  const home = join(directory, "home")
+  mkdirSync(home)
+  writeFileSync(join(home, "iolaus.json"), JSON.stringify({ agents: ["hephaestus"], categories: [], modes: [], mcps: [], referenceMcp: false, astGrep: false, gh: false, verify: false, claimReceipt: false }))
+  const previous = process.env.IOLAUS_HOME
+  process.env.IOLAUS_HOME = home
+  const installed: string[] = [], removed: string[] = [], observations: string[] = []
+  const before: Array<(event: unknown) => Effect.Effect<unknown, unknown>> = []
+  const tools = new Map<string, Tool.Info>()
+  const paused = Effect.runSync(Deferred.make<void>())
+  let agent = "build"
+  let runID = ""
+  const install = (name: string) => Effect.gen(function* () {
+    const id = `${installed.length}:${name}`
+    installed.push(id)
+    yield* Effect.addFinalizer(() => Effect.sync(() => { removed.push(id) }))
+  })
+  const call = (input: unknown) => tools.get("iolaus_flow")!.execute(input, { sessionID: "owner" } as never)
+  const ctx = {
+    app: { version: "2.4.6" }, location: { directory },
+    agent: { transform: () => install("agents") },
+    command: { transform: () => install("commands") },
+    event: { subscribe: () => Stream.empty },
+    session: {
+      get: ({ sessionID }: { sessionID: string }) => Effect.succeed({ id: sessionID, agent, location: { directory } }),
+      context: () => Effect.succeed([]),
+      hook: (name: string) => install(`session.${name}`),
+      instructions: { entry: {
+        put: () => Effect.sync(() => { observations.push("state") }),
+        remove: () => Effect.sync(() => { observations.push("state") }),
+      } },
+      synthetic: (input: { messageID: string }) => Effect.succeed({ messageID: input.messageID }),
+    },
+    tool: {
+      transform: (apply: (editor: { add: (tool: Tool.Info) => void }) => void) => Effect.gen(function* () {
+        apply({ add: (tool) => { tools.set(tool.name, tool) } })
+        yield* install("tools")
+      }),
+      hook: (name: string, hook: (event: unknown) => Effect.Effect<unknown, unknown>) => Effect.gen(function* () {
+        if (name === "execute.before") before.push(hook)
+        yield* install(`tool.${name}`)
+      }),
+    },
+    rpc: { register: () => Effect.gen(function* () {
+      const result = yield* call({ action: "create", definition: { name: "startup", nodes: [{ id: "approval", kind: "gate", prompt: "Approve?" }] } })
+      runID = JSON.parse((result as { content: string }).content).runID
+      expect(runID).toBeString()
+      yield* Effect.yieldNow
+      expect(observations).toContain("state")
+      expect(observations).not.toContain("rpc")
+      yield* install("rpc")
+      return { events: { emit: (_name: string, data: { type: string }) => Effect.gen(function* () {
+        expect(observations).toContain("state")
+        observations.push("rpc")
+        if (data.type === "run.paused") yield* Deferred.succeed(paused, undefined)
+      }) } }
+    }) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* plugin.effect(ctx)
+      yield* Deferred.await(paused)
+      const names = installed.map((id) => id.slice(id.indexOf(":") + 1))
+      expect(names).toEqual([
+        "agents", "commands", "session.context", "session.fork", "tools",
+        "tool.execute.before", "session.prompt", "tool.execute.before", "tools", "session.experimental.idle",
+        "tool.execute.before", "session.experimental.idle", "tool.execute.before", "tool.execute.after", "rpc",
+      ])
+      agent = "sisyphus-junior"
+      const refused = yield* Effect.exit(Effect.forEach(before, (hook) => hook({ tool: "subagent", agent, sessionID: "owner", id: "blocked", messageID: "message", input: { agent: "hephaestus", prompt: "not allowed" } })))
+      expect(refused._tag).toBe("Failure")
+      const snapshot = yield* call({ action: "snapshot", run_id: runID })
+      expect(JSON.parse((snapshot as { content: string }).content).run.nodes).toHaveLength(1)
+      expect(observations).toContain("rpc")
+    })))
+    expect(removed).toEqual([...installed].reverse())
+  } finally {
+    if (previous === undefined) delete process.env.IOLAUS_HOME
+    else process.env.IOLAUS_HOME = previous
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

@@ -1097,23 +1097,32 @@ export function nodeLocationLabel(node: LocationNode, detail = false, defaultDir
   return location ? [location.reference, location.worktree, location.path].filter(Boolean).join(" · ") : undefined
 }
 
-export interface NodeModelChain {
+export interface NodeModelStep {
   readonly model: string
-  readonly fallbacks: readonly string[]
-  readonly failed: readonly string[]
+  readonly state: "failed" | "active" | "completed" | "pending"
+  readonly rescued?: boolean
 }
 
-export function nodeModelChain(node: Pick<DagViewNode, "model" | "fallbackModels" | "failedModels">): NodeModelChain {
-  return {
-    model: node.model || "none",
-    fallbacks: node.failedModels?.length ? node.fallbackModels ?? [] : [],
-    failed: node.failedModels ?? [],
+export function nodeModelChain(node: Pick<DagViewNode, "model" | "status" | "fallbackModels" | "failedModels" | "rescued">): readonly NodeModelStep[] {
+  if (!node.failedModels?.length && !node.rescued) return []
+  const normalize = (model: string) => model.replace(/#default$/, "")
+  const steps: NodeModelStep[] = (node.failedModels ?? []).map((model) => ({ model, state: "failed" }))
+  const shown = new Set(steps.map((step) => normalize(step.model)))
+  if (node.model && !(node.status === "failed" && shown.has(normalize(node.model)))) {
+    steps.push({ model: node.model, state: node.status === "completed" || node.status === "reused" ? "completed" : "active", ...(node.rescued ? { rescued: true } : {}) })
+    shown.add(normalize(node.model))
   }
+  for (const model of node.fallbackModels ?? []) {
+    if (shown.has(normalize(model))) continue
+    steps.push({ model, state: "pending" })
+    shown.add(normalize(model))
+  }
+  return steps
 }
 
-export function nodeSessionReuseLabel(node: Pick<DagViewNode, "sessionReusedFrom">): string | undefined {
+export function nodeSessionReuseLabel(node: Pick<DagViewNode, "sessionReusedFrom" | "sessionReuseFallback">): string | undefined {
   const reused = node.sessionReusedFrom
-  if (!reused) return undefined
+  if (!reused) return node.sessionReuseFallback ? `fresh (${node.sessionReuseFallback})` : undefined
   const parts = [`reused from ${reused.nodeID}`]
   if (reused.switchedAgent) parts.push(`${reused.switchedAgent.from} → ${reused.switchedAgent.to}`)
   if (reused.switchedModel) parts.push(`${shortModelId(reused.switchedModel.from)} → ${shortModelId(reused.switchedModel.to)}`)

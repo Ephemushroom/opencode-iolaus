@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process"
 import { existsSync, mkdtempSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { isAbsolute, join, relative, resolve } from "node:path"
+import { join, relative, resolve } from "node:path"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import type { GhBinary } from "./binary"
+import { relativeInside } from "../shared/paths"
 
 export const GH_NAMESPACE = "gh"
 export const GH_PERMISSION = "gh"
@@ -56,7 +57,7 @@ function insideCloneRoot(path: string): boolean {
   let target: string
   try { target = realpathSync(path) } catch { return false }
   const rel = relative(root, target)
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel) && rel.split(/[\\/]/)[0].startsWith(CLONE_ROOT)
+  return relativeInside(rel) && rel !== "" && !rel.startsWith("..") && rel.split(/[\\/]/)[0].startsWith(CLONE_ROOT)
 }
 
 const repoProp = { type: "string", description: "OWNER/REPO" } as const

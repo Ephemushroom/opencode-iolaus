@@ -6,8 +6,8 @@ import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuest
 import { ensureWorktree, nodeWorktree } from "./worktree"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
-import { canonicalProject } from "../database"
-import { inside } from "../verify/run"
+import { canonicalProject } from "../shared/paths"
+import { inside } from "../shared/paths"
 
 export interface DagExecutionResult {
   readonly payload: JsonValue
@@ -35,7 +35,44 @@ export interface DagRunnerStart {
    * instead of creating a new session. Its history (task, supplements, completed tools) stays in place.
    */
   readonly continueFrom?: DagExecutionRef
-  readonly reuseSession?: { readonly fromNodeID: string; readonly ref: DagExecutionRef; readonly maxContextMessages?: number; readonly maxContextChars?: number }
+  readonly reuseSession?: ReuseContextBudget & { readonly fromNodeID: string; readonly ref: DagExecutionRef }
+}
+
+export interface ReuseContextBudget {
+  readonly maxContextMessages?: number
+  readonly maxContextChars?: number
+  readonly maxContextTokens?: number
+}
+
+export const DEFAULT_CONTEXT_WINDOW = 200_000
+
+type ReuseMessage = {
+  readonly type: string
+  readonly status?: string
+  readonly tokens?: { readonly input?: number; readonly cache?: { readonly read?: number; readonly write?: number } }
+}
+
+export function measureReuseChars(messages: readonly unknown[]): number {
+  return JSON.stringify(messages, (key, value) => {
+    if (key === "native" || key === "providerMetadata") return undefined
+    if (value && typeof value === "object" && value.type === "reasoning") {
+      return typeof value.text === "string" && value.text.trim() ? { type: "reasoning", text: value.text } : undefined
+    }
+    return value
+  }).length
+}
+
+export function checkReuseContextBudget(messages: readonly ReuseMessage[], reuse: ReuseContextBudget = {}, targetContextWindow = DEFAULT_CONTEXT_WINDOW): "context_budget_exceeded" | undefined {
+  if (messages.length > (reuse.maxContextMessages ?? 120)
+    || messages.filter((message) => message.type === "compaction" && message.status === "completed").length >= 2) return "context_budget_exceeded"
+  const tokens = messages.findLast((message) => message.type === "assistant" && message.tokens !== undefined)?.tokens
+  if (tokens) {
+    const contextTokens = (tokens.input ?? 0) + (tokens.cache?.read ?? 0) + (tokens.cache?.write ?? 0)
+    const maxTokens = reuse.maxContextTokens ?? Math.min(Math.floor(targetContextWindow * 0.5), 240_000)
+    if (contextTokens > maxTokens) return "context_budget_exceeded"
+  }
+  if ((!tokens || reuse.maxContextChars !== undefined) && measureReuseChars(messages) > (reuse.maxContextChars ?? 480_000)) return "context_budget_exceeded"
+  return undefined
 }
 
 /** Executes one DAG node. Every method is an Effect so the scheduler can compose, interrupt and retry it. */
@@ -192,7 +229,7 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
  * model, and judge nodes as one `generate.text` call. A judge has no session,
  * so its ref encodes the reply and `wait` returns it without a host round trip.
  */
-export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
+export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
   const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean }>()
@@ -261,8 +298,17 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const { session, messages } = available.value
     if (session.agent !== input.node.agent && !switchAgent) return "host_unsupported"
     if (session.location.directory !== directory) return "different_directory"
-    if (messages.length > (reuse.maxContextMessages ?? 80) || JSON.stringify(messages).length > (reuse.maxContextChars ?? 240_000)
-      || messages.filter((message) => message.type === "compaction" && message.status === "completed").length >= 2) return "context_budget_exceeded"
+    let contextWindow = DEFAULT_CONTEXT_WINDOW
+    if (ctx.model) {
+      const listed = yield* Effect.exit(ctx.model.list())
+      if (listed._tag === "Success") {
+        const target = Model.Ref.parse(input.node.model)
+        const model = listed.value.data.find((model) => model.providerID === target.providerID && model.id === target.id)
+        if (model?.limit?.context && model.limit.context > 0) contextWindow = model.limit.context
+      }
+    }
+    const budget = checkReuseContextBudget(messages, reuse, contextWindow)
+    if (budget) return budget
     const checked = yield* Effect.exit(verify(reuse.ref))
     if (checked._tag === "Failure") return "session_unavailable"
     const previousModel = session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown"

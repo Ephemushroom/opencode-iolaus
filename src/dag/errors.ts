@@ -14,6 +14,5 @@ export function toDagValidationError(error: unknown): DagValidationError {
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof DagRunnerError) return error.message
-  return error instanceof Error ? error.message : String(error)
+  return error instanceof Error ? error.message : typeof error === "object" && error && "message" in error ? String(error.message) : String(error)
 }

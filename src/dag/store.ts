@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite"
 import { randomUUID } from "node:crypto"
-import { canonicalProject, databasePath, openDatabase } from "../database"
+import { databasePath, openDatabase } from "../state/database"
+import { canonicalProject } from "../shared/paths"
 import { canonicalJson } from "./canonical-json"
 import type { DagAction, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
 import { noticeFor } from "./notices"

@@ -1,10 +1,10 @@
 import { execFile, type ExecFileException } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
-import { canonicalProject } from "../database"
+import { dirname, join, relative, resolve } from "node:path"
+import { canonicalProject, inside } from "../shared/paths"
 import { sameRepository } from "../dag/worktree"
-import { detectCheckers } from "./config"
-import type { Checker, VerifyConfig } from "./config"
+import { detectCheckers } from "../config/verification"
+import type { Checker, VerifyConfig } from "../config/verification"
 
 /** Paths named by the host's edit/write/patch inputs, resolved against the session directory. */
 export function mutatedPaths(input: unknown, directory: string): string[] {
@@ -42,11 +42,6 @@ export interface VerifyReport {
   readonly paths: readonly string[]
   readonly checkers: readonly CheckerResult[]
   readonly comments: readonly Diagnostic[]
-}
-
-export function inside(directory: string, target: string): boolean {
-  const rel = relative(directory, target)
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
 export function projectRootForFile(filePath: string, boundaryRoot: string): string {

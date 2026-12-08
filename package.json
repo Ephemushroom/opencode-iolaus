@@ -26,7 +26,6 @@
     "build": "bun run script/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:reference": "node script/check-reference.mjs",
     "check:package": "bun run build && bun run script/check-package.ts",
     "qa:live": "node script/qa-live.mjs",
     "prepack": "bun run check:package"
@@ -40,7 +39,6 @@
   },
   "dependencies": {
     "@iolaus/ast-grep-core": "workspace:*",
-    "@iolaus/model-core": "workspace:*",
     "effect": "4.1.0",
     "zod": "4.1.8"
   },
@@ -49,9 +47,7 @@
     "@opentui/solid": "0.9.9",
     "solid-js": "1.9.12",
     "@types/bun": "latest",
-    "@types/js-yaml": "^4.0.9",
     "typescript": "^5.9.3",
-    "js-yaml": "4.1.1",
     "@opencode/schema": "2.4.6",
     "@opencode/theme": "2.4.6",
     "@opentui/core": "0.9.9"

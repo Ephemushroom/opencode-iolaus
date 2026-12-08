@@ -11,7 +11,7 @@ import { failureSignature, growLoop, loopExhausted } from "../src/dag/loop"
 import { noticeFor } from "../src/dag/notices"
 import { promiseController } from "../src/dag/promise"
 import { ReceiptStore, type ReceiptKind } from "../src/dag/receipts"
-import { createOpenCodeDagRunner, initialMessageID, runnerFromPromise, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
+import { checkReuseContextBudget, measureReuseChars, createOpenCodeDagRunner, initialMessageID, runnerFromPromise, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
 import { DAG_TEMPLATE_NAMES, expandTemplate } from "../src/dag/templates"
 import { createDagTool } from "../src/dag/tool"
 import { DagRunnerError } from "../src/dag/errors"
@@ -71,6 +71,55 @@ test("ultrawork is light unless review is earned; explicit template names retain
 })
 
 const plan = (count: number): Plan => ({ slug: "work", spec: ".iolaus/plans/work/spec.md", tickets: Array.from({ length: count }, (_, index) => ({ id: `0${index + 1}`, title: `Ticket ${index + 1}`, path: `.iolaus/plans/work/tickets/0${index + 1}-work.md`, blockedBy: [] })) })
+test.each([...DAG_TEMPLATE_NAMES])("%s review session defaults distinguish explicit heavy and honor overrides", (template) => {
+  for (const tier of [undefined, "light", "heavy"] as const) for (const reviewSessionMode of [undefined, "fresh", "same-session"] as const) {
+    for (const review of [{ review: "agent" }, { reviewKind: "agent" }]) {
+      const definition = expandTemplate({ template, task: "work", tier, reviewSessionMode, ...review })
+      const expected = reviewSessionMode ?? (tier === "heavy" || template === "hyperplan" || template === "team" ? "fresh" : "same-session")
+      const reviewer = getNode(definition, "review")
+      expect(reviewer.sessionFrom).toBe(expected === "same-session" ? reviewer.dependsOn[0] : undefined)
+      validateDefinition(definition)
+    }
+    const judge = getNode(expandTemplate({ template, task: "work", tier, reviewSessionMode, review: "judge" }), "review")
+    expect(judge.sessionFrom).toBeUndefined()
+  }
+})
+
+test("reuse budget uses latest real input/cache tokens and the target context window, not JSON size", () => {
+  const messages = [{ type: "user", text: "x".repeat(535_000) }, { type: "assistant", tokens: { input: 8_000, cache: { read: 120_000, write: 10_000 } },
+    content: [{ type: "reasoning", text: "", native: { encrypted_content: "x".repeat(170_000) } }] }]
+  expect(JSON.stringify(messages).length).toBeGreaterThan(705_000)
+  expect(checkReuseContextBudget(messages, {}, 1_000_000)).toBeUndefined()
+  expect(checkReuseContextBudget(messages, {}, 200_000)).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget(messages, {}, 400_000)).toBeUndefined()
+  for (const [input, window, rejected] of [[110_000, 200_000, true], [100_000, 200_000, false], [250_000, 1_000_000, true], [240_000, 1_000_000, false]] as const) {
+    expect(checkReuseContextBudget([{ type: "assistant", tokens: { input } }], {}, window)).toBe(rejected ? "context_budget_exceeded" : undefined)
+  }
+  expect(checkReuseContextBudget(messages, { maxContextTokens: 150_000 }, 200_000)).toBeUndefined()
+  expect(checkReuseContextBudget(messages, { maxContextTokens: 130_000 }, 1_000_000)).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget(messages, { maxContextChars: 480_000 }, 1_000_000)).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget([...messages, { type: "assistant", tokens: { input: 1 } }, { type: "assistant" }])).toBeUndefined()
+})
+
+test("reuse budget strips provider blobs only for the fallback char check and respects explicit limits", () => {
+  const messages = [{ type: "assistant", native: { blob: "x".repeat(600_000) }, providerMetadata: { blob: "x".repeat(600_000) },
+    content: [{ type: "reasoning", text: "", encrypted_content: "x".repeat(600_000) }, { type: "reasoning", text: "visible reasoning", native: { blob: "x".repeat(600_000) } }, { type: "text", text: "answer" }] }]
+  expect(measureReuseChars(messages)).toBeLessThan(200)
+  expect(measureReuseChars(messages)).toBeGreaterThan("visible reasoning".length)
+  expect(checkReuseContextBudget(messages)).toBeUndefined()
+  const plain = [{ type: "user", text: "x".repeat(480_001) }]
+  expect(checkReuseContextBudget(plain)).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget(plain, { maxContextChars: 500_000 })).toBeUndefined()
+  expect(checkReuseContextBudget(messages, { maxContextChars: 10 })).toBe("context_budget_exceeded")
+  const many = Array.from({ length: 120 }, () => ({ type: "user" }))
+  expect(checkReuseContextBudget(many)).toBeUndefined()
+  expect(checkReuseContextBudget([...many, { type: "user" }])).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget(many, { maxContextMessages: 80 })).toBe("context_budget_exceeded")
+  expect(checkReuseContextBudget([...many, { type: "user" }], { maxContextMessages: 121 })).toBeUndefined()
+  expect(checkReuseContextBudget([{ type: "compaction", status: "completed" }, { type: "compaction", status: "pending" }])).toBeUndefined()
+  expect(checkReuseContextBudget([{ type: "compaction", status: "completed" }, { type: "compaction", status: "completed" }, { type: "assistant", tokens: { input: 0 } }])).toBe("context_budget_exceeded")
+})
+
 test("start-work light/no-review flags preserve absent shapes and compile the correct review and delivery edges", () => {
   expect(parseStartWork("work")).toEqual({ ok: true, args: { plan: "work", worktree: false, makePr: false, ship: false } })
   expect(parseStartWork("work --light --no-review")).toEqual({ ok: true, args: { plan: "work", worktree: false, makePr: false, ship: false, light: true, noReview: true } })
@@ -229,8 +278,8 @@ test.each(["missing", "failed", "directory", "messages", "chars", "compactions",
   if (valve === "missing") host.sessions.delete(source.sessionID)
   if (valve === "failed") session.outcome = "failed"
   if (valve === "directory") session.location.directory = "/elsewhere"
-  if (valve === "messages") session.messages = Array.from({ length: 81 }, () => ({ type: "user", text: "x" }))
-  if (valve === "chars") session.messages = [{ type: "user", text: "x".repeat(240_001) }]
+  if (valve === "messages") session.messages = Array.from({ length: 121 }, () => ({ type: "user", text: "x" }))
+  if (valve === "chars") session.messages = [{ type: "user", text: "x".repeat(480_001) }]
   if (valve === "compactions") session.messages.push(...Array.from({ length: 2 }, () => ({ type: "compaction", status: "completed" })))
   if (valve === "drift") session.metadata.iolaus_execution_token = "other"
   const api = { ...host.ctx.session, ...(valve === "switchModel" ? { switchModel: undefined } : {}), ...(valve === "update" ? { update: undefined } : {}), ...(valve === "switchAgent" ? { switchAgent: undefined } : {}) }
@@ -243,6 +292,22 @@ test.each(["missing", "failed", "directory", "messages", "chars", "compactions",
   expect(host.calls.filter((entry) => entry.kind === "create")).toHaveLength(2)
   await Effect.runPromise(runner.admit!(ref))
   expect(host.entries.get(ref.sessionID)).toContain("old report")
+})
+
+test.each(["large", "small", "unavailable", "missing", "unknown"])("native reuse resolves target model window (%s)", async (scenario) => {
+  const host = nativeHost()
+  const source = await delivered(host, initial("work"))
+  host.sessions.get(source.sessionID)!.messages.push({ type: "assistant", tokens: { input: 138_000 } })
+  const model = { list: () => scenario === "unavailable" ? Effect.fail(new Error("unavailable")) : Effect.succeed({ data: [
+    { providerID: "other", id: "two", limit: { context: 1_000_000 } },
+    { providerID: "test", id: "one", limit: { context: 200_000 } },
+    ...(scenario === "unknown" ? [] : [{ providerID: "test", id: "two", limit: { context: scenario === "large" ? 1_000_000 : 200_000 } }]),
+  ] }) }
+  const runner = createOpenCodeDagRunner({ ...host.ctx, ...(scenario === "missing" ? {} : { model }) } as never)
+  const ref = await Effect.runPromise(runner.start({ ...initial("fix"), node: node("fix", { model: "test/two#high" }),
+    identity: { token: "fix", agent: "quick", model: "test/two#high" }, reuseSession: { fromNodeID: "work", ref: source } }))
+  expect(ref.reuseFallback).toBe(scenario === "large" ? undefined : "context_budget_exceeded")
+  expect(ref.sessionID === source.sessionID).toBe(scenario === "large")
 })
 
 function setup(options: Partial<DagControllerOptions> = {}) {

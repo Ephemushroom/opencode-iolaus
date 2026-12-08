@@ -12,7 +12,7 @@ import http from "node:http"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/owner-rescue/same-session-live"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: false })
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -56,7 +56,7 @@ const mock = http.createServer(async (request, response) => {
     const first = JSON.stringify(input.find((item) => item.type === "message" && item.role === "user") ?? "")
     const marker = body.tools?.length && !command ? first.match(/QA_CHILD:([a-z-]+)/)?.[1] : undefined
     const outputs = input.filter((item) => item.type === "function_call_output")
-    const record = { sequence: requests.length, model: body.model, marker, command: command !== undefined, toolOutputs: outputs.length,
+    const record = { sequence: requests.length, model: body.model, marker, command: command !== undefined, commandKey: command, toolOutputs: outputs.length,
       sawStep: all.includes("STEP_A"), sawContinuation: all.includes("<iolaus-continuation"), sawSupplement: all.includes("QA_SUPPLEMENT"), sawTask: all.includes("QA_CHILD:") }
     requests.push(record); appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, input }) + "\n")
     assert.ok(requests.length < 120, "unexpected provider loop")
@@ -74,7 +74,8 @@ const mock = http.createServer(async (request, response) => {
     }
     if (marker === "rescue") {
       if (body.model === "gpt-a") return outputs.length ? providerFailure(response) : reply("", { name: "shell", args: { command: "echo STEP_A >> progress.txt && cat progress.txt", description: "qa step" } })
-      if (body.model === "gpt-b") return providerFailure(response)
+      if (body.model === "gpt-b") { await hold("rescue:b"); return providerFailure(response) }
+      await hold("rescue:owner")
       return reply(`RESCUED_DONE step=${record.sawStep}`)
     }
     if (marker === "steer") {
@@ -132,7 +133,7 @@ try {
     const mark = requests.length
     await api("POST", `/api/session/${owner}/prompt`, { text: `QA_COMMAND:${encoded}` })
     // The receipt first: a held session reads as settled until the prompt reaches it.
-    const output = (await until(() => requests.slice(mark).findLast((item) => item.command && item.receipt !== undefined), `tool receipt for ${args.action}`)).receipt
+    const output = (await until(() => requests.slice(mark).findLast((item) => item.commandKey === encoded && item.receipt !== undefined), `tool receipt for ${args.action}`)).receipt
     await wait(owner)
     try { return JSON.parse(output) } catch { return { error: output } }
   }
@@ -145,9 +146,26 @@ try {
   // 1. Fallback then owner rescue, all in one child session, after a real tool effect.
   const rescue = await command({ action: "create", definition: { name: "rescue", nodes: [node("rescue")] } })
   assert.ok(rescue.runID, JSON.stringify(rescue))
+  await until(() => holds.has("rescue:b"), "fallback running")
+  const fallbackView = (await view(rescue.runID)).nodes[0]
+  assert.equal(fallbackView.status, "running")
+  assert.equal(fallbackView.error, undefined)
+  assert.deepEqual(fallbackView.failedModels, ["openai/gpt-a"])
+  writeFileSync(join(evidence, "fallback-running.json"), JSON.stringify(fallbackView, null, 2))
+  release("rescue:b")
+  await until(() => holds.has("rescue:owner"), "owner rescue running")
+  const rescueView = (await view(rescue.runID)).nodes[0]
+  assert.equal(rescueView.status, "running")
+  assert.equal(rescueView.error, undefined)
+  assert.equal(rescueView.rescued, true)
+  assert.deepEqual(rescueView.failedModels, ["openai/gpt-a", "openai/gpt-b"])
+  writeFileSync(join(evidence, "rescue-running.json"), JSON.stringify(rescueView, null, 2))
+  passed("running fallback and owner rescue clear stale errors and expose ordered failed models and rescue flag")
+  release("rescue:owner")
   const rescued = await settled(rescue.runID)
   const work = rescued.nodes.find((item) => item.id === "work")
   assert.equal(rescued.status, "completed", JSON.stringify(rescued))
+  assert.equal(work.rescued, true)
   assert.match(work.result ?? "", /RESCUED_DONE step=true/)
   const rescueSnapshot = await snapshot(rescue.runID)
   writeFileSync(join(evidence, "rescue-snapshot.json"), JSON.stringify(rescueSnapshot, null, 2))

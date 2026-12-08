@@ -4,14 +4,14 @@ import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import http from "node:http"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { cellStyle, contrast } from "./qa-tui-controls.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-home-repo`))
-assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")))
+assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m3-")))
 assert.ok(!existsSync(evidence), "Use a new evidence directory; previous receipts are immutable")
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
@@ -344,7 +344,7 @@ try {
   assert.match(pane(), /Status +Done · quick · ◎ openai\/gpt-5\.5/)
   assert.match(pane(), new RegExp(`Dir +@${flowReferences.a}:`))
   assert.match(pane(), /✕/)
-  assert.doesNotMatch(pane(), /Fallbacks|dir:|· · ·/)
+  assert.doesNotMatch(pane(), /Fallback|dir:|· · ·/)
   tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
   await until(() => pane().includes("Graph") && pane().includes(`@${flowReferences.a}:`), "narrow reference details")
   await until(() => pane().includes(`Worktree`) && pane().includes(branch), "narrow neutral worktree capsule")

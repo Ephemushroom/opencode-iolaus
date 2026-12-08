@@ -1,8 +1,0 @@
-{
-  "name": "@iolaus/model-core",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "OMO-derived model-family detectors retained by Iolaus for prompt routing.",
-  "exports": { ".": "./src/index.ts" }
-}

@@ -10,7 +10,7 @@ import { createDagQuery } from "../src/tui/data.ts"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/tui-routing"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m4-")))
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-routing-")))
 const a = join(sandbox, "a"), b = join(sandbox, "b"), home = join(sandbox, "home"), config = join(sandbox, "config")

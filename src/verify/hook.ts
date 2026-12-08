@@ -1,10 +1,10 @@
 import { relative, resolve } from "node:path"
 import { Effect, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import { canonicalProject } from "../database"
+import { canonicalProject, inside } from "../shared/paths"
 import type { ReceiptEntry } from "../dag/receipts"
-import { loadVerifyConfig, MUTATION_TOOLS } from "./config"
-import { externalProjectRoot, inside, mutatedPaths, projectRootForFile, renderReport, verify } from "./run"
+import { loadVerifyConfig, MUTATION_TOOLS } from "../config/verification"
+import { externalProjectRoot, mutatedPaths, projectRootForFile, renderReport, verify } from "./run"
 
 export interface VerifyHost {
   readonly directory: (sessionID: string) => Promise<string>

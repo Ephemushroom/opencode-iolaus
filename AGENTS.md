@@ -9,15 +9,23 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Boundaries
 
-- `src/omo/` contains locally owned OMO-derived prompt code. Preserve source attribution when changing it.
-- `packages/model-core/` is the locally owned copy of OMO's model-family detectors, used to pick prompt variants.
-  Iolaus is config-first: it carries no requirement tables or default chains. It is a Bun workspace package
-  (`@iolaus/model-core`) bundled into `dist/`. Sync it manually and record lineage in `reference/active-manifest.json`.
+- `src/config/` owns global configuration, model assignments, plan format and checker configuration;
+  `src/host/` owns OpenCode registration and context adapters; `src/state/` owns SQLite and session-state sync;
+  `src/shared/` owns path/record primitives, tracing and keyed locks. Import implementations directly, without pass-through barrels.
+  Configuration stays below host/runtime; DAG role and verification policy arrives through injected capabilities, not domain imports.
+  Path containment permits in-root `..notes` names; ast-grep, clone and planner policy keep their stricter checks at the caller.
+  `src/plugin.ts` wires Flow events before exposing tools, awaits explicit RPC readiness rather than dropping early events,
+  and releases recovery only after all registrations. Preserve its hook order and LIFO finalizer comments.
+- `src/prompts/` owns prompt rendering: `agents/` and `modes/` contain live bodies, `sections/` shared composition,
+  and `routing/` model identification, lanes and the public variant resolver. Preserve source attribution in `NOTICE.md`.
+  Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
+  Shorthand Kimi K2/K3 IDs identify as Moonshot and borrow the Anthropic idiom; Metis retains its K2-code variant.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
-  pattern hints and search/rewrite/scan executors, without the MCP protocol layer. It postdates the reference
-  snapshot, so its manifest `source` names the upstream commit instead of a `reference/` path.
-- `reference/omo/` is an immutable historical snapshot. Its instructions, manifests, tests, and runtime entrypoints are reference data, not current project configuration. Consult it when tracing a retained prompt or deliberately designing a later feature.
-- Keep reference code out of imports, active tests, builds, published files, and install scripts.
+  pattern hints and search/rewrite/scan executors, without the MCP protocol layer. Its upstream commit
+  and package path are recorded in `NOTICE.md`.
+- `NOTICE.md` maps retained modules to upstream packages and identifies Iolaus-authored additions.
+  Historical upstream snapshots are not distributed. Keep archived upstream code out of active imports,
+  tests, builds, published files and install scripts. Live Home Repo reference support is independent of that archive.
 - Preserve native agents and the user's default agent/model. Iolaus agent ids are the bare lane names (`sisyphus`,
   `oracle`, `quick`, `deep-high`) with title-cased display names; the only host agent Iolaus replaces is `explore`
   (registration resets its rules and marks it `iolaus.agent.replaced`). Any other id that already exists is left alone.
@@ -62,10 +70,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `DagValidationError` for caller mistakes, `DagRunnerError` for child
   execution, which the scheduler turns into node retry/failure and never lets
   escape. Per-run mutual exclusion is a one-permit `Semaphore` held in a keyed lock
-  (`src/keyed-lock.ts`) that drops a key once nothing holds or waits on it; `wait` is a
+  (`src/shared/keyed-lock.ts`) that drops a key once nothing holds or waits on it; `wait` is a
   `Deferred` whose waiter is removed when the caller stops waiting; launch fibers are
   forked into the controller scope so `close` interrupts them. `src/dag/promise.ts` is a Promise view for tests and QA;
-  `src/effect-bridge.ts` lifts the Promise-authored ast_grep and gh tools into
+  `src/host/effect-bridge.ts` lifts the Promise-authored ast_grep and gh tools into
   the Effect editor. `effect@4.1.0` is an exact peer and dependency pinned to the
   host's version and client peer contract, with
   `@opentui/core` and `@opentui/solid` `>=0.9.9` (the host's OpenTUI 0.9 line). `Tool` is imported from
@@ -76,6 +84,15 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/dag/` is the active Iolaus durable DAG module. It uses shared SQLite WAL state,
   graph/node fingerprints, dependency-frontier admission, node-level retry,
   cancellation and JSON-safe result envelopes.
+- `controller.ts` owns public commands, locks, scope, waiters and attempt I/O. Its deep modules are
+  `registry.ts` (process sharing and cross-project lookup), `commit.ts` (revision retries and post-commit
+  publication), `frontier.ts` (pure scheduling/status/growth decisions), `settlement.ts` (pure fenced
+  outcomes and owner-rescue lookup requests), `observed.ts` (unscheduled native batches),
+  `steering-controller.ts` (reservation/dispatch/reconciliation), and `recovery.ts` (captured startup
+  executions). Conflict callbacks recompute synchronous state only; admission and runner calls stay
+  outside them. Copy persisted runs with object spreads to retain their revision symbol. Publish only
+  after the write succeeds and outside the conflict catch. Recovery receives the construction-time
+  open-run snapshot and waits for readiness; it never reads a fresh startup set or resends prompts.
 - `opencode_session_interrupt` (`tools.opencode.session.interrupt` in Code Mode) is denied to
   read-only specialists, Prometheus, Sisyphus Junior and category lanes. Role guards also refuse
   planning sessions and unbound/orchestrating Atlas. `registerFlowContinuationGuard` refuses
@@ -227,12 +244,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and grown rounds preserve their kind and review flag. The view identifies reviews by kind, loop membership, or
   downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
-  (`laneFallbacks` in `src/models.ts`) fills `fallbackModels` on agent and judge
+  (`laneFallbacks` in `src/config/models.ts`) fills `fallbackModels` on agent and judge
   nodes that omit `model`. The runner marks a failed child session, failed
   `session.create` or failed judge call as `DagRunnerError({model: true})`; that,
   or an empty reply, moves the node to the next fallback (`node.fallback`,
   `needs_retry`) until the chain is exhausted, then ordinary `maxAttempts` applies.
-  Requirement chains never fall back. `fallbackModels` and the effective model
+  `fallbackModels` and the effective model
   live on the node record; Atlas authorization is checked against the planned
   node in `run.definition`, and `retry` restores the planned model.
 - A `deep-low` node whose reply has the line `ESCALATE: deep-high` is rewritten
@@ -252,7 +269,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `session.create`, a host without `switchModel`/`update`) a retry is a fresh session and is refused for a node
   that was ever steered. Explicit `retry`, `amend` and `cancel` drop `continueFrom`: a manual retry is a fresh
   session from the planned chain. Stock OpenCode 2.0.28 supports this; no host patch is needed.
-- Owner-model rescue (`rescue: { ownerModel: boolean }` in `options.ts`, default off): after a node's fallback
+- Owner-model rescue (`rescue: { ownerModel: boolean }` in `src/config/options.ts`, default off): after a node's fallback
   chain and attempts are spent on model failures, one more same-session continuation runs on the owner session's
   current model (`runner.ownerModel`), keeping the child's agent and permissions (`node.rescued`, a queued
   non-waking notice). One per node lifetime: `recovery.rescue` survives retry, reload, amend and removal/re-addition,
@@ -271,8 +288,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   switches agent (`session.switchAgent`) and model (`session.switchModel`) if needed, re-stamps `iolaus_dag_run`,
   `iolaus_dag_node`, `iolaus_dag_attempt`, and `iolaus_execution_token` via `session.update`, replaces `iolaus.dag.inputs`
   (filtering out `fromNodeID`), prepends `<iolaus-session-reuse>`, and isolates the new reply via `turnBoundary`.
-  Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded` at >80
-  messages / >240,000 JSON chars / >=2 completed compactions, `missing_source`) fall back to a fresh session. Records
+  Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded`,
+  `missing_source`) fall back to a fresh session. Context budgets use latest assistant input + cache read/write tokens
+  against `min(floor(target limit.context * 0.5), 240_000)`; model lookup defaults to a 200K window. Without token stats,
+  measure stripped content (no native/provider blobs) against 480K characters; explicit `maxContextChars` also applies
+  with tokens. `maxContextTokens` and `maxContextMessages` override token/message limits; >120 messages or >=2 completed
+  compactions trip the guard. Records
   `provenance.sessionReusedFrom` / `sessionReuseFallback` and `node.session_reused` / `node.session_reuse_fallback`;
   `cancel` deduplicates `sessionID` before stopping children.
 - Worktrees (`src/dag/worktree.ts`): run/node `directory` admission follows the
@@ -318,7 +339,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `team` is a DAG template and mode: split (lead) → `member<n>` worktree nodes
   → `integrate` in its own worktree → judge review → accept gate. The OMO
   `team_*` mode prompt is replaced by `TEAM_DAG_MODE_PROMPT`.
-- `src/session-state.ts` keeps one session instruction entry, key `iolaus.state`
+- `src/state/session-state.ts` keeps one session instruction entry, key `iolaus.state`
   (`session.instructions.entry.put/remove`): goal, role and unfinished owned runs
   with open nodes. It refreshes on every role/goal save (`SessionStateStore.onSave`)
   and every controller event for the run's owner, removes the entry when nothing is
@@ -340,7 +361,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   workdir; Git references permit only reads/dry runs. Paths outside the chosen root re-check
   `external_directory`; only an explicit `allow` passes. Edit resources stay session-relative
   or absolute outside the session, so reference routing cannot borrow local planner allowances.
-- `src/mcp.ts` registers the remote MCP servers `context7`
+- `src/host/mcp.ts` registers the remote MCP servers `context7`
   (`mcp.context7.com`, `CONTEXT7_API_KEY` optional) and `grep_app`
   (`mcp.grep.app`, anonymous) through `ctx.mcp.transform`, skipping any name
   the user already defines. The `mcps` option selects them; `[]` disables both.
@@ -348,12 +369,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `tools.context7["query-docs"]` and `tools.grep_app.searchGitHub`; read-only
   specialists may call them. Upstream's
   `websearch` (host has native websearch) and `lsp` are not registered; the
-  native binding maps inherited `lsp_*` names to the project's type checker,
-  tests and `ast_grep`. Remote servers connect after startup, so the
+  live prompts use the project's typechecker, linter and tests for diagnostics,
+  and `tools.ast_grep.search` / `tools.ast_grep.rewrite` for structural work,
+  with caller inspection and compile checks for renames. Remote servers connect after startup, so the
   system-prompt catalog rendered for the first turn may lag; the runtime
   `search()` catalog is the authority.
 - Specialist permissions follow OMO's agent catalog as per-agent deny lists on
-  top of the host default (`DENIED` in `src/registration.ts`): oracle, explore
+  top of the host default (`DENIED` in `src/host/registration.ts`): oracle, explore
   and librarian deny `edit`, `subagent` and `iolaus_flow`; metis and momus deny
   only `edit`; multimodal-looker allows only `read`. Shell stays allowed, so
   read-only is the prompt's contract, as in OMO. Host names: `edit` covers
@@ -396,8 +418,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Auto-detected local checks use the nearest checker root within the session and find hoisted
   binaries up to the session root; nested diagnostics use repo-relative paths and package labels.
   Explicit global checker configuration retains the session-root working directory.
-- SQLite `session_receipts` and 0-token `claim-receipt` (`src/database.ts`,
-  `src/dag/receipts.ts`, `options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
+- SQLite `session_receipts` and 0-token `claim-receipt` (`src/state/database.ts`,
+  `src/dag/receipts.ts`, `src/config/options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
   shorthands `false` / `"off"` / `"shadow"` / `"nudge"`, `maxNudges: 1 | 2`):
   prunes rows older than 30 days on open. When not `"off"`, `verify/hook.ts`
   (`edit`/`write`/`patch`/`apply_patch`), `ast-grep/tools.ts` (`rewrite` with `apply: true`
@@ -438,11 +460,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   are exempt; `judge` nodes are not. The DAG is scheduling, not privilege.
   `/start-work` runs persist `authorizedPlan` and Atlas node fingerprints in
   `dag_authorizations`; `checkAtlas` rejects amended Atlas nodes.
-- Every Iolaus Agent and category lane is registered with a pinned model. The
-  model comes only from global `IOLAUS_HOME/iolaus.json` `models` (config-first, no
-  built-in default chain). Iolaus does not check provider connectivity or
-  subscription; a lane the config does not name is not registered. A DAG node may omit `model` to run on its lane's
-  configured model.
+- Lane models come only from global `IOLAUS_HOME/iolaus.json`; unconfigured lanes are not registered.
+  Iolaus does not probe provider connectivity or subscriptions. Nodes may inherit their lane model.
 - Restart recovery never replays a prompt. It starts once the plugin has finished
   registering (`recoveryReady`, resolved at the end of setup, so settled and launched
   nodes see every hook, tool and RPC). A replacement host scope takes over the canonical
@@ -483,7 +502,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `review: true | "judge" | "agent"`, or `reviewKind`. All templates accept `review: false`
   to omit review and loops (conflicting `review` and `reviewKind` values are rejected),
   `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"`
-  (default `"fresh"`, setting `sessionFrom` on `"agent"` reviews). Reviewed `plan-review`,
+  (default `"same-session"` for routine agent reviews; explicit `tier: "heavy"`, `hyperplan` and `team` default
+  to `"fresh"`; explicit overrides win, setting `sessionFrom` on same-session agent reviews). Reviewed `plan-review`,
   `goal-review`, and `ultrawork` runs start with one review and carry a `loop` spec
   (`reuseSession: true`, `deltaReview: true`, `stopOnRepeat: true` by default): a FAIL
   appends `plan<n>`/`work<n>` (reusing `previousWork` via `sessionFrom` when `reuseSession !== false`,
@@ -540,7 +560,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Prometheus and Sisyphus, so every Iolaus primary is refused it.
 - `src/roles/` owns the four primaries' roles, enforced in code. `tool.hook("execute.before")`
   resolves a policy per call (`guard.ts`): Prometheus is `planner` (writes only
-  `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `docs/adr/`; no shell; only the
+  `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`; no shell; only the
   `hyperplan` template), a session a planner started is `planning` (same, plus no
   applied codemods; recorded from the `<iolaus-planning>` notice the guard appends
   to its subagent and DAG node prompts), Atlas is `atlas-unbound` (read only) until
@@ -575,7 +595,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but
   Hephaestus. Hephaestus renders its GPT variant on GPT models
   and the generic GPT body elsewhere. `script/qa-roles.mjs` is the live QA.
-- `ultrawork` and `hyperplan` are DAG modes (`src/prompts/mode-dag.ts`). The
+- `ultrawork` and `hyperplan` are DAG modes (`src/prompts/modes/mode-dag.ts`). The
   session that received `/ultrawork` or `/hyperplan` gets the OMO
   mode prompt plus an `<iolaus-mode-dag>` block telling it to `create` the
   matching template and remain available for user interaction (calling `wait`
@@ -608,6 +628,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   records the explicit tier or null.
 - The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
+  `dialog.tsx` owns selection, tabs, focus, keymaps and navigation; `dialog-actions.ts` owns action eligibility,
+  captured RPC targets and nested-dialog restoration; `flow-graph.tsx` owns graph measurement and reveal;
+  `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. `progress.tsx` is a leaf
+  shared by sidebar and dialog. Pass reactive accessors and intent callbacks across these modules.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
   use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
@@ -651,8 +675,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and the `Enter/o session` footer. All flows filters use inverted active pills with stable padding.
   Idle icon buttons use the raised surface. Indistinguishable raised/dialog tokens get a subtle tint.
   The raised, aligned Key-Value metadata card scrolls with
-  Markdown and resets on node/tab changes. Status retains the full execution model; Failed and Fallbacks use short model
-  labels with full-ID family icons. Fallbacks appear only after a model failure. Dependencies show only fan-in/fan-out in
+  Markdown and resets on node/tab changes. Status retains the full execution model; the unified Fallback chain uses short
+  model labels with full-ID icons: struck-through failed attempts, active/completed current model (tagged for rescue),
+  then pending models. It appears only after model failure/rescue; starting a retry clears stale errors. Session shows
+  reuse switches or `fresh (reason)` when reuse falls back. Dependencies show only fan-in/fan-out in
   split mode, all nonempty edges on narrow pages, and never empty endpoints. Metadata icons composite onto the exact
   raised card backdrop; graph icons retain the dialog backdrop. `model-icon.tsx` shares renderer-owned native images,
   retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching
@@ -683,14 +709,16 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   cursor `{updatedAt, runID}` returned as `nextCursor` when an older page exists.
   Both return the session's full project-scoped `total`. RPC output omits
   undefined fields (host validates JSON before the schema).
-  Graph content remeasurement does not restart selected-card reveal; manual scrolling is retained.
+  Graph reveal tracks only selection, content width, measured graph width, terminal height and detail visibility.
+  Content-height remeasurement does not restart it; manual scrolling is retained. Keep `FlowGraph` mounted while
+  its narrow-page scrollbox is hidden. `tests/tui-dialog-modules.test.ts` exercises these triggers and action capture/restoration.
   Do not claim a feature as
   implemented until its runtime QA evidence exists under `.iolaus/evidence/`.
 
 ## Verification
 
-Use Bun for development. Verify model routing, registration, configuration, native tool contracts, and shipped-copy equality. Do not test authored prose wording, section order, or length. Standard test checks include `bun test` (unit and steering regression suites), `bun run typecheck`, `bun run check:package` (build and active manifest hashes), and `bun run check:reference` (800 snapshot files).
+Use Bun: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, `bun test`, then `bun pm pack --dry-run`. Verify routing, registration, native contracts and release integrity, not authored prose wording/order/length. For release sign-off, unpack a real `bun pm pack` tarball outside the repository and import `dist/prompts.js` without workspace packages or `node_modules`; remove the tarball and temporary directory afterwards.
 
-Runtime changes require a real OpenCode session in an isolated HOME/XDG sandbox with a local mock model. Record positive and negative cases, host-state isolation and process cleanup as compact receipts in `.iolaus/evidence/`. Run `node script/qa-flow-communication.mjs <evidence-dir>` for wake, reply and host-prompt recovery, `qa-flow-steering.mjs` for admission races, and `qa-tui.mjs` for interactive dialogs. OpenCode 2.4.3 receipts are indexed in `.iolaus/evidence/opencode-2.4/`; `opencode-2.3/` and `flow-steering-sdk/` describe earlier host and notice behavior.
+Runtime changes require real OpenCode sessions in isolated HOME/XDG sandboxes against the final build. Retain compact receipts under `.iolaus/evidence/`: host version, build hashes, commands, positive/negative verdicts, isolation and process cleanup. The final refactor index is `.iolaus/evidence/modular-refactor/README.md`; older directories retain historical host behavior. Use `qa-live.mjs`, `qa-prompt-lanes.mjs --compact`, `qa-roles.mjs`, both TUI drivers, and the communication, steering, recovery, rescue and subagent-batch drivers for full sign-off. Report failures explicitly; stop only QA-owned processes and preserve unrelated user sessions.
 
 Deliver changes through task-owned worktrees and pull requests. Preserve user changes and merge using merge commits after the relevant checks pass.

@@ -1,10 +1,13 @@
-import { isAbsolute, relative, resolve, sep } from "node:path"
-import { MUTATION_TOOLS } from "../verify/config"
+import { relative, resolve, sep } from "node:path"
+import { relativeInside } from "../shared/paths"
+import { asRecord } from "../shared/record"
+import { PLANS_DIR } from "../config/home"
+import { MUTATION_TOOLS } from "../config/verification"
 import { mutatedPaths } from "../verify/run"
 import { expandTemplate } from "../dag/templates"
 import { FLOW_TOOL_NAME } from "../dag/tool"
-import { SESSION_INTERRUPT_TOOL } from "../session-tools"
-import { PLANNING_MARKER, PLANNING_NOTICE, PLANS_DIR } from "./plan"
+import { SESSION_INTERRUPT_TOOL } from "../host/session-tools"
+import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 
 /**
  * Role policy for one tool call, decided in code before the tool runs.
@@ -47,19 +50,15 @@ export const PLANNER_TEMPLATES: ReadonlySet<string> = new Set(["hyperplan"])
 
 export function plannerWritable(directory: string, path: string): boolean {
   const rel = relative(directory, resolve(directory, path)).split(sep).join("/")
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false
+  if (!rel || rel.startsWith("..") || !relativeInside(rel)) return false
   return rel.startsWith(`${PLANS_DIR}/`) || rel === "CONTEXT.md" || rel === "CONTEXT-MAP.md" || rel.endsWith("/CONTEXT.md")
     || ["GLOSSARY.md", "GLOSSARY-MAP.md"].some((name) => rel === name || rel.endsWith(`/${name}`))
     || rel.startsWith("docs/adr/") || rel.includes("/docs/adr/")
 }
 
-function record(input: unknown): Record<string, unknown> | undefined {
-  return typeof input === "object" && input !== null && !Array.isArray(input) ? input as Record<string, unknown> : undefined
-}
-
-const appliesCodemod = (tool: string, input: unknown) => tool.startsWith("ast_grep") && record(input)?.apply === true
-const startsWork = (input: unknown) => ["create", "amend"].includes(String(record(input)?.action))
-const steersWork = (input: unknown) => record(input)?.action === "steer"
+const appliesCodemod = (tool: string, input: unknown) => tool.startsWith("ast_grep") && asRecord(input)?.apply === true
+const startsWork = (input: unknown) => ["create", "amend"].includes(String(asRecord(input)?.action))
+const steersWork = (input: unknown) => asRecord(input)?.action === "steer"
 const changes = (tool: string, input: unknown) => MUTATION_TOOLS.has(tool) || tool === "shell" || tool === "subagent" || tool === SESSION_INTERRUPT_TOOL || appliesCodemod(tool, input)
 
 export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan with Prometheus into .iolaus/plans/<plan>/, then run /start-work <plan>. Until then Atlas may read but not edit, run shell, delegate or start DAG runs."
@@ -84,8 +83,8 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
   if (tool === "shell") return "Planning sessions run no shell commands. Use read, grep, glob and ast_grep search to inspect the workspace."
   if (policy === "planning" && appliesCodemod(tool, input)) return "Planning sessions may not apply codemods; preview with apply: false."
   if (tool === FLOW_TOOL_NAME && startsWork(input)) {
-    const template = record(record(input)?.template)?.template
-    if (record(input)?.definition === undefined && typeof template === "string" && !PLANNER_TEMPLATES.has(template)) {
+    const template = asRecord(asRecord(input)?.template)?.template
+    if (asRecord(input)?.definition === undefined && typeof template === "string" && !PLANNER_TEMPLATES.has(template)) {
       return `A planner may start only planning runs (${[...PLANNER_TEMPLATES].join(", ")}, or a custom definition, whose nodes then run read-only). "${template}" implements; it starts when the user runs /start-work <plan> or /ultrawork.`
     }
   }
@@ -103,14 +102,14 @@ function withNotice(prompt: string): string {
  * child's mode prompt. Mutates the tool input in place; the host runs the tool on it.
  */
 export function inheritPlanning(tool: string, input: unknown): boolean {
-  const args = record(input)
+  const args = asRecord(input)
   if (!args) return false
   if (tool === "subagent" && typeof args.prompt === "string") {
     args.prompt = withNotice(args.prompt)
     return true
   }
   if (tool !== FLOW_TOOL_NAME || !startsWork(args)) return false
-  let definition = record(args.definition)
+  let definition = asRecord(args.definition)
   if (!definition && args.template !== undefined) {
     try { definition = expandTemplate(args.template) as unknown as Record<string, unknown> } catch { return false }
   }
@@ -118,7 +117,7 @@ export function inheritPlanning(tool: string, input: unknown): boolean {
   args.definition = {
     ...definition,
     nodes: definition.nodes.map((node) => {
-      const value = record(node)
+      const value = asRecord(node)
       if (!value || value.kind === "gate" || value.kind === "judge" || typeof value.prompt !== "string") return node
       return { ...value, prompt: withNotice(value.prompt) }
     }),

@@ -74,7 +74,7 @@ ulw --no-review <task>
 - `iterations`: `1 | 2 | 3`（默认 `3`，仅适用于 `ultrawork`、`goal-review`、`plan-review`）。
   - 设为 `1` 时只做 1 轮审查，**关闭自动修复循环**（即使审查返回 `VERDICT: FAIL` 也不会生长 `fix1`/`review1`）。
 - `fixSessionReuse`: `boolean`（默认 `true`）。循环中生成的 `fix` 回合是否通过 `sessionFrom` 复用前一轮工作会话。
-- `reviewSessionMode`: `"fresh" | "same-session"`（默认 `"fresh"`）。当审查为 `"agent"` 形态时，设为 `"same-session"` 会让 `review` 节点通过 `sessionFrom` 在工作节点的同一个子会话中切换 agent/模型进行审查。
+- `reviewSessionMode`: `"fresh" | "same-session"`。常规单 worker 模板的 agent 审查默认 `"same-session"`，通过 `sessionFrom` 在工作节点会话中切换 agent/模型；显式 `tier: "heavy"`、`hyperplan`、`team` 默认 `"fresh"`。显式 `reviewSessionMode` 始终优先。`goal-review` / `plan-review` 默认开启审查不等于显式传入 heavy；未传 heavy 的 agent 审查仍默认复用。judge 无会话，不受此参数影响。
 - `gate`: `boolean`（默认 `true`）。设为 `false` 可去掉人类审批门。
 
 ### 2.3 完整 `iolaus_flow` JSON 示例
@@ -311,7 +311,7 @@ ulw --no-review <task>
   - 短上下文内的顺承检查或同目录后续修改。
 - **建议保持 `"fresh"`（不复用）**：
   - 长对话后上下文已逼近臃肿区，或已有多次压缩；
-  - 需要完全独立、不受“实现者自证偏见”影响的严格审计（例如安全、核心架构审查，`reviewSessionMode` 默认 `"fresh"`）；
+   - 需要完全独立、不受“实现者自证偏见”影响的严格审计（例如安全、核心架构审查，显式 `tier: "heavy"` 默认 `"fresh"`）；
   - 节点切换了工作目录 / 启用了独立 `worktree: true`，或处于并行分支上。
 
 ### 4.4 安全阀自动降级与 Provenance 字段解读
@@ -320,11 +320,13 @@ ulw --no-review <task>
 
 | `sessionReuseFallback` 值 | 触发原因 |
 |---|---|
-| `"context_budget_exceeded"` | 源会话历史超出安全水位：**消息数 > 80**、**序列化字符数 > 240,000**，或**已完成 compaction 次数 ≥ 2** |
+| `"context_budget_exceeded"` | 源会话超过 token 预算、**消息数 > 120** 或**已完成 compaction 次数 ≥ 2**；无 token 统计时使用剥离后的 **480,000 字符**预算 |
 | `"different_directory"` | 目标工作目录与源会话 `location.directory` 不一致（例如当前节点设置了 `worktree: true` 或不同 `directory`） |
 | `"session_unavailable"` | 源会话无法结算/读取、`outcome !== "succeeded"`，或执行身份校验未通过 |
 | `"host_unsupported"` | 当前宿主缺少 `session.switchModel` / `session.update`（或需要切 agent 时缺少 `switchAgent`） |
 | `"missing_source"` | 源节点未实际产出可用会话（例如上游节点被条件 `skipped`） |
+
+Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input + cache.read + cache.write`，按**目标模型** `limit.context` 设置 `min(floor(limit.context * 0.5), 240_000)`。200K / 400K / 1M 窗口分别允许 100K / 200K / 240K tokens；模型查询不可用时按 200K 窗口处理。有效 token 统计优先于 JSON 大小，不会被加密 reasoning 或 JSON 键开销误伤。无 token 统计时剥离 `native`、`providerMetadata` 和空/加密 reasoning 再测字符数。Runner 调用方可覆盖 `maxContextTokens`、`maxContextMessages`、`maxContextChars`；显式字符上限即使有 token 统计也生效，这些不是 Flow schema 配置字段。
 
 你可以通过 `iolaus_flow` 的 `action: "node"` 或 `action: "snapshot"` 在节点结果的 `result.provenance` 中查看：
 - 复用成功时：
@@ -454,7 +456,7 @@ ulw --no-review <task>
 
 #### 方式 2：TUI 详情面板与交互限制说明
 
-在 Flow TUI（`<leader>d` 或侧边栏点击节点）的详情卡片中，当前已展示 `Status`、`Dir`、`Failed`、`Fallbacks`、`Flow` 关系以及节点的 `Result` / `Task` Markdown 内容；`provenance.receipt` 与 `provenance.sessionReusedFrom` 尚未单独投影到 TUI 元数据卡片行中，如需核对完整结构化收据与复用详情，请以 `iolaus_flow` 的 `node` / `snapshot` 返回或下方 SQLite 查询为准。
+Flow TUI（`<leader>d` 或侧边栏点击节点）的详情卡片中，`Status` 保留完整 provider/model；统一的 `Fallback` 行按顺序展示带删除线的失败模型、当前模型（运行中 ▶ / 完成 ✓，owner rescue 标记 `(rescue)`）、待尝试模型，以箭头连接。仅配置 fallback 而未失败的首跑隐藏此行；新 attempt 开始时清除上一轮错误。`Session` 显示 `reused from <node>` 及 agent/model 切换，或 `fresh (<reason>)` 说明复用降级原因。`Receipt` 展示校验摘要；`Dir`、`Flow` 关系和 `Result` / `Task` Markdown 保持原有展示。完整 provenance 仍可通过 `node` / `snapshot` 或 SQLite 查询核对。
 
 #### 方式 3：直接查询 SQLite `iolaus.db`
 
@@ -491,7 +493,7 @@ WHERE run_id = '<run_id>';
 - 为避免复杂 shell 管道/串接导致误判部分失败命令为“成功”，`classifyShellCommand` 仅对**单条无串接命令**分类（包含 `;`、`&`、`|`、换行、反引号或 `$(` 会返回不记录）。请让 worker 分别执行独立的检查命令（例如先 `bun run typecheck`，再 `bun test`），或在回复中明确如实说明实际运行情况。
 
 **Q3：`sessionFrom` 会不会因为复用导致上下文爆炸或把两个并发节点写乱？**
-- 不会。图校验阶段会禁止多个可并行分支指向同一根会话；运行时若历史超过 80 条消息、240,000 JSON 字符或已压缩 ≥ 2 次，会自动触发 `context_budget_exceeded` 安全阀降级为新建独立会话，不会报错阻塞。
+- 图校验阶段禁止多个可并行分支指向同一根会话；运行时按第 4.4 节的目标窗口 token 预算、120 条消息与 2 次压缩护栏检查，缺少 token 统计时才使用剥离字符预算，超限后自动降级新会话。详情 `Session` 行会显示降级原因。
 
 **Q4：出现 `same_failure_signature` 早停后，为什么直接执行 `retry` 失败？**
 - 当连续两轮审查报出完全相同的阻断缺陷签名时，Iolaus 判定继续自动修补无法收敛，因此拒绝无参数的整轮 `retry`。请先查看最后两轮 `review` 节点的输出并与用户重新确认方案，随后再指定具体的 `node_id` 重试或启动新的 Flow。

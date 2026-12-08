@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { buildGeminiSisyphusJuniorPrompt } from "../src/omo/agents/sisyphus-junior/gemini"
+import { buildGeminiSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gemini"
 import { CATEGORY_NAMES } from "../src/prompts/catalog"
 import { renderAgent, renderCategory } from "../src/prompts/render"
 
@@ -8,7 +8,7 @@ const absentToolCalls = /\b(?:subagent|iolaus_flow|lsp_\w+|todowrite|todoread|ta
 for (const model of ["bryan/gemini-4-hydrogen", "bryan/gemini-4-carbon", "bryan/gemini-4-neon"]) {
   test(`${model} renders the Gemini worker contract as Junior and in every category`, () => {
     const worker = renderAgent("sisyphus-junior", { model })
-    expect(worker).toBe(buildGeminiSisyphusJuniorPrompt(false))
+    expect(worker).toBe(buildGeminiSisyphusJuniorPrompt())
     expect(worker).toContain("<completion>")
     expect(worker).not.toMatch(absentToolCalls)
     expect(worker).not.toContain("<Category_Context")

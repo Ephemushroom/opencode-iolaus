@@ -4,19 +4,22 @@ import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import { Session } from "@opencode/schema/session"
-import { registerAgents, registerModes, agentMarker, categoryMarker, modeDispatchText } from "../src/registration"
+import { registerAgents, registerModes, agentMarker, categoryMarker, modeDispatchText } from "../src/host/registration"
 import { evaluate } from "../src/ast-grep/permissions"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
-import { SESSION_INTERRUPT_TOOL } from "../src/session-tools"
-import { parseOptions } from "../src/options"
-import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX } from "../src/context"
+import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
+import { parseOptions } from "../src/config/options"
+import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX } from "../src/host/context"
 import { agentID, modeMarker, explicitMode, AGENT_NAMES, CATEGORY_NAMES, type AgentName } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
 import { bindNative, renderAgent, renderMode } from "../src/prompts/render"
-import {
-  EXPLORE_PROMPT_METADATA, LIBRARIAN_PROMPT_METADATA, MULTIMODAL_LOOKER_PROMPT_METADATA, ORACLE_PROMPT_METADATA,
-  metisPromptMetadata, momusPromptMetadata, type AgentPromptMetadata,
-} from "../src/omo/agents"
+import { EXPLORE_PROMPT_METADATA } from "../src/prompts/agents/specialists/explore"
+import { LIBRARIAN_PROMPT_METADATA } from "../src/prompts/agents/specialists/librarian"
+import { MULTIMODAL_LOOKER_PROMPT_METADATA } from "../src/prompts/agents/specialists/multimodal-looker"
+import { ORACLE_PROMPT_METADATA } from "../src/prompts/agents/specialists/oracle"
+import { metisPromptMetadata } from "../src/prompts/agents/specialists/metis"
+import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
+import { type AgentPromptMetadata } from "../src/prompts/sections/metadata"
 
 function registry() {
   const agents = new Map<string, ReturnType<AgentEditor["list"]>[number]>()
@@ -172,7 +175,7 @@ test("mode requires explicit marker and resets with the next user request", asyn
   const event = context("build")
   event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\nDo the work` }] }]
   await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
-  const { modeDagInstruction } = await import("../src/prompts/mode-dag")
+  const { modeDagInstruction } = await import("../src/prompts/modes/mode-dag")
   const ultraworkSystem = bindNative(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`)
   expect(event.system.at(-1)?.text).toBe(ultraworkSystem)
   const wake = context("build")
@@ -205,7 +208,7 @@ test("mode dispatch drops the native default prompt and keeps env, tool catalog 
   expect(texts[0]).toBe("# Your Model\n- Name: GPT-5.5")
   expect(texts[1]).toContain("# Code Mode")
   expect(texts[2]).toContain("project guidance")
-  const { modeDagInstruction } = await import("../src/prompts/mode-dag")
+  const { modeDagInstruction } = await import("../src/prompts/modes/mode-dag")
   expect(texts.at(-1)).toBe(bindNative(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`))
   expect(event.system).toHaveLength(4)
 })
@@ -253,7 +256,7 @@ test("omitted agent and mode selections disable their context paths", async () =
 })
 
 test("owner modes launch a Flow but scheduled work and loop fixes never receive their mode body", async () => {
-  const { modeDagInstruction, DAG_CHILD_MARKER } = await import("../src/prompts/mode-dag")
+  const { modeDagInstruction, DAG_CHILD_MARKER } = await import("../src/prompts/modes/mode-dag")
   const { expandTemplate } = await import("../src/dag/templates")
   expect(modeDagInstruction("ultrawork")).toContain('"template": "ultrawork"')
   expect(modeDagInstruction("hyperplan")).toContain('"template": "hyperplan"')
@@ -291,7 +294,7 @@ test("the Flow child contract filters tools before rendering even for a read-onl
 })
 
 test("outside a scheduled Flow, native question survives and a pasted marker does not grant ask access", async () => {
-  const { DAG_CHILD_MARKER } = await import("../src/prompts/mode-dag")
+  const { DAG_CHILD_MARKER } = await import("../src/prompts/modes/mode-dag")
   const sessions = [
     catalogs.session,
     { get: () => Effect.succeed({ parentID: "ses_parent", metadata: {} }) },
