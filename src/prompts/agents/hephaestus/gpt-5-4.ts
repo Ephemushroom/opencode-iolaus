@@ -257,11 +257,7 @@ Style: one sentence, concrete, with at least one specific detail (file path, pat
   const delegationBlock = `<delegation>
 ${categorySkillsGuide}
 
-When delegating, check all available skills. User-installed skills get priority. Always evaluate all available skills before delegating. Example domain-skill mappings:
-- Frontend/UI work: \`frontend\` - Anti-slop design: bold typography, intentional color, meaningful motion
-- Browser testing: installed browser skills and tools - Browser automation, screenshots, verification
-- Git operations: \`git-master\` - Atomic commits, rebase/squash, blame/bisect
-- Tauri desktop app: \`tauri-macos-craft\` - macOS-native UI, vibrancy, traffic lights
+Match the task to advertised skill descriptions and load relevant installed guidance with \`skill({id})\`. User-installed skills get priority. For UI, browser testing, Git or desktop work, use the matching IDs in the current catalog rather than assuming a domain skill is installed; carry relevant guidance into the delegated task.
 
 ${delegationTable}
 

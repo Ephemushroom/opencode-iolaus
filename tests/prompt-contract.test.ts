@@ -37,6 +37,7 @@ const ABSENT = [
   /team_(?:create|task|send|shutdown|delete|approve|list)/, /update_plan/, /oh-my-opencode/,
   // The retained planning skill is not shipped; the planner doctrine is the prompt.
   /`ulw-plan`|skill\(name="ulw-plan"\)/,
+  /git-master/, /tauri-macos-craft/, /`frontend`/,
   // There is no `plan` agent in the catalog, and goal tools are Hephaestus-only.
   // Commit discipline belongs to the user's authorization, not to a mode prompt.
   /agent:\s*"plan"/, /\bplan agent\b/i, /\bCommit frequently\b/,
@@ -101,6 +102,23 @@ test("tool display uses advertised native names without inventing tool families"
   ])
   expect(getToolsPromptDisplay(tools)).toBe("`grep`, `glob`")
   expectNoAbsentTools("Implement the task (including tests) and report its result.", "ordinary English")
+})
+
+test("visual-engineering delivers the same lane contract across model families without dead tools or orchestration", () => {
+  const contracts = ["google/gemini-4-hydrogen", "anthropic/claude-opus-5-5", "openai/gpt-6-astra"].map((model) => {
+    const body = renderCategory("visual-engineering", model)
+    expectNoAbsentTools(body, `visual-engineering ${model}`)
+    const contract = body.match(/<Category_Context name="visual-engineering">([\s\S]*?)<\/Category_Context>/)?.[1]
+    expect(contract).toBeDefined()
+    expect(contract).toContain("DESIGN.md")
+    expect(contract).toContain("skill({id})")
+    expect(contract).toContain("prefers-reduced-motion")
+    expect(contract).toMatch(/rendered result.*target surface/)
+    expect(contract).not.toMatch(/\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
+    if (model.startsWith("google/")) expect(body).not.toMatch(/\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
+    return contract
+  })
+  expect(new Set(contracts).size).toBe(1)
 })
 
 test("the flow section describes a capability, not a progress ledger", () => {
