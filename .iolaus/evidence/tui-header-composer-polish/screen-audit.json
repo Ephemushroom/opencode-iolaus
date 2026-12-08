@@ -1,0 +1,1952 @@
+{
+  "verdict": "PASS",
+  "screenCount": 258,
+  "hashes": {
+    "dist/index.js": "495b10b59d4b78edd7d0c4fcd8e46ad3dc2a58d9941376fbc23013dc7ccf956e",
+    "dist/tui.js": "7e0fc5fbe6a39834e77c53b470da491ce05cc1863c176f07582ec0854962e8eb",
+    "dist/prompts.js": "fc6c62caa93ebc6ad73e9fcb9fd80c30b8746fc4deb13d365a93fbc2f4d2fe77"
+  },
+  "colors": [
+    {
+      "suite": "qa-tui-dark",
+      "screen": "03-narrow-composer-status",
+      "title": {
+        "fg": "255,255,255",
+        "bg": "8,8,8",
+        "bold": true,
+        "strikethrough": false
+      },
+      "count": {
+        "fg": "128,128,128",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      },
+      "action": {
+        "fg": "255,255,255",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      },
+      "clock": {
+        "fg": "128,128,128",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      }
+    },
+    {
+      "suite": "qa-tui-dark",
+      "screen": "03-manual-hidden-sidebar",
+      "title": {
+        "fg": "255,255,255",
+        "bg": "8,8,8",
+        "bold": true,
+        "strikethrough": false
+      },
+      "count": {
+        "fg": "128,128,128",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      },
+      "action": {
+        "fg": "255,255,255",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      },
+      "clock": {
+        "fg": "128,128,128",
+        "bg": "8,8,8",
+        "bold": false,
+        "strikethrough": false
+      }
+    },
+    {
+      "suite": "qa-tui-light",
+      "screen": "03-narrow-composer-status",
+      "title": {
+        "fg": "16,16,16",
+        "bg": "255,255,255",
+        "bold": true,
+        "strikethrough": false
+      },
+      "count": {
+        "fg": "128,128,128",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      },
+      "action": {
+        "fg": "16,16,16",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      },
+      "clock": {
+        "fg": "128,128,128",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      }
+    },
+    {
+      "suite": "qa-tui-light",
+      "screen": "03-manual-hidden-sidebar",
+      "title": {
+        "fg": "16,16,16",
+        "bg": "255,255,255",
+        "bold": true,
+        "strikethrough": false
+      },
+      "count": {
+        "fg": "128,128,128",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      },
+      "action": {
+        "fg": "16,16,16",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      },
+      "clock": {
+        "fg": "128,128,128",
+        "bg": "255,255,255",
+        "bold": false,
+        "strikethrough": false
+      }
+    }
+  ],
+  "inventory": [
+    {
+      "file": "qa-tui-dark/01-agent-0.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-agent-1.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-agent-2.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-agent-3.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-agent-4.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-agent-footers.txt",
+      "rows": 5,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/01-idle.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-after-reviewing-graph.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-after-scroll.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-dialog-details-closed.txt",
+      "rows": 45,
+      "header": [
+        "⠸ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 3s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-dialog-scrolled-later.txt",
+      "rows": 45,
+      "header": [
+        "⠸ plan-review: IOLAUS_TUI_TASK                                                                                         ━━━━━━ 1/4 · 5s · Reviewing 1/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-dialog-scrolled.txt",
+      "rows": 45,
+      "header": [
+        "⠇ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 4s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-dialog-while-running-details.txt",
+      "rows": 45,
+      "header": [
+        "⠙ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-dialog-while-running.txt",
+      "rows": 45,
+      "header": [
+        "⠇ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-graph-reviewing.txt",
+      "rows": 45,
+      "header": [
+        "⠧ plan-review: IOLAUS_TUI_TASK                                                                                         ━━━━━━ 1/4 · 6s · Reviewing 1/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-running.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/02-sidebar-reviewing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-before-enter-child.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 21s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-child-during-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-clicked-first-review-result.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 15s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-clicked-first-review-task.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 15s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-clicked-first-review.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 14s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-clicked-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-clicked-open-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-collapse-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 9s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-composer-typing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dag-dialog-graph.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 6s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dag-dialog.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 6s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-closed-by-x.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 9s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-first-esc.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 11s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-narrow-graph.txt",
+      "rows": 30,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK",
+        "━━━━━━ 4/6 · gen 2 · waiting approval · 7s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-narrow.txt",
+      "rows": 30,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK",
+        "━━━━━━ 4/6 · gen 2 · waiting approval · 7s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-reopened-for-esc.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 10s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-dialog-split-before-close.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 8s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-escape-to-composer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-first-review-failed.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 21s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-gate-waiting.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-manual-hidden-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 12s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-manual-hidden-typing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 13s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-manual-shown-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-narrow-after-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 4s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-narrow-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 3s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-narrow-composer-status.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 2s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-narrow-status-clicked.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK    ━━━━━━ 4/6 · gen 2 · waiting approval · 3s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-narrow-status-details.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK    ━━━━━━ 4/6 · gen 2 · waiting approval · 4s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-open-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 17s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-outer-click-closed.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-outer-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 8s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-owner-during-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-owner-hidden-after-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 26s"
+      ]
+    },
+    {
+      "file": "qa-tui-dark/03-owner-shown-after-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-previous-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-reopened-after-outer-close.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 10s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-reopened-dialog.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 27s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-review-downstream.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-revise-after-click-return.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 20s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-revise-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/03-wide-composer-absent.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/04-completed.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK                                                                    ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/05-opened-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/05-theme-switched.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-command-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-details-from-narrow-list.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK              ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-details-from-palette.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK                                                                    ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-draft-after-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-list-close-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-list-close-hover.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-list-from-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-list-reopened.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-list-with-hidden-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-narrow-finished-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-returned-owner-later.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-returned-owner.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/06-typing-after-dialog.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/07-question-dialog.txt",
+      "rows": 45,
+      "header": [
+        "? TUI question                                                                                                         ━━━━━━ 0/1 · waiting reply · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/07-question-graph.txt",
+      "rows": 45,
+      "header": [
+        "? TUI question                                                                                                         ━━━━━━ 0/1 · waiting reply · 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/07-question-no-popup.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/07-reply-completed.txt",
+      "rows": 45,
+      "header": [
+        "✓ TUI question                                                                                                                 ━━━━━━ 1/1 · done in 3s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/07-reply-prompt.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/08-invalid-number.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/08-optional-integer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/08-optional-number.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/08-required-name.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/08-submit-form.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-back-to-list.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-details-from-list.txt",
+      "rows": 45,
+      "header": [
+        "┃  ✓ TUI history 3                                                                                                                ━━━━━━ 1/1 · done in 0s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-escape-to-draft.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-graph-from-list.txt",
+      "rows": 45,
+      "header": [
+        "✓ TUI history 3                                                                                                                ━━━━━━ 1/1 · done in 0s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-list-filtered.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-list-from-footer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-list-from-shortcut.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-list-second-selected.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-narrow-list.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/09-sidebar-history.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-before-key.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-end-of-page.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-oldest-details.txt",
+      "rows": 45,
+      "header": [
+        "┃  ✓ Seeded history 001                                                                                                           ━━━━━━ 1/1 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-oldest-graph.txt",
+      "rows": 45,
+      "header": [
+        "✓ Seeded history 001                                                                                                           ━━━━━━ 1/1 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-oldest.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-page-1.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-page-2.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-page-3.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-history-restored.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-dark/10-sidebar-full-total.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-0.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-1.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-2.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-3.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-4.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-agent-footers.txt",
+      "rows": 5,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/01-idle.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-after-reviewing-graph.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-after-scroll.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-dialog-details-closed.txt",
+      "rows": 45,
+      "header": [
+        "⠸ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 3s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-dialog-scrolled-later.txt",
+      "rows": 45,
+      "header": [
+        "⠸ plan-review: IOLAUS_TUI_TASK                                                                                         ━━━━━━ 1/4 · 5s · Reviewing 1/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-dialog-scrolled.txt",
+      "rows": 45,
+      "header": [
+        "⠇ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 4s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-dialog-while-running-details.txt",
+      "rows": 45,
+      "header": [
+        "⠙ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-dialog-while-running.txt",
+      "rows": 45,
+      "header": [
+        "⠇ plan-review: IOLAUS_TUI_TASK                                                                                                         ━━━━━━ 0/4 · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-graph-reviewing.txt",
+      "rows": 45,
+      "header": [
+        "⠧ plan-review: IOLAUS_TUI_TASK                                                                                         ━━━━━━ 1/4 · 6s · Reviewing 1/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-running.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/02-sidebar-reviewing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-before-enter-child.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 21s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-child-during-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-clicked-first-review-result.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 15s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-clicked-first-review-task.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 15s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-clicked-first-review.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 14s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-clicked-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-clicked-open-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-collapse-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 9s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-composer-typing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dag-dialog-graph.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 6s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dag-dialog.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 6s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-closed-by-x.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 9s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-first-esc.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 11s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-narrow-graph.txt",
+      "rows": 30,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK",
+        "━━━━━━ 4/6 · gen 2 · waiting approval · 7s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-narrow.txt",
+      "rows": 30,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK",
+        "━━━━━━ 4/6 · gen 2 · waiting approval · 7s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-reopened-for-esc.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 10s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-dialog-split-before-close.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 8s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-escape-to-composer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-first-review-failed.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 21s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-gate-waiting.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-manual-hidden-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 12s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-manual-hidden-typing.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 13s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-manual-shown-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-narrow-after-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 4s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-narrow-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 3s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-narrow-composer-status.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan        waiting 2s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-narrow-status-clicked.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK    ━━━━━━ 4/6 · gen 2 · waiting approval · 3s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-narrow-status-details.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK    ━━━━━━ 4/6 · gen 2 · waiting approval · 4s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-open-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 17s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-outer-click-closed.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-outer-hover.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                          ━━━━━━ 4/6 · gen 2 · waiting approval · 8s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-owner-during-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-owner-hidden-after-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ plan-review: IOLAUS_TUI_TASK · 4/6 · awaiting approval: Approve the plan                                                                   waiting 26s"
+      ]
+    },
+    {
+      "file": "qa-tui-light/03-owner-shown-after-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-previous-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-reopened-after-outer-close.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 10s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-reopened-dialog.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 27s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-review-downstream.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-revise-after-click-return.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 20s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-revise-node.txt",
+      "rows": 45,
+      "header": [
+        "⏸ plan-review: IOLAUS_TUI_TASK                                                         ━━━━━━ 4/6 · gen 2 · waiting approval · 16s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/03-wide-composer-absent.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/04-completed.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK                                                                    ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/05-opened-child.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/05-theme-switched.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-command-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-details-from-narrow-list.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK              ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-details-from-palette.txt",
+      "rows": 45,
+      "header": [
+        "✓ plan-review: IOLAUS_TUI_TASK                                                                    ━━━━━━ 6/6 · gen 2 · done in 39s · Review passed 2/3"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-draft-after-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-list-close-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-list-close-hover.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-list-from-palette.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-list-reopened.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-list-with-hidden-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-narrow-finished-run.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-returned-owner-later.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-returned-owner.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/06-typing-after-dialog.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/07-question-dialog.txt",
+      "rows": 45,
+      "header": [
+        "? TUI question                                                                                                         ━━━━━━ 0/1 · waiting reply · 2s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/07-question-graph.txt",
+      "rows": 45,
+      "header": [
+        "? TUI question                                                                                                         ━━━━━━ 0/1 · waiting reply · 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/07-question-no-popup.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/07-reply-completed.txt",
+      "rows": 45,
+      "header": [
+        "✓ TUI question                                                                                                                 ━━━━━━ 1/1 · done in 3s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/07-reply-prompt.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/08-invalid-number.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/08-optional-integer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/08-optional-number.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/08-required-name.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/08-submit-form.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-back-to-list.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-details-from-list.txt",
+      "rows": 45,
+      "header": [
+        "┃  ✓ TUI history 3                                                                                                                ━━━━━━ 1/1 · done in 0s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-escape-to-draft.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-graph-from-list.txt",
+      "rows": 45,
+      "header": [
+        "✓ TUI history 3                                                                                                                ━━━━━━ 1/1 · done in 0s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-list-filtered.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-list-from-footer.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-list-from-shortcut.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-list-second-selected.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-narrow-list.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/09-sidebar-history.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-before-click.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-before-key.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-end-of-page.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-oldest-details.txt",
+      "rows": 45,
+      "header": [
+        "┃  ✓ Seeded history 001                                                                                                           ━━━━━━ 1/1 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-oldest-graph.txt",
+      "rows": 45,
+      "header": [
+        "✓ Seeded history 001                                                                                                           ━━━━━━ 1/1 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-oldest.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-page-1.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-page-2.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-page-3.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-history-restored.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-light/10-sidebar-full-total.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/01-idle.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/02-completed-sidebar.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/02-list-pills.txt",
+      "rows": 45,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/03-outer-close-hover.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/03-wide-graph-only-last-selected.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/03-wide-short-details-last-selected.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-medium.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards...ncate on an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-narrow-94.txt",
+      "rows": 30,
+      "header": [
+        "! Responsive seven pa...eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-narrow-short.txt",
+      "rows": 30,
+      "header": [
+        "! Responsive seven parallel cards who... truncate on an eighty-column screen",
+        "━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-narrow.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven paral...an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-restored.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/04-resize-wide-short.txt",
+      "rows": 24,
+      "header": [
+        "┃  ! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-close-hovered.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-close-idle.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-close-reopened.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-collapsed-by-icon.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-detail-wheel-scrolled.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-detail-wheel-settled.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-inline-code.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-long-result-bottom.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-long-result-page-up.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-long-result-top.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/05-task-markdown-tab.txt",
+      "rows": 45,
+      "header": [
+        "! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen           ━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/06-narrow-escape-to-graph.txt",
+      "rows": 30,
+      "header": [
+        "! Responsive seven parallel cards who... truncate on an eighty-column screen",
+        "━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/06-narrow-long-result-bottom.txt",
+      "rows": 30,
+      "header": [
+        "! Responsive seven parallel cards who... truncate on an eighty-column screen",
+        "━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/06-selection-resets-detail-scroll.txt",
+      "rows": 30,
+      "header": [
+        "! Responsive seven parallel cards who... truncate on an eighty-column screen",
+        "━━━━━━ 7/7 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/07-closed-draft.txt",
+      "rows": 30,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/08-fork-join-part-details.txt",
+      "rows": 45,
+      "header": [
+        "! Fork join                                                                                               ━━━━━━ 5/5 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/08-fork-join-part-selected.txt",
+      "rows": 45,
+      "header": [
+        "! Fork join                                                                                               ━━━━━━ 5/5 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-tui-responsive/08-fork-join.txt",
+      "rows": 45,
+      "header": [
+        "! Fork join                                                                                               ━━━━━━ 5/5 · done in 0s · Review: no verdict"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-cards.txt",
+      "rows": 45,
+      "header": [
+        "✓ Home Repo parallel                                                                                                                               ━━━━━━ 3/3 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-composer-shared-narrow.txt",
+      "rows": 30,
+      "header": [],
+      "composer": [
+        "⏸ Shared worktree header · 4/5 · awaiting approval: accept    waiting 5s"
+      ]
+    },
+    {
+      "file": "qa-home-repo/tui-composer-shared-wide.txt",
+      "rows": 45,
+      "header": [],
+      "composer": [
+        "⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                         @repo-a   ⎇ iolaus/f6725b4e-a  waiting 5s"
+      ]
+    },
+    {
+      "file": "qa-home-repo/tui-details.txt",
+      "rows": 45,
+      "header": [
+        "✓ Home Repo parallel                                                                                                                               ━━━━━━ 3/3 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-narrow.txt",
+      "rows": 30,
+      "header": [
+        "✓ Home Repo parallel                                 ━━━━━━ 3/3 · done in 1s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-shared-header.txt",
+      "rows": 45,
+      "header": [
+        "⏸ Shared worktree header                                                               ━━━━━━ 4/5 · waiting approval · 6s · Review passed   @repo-a   ⎇ iolaus/f6725b4e-a"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-shared-narrow-details.txt",
+      "rows": 30,
+      "header": [
+        "⏸ Shared worktree header",
+        "━━━━━━ 4/5 · waiting approval · 7s · Review passed   @repo-a   ⎇ iol...4e-a"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-shared-narrow.txt",
+      "rows": 30,
+      "header": [
+        "⏸ Shared worktree header",
+        "━━━━━━ 4/5 · waiting approval · 6s · Review passed   @repo-a   ⎇ iol...4e-a"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-home-repo/tui-shared-tight.txt",
+      "rows": 30,
+      "header": [
+        "⏸ Shared worktree header",
+        "━━━━━━ 4/5 · waiting approval · 6s · Review passed"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/01-composer-running.txt",
+      "rows": 44,
+      "header": [],
+      "composer": [
+        "⠦ QA cancel · 0/1 · Implement scoped change                                                                      ⎇ iolaus/tui-header-composer-polish  2s"
+      ]
+    },
+    {
+      "file": "qa-dag-recover/01-dialog-running.txt",
+      "rows": 44,
+      "header": [
+        "⠼ QA cancel                                                                                                                            ━━━━━━ 0/1 · 3s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/02-confirm-shown.txt",
+      "rows": 44,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/03-confirm-declined.txt",
+      "rows": 44,
+      "header": [
+        "⠹ QA cancel                                                                                                                            ━━━━━━ 0/1 · 5s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/04-confirm-again.txt",
+      "rows": 44,
+      "header": [],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/05-after-confirm.txt",
+      "rows": 44,
+      "header": [
+        "× QA cancel                                                                                                               ━━━━━━ 0/1 · cancelled in 6s"
+      ],
+      "composer": []
+    },
+    {
+      "file": "qa-dag-recover/05-cancelled-header.txt",
+      "rows": 44,
+      "header": [
+        "× QA cancel                                                                                                               ━━━━━━ 0/1 · cancelled in 6s"
+      ],
+      "composer": []
+    }
+  ]
+}

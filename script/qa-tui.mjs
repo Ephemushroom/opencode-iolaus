@@ -7,6 +7,7 @@ import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
 import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-controls.mjs"
+import { assertC3, assertH2 } from "./qa-tui-header.mjs"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
@@ -256,9 +257,9 @@ const click = (x, y) => {
   keys("-l", `\x1b[<0;${x + 1};${y + 1}m`)
 }
 const SIDEBAR_HEADER = /^\s*Iolaus\s*$/m
-const COMPOSER_STATUS = /Flow · plan-review: IOLAUS_TUI_TASK ·/
-const GATE_STATUS = /⏸ Flow · plan-review: IOLAUS_TUI_TASK · \d+\/6 · awaiting approval: approve · waiting \d+(?:s|m(?: \d+s)?)/
-const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*Flow · ${name}`)
+const COMPOSER_STATUS = /plan-review: IOLAUS_TUI_TASK · \d+\/\d+ ·/
+const GATE_STATUS = /⏸ plan-review: IOLAUS_TUI_TASK · \d+\/6 · awaiting approval: Approve the plan +waiting \d+(?:s|m(?: \d+s)?)/
+const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] ${name}`)
 const DIALOG = details("plan-review")
 const LIST = /All flows \((?:\d+ shown · )?\d+\/\d+ loaded\) +All +Flows +Calls +✕/
 const SHORTCUT = /All flows \(\d+\) · ctrl\+x d/i
@@ -355,7 +356,7 @@ try {
   assert.match(screens.runningDialog, DIALOG, "the dialog must open while a node runs")
   assert.doesNotMatch(screens.runningDialog, /Node details/, "opening generically without a nodeID must start in graph-only mode")
   assertBreathingRoom(screens.runningDialog, "02-dialog-while-running")
-  assert.match(screens.runningDialog, /Running: plan · Write the plan · prometheus · gpt-5\.5, momus · gpt-5\.5, sisyphus · gpt-5\.5/)
+  assertH2(screens.runningDialog, "plan-review: IOLAUS_TUI_TASK", { singleRow: true })
   assert.match(screens.runningDialog, /┃ ◎ prometheus +┃/, "the selected plan card must show its crisp model glyph and agent")
   assert.match(screens.runningDialog, /Awaiting review #1/)
   keys("Enter"); await sleep(600)
@@ -395,6 +396,7 @@ try {
   keys("C-x"); await sleep(150); keys("d")
   screens.reviewingGraph = await waitForScreen("02-graph-reviewing", /┏━ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Reviewing #1 ━+┓[^\n]*\n[^\n]*┃ › review\b/)
   assert.match(screens.reviewingGraph, DIALOG)
+  assertH2(screens.reviewingGraph, "plan-review: IOLAUS_TUI_TASK", { singleRow: true, review: "Reviewing 1/3" })
   assert.ok(!traceHas(/iolaus\.dag\.node\.completed.*"nodeID":"review"/), "the judge must still be held on the reviewing screen")
   keys("Escape")
   await waitForScreen("02-after-reviewing-graph", /^(?![\s\S]*‹ All flows)[\s\S]*Reviewing 1\/3/)
@@ -413,6 +415,7 @@ try {
   screens.narrowStatus = capture("03-narrow-composer-status")
   assert.doesNotMatch(strip(screens.narrowStatus), SIDEBAR_HEADER, "narrow layout must hide the sidebar")
   assert.match(strip(screens.narrowStatus), GATE_STATUS, "composer status must appear when the host hides the sidebar")
+  assertC3(screens.narrowStatus, readFileSync(join(evidence, "03-narrow-composer-status.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
   keys("-l", "nrw"); await sleep(300)
   const statusLines = capture("03-narrow-before-click").split("\n")
   const statusRow = statusLines.findIndex((line) => COMPOSER_STATUS.test(line))
@@ -453,6 +456,7 @@ try {
   assert.doesNotMatch(screens.dialogGraph, /Node details/, "opening without nodeID must start in graph-only view")
   assertBreathingRoom(screens.dialogGraph, "03-dag-dialog-graph")
   assert.match(screens.dialogGraph, /Awaiting approval: approve · Approve the plan/)
+  assertH2(screens.dialogGraph, "plan-review: IOLAUS_TUI_TASK", { singleRow: true, review: "Review passed 2/3", alert: /Awaiting approval: approve · Approve the plan/ })
   assert.match(screens.dialogGraph, /╭─ ✓ Review passed #2 ─+╮/, "the second review must be passed, not Done")
   assert.match(screens.dialogGraph, /┏━ ⏸ Waiting approval ━+┓/, "the selected card must use the heavy border with its status title")
   assert.match(screens.dialogGraph, /│ ↑ review1\b/, "the selected gate must mark the card it depends on")
@@ -478,6 +482,7 @@ try {
   tmux("resize-window", "-t", session, "-x", "80", "-y", "30"); await sleep(500)
   screens.narrowDialog = capture("03-dialog-narrow")
   assert.match(screens.narrowDialog, DIALOG)
+  assertH2(screens.narrowDialog, "plan-review: IOLAUS_TUI_TASK", { singleRow: false, review: "Review passed 2/3", alert: /Awaiting approval: approve · Approve the plan/ })
   assert.match(screens.narrowDialog, /‹ Graph/, "narrow 80-col detail view must switch to full-width page mode with ‹ Graph")
   assert.match(screens.narrowDialog, /Approval request/)
   assert.match(screens.narrowDialog, /After: review1 +· +Next: execute/, "narrow details must show linear dependencies without empty endpoints")
@@ -542,6 +547,7 @@ try {
   screens.manualHidden = capture("03-manual-hidden-sidebar")
   assert.doesNotMatch(strip(screens.manualHidden), SIDEBAR_HEADER, "the toggle must hide the sidebar")
   assert.match(strip(screens.manualHidden), GATE_STATUS, "composer status must appear when the user hides the sidebar on a wide terminal")
+  assertC3(screens.manualHidden, readFileSync(join(evidence, "03-manual-hidden-sidebar.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
   keys("-l", "hid"); await sleep(300)
   screens.manualTyping = capture("03-manual-hidden-typing")
   assert.match(screens.manualTyping, /hid/, "the composer must keep accepting input under the status line")

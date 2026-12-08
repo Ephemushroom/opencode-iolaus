@@ -2,19 +2,16 @@ import { usePlugin } from "@opencode/plugin/tui"
 import { measureEditText, type BoxRenderable } from "@opentui/core"
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
-import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { useDialogActions } from "./dialog-actions"
 import { FlowGraph, type FlowGraphHandle } from "./flow-graph"
 import { useDagData, useNow, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
 import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout"
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
-import { Progress } from "./progress"
+import { RunHeader, measureRunHeader } from "./run-header"
 import {
-  calibratedTheme, capsuleColors, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
-  progressBar, resolveDetailTab, runDoingSummary, runHeadline, runLabel, runLabelColor, runModelSummary,
-  runReviewSummary, runSharedWorktree, runStatusColor, runStatusGlyph, settledCount, showRunDoingSummary,
-  toneColor, type DetailTab,
+  calibratedTheme, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
+  resolveDetailTab, runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DetailTab,
 } from "./view"
 
 export function DagDialog(props: {
@@ -26,11 +23,6 @@ export function DagDialog(props: {
 }) {
   const context = usePlugin()
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
-  const rounded = roundedCapsuleSupport(context.renderer)
-  const capsules = createMemo(() => ({
-    worktree: capsuleColors(theme(), context.themeMode, "worktree"),
-    reference: capsuleColors(theme(), context.themeMode, "reference"),
-  }))
   const chips = createMemo(() => ({
     error: detailChipColors(theme(), context.themeMode, "error"),
     close: detailChipColors(theme(), context.themeMode, "close"),
@@ -55,7 +47,11 @@ export function DagDialog(props: {
   let graph: FlowGraphHandle | undefined
   let detail: NodeDetailsHandle | undefined
   const layout = createMemo(() => detailLayout(contentWidth(), detailOpen()))
-  const chromeRows = () => 9 - (run() && !showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
+  const headerLayout = createMemo(() => {
+    const value = run()
+    return value ? measureRunHeader(value, contentWidth(), now(), (text) => measureEditText(text, { widthMethod: context.renderer.widthMethod })) : undefined
+  })
+  const chromeRows = () => 8 - (headerLayout()?.singleRow ? 1 : 0) + (run() && showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
   const maxBody = createMemo(() => dialogBodyHeight(height(), chromeRows()))
   const bodyHeight = createMemo(() => detailOpen() ? maxBody() : Math.min(maxBody(), Math.max(6, graphContent())))
   const close = () => context.ui.dialog.clear()
@@ -165,60 +161,15 @@ export function DagDialog(props: {
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>
       <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>
-        {(value) => {
-          const prefix = () => value().observed ? "Calls · " : "Flow · "
-          return <box flexDirection="row" width="100%">
-            <text flexShrink={0} fg={theme().text.muted}>{prefix()}</text>
-            <text flexShrink={1} wrapMode="none" truncate fg={runLabelColor(value(), theme(), context.themeMode)} attributes={1}>{runLabel(value()).slice(prefix().length)}</text>
-          </box>
-        }}
+        {(value) => <RunHeader run={value()} context={context} theme={theme()} now={now()} layout={headerLayout()!} />}
       </Show>
       <Show when={state().status === "loading"}><text fg={theme().text.muted}>Loading flow...</text></Show>
       <Show when={state().status === "error"}><text fg={theme().text.feedback.error.base}>{state().error}</text></Show>
       <Show when={state().status === "ready" && !run()}><text fg={theme().text.muted}>This flow is no longer available.</text></Show>
       <Show when={run()}>{(value) => {
-        const review = () => runReviewSummary(value())
-        const shared = createMemo(() => runSharedWorktree(value()))
-        const statusText = () => `${runStatusGlyph(value(), frame())} ${runHeadline(value(), now())}  `
-        const sharedWidth = () => {
-          const bar = progressBar(settledCount(value()), value().nodes.length)
-          const progress = `${bar.done}${bar.rest} ${bar.count}${value().generation > 1 ? ` · gen ${value().generation}` : ""}`
-          const summary = review()
-          return contentWidth() - measureEditText(`${statusText()}${progress}${summary ? `  ·  ${summary.label}` : ""}`, { widthMethod: context.renderer.widthMethod }) - 2
-        }
-        const doing = () => runDoingSummary(value())
-        const models = () => {
-          const budget = Math.max(0, (contentWidth() || 80) - doing().length - 3)
-          return budget >= 16 ? runModelSummary(value(), budget) : ""
-        }
-        const outcomeColor = () => {
-          if (value().status === "failed") return theme().text.feedback.error.base
-          const rev = review()
-          if (value().status === "completed" && rev?.state === "failed") return theme().text.feedback.error.base
-          if (value().status === "completed" && rev?.state === "no_verdict") return theme().text.feedback.warning.base
-          return theme().text.muted
-        }
         return <>
-        <box flexDirection="row" width="100%" height={1} flexShrink={0}>
-          <text flexShrink={0} wrapMode="none" fg={runStatusColor(value(), theme(), context.themeMode)}>{statusText()}</text>
-          <box flexShrink={0} height={1}><Progress run={value()} context={context} theme={theme()} /></box>
-          <Show when={review()}>{(summary) => (
-            <text flexShrink={1} wrapMode="none" truncate fg={toneColor(summary().tone, theme(), context.themeMode)}>{`  ·  ${summary().label}`}</text>
-          )}</Show>
-          <Show when={shared()}>{(location) => <Show when={sharedWidth() >= 8}>
-            <box height={1} marginLeft={2} flexShrink={1} minWidth={0}>
-              <CapsuleRow width={sharedWidth()} rounded={rounded()} labels={[
-                ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),
-                { icon: "⎇", text: location().branch, ...capsules().worktree },
-              ]} />
-            </box>
-          </Show>}</Show>
-        </box>
         <Show when={showRunDoingSummary(value())}><box flexDirection="row" width="100%">
-          <text flexShrink={1} wrapMode="none" truncate fg={outcomeColor()}>{doing()}</text>
-          <Show when={models()}>{(summary) => (
-            <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{` · ${summary()}`}</text>
-          )}</Show>
+          <text flexShrink={1} wrapMode="none" truncate fg={runDialogAlertColor(value(), theme(), context.themeMode)}>{runDoingSummary(value())}</text>
         </box></Show>
         <box flexDirection="row" width="100%" height={bodyHeight()} flexShrink={0} marginTop={1} gap={layout().mode === "split" ? SPLIT_GAP : 0}>
           <FlowGraph context={context} theme={theme} run={value} current={current} selected={selected}

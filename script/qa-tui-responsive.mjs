@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import http from "node:http"
 import { once } from "node:events"
 import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-controls.mjs"
+import { assertH2 } from "./qa-tui-header.mjs"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
@@ -56,9 +57,9 @@ const fork = {
     forkNode("join", "Join the parts", "join", ["part-a", "part-b", "part-c"]),
   ],
 }
-const DIALOG = /Flow · Responsive seven/
+const DIALOG = /‹ All flows +✕[^\n]*\n[^\n]*! Responsive seven/
 const LIST = /All flows \(\d+\/\d+ loaded\) +All +Flows +Calls +✕/
-const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*Flow · ${title}`)
+const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[!✓] ${title}`)
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
@@ -221,6 +222,7 @@ try {
   assert.match(wideGraph, /7 in parallel/, "graph-only view must show the whole parallel wave")
   assert.match(wideGraph, /[│┃] +p1\b/, "graph-only view must retain its first row")
   assert.match(wideGraph, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the close icon")
+  assertH2(wideGraph, definition.name, { singleRow: true, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
   assertBreathingRoom(wideGraph, "03-wide-graph-only-last-selected")
   const wideGraphAnsi = readFileSync(join(evidence, "03-wide-graph-only-last-selected.ansi"), "utf8")
   const outerIdle = cellStyle(wideGraphAnsi, "✕")
@@ -246,13 +248,14 @@ try {
   assertBreathingRoom(wide, "03-wide-short-details-last-selected")
   checks.push("wide split: selected card and right detail drawer render side-by-side")
 
-  for (const [width, height, label] of [[100, 45, "narrow"], [80, 30, "narrow-short"], [160, 24, "wide-short"], [160, 45, "restored"]]) {
+  for (const [width, height, label] of [[118, 45, "medium"], [100, 45, "narrow"], [94, 30, "narrow-94"], [80, 30, "narrow-short"], [160, 24, "wide-short"], [160, 45, "restored"]]) {
     await resize(width, height)
     const screen = capture(`04-resize-${label}`)
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
     assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its close icon`)
+    assertH2(screen, "Responsive seven", { singleRow: width >= 94, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
     assert.match(screen, /Esc close details/, `${label} must retain a visible close hint`)
-    if (width === 80) {
+    if (width < 98) {
       assert.match(screen, /‹ Graph/, "80-col detail view must switch to full-width page mode with ‹ Graph")
       assert.match(screen, /SHORT_RESULT_7/, "80-col detail page must display the selected node result")
       assert.doesNotMatch(screen, /┃ › p7\b/, "80-col detail page must hide the graph until closed")
@@ -262,7 +265,7 @@ try {
       selectedCard(screen, "p7")
       if (height >= 30) assertBreathingRoom(screen, `04-resize-${label}`)
     }
-    checks.push(`${width}x${height}: selected last card survives resize (${width === 80 ? "page" : "split"} mode)`)
+    checks.push(`${width}x${height}: selected last card survives resize (${width < 98 ? "page" : "split"} mode)`)
   }
 
   await selectFirst()
@@ -411,7 +414,7 @@ try {
   keys("C-x"); await sleep(150); keys("d")
   await waitFor(() => LIST.test(pane()), "flow list before the fork-join dialog")
   keys("Enter")
-  await waitFor(() => /Flow · Fork join/.test(pane()) && /┌─+┼─+┐/.test(pane()), "fork-join graph rendered")
+   await waitFor(() => dialogHeader("Fork join").test(pane()) && /┌─+┼─+┐/.test(pane()), "fork-join graph rendered")
   const forkScreen = capture("08-fork-join")
   assert.doesNotMatch(forkScreen, /Node details/, "fork-join must open in graph-only mode")
   assertBreathingRoom(forkScreen, "08-fork-join")

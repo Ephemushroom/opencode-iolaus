@@ -61,6 +61,15 @@ import {
   rowStart,
   runActivity,
   runClock,
+  runComposerClock,
+  runComposerLayout,
+  runComposerWorktree,
+  runDialogAlertColor,
+  runDialogClock,
+  runDialogHeaderLayout,
+  runDialogReviewSummary,
+  runHeaderTitle,
+  runLabel,
   runDoingSummary,
   runHeadline,
   runLabelColor,
@@ -113,15 +122,117 @@ test("Calls deduplicate only IDs derived from their title, including truncated a
   expect(runDoingSummary({ ...run, observed: true, status: "running", nodes: [node("1-explore-foo", "running", [], { title: "Explore foo" })] })).toBe("Running: #1 Explore foo")
 })
 
-test("only ordinary single-node running headers omit the doing/models line", () => {
+test("dialog secondary row appears only for intervention, failure or abnormal completion", () => {
   const single = { ...run, status: "running", nodes: [node("work", "running")] }
   expect(showRunDoingSummary(single)).toBe(false)
   expect(showRunDoingSummary({ ...single, observed: true })).toBe(false)
-  expect(showRunDoingSummary({ ...single, nodes: [...single.nodes, node("next", "pending")] })).toBe(true)
-  for (const status of ["completed", "failed", "paused", "cancelled"]) expect(showRunDoingSummary({ ...single, status })).toBe(true)
+  expect(showRunDoingSummary({ ...single, nodes: [...single.nodes, node("next", "pending")] })).toBe(false)
+  for (const status of ["completed", "cancelled"]) expect(showRunDoingSummary({ ...single, status })).toBe(false)
+  for (const status of ["failed", "paused"]) expect(showRunDoingSummary({ ...single, status })).toBe(true)
   for (const status of ["waiting_input", "waiting_approval"]) expect(showRunDoingSummary({ ...single, nodes: [node("work", status)] })).toBe(true)
   expect(showRunDoingSummary({ ...single, nodes: [node("work", "running", [], { question: { id: "q", text: "Pick?", phase: "awaiting_answer", createdAt: 1 } })] })).toBe(true)
   expect(showRunDoingSummary({ ...single, nodes: [node("work", "running", [], { hostPrompts: [{ kind: "form", id: "f", sessionID: "s", directory: "/repo", title: "Pick" }] })] })).toBe(true)
+  expect(showRunDoingSummary({ ...single, status: "cancelled", nodes: [node("work", "waiting_input")] })).toBe(false)
+})
+
+test("H2/C3 titles remove only scheduled prefixes, preserving sidebar/list labels", () => {
+  expect(runHeaderTitle(run)).toEqual({ title: run.name })
+  expect(runLabel(run)).toBe(`Flow · ${run.name}`)
+  for (const observed of [
+    { ...run, observed: true },
+    { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" } as const },
+  ]) {
+    expect(runHeaderTitle(observed)).toEqual({ prefix: "Calls · ", title: runLabel(observed).slice(8) })
+    expect(runLabel(observed)).toMatch(/^Calls · /)
+  }
+})
+
+test("dialog and composer clocks retain waiting/terminal wording but not redundant running", () => {
+  const live = { ...run, status: "running", createdAt: 1000, updatedAt: 11000, nodes: [node("work", "running")] }
+  expect(runDialogClock(live, 31000)).toBe("30s")
+  expect(runComposerClock(live, 31000)).toBe("30s")
+  expect(runClock(live, 31000)).toBe("running 30s")
+  expect(runDialogClock({ ...live, createdAt: 0 }, 0)).toBe("0s")
+  const question = node("ask", "waiting_input")
+  const gate = node("gate", "waiting_approval", [], { kind: "gate" })
+  const prompt = node("prompt", "running", [], { hostPrompts: [{ kind: "form", id: "f", title: "Pick", sessionID: "s", directory: "/p" }] })
+  expect(runDialogClock({ ...live, nodes: [question] }, 31000)).toBe("waiting reply · 30s")
+  expect(runDialogClock({ ...live, nodes: [prompt] }, 31000)).toBe("waiting prompt · 30s")
+  expect(runDialogClock({ ...live, nodes: [gate] }, 31000)).toBe("waiting approval · 30s")
+  for (const [nodes, label] of [[[question], "reply"], [[gate], "approval"], [[question, gate], "reply & approval"]] as const) {
+    const waiting = { ...live, status: "paused", nodes: [...nodes] }
+    expect(runDialogClock(waiting, 31000)).toBe(`waiting ${label} · 20s`)
+    expect(runComposerClock(waiting, 31000)).toBe("waiting 20s")
+  }
+  for (const status of ["completed", "failed", "cancelled"]) {
+    const finished = { ...live, status }
+    expect(runDialogClock(finished, 999000)).toBe(runClock(finished, 31000))
+    expect(runComposerClock(finished, 999000)).toBe(runClock(finished, 31000))
+  }
+})
+
+test("H2 review and alert filters retain every non-pending review state", () => {
+  for (const [status, verdict, state] of [
+    ["pending", undefined, "pending"], ["ready", undefined, "pending"], ["running", undefined, "running"],
+    ["completed", "pass", "passed"], ["completed", "fail", "failed"], ["completed", undefined, "no_verdict"],
+    ["failed", undefined, "error"], ["cancelled", undefined, "cancelled"], ["skipped", undefined, "skipped"],
+  ] as const) {
+    const reviewed = { ...run, status: "completed", nodes: [node("review", status, [], { review: { verdict, round: 1 } })] }
+    expect(runDialogReviewSummary(reviewed)?.state).toBe(state === "pending" ? undefined : state)
+    expect(showRunDoingSummary(reviewed)).toBe(state === "failed" || state === "no_verdict")
+    expect(runDialogAlertColor(reviewed, theme)).toBe(state === "failed" ? theme.text.feedback.error.base : state === "no_verdict" ? theme.text.feedback.warning.base : theme.text.muted)
+  }
+  expect(runDialogReviewSummary({ ...run, nodes: [] })).toBeUndefined()
+  const question = node("ask", "waiting_input")
+  const gate = node("gate", "waiting_approval", [], { kind: "gate" })
+  const prompt = node("prompt", "running", [], { hostPrompts: [{ kind: "form", id: "f", title: "Pick", sessionID: "s", directory: "/p" }] })
+  const intervention = { ...run, status: "running", nodes: [node("sibling", "running"), question, gate, prompt] }
+  expect(runDoingSummary(intervention)).toBe("Awaiting reply: ask · Awaiting approval: gate · Awaiting host prompt: prompt")
+  expect(runDialogAlertColor(intervention, theme)).toBe(statusColor("waiting_input", theme))
+  expect(runDialogAlertColor({ ...intervention, nodes: [gate] }, theme)).toBe(theme.text.action.primary.base)
+  expect(runDialogAlertColor({ ...intervention, nodes: [prompt] }, theme)).toBe(theme.text.feedback.warning.base)
+  expect(runDialogAlertColor({ ...intervention, status: "failed" }, theme)).toBe(theme.text.feedback.error.base)
+})
+
+test("H2 budgets title and metadata before optional worktree capsules", () => {
+  expect(runDialogHeaderLayout(170, 25, 52, 32)).toMatchObject({ singleRow: true, capsuleWidth: 32 })
+  expect(runDialogHeaderLayout(74, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 20, titleWidth: 74, metadataWidth: 74 })
+  expect(runDialogHeaderLayout(62, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 0, titleWidth: 62, metadataWidth: 52 })
+  expect(runDialogHeaderLayout(70, 100, 45).singleRow).toBe(false)
+  expect(runDialogHeaderLayout(150, 100, 45).singleRow).toBe(true)
+  expect(runDialogHeaderLayout(74, 25, 65, 32).capsuleWidth).toBe(0)
+  expect(runDialogHeaderLayout(74, 25, 64, 32).capsuleWidth).toBe(8)
+  for (const width of [40, 62, 70, 84, 108, 150, 170]) for (const title of [8, 25, 100]) for (const metadata of [20, 52, 90]) {
+    const layout = runDialogHeaderLayout(width, title, metadata, 32)
+    expect(layout.titleWidth).toBeGreaterThanOrEqual(0)
+    expect(layout.metadataWidth).toBeLessThanOrEqual(width)
+    if (layout.singleRow) expect(layout.titleWidth + 2 + layout.metadataWidth).toBe(width)
+  }
+})
+
+test("C3 prefers a single active title and never guesses between distinct worktrees", () => {
+  const tree = { worktree: true, branch: "feature", reference: "repo" }
+  const live = node("work", "running", [], { ...tree, title: "Migrate PC + Mobile" })
+  const current = { ...run, nodes: [live] }
+  expect(runActivity(current)).toBe("Migrate PC + Mobile")
+  for (const title of [undefined, "", "   "]) expect(runActivity({ ...run, nodes: [{ ...live, title }] })).toBe("work")
+  for (const status of ["waiting_input", "waiting_approval"]) expect(runActivity({ ...run, nodes: [{ ...live, status }] })).toContain(": Migrate PC + Mobile")
+  expect(runComposerWorktree(current)).toEqual({ reference: "@repo", branch: "feature" })
+  expect(runComposerWorktree({ nodes: [{ ...live, status: "pending" }] })).toEqual(runComposerWorktree(current))
+  expect(runComposerWorktree({ nodes: [live, node("later", "pending")] })).toEqual(runComposerWorktree(current))
+  expect(runComposerWorktree({ nodes: [live, node("other", "running", [], tree)] })).toEqual(runComposerWorktree(current))
+  for (const other of [{ branch: "different" }, { reference: "different" }, { worktree: false }]) {
+    expect(runComposerWorktree({ nodes: [live, { ...live, id: "other", ...other }] })).toBeUndefined()
+  }
+  for (const extra of [{ branch: undefined }, { worktree: false }, { kind: "judge" }, { kind: "gate" }]) {
+    expect(runComposerWorktree({ nodes: [{ ...live, ...extra }] })).toBeUndefined()
+  }
+  expect(runComposerWorktree({ nodes: [] })).toBeUndefined()
+  expect(runComposerWorktree({ nodes: [node("a", "completed", [], tree), node("b", "pending", [], tree)] })).toEqual(runComposerWorktree(current))
+  expect(runComposerLayout(160, 25, 3, 30, 6, 35).capsuleWidth).toBe(35)
+  expect(runComposerLayout(87, 10, 3, 10, 6, 35).capsuleWidth).toBe(0)
+  expect(runComposerLayout(88, 80, 3, 80, 10, 35).capsuleWidth).toBe(0)
+  expect(runComposerLayout(88, 10, 3, 10, 6, 35).capsuleWidth).toBeGreaterThanOrEqual(10)
 })
 
 test("detail metadata trims agent kind, first attempt and isolated relationships", () => {
@@ -422,7 +533,7 @@ test("sidebar lists active runs first and keeps only recent history; running gly
 test("composer status names the gate, the running node, or the queue", () => {
   expect(runActivity(run)).toBe("awaiting approval: approve")
   const live = { ...run, status: "running", nodes: [node("plan", "running", [], { title: "Write the plan" }), node("review", "pending", ["plan"])] }
-  expect(runActivity(live)).toBe("plan · Write the plan")
+  expect(runActivity(live)).toBe("Write the plan")
   expect(runActivity({ ...live, nodes: [node("a", "running"), node("b", "starting")] })).toBe("a, b")
   expect(runActivity({ ...live, nodes: [node("a", "pending")] })).toBe("queued")
 })

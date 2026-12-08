@@ -1,0 +1,25 @@
+{
+  "verdict": "PASS",
+  "trackedPIDs": [
+    9398,
+    87664,
+    87776,
+    87604,
+    87529,
+    87665,
+    87777
+  ],
+  "survivors": [],
+  "qaFilesOpenByHostOrTmux": [],
+  "realHostSandboxSessionCounts": {
+    "session": 0,
+    "session_v2": 0
+  },
+  "removedTemporaryArtifacts": [
+    ".bun-501-c22f2ef692948d9e.node",
+    ".bun-501-8d8e500ac6016a7b.dylib",
+    ".bun-501-295fc1275a70d982.dylib",
+    "opencode/"
+  ],
+  "method": "After final drivers: ps process census, lsof open-file audit for every OpenCode/tmux process, tracked PID liveness, read-only host session-directory queries."
+}

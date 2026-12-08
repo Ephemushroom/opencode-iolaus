@@ -681,8 +681,15 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. The compact dialog header shows status, progress, review summary, activity/outcome
-  and models; ordinary single-node running flows omit the redundant activity/models line. Calls cards and detail headings
+  gates-first ordering in the overview. H2 (`run-header.tsx`) combines glyph/title and right-side six-cell progress,
+  clock and non-pending review in one measured row, falling back to two rows when narrow. Dialog/composer titles omit
+  `Flow ·` but retain muted `Calls ·`; sidebar/list labels and twelve-cell sidebar progress stay unchanged.
+  Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
+  C3 (`composer-line.tsx`) appears only with active runs and hidden sidebar: bold neutral title, muted numeric count,
+  title-first single-node activity and right-aligned clock; only glyphs/blocking actions are accented. Running clocks
+  omit `running`; waiting/terminal wording remains. Clicking still opens details; no composer shortcut hint.
+  C3 shows an unambiguous shared/active agent worktree only at widths >=88 with >=10 spare cells.
+  Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
   `icon-button.tsx` renders 3x1 anti-aliased rounded SDF pixel buttons: ExternalLink opens the session beside
@@ -712,8 +719,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   (only the branch glyph is slate blue), or muted non-default paths. Text and icons meet AA contrast;
   capsule fills separate from the dialog by at least 1.08:1 (neutral detail capsules: 1.10:1 against the metadata card).
   Two or more agent nodes all marked worktree with identical reference and branch hoist their shared capsules to the
-  single-row status/progress header, removing the card location row. Gates and judges do not participate; mixed locations
-  and single agents retain card capsules. Header capsules truncate to the remaining display cells or hide below eight cells,
+  H2 metadata row, removing the card location row. Gates and judges do not participate; mixed locations
+  and single agents retain card capsules. Header capsules truncate to remaining display cells or hide below eight cells
+  (also below 72 content cells),
   preserving status/progress and the narrow detail Worktree row. Known modern terminals use
   rounded Powerline caps, updated on capability detection; tmux, screen and unknown terminals use flat padded capsules.
   `CapsuleRow` budgets measured display cells within the card's inner width, preserving short labels and sharing space

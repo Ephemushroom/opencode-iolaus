@@ -6,6 +6,8 @@ import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
+import { assertH2 } from "./qa-tui-header.mjs"
+import { cellStyle } from "./qa-tui-controls.mjs"
 
 // Live QA for controller recovery and the confirmed cancel keybind. A real standalone TUI runs a DAG whose first node
 // is still working when the plugin hot-reloads (the host re-imports a rewritten dist); the new controller must pick the
@@ -60,7 +62,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const node = (id, prompt, dependsOn = []) => ({ id, title: id, agent: "sisyphus", model: "openai/gpt-5.5", prompt, dependsOn })
 const RUNS = {
   IOLAUS_QA_RECOVER: { name: "QA recover", nodes: [node("slow", "IOLAUS_NODE_SLOW"), node("after", "IOLAUS_NODE_AFTER", ["slow"])] },
-  IOLAUS_QA_CANCEL: { name: "QA cancel", nodes: [node("hang", "IOLAUS_NODE_HANG")] },
+  IOLAUS_QA_CANCEL: { name: "QA cancel", nodes: [{ ...node("hang", "IOLAUS_NODE_HANG"), title: "Implement scoped change" }] },
 }
 const mock = http.createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/v1/responses") return res.writeHead(404).end()
@@ -126,6 +128,7 @@ const screens = {}
 const capture = (name) => {
   const out = tmux("capture-pane", "-p", "-t", target).stdout ?? ""
   writeFileSync(join(evidence, `${name}.txt`), out.replace(/[ \t]+$/gm, "").replace(/\n+$/, "\n"))
+  writeFileSync(join(evidence, `${name}.ansi`), tmux("capture-pane", "-p", "-e", "-t", target).stdout ?? "")
   return (screens[name] = out)
 }
 const trace = () => existsSync(tracePath) ? readFileSync(tracePath, "utf8") : ""
@@ -178,9 +181,23 @@ try {
   keys("-l", "Run IOLAUS_QA_CANCEL"); keys("Enter")
   await waitFor(/iolaus\.dag\.node\.started.*"nodeID":"hang"/, 30000, "hang node start")
   await sleep(800)
+  keys("C-x"); await sleep(150); keys("b"); await sleep(600)
+  const composer = capture("01-composer-running").split("\n").find((line) => /QA cancel · 0\/1 ·/.test(line))
+  assert.ok(composer, "running C3 appears with the sidebar hidden")
+  assert.match(composer, /QA cancel · 0\/1 · Implement scoped change +(?:⎇ \S+ +)?\d+s\s*$/)
+  assert.doesNotMatch(composer, /Flow ·|running|\bhang\b|━|ctrl\+x d/i)
+  const composerAnsi = readFileSync(join(evidence, "01-composer-running.ansi"), "utf8")
+  const titleStyle = cellStyle(composerAnsi, "QA cancel ·")
+  const countStyle = cellStyle(composerAnsi, "0/1")
+  assert.equal(titleStyle.bold, true)
+  assert.notEqual(titleStyle.fg, countStyle.fg)
+  assert.equal(cellStyle(composerAnsi, "Implement scoped change").fg, countStyle.fg)
+  assert.equal(cellStyle(composerAnsi, composer.match(/\d+s\s*$/)[0].trim()).fg, countStyle.fg)
+  checks.push({ name: "running C3 title-first activity, grayscale hierarchy and bare elapsed clock", verdict: "PASS" })
+  keys("C-x"); await sleep(150); keys("b"); await sleep(600)
   keys("C-x"); await sleep(150); keys("d"); await sleep(800)
   capture("01-dialog-running")
-  assert.match(screens["01-dialog-running"], /Flow · QA cancel/)
+  assertH2(screens["01-dialog-running"], "QA cancel", { singleRow: true })
   assert.match(screens["01-dialog-running"], /c cancel/, "the footer must name the cancel keybind")
   assert.doesNotMatch(screens["01-dialog-running"], /\[Cancel (?:run|flow)\]/, "the clickable cancel text must be gone")
   keys("c"); await sleep(600)
@@ -190,7 +207,7 @@ try {
   capture("03-confirm-declined")
   assert.equal(runStatus("QA cancel"), "running", "declining must keep the run")
   assert.ok(!/iolaus\.tui\.action.*"action":"cancel"/.test(trace()), "declining must not send cancel")
-  assert.match(screens["03-confirm-declined"], /Flow · QA cancel/, "the details dialog must return after declining")
+  assertH2(screens["03-confirm-declined"], "QA cancel", { singleRow: true })
   keys("c"); await sleep(600)
   capture("04-confirm-again")
   assert.match(screens["04-confirm-again"], /Cancel flow\?/)
@@ -204,6 +221,9 @@ try {
   await waitFor(/iolaus\.tui\.cancel\.confirmed/, 5000, "cancel confirmation")
   await waitFor(/iolaus\.dag\.run\.cancelled/, 10000, "run cancelled")
   assert.equal(runStatus("QA cancel"), "cancelled")
+  const cancelled = capture("05-cancelled-header")
+  assertH2(cancelled, "QA cancel", { singleRow: true })
+  assert.match(cancelled, /━{6} 0\/1 · cancelled in \d/)
   checks.push({ name: "cancel keybind declines and confirms", verdict: "PASS" })
   // 3. Observed run: a native subagent call is running when the plugin reloads; its node must still settle.
   keys("Escape"); await sleep(300)

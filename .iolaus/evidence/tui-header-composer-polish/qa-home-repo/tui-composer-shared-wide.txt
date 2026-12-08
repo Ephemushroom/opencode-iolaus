@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃
+  ┃  QA_CASE:shared
+  ┃
+
+     + 1 tool
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 364ms · 5000.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 32ms · 5000.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                         @repo-a   ⎇ iolaus/f6725b4e-a  waiting 5s
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-home-repo/sandbox-EOZQOG/project:main    15 (0%) · $0.00  ctrl+p commands
+

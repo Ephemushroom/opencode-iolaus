@@ -1,0 +1,131 @@
+import assert from "node:assert/strict"
+import { mkdirSync, writeFileSync } from "node:fs"
+import type { Context } from "@opencode/plugin/tui/context"
+import { RGBA, measureEditText } from "@opentui/core"
+import { createTestRenderer } from "@opentui/core/testing"
+import { render } from "@opentui/solid"
+import { Show, createMemo, createSignal } from "solid-js"
+import { ComposerLine } from "../../src/tui/composer-line"
+import { RunHeader, measureRunHeader } from "../../src/tui/run-header"
+import { Progress } from "../../src/tui/progress"
+import { runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+
+for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
+const setup = await createTestRenderer({ width: 180, height: 12 })
+const { renderer } = setup
+const [width, setWidth] = createSignal(170)
+const [mode, setMode] = createSignal<ThemeMode>("dark")
+const theme = () => ({
+  background: { base: RGBA.fromHex(mode() === "dark" ? "#121212" : "#ffffff") },
+  text: {
+    base: RGBA.fromHex(mode() === "dark" ? "#eeeeee" : "#202020"),
+    muted: RGBA.fromHex(mode() === "dark" ? "#aaaaaa" : "#666666"), faint: RGBA.fromHex("#888888"),
+    action: { primary: { base: RGBA.fromHex("#5588cc") } },
+    feedback: { success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } },
+  },
+})
+const context = { renderer, get themeMode() { return mode() }, get theme() { return theme() } } as Context
+const agent = { kind: "agent", agent: "quick", model: "openai/gpt-5.5", status: "completed", dependsOn: [], attempt: 1, worktree: true, branch: "iolaus/12345678-a", reference: "repo-a" }
+const shared: DagViewRun = {
+  runID: "header", name: "Shared worktree header", status: "paused", generation: 1, createdAt: 1000, updatedAt: 11000,
+  nodes: ["first", "second", "third"].map((id) => ({ ...agent, id })),
+}
+shared.nodes.push({ ...agent, id: "review", kind: "judge", review: {} }, { ...agent, id: "accept", kind: "gate", status: "waiting_approval" })
+const [run, setRun] = createSignal(shared)
+const layout = createMemo(() => measureRunHeader(run(), width(), 31000, (text) => measureEditText(text, { widthMethod: renderer.widthMethod })))
+const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
+const samples: string[] = []
+try {
+  await render(() => <box width={width()} backgroundColor={theme().background.base}>
+    <box flexDirection="row" justifyContent="space-between"><text>‹ All flows</text><text>✕</text></box>
+    <RunHeader run={run()} context={context} theme={theme()} now={31000} layout={layout()} />
+    <Show when={showRunDoingSummary(run())}><text fg={runDialogAlertColor(run(), theme(), mode())}>{runDoingSummary(run())}</text></Show>
+    <text>BODY</text>
+    <ComposerLine run={run()} context={context} theme={theme()} now={31000} width={width()} onOpen={() => {}} />
+    <Progress run={run()} context={context} theme={theme()} />
+  </box>, renderer)
+  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [170, 74, 66]) {
+    setMode(nextMode)
+    setWidth(nextWidth)
+    await setup.flush()
+    await setup.renderOnce()
+    const screen = setup.captureCharFrame()
+    const lines = screen.split("\n")
+    const metadataRow = nextWidth === 170 ? 1 : 2
+    assert.match(lines[0], /‹ All flows +✕/)
+    assert.match(lines[1], /⏸ Shared worktree header/)
+    assert.match(lines[metadataRow], /━━━━━━ 4\/5 · waiting approval · 20s · Review: no verdict/)
+    assert.equal(lines[metadataRow].includes("⎇"), nextWidth !== 66)
+    if (nextWidth === 170) assert.match(lines[1], /@repo-a +⎇ iolaus\/12345678-a/)
+    assert.match(lines[metadataRow + 1], /Awaiting approval: accept/)
+    assert.equal(lines[metadataRow + 2].trim(), "BODY")
+    assert.match(lines[metadataRow + 4], /━━━━━━━━━━━━ 4\/5/)
+    assert.doesNotMatch(screen, /Flow ·|running ·|ctrl\+x d|quick · gpt/)
+    for (const line of lines) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, JSON.stringify({ nextWidth, line }))
+    samples.push(`${nextMode} ${nextWidth}\n${screen}`)
+  }
+  const live = { ...shared, name: "Migration", status: "running", nodes: [{ ...agent, id: "migrate", title: "Migrate PC + Mobile", status: "running" }] }
+  setRun(live)
+  setWidth(150)
+  await setup.flush()
+  const lines = setup.captureCharFrame().split("\n")
+  assert.match(lines[1], /Migration +━━━━━━ 0\/1 · 30s/)
+  assert.equal(lines[2].trim(), "BODY")
+  assert.match(lines[3], /Migration · 0\/1 · Migrate PC \+ Mobile/)
+  assert.match(lines[3], /@repo-a +⎇ iolaus\/12345678-a +30s/)
+  assert.doesNotMatch(lines[3], /migrate ·|running|Flow ·|━|ctrl\+x d/)
+  const spans = setup.captureSpans().lines[3].spans
+  const color = (text: string) => spans.find((span) => span.text.includes(text))!.fg.toInts()
+  assert.deepEqual(color("Migration"), theme().text.base.toInts())
+  assert.deepEqual(color("Migrate PC"), theme().text.muted.toInts())
+  assert.deepEqual(color("0/1"), theme().text.muted.toInts())
+  assert.deepEqual(color("30s"), theme().text.muted.toInts())
+  const reviewing = { ...live, generation: 2, reviewRounds: 3, nodes: [
+    { ...live.nodes[0], status: "completed" },
+    { ...agent, id: "review", kind: "judge", status: "pending", review: { round: 1 } },
+  ] }
+  setRun(reviewing)
+  await setup.flush()
+  const pendingHeader = setup.captureCharFrame().split("\n")
+  assert.match(pendingHeader[1], /━━━━━━ 1\/2 · gen 2 · 30s/)
+  assert.doesNotMatch(pendingHeader[1], /Awaiting review/)
+  assert.equal(pendingHeader[2].trim(), "BODY")
+  setRun({ ...reviewing, nodes: [reviewing.nodes[0], { ...reviewing.nodes[1], status: "running" }] })
+  await setup.flush()
+  assert.match(setup.captureCharFrame().split("\n")[1], /Reviewing 1\/3/)
+  assert.equal(setup.captureCharFrame().split("\n")[2].trim(), "BODY")
+  setRun({ ...reviewing, status: "completed", nodes: [reviewing.nodes[0], { ...reviewing.nodes[1], status: "completed", review: { round: 1, verdict: "pass" } }] })
+  await setup.flush()
+  assert.match(setup.captureCharFrame().split("\n")[1], /Review passed 1\/3/)
+  assert.equal(setup.captureCharFrame().split("\n")[2].trim(), "BODY")
+  for (const nextWidth of [70, 62, 40]) {
+    setWidth(nextWidth)
+    setRun({ ...live, name: "Migration ".repeat(12) })
+    await setup.flush()
+    const screen = setup.captureCharFrame()
+    const composer = screen.split("\n").find((line) => line.includes(" · 0/1 ·"))!
+    assert.ok(composer, screen)
+    assert.match(composer, /30s\s*$/)
+    assert.doesNotMatch(composer, /⎇|@repo/)
+  }
+  setWidth(150)
+  setRun({ ...live, observed: true, observedBatch: { kind: "request", id: "message-12345678" } })
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Calls · request 12345678/)
+  setRun({ ...live, status: "paused", nodes: [{ ...agent, id: "approve", title: "Approve the plan", status: "waiting_approval", kind: "gate" }] })
+  await setup.flush()
+  const waiting = setup.captureCharFrame().split("\n").find((line) => line.includes("awaiting approval:"))!
+  assert.match(waiting, /awaiting approval: Approve the plan/)
+  const waitingSpans = setup.captureSpans().lines.find((line) => line.spans.some((span) => span.text.includes("awaiting approval:")))!.spans
+  const activity = waitingSpans.find((span) => span.text.includes("awaiting approval:"))!
+  const glyph = waitingSpans.find((span) => span.text.includes("⏸"))!
+  assert.deepEqual(activity.fg.toInts(), glyph.fg.toInts())
+  assert.notDeepEqual(activity.fg.toInts(), theme().text.muted.toInts())
+  if (evidence) {
+    mkdirSync(evidence, { recursive: true })
+    writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n"))
+  }
+  console.log("RUN_CHROME_RENDER_PASS: H2 180/80/72, alert-only rows, C3 grayscale/action hierarchy, Calls, long titles, sidebar bar")
+} finally {
+  await setup.dispose()
+}

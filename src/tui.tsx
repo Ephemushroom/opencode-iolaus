@@ -5,6 +5,7 @@ import { trace } from "./shared/trace"
 import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/progress"
+import { ComposerLine } from "./tui/composer-line"
 import { openDagDialog, openDagListDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
 import { createSlotPresence, trackSlotPresence, type SlotPresence } from "./tui/presence"
@@ -13,7 +14,6 @@ import {
   borderTitle,
   calibratedTheme,
   describeNodeReview,
-  hostPromptCount,
   isActionableNode,
   isActiveRun,
   kindMark,
@@ -25,7 +25,6 @@ import {
   orderNodes,
   partitionRuns,
   pendingQuestionCount,
-  runActivity,
   runClock,
   runHeadline,
   runLabel,
@@ -125,14 +124,11 @@ function DagComposerStatus(props: { readonly sessionID: string; readonly context
   const now = useNow(200)
   const active = createMemo(() => runs().filter(isActiveRun))
   const shown = createMemo(() => !props.presence.visible(props.sessionID) && active().length > 0)
-  const lineStatus = (run: DagViewRun) => pendingQuestionCount(run) > 0 ? "waiting_input" : hostPromptCount(run) > 0 && run.status === "running" ? "running" : run.status
-  const lineGlyph = (run: DagViewRun) => pendingQuestionCount(run) > 0 && run.status === "paused" ? statusGlyph("waiting_input") : liveGlyph(run.status, Math.floor(now() / 200))
+  const [width, setWidth] = createSignal(Math.max(0, context.renderer.width - 4))
   return <Show when={shown()}>
-    <box flexDirection="column" paddingLeft={2} paddingRight={2}>
-      <For each={active()}>{(run) => <text wrapMode="none" truncate fg={statusColor(lineStatus(run), theme(), context.themeMode)}
-        onMouseUp={(event) => { if (event.button === 0) openDagDialog(context, props.sessionID, run.runID) }}>
-        {lineGlyph(run)} {runLabel(run)} · {settledCount(run)}/{run.nodes.length} · {runActivity(run)} · {runClock(run, now())}
-      </text>}</For>
+    <box flexDirection="column" paddingLeft={2} paddingRight={2} onSizeChange={function () { setWidth(Math.max(0, this.width - 4)) }}>
+      <For each={active()}>{(run) => <ComposerLine run={run} context={context} theme={theme()} now={now()} width={width()}
+        onOpen={() => openDagDialog(context, props.sessionID, run.runID)} />}</For>
     </box>
   </Show>
 }
