@@ -1,0 +1,318 @@
+[
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJkaXJlY3QiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJkaXJlY3QiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJkaXJlY3QiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_2",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f973ffelNHnbWWkwxSnTY). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJkaXJlY3QiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_2",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f973ffelNHnbWWkwxSnTY). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJuZXN0ZWQiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJuZXN0ZWQiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_6",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f8caffe824aAJgJtwnMjR). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJkaXJlY3QiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_2",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f973ffelNHnbWWkwxSnTY). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJuZXN0ZWQiLCJwcm9tcHQiOiJRQV9OQVRJVkUifX0=",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_6",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f8caffe824aAJgJtwnMjR). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_11",
+        "output": "Interrupted session ses_dab70f973ffelNHnbWWkwxSnTY."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY4Y2FmZmU4MjRhQUpnSnR3bk1qUlwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY4Y2FmZmU4MjRhQUpnSnR3bk1qUlwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_13",
+        "output": "Interrupted session ses_dab70f8caffe824aAJgJtwnMjR."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGZhYWVmZmVwdWpjYmlUcW82VEtISVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGZhYWVmZmVwdWpjYmlUcW82VEtISVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_15",
+        "output": "Error: [iolaus session] Interrupt requires a session in your own native subagent subtree with verified ancestry (up to 8 levels). Unrelated sessions and the calling session cannot be interrupted.\n    at <program>:1:14"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19taXNzaW5nX3FhXCJ9KSJ9fQ==",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19taXNzaW5nX3FhXCJ9KSJ9fQ==",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_17",
+        "output": "Error: [iolaus session] Interrupt target or ancestry is unavailable; ownership cannot be verified. No session was interrupted.\n    at <program>:1:14"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_20",
+        "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_23",
+        "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY5NzNmZmVsTkhuYldXa3d4U25UWVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_26",
+        "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNyZWF0ZSIsImRlZmluaXRpb24iOnsibmFtZSI6IkludGVycnVwdCBRQSIsIm5vZGVzIjpbeyJpZCI6IndvcmsiLCJhZ2VudCI6InNpc3lwaHVzIiwicHJvbXB0IjoiUUFfRkxPVyIsImRlcGVuZHNPbiI6W119LHsiaWQiOiJnYXRlIiwia2luZCI6ImdhdGUiLCJwcm9tcHQiOiJRQSBwZW5kaW5nIiwiZGVwZW5kc09uIjpbIndvcmsiXX1dfX19",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNyZWF0ZSIsImRlZmluaXRpb24iOnsibmFtZSI6IkludGVycnVwdCBRQSIsIm5vZGVzIjpbeyJpZCI6IndvcmsiLCJhZ2VudCI6InNpc3lwaHVzIiwicHJvbXB0IjoiUUFfRkxPVyIsImRlcGVuZHNPbiI6W119LHsiaWQiOiJnYXRlIiwia2luZCI6ImdhdGUiLCJwcm9tcHQiOiJRQSBwZW5kaW5nIiwiZGVwZW5kc09uIjpbIndvcmsiXX1dfX19",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_28",
+        "output": "{\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"name\":\"Interrupt QA\",\"definition\":{\"name\":\"Interrupt QA\",\"nodes\":[{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"}]},\"fingerprint\":\"93e85dc2aa3a92d8ae3d81c4af8429467a2bdeef153e011d2fda75ec5e78864e\",\"generation\":1,\"status\":\"running\",\"createdAt\":1796714989887,\"updatedAt\":1796714989888,\"nodes\":[{\"definition\":{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},\"fingerprint\":\"1693ee72cbb795616d9eddf86ce7e3d31824c19ae28e85ded0592f6c65aa0a49\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"createdAt\":1796714989887,\"updatedAt\":1796714989888},{\"definition\":{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"},\"fingerprint\":\"c140ade7794482ffe0d9c5db3bc30251e68cbd5d2eaffa517635e952a2f013b7\",\"status\":\"pending\",\"attempt\":0,\"createdAt\":1796714989887,\"updatedAt\":1796714989887}]}"
+      }
+    ]
+  },
+  {
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNyZWF0ZSIsImRlZmluaXRpb24iOnsibmFtZSI6IkludGVycnVwdCBRQSIsIm5vZGVzIjpbeyJpZCI6IndvcmsiLCJhZ2VudCI6InNpc3lwaHVzIiwicHJvbXB0IjoiUUFfRkxPVyIsImRlcGVuZHNPbiI6W119LHsiaWQiOiJnYXRlIiwia2luZCI6ImdhdGUiLCJwcm9tcHQiOiJRQSBwZW5kaW5nIiwiZGVwZW5kc09uIjpbIndvcmsiXX1dfX19",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_28",
+        "output": "{\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"name\":\"Interrupt QA\",\"definition\":{\"name\":\"Interrupt QA\",\"nodes\":[{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"}]},\"fingerprint\":\"93e85dc2aa3a92d8ae3d81c4af8429467a2bdeef153e011d2fda75ec5e78864e\",\"generation\":1,\"status\":\"running\",\"createdAt\":1796714989887,\"updatedAt\":1796714989888,\"nodes\":[{\"definition\":{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},\"fingerprint\":\"1693ee72cbb795616d9eddf86ce7e3d31824c19ae28e85ded0592f6c65aa0a49\",\"status\":\"starting\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"initial\":\"pending\",\"inputRevision\":0,\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"createdAt\":1796714989887,\"updatedAt\":1796714989888},{\"definition\":{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"},\"fingerprint\":\"c140ade7794482ffe0d9c5db3bc30251e68cbd5d2eaffa517635e952a2f013b7\",\"status\":\"pending\",\"attempt\":0,\"createdAt\":1796714989887,\"updatedAt\":1796714989887}]}"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6InNuYXBzaG90IiwicnVuX2lkIjoiMzEyNWUwNDQtYzRhZi00MjU1LWEwNTQtNGYzYzAzZjc0NDQyIn19",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6InNuYXBzaG90IiwicnVuX2lkIjoiMzEyNWUwNDQtYzRhZi00MjU1LWEwNTQtNGYzYzAzZjc0NDQyIn19",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_32",
+        "output": "{\"run\":{\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"name\":\"Interrupt QA\",\"definition\":{\"name\":\"Interrupt QA\",\"nodes\":[{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"}]},\"fingerprint\":\"93e85dc2aa3a92d8ae3d81c4af8429467a2bdeef153e011d2fda75ec5e78864e\",\"generation\":1,\"status\":\"paused\",\"createdAt\":1796714989887,\"updatedAt\":1796714990228,\"nodes\":[{\"definition\":{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},\"fingerprint\":\"1693ee72cbb795616d9eddf86ce7e3d31824c19ae28e85ded0592f6c65aa0a49\",\"status\":\"completed\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"initial\":\"admitted\",\"inputRevision\":0,\"receiptWatermark\":0,\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"result\":{\"attempt\":1,\"createdAt\":1796714990227,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE\"},\"provenance\":{\"agent\":\"sisyphus\",\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"status\":\"completed\"},\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"createdAt\":1796714989887,\"updatedAt\":1796714990227},{\"definition\":{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"},\"fingerprint\":\"c140ade7794482ffe0d9c5db3bc30251e68cbd5d2eaffa517635e952a2f013b7\",\"status\":\"waiting_approval\",\"attempt\":1,\"createdAt\":1796714989887,\"updatedAt\":1796714990228}]},\"events\":[{\"eventID\":\"40478325-2a22-4ca3-91c4-a16815f44294\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":1,\"type\":\"run.started\",\"generation\":1,\"createdAt\":1796714989887},{\"eventID\":\"22db9e1b-3977-4315-8ed1-0f6fa2796f03\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":2,\"type\":\"node.ready\",\"generation\":1,\"createdAt\":1796714989888,\"nodeID\":\"work\"},{\"eventID\":\"255ee2db-d294-4608-ae88-41cdefec2823\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":3,\"type\":\"node.started\",\"generation\":1,\"createdAt\":1796714989905,\"nodeID\":\"work\"},{\"eventID\":\"b8388bf7-4e42-497c-a68d-51c1993a5de4\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":4,\"type\":\"node.completed\",\"generation\":1,\"createdAt\":1796714990227,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE\"}},{\"eventID\":\"532ad286-b199-41f6-b0b7-c84aa2e66757\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":5,\"type\":\"node.waiting\",\"generation\":1,\"createdAt\":1796714990228,\"nodeID\":\"gate\",\"payload\":{\"inputs\":\"[]\",\"message\":\"QA pending\"}},{\"eventID\":\"bcbbf33d-1ab4-47b0-8c48-e0c80da984dc\",\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"sequence\":6,\"type\":\"run.paused\",\"generation\":1,\"createdAt\":1796714990228}],\"steering\":[],\"notices\":[{\"eventID\":\"532ad286-b199-41f6-b0b7-c84aa2e66757\",\"messageID\":\"msg_532ad286b19941f6b0b7c84aa2e66757\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"receipt\":{\"messageID\":\"msg_532ad286b19941f6b0b7c84aa2e66757\"},\"resume\":true,\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"state\":\"admitted\",\"text\":\"Iolaus Flow notice 532ad286-b199-41f6-b0b7-c84aa2e66757: \\\"Interrupt QA\\\" (3125e044-c4af-4255-a054-4f3c03f74442). Gate gate is waiting for the user's decision: \\\"QA pending\\\". Inspect upstream results and present them to the user. Never approve or reject autonomously.\"}],\"questions\":[]}"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY2YjRmZmV6YVZMYVl6NFBQbEFjdVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY2YjRmZmV6YVZMYVl6NFBQbEFjdVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_34",
+        "output": "Error: [iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. Use iolaus_flow action: \"cancel\", run_id: \"3125e044-c4af-4255-a054-4f3c03f74442\" to cancel the run.\n    at <program>:1:14"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY2YjRmZmV6YVZMYVl6NFBQbEFjdVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY2YjRmZmV6YVZMYVl6NFBQbEFjdVwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY2YjRmZmV6YVZMYVl6NFBQbEFjdVwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_37",
+        "output": "Error: [iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. Ask the owning Flow session to use iolaus_flow action: \"cancel\" to cancel the run.\n    at <program>:1:14"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJ3b3JrZXIgbmF0aXZlIiwicHJvbXB0IjoiUUFfTkFUSVZFIn19",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJ3b3JrZXIgbmF0aXZlIiwicHJvbXB0IjoiUUFfTkFUSVZFIn19",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_39",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f49effcq62hA3lrmTTlLz). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicWEtd29ya2VyIiwiZGVzY3JpcHRpb24iOiJ3b3JrZXIgbmF0aXZlIiwicHJvbXB0IjoiUUFfTkFUSVZFIn19",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_39",
+        "output": "The subagent is working in the background (sessionID: ses_dab70f49effcq62hA3lrmTTlLz). You will receive a <background-result kind=\"subagent\"> message when it goes idle, and again after each later round of work.\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY0OWVmZmNxNjJoQTNscm1UVGxMelwifSkifX0=",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5vcGVuY29kZS5zZXNzaW9uLmludGVycnVwdCh7c2Vzc2lvbklEOiBcInNlc19kYWI3MGY0OWVmZmNxNjJoQTNscm1UVGxMelwifSkifX0=",
+    "outputs": [
+      {
+        "type": "custom_tool_call_output",
+        "call_id": "qa_43",
+        "output": "Interrupted session ses_dab70f49effcq62hA3lrmTTlLz."
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNhbmNlbCIsInJ1bl9pZCI6IjMxMjVlMDQ0LWM0YWYtNDI1NS1hMDU0LTRmM2MwM2Y3NDQ0MiJ9fQ==",
+    "outputs": []
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNhbmNlbCIsInJ1bl9pZCI6IjMxMjVlMDQ0LWM0YWYtNDI1NS1hMDU0LTRmM2MwM2Y3NDQ0MiJ9fQ==",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_45",
+        "output": "{\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"name\":\"Interrupt QA\",\"definition\":{\"name\":\"Interrupt QA\",\"nodes\":[{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"}]},\"fingerprint\":\"93e85dc2aa3a92d8ae3d81c4af8429467a2bdeef153e011d2fda75ec5e78864e\",\"generation\":1,\"status\":\"cancelled\",\"createdAt\":1796714989887,\"updatedAt\":1796714990551,\"nodes\":[{\"definition\":{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},\"fingerprint\":\"1693ee72cbb795616d9eddf86ce7e3d31824c19ae28e85ded0592f6c65aa0a49\",\"status\":\"completed\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"initial\":\"admitted\",\"inputRevision\":0,\"receiptWatermark\":0,\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"result\":{\"attempt\":1,\"createdAt\":1796714990227,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE\"},\"provenance\":{\"agent\":\"sisyphus\",\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"status\":\"completed\"},\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"createdAt\":1796714989887,\"updatedAt\":1796714990227},{\"definition\":{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"},\"fingerprint\":\"c140ade7794482ffe0d9c5db3bc30251e68cbd5d2eaffa517635e952a2f013b7\",\"status\":\"cancelled\",\"attempt\":1,\"createdAt\":1796714989887,\"updatedAt\":1796714990551}]}"
+      }
+    ]
+  },
+  {
+    "command": "eyJuYW1lIjoiaW9sYXVzX2Zsb3ciLCJhcmdzIjp7ImFjdGlvbiI6ImNhbmNlbCIsInJ1bl9pZCI6IjMxMjVlMDQ0LWM0YWYtNDI1NS1hMDU0LTRmM2MwM2Y3NDQ0MiJ9fQ==",
+    "outputs": [
+      {
+        "type": "function_call_output",
+        "call_id": "qa_45",
+        "output": "{\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"ownerSessionID\":\"ses_dab70fab6ffeYcpQzurI5Rggnh\",\"name\":\"Interrupt QA\",\"definition\":{\"name\":\"Interrupt QA\",\"nodes\":[{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"}]},\"fingerprint\":\"93e85dc2aa3a92d8ae3d81c4af8429467a2bdeef153e011d2fda75ec5e78864e\",\"generation\":1,\"status\":\"cancelled\",\"createdAt\":1796714989887,\"updatedAt\":1796714990551,\"nodes\":[{\"definition\":{\"agent\":\"sisyphus\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_FLOW\"},\"fingerprint\":\"1693ee72cbb795616d9eddf86ce7e3d31824c19ae28e85ded0592f6c65aa0a49\",\"status\":\"completed\",\"attempt\":1,\"runtime\":{\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"initial\":\"admitted\",\"inputRevision\":0,\"receiptWatermark\":0,\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"result\":{\"attempt\":1,\"createdAt\":1796714990227,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE\"},\"provenance\":{\"agent\":\"sisyphus\",\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"3125e044-c4af-4255-a054-4f3c03f74442\",\"status\":\"completed\"},\"execution\":{\"attempt\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/project\",\"identity\":{\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"token\":\"c8bd367b-42e6-485d-b18a-6e30d1a81d61\"},\"nodeID\":\"work\",\"sessionID\":\"ses_dab70f6b4ffezaVLaYz4PPlAcu\",\"turnMessageID\":\"msg_c8bd367b42e6485db18a6e30d1a81d61\"},\"createdAt\":1796714989887,\"updatedAt\":1796714990227},{\"definition\":{\"dependsOn\":[\"work\"],\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"QA pending\"},\"fingerprint\":\"c140ade7794482ffe0d9c5db3bc30251e68cbd5d2eaffa517635e952a2f013b7\",\"status\":\"cancelled\",\"attempt\":1,\"createdAt\":1796714989887,\"updatedAt\":1796714990551}]}"
+      }
+    ]
+  }
+]

@@ -76,7 +76,7 @@
       "source": "reference/omo/packages/agents-core/src/dynamic-agent-policy-sections.ts",
       "path": "src/omo/agents/dynamic-agent-policy-sections.ts",
       "sourceSha256": "65ea2dde70eb4e805f3097fbdc4361525fa25f2b5393cbc9ed37027b01ab28ba",
-      "activeSha256": "d8d643b08c2de32580e54d3d08a573453b23d5d0d3817e9af9816d75c7a989cf"
+      "activeSha256": "94a012f1ef170cb0991757098bb9d5054bef7f2c20e7cef16642c904dcb3dd1b"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus-dynamic-prompt-builder.ts",
@@ -118,13 +118,13 @@
       "source": "reference/omo/packages/agents-core/src/sisyphus-dynamic-prompt-exploration.ts",
       "path": "src/omo/agents/sisyphus-dynamic-prompt-exploration.ts",
       "sourceSha256": "93591b0653c489c7a930c632a4b0055f4388d281863f65f13e4e7d015e47d1b2",
-      "activeSha256": "22171cbc4915e0f36120fea9450fd985c1509d70bdc3941a64a272ddaa2f75f4"
+      "activeSha256": "4846c22582fb4fcac574fb0d842cc9d62f453290831296cb947c91d6aa685b2f"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus-dynamic-prompt-execution.ts",
       "path": "src/omo/agents/sisyphus-dynamic-prompt-execution.ts",
       "sourceSha256": "e22da9dd9c2adc2199f3f802eed9b0ec3f5f9bfb431177c922ddea9ab97b8da8",
-      "activeSha256": "b9bf5c00370e4b0f48a92a05ef72a0ee7beecdf349e3fa19e0bc0d856b79e33d"
+      "activeSha256": "f4e9244423b3c87d0ada1af65b087b312d5247fdd5e0d14bcabbe46dfda5a065"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus-junior/gpt.ts",
@@ -196,13 +196,13 @@
       "source": "reference/omo/packages/agents-core/src/hephaestus/gpt.ts",
       "path": "src/omo/agents/hephaestus/gpt.ts",
       "sourceSha256": "0bd1580813c4686945ee80206156790719f1a4550ef58b71e6224496d7f63e11",
-      "activeSha256": "96e62a5c848c48da15137e4a4a31ba46c20ec6c46a91a8eab7a43b0703f03b32"
+      "activeSha256": "b1264ddf46561b2023c0a1d68f985a6b93ca95130ee3f3a0957fcda9b63ebbb2"
     },
     {
       "source": "reference/omo/packages/agents-core/src/hephaestus/gpt-5-6.ts",
       "path": "src/omo/agents/hephaestus/gpt-5-6.ts",
       "sourceSha256": "ae1651de7dcf7448b4af887cfeda154489b1733779bd5be253209392e5b53944",
-      "activeSha256": "9cd8352a31524645d2dad85856559b9723c8b20ece665a7a95418a207d549857"
+      "activeSha256": "4775c2ccf46da9a28f2759342279b4de88e50f3146dd3d12ea4f890b49938dd3"
     },
     {
       "source": "reference/omo/packages/agents-core/src/hephaestus/prompt-router.ts",
@@ -214,13 +214,13 @@
       "source": "reference/omo/packages/agents-core/src/hephaestus/gpt-5-5.ts",
       "path": "src/omo/agents/hephaestus/gpt-5-5.ts",
       "sourceSha256": "f3e57be0cf8aefc9e3712a5dec8a9960dee7f1ed4e008295036f12d7eac01d05",
-      "activeSha256": "c52bfae9ea9d97b074a2a883489243f50dd5cf0dc3bdec1d0e7032aca4123fde"
+      "activeSha256": "6084c211d84324e498385cdba6b7a1b7eae01b10ee7bd0966ac365327b0c8cb0"
     },
     {
       "source": "reference/omo/packages/agents-core/src/hephaestus/gpt-5-4.ts",
       "path": "src/omo/agents/hephaestus/gpt-5-4.ts",
       "sourceSha256": "fc01891a68dcf4bfa55aa46cf1ddd470c711ade51935a952df495f3ae859d4cd",
-      "activeSha256": "17b7cd717acb49c3df65c6cd95cb7cd262e293cb375146288712ccdac28aae62"
+      "activeSha256": "bbea1008536dd83d7788865ae3227fff5f6898a71fe77d46c6fe6f1371c947f4"
     },
     {
       "source": "reference/omo/packages/agents-core/src/specialists/oracle-prompt.ts",
@@ -262,31 +262,31 @@
       "source": "reference/omo/packages/agents-core/src/specialists/multimodal-looker-prompt.ts",
       "path": "src/omo/agents/specialists/multimodal-looker-prompt.ts",
       "sourceSha256": "f79237acf2ac36c917b258135db94c71854540b9a3305ca98012858f0892779e",
-      "activeSha256": "9be2ec01d1d0c558c0f773e62ca1019a6938513b4d43f2cb32095aa7b18b11e2"
+      "activeSha256": "f1e3e73cf79c20370fb1718012b13fa058c141e56eba7ac9c919bdf77ca9d14a"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/kimi-k3.ts",
       "path": "src/omo/agents/sisyphus/kimi-k3.ts",
       "sourceSha256": "64956832332bdb1163f69f19e718dbe274633661f60e27c479c650436e5c7f85",
-      "activeSha256": "61f8b44ca0036aa2bba4fe27c7c90ac73e80a53548b22085ab8d81a47be17ec0"
+      "activeSha256": "e75a3528714278ab1dab4cd491119eb434d4fbec5a5b08be719758ee31827aec"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/kimi-k2-7.ts",
       "path": "src/omo/agents/sisyphus/kimi-k2-7.ts",
       "sourceSha256": "45586fcb80733827dca79dc787933855a0ab4639b65cc03e3da8c4989a32204b",
-      "activeSha256": "5c4d5d236c1b28ac07c14a118f99fddb6d8c6290340f08ffad8e509826095b51"
+      "activeSha256": "a6aabe2040c2f5b6c2c06b83efd1e28162596425852600e1f0b2239e63070bae"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/claude-opus-5.ts",
       "path": "src/omo/agents/sisyphus/claude-opus-5.ts",
       "sourceSha256": "46f976cc3fd2f8aa205937e91dba494756086d05fabb5c5be90f4f76769e51e4",
-      "activeSha256": "7ed095b08ced498b2b8534405acffa1281a2a0bc97cd005dc7cac8fa0e652da5"
+      "activeSha256": "68e4e5923c663ad4f1efd5db84b7fcaa8026df6a5adefdf115beeb62eeea9300"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/kimi-k2-6.ts",
       "path": "src/omo/agents/sisyphus/kimi-k2-6.ts",
       "sourceSha256": "d268cb7bfb8f716cb4fbff7eb10ee6e754dbd594bbbd84e5e0ea4082e702e8bf",
-      "activeSha256": "a9cf7d2a400f07b1b76b17bb6d406fe23ce0e762ad04d26772f0825035833c0c"
+      "activeSha256": "cf8fa715eb0a924aaceba4c112d94b085bb163d2cfb48d2d772d0d249dae990c"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/default.ts",
@@ -310,7 +310,7 @@
       "source": "reference/omo/packages/agents-core/src/sisyphus/claude-opus-4-7.ts",
       "path": "src/omo/agents/sisyphus/claude-opus-4-7.ts",
       "sourceSha256": "77c51f10f73443be01153af1cee49d97bf74ae17982aa43d65ae663ee527f840",
-      "activeSha256": "482395ae01acf7ac1e8d5665d59ef13d1d144860a105995f5a783199bc8e16ac"
+      "activeSha256": "561fc12f13274398ca2621fc48ff2569de919fe950be840d796bbb23734ea250"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/grok-4.ts",
@@ -328,13 +328,13 @@
       "source": "reference/omo/packages/agents-core/src/sisyphus/claude-fable-5.ts",
       "path": "src/omo/agents/sisyphus/claude-fable-5.ts",
       "sourceSha256": "3966945cb800f2adab36d9fdf430eeef21c566850834fb9ba827d9795a5c1228",
-      "activeSha256": "3b587c6ad02ed664266853c96c315812ba2114887b26f465d570b521b1246c08"
+      "activeSha256": "462b5446f5341ef2107b61f4dbd037a87b3a6c728c553366a8d2bb52879319d3"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/claude-opus-4-8.ts",
       "path": "src/omo/agents/sisyphus/claude-opus-4-8.ts",
       "sourceSha256": "d7d01d45aef9ef5f655e79d882d474136866bcff5b481bfb86bd99a0217d59ff",
-      "activeSha256": "cc491592acbdb3b689c5a249dcd89d7c15145de9a30af4df2ddc6276cc34ec03"
+      "activeSha256": "b1d01ea625521529e0f5a073bc9866b0c647acd6f9dcddab10c4eb96c531994c"
     },
     {
       "source": "reference/omo/packages/agents-core/src/sisyphus/index.ts",
@@ -352,7 +352,7 @@
       "source": "reference/omo/packages/agents-core/src/sisyphus/gpt-5-4.ts",
       "path": "src/omo/agents/sisyphus/gpt-5-4.ts",
       "sourceSha256": "9fbd81076730faff9d13b8815f5b8b119ed7e5d36a64bfc0cbb76587e17c558e",
-      "activeSha256": "073c14adf4fdb37b64af2dc2a166be0e28aa9b4d318e980fce22da7525e1a48c"
+      "activeSha256": "07869215dede0d09c37118ca703c2d9e4501c7754013a78e7eaecfa02dbe610f"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/mode/team.md",
@@ -412,49 +412,49 @@
       "source": "reference/omo/packages/prompts-core/prompts/atlas/kimi-k2-7.md",
       "path": "src/omo/modes/prompts/atlas/kimi-k2-7.md",
       "sourceSha256": "3fe3753c3ff953d704cbcacdb8ca516ac49f11d5f50ade28f994524af0c64a24",
-      "activeSha256": "a2fc9e2396bd4ab57a19ceee8b88791790542756fcafab4ec5e1e43637697d3d"
+      "activeSha256": "c3de285b43ab4a1f85a59bb3d324f3a2dea764bcff9af256374e47f4e8b34297"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/kimi.md",
       "path": "src/omo/modes/prompts/atlas/kimi.md",
       "sourceSha256": "f6bb5ff2f721bbd48aeb59c399adfe3172fbfe3e62248175bfc074b1a09ea2d2",
-      "activeSha256": "fbe5a30504d4549d7f241c7967642e28a65d01a8d6d509f1b76640933dbb4137"
+      "activeSha256": "07669415769b56c94c4f12603017d54a40570d308188e09feb363f938c1f7da3"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/default.md",
       "path": "src/omo/modes/prompts/atlas/default.md",
       "sourceSha256": "ae78e9bd557d6520f4ee2cc8bc749b503ce42beee8a1369f4b230c1a1654b60a",
-      "activeSha256": "8a037d02ec011970ea140f673d09a66ce8660627142e238b7e6de333a68628ad"
+      "activeSha256": "2a31d67fd11dc60b430ad72998a3ee9b13e5fcf54d9b6dca718e115811214d19"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/kimi-k3.md",
       "path": "src/omo/modes/prompts/atlas/kimi-k3.md",
       "sourceSha256": "25853da40661a894c74511fb81e92e606ce67bd309d5391edf803cc11386619b",
-      "activeSha256": "dc0323007548c469bd8c915dac0e21dcdc370f5c1d0a12a28793e1fd28967216"
+      "activeSha256": "0c2f7cee6641ecdcf841bdb6ac39e92a317ed07eb52e006c0dfdf49766756bbf"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/gpt.md",
       "path": "src/omo/modes/prompts/atlas/gpt.md",
       "sourceSha256": "c2192d7542965999b819b9550f4f6b2d952af026ce562e85174347935a4028ac",
-      "activeSha256": "21c5f06d85a7d94af9ce9b9154c00a6dd463448b0daf4e18c7009a332d474b8e"
+      "activeSha256": "7d2ab379b9c18f393fddf3127987cf8a4c365fc0dc37313222b5961b80675ac9"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/glm.md",
       "path": "src/omo/modes/prompts/atlas/glm.md",
       "sourceSha256": "594c6e50937da2b655930552aed16284def1e7259c2ddc9f74b0afb2b97bed5b",
-      "activeSha256": "306b9f80c788d5148a6dd5a938362e0bda4bf6588e4b3592aaf56ffcf61cd6fb"
+      "activeSha256": "74639ed2fba3814a5777048de4a8806434631a0965a44fa74e490685c319c6de"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/gemini.md",
       "path": "src/omo/modes/prompts/atlas/gemini.md",
       "sourceSha256": "3da83ccd7f8fcbdfda34f581fbe5af0166fb724405bb375d9c9fddfecdce1c09",
-      "activeSha256": "434803018baffb87f780246d6d96a4e91f2869e2ac5604b51fba41bc2f619d2f"
+      "activeSha256": "338a2f14773e64776580464164e708a685c0a0782a80c16d6a997fbf30f65ee4"
     },
     {
       "source": "reference/omo/packages/prompts-core/prompts/atlas/opus-4-7.md",
       "path": "src/omo/modes/prompts/atlas/opus-4-7.md",
       "sourceSha256": "6b3f4f1c0b7dcd6342c4de957152ee902e2060fc36e2b06d6e94d2afba722eca",
-      "activeSha256": "1aab276bc087053810fb6c1d9007bf83437e5725fbe5cefcbc50d3e606b11b49"
+      "activeSha256": "0347603af1bacf31b8ceb3c5313319c6c476220cb4925e23ad1e6bf9e96f788e"
     },
     {
       "source": "reference/omo/packages/prompts-core/src/variant-resolver.ts",

@@ -53,8 +53,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   in that repository. Git-source references and unrelated directories are refused.
   Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
 
-- Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.5
-  (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.5`). The entry is
+- Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
+  (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
   `command.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
   `tool.hook`, `rpc.register`) is an Effect in the plugin's `Scope`, and the
@@ -76,6 +76,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/dag/` is the active Iolaus durable DAG module. It uses shared SQLite WAL state,
   graph/node fingerprints, dependency-frontier admission, node-level retry,
   cancellation and JSON-safe result envelopes.
+- `opencode_session_interrupt` (`tools.opencode.session.interrupt` in Code Mode) is denied to
+  read-only specialists, Prometheus, Sisyphus Junior and category lanes. Role guards also refuse
+  planning sessions and unbound/orchestrating Atlas. `registerFlowContinuationGuard` refuses
+  verified scheduler-owned Flow targets: owners cancel through `iolaus_flow action: "cancel"`,
+  others ask the owning session. Permitted callers may interrupt only their own native subagent
+  descendants (up to 8 parent edges); unavailable targets or ancestry fail closed. A Flow worker
+  with permission may interrupt its own native subagent, not a scheduler-owned Flow child.
 - Graph and state rules the controller enforces. An explicit `inputs: [{node}]` must name
   a node upstream of its consumer (in `dependsOn`, or above a node that is), checked in
   `validateDefinition`. A node's fingerprint covers everything upstream of it whatever the

@@ -168,7 +168,7 @@ subagent({agent: "librarian", description: "Find [what]", prompt="[CONTEXT]: ...
 - Continue only with non-overlapping work after launching background agents
 - Keep IDs separate: a background child reports through its completion notice; continue it with \`subagent({sessionID: "ses_..."})\`
 - BEFORE final answer, cancel DISPOSABLE tasks individually
-- There is no cancel tool: never wait on output you will not read.
+- Never wait on output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 
 ${buildAntiDuplicationSection()}
 

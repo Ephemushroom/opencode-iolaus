@@ -202,7 +202,7 @@ Agent prompt structure:
 
 Background task management:
 - Keep IDs separate: a background child reports through its completion notice; continue it with \`subagent({sessionID: "ses_..."})\`
-- There is no cancel tool: do not await disposable work
+- Do not await disposable work. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 - Never wait on output you will not read
 
 ${antiDuplication}

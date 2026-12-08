@@ -305,7 +305,7 @@ If a second angle is genuinely needed (e.g. JWT security best practices via libr
 2. Continue ONLY with non-overlapping work. If none → END YOUR RESPONSE.
 3. System sends \`<system-reminder>\` when tasks complete.
 4. Collect from its completion notice ONLY after \`<system-reminder>\`.
-5. There is no cancel tool: do not await disposable work, and never wait on output you will not read. NEVER waiting on output you will not read.
+5. Do not await disposable work or output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 6. Use \`subagent({sessionID: "ses_..."})\` only to continue the same child session.
 
 ${buildAntiDuplicationSection()}
@@ -405,7 +405,7 @@ If verification fails: fix issues YOU caused. Do NOT fix pre-existing issues unl
 
 **Before delivering final answer:**
 - Oracle running → END YOUR RESPONSE and wait for completion notification first.
-- There is no cancel tool: do not await disposable work, and never wait on output you will not read.
+- Do not await disposable work or output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 - End with the outcome. NO "Want me to also...?" follow-up offers - if a next step is obviously required it was part of the task; otherwise stop.
 </behavior_instructions>
 

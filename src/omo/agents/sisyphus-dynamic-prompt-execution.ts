@@ -129,7 +129,7 @@ If verification fails:
 
 ### Before Delivering Final Answer:
 - If Oracle is running: **end your response** and wait for the completion notification first.
-- There is no cancel tool: do not await disposable work.
+- Do not await disposable work. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 </Behavior_Instructions>
 
 ${sections.oracleSection}

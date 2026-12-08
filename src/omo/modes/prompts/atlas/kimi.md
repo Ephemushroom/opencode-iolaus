@@ -203,7 +203,7 @@ subagent({agent: "quick", prompt: "...task D..."})
 **Background management:**
 - Collect with background task IDs (`ses_...`): the completion notice for that child
 - Continue follow-ups with continuation task IDs (`ses_...`): `subagent({sessionID: "ses_..."})`
-- There is no cancel tool: do not await disposable work, and never wait on output you will not read
+- Do not await disposable work or output you will not read. Cancel Flow runs through `iolaus_flow action: "cancel"`, never by interrupting their children.
 - Do not read output you have already decided not to use.
 </parallel_by_default>
 

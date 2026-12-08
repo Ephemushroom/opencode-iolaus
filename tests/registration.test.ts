@@ -7,9 +7,10 @@ import { Session } from "@opencode/schema/session"
 import { registerAgents, registerModes, agentMarker, categoryMarker, modeDispatchText } from "../src/registration"
 import { evaluate } from "../src/ast-grep/permissions"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
+import { SESSION_INTERRUPT_TOOL } from "../src/session-tools"
 import { parseOptions } from "../src/options"
 import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX } from "../src/context"
-import { agentID, modeMarker, explicitMode, AGENT_NAMES, type AgentName } from "../src/prompts/catalog"
+import { agentID, modeMarker, explicitMode, AGENT_NAMES, CATEGORY_NAMES, type AgentName } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
 import { bindNative, renderAgent, renderMode } from "../src/prompts/render"
 import {
@@ -69,6 +70,10 @@ test("specialists follow OMO's per-agent deny lists", async () => {
   expect(permission("multimodal-looker", "read")).toBe("allow")
   for (const action of ["shell", "edit", "grep", "subagent"]) expect(permission("multimodal-looker", action)).toBe("deny")
   expect(permission("sisyphus-junior", "subagent")).toBe("deny")
+  for (const name of ["oracle", "librarian", "explore", "metis", "momus", "multimodal-looker", "prometheus", "sisyphus-junior", ...CATEGORY_NAMES]) {
+    expect({ name, interrupt: permission(name, SESSION_INTERRUPT_TOOL) }).toEqual({ name, interrupt: "deny" })
+  }
+  for (const name of ["sisyphus", "hephaestus", "atlas"]) expect(permission(name, SESSION_INTERRUPT_TOOL)).toBe("allow")
 })
 
 const catalogs = {
