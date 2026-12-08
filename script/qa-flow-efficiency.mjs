@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/flow-efficiency"))
-assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/"))
+assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/") || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: true })
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const model = "openai/gpt-5.5", fixModel = "openai/gpt-5.4"

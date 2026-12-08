@@ -12,7 +12,7 @@ import http from "node:http"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/owner-rescue/same-session-live"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: false })
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))

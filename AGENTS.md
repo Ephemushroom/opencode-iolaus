@@ -83,6 +83,15 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/dag/` is the active Iolaus durable DAG module. It uses shared SQLite WAL state,
   graph/node fingerprints, dependency-frontier admission, node-level retry,
   cancellation and JSON-safe result envelopes.
+- `controller.ts` owns public commands, locks, scope, waiters and attempt I/O. Its deep modules are
+  `registry.ts` (process sharing and cross-project lookup), `commit.ts` (revision retries and post-commit
+  publication), `frontier.ts` (pure scheduling/status/growth decisions), `settlement.ts` (pure fenced
+  outcomes and owner-rescue lookup requests), `observed.ts` (unscheduled native batches),
+  `steering-controller.ts` (reservation/dispatch/reconciliation), and `recovery.ts` (captured startup
+  executions). Conflict callbacks recompute synchronous state only; admission and runner calls stay
+  outside them. Copy persisted runs with object spreads to retain their revision symbol. Publish only
+  after the write succeeds and outside the conflict catch. Recovery receives the construction-time
+  open-run snapshot and waits for readiness; it never reads a fresh startup set or resends prompts.
 - `opencode_session_interrupt` (`tools.opencode.session.interrupt` in Code Mode) is denied to
   read-only specialists, Prometheus, Sisyphus Junior and category lanes. Role guards also refuse
   planning sessions and unbound/orchestrating Atlas. `registerFlowContinuationGuard` refuses

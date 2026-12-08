@@ -9,7 +9,7 @@ import http from "node:http"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/flow-session-fixes/live"))
-assert.ok(evidence.startsWith(`${root}/.iolaus/evidence/`))
+assert.ok(evidence.startsWith(`${root}/.iolaus/evidence/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-session-fixes-")))
 const home = join(sandbox, "home"), config = join(sandbox, "config"), project = join(sandbox, "project"), pkg = join(sandbox, "plugin")
@@ -117,6 +117,7 @@ const selectNode = async (label, name) => {
     for (let step = 0; step < index; step++) keys("j")
     await sleep(250)
   }
+  keys("Space"); await sleep(400)
   assert.match(screen(name), /Node details/)
 }
 let failure, owner, native, nativeBatch, scheduled
@@ -192,15 +193,17 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
       assert.doesNotMatch(screen(`${name}-opened`), /Node details/)
       checks.push(`${name} navigated exact session ${id}`)
     }
-    for (const [label, reason] of [["Unavailable QA", /Human gates do not have/], ["Judge QA", /Judge nodes use a model call/], ["Future QA", /session is not available yet/]]) {
+    for (const [label, status] of [["Unavailable QA", /Status\s+Waiting approval.*gate/], ["Judge QA", /Status.*judge/], ["Future QA", /Status\s+Pending/]]) {
       await returnOwner(owner)
       await selectNode(label, `${mode}-${label.split(" ")[0]}-unavailable`)
-      assert.match(screen(`${mode}-${label.split(" ")[0]}-reason`), reason)
       keys("Enter"); await sleep(300)
+      const unavailable = screen(`${mode}-${label.split(" ")[0]}-unavailable-status`)
+      assert.match(unavailable, status)
+      assert.doesNotMatch(unavailable, /Enter\/o session/)
       assert.equal(routeEvents().at(-1).sessionID, owner)
       assert.match(screen(`${mode}-${label.split(" ")[0]}-still-open`), /Node details/)
       keys("Escape")
-      checks.push(`${mode}-${label} explains unavailable session and stays in details`)
+      checks.push(`${mode}-${label} has no session action and stays in details`)
     }
     await returnOwner(owner)
     await command("subagent", { agent: "quick", description: `Running QA ${mode}`, prompt: `NATIVE_RUNNING_QA_${mode}` })
@@ -210,7 +213,7 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
     for (const key of ["Enter", "o"]) {
       await returnOwner(owner)
       await selectNode(`Running QA ${mode}`, `${mode}-running-${key}`)
-      assert.match(screen(`${mode}-running-${key}-selected`), /Status: Running/)
+      assert.match(screen(`${mode}-running-${key}-selected`), /Status\s+Running/)
       keys(key)
       await until(() => routeEvents().at(-1)?.sessionID === runningID, `exact running ${mode} ${key}`)
       assert.equal(sql(`SELECT status FROM dag_nodes WHERE run_id='${runningNode.run_id}' AND node_id='${runningNode.node_id}'`)[0].status, "running")

@@ -9,7 +9,7 @@ import http from "node:http"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/flow-steering-sdk/live-matrix"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: false })
 let sandbox, home, project, config, iolaus, localPackage, env, server, exited, serverError, version, sdk
 let log = "", failure, databasePaths = [], api, owner
@@ -380,7 +380,7 @@ try {
   const injections = [
     ["    pendingPrompts.delete(ref.sessionID);", `    if (ref.nodeID === 'initial-pause') yield* ${effectName}.promise(() => __qaPause('initial', ref.sessionID));\n    pendingPrompts.delete(ref.sessionID);`],
     ["    const text = assistantText(messages.slice(after + 1));", `    if (ref.nodeID === 'final-pause' && !requests.length) yield* ${effectName}.promise(() => __qaPause('final', ref.sessionID));\n    const text = assistantText(messages.slice(after + 1));`],
-    ["      pendingPrompts.set(String(session.id), prompt);", `      if (input.node.id === 'starting-pause' && input.attempt === 1) yield* ${effectName}.promise(() => __qaPause('starting', String(session.id)));\n      pendingPrompts.set(String(session.id), prompt);`],
+    ["      pendingPrompts.set(String(session.id), { text: prompt, ...entry ? { inputs: input.inputs } : {} });", `      if (input.node.id === 'starting-pause' && input.attempt === 1) yield* ${effectName}.promise(() => __qaPause('starting', String(session.id)));\n      pendingPrompts.set(String(session.id), { text: prompt, ...entry ? { inputs: input.inputs } : {} });`],
   ]
   for (const [match, replacement] of injections) { assert.ok(bundle.includes(match), `QA injection seam missing: ${match}`); bundle = bundle.replace(match, replacement) }
   const steeringBlock = bundle.match(/    steer: \(ref, request\) => \w+\.gen\(function\* \(\) \{[\s\S]*?\n    \}\),/g)

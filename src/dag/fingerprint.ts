@@ -46,3 +46,18 @@ export function graphFingerprint(definition: DagDefinition): string {
 export function nodeFingerprint(node: DagNodeDefinition, upstream: readonly string[] = []): string {
   return fingerprint({ node: normalizedNode(node), upstream: [...upstream].sort() })
 }
+
+export function fingerprintNodes(definition: DagDefinition): Map<string, string> {
+  const nodes = new Map(definition.nodes.map((node) => [node.id, node]))
+  const fingerprints = new Map<string, string>()
+  const of = (id: string): string => {
+    const known = fingerprints.get(id)
+    if (known !== undefined) return known
+    const node = nodes.get(id)!
+    const computed = nodeFingerprint(node, node.dependsOn.map(of))
+    fingerprints.set(id, computed)
+    return computed
+  }
+  for (const node of definition.nodes) of(node.id)
+  return fingerprints
+}

@@ -1,0 +1,32 @@
+{
+  "verdict": "PASS",
+  "checkedAt": "2026-12-08T10:47:23.856233+00:00",
+  "trackedPIDs": [
+    41420,
+    41447,
+    42390,
+    42516,
+    42774,
+    42847,
+    46066,
+    46091,
+    46117,
+    46118,
+    48841,
+    48866,
+    50048,
+    50073,
+    50926,
+    50951,
+    51559,
+    51586,
+    56670,
+    56699,
+    60766,
+    61711
+  ],
+  "remainingTrackedPIDs": [],
+  "remainingQAWorkingDirectories": [],
+  "remainingQAProcesses": [],
+  "unrelatedUserProcesses": "left untouched"
+}

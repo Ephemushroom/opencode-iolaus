@@ -1,0 +1,85 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.6",
+  "command": "node script/qa-flow-efficiency.mjs /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/qa-m5-efficiency-20261208",
+  "checks": [
+    {
+      "name": "default Light ultrawork has one worker and zero reviews",
+      "verdict": "PASS",
+      "runID": "c1e28735-a924-43d4-82d1-d11d017882a2",
+      "reviewRequests": 0
+    },
+    {
+      "name": "database isolation start",
+      "verdict": "PASS",
+      "pids": [
+        42390
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes",
+      "verdict": "PASS",
+      "runID": "acd76999-f484-4af5-a23c-f900c22240b0",
+      "sessionID": "ses_daac59245ffezdFjMGXguF16jT"
+    },
+    {
+      "name": "identical substantive blockers stop before third round or continuation judge",
+      "verdict": "PASS",
+      "runID": "50e0badf-da27-4af2-a530-c9953d197d34",
+      "stopReason": "same_failure_signature"
+    },
+    {
+      "name": "unsupported test claim triggers one same-session nudge and real passing post-edit test receipt",
+      "verdict": "PASS",
+      "runID": "cc7c7a9a-6df2-403d-b351-ae34fc41d0a5",
+      "sessionID": "ses_daac59079ffe13PHy3ZAy4DUtd",
+      "mutationID": 1,
+      "testID": 2,
+      "receipt": {
+        "status": "verified",
+        "checksPassed": [
+          "test"
+        ],
+        "nudges": 1
+      }
+    },
+    {
+      "name": "database isolation end",
+      "verdict": "PASS",
+      "pids": [
+        42390,
+        42516
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "requests": 29,
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "182fef86a6e50af4c16c5f48fd7148f1b017a96f6d3e3b997c64bb9e20468200",
+  "limitations": [
+    "Local mock OpenAI SSE provider; no external model or cross-provider conversion.",
+    "Real API sessions and RPC metadata verified; no interactive TUI rendering in this script."
+  ]
+}

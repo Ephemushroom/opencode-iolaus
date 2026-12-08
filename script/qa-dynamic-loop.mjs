@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/dynamic-review-loop/live"))
-assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/"))
+assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/") || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: true })
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const model = "openai/gpt-5.5"
@@ -58,18 +58,19 @@ const mock = http.createServer(async (request, response) => {
     const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
     const first = users[0] ?? ""
+    const task = users.findLast((text) => /QA_LOOP_CHILD:|You are the reviewer node|Inspect the work and review history across rounds/.test(text)) ?? first
     // A session child's inputs arrive as the iolaus.dag.inputs instruction entry in the system context, not in its task.
     const system = input.filter((entry) => entry.role === "developer" || entry.role === "system").map((entry) => typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n")).join("\n")
-    const inputsContext = system.match(/<context key="iolaus\.dag\.inputs">\n<iolaus-dag-inputs>\[[\s\S]*?<\/iolaus-dag-inputs>\n<\/context>/)?.[0]
+    const inputsContext = [...system.matchAll(/<context key="iolaus\.dag\.inputs">\n<iolaus-dag-inputs>\[[\s\S]*?<\/iolaus-dag-inputs>\n<\/context>/g)].at(-1)?.[0]
     if (inputsContext && !inputsSample) inputsSample = inputsContext
     const owner = first.includes("QA_LOOP_OWNER") && !first.includes("Here is the first message")
-    const marker = first.match(/QA_LOOP_CHILD:([a-z-]+)/)?.[1]
-    const reviewer = marker?.startsWith("review-") || first.includes("You are the reviewer node")
+    const marker = task.match(/QA_LOOP_CHILD:([a-z-]+)/)?.[1]
+    const reviewer = marker?.startsWith("review-") || task.includes("You are the reviewer node")
     const notice = owner && users.findLast((text) => /^Iolaus Flow notice /.test(text))
-    const continuation = first.includes("Inspect the work and review history across rounds")
+    const continuation = task.includes("Inspect the work and review history across rounds")
     const record = { scenario: active?.name, owner, marker, reviewer, continuation, tools, outputs, notice,
-      inputsInTask: first.includes("<iolaus-dag-inputs>"), inputsInContext: Boolean(inputsContext),
-      guidanceReceived: Boolean(inputsContext?.includes(guidance)), guidanceInTask: first.includes(guidance) }
+      inputsInTask: task.includes("<iolaus-dag-inputs>"), inputsInContext: Boolean(inputsContext),
+      guidanceReceived: Boolean(inputsContext?.includes(guidance)), guidanceInTask: task.includes(guidance) }
     requests.push(record)
     assert.ok(requests.length < 150, "unexpected provider loop")
     const reply = (text, call) => stream(response, `loop_${requests.length}`, text, call)
@@ -89,7 +90,9 @@ const mock = http.createServer(async (request, response) => {
       assert.ok(tools.includes("read"), "agent review must have file tools")
       if (!outputs.some((output) => output.includes(fixture))) return reply("", { name: "read", args: { path: "fixture.txt" } })
       const fail = ["exhausted", "judge-stop", "judge-continue"].includes(active.name) || marker === "review-first"
-      return reply(`Inspected fixture.txt.\nVERDICT: ${fail ? "FAIL" : "PASS"}`)
+      const blocker = ["missing validation", "missing integration", "missing regression coverage"][active.reviews ?? 0]
+      active.reviews = (active.reviews ?? 0) + 1
+      return reply(`Inspected fixture.txt.\n${fail ? `Blocker: ${blocker}\n` : ""}VERDICT: ${fail ? "FAIL" : "PASS"}`)
     }
     if (marker === "work" || first.includes("Achieve this goal end to end")) {
       await new Promise((done) => holds.set(active.name, done))
@@ -126,7 +129,7 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  assert.equal(version, "opencode v2.4.3")
+  assert.equal(version, `opencode v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]}`)
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
@@ -178,8 +181,10 @@ try {
   assert.ok(children.length >= 3 && children.every((request) => request.inputsInContext && !request.inputsInTask), JSON.stringify(children))
   const fixSession = done.nodes.find((node) => node.id === "work1").sessionID
   const fixContext = (await api("GET", `/api/session/${fixSession}/context`)).data
-  assert.ok(fixContext.some((entry) => entry.type === "user" && entry.text === "QA_LOOP_CHILD:fix"), JSON.stringify(fixContext).slice(0, 2000))
-  assert.ok(!JSON.stringify(fixContext).includes("<iolaus-dag-inputs>"), "no stored child message carries the inputs")
+  assert.equal(fixSession, done.nodes.find((node) => node.id === "work").sessionID)
+  assert.ok(fixContext.some((entry) => entry.type === "user" && entry.text.includes("QA_LOOP_CHILD:fix")), JSON.stringify(fixContext).slice(0, 2000))
+  writeFileSync(join(evidence, "fix-context.json"), JSON.stringify(fixContext, null, 2))
+  assert.ok(fixContext.filter((entry) => entry.type === "user").every((entry) => !entry.text.includes("<iolaus-dag-inputs>")), "no stored child user message carries the inputs")
   tuiSession = fixSession
   passed("agent children get upstream results as the iolaus.dag.inputs context entry; their stored user message is only the task", { childRequests: children.length, fixSession, messageTypes: fixContext.map((entry) => entry.type) })
 
@@ -291,8 +296,9 @@ finally {
       const table = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
       for (const parent of tree) for (const [pid, ppid] of table) if (ppid === parent) tree.push(pid)
       assert.ok(rendered.includes("QA_LOOP_CHILD:fix"), "the task is shown")
-      for (const hidden of ["iolaus-dag-inputs", "QA_LOOP_WORK_DONE", "VERDICT: FAIL"]) assert.ok(!rendered.includes(hidden), `the TUI shows ${hidden}`)
-      passed("the real TUI shows the fix child's task and reply, and none of its upstream inputs", { sessionID: tuiSession })
+      assert.ok(rendered.includes("QA_LOOP_WORK_DONE"), "the reused session retains its earlier work reply")
+      for (const hidden of ["iolaus-dag-inputs", "VERDICT: FAIL"]) assert.ok(!rendered.includes(hidden), `the TUI shows ${hidden}`)
+      passed("the real TUI preserves earlier work and shows the new fix task/reply without exposing bound review inputs", { sessionID: tuiSession })
     } catch (error) { failure = String(error.stack ?? error) }
     tmux("kill-server")
     const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }

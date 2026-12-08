@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/opencode-2.4/flow-communication"))
-assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/"))
+assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/") || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: true })
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const model = "openai/gpt-5.5"
@@ -187,7 +187,7 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "shell", resource: "*", effect: "ask" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  assert.equal(version, "opencode v2.4.3")
+  assert.equal(version, `opencode v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]}`)
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })

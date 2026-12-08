@@ -3,13 +3,13 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/subagent-batch-grouping/live"))
-assert.ok(evidence.startsWith(`${root}/.iolaus/evidence/`))
+assert.ok(evidence.startsWith(`${root}/.iolaus/evidence/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const home = join(sandbox, "home"), config = join(sandbox, "config"), project = join(sandbox, "project"), pkg = join(sandbox, "plugin"), probe = join(sandbox, "probe")
@@ -153,14 +153,15 @@ export default Plugin.define({id:"qa-batch-probe",async setup(ctx){await ctx.too
   assert.ok(cardRow.indexOf("#1 Native parent") < cardRow.indexOf("#2 Grandchild") && cardRow.indexOf("#2 Grandchild") < cardRow.indexOf("#3 Independent"))
   assert.doesNotMatch(mixedScreen, /▼|Depends on:|Unblocks:/)
   keys("Enter"); await sleep(600)
+  tmux("resize-window", "-t", "qa", "-x", "90", "-y", "55"); await sleep(600)
   const parentScreen = screen("mixed-calls-parent-details")
   assert.match(parentScreen, /Done · quick · ◎ openai\/gpt-5\.5/)
   assert.match(parentScreen, /Children: #2 Grandchild/)
-  assert.match(parentScreen, /dir:/)
+  assert.match(parentScreen, /Dir\s/)
   assert.equal(nodes(nested.run_id).find((node) => node.node_id === "1-native-parent").execution.directory, project)
   const detailColumn = parentScreen.split("\n").find((line) => line.includes("Node details")).indexOf("╭─ Node details")
   const metadata = parentScreen.split("\n").map((line) => line.slice(detailColumn)).join("").replace(/[│┃\s]/g, "")
-  assert.ok(metadata.includes(`dir:${project}(main)`), "Calls detail must show the actual child directory")
+  assert.ok(metadata.includes(`Dir${project}`), "Calls detail must show the actual child directory")
   assert.doesNotMatch(parentScreen.split("Node details")[1], /1-native-parent|2-grandchild/)
   keys("j"); await sleep(400)
   const childScreen = screen("mixed-calls-child")

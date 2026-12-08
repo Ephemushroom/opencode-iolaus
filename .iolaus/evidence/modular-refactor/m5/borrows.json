@@ -1,0 +1,84 @@
+{
+  "verdict": "PASS",
+  "command": "node script/qa-borrows.mjs /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/qa-m5-borrows-20261208",
+  "version": "opencode v2.4.6",
+  "results": [
+    {
+      "name": "a node whose model fails (provider error or empty reply) moves to the lane's next configured model; a pinned model does not",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a deep-low node ending with ESCALATE: deep-high is rerun on deep-high with its findings",
+      "verdict": "PASS"
+    },
+    {
+      "name": "team: members build in their own worktrees, the lead integrates on a branch, the user's tree is untouched",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a run directory outside the project's repository is refused at create",
+      "verdict": "PASS"
+    },
+    {
+      "name": "/start-work rejects an unknown option",
+      "verdict": "PASS"
+    },
+    {
+      "name": "/start-work --make-pr works the tickets in a new worktree and opens the PR there after the accept gate",
+      "verdict": "PASS"
+    },
+    {
+      "name": "the orchestrator's requests carry its role and paused run as session context",
+      "verdict": "PASS"
+    },
+    {
+      "name": "compaction keeps the session context in the summary request",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a fork does not inherit the parent's session state",
+      "verdict": "PASS"
+    },
+    {
+      "name": "approving the gate runs the PR node in the worktree",
+      "verdict": "PASS"
+    },
+    {
+      "name": "host state isolation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mock protocol",
+      "verdict": "PASS"
+    }
+  ],
+  "requestCount": 40,
+  "before": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "sandboxRemoved": true,
+  "omitted": "No user credentials or inherited environment dumps. Local mock only."
+}
