@@ -1,0 +1,205 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.4.6",
+  "mode": "dark",
+  "colors": [
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    },
+    {
+      "label": "Iolaus",
+      "mode": "dark",
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "luminance": 1
+    },
+    {
+      "label": "Iolaus",
+      "mode": "light",
+      "rgb": [
+        16,
+        16,
+        16
+      ],
+      "luminance": 0.005181516702338386
+    }
+  ],
+  "tracePath": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/tmux.log",
+  "nativeTuiLoaded": true,
+  "screens": [
+    "idle",
+    "agents",
+    "running",
+    "runningDialog",
+    "runningDialogDetails",
+    "runningDialogClosedDetails",
+    "runningDialogScrolled",
+    "runningAfterScroll",
+    "reviewing",
+    "reviewingGraph",
+    "gate",
+    "narrowStatus",
+    "narrowStatusClick",
+    "narrowStatusDetails",
+    "narrowAfterClick",
+    "wideAgain",
+    "typing",
+    "dialogGraph",
+    "dialog",
+    "narrowDialog",
+    "narrowBackToGraph",
+    "closedByX",
+    "escaped",
+    "manualHidden",
+    "manualTyping",
+    "manualShown",
+    "clickedReview",
+    "clickedReviewTask",
+    "clicked",
+    "previousNode",
+    "reviewDownstream",
+    "reviseNode",
+    "clickedChild",
+    "failedReview",
+    "childDuringRun",
+    "ownerDuringRun",
+    "ownerHiddenAfterChild",
+    "ownerShownAfterChild",
+    "reopened",
+    "completed",
+    "opened",
+    "switched",
+    "returned",
+    "returnedLater",
+    "afterClose",
+    "narrowFinished",
+    "hiddenSidebar",
+    "commands",
+    "palette",
+    "afterPalette",
+    "questionGraph",
+    "question",
+    "questionCompleted",
+    "footerList",
+    "historyDetails",
+    "backToList",
+    "narrowList",
+    "historyEscape",
+    "fullCount",
+    "historyPage1",
+    "nextHistoryPage",
+    "lastHistoryPage",
+    "oldestHistory",
+    "oldestDetails",
+    "oldestRestored"
+  ],
+  "nodeOrder": [
+    "plan",
+    "review",
+    "plan1",
+    "review1",
+    "approve",
+    "execute"
+  ],
+  "sidebarPresence": {
+    "owner": {
+      "mounted": 8,
+      "live": 0
+    },
+    "child": {
+      "mounted": 2,
+      "live": 0
+    },
+    "sessions": 2
+  },
+  "questionReply": true,
+  "optionalFormReply": {
+    "action": "submit",
+    "answer": {
+      "name": "qa-name"
+    }
+  },
+  "pagedHistory": {
+    "seeded": 501,
+    "total": 508,
+    "pages": [
+      400,
+      508
+    ],
+    "oldestRunID": "qa-history-001"
+  },
+  "requestCount": 50,
+  "realBefore": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "10283bfeb30de8d7944b6179cbcaf54c7ee48a4648683a0a58d30f1a0bc714c2"
+  },
+  "realAfter": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "760907214ebd2f40000106e7aa1f92c10c19917033e6f953ef59ee8171e86ef3"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "hostDatabaseUsers": {
+    "before": [
+      20664,
+      20774,
+      40440,
+      90433,
+      90681
+    ],
+    "after": [
+      20664,
+      20774,
+      40440,
+      90433,
+      90681
+    ]
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home",
+    "config": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/config",
+    "data": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data",
+    "project": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/project",
+    "databasePaths": [
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db-wal"
+    ],
+    "databasePathsAtEnd": [
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/iolaus-tui-header-composer-polish/.iolaus/evidence/tui-header-composer-polish/qa-tui-dark/sandbox-hqWhWB/home/.iolaus/iolaus.db-wal"
+    ]
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      87665,
+      87777
+    ],
+    "survivors": []
+  },
+  "sandboxRemoved": true,
+  "omitted": "No provider credentials, auth files, prompts, or inherited secret-bearing environment values were recorded."
+}

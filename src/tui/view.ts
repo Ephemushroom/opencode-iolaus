@@ -15,6 +15,27 @@ export function runLabel(run: DagViewRun): string {
   return `Calls · ${batch.kind} ${batch.id.slice(-8)}`
 }
 
+export function runHeaderTitle(run: DagViewRun): { prefix?: string; title: string } {
+  return run.observed ? { prefix: "Calls · ", title: runLabel(run).slice("Calls · ".length) } : { title: run.name }
+}
+
+export function runDialogHeaderLayout(width: number, titleWidth: number, metadataWidth: number, worktreeWidth = 0) {
+  const minimumTitle = Math.min(titleWidth, Math.max(24, Math.floor(width * 0.45)))
+  const singleRow = minimumTitle + 2 + metadataWidth + (worktreeWidth ? 10 : 0) <= width
+  const remaining = width - metadataWidth - 2 - (singleRow ? minimumTitle + 2 : 0)
+  const capsuleWidth = worktreeWidth && width >= 72 && remaining >= 8 ? Math.min(worktreeWidth, remaining) : 0
+  const metadata = Math.min(width, metadataWidth + (capsuleWidth ? capsuleWidth + 2 : 0))
+  return { singleRow, capsuleWidth, metadataWidth: metadata, titleWidth: singleRow ? width - metadata - 2 : width }
+}
+
+export function runComposerLayout(width: number, titleWidth: number, countWidth: number, activityWidth: number, clockWidth: number, worktreeWidth = 0) {
+  const left = Math.max(0, width - clockWidth - 2)
+  const title = Math.min(titleWidth, Math.max(0, Math.floor(left * 0.45)))
+  const remaining = left - 2 - title - countWidth - 6 - Math.min(activityWidth, 24) - 1
+  const capsuleWidth = worktreeWidth && width >= 88 && remaining >= 10 ? Math.min(worktreeWidth, remaining) : 0
+  return { titleWidth: title, capsuleWidth }
+}
+
 /** The semantic tokens consumed from the host's resolved theme. */
 export interface DagTheme {
   readonly text: {
@@ -538,6 +559,18 @@ export function runHeadline(run: DagViewRun, now: number): string {
   return runClock(run, now)
 }
 
+export function runDialogClock(run: DagViewRun, now: number): string {
+  if (run.status === "running" && !pendingQuestionCount(run) && !hostPromptCount(run)) {
+    if (pendingGateCount(run)) return `waiting approval · ${elapsed(run.createdAt, now) || "0s"}`
+    return elapsed(run.createdAt, now) || "0s"
+  }
+  return runHeadline(run, now)
+}
+
+export function runComposerClock(run: DagViewRun, now: number): string {
+  return run.status === "running" ? elapsed(run.createdAt, now) || "0s" : runClock(run, now)
+}
+
 /** Dashed rounded frame drawn around runs that are still in flight. */
 export const DASHED_BORDER = {
   topLeft: "╭", topRight: "╮", bottomLeft: "╰", bottomRight: "╯", horizontal: "╌", vertical: "╎",
@@ -553,21 +586,21 @@ export function liveGlyph(status: string, frame: number): string {
 
 /** What a run is doing right now, for the one-line status above the composer. */
 export function runActivity(run: DagViewRun): string {
+  const names = (nodes: DagViewNode[]) => nodes.length === 1 ? nodes[0].title?.trim() || nodes[0].id : nodes.map((node) => node.id).join(", ")
   const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))
   const gates = run.nodes.filter((node) => node.status === "waiting_approval")
   if (questions.length && gates.length) {
-    return `awaiting reply: ${questions.map((n) => n.id).join(", ")} · awaiting approval: ${gates.map((n) => n.id).join(", ")}`
+    return `awaiting reply: ${names(questions)} · awaiting approval: ${names(gates)}`
   }
-  if (questions.length) return `awaiting reply: ${questions.map((node) => node.id).join(", ")}`
-  if (gates.length) return `awaiting approval: ${gates.map((node) => node.id).join(", ")}`
+  if (questions.length) return `awaiting reply: ${names(questions)}`
+  if (gates.length) return `awaiting approval: ${names(gates)}`
   const prompts = run.nodes.filter(hasHostPrompts)
   if (prompts.length) {
     const total = hostPromptCount(run)
-    return `awaiting ${total} host prompt${total === 1 ? "" : "s"}: ${prompts.map((node) => node.id).join(", ")}`
+    return `awaiting ${total} host prompt${total === 1 ? "" : "s"}: ${names(prompts)}`
   }
   const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
-  if (live.length === 1) return `${live[0].id}${live[0].title ? ` · ${live[0].title}` : ""}`
-  if (live.length) return live.map((node) => node.id).join(", ")
+  if (live.length) return names(live)
   return "queued"
 }
 
@@ -983,6 +1016,11 @@ export function runStatusGlyph(run: DagViewRun, frame?: number): string {
   return frame !== undefined ? liveGlyph(run.status, frame) : statusGlyph(run.status)
 }
 
+export function runDialogReviewSummary(run: DagViewRun): RunReviewSummary | undefined {
+  const summary = runReviewSummary(run)
+  return summary?.state === "pending" ? undefined : summary
+}
+
 export function runStatusColor(run: DagViewRun, theme: DagTheme, mode?: ThemeMode): RGBA {
   if (isActiveRun(run) && pendingQuestionCount(run) > 0) return statusColor("waiting_input", theme, mode)
   if (run.status === "completed") {
@@ -1062,6 +1100,18 @@ export function runSharedWorktree(run: Pick<DagViewRun, "nodes">) {
   if (agents.length < 2 || !agents.every((node) => node.worktree === true &&
     (node.reference ?? "") === (first.reference ?? "") && (node.branch ?? "") === (first.branch ?? ""))) return undefined
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch || "worktree" }
+}
+
+export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {
+  const shared = runSharedWorktree(run)
+  if (shared) return shared
+  const agents = run.nodes.filter((node) => node.kind === "agent")
+  const active = agents.filter((node) => node.status === "running" || node.status === "starting" || isActionableNode(node))
+  const candidates = active.length ? active : agents.length === 1 ? agents : []
+  const first = candidates[0]
+  if (!first || !candidates.every((node) => node.worktree === true && Boolean(node.branch) &&
+    (node.reference ?? "") === (first.reference ?? "") && node.branch === first.branch)) return undefined
+  return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch! }
 }
 
 export function nodeCardLocation(node: LocationNode, defaultDirectory?: string, options?: { omitSharedWorktree?: boolean }) {
@@ -1169,7 +1219,21 @@ export function displayNodeName(
 }
 
 export function showRunDoingSummary(run: DagViewRun): boolean {
-  return run.nodes.length !== 1 || run.status !== "running" || run.nodes.some(isActionableNode)
+  if (run.status === "cancelled") return false
+  if (hasActionableRun(run) || run.status === "failed") return true
+  const review = run.status === "completed" ? runReviewSummary(run) : undefined
+  return review?.state === "failed" || review?.state === "no_verdict"
+}
+
+export function runDialogAlertColor(run: DagViewRun, theme: DagTheme, mode?: ThemeMode): RGBA {
+  const palette = calibratedTheme(theme, mode)
+  const review = run.status === "completed" ? runReviewSummary(run) : undefined
+  if (run.status === "failed" || review?.state === "failed") return palette.text.feedback.error.base
+  if (review?.state === "no_verdict") return palette.text.feedback.warning.base
+  if (pendingQuestionCount(run)) return statusColor("waiting_input", palette, mode)
+  if (pendingGateCount(run) || run.status === "paused") return palette.text.action.primary.base
+  if (hostPromptCount(run)) return palette.text.feedback.warning.base
+  return palette.text.muted
 }
 
 export function nodeDetailMetadata(node: DagViewNode): string {
@@ -1201,7 +1265,7 @@ export function runDoingSummary(run: DagViewRun): string {
     const gates = run.nodes.filter((node) => node.status === "waiting_approval")
     const prompts = run.nodes.filter(hasHostPrompts)
     const parts: string[] = []
-    if (live.length > 0) parts.push(`Running: ${live.map(formatNodeRef).join(", ")}`)
+    if (live.length > 0 && !questions.length && !gates.length && !prompts.length) parts.push(`Running: ${live.map(formatNodeRef).join(", ")}`)
     if (questions.length > 0) parts.push(`Awaiting reply: ${questions.map(formatNodeRef).join(", ")}`)
     if (gates.length > 0) parts.push(`Awaiting approval: ${gates.map(formatNodeRef).join(", ")}`)
     if (prompts.length > 0) parts.push(`Awaiting host prompt: ${prompts.map(formatNodeRef).join(", ")}`)

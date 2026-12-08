@@ -3,9 +3,9 @@ import { Show } from "solid-js"
 import { calibratedTheme, progressBar, settledCount, type DagTheme, type DagViewRun } from "./view"
 
 /** `━━━━━━━━━━━━ 4/8`: the settled part of the bar in the success colour, the rest in the border colour. */
-export function Progress(props: { readonly run: DagViewRun; readonly context: Context; readonly theme?: DagTheme }) {
+export function Progress(props: { readonly run: DagViewRun; readonly context: Context; readonly theme?: DagTheme; readonly width?: number }) {
   const theme = () => props.theme ?? calibratedTheme(props.context.theme, props.context.themeMode)
-  const bar = () => progressBar(settledCount(props.run), props.run.nodes.length)
+  const bar = () => progressBar(settledCount(props.run), props.run.nodes.length, props.width)
   // An empty text still takes a cell, so a bar with nothing done (or nothing left) drops that part.
   return <box flexDirection="row">
     <Show when={bar().done}><text flexShrink={0} fg={theme().text.feedback.success.base}>{bar().done}</text></Show>

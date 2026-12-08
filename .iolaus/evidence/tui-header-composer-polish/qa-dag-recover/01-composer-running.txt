@@ -1,0 +1,44 @@
+ ⠼ IOLAUS_QA_OK                  +
+
+  ┃
+  ┃  Run IOLAUS_QA_RECOVER
+  ┃
+
+     + 1 tool
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_QA_CREATED
+
+     Build · GPT-5.5 · 139ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_QA_OK
+
+     Build · GPT-5.5 · 31ms · 5000.0 tok/s
+
+  ┃
+  ┃  Run IOLAUS_QA_CANCEL
+  ┃
+
+     + 1 tool
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_QA_CREATED
+
+     Build · GPT-5.5 · 85ms · 3333.3 tok/s
+
+
+
+
+
+
+    ⠦ QA cancel · 0/1 · Implement scoped change                                                                      ⎇ iolaus/tui-header-composer-polish  2s
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                                                                     15 (0%) · $0.00  ctrl+p commands
