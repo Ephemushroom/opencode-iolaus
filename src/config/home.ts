@@ -15,6 +15,7 @@ export interface IolausHome {
 }
 
 export const HOME_ENV = "IOLAUS_HOME"
+export const PLANS_DIR = ".iolaus/plans"
 
 export function resolveHome(projectDirectory: string, env: NodeJS.ProcessEnv = process.env): IolausHome {
   const user = resolve(env[HOME_ENV] ?? join(homedir(), ".iolaus"))

@@ -1,18 +1,10 @@
-import { mkdirSync, realpathSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { mkdirSync } from "node:fs"
+import { dirname } from "node:path"
 import { Database } from "bun:sqlite"
-import { resolveHome } from "./home"
+import { resolveHome } from "../config/home"
 
 export function databasePath(project: string): string {
   return resolveHome(project).database
-}
-
-export function canonicalProject(directory: string): string {
-  const path = resolve(directory)
-  try { return realpathSync(path) } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return path
-    throw error
-  }
 }
 
 export function openDatabase(path: string): Database {

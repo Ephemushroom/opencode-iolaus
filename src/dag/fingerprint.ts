@@ -2,6 +2,9 @@ import { createHash } from "node:crypto"
 import { canonicalJson } from "./canonical-json"
 import type { DagDefinition, DagNodeDefinition } from "./types"
 
+// Persisted digests used 4 before runtime defaultConcurrency became 5; changing this invalidates stored authorizations and reuse.
+const LEGACY_DEFAULT_MAX_PARALLEL = 4
+
 function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
   return {
     id: node.id,
@@ -25,7 +28,7 @@ function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
 export function normalizedDefinition(definition: DagDefinition): unknown {
   return {
     name: definition.name,
-    maxParallel: definition.maxParallel ?? 4,
+    maxParallel: definition.maxParallel ?? LEGACY_DEFAULT_MAX_PARALLEL,
     ...(definition.directory === undefined ? {} : { directory: definition.directory }),
     ...(definition.reference === undefined ? {} : { reference: definition.reference }),
     nodes: [...definition.nodes].sort((left, right) => left.id.localeCompare(right.id)).map(normalizedNode),

@@ -6,7 +6,7 @@ type FormInfo = NonNullable<ReturnType<Context["data"]["session"]["form"]["list"
 type FormField = FormInfo["fields"][number]
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import type { HostPrompt } from "../dag/rpc"
-import { trace } from "../trace"
+import { trace } from "../shared/trace"
 import { useDagData, useNow, useWideDialog } from "./hooks"
 import { SPLIT_GAP, adaptiveCardWidth, detailLayout, dialogBodyHeight, dialogWidth, revealScroll } from "./layout"
 import { openNodeSession, sessionUnavailable } from "./navigation"

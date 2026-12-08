@@ -1,0 +1,211 @@
+{
+  "binary": "/opt/homebrew/bin/opencode",
+  "sdkPin": "2.4.3",
+  "results": [
+    {
+      "name": "fanin: live session",
+      "verdict": "FAIL",
+      "error": "TypeError: Cannot read properties of null (reading '1')"
+    },
+    {
+      "name": "fanin-serial: live session",
+      "verdict": "FAIL",
+      "error": "TypeError: Cannot read properties of null (reading '1')"
+    },
+    {
+      "name": "route: live session",
+      "verdict": "FAIL",
+      "error": "TypeError: Cannot read properties of null (reading '1')"
+    },
+    {
+      "name": "template: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: revise prompt lacks plan and review inputs"
+    },
+    {
+      "name": "ultrawork-dag: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: DAG worker children were not prompted with the child marker (1)"
+    },
+    {
+      "name": "ultrawork-gateless: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: DAG worker children were not prompted with the child marker (1)"
+    },
+    {
+      "name": "astgrep-explore: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: read-only explore must see only search and scan"
+    },
+    {
+      "name": "host state isolation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mock protocol",
+      "verdict": "PASS"
+    }
+  ],
+  "before": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2",
+      "/Users/Bryan/.omo/opencode2.json": "f4261a0547834d4462b630684aaa1a2c9a0b2683c219229e411b42fc0138a51a",
+      "/Users/Bryan/.omo/omo.jsonc": "032263b264491d356e21bcd78a9db6deb19d58babc105102716b918f2a178e66"
+    },
+    "sessions": {
+      "session": "2725",
+      "session_v2": "3734"
+    }
+  },
+  "after": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2",
+      "/Users/Bryan/.omo/opencode2.json": "f4261a0547834d4462b630684aaa1a2c9a0b2683c219229e411b42fc0138a51a",
+      "/Users/Bryan/.omo/omo.jsonc": "032263b264491d356e21bcd78a9db6deb19d58babc105102716b918f2a178e66"
+    },
+    "sessions": {
+      "session": "2725",
+      "session_v2": "3734"
+    }
+  },
+  "processes": [
+    {
+      "name": "fanin",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 84869,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "fanin-serial",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 84887,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "route",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 84902,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "template",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 84917,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "ultrawork-dag",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "/ultrawork IOLAUS_ULTRAWORK_TASK"
+      ],
+      "pid": 84968,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "ultrawork-gateless",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "/ultrawork IOLAUS_ULTRAWORK_TASK"
+      ],
+      "pid": 84980,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "astgrep-explore",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "explore",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 84999,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    }
+  ],
+  "sandboxRemoved": true,
+  "mockClosed": true,
+  "requestCount": 56,
+  "omitted": "No user credentials or inherited environment dumps. Local mock only."
+}

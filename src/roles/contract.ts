@@ -1,6 +1,7 @@
 import type { AgentName } from "../prompts/catalog"
 import { GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT } from "./goal"
-import { PLAN_FORMAT, PLANS_DIR } from "./plan"
+import { PLAN_FORMAT } from "../config/plan-format"
+import { PLANS_DIR } from "../config/home"
 
 export function flowChildContract({ askAvailable, drainingQuestion, deepLow }: {
   readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly deepLow: boolean

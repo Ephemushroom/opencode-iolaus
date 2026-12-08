@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseModelsConfig } from "./models"
 import { parseOptions } from "./options"
-import { parseVerifyConfig } from "./verify/config"
+import { parseVerifyConfig } from "./verification"
 
 export const GLOBAL_CONFIG_FILE = "iolaus.json"
 

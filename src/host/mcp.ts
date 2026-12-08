@@ -4,10 +4,9 @@
 // ships no LSP tools, so neither is carried over.
 import { Effect, type Scope } from "effect"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
-import { trace } from "./trace"
+import { trace } from "../shared/trace"
 
-export const MCP_NAMES = ["context7", "grep_app"] as const
-export type McpName = (typeof MCP_NAMES)[number]
+import type { McpName } from "../config/options"
 
 type ServerConfig = Parameters<MCPEditor["set"]>[1]
 

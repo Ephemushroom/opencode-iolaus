@@ -1,5 +1,5 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { trace } from "../trace"
+import { trace } from "../shared/trace"
 import { DagDialog } from "./dialog"
 import { DagListDialog } from "./list"
 import type { RunListFilter } from "./view"

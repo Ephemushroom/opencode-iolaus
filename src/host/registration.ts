@@ -2,18 +2,18 @@ import { tmpdir } from "node:os"
 import { Effect, type Scope } from "effect"
 import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import type { Options } from "./options"
+import type { Options } from "../config/options"
 import {
   AGENT_DESCRIPTIONS, CATEGORY_DESCRIPTIONS, MODE_NAMES, PRIMARY_AGENTS, agentID, categoryID, displayName, modeMarker,
   type AgentName, type CategoryName, type ModeName,
-} from "./prompts/catalog"
-import { modelString, resolveLane, type LaneAssignment, type ModelsConfig } from "./models"
-import { FLOW_TOOL_NAME } from "./dag/tool"
-import { DAG_MODE_TEMPLATES } from "./prompts/modes/mode-dag"
-import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "./roles/command"
-import { GOAL_TOOL_NAMES } from "./roles/goal"
+} from "../prompts/catalog"
+import { modelString, resolveLane, type LaneAssignment, type ModelsConfig } from "../config/models"
+import { FLOW_TOOL_NAME } from "../dag/tool"
+import { DAG_MODE_TEMPLATES } from "../prompts/modes/mode-dag"
+import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "../roles/command"
+import { GOAL_TOOL_NAMES } from "../roles/goal"
 import { SESSION_INTERRUPT_TOOL } from "./session-tools"
-import { trace } from "./trace"
+import { trace } from "../shared/trace"
 
 /** Host agents whose id Iolaus takes over: the host registers `explore` itself (plugin `opencode.agent`). */
 const REPLACES_HOST = new Set<AgentName>(["explore"])

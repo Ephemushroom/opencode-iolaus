@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url"
 import { Effect, Queue, Stream, type Scope } from "effect"
 import type { MCPEditor } from "@opencode/plugin/effect/mcp"
 import type { SessionPrompt } from "@opencode/plugin/effect/session"
-import { localReferenceRoots, parseJsonc, registerReferenceMcps } from "../src/reference-mcp"
-import { parseOptions } from "../src/options"
+import { localReferenceRoots, parseJsonc, registerReferenceMcps } from "../src/host/reference-mcp"
+import { parseOptions } from "../src/config/options"
 
 const directories: string[] = []
 afterEach(() => { for (const path of directories.splice(0)) rmSync(path, { recursive: true, force: true }) })
@@ -69,6 +69,19 @@ function fixture(roots: string[], initial: Record<string, Config> = {}) {
 const remote = (url = "https://example.test/mcp") => ({ type: "remote" as const, url })
 const config = (servers: Record<string, unknown>) => JSON.stringify({ mcp: { servers } })
 const scoped = (body: () => Generator<Effect.Effect<unknown, unknown, Scope.Scope>, void, never>) => Effect.runPromise(Effect.scoped(Effect.gen(body)))
+
+test("reference attachment containment accepts dot-prefixed children", async () => {
+  const root = project({ "opencode.json": config({ docs: remote() }), "..notes/file.ts": "" })
+  const host = fixture([root])
+  await scoped(function* () {
+    yield* host.register()
+    yield* host.prompt(`${root}-outside/file.ts`)
+    expect(host.reloads).toBe(0)
+    yield* host.prompt(join(root, "..notes/file.ts"))
+    expect(host.reloads).toBe(1)
+    expect(host.servers.has("docs")).toBe(true)
+  })
+})
 
 test("referenceMcp defaults to remote-only and validates every accepted value", () => {
   expect(parseOptions({}).referenceMcp).toBe("remote-only")

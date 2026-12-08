@@ -9,6 +9,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Boundaries
 
+- `src/config/` owns global configuration, model assignments, plan format and checker configuration;
+  `src/host/` owns OpenCode registration and context adapters; `src/state/` owns SQLite and session-state sync;
+  `src/shared/` owns path/record primitives, tracing and keyed locks. Import implementations directly, without pass-through barrels.
+  Path containment permits in-root `..notes` names; ast-grep, clone and planner policy keep their stricter checks at the caller.
+  `src/plugin.ts` wires Flow events before exposing tools, awaits explicit RPC readiness rather than dropping early events,
+  and releases recovery only after all registrations. Preserve its hook order and LIFO finalizer comments.
 - `src/prompts/` owns prompt rendering: `agents/` and `modes/` contain live bodies, `sections/` shared composition,
   and `routing/` model identification, lanes and the public variant resolver. Preserve source attribution in `NOTICE.md`.
   Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
@@ -63,10 +69,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `DagValidationError` for caller mistakes, `DagRunnerError` for child
   execution, which the scheduler turns into node retry/failure and never lets
   escape. Per-run mutual exclusion is a one-permit `Semaphore` held in a keyed lock
-  (`src/keyed-lock.ts`) that drops a key once nothing holds or waits on it; `wait` is a
+  (`src/shared/keyed-lock.ts`) that drops a key once nothing holds or waits on it; `wait` is a
   `Deferred` whose waiter is removed when the caller stops waiting; launch fibers are
   forked into the controller scope so `close` interrupts them. `src/dag/promise.ts` is a Promise view for tests and QA;
-  `src/effect-bridge.ts` lifts the Promise-authored ast_grep and gh tools into
+  `src/host/effect-bridge.ts` lifts the Promise-authored ast_grep and gh tools into
   the Effect editor. `effect@4.1.0` is an exact peer and dependency pinned to the
   host's version and client peer contract, with
   `@opentui/core` and `@opentui/solid` `>=0.9.9` (the host's OpenTUI 0.9 line). `Tool` is imported from
@@ -228,7 +234,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and grown rounds preserve their kind and review flag. The view identifies reviews by kind, loop membership, or
   downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
-  (`laneFallbacks` in `src/models.ts`) fills `fallbackModels` on agent and judge
+  (`laneFallbacks` in `src/config/models.ts`) fills `fallbackModels` on agent and judge
   nodes that omit `model`. The runner marks a failed child session, failed
   `session.create` or failed judge call as `DagRunnerError({model: true})`; that,
   or an empty reply, moves the node to the next fallback (`node.fallback`,
@@ -319,7 +325,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `team` is a DAG template and mode: split (lead) → `member<n>` worktree nodes
   → `integrate` in its own worktree → judge review → accept gate. The OMO
   `team_*` mode prompt is replaced by `TEAM_DAG_MODE_PROMPT`.
-- `src/session-state.ts` keeps one session instruction entry, key `iolaus.state`
+- `src/state/session-state.ts` keeps one session instruction entry, key `iolaus.state`
   (`session.instructions.entry.put/remove`): goal, role and unfinished owned runs
   with open nodes. It refreshes on every role/goal save (`SessionStateStore.onSave`)
   and every controller event for the run's owner, removes the entry when nothing is
@@ -341,7 +347,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   workdir; Git references permit only reads/dry runs. Paths outside the chosen root re-check
   `external_directory`; only an explicit `allow` passes. Edit resources stay session-relative
   or absolute outside the session, so reference routing cannot borrow local planner allowances.
-- `src/mcp.ts` registers the remote MCP servers `context7`
+- `src/host/mcp.ts` registers the remote MCP servers `context7`
   (`mcp.context7.com`, `CONTEXT7_API_KEY` optional) and `grep_app`
   (`mcp.grep.app`, anonymous) through `ctx.mcp.transform`, skipping any name
   the user already defines. The `mcps` option selects them; `[]` disables both.
@@ -355,7 +361,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   system-prompt catalog rendered for the first turn may lag; the runtime
   `search()` catalog is the authority.
 - Specialist permissions follow OMO's agent catalog as per-agent deny lists on
-  top of the host default (`DENIED` in `src/registration.ts`): oracle, explore
+  top of the host default (`DENIED` in `src/host/registration.ts`): oracle, explore
   and librarian deny `edit`, `subagent` and `iolaus_flow`; metis and momus deny
   only `edit`; multimodal-looker allows only `read`. Shell stays allowed, so
   read-only is the prompt's contract, as in OMO. Host names: `edit` covers
@@ -398,7 +404,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Auto-detected local checks use the nearest checker root within the session and find hoisted
   binaries up to the session root; nested diagnostics use repo-relative paths and package labels.
   Explicit global checker configuration retains the session-root working directory.
-- SQLite `session_receipts` and 0-token `claim-receipt` (`src/database.ts`,
+- SQLite `session_receipts` and 0-token `claim-receipt` (`src/state/database.ts`,
   `src/dag/receipts.ts`, `options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
   shorthands `false` / `"off"` / `"shadow"` / `"nudge"`, `maxNudges: 1 | 2`):
   prunes rows older than 30 days on open. When not `"off"`, `verify/hook.ts`

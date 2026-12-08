@@ -1,6 +1,8 @@
-import { MCP_NAMES, type McpName } from "./mcp"
-import type { ClaimReceiptMode } from "./dag/receipts"
-import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, type AgentName, type CategoryName, type ModeName } from "./prompts/catalog"
+import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, type AgentName, type CategoryName, type ModeName } from "../prompts/catalog"
+
+export const MCP_NAMES = ["context7", "grep_app"] as const
+export type McpName = (typeof MCP_NAMES)[number]
+export type ClaimReceiptMode = "off" | "shadow" | "nudge"
 
 export interface Options {
   enabled: boolean

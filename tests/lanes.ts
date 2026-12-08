@@ -1,4 +1,4 @@
-import { parseModelsConfig } from "../src/models"
+import { parseModelsConfig } from "../src/config/models"
 import { AGENT_NAMES, CATEGORY_NAMES } from "../src/prompts/catalog"
 
 /** Iolaus is config-first: only configured lanes register, so registration tests configure every lane. */

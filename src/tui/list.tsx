@@ -1,7 +1,7 @@
 import { usePlugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
-import { trace } from "../trace"
+import { trace } from "../shared/trace"
 import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
 import { IconButton } from "./icon-button"

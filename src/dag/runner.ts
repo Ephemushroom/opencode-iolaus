@@ -6,8 +6,8 @@ import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuest
 import { ensureWorktree, nodeWorktree } from "./worktree"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
-import { canonicalProject } from "../database"
-import { inside } from "../verify/run"
+import { canonicalProject } from "../shared/paths"
+import { inside } from "../shared/paths"
 
 export interface DagExecutionResult {
   readonly payload: JsonValue

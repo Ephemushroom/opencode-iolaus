@@ -1,16 +1,14 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
-import { isAbsolute, join, relative, resolve, sep } from "node:path"
+import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { Effect, Schema, Semaphore, Stream, type Scope } from "effect"
 import { Mcp } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import type { Options } from "./options"
-import { trace } from "./trace"
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-}
+import type { Options } from "../config/options"
+import { trace } from "../shared/trace"
+import { inside } from "../shared/paths"
+import { asRecord } from "../shared/record"
 
 export function parseJsonc(text: string): unknown {
   let stripped = "", quoted = false, escaped = false
@@ -57,7 +55,7 @@ export function parseJsonc(text: string): unknown {
 }
 
 function merge(base: unknown, overlay: unknown): unknown {
-  const left = record(base), right = record(overlay)
+  const left = asRecord(base), right = asRecord(overlay)
   if (!left || !right) return overlay
   return Object.fromEntries([...new Set([...Object.keys(left), ...Object.keys(right)])]
     .map((key) => [key, Object.hasOwn(right, key) ? merge(left[key], right[key]) : left[key]]))
@@ -72,7 +70,7 @@ function readServers(directory: string): Record<string, unknown> | undefined {
     found = true
     config = merge(config, parseJsonc(readFileSync(path, "utf8")))
   }
-  return found ? record(record(record(config)?.mcp)?.servers) ?? {} : undefined
+  return found ? asRecord(asRecord(asRecord(config)?.mcp)?.servers) ?? {} : undefined
 }
 
 type ReferenceHost = { reference?: Pick<Context["reference"], "list"> }
@@ -92,11 +90,6 @@ export function localReferenceRoots(ctx: ReferenceHost): Effect.Effect<readonly 
     const result = yield* ctx.reference.list()
     return result.data.filter((entry) => entry.source.type === "local").map((entry) => String(entry.path))
   })
-}
-
-function contains(root: string, path: string): boolean {
-  const rel = relative(root, path)
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
 export function registerReferenceMcps(
@@ -160,7 +153,7 @@ export function registerReferenceMcps(
       for (const file of files) {
         try {
           const path = realpathSync(fileURLToPath(file.uri))
-          const root = current.find((root) => contains(root, path))
+          const root = current.find((root) => inside(root, path))
           if (root && loaded.get(root) !== configSignature(root)) attached.add(root)
         } catch { emit("iolaus.reference_mcp.skipped", { reason: "invalid_attachment" }) }
       }
@@ -180,7 +173,7 @@ export function registerReferenceMcps(
         const owned = byReference.get(directory) ?? new Set<string>()
         const next = new Set<string>()
         for (const [name, value] of Object.entries(candidates ?? {})) {
-          const candidate = record(value)
+          const candidate = asRecord(value)
           if (candidate?.disabled === true) continue
           if (candidate?.type === "local" && policy !== "all") {
             emit("iolaus.reference_mcp.skipped", { directory, name, reason: "local_disallowed" })

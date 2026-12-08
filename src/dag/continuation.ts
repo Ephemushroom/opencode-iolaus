@@ -2,7 +2,7 @@ import { Effect, type Scope } from "effect"
 import { Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
-import { SESSION_INTERRUPT_TOOL } from "../session-tools"
+import { SESSION_INTERRUPT_TOOL } from "../host/session-tools"
 
 export function registerFlowContinuationGuard(ctx: Context, controller: DagController): Effect.Effect<void, never, Scope.Scope> {
   return ctx.tool.hook("execute.before", (event) => Effect.gen(function* () {

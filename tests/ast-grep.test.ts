@@ -8,8 +8,8 @@ import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import { resolveAstGrepBinary } from "../src/ast-grep/binary"
 import { blockedResources, evaluate, wildcardMatch, type PermissionRule } from "../src/ast-grep/permissions"
 import { AST_GREP_NAMESPACE, createAstGrepTools, type AstGrepHost } from "../src/ast-grep/tools"
-import { parseOptions } from "../src/options"
-import { registerAgents } from "../src/registration"
+import { parseOptions } from "../src/config/options"
+import { registerAgents } from "../src/host/registration"
 import { agentID } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
 
@@ -64,6 +64,13 @@ test("tools register in the ast_grep namespace; search is pinned and read-scoped
   expect(options.rewrite).toEqual({ namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" })
   expect(options.scan?.permission).toBe("grep")
   for (const tool of list) expect((tool.output as { required?: string[] }).required).toEqual(["ok"])
+})
+
+test("dot-prefixed targets retain ast-grep's stricter external-directory policy", async () => {
+  const { call } = tools("/project", [...ALLOW_ALL, { action: "external_directory", resource: "*", effect: "ask" }])
+  const result = await call("search", { pattern: "value", language: "typescript", paths: ["..notes/file.ts"] })
+  expect(result.ok).toBe(false)
+  expect(result.error.message).toContain("external_directory")
 })
 
 withSg("search returns structured, session-relative matches with metavariables", async () => {

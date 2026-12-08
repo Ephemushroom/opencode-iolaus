@@ -5,7 +5,7 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DagStore } from "../src/dag/store"
-import { createKeyedLock } from "../src/keyed-lock"
+import { createKeyedLock } from "../src/shared/keyed-lock"
 import type { DagNodeRecord, DagRunRecord } from "../src/dag/types"
 
 let directory: string | undefined

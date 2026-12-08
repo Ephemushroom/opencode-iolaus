@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseOptions } from "../src/options"
+import { parseOptions } from "../src/config/options"
 import { resolveVariant } from "../src/prompts"
 import { getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
 import { getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"

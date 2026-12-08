@@ -1,40 +1,41 @@
 import { Deferred, Effect, Stream } from "effect"
 import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import { parseOptions } from "./options"
-import { registerAgents, registerModes } from "./registration"
-import { registerMcps } from "./mcp"
-import { localReferenceRoots, registerReferenceMcps } from "./reference-mcp"
+import { parseOptions, type Options } from "./config/options"
+import { registerAgents, registerModes } from "./host/registration"
+import { registerMcps } from "./host/mcp"
+import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
 import { registerVerifyHook } from "./verify/hook"
-import { composeContext } from "./context"
-import { trace } from "./trace"
+import { composeContext } from "./host/context"
+import { trace } from "./shared/trace"
 import { createDagController } from "./dag/controller"
 import { createOpenCodeDagRunner } from "./dag/runner"
 import { createDagTool } from "./dag/tool"
 import { registerDagRpc } from "./dag/register-rpc"
-import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./models"
+import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./config/models"
 import { agentName, categoryName } from "./prompts/catalog"
 import { resolveAstGrepBinary } from "./ast-grep/binary"
 import { AST_GREP_NAMESPACE, AST_GREP_NAMESPACE_DESCRIPTION, createAstGrepTools } from "./ast-grep/tools"
 import type { PermissionRule } from "./ast-grep/permissions"
 import { resolveGhBinary } from "./gh/binary"
 import { GH_NAMESPACE, GH_NAMESPACE_DESCRIPTION, createGhTools } from "./gh/tools"
-import { effectTool } from "./effect-bridge"
-import { homeContract, provisionHome, resolveHome } from "./home"
-import { loadGlobalConfig } from "./global-config"
-import { SessionStateStore } from "./database"
+import { effectTool } from "./host/effect-bridge"
+import { homeContract, provisionHome, resolveHome } from "./config/home"
+import { loadGlobalConfig } from "./config/global-config"
+import { SessionStateStore } from "./state/database"
 import { readRole, registerRoles } from "./roles/register"
 import { admitAtlasReply } from "./roles/authorization"
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
-import { createStateSync } from "./session-state"
+import { createStateSync } from "./state/session-state"
 import { DagValidationError } from "./dag/errors"
 import { admitTier, tierSource, type TierSession } from "./roles/tier"
 import { admitSteering, rescueRoleAllowed } from "./roles/steering"
 import { createOpenCodeDagNotifier, QUIET_NOTICE } from "./dag/notices"
 import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
-import { createHostPromptObserver, type HostPromptObserver } from "./dag/host-prompts"
-import { createFlowHold } from "./dag/hold"
+import { createHostPromptObserver } from "./dag/host-prompts"
+import { createFlowHold, type FlowHold } from "./dag/hold"
+import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 
@@ -79,9 +80,7 @@ export default Plugin.define({
       const lane = agentName(agent) ?? categoryName(agent)
       return lane ? laneFallbacks(lane, models) : []
     }
-    // The RPC registration is created after the controller, so events emitted before it exists are dropped.
-    let emit: ((sessionID: string, runID: string, sequence: number, type: string) => Effect.Effect<void, unknown>) | undefined
-    let hostPrompts: HostPromptObserver | undefined
+    const listeners: Array<(event: DagEvent, sessionID: string) => Effect.Effect<void, unknown>> = []
     const state = new SessionStateStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => state.close()))
     const receipts = new ReceiptStore(home.database)
@@ -90,18 +89,6 @@ export default Plugin.define({
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
     const recoveryReady = yield* Deferred.make<void>()
-    const hold = createFlowHold({
-      eligible: (sessionID) => getTierSession(sessionID).pipe(Effect.map(isTopLevel), Effect.catch(() => Effect.succeed(false))),
-      running: (sessionID) => controller.ownerRunning(sessionID),
-      // A delivered inbox item is a message of the session under the same id.
-      delivered: (sessionID, inboxIDs) => ctx.session.context({ sessionID: sessionID as never }).pipe(
-        Effect.map((messages) => new Set(messages.map((message) => String(message.id)).filter((id) => inboxIDs.includes(id)))),
-        Effect.catch(() => Effect.succeed(new Set<string>()))),
-      trace,
-    })
-    // Registered before the controller's finalizer, so it runs after the controller closed: a session held in another
-    // location on a flow this one was running checks again and finds nobody left to finish it.
-    yield* Effect.addFinalizer(() => Effect.sync(() => hold.recheck()))
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
@@ -127,21 +114,38 @@ export default Plugin.define({
       admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       notifier: createOpenCodeDagNotifier(ctx.session),
-      onEvent: (event, sessionID) => Effect.gen(function* () {
-        hold.changed(sessionID)
-        yield* stateSync.refresh(sessionID)
-        yield* emit?.(sessionID, event.runID, event.sequence, event.type) ?? Effect.void
-        yield* hostPrompts?.prune() ?? Effect.void
-      }),
+      onEvent: (event, sessionID) => Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true }),
     })
+    const hold = createFlowHold({
+      eligible: (sessionID) => getTierSession(sessionID).pipe(Effect.map(isTopLevel), Effect.catch(() => Effect.succeed(false))),
+      running: (sessionID) => controller.ownerRunning(sessionID),
+      // A delivered inbox item is a message of the session under the same id.
+      delivered: (sessionID, inboxIDs) => ctx.session.context({ sessionID: sessionID as never }).pipe(
+        Effect.map((messages) => new Set(messages.map((message) => String(message.id)).filter((id) => inboxIDs.includes(id)))),
+        Effect.catch(() => Effect.succeed(new Set<string>()))),
+      trace,
+    })
+    // Registered before the controller's finalizer, so it runs after the controller closed: a session held in another
+    // location on a flow this one was running checks again and finds nobody left to finish it.
+    yield* Effect.addFinalizer(() => Effect.sync(() => hold.recheck()))
     yield* Effect.addFinalizer(() => controller.close)
+    const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
+    const rpcReady = yield* Deferred.make<Effect.Success<ReturnType<typeof registerDagRpc>>>()
+    const hostPrompts = createHostPromptObserver(ctx, controller,
+      (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
+    listeners.push((event, sessionID) => Effect.gen(function* () {
+      hold.changed(sessionID)
+      yield* stateSync.refresh(sessionID)
+      const rpc = yield* Deferred.await(rpcReady)
+      yield* rpc.events.emit("updated", { sessionID, runID: event.runID, sequence: event.sequence, type: event.type })
+      yield* hostPrompts.prune()
+    }))
+    state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
       const flowChild = yield* flowChildContext(controller, ctx.session, event)
       const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild }
       yield* composeContext(event, renderHost, options, homeContract(home))
     }))
-    const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
-    state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
     // The host copies the parent's instruction entries into a fork, but the goal, role and runs they describe stay
     // with the parent: the fork owns none of them, so its entry is recomputed (and normally removed).
     yield* ctx.session.hook("fork", (event) => stateSync.refresh(String(event.sessionID)))
@@ -155,6 +159,25 @@ export default Plugin.define({
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
     // nothing left to wait for. Registered after the roles so a goal continuation is admitted before the wait starts.
+    yield* registerFlowHold(ctx, hold)
+    // Registered after the hook, so it runs before the hook is removed: a scope that closes (reload, an evicted
+    // location) releases its holds first instead of waiting on them.
+    yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
+    // After the role guard, so a refused subagent call is not recorded.
+    yield* registerSubagentObserver(ctx, controller, trace)
+    yield* registerCapabilities(ctx, options, receipts)
+    yield* registerVerification(ctx, options, receipts)
+    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
+    yield* Deferred.succeed(rpcReady, rpc)
+    yield* hostPrompts.start
+    // Everything is registered: recovery may settle and launch nodes now. The host publishes `plugin.updated` only
+    // when its plugin inventory changes, which a hot reload of this plugin does not, so that event cannot be the signal.
+    yield* Deferred.succeed(recoveryReady, undefined)
+  }),
+})
+
+function registerFlowHold(ctx: Context, hold: FlowHold) {
+  return Effect.gen(function* () {
     yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.inbox.enqueued", "session.inbox.delivered", "session.inbox.cancelled"] }), (event) => Effect.sync(() => {
       const sessionID = String(event.data.sessionID), inboxID = String(event.data.inboxID)
       if (event.type !== "session.inbox.enqueued") return hold.settled(sessionID, inboxID)
@@ -173,12 +196,11 @@ export default Plugin.define({
     })).pipe(Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.flow.hold.failed", { cause: String(cause).slice(0, 300) })))))
     yield* ctx.session.hook("experimental.idle", (event) => hold.hold(String(event.sessionID)).pipe(
       Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.flow.hold.failed", { sessionID: String(event.sessionID), cause: String(cause).slice(0, 300) })))))
-    // Registered after the hook, so it runs before the hook is removed: a scope that closes (reload, an evicted
-    // location) releases its holds first instead of waiting on them.
-    yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
-    // After the role guard, so a refused subagent call is not recorded.
-    yield* registerSubagentObserver(ctx, controller, trace)
+  })
+}
 
+function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore) {
+  return Effect.gen(function* () {
     const sgPath = options.astGrep ? resolveAstGrepBinary() : undefined
     trace(sgPath ? "iolaus.ast_grep.registered" : "iolaus.ast_grep.unavailable", { enabled: options.astGrep, binary: sgPath ?? null })
     if (sgPath) {
@@ -204,7 +226,11 @@ export default Plugin.define({
         for (const tool of tools) editor.add(effectTool(tool))
       })
     }
+  })
+}
 
+function registerVerification(ctx: Context, options: Options, receipts: ReceiptStore) {
+  return Effect.gen(function* () {
     if (options.claimReceipt.mode !== "off") yield* registerCommandReceiptHook(ctx, receipts, trace)
     if (options.verify !== false || options.claimReceipt.mode !== "off") {
       yield* registerVerifyHook(ctx, {
@@ -216,13 +242,5 @@ export default Plugin.define({
       })
     }
     trace("iolaus.verify.registered", { enabled: options.verify !== false, configured: typeof options.verify === "object" })
-
-    hostPrompts = createHostPromptObserver(ctx, controller, (change) => rpc.events.emit("hostPromptChanged", change), trace)
-    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
-    emit = (sessionID, runID, sequence, type) => rpc.events.emit("updated", { sessionID, runID, sequence, type })
-    yield* hostPrompts.start
-    // Everything is registered: recovery may settle and launch nodes now. The host publishes `plugin.updated` only
-    // when its plugin inventory changes, which a hot reload of this plugin does not, so that event cannot be the signal.
-    yield* Deferred.succeed(recoveryReady, undefined)
-  }),
-})
+  })
+}

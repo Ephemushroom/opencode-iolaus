@@ -4,7 +4,7 @@ import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
-import { PLAN_FORMAT } from "../roles/plan"
+import { PLAN_FORMAT } from "../config/plan-format"
 
 export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "hyperplan", "team"] as const
 export type DagTemplateName = (typeof DAG_TEMPLATE_NAMES)[number]

@@ -1,11 +1,11 @@
 import { Effect } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionStateStore } from "./database"
-import type { DagController } from "./dag/controller"
-import type { DagRunRecord } from "./dag/types"
-import { createKeyedLock } from "./keyed-lock"
-import { readGoal } from "./roles/goal"
-import { readRole } from "./roles/register"
+import type { DagController } from "../dag/controller"
+import type { DagRunRecord } from "../dag/types"
+import { createKeyedLock } from "../shared/keyed-lock"
+import { readGoal } from "../roles/goal"
+import { readRole } from "../roles/register"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
 

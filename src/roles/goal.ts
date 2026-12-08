@@ -1,7 +1,7 @@
 import { Cause, Effect, Exit } from "effect"
 import type { SessionIdleBackground } from "@opencode/plugin/effect/session"
 import type { Tool } from "@opencode/schema/tool"
-import type { SessionStateStore } from "../database"
+import type { SessionStateStore } from "../state/database"
 import { randomUUID } from "node:crypto"
 
 /**

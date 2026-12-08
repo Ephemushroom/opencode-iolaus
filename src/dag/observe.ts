@@ -3,6 +3,7 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
 import { assistantText } from "./runner"
 import { createQuiescence } from "./quiesce"
+import { asRecord } from "../shared/record"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
@@ -15,22 +16,18 @@ export interface SubagentOutcome {
   readonly text?: string
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {}
-}
-
 /**
  * Reads a native subagent tool result: the structured `{output: {sessionID, status,
  * output}}` the host returns, or failing that the `<subagent sessionID=… state=…>`
  * text and the background notice the model sees.
  */
 export function subagentOutcome(result: unknown): SubagentOutcome {
-  const value = record(result)
-  const output = record(value.output)
+  const value = (asRecord(result) ?? {})
+  const output = (asRecord(value.output) ?? {})
   if (typeof output.sessionID === "string") {
     return { sessionID: output.sessionID, ...(typeof output.status === "string" ? { status: output.status } : {}), ...(typeof output.output === "string" ? { text: output.output } : {}) }
   }
-  const text = Array.isArray(value.content) ? value.content.map((part) => String(record(part).text ?? "")).join("\n") : typeof value.content === "string" ? value.content : ""
+  const text = Array.isArray(value.content) ? value.content.map((part) => String((asRecord(part) ?? {}).text ?? "")).join("\n") : typeof value.content === "string" ? value.content : ""
   const tag = text.match(/<subagent sessionID="(ses_[^"]+)" state="([a-z]+)">\n?([\s\S]*?)\n?<\/subagent>/)
   if (tag) return { sessionID: tag[1], status: tag[2], text: tag[3] }
   const background = text.match(/\(sessionID: (ses_\w+)\)/)
@@ -39,7 +36,7 @@ export function subagentOutcome(result: unknown): SubagentOutcome {
 
 /** The reason a child session failed, as its terminal event reports it: `{type, message, status, response}`. */
 export function subagentFailure(data: unknown): string | undefined {
-  const error = record(record(data).error)
+  const error = (asRecord((asRecord(data) ?? {}).error) ?? {})
   const message = typeof error.message === "string" ? error.message.trim() : ""
   if (message) return message
   const type = typeof error.type === "string" ? error.type.trim() : ""
@@ -80,7 +77,7 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.subagent.observe-failed", { what, cause: Cause.pretty(cause).slice(0, 500) }))))
     // "default" is the host's no-op variant, so it is left off.
     const modelOf = (value: unknown) => {
-      const ref = record(value)
+      const ref = (asRecord(value) ?? {})
       return typeof ref.providerID === "string" && typeof ref.id === "string" ? `${ref.providerID}/${ref.id}${typeof ref.variant === "string" && ref.variant !== "default" ? `#${ref.variant}` : ""}` : undefined
     }
     // Correlation is in memory; after a reload it is read back from the store.
@@ -94,7 +91,7 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
     // Verified scheduler lineage selects the source-flow batch, never a parent link across batches.
     const scheduledOf = (sessionID: string) => Effect.gen(function* () {
       const session = yield* ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-      const metadata = record((session as { metadata?: unknown } | undefined)?.metadata)
+      const metadata = (asRecord((session as { metadata?: unknown } | undefined)?.metadata) ?? {})
       if (typeof metadata.iolaus_dag_run !== "string" || typeof metadata.iolaus_dag_node !== "string") return undefined
       const run = yield* controller.lineage(metadata.iolaus_dag_run, metadata.iolaus_dag_node, sessionID)
       if (!run) return undefined
@@ -112,15 +109,15 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       call.sessionID = sessionID
       children.set(sessionID, { runID: call.runID, nodeID: call.nodeID, owner: call.owner })
       // An agent without a pinned model announces its session before the model is resolved; read it back.
-      const session = record(yield* ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.catch(() => Effect.succeed(undefined))))
+      const session = (asRecord(yield* ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.catch(() => Effect.succeed(undefined)))) ?? {})
       const model = modelOf(session.model) ?? modelOf(known?.model)
-      const location = record(session.location ?? known?.location)
+      const location = (asRecord(session.location ?? known?.location) ?? {})
       const directory = typeof location.directory === "string" && location.directory.trim() ? location.directory : undefined
       yield* controller.observed(call.runID, call.nodeID, { status: "running", sessionID, ...(model ? { model } : {}), ...(directory ? { directory } : {}) })
     })
 
     yield* ctx.tool.hook("execute.before", (event) => event.tool !== "subagent" ? Effect.void : Effect.gen(function* () {
-      const input = record(event.input)
+      const input = (asRecord(event.input) ?? {})
       const caller = String(event.sessionID)
       const followed = typeof input.sessionID === "string" ? yield* childOf(input.sessionID) : undefined
       const agent = typeof input.agent === "string" ? input.agent : "subagent"
@@ -176,13 +173,13 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
         // A child that left subagents running reports again when they wake it; until then its answer is not final.
         yield* quiescence.settle(sessionID).pipe(Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.subagent.observe-failed", { what: "quiesce", cause: Cause.pretty(cause).slice(0, 500) }))))
         const messages = (yield* ctx.session.context({ sessionID: sessionID as never })) as readonly unknown[]
-        const model = modelOf(record([...messages].reverse().find((message) => record(message).type === "assistant")).model)
+        const model = modelOf((asRecord([...messages].reverse().find((message) => (asRecord(message) ?? {}).type === "assistant")) ?? {}).model)
         yield* controller.observed(child.runID, child.nodeID, { status: "completed", text: assistantText(messages), ...(model ? { model } : {}) })
       } else yield* controller.observed(child.runID, child.nodeID, type === "session.execution.interrupted" ? { status: "interrupted", error: "The subagent session was interrupted" } : { status: "failed", error: failure ?? "The subagent session failed" })
     })
 
     yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.created", "session.execution.started", "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"] }), (event) => {
-      const data = record((event as { data?: unknown }).data)
+      const data = (asRecord((event as { data?: unknown }).data) ?? {})
       const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
       if (!sessionID) return Effect.void
       if (event.type === "session.created" && typeof data.parentID === "string") {

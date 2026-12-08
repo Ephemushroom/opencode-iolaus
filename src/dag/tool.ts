@@ -1,4 +1,5 @@
 import { Effect } from "effect"
+import { errorMessage } from "./errors"
 import type { Tool } from "@opencode/schema/tool"
 import type { DagController } from "./controller"
 import type { DagDefinition } from "./types"
@@ -181,7 +182,7 @@ function errorText(cause: unknown): string {
   const squashed = (cause as { failures?: unknown; defects?: unknown })
   const first = Array.isArray((squashed as { reasons?: unknown[] }).reasons) ? (squashed as { reasons: { error?: unknown; defect?: unknown }[] }).reasons[0] : undefined
   const error = first?.error ?? first?.defect ?? cause
-  return error instanceof Error ? error.message : typeof error === "object" && error && "message" in error ? String((error as { message: unknown }).message) : String(error)
+  return errorMessage(error)
 }
 
 export function createDagTool(controller: DagController): Tool.Info {

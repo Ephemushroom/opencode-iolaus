@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
-import { canonicalProject } from "../database"
+import { canonicalProject } from "../shared/paths"
 
 /** Iolaus-made branches: `iolaus/<slug>`, no traversal, no leading dash. */
 const BRANCH = /^iolaus\/[a-z0-9][a-z0-9._-]{0,80}$/

@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite"
 import { Effect, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import { openDatabase } from "../database"
+import { openDatabase } from "../state/database"
 
 export type ReceiptKind = "mutation" | "verify" | "command"
-export type ClaimReceiptMode = "off" | "shadow" | "nudge"
+import type { ClaimReceiptMode } from "../config/options"
 type CheckCategory = "test" | "typecheck" | "build" | "lint"
 
 export interface ReceiptRecord {

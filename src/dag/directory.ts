@@ -1,4 +1,4 @@
-import { canonicalProject } from "../database"
+import { canonicalProject } from "../shared/paths"
 import { DagValidationError } from "./errors"
 import { sameRepository } from "./worktree"
 import type { DagDefinition } from "./types"

@@ -1,4 +1,4 @@
-import { AGENT_NAMES, CATEGORY_NAMES, type AgentName, type CategoryName } from "./prompts/catalog"
+import { AGENT_NAMES, CATEGORY_NAMES, type AgentName, type CategoryName } from "../prompts/catalog"
 
 export type LaneName = AgentName | CategoryName
 

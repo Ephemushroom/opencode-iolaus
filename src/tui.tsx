@@ -1,7 +1,7 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { Context } from "@opencode/plugin/tui/context"
 import { For, Show, createMemo, createSignal } from "solid-js"
-import { trace } from "./trace"
+import { trace } from "./shared/trace"
 import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/dialog"

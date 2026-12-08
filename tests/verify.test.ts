@@ -3,10 +3,10 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync,
 import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DEFAULT_COMMENT_PATTERN, detectCheckers, loadVerifyConfig, parseVerifyConfig } from "../src/verify/config"
+import { DEFAULT_COMMENT_PATTERN, detectCheckers, loadVerifyConfig, parseVerifyConfig } from "../src/config/verification"
 import { externalProjectRoot, filterDiagnostics, mutatedPaths, projectRootForFile, renderReport, scanComments, verify } from "../src/verify/run"
 import { registerVerifyHook } from "../src/verify/hook"
-import { parseOptions } from "../src/options"
+import { parseOptions } from "../src/config/options"
 import { Effect, Fiber } from "effect"
 
 function project(files: Record<string, string>): string {
@@ -24,6 +24,15 @@ test("mutated paths come from edit/write inputs and apply_patch headers", () => 
   const patch = "*** Begin Patch\n*** Update File: src/c.ts\n@@\n-a\n+b\n*** Add File: d.md\n+hi\n*** End Patch"
   expect(mutatedPaths({ patchText: patch }, "/p").sort()).toEqual(["/p/d.md", "/p/src/c.ts"])
   expect(mutatedPaths("nope", "/p")).toEqual([])
+})
+
+test("reference verification accepts in-root dot-prefixed names", () => {
+  const directory = project({ "tsconfig.json": "{}", "..notes/file.ts": "" })
+  try {
+    const root = realpathSync(directory)
+    expect(externalProjectRoot(join(root, "..notes/file.ts"), [root])).toBe(root)
+    expect(externalProjectRoot(`${root}-outside/file.ts`, [root])).toBeUndefined()
+  } finally { rmSync(directory, { recursive: true, force: true }) }
 })
 
 test("diagnostics are filtered to changed files across tsc and colon formats", () => {
