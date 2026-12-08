@@ -1,0 +1,164 @@
+# Home Repo
+
+Bootstrap or audit an independent Git repository for cross-repo navigation,
+`AGENTS.md`, OpenCode local `references`, shared docs, and cross-repo skills.
+Stay read-only until the user approves the full plan in Step 3. Gather facts
+from disk and Git; bring the user decisions, not discovery chores. For wide
+scans, use parallel read-only `explore` subagents when delegation is available.
+Present decisions in numbered rounds with a recommended default so "yes"
+accepts it. Defer questions whose answers depend on an earlier decision.
+Never read `.env` or secret files or collect credentials into the Home Repo.
+
+## Step 1: Inventory and Choose the Boundary
+
+Inspect candidate directories, sizes, `git status`, `git remote -v`,
+`git worktree list`, and existing `AGENTS.md`, `CLAUDE.md`, and `README.md`.
+Record each repo's real path, origin, non-origin remotes, worktree layout,
+and instruction files. Flag misnamed remotes pointing at another repo and
+auth-gated corporate hosts such as Codeup; "clone if missing" is not a
+working onboarding plan without verified access. Redact credentials in remote URLs.
+Identify frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI).
+Record existing `DESIGN.md`, `PRODUCT.md`, and shared design-system repos
+so later design setup builds on the project's established direction.
+
+**Location and anti-pollution.** Keep `AGENTS.md`, `CLAUDE.md`, `opencode.json`,
+and `.agents/` out of a multi-repo umbrella such as `Workspace/`. OpenCode
+discovers ancestor guidance through `$HOME` (config and skill discovery may
+reach the filesystem root), so umbrella instructions contaminate single-repo
+sessions below it. A non-Git umbrella also loses `/undo` snapshots, worktree
+routing, and clean search boundaries. Choose a standalone Git repo inside a
+clean umbrella (`<workspace>/home` or preferably `<workspace>/<domain>-home`)
+or beside it. Inspect ancestors through `$HOME` for conflicting guidance,
+config (including JSONC and `.opencode` config), and `.agents` before creation.
+Distinguish intentional global skills from stray umbrella-level configuration;
+surface conflicts for a decision rather than deleting or moving them silently.
+
+**Three tiers and progressive disclosure.** Classify every candidate:
+
+- Core: keep roughly 8-12 active repos at most. Register each in both
+  `opencode.json` local `references` and grouped `AGENTS.md` tables. Prefer
+  relative paths (`../service`) and concise descriptions saying what to read
+  first. Iolaus Flow routing and `/start-work` Repo aliases require local
+  references, not Git-source references.
+- Secondary: omit from default `references`; inventory in
+  `docs/repos-secondary.md`, reached by one pointer line in `AGENTS.md`.
+- Excluded: explicitly list legacy/migrated repos, backups, huge data folders,
+  and unselected `*-wt/` containers in `AGENTS.md`; searching or modifying
+  them requires a specific user request.
+
+**Memory disambiguation.** If `~/.claude-mem/settings.json` exists, inspect
+only the project naming settings. In default `path` mode a generic basename
+(`home`, `workspace`, `hub`) can collide with another project. Recommend a
+distinctive `<domain>-home` directory, or an approved targeted entry in
+`CLAUDE_MEM_PROJECT_ENVIRONMENTS`:
+
+```json
+{ "name": "<domain>-home", "patterns": ["~/<relative-path>/**"] }
+```
+
+Preserve other entries and settings. Do not flip
+`CLAUDE_MEM_PROJECT_NAME_SOURCE` to `"git-remote"` on an existing database
+with path-named history: it splits existing project views/sidebars, breaks
+on remote renames or organization migrations, and is cached per Worker
+process until restart. Iolaus stores no cross-session memory itself.
+
+**Round 1 decisions:** target path/name, personal versus team use, and
+Core/Secondary/Excluded membership. Done when every candidate has a verified
+identity and tier, ancestor conflicts are resolved in the proposal, and the
+user has chosen these boundaries. No files have changed.
+
+## Step 2: Reusable Guidance and Frontend Design Capabilities
+
+Inspect existing skills, `AGENTS.md`/`CLAUDE.md`, and shared docs in selected
+repos and user-level folders. Bucket each artifact as shared, duplicate,
+repo-specific, or globally coupled. Keep repo-specific instructions at their
+source and link them instead of caching their contents.
+
+Use `.agents/skills/<skill-name>/SKILL.md` for shared cross-repo skills:
+OpenCode, Claude Code, and Codex recognize this convention. Use plural
+`.agents`, not `.agent` or harness-specific `.opencode/skills/`.
+Before any copy or move, inspect the entire skill for relative sibling links
+(for example `../lark-shared/SKILL.md`) and duplicate IDs across discovery
+roots. Leave globally coupled skills in place and point to them; copying a
+single skill can break its links or shadow the global definition.
+
+**Frontend & Design Bootstrap.** Only when Core/Secondary includes frontend/UI
+repos, audit installed frontend/design skills in `~/.agents/skills`,
+`~/.claude/skills`, `~/.config/opencode/skills`, and repo `.agents/skills`.
+Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents.
+
+- **Design baseline:** keep project-specific visual rules in the Home Repo's
+  `DESIGN.md` or `docs/design/DESIGN.md`, linked from `AGENTS.md`. Extract the
+  baseline from an existing frontend repo, or seed it from a design reference
+  such as a `DESIGN.md` template. Customize for the project's brand, product,
+  and existing design system rather than copying a template verbatim.
+- **External skills:** recommend a curated subset of `emilkowalski/skills`:
+  `emil-design-eng`, `animate`, `prototype`, `mobile-native`, `break-ui`,
+  `fix-layout-shift`, and `learn-taste`, selecting only capabilities needed.
+  Example core command: `npx skills@latest add emilkowalski/skills --skill emil-design-eng animate break-ui --agent opencode`.
+- **Personal Home Repo (default):** recommend general frontend skills globally
+  in `~/.agents/skills/`; add `--global` to the selected install command.
+  They then work in Home Repo sessions, standalone single-repo sessions, and
+  cross-repo `iolaus_flow` runs targeting sibling `reference` repos. A sibling
+  Home Repo's `.agents/skills/` is not discovered from sibling repos.
+- **Team-shared Home Repo:** offer versioned `<home>/.agents/skills/`; run the
+  selected command from `<home>` without `--global`. Single-repo sessions
+  outside the Home Repo do not inherit sibling `.agents/skills/` unless those
+  skills are also installed globally or in the frontend repo. Record this limit.
+
+Done when every proposed reuse has a source, destination or retained-global
+pointer, dependency/link check, and duplicate-ID decision. Ask a later numbered
+round only for unresolved choices that affect the plan.
+
+## Step 3: Present the Complete Plan and Wait
+
+Show the proposed file tree, local `references` entries, `AGENTS.md` outline,
+skill migration table, and optional memory-scoping snippet. For an audit,
+show the minimal delta and preserve existing user-owned content.
+If frontend repos were found and the user opted into design setup, include
+the `DESIGN.md` target path, exact skill install commands and destinations,
+and an `AGENTS.md` frontend pointer: read the Home Repo design baseline and
+use the installed design, motion, and QA skills. Make the path resolvable
+from each intended working directory, including sibling reference repos.
+Never install global skills or modify `~/.agents/skills/` without explicit
+approval in this step; opting into the proposal alone is not install approval.
+
+The `AGENTS.md` outline must include the tiers/exclusions and a dual-track
+workflow: start in Home Repo for cross-repo planning (Prometheus `/hyperplan`),
+multi-repo `/start-work` tickets with `**Repo:** <alias>`, cross-repo
+`iolaus_flow`, protocol alignment, multi-repo PR/release checks, and
+cross-service debugging. Start in an individual repo or feature worktree
+for single-repo features and tests.
+
+Include Iolaus entry points: Flow nodes with `reference: "<alias>"` and
+`worktree: true`; Prometheus `GLOSSARY.md`/`GLOSSARY-MAP.md`; `/start-work`
+Repo aliases with `--parallel`, `--worktree`, `--make-pr`, and `--ship` as
+explicit user choices. Reference MCP attachment defaults to
+`referenceMcp: "remote-only"` in `~/.iolaus/iolaus.json`; any change to this
+global setting needs separate approval.
+
+Done only when the user explicitly approves the full plan, including any
+global settings edits or skill moves. Earlier choices are not write approval.
+Respect the current agent's permissions; approval does not grant a planner
+implementation privileges.
+
+## Step 4: Apply and Verify
+
+Apply only the approved delta. For a new Home Repo, run `git init -b main`
+inside the chosen directory, then write `.gitignore`, `opencode.json`,
+`AGENTS.md`, `docs/README.md`, optional `docs/repos-secondary.md`, and
+`.agents/skills/.gitkeep`. Add approved shared skills and, only if separately
+approved, the targeted claude-mem settings entry. Keep secrets, generated
+artifacts, and local runtime state out of Git; retain shared docs and skills.
+Apply only approved design additions: create or link `DESIGN.md`, run the
+approved skill installs, and add the `AGENTS.md` design baseline pointer.
+Verify the baseline and skill paths resolve from the intended sessions and
+that no duplicate skill IDs were introduced across the audited roots.
+
+Validate JSON with `jq .`, verify every local reference path exists relative
+to the Home Repo, and recheck skill links and duplicate IDs. Confirm the
+umbrella parent remains clean of newly introduced guidance/config/skills,
+and inspect `git status` in every touched repo. Report created/changed files,
+validation results, retained-global skills, exclusions, and how to enter
+each workflow. Done when the approved tree and routing resolve on disk and
+all checks pass. Leave changes uncommitted; commit or push only when asked.

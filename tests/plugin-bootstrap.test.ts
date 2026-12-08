@@ -30,6 +30,7 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
     app: { version: "2.4.6" }, location: { directory },
     agent: { transform: () => install("agents") },
     command: { transform: () => install("commands") },
+    skill: { transform: () => install("skills") },
     event: { subscribe: () => Stream.empty },
     session: {
       get: ({ sessionID }: { sessionID: string }) => Effect.succeed({ id: sessionID, agent, location: { directory } }),
@@ -72,7 +73,7 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       yield* Deferred.await(paused)
       const names = installed.map((id) => id.slice(id.indexOf(":") + 1))
       expect(names).toEqual([
-        "agents", "commands", "session.context", "session.fork", "tools",
+        "agents", "commands", "skills", "session.context", "session.fork", "tools",
         "tool.execute.before", "session.prompt", "tool.execute.before", "tools", "session.experimental.idle",
         "tool.execute.before", "session.experimental.idle", "tool.execute.before", "tool.execute.after", "rpc",
       ])

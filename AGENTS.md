@@ -11,6 +11,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 - `src/config/` owns global configuration, model assignments, plan format and checker configuration;
   `src/host/` owns OpenCode registration and context adapters; `src/state/` owns SQLite and session-state sync;
+  `src/skills/` owns opt-in built-in skill bodies and their host registration, not user skill discovery or storage;
   `src/shared/` owns path/record primitives, tracing and keyed locks. Import implementations directly, without pass-through barrels.
   Configuration stays below host/runtime; DAG role and verification policy arrives through injected capabilities, not domain imports.
   Path containment permits in-root `..notes` names; ast-grep, clone and planner policy keep their stricter checks at the caller.
@@ -38,12 +39,20 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Legacy per-project DAG/role/goal files and `~/.iolaus/state.db` are ignored,
   not migrated or deleted.
   `provisionHome` creates only the user directory, README and missing global config at setup and never overwrites; every rendered prompt ends with
-  `<iolaus-home>` naming both paths. Iolaus owns no skills directory and no memory store: skill discovery is the
-  host's (`~/.agent/skills`, global skills) and cross-session memory is the user's memory plugin's (claude-mem); the
-  contract says so. Never modify the host's session database outside an isolated QA sandbox.
+  `<iolaus-home>` naming both paths. User skills and cross-session memory come from the host and its plugins;
+  Iolaus owns no skills directory or memory store. Host-discovered user skills (including `~/.agents/skills`)
+  remain separate from bundled opt-in skills. Never modify the host's session database outside an isolated QA sandbox.
 - No automatic upstream synchronization or dependency on published OMO packages.
 
 ## Runtime
+
+- `src/skills/index.ts` registers opt-in built-in skills through `ctx.skill.transform`, preserving pre-existing
+  user-defined IDs and tracing registered/skipped IDs. `homerepo` uses `autoinvoke: false` and is explicitly
+  attached with `@homerepo` to bootstrap or audit a Home Repo, including optional frontend/design setup.
+  `composeContext` filters `autoinvoke === false` skills from ambient catalogs: no ambient context load.
+  The Markdown body is bundled into `dist/index.js`, not written to a skills directory or exported by `dist/prompts.js`.
+  Live QA: `node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill` checks registration, attachment,
+  user override precedence, ambient filtering, host isolation and cleanup.
 
 - Reference MCP reattachment fingerprints `opencode.json`/`opencode.jsonc` by mtime and size,
   reconciles reference-owned servers, and reloads only changed server maps. `reference.updated`
@@ -64,7 +73,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
   (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
-  `command.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
+  `command.transform`, `skill.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
   `tool.hook`, `rpc.register`) is an Effect in the plugin's `Scope`, and the
   DAG controller's `close` runs as a scope finalizer. Failures are typed:
   `DagValidationError` for caller mistakes, `DagRunnerError` for child

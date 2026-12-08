@@ -3,6 +3,7 @@ import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions, type Options } from "./config/options"
 import { registerAgents, registerModes } from "./host/registration"
+import { registerSkills } from "./skills"
 import { registerMcps } from "./host/mcp"
 import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
 import { registerVerifyHook } from "./verify/hook"
@@ -70,6 +71,7 @@ export default Plugin.define({
     trace("iolaus.models.loaded", { source: global.models === undefined ? "none" : "iolaus.json" })
     yield* registerAgents(ctx, options, models)
     yield* registerModes(ctx, options)
+    yield* registerSkills(ctx)
     yield* registerMcps(ctx, options.mcps)
     yield* registerReferenceMcps(ctx, options.referenceMcp)
     const defaultModel = (agent: string): string | undefined => {

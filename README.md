@@ -240,7 +240,9 @@ A DAG run starts at most `background_task.defaultConcurrency` nodes at once (def
 
 Iolaus records 0-token `mutation`, `verify`, and `command` (`test`, `typecheck`, `build`, `lint`) receipts in SQLite `session_receipts` (`iolaus.db`, 30-day retention) and checks reported verification claims at scheduled agent node settlement (`provenance.receipt`). Configure `"claimReceipt"` in `IOLAUS_HOME/iolaus.json`: default `{ "mode": "nudge", "maxNudges": 1 }` (nudges unverified claims at most once, configurable `maxNudges: 1 | 2`), `"shadow"` (records `unverified` without nudging), or `"off"` / `false` (disables hooks and checks).
 
-Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for settings, models and verification. It provisions `{}` if missing and never overwrites an existing file; malformed or unknown settings reject plugin setup. `<project>/.iolaus` holds plans and QA evidence in `plans/` and `evidence/`, created only when written, not configuration overrides or runtime state. DAG and session state remain in `IOLAUS_HOME/iolaus.db` (default `~/.iolaus/iolaus.db`). Skills and memory are not Iolaus features: the host discovers skills, and your memory plugin keeps memory.
+Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for settings, models and verification. It provisions `{}` if missing and never overwrites an existing file; malformed or unknown settings reject plugin setup. `<project>/.iolaus` holds plans and QA evidence in `plans/` and `evidence/`, created only when written, not configuration overrides or runtime state. DAG and session state remain in `IOLAUS_HOME/iolaus.db` (default `~/.iolaus/iolaus.db`). User skill discovery stays with the host, and your memory plugin keeps cross-session memory; Iolaus owns no skills directory or memory store.
+
+Iolaus ships opt-in manual built-in skills through the host registry. Explicitly attach `@homerepo` to bootstrap or audit a multi-repo Home Repo, with optional frontend/design guidance. It inventories repositories and reusable guidance, proposes a complete plan, and waits for explicit approval before applying changes or installing skills. Built-ins never overwrite user-defined skill IDs. `homerepo` has `autoinvoke: false`, so its description and body add no ambient prompt load; the host delivers its body only when explicitly attached.
 
 ## Development
 
@@ -250,6 +252,7 @@ Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for set
 | --- | --- |
 | `src/config/` | Global config, model assignments, home/plan paths, plan format and checker configuration |
 | `src/host/` | OpenCode registration, prompt context, MCP/reference adapters and the Promise-to-Effect bridge |
+| `src/skills/` | Opt-in bundled skill bodies and host registration, preserving user-defined IDs |
 | `src/state/` | Shared SQLite schema and session instruction synchronization |
 | `src/shared/` | Path/record primitives, keyed locks and tracing |
 | `src/prompts/` | Live `agents/` and `modes/`, shared `sections/`, model-family and variant `routing/` |

@@ -17,6 +17,7 @@ import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindi
 import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
 import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/dynamic-agent-tool-categorization"
+import { homerepoSkill } from "../src/skills"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -92,6 +93,20 @@ for (const model of CONTRACT_MODELS) {
     }
   })
 }
+
+test("homerepo uses native contracts and gates frontend bootstrap on scope and approval", () => {
+  const content = homerepoSkill().content
+  expectNoAbsentTools(content, "homerepo")
+  expect(content).not.toMatch(/reference\/|omo-0p3nc0d32|task-tools|iolaus_dag/)
+  expect(content).toContain("DESIGN.md")
+  expect(content).toContain("PRODUCT.md")
+  expect(content).toMatch(/Only when Core\/Secondary includes frontend\/UI/)
+  for (const root of ["~/.agents/skills", "~/.claude/skills", "~/.config/opencode/skills", "repo `.agents/skills`"]) expect(content).toContain(root)
+  expect(content).toMatch(/Home Repo's `\.agents\/skills\/` is not discovered from sibling repos/)
+  expect(content).toMatch(/Never install global skills or modify `~\/\.agents\/skills\/` without explicit\s+approval/)
+  expect(content).toMatch(/Apply only approved design additions/)
+  expect(content).toMatch(/no duplicate skill IDs were introduced/)
+})
 
 test("tool display uses advertised native names without inventing tool families", () => {
   const tools = categorizeTools(["grep", "glob", "read", "execute", "skill", "opencode_session_get"])

@@ -1,0 +1,28 @@
+import { Effect, type Scope } from "effect"
+import { Skill } from "@opencode/plugin/effect"
+import type { Context } from "@opencode/plugin/effect/plugin"
+import homerepoMd from "./homerepo.md" with { type: "text" }
+import { trace } from "../shared/trace"
+
+export const HOMEREPO_SKILL_ID = "homerepo"
+
+export function homerepoSkill(): Skill.Info {
+  return Skill.Info.make({
+    id: Skill.ID.make(HOMEREPO_SKILL_ID),
+    name: Skill.Name.make("Home Repo"),
+    description: "Bootstrap or audit a multi-repo Home Repo with OpenCode local references, Iolaus conventions, and claude-mem scoping.",
+    autoinvoke: false,
+    path: Skill.Info.fields.path.make("skill://homerepo/SKILL.md"),
+    content: homerepoMd.trim(),
+  })
+}
+
+export function registerSkills(ctx: { skill: Pick<Context["skill"], "transform"> }): Effect.Effect<void, never, Scope.Scope> {
+  return ctx.skill.transform((editor) => {
+    const registered: string[] = [], skipped: string[] = []
+    const skill = homerepoSkill()
+    if (editor.get(skill.id)) skipped.push(skill.id)
+    else { editor.add(skill); registered.push(skill.id) }
+    trace("iolaus.skills.registered", { registered, skipped })
+  }).pipe(Effect.asVoid)
+}

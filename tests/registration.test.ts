@@ -22,6 +22,7 @@ import { ORACLE_PROMPT_METADATA } from "../src/prompts/agents/specialists/oracle
 import { metisPromptMetadata } from "../src/prompts/agents/specialists/metis"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
 import { type AgentPromptMetadata } from "../src/prompts/sections/metadata"
+import { homerepoSkill } from "../src/skills"
 
 function registry() {
   const agents = new Map<string, ReturnType<AgentEditor["list"]>[number]>()
@@ -158,6 +159,28 @@ test("composeContext omits manual-only skills and renders project and user skill
     expect(prompt).toMatch(/Built-in.*qa-builtin.*qa-package.*qa-missing-path.*qa-relative-path/)
     expect(prompt).not.toContain("qa-manual-only")
     expect(prompt).not.toContain("qa-manual-plugin")
+  }
+})
+
+test("homerepo stays out of ambient catalogs without mutating the host registry", async () => {
+  const data = [homerepoSkill(), { id: "qa-user-auto", path: "/user/.agents/skills/auto/SKILL.md", autoinvoke: true }]
+  const before = structuredClone(data)
+  const live = {
+    ...catalogs,
+    skill: { list: () => Effect.succeed({ location: { directory: "/test" }, data }) },
+  } as never as typeof catalogs
+  expect(skillLocation(homerepoSkill().path, "/test")).toBe("plugin")
+  for (const agent of ["sisyphus", "hephaestus"] as const) {
+    for (const model of ["openai/gpt-5.5", "anthropic/claude-opus-5-5"]) {
+      const event = context(agent, model)
+      await Effect.runPromise(composeContext(event, live, parseOptions({})))
+      const prompt = event.system.map((part) => part.text).join("\n")
+      expect(prompt).toContain("qa-user-auto")
+      expect(prompt).not.toContain("homerepo")
+      expect(prompt).not.toContain(homerepoSkill().description!)
+      expect(prompt).not.toContain(homerepoSkill().content)
+      expect(data).toEqual(before)
+    }
   }
 })
 
