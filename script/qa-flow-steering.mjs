@@ -104,8 +104,12 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }], provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
       models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  sdk = JSON.parse(readFileSync(join(root, "package.json"))).peerDependencies["@opencode/plugin"]
-  assert.equal(version, `opencode v${sdk}`)
+  sdk = JSON.parse(readFileSync(join(root, "package.json"))).devDependencies["@opencode/plugin"]
+  const hostVersion = version.match(/(\d+)\.(\d+)\.(\d+)/)?.[0]
+  assert.ok(hostVersion, `no version in: ${version}`)
+  const [host, pin] = [hostVersion, sdk].map((value) => value.split(".").map(Number))
+  assert.equal(host[0], pin[0], `host ${hostVersion} is off the plugin SDK major line ${sdk}`)
+  assert.ok(host[1] > pin[1] || (host[1] === pin[1] && host[2] >= pin[2]), `host ${hostVersion} is older than the plugin SDK pin ${sdk}`)
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => {
     server.once("exit", done)

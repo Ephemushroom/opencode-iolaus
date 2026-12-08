@@ -26,7 +26,6 @@
     "build": "bun run script/build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:reference": "node script/check-reference.mjs",
     "check:package": "bun run build && bun run script/check-package.ts",
     "qa:live": "node script/qa-live.mjs",
     "prepack": "bun run check:package"

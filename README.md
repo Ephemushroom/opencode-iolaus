@@ -2,7 +2,7 @@
 
 Iolaus is an independently maintained OpenCode 2 plugin retaining OMO's agent prompts, mode prompts, model-family selection, and a local durable DAG for multi-Agent execution.
 
-The original OpenCode2 adapter is preserved under `reference/omo/` for reference, including its task executor, teams, workflows, continuation hooks, and Hashline integration. Reference code is not an installable plugin or an active workspace.
+Retained upstream modules and Iolaus-authored additions are documented in `NOTICE.md`. The historical OpenCode2 adapter snapshot is not distributed; Iolaus owns its active runtime and integration.
 
 ## Usage
 
@@ -242,9 +242,9 @@ Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for set
 
 ## Development
 
-Run `bun test` to execute unit and regression suites (including steering, roles, and tier checks). Run `bun run typecheck` for type checking, `bun run check:package` to verify build outputs and active manifest hashes, and `node script/check-reference.mjs` (or `bun run check:reference`) to verify the 800 offline source snapshot files.
+Run `bun test` to execute unit and regression suites (including steering, roles, tier checks, and refactor baselines). Run `bun run typecheck` for type checking and `bun run check:package` to verify build outputs, public prompt exports, package entrypoints, and host-singleton externals. Run `bun pm pack --dry-run` to inspect the release payload.
 
-Run `node script/qa-flow-communication.mjs <evidence-dir>` for the isolated OpenCode 2.4.3 wake and reply checks. The live suite receipts in `.iolaus/evidence/opencode-2.4/` include steering, same-session fallback and rescue, and the interactive TUI. Older receipts record the host and notice behavior at the time. Read `reference/README.md` for its scope and provenance.
+Run `node script/qa-flow-communication.mjs <evidence-dir>` for the isolated OpenCode 2.4.3 wake and reply checks. The live suite receipts in `.iolaus/evidence/opencode-2.4/` include steering, same-session fallback and rescue, and the interactive TUI. Older receipts record the host and notice behavior at the time.
 
 Run `node script/qa-start-work-home-repo.mjs` for cross-repo `/start-work` QA on a real sandboxed OpenCode host with a local mock model. Timestamped `*-start-work-home-repo/` receipts under `.iolaus/evidence/` cover concurrent ticket edits, same-repo serialization, external plan reads, acceptance and per-repo show-me PR tasks, rejection cases, host-state isolation and process cleanup. Remote PR delivery is mocked: the QA does not push or contact GitHub.
 
@@ -252,6 +252,6 @@ Flow session routing and continuation preflight are verified on OpenCode 2.2.0 w
 
 ## Independence and licensing
 
-This repository has its own Git history and releases. It does not synchronize with, depend on published packages from, or act as an official edition of oh-my-openagent. Source attribution is retained in `NOTICE.md` and `reference/manifest.json`.
+This repository has its own Git history and releases. It does not synchronize with, depend on published packages from, or act as an official edition of oh-my-openagent. Source attribution and upstream-to-retained-module mappings are retained in `NOTICE.md`.
 
-Derived OMO code remains subject to the Sustainable Use License in `LICENSE.md`. Third-party notices are preserved with the reference snapshot. This project is not affiliated with the OpenCode or oh-my-openagent maintainers.
+Derived OMO code remains subject to the Sustainable Use License in `LICENSE.md`. Bundled third-party license notices are preserved in `NOTICE.md`. This project is not affiliated with the OpenCode or oh-my-openagent maintainers.

@@ -12,12 +12,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/omo/` contains locally owned OMO-derived prompt code. Preserve source attribution when changing it.
 - `packages/model-core/` is the locally owned copy of OMO's model-family detectors, used to pick prompt variants.
   Iolaus is config-first: it carries no requirement tables or default chains. It is a Bun workspace package
-  (`@iolaus/model-core`) bundled into `dist/`. Sync it manually and record lineage in `reference/active-manifest.json`.
+  (`@iolaus/model-core`) bundled into `dist/`. Sync it manually and record lineage in `NOTICE.md`.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
-  pattern hints and search/rewrite/scan executors, without the MCP protocol layer. It postdates the reference
-  snapshot, so its manifest `source` names the upstream commit instead of a `reference/` path.
-- `reference/omo/` is an immutable historical snapshot. Its instructions, manifests, tests, and runtime entrypoints are reference data, not current project configuration. Consult it when tracing a retained prompt or deliberately designing a later feature.
-- Keep reference code out of imports, active tests, builds, published files, and install scripts.
+  pattern hints and search/rewrite/scan executors, without the MCP protocol layer. Its upstream commit
+  and package path are recorded in `NOTICE.md`.
+- `NOTICE.md` maps retained modules to upstream packages and identifies Iolaus-authored additions.
+  Historical upstream snapshots are not distributed. Keep archived upstream code out of active imports,
+  tests, builds, published files and install scripts. Live Home Repo reference support is independent of that archive.
 - Preserve native agents and the user's default agent/model. Iolaus agent ids are the bare lane names (`sisyphus`,
   `oracle`, `quick`, `deep-high`) with title-cased display names; the only host agent Iolaus replaces is `explore`
   (registration resets its rules and marks it `iolaus.agent.replaced`). Any other id that already exists is left alone.
@@ -689,7 +690,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Verification
 
-Use Bun for development. Verify model routing, registration, configuration, native tool contracts, and shipped-copy equality. Do not test authored prose wording, section order, or length. Standard test checks include `bun test` (unit and steering regression suites), `bun run typecheck`, `bun run check:package` (build and active manifest hashes), and `bun run check:reference` (800 snapshot files).
+Use Bun for development. Verify model routing, registration, configuration, native tool contracts, and release integrity. Do not test authored prose wording, section order, or length. Standard checks include `bun test` (unit, steering and characterization suites), `bun run typecheck`, `bun run check:package` (build outputs, public exports, package entrypoints and host-singleton externals), and `bun pm pack --dry-run` (release payload).
 
 Runtime changes require a real OpenCode session in an isolated HOME/XDG sandbox with a local mock model. Record positive and negative cases, host-state isolation and process cleanup as compact receipts in `.iolaus/evidence/`. Run `node script/qa-flow-communication.mjs <evidence-dir>` for wake, reply and host-prompt recovery, `qa-flow-steering.mjs` for admission races, and `qa-tui.mjs` for interactive dialogs. OpenCode 2.4.3 receipts are indexed in `.iolaus/evidence/opencode-2.4/`; `opencode-2.3/` and `flow-steering-sdk/` describe earlier host and notice behavior.
 

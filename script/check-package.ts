@@ -1,30 +1,71 @@
-import { createHash } from "node:crypto"
+import assert from "node:assert/strict"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 const root = process.cwd()
-const manifest = JSON.parse(readFileSync(join(root, "reference/active-manifest.json"), "utf8")) as {
-  files: Array<{ path: string; sourceSha256: string; activeSha256: string }>
-}
-for (const entry of manifest.files) {
-  const hash = createHash("sha256").update(readFileSync(join(root, entry.path))).digest("hex")
-  if (hash !== entry.activeSha256) throw new Error(`Active source changed without lineage update: ${entry.path}`)
-}
+const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "README.md", "LICENSE.md", "NOTICE.md"]
+const entrypoints = { ".": "./dist/index.js", "./prompts": "./dist/prompts.js", "./tui": "./dist/tui.js" }
+const requiredExports = [
+  "AGENT_NAMES", "CATEGORY_NAMES", "MODE_NAMES", "PRIMARY_AGENTS", "agentID", "agentName",
+  "categoryID", "categoryName", "explicitMode", "modeMarker", "renderAgent", "renderCategory",
+  "renderMode", "bindNative", "resolveVariant",
+]
+const hostSingletons = ["@opencode/plugin", "@opentui/core", "@opentui/solid", "solid-js", "effect"]
+const singletonFor = (path: string) => hostSingletons.find((name) =>
+  path === name || path.startsWith(`${name}/`) || path.includes(`/node_modules/${name}/`) || path.startsWith(`node_modules/${name}/`))
 
-const forbidden = ["reference/", "omo-opencode2", "task-tools"]
+for (const file of [...packageFiles, "dist/metafile.json"]) {
+  if (!existsSync(join(root, file))) throw new Error(`Missing package file: ${file}`)
+}
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+assert.deepEqual([...pkg.files].sort(), [...packageFiles].sort(), "Unexpected package files allowlist")
+assert.deepEqual(pkg.exports, entrypoints, "Unexpected public package entrypoints")
+assert.equal(pkg.main, entrypoints["."], "Unexpected main entrypoint")
+
+type BuildImport = { path: string; external?: boolean }
+type BuildMetadata = {
+  inputs: Record<string, { imports: BuildImport[] }>
+  outputs: Record<string, { inputs: Record<string, unknown>; imports: BuildImport[]; entryPoint: string }>
+}
+const metadataText = readFileSync(join(root, "dist/metafile.json"), "utf8")
+assert.ok(!metadataText.includes("reference/"), "Reference source entered the build graph")
+const metadata: BuildMetadata[] = JSON.parse(metadataText)
+assert.ok(Array.isArray(metadata) && metadata.length === 3, "Expected three build metadata records")
+const outputs = metadata.flatMap((build) => Object.entries(build.outputs))
+assert.deepEqual(outputs.map(([path]) => path.replace(/^\.\//, "")).sort(), ["index.js", "prompts.js", "tui.js"], "Unexpected build outputs")
+const expectedSources: Record<string, string> = { "index.js": "src/index.ts", "prompts.js": "src/prompts/index.ts", "tui.js": "src/tui.tsx" }
+const externalSingletons = new Set<string>()
+for (const build of metadata) {
+  for (const path of Object.keys(build.inputs)) {
+    assert.ok(!singletonFor(path), `Host singleton bundled as build input: ${path}`)
+  }
+  for (const [path, output] of Object.entries(build.outputs)) {
+    assert.equal(output.entryPoint, expectedSources[path.replace(/^\.\//, "")], `Unexpected source entrypoint: ${path}`)
+    for (const input of Object.keys(output.inputs)) {
+      assert.ok(!singletonFor(input), `Host singleton bundled into ${path}: ${input}`)
+    }
+  }
+  for (const entry of [...Object.values(build.inputs), ...Object.values(build.outputs)]) {
+    for (const imported of entry.imports) {
+      const singleton = singletonFor(imported.path)
+      if (!singleton) continue
+      assert.equal(imported.external, true, `Host singleton import is not external: ${imported.path}`)
+      externalSingletons.add(singleton)
+    }
+  }
+}
+assert.deepEqual([...externalSingletons].sort(), [...hostSingletons].sort(), "Missing host-singleton external imports")
+
+const forbidden = ["reference/", "omo-opencode2", "omo-0p3nc0d32", "task-tools"]
 const distFiles = existsSync(join(root, "dist")) ? readdirSync(join(root, "dist"), { recursive: true }) : []
 for (const file of distFiles) {
   if (typeof file !== "string" || !file.endsWith(".js")) continue
   const text = readFileSync(join(root, "dist", file), "utf8")
   for (const token of forbidden) if (text.includes(token)) throw new Error(`Forbidden reference token in dist/${file}: ${token}`)
-  // The flow tool was iolaus_dag: no shipped prompt may name it. Child-session metadata keys (iolaus_dag_run, ...) keep the prefix.
   if (/iolaus_dag(?![_a-z0-9])/i.test(text)) throw new Error(`Retired tool name iolaus_dag in dist/${file}`)
 }
-if (existsSync(join(root, "dist/metafile.json"))) {
-  const metafile = readFileSync(join(root, "dist/metafile.json"), "utf8")
-  if (metafile.includes("reference/")) throw new Error("Reference source entered the build graph")
-}
 
-const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "README.md", "LICENSE.md", "NOTICE.md"]
-for (const file of packageFiles) if (!existsSync(join(root, file))) throw new Error(`Missing package file: ${file}`)
-console.log(JSON.stringify({ activeFiles: manifest.files.length, packageFiles, verdict: "PASS" }, null, 2))
+const prompts = await import(pathToFileURL(join(root, "dist/prompts.js")).href)
+for (const name of requiredExports) assert.ok(Object.hasOwn(prompts, name), `Missing public prompt export: ${name}`)
+console.log(JSON.stringify({ packageFiles, entrypoints, promptExports: requiredExports, hostSingletons, verdict: "PASS" }, null, 2))

@@ -1,0 +1,112 @@
+import { expect, test } from "bun:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import * as prompts from "../src/prompts"
+
+const root = resolve(import.meta.dir, "..")
+const checker = join(root, "script/check-package.ts")
+const packageJSON = readFileSync(join(root, "package.json"), "utf8")
+const singletons = ["@opencode/plugin", "@opentui/core", "@opentui/solid", "solid-js", "effect"]
+
+function fixture() {
+  const directory = mkdtempSync(join(tmpdir(), "iolaus-package-check-"))
+  mkdirSync(join(directory, "dist"))
+  const files: Record<string, string> = {
+    "package.json": packageJSON,
+    "README.md": "readme", "LICENSE.md": "license", "NOTICE.md": "notice",
+    "dist/index.js": 'export default {}; const metadataKey = "iolaus_dag_run"',
+    "dist/tui.js": "export default {}",
+    "dist/prompts.js": Object.keys(prompts).map((name) => `export const ${name} = true`).join("\n"),
+  }
+  const metadata = [
+    ["index.js", "src/index.ts"], ["prompts.js", "src/prompts/index.ts"], ["tui.js", "src/tui.tsx"],
+  ].map(([output, source]) => ({
+    inputs: { [source]: { imports: singletons.map((path) => ({ path, external: true })) } },
+    outputs: { [`./${output}`]: { entryPoint: source, inputs: { [source]: { bytesInOutput: 1 } }, imports: [] } },
+  }))
+  files["dist/metafile.json"] = JSON.stringify(metadata)
+  return { directory, files, metadata }
+}
+
+function check(mutate?: (value: ReturnType<typeof fixture>) => void) {
+  const value = fixture()
+  try {
+    mutate?.(value)
+    for (const [path, content] of Object.entries(value.files)) writeFileSync(join(value.directory, path), content)
+    return execFileSync(process.execPath, [checker], { cwd: value.directory, encoding: "utf8", stdio: "pipe" })
+  } finally {
+    rmSync(value.directory, { recursive: true, force: true })
+  }
+}
+
+test("release checker accepts the public surface and retained metadata key prefix", () => {
+  expect(JSON.parse(check()).verdict).toBe("PASS")
+})
+
+for (const path of [...JSON.parse(packageJSON).files, "dist/metafile.json"]) {
+  test(`release checker rejects missing ${path}`, () => {
+    expect(() => check(({ files }) => { delete files[path] })).toThrow(`Missing package file: ${path}`)
+  })
+}
+
+for (const singleton of singletons) {
+  test(`release checker rejects bundled ${singleton}`, () => {
+    expect(() => check(({ files, metadata }) => {
+      metadata[0].inputs[`node_modules/.bun/store/node_modules/${singleton}/index.js`] = { imports: [] }
+      files["dist/metafile.json"] = JSON.stringify(metadata)
+    })).toThrow("Host singleton bundled as build input")
+  })
+}
+
+for (const token of ["reference/", "omo-opencode2", "omo-0p3nc0d32", "task-tools", "iolaus_dag"]) {
+  test(`release checker rejects forbidden bundle token ${token}`, () => {
+    expect(() => check(({ files }) => { files["dist/tui.js"] += `\nconst retired = ${JSON.stringify(token)}` })).toThrow(token)
+  })
+}
+
+test("release checker rejects missing exports, leaked package paths and invalid build metadata", () => {
+  expect(() => check(({ files }) => { files["dist/prompts.js"] = "export const renderAgent = true" })).toThrow("Missing public prompt export")
+  for (const path of ["reference/archive.js", "packages/internal.js"]) {
+    expect(() => check(({ files }) => {
+      const pkg = JSON.parse(files["package.json"])
+      pkg.files.push(path)
+      files["package.json"] = JSON.stringify(pkg)
+    })).toThrow("Unexpected package files allowlist")
+    expect(() => check(({ files }) => {
+      const pkg = JSON.parse(files["package.json"])
+      pkg.exports["./internal"] = `./${path}`
+      files["package.json"] = JSON.stringify(pkg)
+    })).toThrow("Unexpected public package entrypoints")
+  }
+  expect(() => check(({ files }) => { files["dist/metafile.json"] = "[]" })).toThrow("Expected three build metadata records")
+  expect(() => check(({ files, metadata }) => {
+    metadata[0].inputs["reference/archive.ts"] = { imports: [] }
+    files["dist/metafile.json"] = JSON.stringify(metadata)
+  })).toThrow("Reference source entered the build graph")
+  expect(() => check(({ files, metadata }) => {
+    metadata[0].inputs["src/index.ts"].imports[0].external = false
+    files["dist/metafile.json"] = JSON.stringify(metadata)
+  })).toThrow("Host singleton import is not external")
+  expect(() => check(({ files, metadata }) => {
+    metadata[0].outputs = {}
+    files["dist/metafile.json"] = JSON.stringify(metadata)
+  })).toThrow("Unexpected build outputs")
+})
+
+test("steering QA version sanity accepts supported branding and rejects incompatible hosts", () => {
+  const source = readFileSync(join(root, "script/qa-flow-steering.mjs"), "utf8")
+  const start = source.indexOf("  sdk = ")
+  const end = source.indexOf("  server = spawn", start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  const checkVersion = new Function("version", "root", "readFileSync", "join", "assert", `let sdk;\n${source.slice(start, end)}`)
+  for (const version of ["opencode v2.4.6", "0p3nc0d3 v2.4.6", "opencode v2.5.0"]) {
+    expect(() => checkVersion(version, root, readFileSync, join, assert)).not.toThrow()
+  }
+  for (const version of ["opencode v2.4.3", "opencode v1.9.0", "opencode v3.0.0", "unversioned"]) {
+    expect(() => checkVersion(version, root, readFileSync, join, assert)).toThrow()
+  }
+})
