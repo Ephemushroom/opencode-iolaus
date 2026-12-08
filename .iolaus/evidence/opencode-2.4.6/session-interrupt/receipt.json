@@ -1,0 +1,75 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.4.6",
+  "checks": [
+    {
+      "name": "native descendant interrupt allowed",
+      "target": "ses_dab70f973ffelNHnbWWkwxSnTY",
+      "output": "Interrupted session ses_dab70f973ffelNHnbWWkwxSnTY."
+    },
+    {
+      "name": "native descendant interrupt allowed",
+      "target": "ses_dab70f8caffe824aAJgJtwnMjR",
+      "output": "Interrupted session ses_dab70f8caffe824aAJgJtwnMjR."
+    },
+    {
+      "name": "unrelated or unavailable refused",
+      "target": "ses_dab70faaeffepujcbiTqo6TKHI",
+      "output": "Error: [iolaus session] Interrupt requires a session in your own native subagent subtree with verified ancestry (up to 8 levels). Unrelated sessions and the calling session cannot be interrupted.\n    at <program>:1:14"
+    },
+    {
+      "name": "unrelated or unavailable refused",
+      "target": "ses_missing_qa",
+      "output": "Error: [iolaus session] Interrupt target or ancestry is unavailable; ownership cannot be verified. No session was interrupted.\n    at <program>:1:14"
+    },
+    {
+      "name": "restricted lane lacks session interrupt",
+      "agent": "oracle",
+      "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+    },
+    {
+      "name": "restricted lane lacks session interrupt",
+      "agent": "quick",
+      "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+    },
+    {
+      "name": "prometheus session interrupt denied",
+      "output": "Error: Unknown tool 'opencode.session.interrupt'. Did you mean tools.opencode.session.move?\n    at <program>:1:14\nUse search to find available tools."
+    },
+    {
+      "name": "Flow child interrupt refused",
+      "caller": "ses_dab70fab6ffeYcpQzurI5Rggnh",
+      "output": "Error: [iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. Use iolaus_flow action: \"cancel\", run_id: \"3125e044-c4af-4255-a054-4f3c03f74442\" to cancel the run.\n    at <program>:1:14"
+    },
+    {
+      "name": "Flow child interrupt refused",
+      "caller": "ses_dab70faaeffepujcbiTqo6TKHI",
+      "output": "Error: [iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. Ask the owning Flow session to use iolaus_flow action: \"cancel\" to cancel the run.\n    at <program>:1:14"
+    },
+    {
+      "name": "Flow worker may interrupt its own native subagent",
+      "output": "Interrupted session ses_dab70f49effcq62hA3lrmTTlLz."
+    },
+    {
+      "name": "Flow cancellation uses scheduler",
+      "runID": "3125e044-c4af-4255-a054-4f3c03f74442"
+    }
+  ],
+  "databases": [
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/data/opencode/opencode.db-shm",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db-shm",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/data/opencode/opencode.db",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/data/opencode/opencode.db-wal",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/data/opencode/opencode.db-shm",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db-wal",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db-shm",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db-wal",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-interrupt-qa-3mE9ji/home/.iolaus/iolaus.db-wal"
+  ],
+  "hostConfigUnchanged": true,
+  "sandboxRemoved": true,
+  "processExited": true
+}

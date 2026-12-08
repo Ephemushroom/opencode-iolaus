@@ -9,6 +9,7 @@ import { runnerFromPromise } from "../src/dag/runner"
 import { DagRunnerError } from "../src/dag/errors"
 import type { DagRunRecord } from "../src/dag/types"
 import { registerFlowContinuationGuard } from "../src/dag/continuation"
+import { SESSION_INTERRUPT_TOOL } from "../src/session-tools"
 import { registerSubagentObserver } from "../src/dag/observe"
 import { openNodeSession, sessionUnavailable } from "../src/tui/navigation"
 import type { DagViewNode } from "../src/tui/view"
@@ -118,6 +119,65 @@ test("failed attempt A stays refused before observation after actual controller 
 })
 
 const child = { id: "child", kind: "agent", status: "completed", sessionID: "ses_child" } as DagViewNode
+
+test("interrupt preflight protects Flow targets and fails closed outside the caller's native subtree", async () => {
+  type Hook = (event: unknown) => Effect.Effect<unknown, unknown>
+  const hooks: Hook[] = []
+  const run = { runID: "flow", ownerSessionID: "owner", nodes: [] } as unknown as DagRunRecord
+  const sessions = new Map<string, { parentID?: string; metadata?: Record<string, string> }>([
+    ["owner", {}], ["foreign", {}],
+    ["scheduled", { parentID: "owner", metadata: { iolaus_dag_run: "flow", iolaus_dag_node: "work" } }],
+    ["native", { parentID: "owner" }], ["nested", { parentID: "native" }],
+    ["worker-native", { parentID: "scheduled" }], ["worker-nested", { parentID: "worker-native" }],
+    ["unrelated", { parentID: "foreign" }], ["unreadable-ancestor", { parentID: "missing" }],
+    ["forged", { parentID: "owner", metadata: { iolaus_dag_run: "flow", iolaus_dag_node: "work" } }],
+    ["cycle", { parentID: "cycle" }],
+  ])
+  for (let depth = 1; depth <= 9; depth++) sessions.set(`depth-${depth}`, { parentID: depth === 1 ? "owner" : `depth-${depth - 1}` })
+  const reads: string[] = []
+  const ctx = {
+    tool: { hook: (_name: string, hook: Hook) => Effect.sync(() => { hooks.push(hook) }) },
+    session: { get: ({ sessionID }: { sessionID: string }) => {
+      reads.push(sessionID)
+      const session = sessions.get(sessionID)
+      return session ? Effect.succeed(session) : Effect.fail(new Error("unavailable"))
+    } },
+  } as unknown as Context
+  const controller = {
+    lineage: (runID: string, nodeID: string, sessionID: string) => Effect.succeed(runID === "flow" && nodeID === "work" && sessionID === "scheduled" ? run : undefined),
+  } as unknown as DagController
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    yield* registerFlowContinuationGuard(ctx, controller)
+    const call = (sessionID: unknown, caller = "owner", tool = SESSION_INTERRUPT_TOOL) => hooks[0]!({
+      tool, sessionID: caller, agent: "sisyphus", codemode: true, input: { sessionID },
+    })
+    for (const caller of ["owner", "foreign", "scheduled"]) {
+      const result = yield* Effect.exit(call("scheduled", caller))
+      expect(Exit.isFailure(result)).toBe(true)
+      const message = Exit.isFailure(result) ? Cause.pretty(result.cause) : ""
+      expect(message).toContain("[iolaus flow]")
+      expect(message).toContain('iolaus_flow action: "cancel"')
+      if (caller === "owner") expect(message).toContain('run_id: "flow"')
+      else expect(message).toContain("Ask the owning Flow session")
+    }
+    for (const target of ["unrelated", "foreign", "missing", "unreadable-ancestor", "owner", "cycle", "depth-9"]) {
+      reads.length = 0
+      const result = yield* Effect.exit(call(target))
+      expect(Exit.isFailure(result)).toBe(true)
+      const message = Exit.isFailure(result) ? Cause.pretty(result.cause) : ""
+      expect(message).toContain("[iolaus session]")
+      expect(message).not.toContain("[iolaus flow]")
+      if (["missing", "unreadable-ancestor"].includes(target)) expect(message).toContain("unavailable")
+      expect(reads.length).toBeLessThanOrEqual(8)
+    }
+    for (const target of ["native", "nested", "forged", "depth-8"]) yield* call(target)
+    for (const target of ["worker-native", "worker-nested"]) yield* call(target, "scheduled")
+    reads.length = 0
+    for (const sessionID of [undefined, null, 12, "", "   "]) yield* call(sessionID)
+    yield* call("scheduled", "owner", "read")
+    expect(reads).toEqual([])
+  })))
+})
 
 test("session opening routes the exact child even with root-normalizing tabs", async () => {
   for (const enabled of [true, false]) {

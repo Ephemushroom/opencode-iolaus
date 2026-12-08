@@ -12,6 +12,7 @@ import { FLOW_TOOL_NAME } from "./dag/tool"
 import { DAG_MODE_TEMPLATES } from "./prompts/mode-dag"
 import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "./roles/command"
 import { GOAL_TOOL_NAMES } from "./roles/goal"
+import { SESSION_INTERRUPT_TOOL } from "./session-tools"
 import { trace } from "./trace"
 
 /** Host agents whose id Iolaus takes over: the host registers `explore` itself (plugin `opencode.agent`). */
@@ -23,11 +24,11 @@ const REPLACES_HOST = new Set<AgentName>(["explore"])
  * `gh` stays librarian-only.
  */
 const DENIED: Partial<Record<AgentName, readonly string[]>> = {
-  oracle: ["edit", "subagent", FLOW_TOOL_NAME, "gh"],
-  librarian: ["edit", "subagent", FLOW_TOOL_NAME],
-  explore: ["edit", "subagent", FLOW_TOOL_NAME, "gh"],
-  metis: ["edit", "gh"],
-  momus: ["edit", "gh"],
+  oracle: ["edit", "subagent", FLOW_TOOL_NAME, "gh", SESSION_INTERRUPT_TOOL],
+  librarian: ["edit", "subagent", FLOW_TOOL_NAME, SESSION_INTERRUPT_TOOL],
+  explore: ["edit", "subagent", FLOW_TOOL_NAME, "gh", SESSION_INTERRUPT_TOOL],
+  metis: ["edit", "gh", SESSION_INTERRUPT_TOOL],
+  momus: ["edit", "gh", SESSION_INTERRUPT_TOOL],
 }
 /** OMO's `allowOnlyTools`: everything denied except these. */
 const ALLOWED_ONLY: Partial<Record<AgentName, readonly string[]>> = {
@@ -115,10 +116,12 @@ export function registerAgents(
             { action: "edit", resource: "**/GLOSSARY.md", effect: "allow" },
             { action: "edit", resource: "**/GLOSSARY-MAP.md", effect: "allow" },
             { action: "edit", resource: "docs/adr/*", effect: "allow" },
-            { action: "shell", resource: "*", effect: "deny" })
+            { action: "shell", resource: "*", effect: "deny" },
+            { action: SESSION_INTERRUPT_TOOL, resource: "*", effect: "deny" })
         }
         if (name === "sisyphus-junior") {
-          agent.permissions.push({ action: "subagent", resource: "*", effect: "deny" })
+          agent.permissions.push({ action: "subagent", resource: "*", effect: "deny" },
+            { action: SESSION_INTERRUPT_TOOL, resource: "*", effect: "deny" })
         }
       })
       if (takeover) trace("iolaus.agent.replaced", { agent: id, previous: String(existing.name) })
@@ -140,7 +143,7 @@ export function registerAgents(
         agent.description = CATEGORY_DESCRIPTIONS[name]
         agent.mode = "subagent"
         agent.system = categoryMarker(name)
-        agent.permissions.push({ action: "subagent", resource: "*", effect: "deny" }, ...GOAL_TOOL_NAMES.map((action) => ({ action, resource: "*", effect: "deny" as const })))
+        agent.permissions.push(...["subagent", SESSION_INTERRUPT_TOOL, ...GOAL_TOOL_NAMES].map((action) => ({ action, resource: "*", effect: "deny" as const })))
       })
       trace("iolaus.agent.model", { agent: id, name: String(editor.get(id)?.name ?? id), model: assignment.model, variant: assignment.variant ?? null, source: assignment.source })
     }

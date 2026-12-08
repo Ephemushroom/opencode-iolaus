@@ -18,6 +18,7 @@ import { modeMarker } from "../src/prompts/catalog"
 const ABSENT = [
   /todowrite/i, /task_create/i, /TaskCreate/, /TaskUpdate/, /task_update/,
   /TODO CONTINUATION/, /TASK CONTINUATION/, /background_output/, /background_cancel/,
+  /no cancel tool/i,
   /load_skills/, /run_in_background/, /subagent_type/, /call_omo_agent/, /delegate_task/,
   // OMO's team tool set: this harness builds a team from the DAG template instead.
   /team_(?:create|task|send|shutdown|delete|approve|list)/, /update_plan/, /oh-my-opencode/,
@@ -49,6 +50,22 @@ test("the flow section describes a capability, not a progress ledger", () => {
   const worker = buildIolausFlowSection({ worker: true })
   expect(worker).not.toContain("iolaus_flow action=\"create\"")
   expect(worker).toContain("Do not create a flow of your own")
+})
+
+test("native contracts distinguish native interrupts, Flow cancellation and model-supported media", () => {
+  for (const delegate of [true, false]) {
+    const contract = nativeBindings(delegate)
+    expectNoAbsentTools(contract, `native bindings ${delegate}`)
+    expect(contract).toMatch(/Native read.*images.*PDFs.*models that accept them.*audio and video/)
+  }
+  const contract = nativeBindings(true)
+  expect(contract).toContain("tools.opencode.session.interrupt({sessionID})")
+  expect(contract).toContain('iolaus_flow action="cancel"')
+  expect(contract).toMatch(/never by interrupting Flow children directly/)
+  const media = renderAgent("multimodal-looker", { model: "openai/gpt-6-astra" })
+  expect(media).toMatch(/native `read`/)
+  expect(media).toMatch(/audio and video.*models that accept them/)
+  expect(media).not.toContain("Never call tools")
 })
 
 test("every Sisyphus family receives the flow rule and no dead tool", () => {

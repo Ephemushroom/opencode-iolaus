@@ -182,7 +182,7 @@ Each sub-agent prompt should include four fields:
 - **DOWNSTREAM**: how you will use the results.
 - **REQUEST**: what to find, what format to return, what to skip.
 
-**Background children.** A child reports through its completion notice; read its result, then continue it with \`sessionID\`. There is no cancel tool: do not await disposable work, and never wait on output you will not read.
+**Background children.** A child reports through its completion notice; read its result, then continue it with \`sessionID\`. Do not await disposable work or output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 
 **\`skill\`** loads specialized instruction packs. Load a skill whenever its declared domain even loosely connects to your current task. Loading an irrelevant skill costs almost nothing; missing a relevant one degrades the work measurably.
 

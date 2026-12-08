@@ -127,7 +127,7 @@ subagent({agent: "quick", prompt: "...task C..."})
 subagent({agent: "quick", prompt: "...task D..."})
 ```
 
-Subagent reports: every call (`explore`, `librarian`, or a category lane passed as `agent`) returns its `sessionID` at once and reports when the child goes idle; for task execution, end the response and verify when the report arrives. Collect background results with the completion notice for that child, continue a session with `subagent({sessionID: "ses_..."})`. There is no cancel tool: do not await disposable work.
+Subagent reports: every call (`explore`, `librarian`, or a category lane passed as `agent`) returns its `sessionID` at once and reports when the child goes idle; for task execution, end the response and verify when the report arrives. Collect background results with the completion notice for that child, continue a session with `subagent({sessionID: "ses_..."})`. Do not await disposable work. Cancel Flow runs through `iolaus_flow action: "cancel"`, never by interrupting their children.
 </parallel_by_default>
 
 <workflow>

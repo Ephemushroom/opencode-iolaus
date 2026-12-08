@@ -10,7 +10,7 @@ export function buildHardBlocksSection(): string {
     "- Commit without explicit request - **Never**",
     "- Speculate about unread code - **Never**",
     "- Leave code in broken state after failures - **Never**",
-    "- Waiting on output you will not read - **Never.** There is no cancel tool; simply do not await disposable work.",
+    "- Waiting on output you will not read - **Never.** Do not await disposable work. When exposed, use Code Mode `tools.opencode.session.interrupt` only for your own unwanted native background subagent, never Flow children.",
     "- Delivering final answer before collecting Oracle result - **Never.**",
   ]
 

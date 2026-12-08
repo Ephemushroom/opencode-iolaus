@@ -172,7 +172,7 @@ subagent({agent: "deep", prompt: "...task B..."})
 subagent({agent: "quick", prompt: "...task C..."})
 ```
 
-Every subagent call returns its `sessionID` at once and reports when the child goes idle; for implementation tasks, end the response and verify when the report arrives. Collect background results with the completion notice for that child. Store every continuation id `ses_...`. There is no cancel tool: do not await disposable work.
+Every subagent call returns its `sessionID` at once and reports when the child goes idle; for implementation tasks, end the response and verify when the report arrives. Collect background results with the completion notice for that child. Store every continuation id `ses_...`. Do not await disposable work. Cancel Flow runs through `iolaus_flow action: "cancel"`, never by interrupting their children.
 </parallel_by_default>
 
 <workflow>

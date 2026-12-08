@@ -239,7 +239,7 @@ Background result collection:
 3. **STOP. END YOUR RESPONSE.** The system will send \`<system-reminder>\` when tasks complete.
 4. On receiving the completion notice → read that child's result
 5. **Never read a child's result before its completion notice.** Waiting on a running child is a blocking anti-pattern.
-6. There is no cancel tool: do not await disposable work, and never wait on output you will not read.
+6. Do not await disposable work or output you will not read. When exposed, use Code Mode \`tools.opencode.session.interrupt\` only for your own unwanted native background subagent, never Flow children.
 7. Use \`subagent({sessionID: "ses_..."})\` only to continue the same child session
 
 ${buildAntiDuplicationSection()}

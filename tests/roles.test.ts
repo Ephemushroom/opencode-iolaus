@@ -21,6 +21,7 @@ import { classifyReview } from "../src/dag/loop"
 import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../src/dag/verdict"
 import { registerAgents } from "../src/registration"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
+import { SESSION_INTERRUPT_TOOL } from "../src/session-tools"
 import { parseOptions } from "../src/options"
 import { evaluate } from "../src/ast-grep/permissions"
 import { renderAgent } from "../src/prompts/render"
@@ -141,6 +142,15 @@ test("a planner's subagents and DAG nodes inherit the planning notice; gates and
   expect(nodes.filter((n) => n.kind !== "gate" && n.kind !== "judge").every((n) => n.prompt.includes(PLANNING_MARKER))).toBe(true)
   expect(nodes.find((n) => n.kind === "gate")?.prompt.includes(PLANNING_MARKER)).toBe(false)
   expect(inheritPlanning(FLOW_TOOL_NAME, { action: "wait", run_id: "r" })).toBe(false)
+})
+
+test("session interrupt follows planning and Atlas role restrictions", () => {
+  for (const policy of ["planner", "planning", "atlas-unbound", "atlas-orchestrator"] as const) {
+    expect(denial(policy, SESSION_INTERRUPT_TOOL, { sessionID: "ses_child" }, "/p")).toBeDefined()
+  }
+  for (const policy of ["worker", "native"] as const) {
+    expect(denial(policy, SESSION_INTERRUPT_TOOL, { sessionID: "ses_child" }, "/p")).toBeUndefined()
+  }
 })
 
 test("commands parse from markers and slash text, and each role command has an owner", () => {

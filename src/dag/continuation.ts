@@ -2,16 +2,37 @@ import { Effect, type Scope } from "effect"
 import { Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
+import { SESSION_INTERRUPT_TOOL } from "../session-tools"
 
 export function registerFlowContinuationGuard(ctx: Context, controller: DagController): Effect.Effect<void, never, Scope.Scope> {
   return ctx.tool.hook("execute.before", (event) => Effect.gen(function* () {
-    if (event.tool !== "subagent") return
+    const interrupt = event.tool === SESSION_INTERRUPT_TOOL
+    if (event.tool !== "subagent" && !interrupt) return
     const input = event.input as { sessionID?: unknown }
     if (typeof input.sessionID !== "string") return
-    const session = yield* ctx.session.get({ sessionID: input.sessionID as never }).pipe(Effect.mapError(() => new Tool.Error({ message: "[iolaus subagent] Continuation target is unavailable. Use an existing direct child session returned by your native subagent call, or start a new subagent with complete context." })))
+    if (interrupt && !input.sessionID.trim()) return
+    const unavailable = "[iolaus session] Interrupt target or ancestry is unavailable; ownership cannot be verified. No session was interrupted."
+    const session = yield* ctx.session.get({ sessionID: input.sessionID as never }).pipe(Effect.mapError(() => new Tool.Error({ message: interrupt ? unavailable : "[iolaus subagent] Continuation target is unavailable. Use an existing direct child session returned by your native subagent call, or start a new subagent with complete context." })))
     const metadata = session.metadata as Record<string, unknown> | undefined
     const run = typeof metadata?.iolaus_dag_run === "string" && typeof metadata.iolaus_dag_node === "string"
       ? yield* controller.lineage(metadata.iolaus_dag_run, metadata.iolaus_dag_node, input.sessionID) : undefined
+    if (interrupt) {
+      if (run) {
+        const next = String(event.sessionID) === run.ownerSessionID
+          ? `Use iolaus_flow action: "cancel", run_id: "${run.runID}" to cancel the run.`
+          : 'Ask the owning Flow session to use iolaus_flow action: "cancel" to cancel the run.'
+        return yield* Effect.fail(new Tool.Error({ message: `[iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. ${next}` }))
+      }
+      if (input.sessionID !== event.sessionID) {
+        let ancestor = session
+        for (let depth = 0; depth < 8; depth++) {
+          if (ancestor.parentID === event.sessionID) return
+          if (!ancestor.parentID || depth === 7) break
+          ancestor = yield* ctx.session.get({ sessionID: ancestor.parentID }).pipe(Effect.mapError(() => new Tool.Error({ message: unavailable })))
+        }
+      }
+      return yield* Effect.fail(new Tool.Error({ message: "[iolaus session] Interrupt requires a session in your own native subagent subtree with verified ancestry (up to 8 levels). Unrelated sessions and the calling session cannot be interrupted." }))
+    }
     if (!run) {
       if (session.parentID === event.sessionID) return
       return yield* Effect.fail(new Tool.Error({ message: "[iolaus subagent] Continuation requires a direct native child of this calling session. Use the sessionID returned by your own native subagent call, inspect a Flow through its owning session with iolaus_flow, or start a new subagent with complete context. This call was not recorded or replayed." }))
