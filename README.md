@@ -62,12 +62,12 @@ The slash commands have OMO-style keyword aliases. A leading keyword selects the
 
 | You type | Same as | What happens |
 | --- | --- | --- |
-| `ulw <task>` or `ultrawork <task>` | `/ultrawork <task>` | Sisyphus enters ultrawork; its first tool call is `iolaus_flow` with the `ultrawork` template, then it waits |
+| `ulw <task>` or `ultrawork <task>` | `/ultrawork <task>` | Sisyphus creates the `ultrawork` Flow and remains available; `wait` is optional |
 | `ulw plan <request>`, `ulw-plan <request>` | `/hyperplan <request>` | Prometheus plans; the reviewed plan waits for your `/start-work <plan>` |
 | `ulw-execute <plan>` | `/start-work <plan>` | Atlas runs the plan, one fresh session per ticket |
-| `/mass-ulw <task>` or `mass-ulw <task>` | mode `mass-ulw` | Sisyphus writes the dependency graph itself and drives it through `iolaus_flow`, one run per phase, binding each phase's results into the next |
+| `/mass-ulw <task>` or `mass-ulw <task>` | mode `mass-ulw` | Sisyphus writes explicit dependency graphs and drives phased work through `iolaus_flow` |
 
-`mass-ulw` is a mode, not a template: no built-in graph exists because the task decides the phases. The mandate is in the mode prompt: the first run must exist before implementation starts, and each later phase is a new run fed by `inputs` from the previous one.
+`mass-ulw` is a mode, not a template: no built-in graph exists because the task decides the phases. It requires the first run before implementation starts and verification before advancing a phase. The runtime's `inputs` bindings are local to one run and must name upstream nodes; they cannot reference nodes in a previous run. A separate run needs the prior findings supplied in its task context.
 
 Ultrawork keeps **light** as the default. Pin heavy with `ulw heavy <task>`, `ulw --heavy <task>`, or `/ulw --heavy <task>` (also `/ultrawork` and `/ultra`); pin light with `ulw light <task>` or `ulw --light <task>`. `ulw --no-review <task>` explicitly skips review, including when chained after `--heavy`. Leading options are removed from the task passed to the template. Bare `heavy`/`light` count only immediately after the mode prefix with a nonempty task; `ulw heavy` and `ulw fix heavy query` keep those words as task text. Repeated tier flags use the last value. Without explicit options, the existing risk-based classification remains in effect.
 
@@ -139,7 +139,7 @@ Project `.iolaus/plans/` is created only when a plan is written. Legacy
 are ignored, not migrated or removed. The first runtime slice supports graph validation,
 dependency-frontier scheduling, node-level retry, cancellation, restart-safe
 completed state, and generation/provenance-aware result envelopes. DAG nodes use
-the namespaced Iolaus Agents and native OpenCode sessions. The first DAG sidebar
+the bare Iolaus agent IDs and native OpenCode sessions. The DAG sidebar
 is available through the `opencode-iolaus/tui` entry. Every Iolaus Agent and
 category lane (`quick`, `deep-low`, `deep-high`, ...) runs on a
 pinned model taken from `IOLAUS_HOME/iolaus.json`; an unconfigured lane is not
@@ -202,7 +202,9 @@ A scheduled run is labeled **Flow**, while observed batches are labeled **Calls*
 
 The Flow dialog opens in a spacious graph-only view with adaptive card widths and top/bottom breathing room. Its header shows the run's status, progress, review state, current activity or outcome, and models. Node cards show their agent, model, and actionable shortcut badges (`a/r`, `i reply`, `p prompt`) and connect in dependency order; the selected card marks its inputs (`↑`) and dependents (`↓`). The sidebar, list and graph show when a review is pending, running, passed or failed, with the round when known. Press `Enter`, `Space`, or `d` — or click any card (or click a specific node directly in the sidebar) — to open node details in a side-by-side right drawer on wide screens or a full-width page on narrow screens. The detail panel renders task prompts, replies, agent questions, and approval requests as Markdown, with `t` (or clicking the tab bar) switching between **Result** and **Task** when both exist, alongside compact model chain, dependencies, attempts, and clickable actions. Press `j`/`k` or arrow keys to select nodes, `o` to open the selected child session, `a`/`r` to approve or reject a waiting gate, `i`/`p` to answer questions or host prompts, `c` to cancel after confirmation, and `PageUp`/`PageDown` to scroll details when open or the graph when closed. `Esc` closes details first back to the graph, and a second `Esc` closes the dialog and restores your draft and cursor.
 
-Two templates come built in. `{ "action": "create", "template": { "template": "plan-review", "task": "..." } }` has Prometheus write the plan and Momus review it once (the reply ends `VERDICT: PASS` or `VERDICT: FAIL`), then pauses at a gate before the executor runs; `goal-review` does the same around Hephaestus doing the work. Neither template carries a revise/re-review pair up front. Round 1 FAIL automatically grows round 2 and moves the gate behind it, up to `iterations` rounds (`1–3`, default 3), as `ultrawork` does when review is enabled. If round 2 also fails with a 3-round cap, a lightweight continuation `judge` evaluates rounds 1-2: `DECISION: CONTINUE` permits final round 3 and supplies focused guidance; `DECISION: STOP` stops immediately. Only the last non-empty line counts; missing/ambiguous decisions fail closed and STOP wins if both tokens appear. Reviews are text-only `judge` calls by default; `review: "agent"` or `reviewKind: "agent"` makes them tool-using child sessions that inspect the actual files and diffs and run checks. All templates accept `review: false` (no review or loop), `tier: "light" | "heavy"`, `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"` (default `"fresh"`). Grown fix rounds reuse the previous work session by default (`loop.reuseSession: true`, optional `loop.fixModel` for in-session escalation), round 2+ reviews use Delta-only re-review against prior blockers and git anchors (`loop.deltaReview: true`), and repeated identical blocker signatures stop early (`loop.stopOnRepeat: true`, `same_failure_signature`). If round 3 still fails, the continuation judge stops after round 2, or blockers repeat identically, the run terminates as `failed` (`loop.exhausted`, then `run.failed`) and wakes its owner to stop patching and rethink the approach with you instead of starting another fix loop. Lower caps exhaust directly at their limit (`iterations: 1` runs a single review with no auto-loop). Use action `template` to see the expanded definition and edit it before creating. Creation is fail-closed: a node whose lane has no configured model is rejected with `model_unavailable` instead of starting a run that would fail later.
+Five templates come built in: `plan-review`, `goal-review`, `ultrawork`, `hyperplan`, and `team`. `{ "action": "create", "template": { "template": "plan-review", "task": "..." } }` has Prometheus plan, Momus review, a human approve, and the executor implement; `goal-review` reviews Hephaestus's work before acceptance. Reviews default to text-only judges except in `hyperplan`, whose reviewer is an agent. Use `review: "agent"` or `reviewKind: "agent"` for file/tool-based review. All templates accept `review: false`, `tier: "light" | "heavy"`, `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"` (default `"fresh"`). Action `template` expands without starting a run; action `create` starts it. Unconfigured lanes fail closed with `model_unavailable`.
+
+Reviewed `plan-review`, `goal-review`, and `ultrawork` start with one review and grow fixes dynamically, up to `iterations` rounds (`1–3`, default 3). Fixes reuse the prior work session by default (`loop.reuseSession`, optional `loop.fixModel`); later reviews inspect prior blockers and git deltas (`loop.deltaReview`). Identical blocker signatures stop early (`loop.stopOnRepeat`, `same_failure_signature`). Otherwise, after round 2 FAIL a continuation judge must end with `DECISION: CONTINUE` to allow round 3; STOP, missing or ambiguous decisions fail closed. Only the last nonempty verdict line counts. Exhaustion emits `loop.exhausted` then `run.failed` and wakes the owner to diagnose rather than start another fix loop. `iterations: 1` performs no auto-fix.
 
 Custom definitions can also set `sessionFrom: "<upstream-agent-node>"` on an agent node (ordered via `dependsOn`) to reuse a settled upstream child session, switching agent/model in-session and re-stamping execution metadata. Safety valves (`context_budget_exceeded`, `different_directory`, `session_unavailable`, `host_unsupported`, `missing_source`) fall back to a fresh session automatically and record `provenance.sessionReusedFrom` or `provenance.sessionReuseFallback`.
 
@@ -242,13 +244,36 @@ Iolaus reads only `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) for set
 
 ## Development
 
-Run `bun test` to execute unit and regression suites (including steering, roles, tier checks, and refactor baselines). Run `bun run typecheck` for type checking and `bun run check:package` to verify build outputs, public prompt exports, package entrypoints, and host-singleton externals. Run `bun pm pack --dry-run` to inspect the release payload.
+### Source layout
 
-Run `node script/qa-flow-communication.mjs <evidence-dir>` for the isolated OpenCode 2.4.3 wake and reply checks. The live suite receipts in `.iolaus/evidence/opencode-2.4/` include steering, same-session fallback and rescue, and the interactive TUI. Older receipts record the host and notice behavior at the time.
+| Directory | Ownership |
+| --- | --- |
+| `src/config/` | Global config, model assignments, home/plan paths, plan format and checker configuration |
+| `src/host/` | OpenCode registration, prompt context, MCP/reference adapters and the Promise-to-Effect bridge |
+| `src/state/` | Shared SQLite schema and session instruction synchronization |
+| `src/shared/` | Path/record primitives, keyed locks and tracing |
+| `src/prompts/` | Live `agents/` and `modes/`, shared `sections/`, model-family and variant `routing/` |
+| `src/dag/` | Durable Flow scheduling, persistence, child execution, observation and RPC |
+| `src/tui/` | Flow/Calls dialogs, actions, graph, details, layout, data and rendering helpers |
+| `src/roles/` | Tier and write authorization, commands, goal loop and plan execution |
+| `src/verify/`, `src/ast-grep/`, `src/gh/` | Verification hooks and structural/GitHub tool adapters |
+| `packages/ast-grep-core/` | Locally owned structural search/rewrite/scan executors, bundled into the plugin |
+
+`src/plugin.ts` is the composition root: event listeners are wired before tools are exposed, RPC readiness is explicit, and recovery starts after registration. Internal imports target implementations directly, without compatibility barrels. Configuration does not depend on host adapters or the DAG; the DAG receives role/verification capabilities rather than importing those domains.
+
+Within `src/dag/`, `controller.ts` retains public commands, locks, scope, waiters and attempt I/O. `registry.ts` handles process sharing; `commit.ts` owns revision retries and post-commit publication; `frontier.ts` and `settlement.ts` make pure scheduling/outcome decisions; `observed.ts`, `steering-controller.ts` and `recovery.ts` own native batches, supplements and startup reattachment. Conflict retries recompute state without runner side effects; recovery never replays prompts.
+
+Within `src/tui/`, `dialog.tsx` coordinates selection, focus, tabs and navigation; `dialog-actions.ts` captures RPC targets and restores nested dialogs; `flow-graph.tsx` measures and reveals the graph; `node-details.tsx` renders details and retires Markdown resources; `progress.tsx` is shared by the dialog and sidebar. Reactive accessors and intent callbacks preserve these boundaries.
+
+### Verification
+
+Run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, and `bun test`. The package check builds all three public entrypoints and verifies prompt exports, release boundaries and host-singleton externals. Inspect the seven-file release payload with `bun pm pack --dry-run`; for release sign-off, also run `bun pm pack`, unpack the tarball outside the repository, and import `dist/prompts.js` without workspace packages or `node_modules`. Remove the tarball and smoke-test directory afterwards.
+
+Live QA uses isolated HOME/XDG sandboxes and local mock models against `dist/`. Run `node script/qa-flow-communication.mjs <evidence-dir>` for wake/reply checks, `qa-flow-steering.mjs` for admission races, and `qa-tui.mjs` / `qa-tui-responsive.mjs` for real terminal interaction. `qa-live.mjs` additionally probes remote MCP and read-only GitHub services. Final refactor commands, host version, verdicts, isolation and cleanup receipts are indexed in [`.iolaus/evidence/modular-refactor/README.md`](.iolaus/evidence/modular-refactor/README.md). Historical receipts retain their original host versions and limitations.
 
 Run `node script/qa-start-work-home-repo.mjs` for cross-repo `/start-work` QA on a real sandboxed OpenCode host with a local mock model. Timestamped `*-start-work-home-repo/` receipts under `.iolaus/evidence/` cover concurrent ticket edits, same-repo serialization, external plan reads, acceptance and per-repo show-me PR tasks, rejection cases, host-state isolation and process cleanup. Remote PR delivery is mocked: the QA does not push or contact GitHub.
 
-Flow session routing and continuation preflight are verified on OpenCode 2.2.0 with `node script/qa-flow-session-fixes.mjs <evidence-dir>`. Evidence in `.iolaus/evidence/flow-session-fixes/revision-running-stale/` covers exact selected settled and actively running child navigation with tabs on/off, unavailable session explanations, refused current and stale scheduler continuation without observed-state changes, successful native followup, sandbox-only database access and cleanup. `Enter`/`o` use direct session routing rather than tab focus, which can normalize native children to their root session; navigation errors are shown as toasts.
+Run `node script/qa-flow-session-fixes.mjs <evidence-dir>` for selected settled/running child navigation with tabs on/off, unavailable-session explanations, refused scheduler continuation, native followup and cleanup. The refactor's OpenCode 2.4.6 receipt is in `.iolaus/evidence/modular-refactor/m5/session.json`; `.iolaus/evidence/flow-session-fixes/revision-running-stale/` records earlier OpenCode 2.2.0 behavior. `Enter`/`o` use direct session routing rather than tab focus; navigation errors are shown as toasts.
 
 ## Independence and licensing
 

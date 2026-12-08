@@ -1,0 +1,24 @@
+{
+  "processes": [
+    "20664 20662 /opt/homebrew/bin/opencode",
+    "20774 20773 /opt/homebrew/bin/opencode",
+    "20782 20781 /opt/homebrew/bin/opencode",
+    "40440 23344 /opt/homebrew/Cellar/opencode-v2/2.4.6/bin/opencode",
+    "90392 90246 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode",
+    "90433 90392 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode",
+    "90603 90246 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode",
+    "90681 90603 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode"
+  ],
+  "files": {
+    ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2"
+  },
+  "builds": {
+    "index": "182fef86a6e50af4c16c5f48fd7148f1b017a96f6d3e3b997c64bb9e20468200",
+    "prompts": "86f8cdeb6c83eba083ef97f227db31ffcc24f2af5c75b15b6ad52406a5f2116b",
+    "tui": "eadb0be0b988d88c71484dc301d83adf755b0f51ada48bc28cb5d339d006315d"
+  }
+}

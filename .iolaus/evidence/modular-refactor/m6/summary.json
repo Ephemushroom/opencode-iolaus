@@ -1,0 +1,66 @@
+{
+  "verdict": "PASS",
+  "hostVersion": "opencode v2.4.6",
+  "bun": "1.4.5",
+  "node": "v24.20.0",
+  "rawEvidence": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/qa-m6-20261208-raw",
+  "builds": {
+    "index": "182fef86a6e50af4c16c5f48fd7148f1b017a96f6d3e3b997c64bb9e20468200",
+    "prompts": "86f8cdeb6c83eba083ef97f227db31ffcc24f2af5c75b15b6ad52406a5f2116b",
+    "tui": "eadb0be0b988d88c71484dc301d83adf755b0f51ada48bc28cb5d339d006315d"
+  },
+  "drivers": {
+    "live": {
+      "verdict": "PASS",
+      "checks": 31,
+      "source": "raw/live-final/receipt.json"
+    },
+    "prompts": {
+      "verdict": "PASS",
+      "checks": 173,
+      "source": "raw/prompts/receipt.json"
+    },
+    "roles": {
+      "verdict": "PASS",
+      "checks": 47,
+      "source": "raw/roles/receipt.json"
+    },
+    "tui": {
+      "verdict": "PASS",
+      "screens": 65,
+      "source": "raw/tui/receipt.json"
+    },
+    "responsive": {
+      "verdict": "PASS",
+      "checks": 15,
+      "screens": 28,
+      "source": "raw/responsive/receipt.json"
+    },
+    "communication": {
+      "verdict": "PASS",
+      "checks": 15,
+      "source": "raw/communication/receipt.json"
+    },
+    "steering": {
+      "verdict": "PASS",
+      "checks": 37,
+      "source": "raw/steering/receipt.json"
+    },
+    "recover": {
+      "verdict": "PASS",
+      "checks": 4,
+      "screens": 5,
+      "source": "raw/recover/receipt.json"
+    },
+    "rescue": {
+      "verdict": "PASS",
+      "checks": 3,
+      "source": "raw/rescue/receipt.json"
+    },
+    "batches": {
+      "verdict": "PASS",
+      "checks": 10,
+      "source": "raw/batches/receipt.json"
+    }
+  }
+}

@@ -12,6 +12,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/config/` owns global configuration, model assignments, plan format and checker configuration;
   `src/host/` owns OpenCode registration and context adapters; `src/state/` owns SQLite and session-state sync;
   `src/shared/` owns path/record primitives, tracing and keyed locks. Import implementations directly, without pass-through barrels.
+  Configuration stays below host/runtime; DAG role and verification policy arrives through injected capabilities, not domain imports.
   Path containment permits in-root `..notes` names; ast-grep, clone and planner policy keep their stricter checks at the caller.
   `src/plugin.ts` wires Flow events before exposing tools, awaits explicit RPC readiness rather than dropping early events,
   and releases recovery only after all registrations. Preserve its hook order and LIFO finalizer comments.
@@ -248,7 +249,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `session.create` or failed judge call as `DagRunnerError({model: true})`; that,
   or an empty reply, moves the node to the next fallback (`node.fallback`,
   `needs_retry`) until the chain is exhausted, then ordinary `maxAttempts` applies.
-  Requirement chains never fall back. `fallbackModels` and the effective model
+  `fallbackModels` and the effective model
   live on the node record; Atlas authorization is checked against the planned
   node in `run.definition`, and `retry` restores the planned model.
 - A `deep-low` node whose reply has the line `ESCALATE: deep-high` is rewritten
@@ -268,7 +269,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `session.create`, a host without `switchModel`/`update`) a retry is a fresh session and is refused for a node
   that was ever steered. Explicit `retry`, `amend` and `cancel` drop `continueFrom`: a manual retry is a fresh
   session from the planned chain. Stock OpenCode 2.0.28 supports this; no host patch is needed.
-- Owner-model rescue (`rescue: { ownerModel: boolean }` in `options.ts`, default off): after a node's fallback
+- Owner-model rescue (`rescue: { ownerModel: boolean }` in `src/config/options.ts`, default off): after a node's fallback
   chain and attempts are spent on model failures, one more same-session continuation runs on the owner session's
   current model (`runner.ownerModel`), keeping the child's agent and permissions (`node.rescued`, a queued
   non-waking notice). One per node lifetime: `recovery.rescue` survives retry, reload, amend and removal/re-addition,
@@ -414,7 +415,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   binaries up to the session root; nested diagnostics use repo-relative paths and package labels.
   Explicit global checker configuration retains the session-root working directory.
 - SQLite `session_receipts` and 0-token `claim-receipt` (`src/state/database.ts`,
-  `src/dag/receipts.ts`, `options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
+  `src/dag/receipts.ts`, `src/config/options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
   shorthands `false` / `"off"` / `"shadow"` / `"nudge"`, `maxNudges: 1 | 2`):
   prunes rows older than 30 days on open. When not `"off"`, `verify/hook.ts`
   (`edit`/`write`/`patch`/`apply_patch`), `ast-grep/tools.ts` (`rewrite` with `apply: true`
@@ -455,11 +456,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   are exempt; `judge` nodes are not. The DAG is scheduling, not privilege.
   `/start-work` runs persist `authorizedPlan` and Atlas node fingerprints in
   `dag_authorizations`; `checkAtlas` rejects amended Atlas nodes.
-- Every Iolaus Agent and category lane is registered with a pinned model. The
-  model comes only from global `IOLAUS_HOME/iolaus.json` `models` (config-first, no
-  built-in default chain). Iolaus does not check provider connectivity or
-  subscription; a lane the config does not name is not registered. A DAG node may omit `model` to run on its lane's
-  configured model.
+- Lane models come only from global `IOLAUS_HOME/iolaus.json`; unconfigured lanes are not registered.
+  Iolaus does not probe provider connectivity or subscriptions. Nodes may inherit their lane model.
 - Restart recovery never replays a prompt. It starts once the plugin has finished
   registering (`recoveryReady`, resolved at the end of setup, so settled and launched
   nodes see every hook, tool and RPC). A replacement host scope takes over the canonical
@@ -557,7 +555,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Prometheus and Sisyphus, so every Iolaus primary is refused it.
 - `src/roles/` owns the four primaries' roles, enforced in code. `tool.hook("execute.before")`
   resolves a policy per call (`guard.ts`): Prometheus is `planner` (writes only
-  `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `docs/adr/`; no shell; only the
+  `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`; no shell; only the
   `hyperplan` template), a session a planner started is `planning` (same, plus no
   applied codemods; recorded from the `<iolaus-planning>` notice the guard appends
   to its subagent and DAG node prompts), Atlas is `atlas-unbound` (read only) until
@@ -712,8 +710,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Verification
 
-Use Bun for development. Verify model routing, registration, configuration, native tool contracts, and release integrity. Do not test authored prose wording, section order, or length. Standard checks include `bun test` (unit, steering and characterization suites), `bun run typecheck`, `bun run check:package` (build outputs, public exports, package entrypoints and host-singleton externals), and `bun pm pack --dry-run` (release payload).
+Use Bun: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, `bun test`, then `bun pm pack --dry-run`. Verify routing, registration, native contracts and release integrity, not authored prose wording/order/length. For release sign-off, unpack a real `bun pm pack` tarball outside the repository and import `dist/prompts.js` without workspace packages or `node_modules`; remove the tarball and temporary directory afterwards.
 
-Runtime changes require a real OpenCode session in an isolated HOME/XDG sandbox with a local mock model. Record positive and negative cases, host-state isolation and process cleanup as compact receipts in `.iolaus/evidence/`. Run `node script/qa-flow-communication.mjs <evidence-dir>` for wake, reply and host-prompt recovery, `qa-flow-steering.mjs` for admission races, and `qa-tui.mjs` for interactive dialogs. OpenCode 2.4.3 receipts are indexed in `.iolaus/evidence/opencode-2.4/`; `opencode-2.3/` and `flow-steering-sdk/` describe earlier host and notice behavior.
+Runtime changes require real OpenCode sessions in isolated HOME/XDG sandboxes against the final build. Retain compact receipts under `.iolaus/evidence/`: host version, build hashes, commands, positive/negative verdicts, isolation and process cleanup. The final refactor index is `.iolaus/evidence/modular-refactor/README.md`; older directories retain historical host behavior. Use `qa-live.mjs`, `qa-prompt-lanes.mjs --compact`, `qa-roles.mjs`, both TUI drivers, and the communication, steering, recovery, rescue and subagent-batch drivers for full sign-off. Report failures explicitly; stop only QA-owned processes and preserve unrelated user sessions.
 
 Deliver changes through task-owned worktrees and pull requests. Preserve user changes and merge using merge commits after the relevant checks pass.
