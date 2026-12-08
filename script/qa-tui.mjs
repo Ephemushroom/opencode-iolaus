@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
@@ -13,7 +13,7 @@ const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
 const mode = process.env.IOLAUS_QA_THEME ?? "light"
 assert.ok(mode === "light" || mode === "dark")
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/20260924-iolaus-dag-tui"))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m4-")))
 mkdirSync(evidence, { recursive: false })
 
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
@@ -44,7 +44,7 @@ writeFileSync(join(formPlugin, "package.json"), JSON.stringify({ name: "iolaus-q
 writeFileSync(formFixture, `
 import { writeFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin/tui"
-import { collectFormOutcome } from ${JSON.stringify(join(packageRoot, "src/tui/dialog.tsx"))}
+import { collectFormOutcome } from ${JSON.stringify(join(packageRoot, "src/tui/dialog-actions.ts"))}
 export default Plugin.define({ id: "iolaus.qa.form", setup(context) {
   context.keymap.layer(() => ({ commands: [{ bind: "f7", run: async () => {
     const result = await collectFormOutcome(context, { id: "frm_qa", sessionID: "ses_qa", title: "QA optional numeric fields", fields: [

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
+import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import http from "node:http"
@@ -12,7 +12,7 @@ import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-contr
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/tui-responsive-${Date.now()}`))
-assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
+assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m4-")))
 mkdirSync(join(root, ".iolaus/evidence"), { recursive: true })
 mkdirSync(evidence)
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"

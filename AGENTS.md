@@ -616,6 +616,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   records the explicit tier or null.
 - The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
+  `dialog.tsx` owns selection, tabs, focus, keymaps and navigation; `dialog-actions.ts` owns action eligibility,
+  captured RPC targets and nested-dialog restoration; `flow-graph.tsx` owns graph measurement and reveal;
+  `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. `progress.tsx` is a leaf
+  shared by sidebar and dialog. Pass reactive accessors and intent callbacks across these modules.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
   use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
@@ -691,7 +695,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   cursor `{updatedAt, runID}` returned as `nextCursor` when an older page exists.
   Both return the session's full project-scoped `total`. RPC output omits
   undefined fields (host validates JSON before the schema).
-  Graph content remeasurement does not restart selected-card reveal; manual scrolling is retained.
+  Graph reveal tracks only selection, content width, measured graph width, terminal height and detail visibility.
+  Content-height remeasurement does not restart it; manual scrolling is retained. Keep `FlowGraph` mounted while
+  its narrow-page scrollbox is hidden. `tests/tui-dialog-modules.test.ts` exercises these triggers and action capture/restoration.
   Do not claim a feature as
   implemented until its runtime QA evidence exists under `.iolaus/evidence/`.
 
