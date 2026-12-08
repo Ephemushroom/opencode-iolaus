@@ -1,4 +1,5 @@
 import { Effect } from "effect"
+import { isAbsolute } from "node:path"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { Options } from "../config/options"
@@ -14,6 +15,7 @@ import { metisPromptMetadata } from "../prompts/agents/specialists/metis"
 import { momusPromptMetadata } from "../prompts/agents/specialists/momus"
 import { type AgentPromptMetadata } from "../prompts/sections/metadata"
 import { trace } from "../shared/trace"
+import { canonicalProject, inside } from "../shared/paths"
 import { DAG_MODE_TEMPLATES, modeDagInstruction, parseUltraworkDirective } from "../prompts/modes/mode-dag"
 import { flowChildContract, ROLE_CONTRACTS } from "../roles/contract"
 import { isTopLevel } from "../roles/tier"
@@ -36,6 +38,14 @@ export function lastUserText(messages: SessionContext["messages"]): string {
  * separate parts and are kept.
  */
 export const NATIVE_DEFAULT_PROMPT_PREFIX = "You are an AI agent running in OpenCode, a coding agent harness"
+
+export function skillLocation(path: string | undefined, projectDir: string | undefined): "project" | "user" | "plugin" {
+  if (!path || !isAbsolute(path)) return "plugin"
+  const canonicalPath = canonicalProject(path)
+  if (/(?:^|[/\\])node_modules(?:[/\\]|$)/.test(path) || /(?:^|[/\\])node_modules(?:[/\\]|$)/.test(canonicalPath)) return "plugin"
+  if (projectDir && inside(canonicalProject(projectDir), canonicalPath)) return "project"
+  return "user"
+}
 
 export function dropNativeDefaultPrompt(system: SessionContext["system"]): number {
   let removed = 0
@@ -103,7 +113,9 @@ export function composeContext(
         const lane = categoryName(String(agent.id))!
         return { name: lane, description: CATEGORY_DESCRIPTIONS[lane], ...(agent.model ? { model: `${agent.model.providerID}/${agent.model.id}` } : {}) }
       }),
-      skills: skills.data.map((skill) => ({ name: skill.id, description: skill.description ?? "", location: "plugin" })),
+      skills: skills.data.filter((skill) => skill.autoinvoke !== false).map((skill) => ({
+        name: skill.id, description: skill.description ?? "", location: skillLocation(skill.path, skills.location.directory),
+      })),
       tools: categorizeTools(Object.keys(event.tools)),
     })
     const contract = ROLE_CONTRACTS[name]

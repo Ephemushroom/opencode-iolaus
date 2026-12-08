@@ -128,7 +128,7 @@ const SCENARIOS = [
   // the vendor, class and version. This is the reseller case, not a protocol test.
   { name: "opus-4-8-gateway", agent: "sisyphus", model: "openai/claude-opus-4-8", expectName: "Opus 4.8" },
   { name: "gpt-6-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra" },
-  { name: "gpt-5-5", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5" },
+  { name: "gpt-5-5", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", skillMapping: true },
   { name: "hephaestus-astra", agent: "hephaestus", model: "openai/gpt-6-astra", expectName: "Astra" },
   ...["sisyphus", "hephaestus"].flatMap((agent) => ["Astra", "Sol"].map((family) => ({
     name: `${agent}-6-2-${family.toLowerCase()}`, agent,
@@ -193,6 +193,11 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       assert.match(body, /\bYou are Sisyphus-Junior\b/i)
       const category = body.match(/<Category_Context name="([^"]+)">/)?.[1]
       assert.equal(category, scenario.category)
+      if (category === "visual-engineering") {
+        const contract = body.match(/<Category_Context name="visual-engineering">([\s\S]*?)<\/Category_Context>/)?.[1]
+        assert.ok(contract?.includes("DESIGN.md") && contract.includes("skill({id})") && contract.includes("prefers-reduced-motion"), "visual-engineering contract missing")
+        assert.match(contract, /rendered result.*target surface/)
+      }
       assert.ok(!tools.includes("subagent"), "worker was advertised native delegation")
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
       assert.doesNotMatch(body, /\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
@@ -212,6 +217,17 @@ try {
     const home = join(sandbox, scenario.name, "home")
     const project = join(home, "project")
     mkdirSync(project, { recursive: true })
+    if (scenario.skillMapping) {
+      for (const [base, id, invocation] of [
+        [project, "qa-project-layout", "disable-model-invocation: false\n"],
+        [home, "qa-user-motion", ""],
+        [project, "qa-manual-only", "disable-model-invocation: true\n"],
+      ]) {
+        const directory = join(base, ".agents/skills", id)
+        mkdirSync(directory, { recursive: true })
+        writeFileSync(join(directory, "SKILL.md"), `---\nname: ${id}\ndescription: QA skill mapping fixture.\n${invocation}---\n\nQA fixture.\n`)
+      }
+    }
     const config = join(sandbox, scenario.name, "config")
     mkdirSync(join(config, "opencode"), { recursive: true })
     const iolausHome = join(home, ".iolaus")
@@ -296,6 +312,18 @@ try {
       const turns = agentTurns()
       assert.ok(turns.length, "no request carried the Iolaus contract")
       for (const turn of turns) assert.doesNotMatch(turn.instructions, /\bOMO\b|oh[\s_-]*my[\s_-]*open[\s_-]*code/i)
+    })
+
+    if (scenario.skillMapping) await check(`${scenario.name}: host skill visibility and priority reach the prompt`, () => {
+      const turns = agentTurns()
+      assert.ok(turns.length, "no Iolaus agent turn to check")
+      for (const { instructions } of turns) {
+        const body = instructions.split("<iolaus-native-contract>")[0]
+        assert.match(body, /YOUR SKILLS \(PRIORITY\).*qa-project-layout \(project\)/)
+        assert.match(body, /YOUR SKILLS \(PRIORITY\).*qa-user-motion \(user\)/)
+        assert.match(body, /Built-in.*opencode/)
+        assert.doesNotMatch(body, /qa-manual-only/)
+      }
     })
 
     if (!scenario.audit && scenario.agent === "sisyphus") {

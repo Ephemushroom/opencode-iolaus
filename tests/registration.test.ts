@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { Agent, Model } from "@opencode/plugin"
 import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
@@ -9,7 +11,7 @@ import { evaluate } from "../src/ast-grep/permissions"
 import { FLOW_TOOL_NAME } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
-import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX } from "../src/host/context"
+import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX, skillLocation } from "../src/host/context"
 import { agentID, modeMarker, explicitMode, AGENT_NAMES, CATEGORY_NAMES, type AgentName } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
 import { bindNative, renderAgent, renderMode } from "../src/prompts/render"
@@ -102,6 +104,95 @@ test("request model selects prompt while tools, model and other system parts are
     expect(event.tools).toEqual(tools)
     expect(event.model).toEqual(Model.Ref.parse(model))
   }
+})
+
+test("skill locations distinguish project files, user paths and virtual or packaged skills", () => {
+  for (const [path, expected] of [
+    ["/test/.agents/skills/layout/SKILL.md", "project"],
+    ["/test/..notes/skills/layout/SKILL.md", "project"],
+    ["/test/../custom/layout/SKILL.md", "user"],
+    ["/test-other/skills/layout/SKILL.md", "user"],
+    ["/Users/example/.agents/skills/layout/SKILL.md", "user"],
+    ["/Users/example/.claude/skills/layout/SKILL.md", "user"],
+    ["/Users/example/.config/opencode/skills/layout/SKILL.md", "user"],
+    ["/Users/example/.opencode/skills/layout/SKILL.md", "user"],
+    ["/custom/user-skills/layout/SKILL.md", "user"],
+    ["/opt/homebrew/share/skills/layout/SKILL.md", "user"],
+    ["/test/node_modules/plugin/skills/layout/SKILL.md", "plugin"],
+    ["/Users/example/.cache/opencode/npm/package/node_modules/plugin/skills/layout/SKILL.md", "plugin"],
+    ["/custom/node_modules-extra/layout/SKILL.md", "user"],
+    ["skill://opencode/SKILL.md", "plugin"],
+    ["embedded://layout/SKILL.md", "plugin"],
+    ["https://example.com/skills/layout/SKILL.md", "plugin"],
+    ["http://example.com/skills/layout/SKILL.md", "plugin"],
+    ["skills/layout/SKILL.md", "plugin"],
+    ["~/.claude/skills/layout/SKILL.md", "plugin"],
+    ["", "plugin"],
+    [undefined, "plugin"],
+  ] as const) expect({ path, location: skillLocation(path, "/test") }).toEqual({ path, location: expected })
+  expect(skillLocation("/custom/skills/layout/SKILL.md", undefined)).toBe("user")
+  expect(skillLocation("/custom/skills/layout/SKILL.md", "")).toBe("user")
+})
+
+test("composeContext omits manual-only skills and renders project and user skills with priority", async () => {
+  const data = [
+    { id: "qa-project-layout", path: "/test/.agents/skills/layout/SKILL.md", autoinvoke: true },
+    { id: "qa-user-motion", path: "/Users/example/.agents/skills/motion/SKILL.md" },
+    { id: "qa-custom-browser", path: "/custom/skills/browser/SKILL.md", autoinvoke: true },
+    { id: "qa-builtin", path: "skill://builtin/SKILL.md" },
+    { id: "qa-package", path: "/test/node_modules/plugin/skills/layout/SKILL.md" },
+    { id: "qa-missing-path" },
+    { id: "qa-relative-path", path: "skills/layout/SKILL.md" },
+    { id: "qa-manual-only", path: "/test/.agents/skills/manual/SKILL.md", autoinvoke: false },
+    { id: "qa-manual-plugin", path: "skill://manual/SKILL.md", autoinvoke: false },
+  ]
+  const live = {
+    ...catalogs,
+    skill: { list: () => Effect.succeed({ location: { directory: "/test" }, data }) },
+  } as never as typeof catalogs
+  for (const model of ["openai/gpt-5.4", "anthropic/claude-opus-5-5"]) {
+    const event = context("sisyphus", model)
+    await Effect.runPromise(composeContext(event, live, parseOptions({})))
+    const prompt = event.system[0].text
+    expect(prompt).toMatch(/YOUR SKILLS \(PRIORITY\).*qa-project-layout \(project\).*qa-user-motion \(user\).*qa-custom-browser \(user\)/)
+    expect(prompt).toMatch(/Built-in.*qa-builtin.*qa-package.*qa-missing-path.*qa-relative-path/)
+    expect(prompt).not.toContain("qa-manual-only")
+    expect(prompt).not.toContain("qa-manual-plugin")
+  }
+})
+
+test("composeContext canonicalizes symlinked project roots and skill files", async () => {
+  const fixtures = join(process.cwd(), ".iolaus")
+  mkdirSync(fixtures, { recursive: true })
+  const root = mkdtempSync(join(fixtures, "skill-location-"))
+  try {
+    const project = join(root, "project")
+    const linkedProject = join(root, "linked-project")
+    mkdirSync(project)
+    symlinkSync(project, linkedProject)
+    const path = join(project, "SKILL.md")
+    writeFileSync(path, "# Layout")
+    const linkedSkill = join(root, "linked-skill.md")
+    symlinkSync(path, linkedSkill)
+    const packageDir = join(project, "node_modules", "plugin")
+    mkdirSync(packageDir, { recursive: true })
+    const packageSkill = join(packageDir, "SKILL.md")
+    writeFileSync(packageSkill, "# Packaged")
+    const linkedPackage = join(project, "packaged.md")
+    symlinkSync(packageSkill, linkedPackage)
+    expect(skillLocation(linkedPackage, project)).toBe("plugin")
+    for (const [skillPath, projectDir] of [
+      [realpathSync(path), linkedProject], [join(linkedProject, "SKILL.md"), project], [linkedSkill, linkedProject],
+    ]) {
+      const live = {
+        ...catalogs,
+        skill: { list: () => Effect.succeed({ location: { directory: projectDir }, data: [{ id: "qa-linked-layout", path: skillPath }] }) },
+      } as never as typeof catalogs
+      const event = context("sisyphus", "openai/gpt-5.4")
+      await Effect.runPromise(composeContext(event, live, parseOptions({})))
+      expect(event.system[0].text).toMatch(/YOUR SKILLS \(PRIORITY\).*qa-linked-layout \(project\)/)
+    }
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
 test("the routing gate is reserved for the top-level Sisyphus orchestrator", async () => {

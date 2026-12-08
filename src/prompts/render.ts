@@ -62,6 +62,10 @@ export function renderAgent(name: AgentName, context: PromptContext): string {
 /** Lane contracts the runtime acts on: a deep-low DAG node that ends with the escalation line is rerun on deep-high. */
 const CATEGORY_CONTRACTS: Partial<Record<CategoryName, string>> = {
   "deep-low": `If the goal's central decision cannot be settled from what you can read and run (a trade-off, a contract across a package or process boundary, a mechanism with no pattern in the repository, correctness that must be argued from invariants), stop before guessing: report your findings, then end your reply with the line "ESCALATE: deep-high". The goal is then rerun on the deep-high lane with your findings.`,
+  "visual-engineering": `Anchor before styling: read DESIGN.md / PRODUCT.md when present, existing style tokens and 2-3 adjacent components. Preserve an established design system strictly; for greenfield work, define a small coherent token set.
+Without a supplied design direction, choose purposeful typography and hierarchy rather than unmotivated Inter/Roboto/Arial stacks, purple-on-white defaults, nested cards or decorative glow/halos. Keep UI motion under 300ms on GPU-composited transform/opacity, not transition: all; skip animation for high-frequency and keyboard actions, gate hover effects with @media (hover: hover), and honor prefers-reduced-motion.
+Inspect advertised skills and call skill({id}) when installed guidance matches motion/interaction craft, mobile-web polish, layout-shift/edge-case UI testing or browser inspection. Use the installed IDs rather than assuming a skill exists.
+Completion means inspecting the rendered result on its target surface, not just passing compilation/typechecks: web desktop and mobile viewports, console errors, overflow, contrast and interactive states, or actual TUI output. Report what you observed and explicitly name any surface you could not render.`,
 }
 
 export function renderCategory(name: CategoryName, model: string): string {
