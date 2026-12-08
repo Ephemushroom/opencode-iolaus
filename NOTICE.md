@@ -15,14 +15,15 @@ Retained-module provenance at the source commit above, except where noted:
 
 | Upstream package | Retained module |
 | --- | --- |
-| `packages/agents-core` | `src/omo/agents/`: agent prompt builders and specialist prompts |
-| `packages/prompts-core` | `src/omo/modes/`: mode prompts, loading and variant resolution |
-| `packages/model-core` | `packages/model-core/`: model-family detectors |
-| `packages/utils/src/frontmatter.ts` | `src/omo/frontmatter.ts`: frontmatter parsing |
-| `packages/omo-opencode2/src/agents/sisyphus-prompt.ts` | `src/prompts/sisyphus-route.ts`: adapted prompt routing |
+| `packages/agents-core` | `src/prompts/agents/`, `src/prompts/sections/`: agent prompt builders, specialist prompts and shared sections |
+| `packages/prompts-core` | `src/prompts/agents/{atlas,prometheus}/`, `src/prompts/modes/`, `src/prompts/routing/variant-resolver.ts`: bundled Markdown prompts and variant resolution |
+| `packages/model-core` | `src/prompts/routing/detectors.ts`: retained model-family detectors, inlined without the workspace package |
+| `packages/omo-opencode2/src/agents/sisyphus-prompt.ts` | `src/prompts/agents/sisyphus/route.ts`: adapted prompt routing |
 | `oh-my-openagent@ed0fb0601:packages/ast-grep-mcp` | `packages/ast-grep-core/`: runner, pattern hints and executors without the MCP protocol layer |
 
-These modules include Iolaus-authored modifications and additions, including the Flow prompt contract (`src/omo/agents/iolaus-flow-section.ts`) and Opus 5.5 tuning (`src/omo/agents/sisyphus/claude-opus-5-5.ts`). Iolaus also supplies its own native bindings, model routing, durable DAG runtime, role policies and TUI integration; the mapping does not claim byte-identical upstream copies.
+These modules include Iolaus-authored modifications and additions, including the Flow prompt contract (`src/prompts/sections/iolaus-flow-section.ts`) and Opus 5.5 tuning (`src/prompts/agents/sisyphus/claude-opus-5-5.ts`). Iolaus also supplies its own native bindings, model routing, durable DAG runtime, role policies and TUI integration; the mapping does not claim byte-identical upstream copies.
+
+The prompt-module migration removed unused Kimi/GLM agent bodies and frontmatter loading. Bundled Markdown is plain text. Model identification now recognizes shorthand `k2p5` through `k2p8` (including dotted/hyphenated forms) and `k3` aliases as Moonshot, consistently borrowing the Anthropic idiom for Sisyphus, Hephaestus, Junior and Atlas, as named Kimi models already did. Metis retains its live K2-code variant. The public `resolveVariant` matcher order and caller-supplied variant keys remain unchanged.
 
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 
@@ -80,29 +81,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Bundled js-yaml
-
-`js-yaml` 4.1.1, https://github.com/nodeca/js-yaml, is currently bundled for frontmatter parsing.
-
-(The MIT License)
-
-Copyright (C) 2011-2015 by Vitaly Puzrin
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.

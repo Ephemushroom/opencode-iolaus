@@ -9,7 +9,7 @@ import {
 } from "./prompts/catalog"
 import { modelString, resolveLane, type LaneAssignment, type ModelsConfig } from "./models"
 import { FLOW_TOOL_NAME } from "./dag/tool"
-import { DAG_MODE_TEMPLATES } from "./prompts/mode-dag"
+import { DAG_MODE_TEMPLATES } from "./prompts/modes/mode-dag"
 import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "./roles/command"
 import { GOAL_TOOL_NAMES } from "./roles/goal"
 import { SESSION_INTERRUPT_TOOL } from "./session-tools"

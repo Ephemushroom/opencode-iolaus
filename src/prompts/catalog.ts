@@ -51,7 +51,7 @@ export function agentName(id: string): AgentName | undefined {
   return AGENT_NAMES.find((name) => agentID(name) === id)
 }
 
-/** Display name shown in the host UI: `sisyphus-junior` → `Sisyphus Junior`. The id keeps the `iolaus-` namespace. */
+/** Display name shown in the host UI: `sisyphus-junior` → `Sisyphus Junior`. The id remains the bare name. */
 export function displayName(name: AgentName | CategoryName): string {
   return name.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ")
 }

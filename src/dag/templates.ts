@@ -3,7 +3,7 @@ import { MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
-import { DAG_CHILD_MARKER } from "../prompts/mode-dag"
+import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { PLAN_FORMAT } from "../roles/plan"
 
 export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "hyperplan", "team"] as const

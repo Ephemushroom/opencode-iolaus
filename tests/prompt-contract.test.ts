@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
-import { buildIolausFlowSection } from "../src/omo/agents/iolaus-flow-section"
-import { buildSisyphusPromptForModel } from "../src/prompts/sisyphus-route"
-import { buildDynamicHephaestusPrompt } from "../src/omo/agents/hephaestus/prompt-router"
-import { buildSisyphusJuniorPrompt, momusPromptMetadata } from "../src/omo/agents"
-import { buildDelegationTable } from "../src/omo/agents/dynamic-agent-core-sections"
+import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
+import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
+import { buildDynamicHephaestusPrompt } from "../src/prompts/agents/hephaestus/route"
+import { buildSisyphusJuniorPrompt } from "../src/prompts/agents/junior/route"
+import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
+import { buildDelegationTable } from "../src/prompts/sections/dynamic-agent-core-sections"
 import { renderAgent, renderMode } from "../src/prompts/render"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
-import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/mode-dag"
+import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
 import { modeMarker } from "../src/prompts/catalog"
 
 /**
@@ -75,7 +76,7 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
     "moonshot/kimi-k2.6", "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "custom/unknown-model",
   ]
   for (const model of models) {
-    const prompt = buildSisyphusPromptForModel(model, [], [], [], [], false)
+    const prompt = buildSisyphusPromptForModel(model, [], [], [], [])
     expectNoAbsentTools(prompt, model)
     expect({ model, flow: prompt.includes("iolaus_flow") }).toEqual({ model, flow: true })
   }
@@ -88,7 +89,7 @@ test("Momus skip metadata reaches Sisyphus alongside its delegation triggers", (
     "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra",
     "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "google/gemini-4", "custom/unknown-model",
   ]) {
-    const prompt = buildSisyphusPromptForModel(model, agents, [], [], [], false)
+    const prompt = buildSisyphusPromptForModel(model, agents, [], [], [])
     expectNoAbsentTools(prompt, `Momus metadata on ${model}`)
     for (const entry of momusPromptMetadata.avoidWhen!) expect(prompt).toContain(entry)
     for (const trigger of momusPromptMetadata.triggers) expect(prompt).toContain(trigger.trigger)
@@ -210,7 +211,7 @@ test("Hephaestus and the category lanes work under the completion contract, with
     expect(prompt).toContain("Do not create a flow of your own")
   }
   for (const model of ["openai/gpt-5.5", "openai/gpt-6-astra", "moonshot/kimi-k3", "zhipu/glm-5.2"]) {
-    expectNoAbsentTools(buildSisyphusJuniorPrompt(model, false), `junior ${model}`)
+    expectNoAbsentTools(buildSisyphusJuniorPrompt(model), `junior ${model}`)
   }
 })
 

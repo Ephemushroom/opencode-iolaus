@@ -7,7 +7,7 @@ import { AGENT_NAMES, CATEGORY_NAMES, agentID, categoryID } from "../src/prompts
 import { parseOptions } from "../src/options"
 import { categoryMarker, planRegistration, registerAgents } from "../src/registration"
 import { renderCategory, bindNative } from "../src/prompts/render"
-import { buildSisyphusJuniorPrompt } from "../src/omo/agents"
+import { buildSisyphusJuniorPrompt } from "../src/prompts/agents/junior/route"
 import { applyDefaultModels } from "../src/dag/controller"
 import { validateDefinition, DagValidationError } from "../src/dag/graph"
 
@@ -90,7 +90,7 @@ test("a lane whose chain names no model is hidden and a user-owned lane is left 
 
 test("category lanes render the model-routed junior prompt with a category context", () => {
   const prompt = renderCategory("quick", "openai/gpt-5.5")
-  expect(prompt).toBe(buildSisyphusJuniorPrompt("openai/gpt-5.5", false, `<Category_Context name="quick">\nTrivial tasks: single file changes, typo fixes, simple modifications.\n</Category_Context>`))
+  expect(prompt).toBe(buildSisyphusJuniorPrompt("openai/gpt-5.5", `<Category_Context name="quick">\nTrivial tasks: single file changes, typo fixes, simple modifications.\n</Category_Context>`))
   expect(bindNative(prompt).endsWith("</iolaus-native-contract>")).toBe(true)
 })
 

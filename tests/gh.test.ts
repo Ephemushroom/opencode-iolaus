@@ -93,7 +93,7 @@ test("fixture dir cleanup guard", () => {
 })
 
 test("librarian prompt references gh only through tools.gh.* (no shell commands)", async () => {
-  const { buildLibrarianPrompt } = await import("../src/omo/agents/specialists/librarian-prompt")
+  const { buildLibrarianPrompt } = await import("../src/prompts/agents/specialists/librarian")
   const prompt = buildLibrarianPrompt()
   expect(prompt).not.toMatch(/\bgh (repo clone|search|api|issue view|pr view)\b/)
   expect(prompt).not.toMatch(/\bgit (log|blame|rev-parse|show)\b/)

@@ -1,13 +1,17 @@
 import { expect, test } from "bun:test"
 import * as prompts from "../src/prompts"
-import {
-  buildClaudeFable5SisyphusPrompt, buildClaudeOpus47SisyphusPrompt,
-  buildClaudeOpus48SisyphusPrompt, buildClaudeOpus5SisyphusPrompt,
-  buildClaudeOpus55SisyphusPrompt, buildFallbackSisyphusPrompt,
-  buildGpt54SisyphusPrompt, buildGpt55SisyphusPrompt,
-  buildGpt6AstraSisyphusPrompt, buildGrok4SisyphusPrompt,
-} from "../src/omo/agents"
-import { atlasPromptVariants, ultraworkPromptVariants, loadPromptSync } from "../src/omo/modes/src"
+import { buildClaudeFable5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-fable-5"
+import { buildClaudeOpus47SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-4-7"
+import { buildClaudeOpus48SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-4-8"
+import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
+import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
+import { buildFallbackSisyphusPrompt } from "../src/prompts/agents/sisyphus/dynamic-prompt"
+import { buildGpt54SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-4"
+import { buildGpt55SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-5"
+import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
+import { buildGrok4SisyphusPrompt } from "../src/prompts/agents/sisyphus/grok-4"
+import { atlasPromptVariants } from "../src/prompts/agents/atlas"
+import { ultraworkPromptVariants } from "../src/prompts/modes/ultrawork"
 import { graphFingerprint, normalizedDefinition } from "../src/dag/fingerprint"
 import type { DagDefinition } from "../src/dag/types"
 
@@ -67,13 +71,13 @@ for (const [model, builder, atlas, mode, variant] of [
   ["moonshot/kimi-k3", "opus5", "anthropic", "default", "kimi-k3"],
   ["zhipu/glm-5.2", "opus5", "anthropic", "default", "glm"],
   ["custom/deepseek-v4", "opus5", "anthropic", "default", "default"],
-  ["custom/k2p7", "fallback", "default", "default", "kimi-k2-7"],
+  ["custom/k2p7", "opus5", "anthropic", "default", "kimi-k2-7"],
   ["custom/unknown-model", "fallback", "default", "default", "default"],
 ] as const) {
   test(`baseline model routing: ${model}`, () => {
-    expect(prompts.renderAgent("sisyphus", { model })).toBe(builders[builder](model, [], [], [], [], false))
-    expect(prompts.renderAgent("atlas", { model })).toBe(loadPromptSync({ source: atlasPromptVariants[atlas], name: "atlas", variant: atlas }).body)
-    expect(prompts.renderMode("ultrawork", model)).toBe(loadPromptSync({ source: ultraworkPromptVariants[mode], name: "ultrawork", variant: mode }).body)
+    expect(prompts.renderAgent("sisyphus", { model })).toBe(builders[builder](model, [], [], [], []))
+    expect(prompts.renderAgent("atlas", { model })).toBe(atlasPromptVariants[atlas])
+    expect(prompts.renderMode("ultrawork", model)).toBe(ultraworkPromptVariants[mode])
     expect(prompts.resolveVariant({ modelID: model, variants })).toBe(variant)
     expect(prompts.resolveVariant({ modelID: model, agentName: "prometheus", variants })).toBe("planner")
   })

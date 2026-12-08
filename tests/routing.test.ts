@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test"
 import { parseOptions } from "../src/options"
 import { resolveVariant } from "../src/prompts"
-import { getHephaestusPromptSource } from "../src/omo/agents/hephaestus/prompt-router"
-import { getSisyphusJuniorPromptSource } from "../src/omo/agents/sisyphus-junior/prompt-router"
-import { buildSisyphusPromptForModel } from "../src/prompts/sisyphus-route"
-import { buildGpt55SisyphusPrompt, buildClaudeOpus48SisyphusPrompt, buildClaudeOpus5SisyphusPrompt, buildClaudeOpus55SisyphusPrompt, buildGpt6AstraSisyphusPrompt } from "../src/omo/agents"
-import { identifyModel, resolvePromptIdiom, resolvePromptLane } from "../src/prompts/prompt-lanes"
+import { getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
+import { getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
+import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
+import { buildGpt55SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-5"
+import { buildClaudeOpus48SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-4-8"
+import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
+import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
+import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
+import { identifyModel, resolvePromptIdiom, resolvePromptLane } from "../src/prompts/routing/lanes"
+import { getMetisPrompt, METIS_K2_7_SYSTEM_PROMPT, METIS_SYSTEM_PROMPT } from "../src/prompts/agents/specialists/metis"
+import { renderAgent } from "../src/prompts"
+import { atlasPromptVariants } from "../src/prompts/agents/atlas"
 
 test("variant precedence honors planner and specific family before fallback", () => {
   const variants = Object.fromEntries(["planner", "kimi-k3", "kimi", "gpt", "default"].map((name) => [name, { kind: "bundled" as const, content: name, filePath: name }]))
@@ -33,7 +40,7 @@ test("Sisyphus selects retained family builders without asserting prose", () => 
     ["zai/glm-5.2", buildClaudeOpus5SisyphusPrompt],
     ["custom/deepseek-v4", buildClaudeOpus5SisyphusPrompt],
   ] as const) {
-    expect(buildSisyphusPromptForModel(model, [], [], [], [], false)).toBe(builder(model, [], [], [], [], false))
+    expect(buildSisyphusPromptForModel(model, [], [], [], [])).toBe(builder(model, [], [], [], []))
   }
 })
 
@@ -93,4 +100,46 @@ test("options reject stale OMO settings and unknown names", () => {
   for (const input of [{ enabled: "false" }, { team_mode: { enabled: true } }, { agents: ["build"] }, { modes: ["typo"] }]) {
     expect(() => parseOptions(input)).toThrow()
   }
+})
+
+test("Kimi shorthand and rolling coding IDs consistently borrow the Anthropic idiom", () => {
+  for (const name of [
+    "k2p5", "k2p6", "k2p7", "k2p8", "k2.p5", "k2-p6", "k2.p7", "k2-p8",
+    "k3", "k3p1", "k3-p2", "k3.1", "kimi-for-coding", "kimi-for-coding-highspeed",
+    "kimi-for-coding-preview", "kimi-k2.7", "kimi-k2.8", "kimi-k3",
+  ]) {
+    const model = `custom/${name}`
+    expect(identifyModel(model).vendor).toBe("moonshot")
+    expect(resolvePromptIdiom(model)).toBe("anthropic")
+    expect(resolvePromptLane(model)).toBeUndefined()
+    expect(getSisyphusJuniorPromptSource(model)).toBe("default")
+    expect(getHephaestusPromptSource(model)).toBe("claude")
+    expect(renderAgent("sisyphus", { model })).toBe(buildClaudeOpus5SisyphusPrompt(model, [], [], [], []))
+    expect(renderAgent("atlas", { model })).toBe(atlasPromptVariants.anthropic)
+  }
+  expect(identifyModel("custom/K2.P7").vendor).toBe("moonshot")
+  expect(identifyModel("custom/k2p4").vendor).toBe("other")
+  expect(identifyModel("custom/k2p9").vendor).toBe("other")
+})
+
+test("Metis retains its reachable K2-code variant independently of prompt idiom", () => {
+  for (const model of ["custom/k2p7", "custom/k2p8", "moonshot/kimi-for-coding", "moonshot/kimi-for-coding-highspeed"]) {
+    expect(getMetisPrompt(model)).toBe(METIS_K2_7_SYSTEM_PROMPT)
+  }
+  for (const model of ["custom/k2p5", "custom/k2p6", "custom/k3p1", "custom/unknown"]) {
+    expect(getMetisPrompt(model)).toBe(METIS_SYSTEM_PROMPT)
+  }
+})
+
+test("public variant resolution retains caller key order and fallback rules", () => {
+  const modelID = "custom/k2p7"
+  const source = { kind: "bundled" as const, content: "", filePath: "" }
+  expect(resolveVariant({ modelID, variants: { kimi: source, "kimi-k2-7": source } })).toBe("kimi")
+  expect(resolveVariant({ modelID, variants: { "kimi-k2-7": source, kimi: source } })).toBe("kimi-k2-7")
+  expect(resolveVariant({ modelID, agentName: "PROMETHEUS", variants: { kimi: source, planner: source } })).toBe("planner")
+  expect(resolveVariant({ modelID, agentName: "prometheus", variants: { kimi: source } })).toBe("kimi")
+  expect(resolveVariant({ variants: { first: source, default: source, last: source } })).toBe("default")
+  expect(resolveVariant({ variants: { first: source, last: source } })).toBe("first")
+  expect(resolveVariant({ modelID: "custom/unknown", variants: { first: source, last: source } })).toBe("first")
+  expect(() => resolveVariant({ agentName: "prometheus", variants: {} })).toThrow(TypeError)
 })

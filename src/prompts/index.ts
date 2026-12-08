@@ -2,4 +2,4 @@ export { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, PRIMARY_AGENTS, agentID, agent
 export type { AgentName, CategoryName, ModeName } from "./catalog"
 export { renderAgent, renderCategory, renderMode, bindNative } from "./render"
 export type { PromptContext } from "./render"
-export { resolveVariant } from "../omo/modes/src/variant-resolver"
+export { resolveVariant } from "./routing/variant-resolver"

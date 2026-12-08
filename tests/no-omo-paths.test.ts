@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES } from "../src/prompts/catalog"
 import { renderAgent, renderCategory, renderMode } from "../src/prompts/render"
-import { getMetisPrompt, getMomusPromptSelection, getOraclePromptSelection } from "../src/omo/agents"
-import {
-  atlasPromptVariants,
-  codexUltraworkPromptVariants,
-  loadPromptSync,
-  prometheusPromptVariants,
-  ultraworkPromptVariants,
-} from "../src/omo/modes/src"
+import { getMetisPrompt } from "../src/prompts/agents/specialists/metis"
+import { getMomusPromptSelection } from "../src/prompts/agents/specialists/momus"
+import { getOraclePromptSelection } from "../src/prompts/agents/specialists/oracle"
+import { atlasPromptVariants } from "../src/prompts/agents/atlas"
+import { prometheusPromptVariants } from "../src/prompts/agents/prometheus"
+import { ultraworkPromptVariants } from "../src/prompts/modes/ultrawork"
 
 /**
  * Contract: every prompt Iolaus ships describes Iolaus's own runtime (the
@@ -19,7 +18,7 @@ import {
 const OMO_PATH = ".omo/"
 
 // One model per branch that `resolveVariant`'s matchers key off (see
-// src/omo/modes/src/variant-resolver.ts and src/omo/agents/types.ts), so
+// src/prompts/routing/variant-resolver.ts and src/prompts/routing/detectors.ts), so
 // rendering an agent/mode across this list exercises every variant that
 // model-based selection can reach.
 const MODELS = [
@@ -73,21 +72,19 @@ test("metis and oracle prompts have no .omo/ path", () => {
   }
 })
 
-// Belt-and-suspenders sweep of every bundled prompt variant table, including
-// variants (like the codex ultrawork prompt) that no current model matcher
-// selects but that Iolaus still bundles and could wire up later.
-const variantTables: Array<{ name: string; variants: Record<string, unknown> }> = [
+// Sweep every retained bundled prompt variant table.
+const variantTables: Array<{ name: string; variants: Record<string, string> }> = [
   { name: "atlas", variants: atlasPromptVariants },
   { name: "prometheus", variants: prometheusPromptVariants },
   { name: "ultrawork", variants: ultraworkPromptVariants },
-  { name: "ultrawork", variants: codexUltraworkPromptVariants },
 ]
 
 for (const { name, variants } of variantTables) {
   for (const [variant, source] of Object.entries(variants)) {
     test(`bundled prompt ${name}/${variant} has no .omo/ path`, () => {
-      const { body } = loadPromptSync({ source: source as never, name, variant })
-      expect(body).not.toContain(OMO_PATH)
+      expect(source).not.toContain(OMO_PATH)
+      const directory = name === "ultrawork" ? "modes" : "agents"
+      expect(source).toBe(readFileSync(new URL(`../src/prompts/${directory}/${name}/${variant}.md`, import.meta.url), "utf8"))
     })
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { buildClaudeFable5SisyphusPrompt, getOraclePromptSelection } from "../src/omo/agents"
+import { buildClaudeFable5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-fable-5"
+import { getOraclePromptSelection } from "../src/prompts/agents/specialists/oracle"
 import { bindNative, renderAgent } from "../src/prompts/render"
 
 test("Oracle's shared GPT advisory body does not advertise a model ID", () => {

@@ -9,10 +9,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 ## Boundaries
 
-- `src/omo/` contains locally owned OMO-derived prompt code. Preserve source attribution when changing it.
-- `packages/model-core/` is the locally owned copy of OMO's model-family detectors, used to pick prompt variants.
-  Iolaus is config-first: it carries no requirement tables or default chains. It is a Bun workspace package
-  (`@iolaus/model-core`) bundled into `dist/`. Sync it manually and record lineage in `NOTICE.md`.
+- `src/prompts/` owns prompt rendering: `agents/` and `modes/` contain live bodies, `sections/` shared composition,
+  and `routing/` model identification, lanes and the public variant resolver. Preserve source attribution in `NOTICE.md`.
+  Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
+  Shorthand Kimi K2/K3 IDs identify as Moonshot and borrow the Anthropic idiom; Metis retains its K2-code variant.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
   pattern hints and search/rewrite/scan executors, without the MCP protocol layer. Its upstream commit
   and package path are recorded in `NOTICE.md`.
@@ -576,7 +576,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but
   Hephaestus. Hephaestus renders its GPT variant on GPT models
   and the generic GPT body elsewhere. `script/qa-roles.mjs` is the live QA.
-- `ultrawork` and `hyperplan` are DAG modes (`src/prompts/mode-dag.ts`). The
+- `ultrawork` and `hyperplan` are DAG modes (`src/prompts/modes/mode-dag.ts`). The
   session that received `/ultrawork` or `/hyperplan` gets the OMO
   mode prompt plus an `<iolaus-mode-dag>` block telling it to `create` the
   matching template and remain available for user interaction (calling `wait`
