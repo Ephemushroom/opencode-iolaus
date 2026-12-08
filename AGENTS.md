@@ -288,8 +288,12 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   switches agent (`session.switchAgent`) and model (`session.switchModel`) if needed, re-stamps `iolaus_dag_run`,
   `iolaus_dag_node`, `iolaus_dag_attempt`, and `iolaus_execution_token` via `session.update`, replaces `iolaus.dag.inputs`
   (filtering out `fromNodeID`), prepends `<iolaus-session-reuse>`, and isolates the new reply via `turnBoundary`.
-  Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded` at >80
-  messages / >240,000 JSON chars / >=2 completed compactions, `missing_source`) fall back to a fresh session. Records
+  Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded`,
+  `missing_source`) fall back to a fresh session. Context budgets use latest assistant input + cache read/write tokens
+  against `min(floor(target limit.context * 0.5), 240_000)`; model lookup defaults to a 200K window. Without token stats,
+  measure stripped content (no native/provider blobs) against 480K characters; explicit `maxContextChars` also applies
+  with tokens. `maxContextTokens` and `maxContextMessages` override token/message limits; >120 messages or >=2 completed
+  compactions trip the guard. Records
   `provenance.sessionReusedFrom` / `sessionReuseFallback` and `node.session_reused` / `node.session_reuse_fallback`;
   `cancel` deduplicates `sessionID` before stopping children.
 - Worktrees (`src/dag/worktree.ts`): run/node `directory` admission follows the
@@ -498,7 +502,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `review: true | "judge" | "agent"`, or `reviewKind`. All templates accept `review: false`
   to omit review and loops (conflicting `review` and `reviewKind` values are rejected),
   `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"`
-  (default `"fresh"`, setting `sessionFrom` on `"agent"` reviews). Reviewed `plan-review`,
+  (default `"same-session"` for routine agent reviews; explicit `tier: "heavy"`, `hyperplan` and `team` default
+  to `"fresh"`; explicit overrides win, setting `sessionFrom` on same-session agent reviews). Reviewed `plan-review`,
   `goal-review`, and `ultrawork` runs start with one review and carry a `loop` spec
   (`reuseSession: true`, `deltaReview: true`, `stopOnRepeat: true` by default): a FAIL
   appends `plan<n>`/`work<n>` (reusing `previousWork` via `sessionFrom` when `reuseSession !== false`,
@@ -670,8 +675,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and the `Enter/o session` footer. All flows filters use inverted active pills with stable padding.
   Idle icon buttons use the raised surface. Indistinguishable raised/dialog tokens get a subtle tint.
   The raised, aligned Key-Value metadata card scrolls with
-  Markdown and resets on node/tab changes. Status retains the full execution model; Failed and Fallbacks use short model
-  labels with full-ID family icons. Fallbacks appear only after a model failure. Dependencies show only fan-in/fan-out in
+  Markdown and resets on node/tab changes. Status retains the full execution model; the unified Fallback chain uses short
+  model labels with full-ID icons: struck-through failed attempts, active/completed current model (tagged for rescue),
+  then pending models. It appears only after model failure/rescue; starting a retry clears stale errors. Session shows
+  reuse switches or `fresh (reason)` when reuse falls back. Dependencies show only fan-in/fan-out in
   split mode, all nonempty edges on narrow pages, and never empty endpoints. Metadata icons composite onto the exact
   raised card backdrop; graph icons retain the dialog backdrop. `model-icon.tsx` shares renderer-owned native images,
   retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching

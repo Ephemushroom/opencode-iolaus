@@ -17,6 +17,8 @@ const node = z.object({
   id, title: z.string().optional(), status: z.string(), kind: z.string(), agent: z.string(), model: z.string(), attempt: z.number(),
   dependsOn: z.array(z.string()), error: z.string().optional(), prompt: z.string().optional(),
   task: z.string().max(4000).optional(), fallbackModels: z.array(z.string()).optional(), failedModels: z.array(z.string()).optional(),
+  rescued: z.boolean().optional(),
+  sessionReuseFallback: z.enum(["missing_source", "context_budget_exceeded", "host_unsupported", "session_unavailable", "different_directory"]).optional(),
   review: z.object({ verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional() }).optional(),
   sessionID: z.string().optional(), result: z.string().optional(), resultAttempt: z.number().optional(),
   reference: z.string().optional(), directory: z.string().optional(),

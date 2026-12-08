@@ -344,7 +344,7 @@ try {
   assert.match(pane(), /Status +Done · quick · ◎ openai\/gpt-5\.5/)
   assert.match(pane(), new RegExp(`Dir +@${flowReferences.a}:`))
   assert.match(pane(), /✕/)
-  assert.doesNotMatch(pane(), /Fallbacks|dir:|· · ·/)
+  assert.doesNotMatch(pane(), /Fallback|dir:|· · ·/)
   tmux("resize-window", "-t", "home-repo", "-x", "80", "-y", "30")
   await until(() => pane().includes("Graph") && pane().includes(`@${flowReferences.a}:`), "narrow reference details")
   await until(() => pane().includes(`Worktree`) && pane().includes(branch), "narrow neutral worktree capsule")

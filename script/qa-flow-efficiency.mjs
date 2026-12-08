@@ -39,7 +39,7 @@ let sandbox, server, exited, startupError, failure, version, active, log = ""
 writeFileSync(join(evidence, "requests.ndjson"), "")
 writeFileSync(join(evidence, "trace.ndjson"), "")
 
-function stream(response, id, model, text, call) {
+function stream(response, id, model, text, call, inputTokens = 10) {
   const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
   response.writeHead(200, { "content-type": "text/event-stream" })
   send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model } })
@@ -53,7 +53,7 @@ function stream(response, id, model, text, call) {
     send({ type: "response.output_text.delta", item_id: id, output_index: 0, delta: text })
     send({ type: "response.output_item.done", output_index: 0, item })
   }
-  send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
+  send({ type: "response.completed", response: { usage: { input_tokens: inputTokens, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
   response.end("data: [DONE]\n\n")
 }
 
@@ -95,9 +95,10 @@ const mock = http.createServer(async (request, response) => {
     } else if (marker === "review-next") {
       assert.ok(record.delta, "real reviewer request must contain delta instructions")
       text = "Prior blocking defect resolved.\nVERDICT: PASS"
-    } else if (marker) text = `QA_DONE:${marker}`
+    } else if (marker === "routine" || marker === "heavy") text = "Checked the requested work.\nVERDICT: PASS"
+    else if (marker) text = `QA_DONE:${marker}`
     appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, task, reply: text, call }) + "\n")
-    stream(response, `eff_${record.sequence}`, body.model, text, call)
+    stream(response, `eff_${record.sequence}`, body.model, text, call, marker === "budget-source" ? 138_000 : 10)
   } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
 })
 
@@ -119,7 +120,7 @@ try {
     models: { agents: { sisyphus: model }, categories: { quick: model } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(plugin, "dist") }], model, default_agent: "build",
     permissions: [{ action: "*", resource: "*", effect: "allow" }], provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
-      models: Object.fromEntries(["gpt-5.5", "gpt-5.4"].map((id) => [id, { tool_call: true, limit: { context: 200000, output: 8192 } }])) } } }))
+      models: Object.fromEntries(["gpt-5.5", "gpt-5.4"].map((id) => [id, { tool_call: true, limit: { context: id === "gpt-5.5" ? 1_000_000 : 200_000, output: 8192 } }])) } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
@@ -176,6 +177,25 @@ try {
   assert.deepEqual([...new Set(requests.filter((request) => request.scenario === "light" && request.marker).map((request) => request.marker))], ["light"])
   passed("default Light ultrawork has one worker and zero reviews", { runID: light.view.runID, reviewRequests: 0 })
   isolation("start")
+
+  for (const tier of [undefined, "heavy"]) {
+    const name = tier ?? "routine"
+    const reviewed = await run(name, { template: { template: "ultrawork", task: `QA_EFF_CHILD:${name}`, executor: "quick", reviewer: "quick", review: "agent", ...(tier ? { tier } : {}), gate: false } })
+    const [work, review] = reviewed.view.nodes
+    assert.equal(review.sessionID === work.sessionID, !tier)
+    assert.equal(reviewed.definition.nodes.find((node) => node.id === "review").sessionFrom, tier ? undefined : "work")
+    passed(`${name} agent review uses ${tier ? "fresh" : "same-session"} default`, { runID: reviewed.view.runID })
+  }
+  for (const targetModel of [model, fixModel]) {
+    const name = targetModel === model ? "budget-large" : "budget-small"
+    const budget = await run(name, { definition: { name, nodes: [worker("source", "budget-source"), worker("next", "budget-next", { dependsOn: ["source"], sessionFrom: "source", model: targetModel })] } })
+    const [source, next] = budget.view.nodes
+    const messages = (await api("GET", `/api/session/${source.sessionID}/context`)).data
+    assert.ok(messages.some((message) => message.type === "assistant" && message.tokens?.input === 138_000))
+    assert.equal(next.sessionID === source.sessionID, targetModel === model)
+    assert.equal(next.sessionReuseFallback, targetModel === model ? undefined : "context_budget_exceeded")
+    passed(`138K real reported tokens ${targetModel === model ? "reuse on 1M" : "fall back fresh on 200K"} target window`, { runID: budget.view.runID, sessionReuseFallback: next.sessionReuseFallback })
+  }
 
   const reuse = await run("reuse", { definition: loop(false) })
   assert.deepEqual(reuse.view.nodes.map((node) => node.id), ["work", "review", "work1", "review1"])

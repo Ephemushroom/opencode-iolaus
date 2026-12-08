@@ -1,5 +1,5 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { SyntaxStyle, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
+import { SyntaxStyle, TextAttributes, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
 import { For, Show, createEffect, createMemo, on, onCleanup, type Accessor } from "solid-js"
 import { trace } from "../shared/trace"
 import { Capsule, roundedCapsuleSupport } from "./capsule"
@@ -90,7 +90,7 @@ export function NodeDetails(props: {
   }))
   const modelChain = createMemo(() => {
     const node = current()
-    return node ? nodeModelChain(node) : undefined
+    return node ? nodeModelChain(node) : []
   })
   let detail: ScrollBoxRenderable | undefined
   const resetScroll = () => { if (detailOpen()) detail?.scrollTo(0) }
@@ -223,25 +223,21 @@ export function NodeDetails(props: {
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
                   <Capsule text={badge().text} rounded={rounded()} {...detailCapsule()} surface={metaBg()} />
                 </box>}</Show>
-                <Show when={modelChain()!.failed.length > 0}>
+                <Show when={modelChain().length > 0}>
                   <box flexDirection="row">
-                    <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Failed</text>
+                    <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Fallback</text>
                     <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
-                      <For each={modelChain()!.failed}>{(model, index) => <>
-                        <ModelIcon model={model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
-                        <text fg={metaTheme().text.feedback.error.base}>{index() + 1 < modelChain()!.failed.length ? `${shortModelId(model)},` : shortModelId(model)}</text>
-                      </>}</For>
-                    </box>
-                  </box>
-                </Show>
-                <Show when={modelChain()!.fallbacks.length > 0}>
-                  <box flexDirection="row">
-                    <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Fallbacks</text>
-                    <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
-                      <For each={modelChain()!.fallbacks}>{(model, index) => <>
-                        <Show when={index() > 0}><text fg={theme().text.muted}>→</text></Show>
-                        <ModelIcon model={model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
-                        <text fg={theme().text.base}>{shortModelId(model)}</text>
+                      <For each={modelChain()}>{(step, index) => <>
+                        <Show when={index() > 0}><text fg={theme().text.faint ?? theme().text.muted}>→</text></Show>
+                        <box flexDirection="row" columnGap={1}>
+                          <Show when={step.state !== "pending"}>
+                            <text fg={step.state === "failed" ? metaTheme().text.feedback.error.base : step.state === "completed" ? metaTheme().text.feedback.success.base : metaTheme().text.feedback.warning.base}>{step.state === "failed" ? "✗" : step.state === "completed" ? "✓" : "▶"}</text>
+                          </Show>
+                          <ModelIcon model={step.model} renderer={context.renderer} theme={metaTheme()} mode={context.themeMode} />
+                          <text fg={step.state === "failed" ? metaTheme().text.feedback.error.base : step.state === "pending" ? theme().text.muted : theme().text.base}
+                            attributes={step.state === "failed" ? TextAttributes.STRIKETHROUGH : step.state === "pending" ? 0 : TextAttributes.BOLD}>{shortModelId(step.model)}</text>
+                          <Show when={step.rescued}><text fg={theme().text.muted}>(rescue)</text></Show>
+                        </box>
                       </>}</For>
                     </box>
                   </box>

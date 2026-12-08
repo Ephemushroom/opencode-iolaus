@@ -799,19 +799,15 @@ test("model summaries, card model lines, node chains, doing summary, and collaps
   expect(runDoingSummary(richRun)).toBe("Running: review · Review plan")
   expect(runDoingSummary({ ...richRun, status: "failed", nodes: [node("exec", "failed", [], { title: "Run tests" })] })).toBe("Outcome: failed at exec · Run tests")
 
-  expect(nodeModelChain(node("w", "running", [], { model: "p/next", fallbackModels: ["p/last"], failedModels: ["p/first"] }))).toEqual({
-    model: "p/next",
-    fallbacks: ["p/last"],
-    failed: ["p/first"],
-  })
+  expect(nodeModelChain(node("w", "running", [], { model: "p/next", fallbackModels: ["p/last"], failedModels: ["p/first"] }))).toEqual([
+    { model: "p/first", state: "failed" }, { model: "p/next", state: "active" }, { model: "p/last", state: "pending" },
+  ])
   for (const failedModels of [undefined, []]) {
-    expect(nodeModelChain(node("w", "running", [], { fallbackModels: ["p/last"], failedModels })).fallbacks).toEqual([])
+    expect(nodeModelChain(node("w", "running", [], { fallbackModels: ["p/last"], failedModels }))).toEqual([])
   }
   const chain = nodeModelChain(node("w", "running", [], { model: "p/next#high", fallbackModels: ["openai/custom#high"], failedModels: ["proxy/claude-old"] }))
-  expect(chain.model).toBe("p/next#high")
-  expect(chain.failed.map(shortModelId)).toEqual(["claude-old"])
-  expect(chain.fallbacks.map(shortModelId)).toEqual(["custom#high"])
-  expect(nodeModelChain(node("w", "running", [], { failedModels: ["p/first"] })).fallbacks).toEqual([])
+  expect(chain.map((step) => shortModelId(step.model))).toEqual(["claude-old", "next#high", "custom#high"])
+  expect(nodeModelChain(node("w", "running", [], { model: "", failedModels: ["p/first"] }))).toEqual([{ model: "p/first", state: "failed" }])
 
   expect(defaultDetailTab(undefined)).toBe("task")
   expect(defaultDetailTab(node("running", "running", [], { task: "Build UI" }))).toBe("task")
@@ -970,8 +966,24 @@ test("the run's review summary follows the review furthest downstream, not the h
   expect(runReviewSummary(grown)).toMatchObject({ state: "passed", round: 2 })
 })
 
+test("fallback chain keeps failed attempts ordered, identifies rescue and deduplicates remaining models", () => {
+  for (const status of ["completed", "reused", "running", "starting"]) {
+    expect(nodeModelChain(node("w", status, [], { model: "p/current", failedModels: ["p/first"], fallbackModels: ["p/first#default", "p/current#default", "p/next", "p/next#default"], rescued: true }))).toEqual([
+      { model: "p/first", state: "failed" }, { model: "p/current", state: status === "completed" || status === "reused" ? "completed" : "active", rescued: true }, { model: "p/next", state: "pending" },
+    ])
+  }
+  expect(nodeModelChain(node("w", "failed", [], { model: "p/last#default", failedModels: ["p/first", "p/last"], fallbackModels: ["p/last"] }))).toEqual([
+    { model: "p/first", state: "failed" }, { model: "p/last", state: "failed" },
+  ])
+  expect(nodeModelChain(node("w", "running", [], { model: "p/owner", rescued: true }))).toEqual([{ model: "p/owner", state: "active", rescued: true }])
+  expect(nodeModelChain(node("w", "running", [], { model: "p/first", failedModels: ["p/first"] }))).toEqual([
+    { model: "p/first", state: "failed" }, { model: "p/first", state: "active" },
+  ])
+})
+
 test("session reuse and receipt formatters stay silent when absent or clean without checks, and summarize switches/evidence cleanly", () => {
   expect(nodeSessionReuseLabel(node("work", "completed"))).toBeUndefined()
+  expect(nodeSessionReuseLabel(node("fix", "running", [], { sessionReuseFallback: "context_budget_exceeded" }))).toBe("fresh (context_budget_exceeded)")
   expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
     sessionReusedFrom: { nodeID: "work" },
   }))).toBe("reused from work")

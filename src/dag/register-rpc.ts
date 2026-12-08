@@ -7,6 +7,7 @@ import type { HostPromptObserver } from "./host-prompts"
 import { DagValidationError } from "./errors"
 import { classifyReview } from "./loop"
 import { gitWorktreeMeta } from "./worktree"
+import { normalizedModel } from "./rescue"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
@@ -112,6 +113,8 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
       : question?.phase === "reserved" ? "resuming" : question?.phase === "unresolved" ? "unresolved" : undefined
     const prompts = host ? yield* host.project(run, node) : undefined
     const sessionReusedFrom = projectSessionReusedFrom(node)
+    const sessionReuseFallback = node.result?.provenance.sessionReuseFallback ?? node.execution?.reuseFallback
+    const rescued = node.result?.provenance.rescue || (node.recovery?.rescue && normalizedModel(node.definition.model ?? "") === node.recovery.rescue.model)
     const receipt = projectReceipt(node)
     return {
       ...nodeOverview(run, node),
@@ -123,6 +126,8 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
       ...(prompts?.hostPrompts.length ? { hostPrompts: prompts.hostPrompts } : {}),
       ...(prompts?.promptSessions.length ? { promptSessions: prompts.promptSessions } : {}),
       ...(sessionReusedFrom ? { sessionReusedFrom } : {}),
+      ...(sessionReuseFallback ? { sessionReuseFallback } : {}),
+      ...(rescued ? { rescued: true } : {}),
       ...(receipt ? { receipt } : {}),
     }
   })

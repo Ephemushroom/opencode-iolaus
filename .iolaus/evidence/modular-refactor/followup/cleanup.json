@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "configUnchanged": true,
+  "bundlesUnchanged": true,
+  "newOpenCodeProcesses": [],
+  "preexistingProcessCount": 15,
+  "remainingPreexistingCount": 15,
+  "config": {
+    ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2"
+  },
+  "bundles": {
+    "index": "a23d0d9579422d59b319f38d0cbc307c48a15dab853f21f17e38e9f279b3dd45",
+    "prompts": "0cf931f4d6ace304b009007543573e8e65e69cc40fd15238d3545c6bbc6d2db8",
+    "tui": "9464408766d8bb93e8e4f627c26a100d140147b1efbf9cf0f173adf2a8d3c058"
+  }
+}

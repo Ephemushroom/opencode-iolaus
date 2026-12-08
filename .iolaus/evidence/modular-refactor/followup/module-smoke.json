@@ -1,0 +1,31 @@
+{
+  "verdict": "PASS",
+  "surface": "direct module imports",
+  "budget": {
+    "serializedChars": 705187,
+    "strippedChars": 535127,
+    "largeWindow": "reuse",
+    "smallWindow": "context_budget_exceeded"
+  },
+  "reviewDefaults": {
+    "routine": "work",
+    "heavy": "fresh"
+  },
+  "chain": [
+    {
+      "model": "p/first",
+      "state": "failed"
+    },
+    {
+      "model": "p/second",
+      "state": "failed"
+    },
+    {
+      "model": "p/owner",
+      "state": "active",
+      "rescued": true
+    }
+  ],
+  "sessionLabel": "fresh (context_budget_exceeded)",
+  "strikethrough": 128
+}

@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-08T11:33:49.067Z",
+  "head": "3401b1237026be5e4d3a2d3c4dfb1a24244deb93",
+  "config": {
+    ".iolaus/iolaus.json": "3f684974ef8292953cfe1f8db2bbabac5995feb855478ba7b133df63e85bf515",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2"
+  },
+  "bundles": {
+    "index": "a23d0d9579422d59b319f38d0cbc307c48a15dab853f21f17e38e9f279b3dd45",
+    "prompts": "0cf931f4d6ace304b009007543573e8e65e69cc40fd15238d3545c6bbc6d2db8",
+    "tui": "9464408766d8bb93e8e4f627c26a100d140147b1efbf9cf0f173adf2a8d3c058"
+  },
+  "processes": [
+    "20662     1 /Users/Bryan/Library/Application Support/JetBrains/WebStorm2026.3/plugins/air-plugin/air-session/macos-aarch64/air-session --session-dir /Users/Bryan/Library/Caches/air-session host --id taaxhqd7pjx6 --cols 80 --rows 24 --role server --agent opencode --owner 76pwmrrmsr4z --launch-session {\"v\":3,\"agent\":\"opencode\",\"mcpConfigFiles\":[],\"facts\":{\"mode\":null,\"fullAccess\":false,\"startupPromptDelivered\":false,\"server\":{\"id\":\"taaxhqd7pjx6\"}}} -- /opt/homebrew/bin/opencode serve --port 0 --hostname 127.0.0.1",
+    "20664 20662 /opt/homebrew/bin/opencode serve --port 0 --hostname 127.0.0.1",
+    "20773     1 /Users/Bryan/Library/Application Support/JetBrains/WebStorm2026.3/plugins/air-plugin/air-session/macos-aarch64/air-session --session-dir /Users/Bryan/Library/Caches/air-session host --id aivmogzhrg72 --cols 80 --rows 24 --role server --agent opencode --owner 76pwmrrmsr4z --launch-session {\"v\":3,\"agent\":\"opencode\",\"mcpConfigFiles\":[],\"facts\":{\"mode\":null,\"fullAccess\":false,\"startupPromptDelivered\":false,\"server\":{\"id\":\"aivmogzhrg72\"}}} -- /opt/homebrew/bin/opencode serve --port 0 --hostname 127.0.0.1",
+    "20774 20773 /opt/homebrew/bin/opencode serve --port 0 --hostname 127.0.0.1",
+    "20781     1 /Users/Bryan/Library/Application Support/JetBrains/WebStorm2026.3/plugins/air-plugin/air-session/macos-aarch64/air-session --session-dir /Users/Bryan/Library/Caches/air-session host --id xxic7ztmo7eh --cols 169 --rows 43 --owner 76pwmrrmsr4z --launch-session {\"v\":3,\"agent\":\"opencode\",\"projectDirectory\":\"/Users/Bryan/Programme/Project/Zoombo/cloudflare\",\"localSessionId\":\"local:e7054ffc-006f-4b83-8e49-4bc7755df6fa\",\"agentSessionId\":\"ses_dc9b038edffejP9v7jkwMHHHDx\",\"mcpConfigFiles\":[],\"facts\":{\"mode\":null,\"fullAccess\":false,\"startupPromptDelivered\":false,\"server\":{\"id\":\"aivmogzhrg72\",\"url\":\"http://127.0.0.1:63972\"}}} --server aivmogzhrg72 --agent opencode -- /opt/homebrew/bin/opencode --server http://127.0.0.1:63972 --session ses_dc9b038edffejP9v7jkwMHHHDx",
+    "20782 20781 /opt/homebrew/bin/opencode --server http://127.0.0.1:63972 --session ses_dc9b038edffejP9v7jkwMHHHDx",
+    "40440 23344 /opt/homebrew/Cellar/opencode-v2/2.4.6/bin/opencode serve --service",
+    "40630 40440 /Users/Bryan/.cache/opencode/bin/opencode-pty/0.6.0-9a39dc481a87f890/opencode-pty daemon --runtime-dir /Users/Bryan/.local/state/opencode/pty --name 30df215c-76e4-4cf8-bcf4-09dc18f2777c",
+    "90392 90246 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode acp",
+    "90433 90392 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode serve --stdio --port 0",
+    "90603 90246 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode acp",
+    "90681 90603 /Users/Bryan/Library/Application Support/Zed/external_agents/registry/opencode/v_2.4.3_f95365c4461a3b1a_6f5a9f807a7a5b56/opencode serve --stdio --port 0",
+    "30720 30496 opencode --auto",
+    "23344 37883 opencode --auto",
+    "63739 43129 opencode --auto -c"
+  ]
+}

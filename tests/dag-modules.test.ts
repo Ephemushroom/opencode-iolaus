@@ -134,6 +134,18 @@ test("frontier decisions are repeatable, leave their input intact and cascade sk
   expect(next.launches.map((node) => node.definition.id)).toEqual(["parallel", "after"])
 })
 
+test.each(["pending", "needs_retry"] as const)("frontier clears a stale error only when %s launches", (status) => {
+  const base = run()
+  const current = { ...base, nodes: [{ ...base.nodes[0]!, status, attempt: 1, error: "Iolaus DAG child session failed" }] }
+  const facts = { questions: [], at: 2, maxParallel: 1, reservation: "retry" }
+  const waiting = advanceFrontier(current, { ...facts, maxParallel: 0 })
+  expect(waiting).toEqual({ launches: [] })
+  const decision = advanceFrontier(current, facts)
+  if (decision === "growth") throw new Error("unexpected growth")
+  expect(decision.launches[0]).toMatchObject({ status: "starting", attempt: 2, error: undefined, execution: undefined })
+  expect(current.nodes[0].error).toBe("Iolaus DAG child session failed")
+})
+
 test("growth precedes tail conditions and its admitted proposal is revalidated against generation and verdict", () => {
   const current = run({ name: "loop", nodes: [task("work"), task("review", ["work"]), { id: "accept", kind: "gate", prompt: "Accept?", dependsOn: ["review"], when: { node: "review", includes: "PASS" } }],
     loop: { review: "review", fix: "work", executorPrompt: "fix", reviewerPrompt: "review", failIncludes: "FAIL", passIncludes: "PASS", maxRounds: 3 } })

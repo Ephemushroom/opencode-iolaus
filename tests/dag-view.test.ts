@@ -367,6 +367,33 @@ test("snapshot projects task excerpts, the model chain, review state, directory 
   }).pipe(Effect.ensuring(controller.close)))
 })
 
+test("RPC details project rescue and fresh-session fallback from execution and persisted provenance only", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-view-rescue-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const base = record("active", { model: "p/owner#default" }, { status: "running", attempt: 2 })
+  const rescued = { ...base, recovery: { failedModels: ["p/first"], rescue: { decisionID: "rescue", model: "p/owner", from: "p/first", preRescueDefinition: base.definition, settled: false, decidedAt: 1 } },
+    execution: { nodeID: "active", attempt: 2, sessionID: "ses_fresh", reuseFallback: "context_budget_exceeded" as const } }
+  const completed = answered(record("completed"), "done")
+  const saved = { ...completed, result: { ...completed.result!, provenance: { ...completed.result!.provenance,
+    rescue: { decisionID: "rescue", model: "p/owner", from: "p/first" }, sessionReuseFallback: "missing_source" as const } } }
+  store.createRun(runOf("rescue", [rescued, saved, { ...rescued, definition: { ...base.definition, id: "retried", model: "p/original" } }, record("plain")]))
+  store.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    const snapshot = await Effect.runPromise(dagView(controller, "owner"))
+    expect(JSON.parse(JSON.stringify(snapshot))).toStrictEqual(snapshot)
+    const [active, done, retried, plain] = DagViewSchema.parse(snapshot).runs[0].nodes
+    expect(active).toMatchObject({ rescued: true, failedModels: ["p/first"], sessionReuseFallback: "context_budget_exceeded" })
+    expect(done).toMatchObject({ rescued: true, sessionReuseFallback: "missing_source" })
+    expect(retried).not.toHaveProperty("rescued")
+    expect(plain).not.toHaveProperty("sessionReuseFallback")
+    for (const item of (await Effect.runPromise(dagListView(controller, "owner"))).runs[0].nodes) {
+      expect(item).not.toHaveProperty("rescued")
+      expect(item).not.toHaveProperty("sessionReuseFallback")
+    }
+  } finally { await Effect.runPromise(controller.close) }
+})
+
 test("history pages all 501 owned runs with light nodes; snapshot can include an older owned run", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-list-"))
   const database = join(directory, "iolaus.db")

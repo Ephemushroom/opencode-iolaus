@@ -235,6 +235,7 @@ export function expandTemplate(raw: unknown): DagDefinition {
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
   const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
   const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
+  const reviewSessionMode = typed.reviewSessionMode ?? (typed.tier === "heavy" || typed.template === "hyperplan" || typed.template === "team" ? "fresh" : "same-session")
   const instructions = reviewKind === "agent" ? "\nInspect actual files and diffs and run relevant checks rather than trusting the report alone." : ""
   const source = built.nodes.find((node) => node.id === "review")!.dependsOn[0]!
   const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
@@ -246,7 +247,7 @@ export function expandTemplate(raw: unknown): DagDefinition {
     }
     if (node.id !== "review") return node
     const { kind, review, ...rest } = node
-    return { ...rest, ...(reviewKind === "agent" ? { review: true, ...(typed.reviewSessionMode === "same-session" ? { sessionFrom: source } : {}) } : { kind: "judge" }), prompt: node.prompt + instructions }
+    return { ...rest, ...(reviewKind === "agent" ? { review: true, ...(reviewSessionMode === "same-session" ? { sessionFrom: source } : {}) } : { kind: "judge" }), prompt: node.prompt + instructions }
   })
   return { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
     ...(typed.reference !== undefined ? { reference: typed.reference } : {}),

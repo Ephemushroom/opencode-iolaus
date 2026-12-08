@@ -135,7 +135,7 @@ const inputSchema = {
         review: { anyOf: [{ type: "boolean" }, { type: "string", enum: ["judge", "agent"] }], description: "false skips review and loops; true earns the default reviewer. Cannot combine false with reviewKind." },
         tier: { type: "string", enum: ["light", "heavy"], description: "ultrawork defaults to light (no review); heavy enables review unless explicitly disabled." },
         fixSessionReuse: { type: "boolean", default: true },
-        reviewSessionMode: { type: "string", enum: ["fresh", "same-session"], default: "fresh" },
+        reviewSessionMode: { type: "string", enum: ["fresh", "same-session"], description: "Agent reviews default to same-session for routine single-worker templates, fresh for explicit tier: heavy, hyperplan or team. An explicit value always wins." },
         gate: { type: "boolean" }, maxAttempts: { type: "integer", minimum: 1 },
         iterations: { type: "integer", minimum: 1, maximum: MAX_LOOP_ROUNDS }, members: { type: "array", items: { type: "string" }, minItems: 2 },
       },

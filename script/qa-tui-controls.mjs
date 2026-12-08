@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 
 export function cellStyle(ansi, label, offset = 0) {
-  let fg = "default", bg = "default", bold = false
+  let fg = "default", bg = "default", bold = false, strikethrough = false
   for (const raw of ansi.split("\n")) {
     let text = ""
     const cells = []
@@ -9,15 +9,17 @@ export function cellStyle(ansi, label, offset = 0) {
       if (part.startsWith("\x1b[")) {
         const codes = part.slice(2, -1).split(/[;:]/).map(Number)
         for (let index = 0; index < codes.length; index++) {
-          if (codes[index] === 0) { fg = "default"; bg = "default"; bold = false }
+          if (codes[index] === 0) { fg = "default"; bg = "default"; bold = false; strikethrough = false }
           else if (codes[index] === 1) bold = true
+          else if (codes[index] === 9) strikethrough = true
+          else if (codes[index] === 29) strikethrough = false
           else if (codes[index] === 22) bold = false
           else if (codes[index] === 39) fg = "default"
           else if (codes[index] === 49) bg = "default"
           else if (codes[index] === 38 && codes[index + 1] === 2) { fg = codes.slice(index + 2, index + 5).join(","); index += 4 }
           else if (codes[index] === 48 && codes[index + 1] === 2) { bg = codes.slice(index + 2, index + 5).join(","); index += 4 }
         }
-      } else for (const char of part) { text += char; cells.push({ fg, bg, bold }) }
+      } else for (const char of part) { text += char; cells.push({ fg, bg, bold, strikethrough }) }
     }
     const at = text.indexOf(label)
     if (at >= 0) return cells[[...text.slice(0, at)].length + offset]

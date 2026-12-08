@@ -1,0 +1,27 @@
+{
+  "verdict": "FAIL",
+  "failure": "TypeError: Cannot read properties of undefined (reading 'map')\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/script/qa-owner-rescue.mjs:172:39\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+  "version": "opencode v2.4.6",
+  "checks": [
+    {
+      "name": "host version",
+      "verdict": "PASS",
+      "version": "opencode v2.4.6",
+      "binary": "/opt/homebrew/bin/opencode"
+    },
+    {
+      "name": "running fallback and owner rescue clear stale errors and expose ordered failed models and rescue flag",
+      "verdict": "PASS"
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "hostUnchanged": true
+  },
+  "command": "node script/qa-owner-rescue.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.iolaus/evidence/modular-refactor/followup/owner-rescue",
+  "limitations": [
+    "Mock OpenAI-compatible provider; one provider family, so cross-provider history conversion is covered only by same-session-probe/run3.",
+    "API sessions only, no TUI."
+  ]
+}

@@ -66,3 +66,25 @@ The [summary](m6/summary.json) and cleanup receipt confirm identical bundle hash
 | `dist/tui.js` | `eadb0be0b988d88c71484dc301d83adf755b0f51ada48bc28cb5d339d006315d` |
 
 Earlier milestones: [M2A](../modular-refactor-m2a-live/README.md), [M2B](M2B.md), [M3](M3.md), [M4](M4.md), [M5](M5.md). M1 verification is recorded in commit `81313f5`. No push or merge is part of M6; the branch remains for review and user sign-off.
+
+## Follow-Up: Fallback Details And Session Reuse
+
+2026-12-08, on top of `3401b1237026be5e4d3a2d3c4dfb1a24244deb93`. The follow-up clears stale errors at attempt launch, replaces Failed/Fallbacks with the unified Option A Fallback chain, projects rescue and fresh-session fallback reasons in details, uses target-window token budgets for cross-node reuse, and defaults routine agent reviews to same-session while explicit heavy/hyperplan/team reviews stay fresh. Explicit overrides win.
+
+Standard checks: `bun run typecheck`, `bun run check:package`, `bun test` (869 passed, 0 failed, 91,399 assertions, 46 files), `bun pm pack --dry-run`, and `git diff --check` all passed. The [module smoke](followup/module-smoke.json) directly exercised the exported budget and TUI helpers, including 138K tokens with 705,187 serialized characters and a 170K encrypted reasoning blob: reuse on a 1M window, fresh fallback on a 200K window. Unit cases also cover 110K/200K rejection, the 240K token ceiling, overrides, absent model APIs, stripped characters, compactions, and template defaults.
+
+All drivers below used freshly built bundles and isolated real OpenCode 2.4.6 sessions with local mock model responses. Commands were `node script/<driver>.mjs .iolaus/evidence/modular-refactor/followup/<directory>`.
+
+| Driver | Directory | Verdict | Receipt |
+| --- | --- | --- | --- |
+| `qa-tui` | `tui` | PASS, 65 named captures | [receipt](followup/tui/receipt.json) |
+| `qa-tui-responsive` | `responsive` | PASS, 15 checks, 28 captures | [receipt](followup/responsive/receipt.json) |
+| `qa-flow-efficiency` | `flow-efficiency` | PASS, 10 checks | [receipt](followup/flow-efficiency/receipt.json) |
+| `qa-owner-rescue` | `owner-rescue` | PASS, 4 checks | [receipt](followup/owner-rescue/receipt.json) |
+| `qa-home-repo` | `home-repo` | PASS, 13 checks | [receipt](followup/home-repo/receipt.json) |
+
+The [inspected TUI capture](followup/tui/10-history-oldest-details.txt) shows failed, completed and pending steps in one wrapping row; ANSI assertions verify failed-label strikethrough and current-label bold. First-try runs hide the row. Live API checks prove routine review reuses the worker session, heavy review starts fresh, and 138K reported tokens reuse a 1M target but fall back on a 200K target with the reason projected. Held [fallback](followup/owner-rescue/fallback-running.json) and [rescue](followup/owner-rescue/rescue-running.json) attempts expose ordered failures without stale errors, with rescue flagged while running and after settlement.
+
+Two initial harness failures are retained: [rescue](followup/owner-rescue-initial/receipt.json) selected an older create receipt during a completion wake, fixed by exact command correlation; [TUI](followup/tui-initial/receipt.json) used a same-line assertion for a correctly wrapped chain, fixed to accept border/whitespace wrapping and strengthened with ANSI style checks. Neither required another production-code change. Both full drivers passed on rerun.
+
+[Summary](followup/summary.json) and [cleanup](followup/cleanup.json) confirm identical bundle hashes before/after QA, unchanged host config/auth hashes, no new OpenCode processes, and all 15 pre-existing processes retained. Drivers removed their sandboxes and isolated database access; ordinary user activity may still change the real host database. This is runtime-contract QA, not evidence of external-model reliability. Larger raw logs/captures are archived at `/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/qa-followup-20261208-raw/`; compact receipts and the chain capture remain here. No push or merge is included.

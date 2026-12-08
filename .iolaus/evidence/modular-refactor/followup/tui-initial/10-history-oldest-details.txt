@@ -1,0 +1,44 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     Build · GPT-5.5 · 168ms · 1250.0 tok/s                                                                             IOLAUS_TUI_QA_DONE
+
+  ┃  ‹ All flows                                                                                                                                         ✕
+  ┃  Flow · Seeded history 001
+  ┃  ✓ done in 1s  ━━━━━━━━━━━━ 1/1
+     Outcome: completed (1/1 settled) · quick · gpt-5.5
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › archive                                ┃     │ ✓ archive · Archive check                                                                   »  │
+        ┃ Archive check                            ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-modular-refactor/.      │
+                                                         │            iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/project                │
+                                                         │  Fallback  ✗ ✳ claude-old → ✗ ◈ deepseek-old → ✓ ◎ gpt-5.5 → ◎ gpt-fallback →                  │
+                                                         │            ✦ gemini-fallback                                                                   │
+                                                         │                                                                                                │
+                                                         │ Task                                                                                           │
+                                                         │ Check the archived run                                                                         │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/i…/.iolaus/evidence/modular-refactor/followup/tui/sandbox-1eFBI7/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fo…/tui/sandbox-1eFBI7/project:main
