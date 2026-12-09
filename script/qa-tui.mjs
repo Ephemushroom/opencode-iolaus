@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -123,28 +124,28 @@ const mock = http.createServer(async (req, res) => {
   const lastUser = input.findLastIndex((item) => item.role === "user")
   const latestUser = JSON.stringify(input[lastUser] ?? "")
   const firstUser = JSON.stringify(input.find((item) => item.role === "user") ?? "")
-  const turnHasResult = input.slice(lastUser).some((item) => item.type === "function_call_output")
+  const turnHasResult = input.slice(lastUser).some((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
   const historyName = historyRuns[Number(/IOLAUS_TUI_HISTORY_(\d+)/.exec(latestUser)?.[1]) - 1]
   requests.push({ tools, hasInstructions: Boolean(body.instructions), text: messageText.slice(0, 200) })
   let text = "IOLAUS_TUI_QA_DONE", call
   if (messageText.includes("IOLAUS_TUI_QUESTION_CHILD")) {
     if (messageText.includes("IOLAUS_TUI_REPLY_GREEN")) text = "IOLAUS_TUI_QUESTION_ANSWERED"
     else if (tools.includes("iolaus_ask")) call = { name: "iolaus_ask", args: { question: "Which **color** should `live-tui` use?" } }
-  } else if (latestUser.includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("iolaus_flow")) {
-    if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
+  } else if (latestUser.includes("IOLAUS_TUI_QUESTION_OWNER") && tools.includes("flow_inspect")) {
+    if (!turnHasResult) call = flowCommand({ action: "create", definition: {
       name: "TUI question", nodes: [{ id: "ask", title: "Pick a color", agent: "sisyphus", prompt: "IOLAUS_TUI_QUESTION_CHILD" }],
-    } } }
+    } })
   } else if (firstUser.includes("IOLAUS_TUI_HISTORY_WORK")) text = "IOLAUS_TUI_HISTORY_DONE"
   else if (firstUser.includes("IOLAUS_TUI_CALL_CHILD")) text = "IOLAUS_TUI_CALL_DONE"
   else if (latestUser.includes("IOLAUS_TUI_CALL_OWNER") && tools.includes("subagent")) {
     if (!turnHasResult) call = { name: "subagent", args: { agent: "quick", description: "Check TUI call history", prompt: "IOLAUS_TUI_CALL_CHILD" } }
-  } else if (historyName && tools.includes("iolaus_flow")) {
-    if (!turnHasResult) call = { name: "iolaus_flow", args: { action: "create", definition: {
+  } else if (historyName && tools.includes("flow_inspect")) {
+    if (!turnHasResult) call = flowCommand({ action: "create", definition: {
       name: historyName, nodes: [{
         id: "check", agent: "quick", title: "Check history", prompt: "IOLAUS_TUI_HISTORY_WORK",
         fallbackModels: ["openai/gpt-5.5-fallback"],
       }],
-    } } }
+    } })
   } else if (messageText.includes("You are the reviewer node")) {
     const revised = /this is the revised plan/i.test(messageText)
     if (!revised) await firstReview.promise
@@ -152,15 +153,15 @@ const mock = http.createServer(async (req, res) => {
   } else if (messageText.includes("Write the work plan")) { await new Promise((done) => setTimeout(done, 4500)); text = "IOLAUS_TUI_PLAN_V1" }
   else if (/the reviewer rejected the plan/i.test(messageText)) { await new Promise((done) => setTimeout(done, 2500)); text = "IOLAUS_TUI_PLAN_V2" }
   else if (messageText.includes("Execute the approved plan")) text = "IOLAUS_TUI_EXECUTED"
-  else if (latestUser.includes("Run a plan-review DAG for IOLAUS_TUI_TASK") && tools.includes("iolaus_flow")) {
-    const prior = (body.input ?? []).filter((item) => item?.type === "function_call_output").at(-1)?.output
+  else if (latestUser.includes("Run a plan-review DAG for IOLAUS_TUI_TASK") && tools.includes("flow_inspect")) {
+    const prior = (body.input ?? []).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type ?? "")).at(-1)?.output
     let result
     if (prior) {
       result = JSON.parse(prior)
       if (result?.run && result?.events) result = result.run
     }
-    if (!result) call = { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TUI_TASK", executor: "sisyphus" } } }
-    else if (result.status === "running" || result.status === "paused") { await new Promise((done) => setTimeout(done, 3000)); call = { name: "iolaus_flow", args: { action: "snapshot", run_id: result.runID } } }
+    if (!result) call = flowCommand({ action: "create", template: { template: "plan-review", task: "IOLAUS_TUI_TASK", executor: "sisyphus" } })
+    else if (result.status === "running" || result.status === "paused") { await new Promise((done) => setTimeout(done, 3000)); call = flowCommand({ action: "snapshot", run_id: result.runID }) }
   }
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })
   for (const event of events(text, call)) res.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -259,7 +260,7 @@ const click = (x, y) => {
   keys("-l", `\x1b[<0;${x + 1};${y + 1}M`)
   keys("-l", `\x1b[<0;${x + 1};${y + 1}m`)
 }
-const SIDEBAR_HEADER = /^\s*Iolaus\s*$/m
+const SIDEBAR_HEADER = /\s{4,}Iolaus\s*$/m
 const COMPOSER_STATUS = /◈ Flow +plan-review: IOLAUS_TUI_TASK +[▶⏸?] \d+\/\d+/
 const GATE_STATUS = /⏸ +◈ Flow +plan-review: IOLAUS_TUI_TASK +⏸ \d+\/6 +awaiting [^\n]*waiting \d+(?:s|m(?: \d+s)?)/
 const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] ${name}`)
@@ -761,7 +762,7 @@ assert.match(screens.agents, /\bSisyphus · GPT-5\.5/, `agent cycle did not show
 assert.match(screens.agents, /\bPrometheus · GPT-5\.5/, `agent cycle did not show "Prometheus": ${screens.agents}`)
 assert.match(screens.agents, /\bAtlas · GPT-5\.5/, `agent cycle did not show "Atlas": ${screens.agents}`)
 assert.ok(!/iolaus-(sisyphus|hephaestus|prometheus|atlas)/.test(screens.agents), `primary agents still show the iolaus- prefix: ${screens.agents}`)
-assert.match(strip(screens.running), /^\s*Iolaus\s*$/m, "sidebar header missing")
+assert.match(strip(screens.running), SIDEBAR_HEADER, "sidebar header missing")
 assert.doesNotMatch(strip(screens.running), /Flow · \d+ run/, "redundant sidebar footer must not be rendered")
 assert.match(strip(screens.running), /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Write the plan/, "running plan node not rendered with the spinner and its title")
 assert.match(strip(screens.running), /╭╌ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] running · \d+s ╌*╮/, "running run must carry its spinner and live clock in the dashed frame title")
@@ -778,8 +779,10 @@ assert.match(strip(screens.gate), /╭╌ ⏸ waiting approval · \d+(?:s|m(?: \
 assert.doesNotMatch(strip(screens.gate), /\d+ awaiting approval/, "the sidebar must not repeat the waiting gate on a line of its own")
 assert.doesNotMatch(strip(screens.gate), /gen 1\b/, "the first generation must not be shown")
 assert.match(strip(screens.gate), /Review passed 2\/3/, "sidebar must summarize the latest review")
-// The transcript row is the host's rendering of the tool name: the flow tool, never its retired name.
-assert.match(strip(screens.gate), /✓ iolaus_flow \[action=create\]/, "the transcript must show the iolaus_flow tool call")
+assert.match(strip(screens.gate), /✓ execute\b/, "the transcript must show Code Mode execution")
+assert.match(strip(screens.gate), /flow\.template \[template=plan-review/, "the transcript must show the actual authoring method")
+assert.match(strip(screens.gate), /✓ flow_inspect\b/, "the transcript must show native inspection")
+assert.doesNotMatch(strip(screens.gate), /iolaus_flow(?![_a-z])/, "the removed tool must not appear in the transcript")
 assert.doesNotMatch(strip(screens.gate), /iolaus_dag(?![_a-z])/, "the retired tool name must not appear in the transcript")
 assert.match(strip(screens.dialog).replace(/\s+/g, " "), /Esc close details/, "detail drawer must explain how to close details")
 assert.match(strip(screens.dialogGraph).replace(/\s+/g, " "), /Esc close/, "graph view must explain how to return to typing")

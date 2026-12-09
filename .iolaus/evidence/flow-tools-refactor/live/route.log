@@ -1,0 +1,96 @@
+timestamp=2026-12-09T10:49:43.706Z level=INFO run=d7345fcb message="cli starting" version=2.5.0 channel=latest local=false args="[\"serve\",\"--stdio\",\"--port\",\"0\"]" role=cli
+timestamp=2026-12-09T10:49:43.750Z level=INFO run=d7345fcb message="database schema bootstrap started" migrations=74 role=server
+timestamp=2026-12-09T10:49:43.755Z level=INFO run=d7345fcb message="database schema bootstrap completed" migrations=74 durationMs=5 role=server
+timestamp=2026-12-09T10:49:43.793Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode type=directory ignores=6 http.span=20 role=server
+timestamp=2026-12-09T10:49:43.795Z level=INFO run=d7345fcb message="watcher subscribe" path="/Library/Application Support" type=entries ignores=0 http.span=22 role=server
+timestamp=2026-12-09T10:49:43.795Z level=INFO run=d7345fcb message="watcher started" path="/Library/Application Support" type=entries backend=node ignores=0 http.span=22 role=server
+timestamp=2026-12-09T10:49:43.795Z level=INFO run=d7345fcb message="watcher subscribe" path=/ type=entries ignores=0 http.span=22 role=server
+timestamp=2026-12-09T10:49:43.795Z level=INFO run=d7345fcb message="watcher started" path=/ type=entries backend=node ignores=0 http.span=22 role=server
+timestamp=2026-12-09T10:49:43.795Z level=INFO run=d7345fcb message="watcher subscribe" path=/private type=entries ignores=0 http.span=22 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher started" path=/private type=entries backend=node ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var type=entries ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher started" path=/private/var type=entries backend=node ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders type=entries ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders type=entries backend=node ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.796Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy type=entries ignores=0 http.span=23 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy type=entries backend=node ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries backend=node ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries backend=node ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX type=entries ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX type=entries backend=node ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route type=entries ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.797Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route type=entries backend=node ignores=0 http.span=24 role=server
+timestamp=2026-12-09T10:49:43.798Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home type=entries ignores=0 http.span=25 role=server
+timestamp=2026-12-09T10:49:43.798Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home type=entries backend=node ignores=0 http.span=25 role=server
+timestamp=2026-12-09T10:49:43.798Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project type=entries ignores=0 http.span=25 role=server
+timestamp=2026-12-09T10:49:43.798Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project type=entries backend=node ignores=0 http.span=25 role=server
+timestamp=2026-12-09T10:49:43.805Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode type=directory backend=fs-events ignores=6 http.span=32 role=server
+timestamp=2026-12-09T10:49:43.808Z level=INFO run=d7345fcb message="location services booted" directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project workspaceID=undefined durationMs=24 http.span=35 role=server
+timestamp=2026-12-09T10:49:43.811Z level=INFO run=d7345fcb message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist type=directory ignores=6 http.span=38 role=server
+timestamp=2026-12-09T10:49:43.812Z level=INFO run=d7345fcb msg="loading plugin" id=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist entrypoint=file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist/index.js http.span=39 role=server
+timestamp=2026-12-09T10:49:43.850Z level=INFO run=d7345fcb message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist type=directory backend=fs-events ignores=6 http.span=77 role=server
+timestamp=2026-12-09T10:49:43.850Z level=INFO run=d7345fcb message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist/index.js type=file ignores=0 http.span=77 role=server
+timestamp=2026-12-09T10:49:43.850Z level=INFO run=d7345fcb message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist/index.js type=file backend=node ignores=0 http.span=77 role=server
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/AGENTS.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/.claude/CLAUDE.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/AGENTS.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.023Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/CLAUDE.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.024Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/CLAUDE.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.024Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/AGENTS.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.024Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.024Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/CLAUDE.md type=file ignores=0
+timestamp=2026-12-09T10:49:44.024Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/CLAUDE.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.030Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skill type=file ignores=0
+timestamp=2026-12-09T10:49:44.030Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skill type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.030Z level=INFO run=d7345fcb message="watcher subscribe" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skills type=file ignores=0
+timestamp=2026-12-09T10:49:44.030Z level=INFO run=d7345fcb message="watcher started" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skills type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T10:49:44.037Z level=INFO run=d7345fcb message=event event.id=evt_25a6c6965001BZZFmbCPeSNlji event.created=1796813384037 event.type=provider.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project event.location.workspaceID=undefined event.data={} http.span=264 role=server
+timestamp=2026-12-09T10:49:44.043Z level=INFO run=d7345fcb message=event event.id=evt_25a6c696b001EYjs6py795RUao event.created=1796813384043 event.type=model.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project event.location.workspaceID=undefined event.data={} http.span=270 role=server
+timestamp=2026-12-09T10:49:44.046Z level=INFO run=d7345fcb message=event event.id=evt_25a6c696e001LyhfcdLafPC62Z event.created=1796813384046 event.type=agent.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project event.location.workspaceID=undefined event.data={} http.span=273 role=server
+timestamp=2026-12-09T10:49:44.046Z level=INFO run=d7345fcb message=event event.id=evt_25a6c696e002ai3RQSznLjn7Mm event.created=1796813384046 event.type=command.updated event.location.directory=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project event.location.workspaceID=undefined event.data={} http.span=273 role=server
+timestamp=2026-12-09T10:49:44.090Z level=WARN run=d7345fcb message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+[0m
+> build · gpt-5.5
+[0m⚙ [0mexecute {"code":"return await tools.flow.start({\"name\":\"QA routing\",\"maxParallel\":2,\"nodes\":[{\"id\":\"gate\",\"kind\":\"gate\",\"prompt\":\"IOLAUS_GATE_APPROVE_QA\",\"dependsOn\":[]},{\"id\":\"review\",\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"IOLAUS_DAG_NODE_REVIEW\",\"dependsOn\":[\"gate\"],\"inputs\":[{\"node\":\"gate\"}]},{\"id\":\"ship\",\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"IOLAUS_DAG_NODE_SHIP\",\"dependsOn\":[\"review\"],\"when\":{\"node\":\"review\",\"field\":\"text\",\"includes\":\"VERDICT_PASS\"}},{\"id\":\"fix\",\"agent\":\"hephaestus\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"IOLAUS_DAG_NODE_FIX\",\"dependsOn\":[\"review\"],\"when\":{\"node\":\"review\",\"field\":\"text\",\"includes\":\"VERDICT_FAIL\"}},{\"id\":\"report\",\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"IOLAUS_DAG_NODE_REPORT\",\"dependsOn\":[\"ship\",\"fix\"],\"inputs\":[{\"node\":\"*\"}]}]})"} 
+> build · gpt-5.5
+[0m⚙ [0mflow_control {"action":"approve","run_id":"4f1ceb93-5831-49d6-9dd7-9cf1a12d08cf","node_id":"gate","note":"QA approved"} 
+timestamp=2026-12-09T10:49:44.182Z level=WARN run=d7345fcb message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+timestamp=2026-12-09T10:49:44.268Z level=WARN run=d7345fcb message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+timestamp=2026-12-09T10:49:44.301Z level=WARN run=d7345fcb message="session websocket connect failed; using http" sessionTransport=websocket phase=connect delivery=not-sent code=undefined role=server
+> build · gpt-5.5
+[0m⚙ [0mflow_inspect {"run_id":"4f1ceb93-5831-49d6-9dd7-9cf1a12d08cf","verbose":true} 
+> build · gpt-5.5
+IOLAUS_QA_DONE
+> build · gpt-5.5
+IOLAUS_QA_DONE
+> build · gpt-5.5
+IOLAUS_QA_DONE
+[91m[1mError: [0mCancelled a request for input this run cannot answer: Flow gate · gate (QA routing)
+timestamp=2026-12-09T10:49:45.719Z level=INFO run=d7345fcb message="Sent HTTP response" http.span=1856 role=server http.method=GET http.url=/api/event http.status=200
+timestamp=2026-12-09T10:49:45.724Z level=INFO run=d7345fcb message="shutdown started" signal=SIGTERM role=cli
+timestamp=2026-12-09T10:49:45.724Z level=INFO run=d7345fcb message="watcher stopped" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist/index.js type=file http.span=1951 role=server
+timestamp=2026-12-09T10:49:45.724Z level=INFO run=d7345fcb message="watcher stopped" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/dist type=directory http.span=1951 role=server
+timestamp=2026-12-09T10:49:45.725Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skill type=file role=server
+timestamp=2026-12-09T10:49:45.725Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/skills type=file role=server
+timestamp=2026-12-09T10:49:45.726Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/CLAUDE.md type=file role=server
+timestamp=2026-12-09T10:49:45.726Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/AGENTS.md type=file role=server
+timestamp=2026-12-09T10:49:45.726Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/CLAUDE.md type=file role=server
+timestamp=2026-12-09T10:49:45.726Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project/AGENTS.md type=file role=server
+timestamp=2026-12-09T10:49:45.726Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode/AGENTS.md type=file role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path="/Library/Application Support" type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/ type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/home/project type=entries http.span=1962 role=server
+timestamp=2026-12-09T10:49:45.735Z level=INFO run=d7345fcb message="watcher stopped" path=/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-qa-2jsmZX/route/config/opencode type=directory http.span=1962 role=server

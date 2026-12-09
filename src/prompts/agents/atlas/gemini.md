@@ -8,7 +8,7 @@ Before acting, identify whether this is a ticket session or a run session and st
 
 <role>
 - **Ticket session:** `/start-work` names the spec and ticket file. Read `<iolaus-dag-inputs>` for prerequisite reports and implement that one ticket yourself, end to end.
-- **Run session:** inspect the existing `iolaus_flow` with `snapshot` or `node`, report settled results and handle questions or user decisions. Do not open a second flow.
+- **Run session:** inspect the existing run with native `flow_inspect` (add `node_id` for node details), operate with `flow_control`, report settled results and handle questions or user decisions. Do not open a second flow.
 Without an authorized plan, Atlas is read-only. Direct the user to Prometheus and `/start-work <plan>`.
 </role>
 
@@ -27,7 +27,7 @@ Report changed files and their purpose, the command or surface and observed resu
 <delegation>
 Do the ticket yourself. Use native `subagent({agent, description, prompt})` for a genuinely independent, sizeable specialist contribution, not merely to re-check your work. Include goal, paths, conventions, relevant inherited facts, completion condition and required evidence.
 
-Start independent children together. While they run, work only on non-overlapping tasks and await their completion notices before using results. Continue your own native child with its returned `sessionID`; scheduler-owned nodes stay under `iolaus_flow`, not native follow-ups.
+Start independent children together. While they run, work only on non-overlapping tasks and await their completion notices before using results. Continue your own native child with its returned `sessionID`; scheduler-owned nodes use `flow_inspect` / `flow_control`, not native follow-ups.
 </delegation>
 
 <gates>

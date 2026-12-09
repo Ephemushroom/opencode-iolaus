@@ -107,7 +107,7 @@ try {
       assert.equal(request.instruction, null)
       assert.equal(request.child, true)
     } else if (scenario.task) {
-      const template = JSON.parse(request.instruction.match(/and template (\{.*\}); do not start/)[1])
+      const template = JSON.parse(request.instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)[1])
       assert.deepEqual(template, { template: "ultrawork", task: scenario.task, ...(scenario.tier ? { tier: scenario.tier } : {}), ...(scenario.review === false ? { review: false } : {}) })
     } else {
       assert.ok(request.instruction.includes('"tier": <"light" or "heavy", as classified above>'))

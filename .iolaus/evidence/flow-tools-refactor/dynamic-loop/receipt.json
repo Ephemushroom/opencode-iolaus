@@ -1,0 +1,187 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "checks": [
+    {
+      "name": "hand-authored two-node loop grows only after FAIL, agent reviewers read files, round two passes",
+      "verdict": "PASS",
+      "runID": "dee9dc3c-cdd9-4f34-97ae-893311fcf7a4",
+      "nodeCount": 4
+    },
+    {
+      "name": "agent children get upstream results as the iolaus.dag.inputs context entry; their stored user message is only the task",
+      "verdict": "PASS",
+      "childRequests": 4,
+      "fixSession": "ses_da593b0f5ffe7uwxx1xmo53EJR",
+      "messageTypes": [
+        "user",
+        "assistant",
+        "idle",
+        "user",
+        "assistant",
+        "assistant",
+        "idle",
+        "system",
+        "user",
+        "assistant",
+        "idle",
+        "user",
+        "assistant",
+        "idle"
+      ]
+    },
+    {
+      "name": "raw loop shorthand gate stays pending through repair and native control refuses premature approve/reject",
+      "verdict": "PASS",
+      "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+      "gate": {
+        "definition": {
+          "dependsOn": [
+            "review1"
+          ],
+          "id": "accept",
+          "kind": "gate",
+          "prompt": "Approve \"raw-loop-gate\"?",
+          "title": "Approve",
+          "when": {
+            "any": [
+              {
+                "field": "text",
+                "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                "node": "review1"
+              },
+              {
+                "all": [
+                  {
+                    "not": {
+                      "exists": true,
+                      "field": "text",
+                      "node": "review1"
+                    }
+                  },
+                  {
+                    "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                    "node": "review1"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "fingerprint": "c36c227e7dba4980523d49f334af7ae7b99a0316d765363d9b263648bd4fe7f9",
+        "status": "pending",
+        "attempt": 0,
+        "createdAt": 1796813377740,
+        "updatedAt": 1796813377889
+      }
+    },
+    {
+      "name": "raw loop shorthand gate opens only on the passing latest review and native approval completes the run",
+      "verdict": "PASS",
+      "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+      "gate": {
+        "definition": {
+          "dependsOn": [
+            "review1"
+          ],
+          "id": "accept",
+          "kind": "gate",
+          "prompt": "Approve \"raw-loop-gate\"?",
+          "title": "Approve",
+          "when": {
+            "any": [
+              {
+                "field": "text",
+                "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                "node": "review1"
+              },
+              {
+                "all": [
+                  {
+                    "not": {
+                      "exists": true,
+                      "field": "text",
+                      "node": "review1"
+                    }
+                  },
+                  {
+                    "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                    "node": "review1"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "fingerprint": "c36c227e7dba4980523d49f334af7ae7b99a0316d765363d9b263648bd4fe7f9",
+        "status": "waiting_approval",
+        "attempt": 1,
+        "createdAt": 1796813377740,
+        "updatedAt": 1796813378119
+      }
+    },
+    {
+      "name": "goal-review reviewKind agent opens a real reviewer child session, not judge execution",
+      "verdict": "PASS",
+      "sessionID": "ses_da593acf5ffeqNfugGM3Cyvydw"
+    },
+    {
+      "name": "invalid-loop with four rounds is refused before storing a run",
+      "verdict": "PASS",
+      "output": "{\"ok\":false,\"error\":\"loop.maxRounds: Too big: expected number to be <=3\"}"
+    },
+    {
+      "name": "invalid-template with four rounds is refused before storing a run",
+      "verdict": "PASS",
+      "output": "{\"ok\":false,\"error\":\"iterations: Too big: expected number to be <=3\"}"
+    },
+    {
+      "name": "two failed review rounds fail the run, emit exhaustion then failure, and wake owner to rethink once",
+      "verdict": "PASS",
+      "runID": "a1fe56e8-1f7c-4362-9f7f-308826b08ffb",
+      "notice": "Iolaus Flow notice 7dd2443f-1da3-418d-8eaf-95e876f78b37: \"exhausted\" (a1fe56e8-1f7c-4362-9f7f-308826b08ffb). The run failed because its review loop reached its 2-round limit without passing (review node review1). Stop patching and do NOT launch another fix loop. Use flow_inspect with run_id and node_id (review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "STOP terminates at 2/3 with no final round and one judge-stopped rethink wake",
+      "verdict": "PASS",
+      "runID": "7c63f06a-793c-4d6e-952d-6429a7535e16",
+      "judgeExecution": "judge:review-judge:1:1796813379047",
+      "notice": "Iolaus Flow notice a184be67-6548-41ac-8054-ef01fc965771: \"judge-stop\" (7c63f06a-793c-4d6e-952d-6429a7535e16). The run failed because after 2 failed review rounds (review node review1), continuation judge review-judge decided NOT to enter round 3 of 3. Stop patching and do NOT launch another fix loop. Use flow_inspect with run_id and node_id (review-judge and review1), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "CONTINUE enters final round with guidance; FAIL hard stops at 3/3 and wakes once",
+      "verdict": "PASS",
+      "runID": "3b51cba0-5860-429b-b90e-5e3912faf61d",
+      "judgeExecution": "judge:review-judge:1:1796813379274",
+      "notice": "Iolaus Flow notice 46a74b95-0e06-4515-a0a2-b3ea73ad943c: \"judge-continue\" (3b51cba0-5860-429b-b90e-5e3912faf61d). The run failed because its review loop reached its 3-round limit without passing (review node review2). Stop patching and do NOT launch another fix loop. Use flow_inspect with run_id and node_id (review2), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user."
+    },
+    {
+      "name": "all opened host/plugin databases are sandbox-local and real host configuration is unchanged",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-shm",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-shm",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "pids": [
+        26031
+      ]
+    },
+    {
+      "name": "the real TUI preserves earlier work and shows the new fix task/reply without exposing bound review inputs",
+      "verdict": "PASS",
+      "sessionID": "ses_da593b0f5ffe7uwxx1xmo53EJR"
+    }
+  ],
+  "requestCount": 75,
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "tuiGone": true
+  },
+  "errors": []
+}

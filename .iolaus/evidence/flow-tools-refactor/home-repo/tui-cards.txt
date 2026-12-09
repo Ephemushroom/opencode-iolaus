@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃  QA_CASE:flow
+  ┃                                                                                                                                         Context
+                                                                                                                                            15 tokens
+     + 1 tool                                                                                                                               0% used
+                                                                                                                                            $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                                             Iolaus
+     QA_OWNER_flow
+                                                                                                                                             Recent
+     Sisyphus · GPT-5.5 · 261ms · 3333.3 tok/s                                                                                               ✓ Flow · Home Repo parallel
+
+      ‹ All flows                                                                                                                                                            ✕
+     ✓ Home Repo parallel  ━━━━━━ 3/3 · done in 1s
+
+                                                   ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ───────────────────────────╮
+                                                   ┃ › a                                ┃ │   b                                │
+                                                   ┃ QA_NODE:a                          ┃ │ QA_NODE:b                          │
+                                                   ┃  @repo-a   ⎇ iolaus/c7bb77f9-a     ┃ │  @repo-b   ⎇ iolaus/c7bb77f9-b     │
+                                                   ┃ ◎ quick                            ┃ │ ◎ quick                            │
+                                                   ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────╯
+                                                                     └───────────────────┬──────────────────┘
+                                                                                         ▼
+                                                                       ╭─ ✓ Done ───────────────────────────╮
+                                                                       │ ↓ join                             │
+                                                                       │ QA_NODE:join                       │
+                                                                       │ ◎ quick                            │
+                                                                       ╰────────────────────────────────────╯
+
+     ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/o…/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/home-repo/sandbox-kpCqP8/project:main  15 (0%) · $0.00  ctrl+p commands    /…/home-r…/sandbox-kpCqP8/project:main
+

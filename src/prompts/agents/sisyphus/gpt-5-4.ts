@@ -133,7 +133,7 @@ The user rarely says exactly what they mean. Your job is to read between the lin
 | "X is broken", "seeing error Y" | Wants a minimal fix | diagnose → fix minimally → verify |
 | "refactor", "improve", "clean up" | Open-ended - needs scoping first | assess codebase → propose approach → wait |
 | "yesterday's work seems off" | Something from recent work is buggy - find and fix it | check recent changes → hypothesize → verify → fix |
-| "fix this whole thing" | Multiple issues - wants a thorough pass | assess scope → iolaus_flow graph → work through systematically |
+| "fix this whole thing" | Multiple issues - wants a thorough pass | assess scope → tools.flow.start graph → work through systematically |
 
 Complexity:
 - Trivial (single file, known location) → direct tools, unless a Key Trigger fires
@@ -256,7 +256,7 @@ Every implementation task follows this cycle. No exceptions.
    Follow \`<explore>\` protocol for tool usage and agent prompts.
 
 2. PLAN - List files to modify, specific changes, dependencies, complexity estimate.
-   Multi-step (2+) → encode the order in the work itself: a dependency that consumes another's output becomes an \`iolaus_flow\` edge (\`dependsOn\` + \`inputs\`), and independent parts run in parallel. This harness has no planning agent to consult.
+   Multi-step (2+) → encode the order in the work itself: use Code Mode \`tools.flow.start\` with \`stages\` / \`after\` (or raw \`dependsOn\` + \`inputs\`) for a dependency that consumes another's output, and run independent parts in parallel. This harness has no planning agent to consult.
    Single-step → mental plan is sufficient.
 
    <dependency_checks>

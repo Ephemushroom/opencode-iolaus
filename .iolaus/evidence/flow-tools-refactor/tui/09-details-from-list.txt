@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 120ms · 3750.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+  ┃  ✓ TUI history 3  ━━━━━━ 1/1 · done in 0s
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › check                                  ┃     │ ✓ check · Check history                                                                 →   »  │
+        ┃ Check history                            ┃     │  Result    Task                                                                                │
+        ┃ ◎ quick                                  ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │
+                                                         │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/   │
+                                                         │            evidence/flow-tools-refactor/tui/sandbox-lemT8n/project                             │
+                                                         │                                                                                                │
+                                                         │ IOLAUS_TUI_HISTORY_DONE                                                                        │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-to…/.iolaus/evidence/flow-tools-refactor/tui/sandbox-lemT8n/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fl…/tui/sandbox-lemT8n/project:main
+

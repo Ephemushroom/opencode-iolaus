@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -65,7 +66,7 @@ const mock = http.createServer(async (request, response) => {
     const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
     const users = input.filter((entry) => entry.role === "user").map((entry) => typeof entry.content === "string" ? entry.content : (entry.content ?? []).map((part) => part.text ?? "").join("\n"))
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
-    const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
+    const outputs = input.filter((entry) => /^(function|custom_tool)_call_output$/.test(entry.type ?? "")).map((entry) => entry.output)
     const first = users[0] ?? ""
     const owner = tools.length > 0 && first.startsWith("QA_EFF_OWNER")
     const task = users.findLast((text) => text.includes("QA_EFF_CHILD:")) ?? ""
@@ -76,7 +77,7 @@ const mock = http.createServer(async (request, response) => {
     assert.ok(requests.length < 150, "unexpected provider loop")
     let text = "QA_TITLE", call
     if (owner) {
-      if (!active.sent) { active.sent = true; call = { name: "iolaus_flow", args: { action: "create", ...active.args } } }
+      if (!active.sent) { active.sent = true; call = flowCommand({ action: "create", ...active.args }) }
       else {
         if (!active.receipt && outputs.length) active.receipt = JSON.parse(outputs[0])
         text = "QA_OWNER_AVAILABLE"

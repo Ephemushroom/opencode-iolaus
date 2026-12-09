@@ -1,0 +1,66 @@
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/shared-iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/shared-iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"none"}
+{"event":"iolaus.roles.registered","goal":false,"startWork":false}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":true,"configured":true}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.dag.run.started","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.waiting","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e","generation":1,"nodeID":"approve","sequence":2}
+{"event":"iolaus.dag.run.paused","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e","generation":1,"sequence":3}
+{"event":"iolaus.dag.gate-form.cancelled","formID":"frm_iolaus_gate_28fdc0dff6e4f81ebf9807b8f7f71ffe","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/shared-iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"none"}
+{"event":"iolaus.roles.registered","goal":false,"startWork":false}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":true,"configured":true}
+{"event":"iolaus.dag.gate-form.cancelled","formID":"frm_iolaus_gate_28fdc0dff6e4f81ebf9807b8f7f71ffe","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/shared-iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"none"}
+{"event":"iolaus.roles.registered","goal":false,"startWork":false}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":true,"configured":true}
+{"event":"iolaus.dag.gate-form.cancelled","formID":"frm_iolaus_gate_28fdc0dff6e4f81ebf9807b8f7f71ffe","runID":"7f7c32fa-2f18-40b8-b9e8-1132cdc2f16e"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/cross-alpha/project"}

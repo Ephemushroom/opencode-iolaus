@@ -1,0 +1,23 @@
+{
+  "scope": "sandbox plugin copy only, after all unmodified-plugin scenarios",
+  "effectName": "Effect10",
+  "injections": [
+    [
+      "    pendingPrompts.delete(ref.sessionID);",
+      "    if (ref.nodeID === 'initial-pause') yield* Effect10.promise(() => __qaPause('initial', ref.sessionID));\n    pendingPrompts.delete(ref.sessionID);"
+    ],
+    [
+      "    const text = assistantText(messages.slice(after + 1));",
+      "    if (ref.nodeID === 'final-pause' && !requests.length) yield* Effect10.promise(() => __qaPause('final', ref.sessionID));\n    const text = assistantText(messages.slice(after + 1));"
+    ],
+    [
+      "      pendingPrompts.set(String(session.id), { text: prompt, ...entry ? { inputs: input.inputs } : {} });",
+      "      if (input.node.id === 'starting-pause' && input.attempt === 1) yield* Effect10.promise(() => __qaPause('starting', String(session.id)));\n      pendingPrompts.set(String(session.id), { text: prompt, ...entry ? { inputs: input.inputs } : {} });"
+    ]
+  ],
+  "steering": [
+    "cancel-pause",
+    "owner-before",
+    "owner-after"
+  ]
+}

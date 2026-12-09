@@ -42,15 +42,15 @@ export function parseUltraworkDirective(text: string): UltraworkDirective {
 
 /**
  * `mass-ulw`: unlike the template modes, nobody hands the agent a graph. The
- * agent writes the dependency graph itself and drives it through iolaus_flow,
+ * agent writes the dependency graph itself and starts it through tools.flow.start,
  * one run per phase, because the phases gate each other: a later phase consumes
  * the settled results of the earlier one.
  */
 export const MASS_ULW_MODE_PROMPT = `<iolaus-mass-ulw-mode>
-Mass ultrawork: the task is large enough that its parts must be ordered. You define the dependency graph, then drive it through \`iolaus_flow\` - not through a prose plan and not through a single long turn.
+Mass ultrawork: the task is large enough that its parts must be ordered. You define the dependency graph, then start each phase via Code Mode \`tools.flow.start(...)\` and inspect/operate it with native \`flow_inspect\` / \`flow_control\` - not through a prose plan and not through a single long turn.
 
 - Split the task into phases where each phase's output is the next phase's input. Independent work inside a phase is one run with parallel nodes joined by a downstream node that binds \`inputs: [{"node": "*"}]\`.
-- One run per phase. A phase starts only after the previous run settled; pass its results into the new run's node prompts through \`inputs\`, never by restating them in prose.
+- One run per phase. A phase starts only after the previous run settled; inspect its committed results and include the needed evidence and provenance in the new run's task prompts. Within each run, use \`stages\` / \`after\` or explicit \`inputs\` for result bindings; bindings name upstream nodes in that run, not another run.
 - Give every node the completion condition of the step it owns, and an agent from the advertised ids.
 - A gate is the user's decision: pause the run, show the pending node's result, and wait.
 - Report the settled result of every node, and the verdict of any review node.
@@ -60,7 +60,7 @@ Mass ultrawork: the task is large enough that its parts must be ordered. You def
 export function modeDagInstruction(mode: ModeName, userText?: string): string | undefined {
   if (mode === "mass-ulw") {
     return `<iolaus-mode-dag mode="mass-ulw">
-This mode runs through iolaus_flow. Write the dependency graph first and create it with action "create": one run per phase, every edge an explicit \`dependsOn\`, every node's completion condition in the node that consumes its result. Create the first phase, report its run_id, and end the turn rather than blocking on wait. On a wake notice, inspect the existing run: handle gates and child questions as described in the native contract. Start the next phase only after verifying the previous phase's committed success; bind its results through \`inputs\`. Do not start implementing inside this turn before the first run exists.
+This mode runs through Flow. Write the dependency graph first and start it via Code Mode \`tools.flow.start(...)\`: one run per phase, edges expressed with \`stages\` / \`after\` or raw \`dependsOn\` + \`inputs\`, every node's completion condition in the node that consumes its result. Start the first phase, report its run_id, and end the turn rather than blocking on wait. On a wake notice, inspect the existing run with native \`flow_inspect\`; handle gates and child questions with \`flow_control\` as described in the native contract. Start the next phase only after verifying the previous phase's committed success; carry the needed results and provenance into its task prompts (\`inputs\` binds only within a run). Do not start implementing inside this turn before the first run exists.
 </iolaus-mode-dag>`
   }
   const template = DAG_MODE_TEMPLATES[mode]
@@ -82,6 +82,6 @@ This mode runs through iolaus_flow. Write the dependency graph first and create 
     optionsInstruction = `${directive.tier ? `, "tier": "${directive.tier}"` : ""}${directive.review === false ? ', "review": false' : ""}`
   }
   return `<iolaus-mode-dag template="${template}">
-This mode runs as an Iolaus DAG.${tierInstruction} On the initial request, call iolaus_flow with action "create" and template {"template": "${template}", "task": ${taskInstruction}${optionsInstruction}}; do not start the work yourself. Creation returns while the flow continues: report its run_id and end the turn. Do not block on wait across gates or child questions. Completion, failure, gates, and child questions wake this conversation (queued if busy); cancellation and owner-model rescue do not. On a wake notice, inspect the existing run with snapshot or node rather than creating another. Present gates for the user's decision; use reply to answer a child question as described in the native contract. Inspect the committed results before reporting an outcome.${template === "team" ? " Pass members (and lead) in the template when the task calls for other lanes than the defaults. Report the integration branch; merging it is the user's decision." : ""}${template === "hyperplan" ? " The approved plan is in .iolaus/plans/<plan>/; tell the user that /start-work <plan> hands it to Atlas." : ""}
+This mode runs as an Iolaus DAG.${tierInstruction} On the initial request, call Code Mode tools.flow.template({"template": "${template}", "task": ${taskInstruction}${optionsInstruction}}); do not start the work yourself. Creation returns while the flow continues: report its run_id and end the turn. Do not block on flow_inspect with wait: true across gates or child questions. Completion, failure, gates, and child questions wake this conversation (queued if busy); cancellation and owner-model rescue do not. On a wake notice, inspect the existing run with native flow_inspect rather than creating another, and operate it with native flow_control. Present gates for the user's decision; use flow_control with action: "reply" to answer a child question as described in the native contract. Inspect the committed results before reporting an outcome.${template === "team" ? " Pass members (and lead) in the template when the task calls for other lanes than the defaults. Report the integration branch; merging it is the user's decision." : ""}${template === "hyperplan" ? " The approved plan is in .iolaus/plans/<plan>/; tell the user that /start-work <plan> hands it to Atlas." : ""}
 </iolaus-mode-dag>`
 }

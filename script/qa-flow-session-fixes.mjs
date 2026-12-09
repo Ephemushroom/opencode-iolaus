@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -45,7 +46,7 @@ const mock = http.createServer(async (req, res) => {
   const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
   const lastUser = input.findLastIndex((item) => item.type === "message" && item.role === "user" && !/Iolaus Flow notice|<subagent /.test(JSON.stringify(item)))
   const command = JSON.stringify(input[lastUser]).match(/QA_COMMAND:([A-Za-z0-9+/=]+)/)?.[1]
-  const outputs = input.slice(lastUser).filter((item) => item.type === "function_call_output")
+  const outputs = input.slice(lastUser).filter((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
   const record = { sequence: requests.length, command, outputs, input }
   requests.push(record)
   appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify(record) + "\n")
@@ -82,6 +83,7 @@ const command = async (name, args) => {
   await sleep(500)
   return result.outputs.at(-1).output
 }
+const sendFlow = (args) => { const call = flowCommand(args); return command(call.name, call.args) }
 const launch = async (mode, owner) => {
   env.OPENCODE_CLI_CONFIG_CONTENT = JSON.stringify({ tabs: { mode }, plugins: [pkg, join(sandbox, "probe")] })
   const result = tmux("new-session", "-d", "-s", "qa", "-c", project, `${binary} --standalone${owner ? ` --session ${owner}` : ""}`)
@@ -135,7 +137,7 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(pkg, "dist") }], model, permissions: [{ action: "*", resource: "*", effect: "allow" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   await launch("on")
-  await command("iolaus_flow", { action: "create", definition: { name: "Session Routing QA", nodes: [
+  await sendFlow({ action: "create", definition: { name: "Session Routing QA", nodes: [
     { id: "work", title: "Scheduled QA", agent: "quick", prompt: "SCHEDULER_CHILD_QA", dependsOn: [] },
     { id: "judge", title: "Judge QA", kind: "judge", agent: "momus", prompt: "JUDGE_QA", dependsOn: ["work"] },
     { id: "gate", title: "Unavailable QA", kind: "gate", prompt: "Keep waiting", dependsOn: ["judge"] },
@@ -166,12 +168,12 @@ export default Plugin.define({id:"qa-route-probe", setup(ctx) { ctx.ui.slot({app
   assert.match(await command("subagent", { agent: "quick", description: "Wrong Flow continuation again", sessionID: scheduled, prompt: "Another follow up" }), /scheduler-owned/)
   assert.deepEqual(sql("SELECT * FROM dag_nodes ORDER BY run_id,node_id"), beforeRefusal)
   checks.push("Native followup succeeded and reopened only its existing observed node; repeated Flow misuse left it untouched")
-  await command("iolaus_flow", { action: "create", definition: { name: "Stale Attempt QA", nodes: [
+  await sendFlow({ action: "create", definition: { name: "Stale Attempt QA", nodes: [
     { id: "stale", agent: "quick", prompt: "STALE_ATTEMPT_QA", dependsOn: [] },
   ] } })
   const staleFlow = await until(() => sql("SELECT * FROM dag_runs WHERE name='Stale Attempt QA' AND status='failed'")[0], "attempt A failed")
   const attemptA = JSON.parse(sql(`SELECT execution_json FROM dag_nodes WHERE run_id='${staleFlow.run_id}'`)[0].execution_json).sessionID
-  await command("iolaus_flow", { action: "retry", run_id: staleFlow.run_id, node_id: "stale" })
+  await sendFlow({ action: "retry", run_id: staleFlow.run_id, node_id: "stale" })
   await until(() => sql(`SELECT * FROM dag_runs WHERE run_id='${staleFlow.run_id}' AND status='completed'`)[0], "attempt B completed")
   const attemptB = JSON.parse(sql(`SELECT execution_json FROM dag_nodes WHERE run_id='${staleFlow.run_id}'`)[0].execution_json).sessionID
   assert.notEqual(attemptA, attemptB)

@@ -1,0 +1,329 @@
+{"event":"iolaus.tui.loaded","host":"2.5.0"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project/.iolaus","created":["/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.dag.run.started","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","generation":1,"nodeID":"1-old-failure","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","nodeID":"1-old-failure","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","generation":1,"nodeID":"1-old-failure","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5913387ffeJ9uQZLua3E5CvU"}
+{"event":"iolaus.dag.node.failed","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","generation":1,"nodeID":"1-old-failure","sequence":4}
+{"event":"iolaus.dag.run.failed","runID":"5f887a5f-17c7-4268-ad7b-48d0af4b1d33","generation":1,"sequence":5}
+{"event":"iolaus.dag.run.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"1-work-1","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"1-work-1","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"2-work-2","sequence":3}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"2-work-2","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"1-work-1","sequence":4}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"2-work-2","sequence":5}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591300effeEtjAUBU54tVLN8"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591300affeXGeKzllDw0bgyu"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"3-work-3","sequence":6}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"3-work-3","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"3-work-3","sequence":7}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912fbbffem8F5XBpY4b2iKb"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"1-work-1","sequence":8}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"2-work-2","sequence":9}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"3-work-3","sequence":10}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":11}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"4-work-4","sequence":12}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"4-work-4","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"4-work-4","sequence":13}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912f72ffeTNnkx83cbe3wpq"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"5-work-5","sequence":14}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"5-work-5","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"5-work-5","sequence":15}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912f3affeZssL52HArOjxj7"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"4-work-4","sequence":16}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"5-work-5","sequence":17}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":18}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"6-work-6","sequence":19}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"6-work-6","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"6-work-6","sequence":20}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912eeeffe7d6D3vvQ6AzGwL"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"7-work-7","sequence":21}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"7-work-7","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"7-work-7","sequence":22}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912eb5ffe0VoZaluq4S41Cw"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"6-work-6","sequence":23}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"7-work-7","sequence":24}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":25}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"8-work-8","sequence":26}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"8-work-8","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"8-work-8","sequence":27}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912e69ffeeYNLKLtsNant3S"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"9-work-9","sequence":28}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"9-work-9","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"9-work-9","sequence":29}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912e37ffezXTI90GvLrRZaE"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"8-work-8","sequence":30}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"9-work-9","sequence":31}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":32}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"10-work-10","sequence":33}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"10-work-10","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"10-work-10","sequence":34}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912deeffeu7kUp6acxoXEcr"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"11-work-11","sequence":35}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"11-work-11","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"11-work-11","sequence":36}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912dbbffepuCPmDhwtGCwv3"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"10-work-10","sequence":37}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"11-work-11","sequence":38}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":39}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"12-work-12","sequence":40}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"12-work-12","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"12-work-12","sequence":41}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912d72ffeWUEW2rakRyQcYa"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"12-work-12","sequence":42}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":43}
+{"event":"iolaus.tui.list.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","filter":"all"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d"}
+{"event":"iolaus.tui.list.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.list.reveal.stop","reason":"closed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"1-work-1"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d"}
+{"event":"iolaus.dag.run.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"1-native-parent","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","nodeID":"1-native-parent","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"1-native-parent","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912295ffeMDcfcyDF6xOOIU"}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"2-grandchild","sequence":4}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","nodeID":"2-grandchild","agent":"quick","nested":true}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"2-grandchild","sequence":5}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591225effdujsLXrU27HvbIK"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912295ffeMDcfcyDF6xOOIU"}
+{"event":"iolaus.dag.node.completed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"2-grandchild","sequence":6}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da5912295ffeMDcfcyDF6xOOIU"}
+{"event":"iolaus.dag.node.completed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"1-native-parent","sequence":7}
+{"event":"iolaus.dag.run.completed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"sequence":8}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"3-independent","sequence":9}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","nodeID":"3-independent","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"3-independent","sequence":10}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da59121e3ffeaRX9Ql2c3O2yQi"}
+{"event":"iolaus.dag.node.completed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"nodeID":"3-independent","sequence":11}
+{"event":"iolaus.dag.run.completed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","generation":1,"sequence":12}
+{"event":"iolaus.tui.list.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","filter":"all"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918"}
+{"event":"iolaus.tui.list.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.list.reveal.stop","reason":"closed","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"settled","nodeID":"1-native-parent"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918"}
+{"event":"iolaus.tui.open","runID":"7e6f81a4-bb47-45cb-8ac4-97e7ea66c918","nodeID":"2-grandchild","sessionID":"ses_da591225effdujsLXrU27HvbIK"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project"}
+{"event":"iolaus.tui.loaded","host":"2.5.0"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.dag.run.started","runID":"72fe319b-6193-44d8-a019-a400899a3dfe","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"72fe319b-6193-44d8-a019-a400899a3dfe","generation":1,"nodeID":"work","sequence":2}
+{"event":"iolaus.dag.run.started","runID":"5fde4bb0-a226-44f4-ad5c-504907296b58","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"5fde4bb0-a226-44f4-ad5c-504907296b58","generation":1,"nodeID":"work","sequence":2}
+{"event":"iolaus.dag.node.started","runID":"72fe319b-6193-44d8-a019-a400899a3dfe","generation":1,"nodeID":"work","sequence":3}
+{"event":"iolaus.dag.node.started","runID":"5fde4bb0-a226-44f4-ad5c-504907296b58","generation":1,"nodeID":"work","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6f0ffeJ3P0aqgsls5p0n"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6efffekRB5DTgef9p1yW"}
+{"event":"iolaus.dag.run.started","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"1-work-source-b-child","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","nodeID":"1-work-source-b-child","agent":"quick","nested":false,"scheduledNode":"work"}
+{"event":"iolaus.dag.run.started","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"1-work-source-a-child","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","nodeID":"1-work-source-a-child","agent":"quick","nested":false,"scheduledNode":"work"}
+{"event":"iolaus.dag.node.started","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"1-work-source-b-child","sequence":3}
+{"event":"iolaus.dag.node.started","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"1-work-source-a-child","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6b1ffe7JQvUs6amT9LB3"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6afffe6jvRK5qCYPTPNA"}
+{"event":"iolaus.flow.hold","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6f0ffeJ3P0aqgsls5p0n"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6efffekRB5DTgef9p1yW"}
+{"event":"iolaus.dag.node.started","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"2-grandchild","sequence":4}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","nodeID":"2-grandchild","agent":"quick","nested":true}
+{"event":"iolaus.dag.node.started","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"2-grandchild","sequence":4}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","nodeID":"2-grandchild","agent":"quick","nested":true}
+{"event":"iolaus.dag.node.started","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"2-grandchild","sequence":5}
+{"event":"iolaus.dag.node.started","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"2-grandchild","sequence":5}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f663ffe8nwRW3yHPPhyke"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f662ffec7QLKmi87qNvTF"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6b1ffe7JQvUs6amT9LB3"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6afffe6jvRK5qCYPTPNA"}
+{"event":"iolaus.dag.node.completed","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"2-grandchild","sequence":6}
+{"event":"iolaus.dag.node.completed","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"2-grandchild","sequence":6}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6b1ffe7JQvUs6amT9LB3"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6afffe6jvRK5qCYPTPNA"}
+{"event":"iolaus.dag.node.completed","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"nodeID":"1-work-source-b-child","sequence":7}
+{"event":"iolaus.dag.run.completed","runID":"6deec0b8-bb9d-4746-b4aa-540b01796242","generation":1,"sequence":8}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6efffekRB5DTgef9p1yW"}
+{"event":"iolaus.dag.node.completed","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"nodeID":"1-work-source-a-child","sequence":7}
+{"event":"iolaus.dag.run.completed","runID":"eed29116-95cf-4f42-bd26-e70915c10fe6","generation":1,"sequence":8}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590f6f0ffeJ3P0aqgsls5p0n"}
+{"event":"iolaus.dag.node.completed","runID":"5fde4bb0-a226-44f4-ad5c-504907296b58","generation":1,"nodeID":"work","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"5fde4bb0-a226-44f4-ad5c-504907296b58","generation":1,"sequence":5}
+{"event":"iolaus.flow.released","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","reason":"input"}
+{"event":"iolaus.dag.node.completed","runID":"72fe319b-6193-44d8-a019-a400899a3dfe","generation":1,"nodeID":"work","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"72fe319b-6193-44d8-a019-a400899a3dfe","generation":1,"sequence":5}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project"}
+{"event":"iolaus.tui.loaded","host":"2.5.0"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"1-work-1","sequence":44}
+{"event":"iolaus.subagent.followed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","nodeID":"1-work-1"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591300effeEtjAUBU54tVLN8"}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"13-after-reload-descendant","sequence":45}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","nodeID":"13-after-reload-descendant","agent":"quick","nested":true}
+{"event":"iolaus.dag.node.started","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"13-after-reload-descendant","sequence":46}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590dce5fferEUECNoFodl2J8"}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591300effeEtjAUBU54tVLN8"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"13-after-reload-descendant","sequence":47}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da591300effeEtjAUBU54tVLN8"}
+{"event":"iolaus.dag.node.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"nodeID":"1-work-1","sequence":48}
+{"event":"iolaus.dag.run.completed","runID":"dc6f104b-3038-4f89-bb9c-9796fb15140d","generation":1,"sequence":49}
+{"event":"iolaus.dag.run.started","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","generation":1,"nodeID":"1-before-queued-delivery","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","nodeID":"1-before-queued-delivery","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","generation":1,"nodeID":"1-before-queued-delivery","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590d65bffeqdyLgrZeork02B"}
+{"event":"iolaus.dag.node.completed","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","generation":1,"nodeID":"1-before-queued-delivery","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"c0ddc168-7905-4bb0-b301-a96cd780df41","generation":1,"sequence":5}
+{"event":"iolaus.dag.run.started","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","generation":1,"nodeID":"1-queued-request-child","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","nodeID":"1-queued-request-child","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","generation":1,"nodeID":"1-queued-request-child","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590d5dcffeKUUZN4afifgXEK"}
+{"event":"iolaus.dag.node.completed","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","generation":1,"nodeID":"1-queued-request-child","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"539792fa-b795-49bc-aa3f-0b75bee49dba","generation":1,"sequence":5}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project"}
+{"event":"iolaus.tui.loaded","host":"2.5.0"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.dag.run.started","runID":"e5686302-4094-454c-8264-c8dc5779be9f","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"e5686302-4094-454c-8264-c8dc5779be9f","generation":1,"nodeID":"1-new-after-legacy","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"e5686302-4094-454c-8264-c8dc5779be9f","nodeID":"1-new-after-legacy","agent":"quick","nested":false}
+{"event":"iolaus.dag.node.started","runID":"e5686302-4094-454c-8264-c8dc5779be9f","generation":1,"nodeID":"1-new-after-legacy","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_da590be15ffesxFrix742GR513"}
+{"event":"iolaus.dag.node.completed","runID":"e5686302-4094-454c-8264-c8dc5779be9f","generation":1,"nodeID":"1-new-after-legacy","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"e5686302-4094-454c-8264-c8dc5779be9f","generation":1,"sequence":5}
+{"event":"iolaus.tui.list.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","filter":"all"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"e5686302-4094-454c-8264-c8dc5779be9f"}
+{"event":"iolaus.tui.list.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.list.reveal.stop","reason":"closed","runID":"e5686302-4094-454c-8264-c8dc5779be9f"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"1-new-after-legacy"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da59133e7ffeRIusolmkjRrxd9","runID":"e5686302-4094-454c-8264-c8dc5779be9f"}
+{"event":"iolaus.tui.open","runID":"e5686302-4094-454c-8264-c8dc5779be9f","nodeID":"1-new-after-legacy","sessionID":"ses_da590be15ffesxFrix742GR513"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project"}

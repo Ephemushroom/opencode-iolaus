@@ -1,0 +1,50 @@
+   SCHEDULER_CHILD_RESULT        +
+     NATIVE_CHILD_RESULT                                                                                                                    ┃                          ┃
+                                                                                                                                  SCHEDULER_┃  Session failed  › Open  ┃
+                                                                                                                                                                       ┃
+      ‹ All flows                                                                                                                                                  ✕   ┃
+     ✓ Calls · request dtslBeoH  ━━━━━━ 1/1 · done in 1s                                                                                                               ┃
+
+          ┏━ ✓ Done · attempt 2 ━━━━━━━━━━━━━━━━━━━━━┓      ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────╮
+          ┃ › #1 Native QA                           ┃      │ ✓ #1 Native QA                                                                                 →   »  │
+          ┃ ◎ quick                                  ┃      │  Result    Task                                                                                       │
+          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛      │ ───────────────────────────────────────────────────────────────────────────────────────────────────── │
+  ┃                                                         │  Status    Done · quick · ◎ openai/gpt-5.5 · attempt 2                                                │
+  ┃                                                         │  Dir       /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/      │
+  ┃                                                         │            project                                                                                    │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │ NATIVE_CHILD_RESULT                                                                                   │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+  ┃                                                         ╰───────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/pr…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-session-fixes-zh3e1w/project
+

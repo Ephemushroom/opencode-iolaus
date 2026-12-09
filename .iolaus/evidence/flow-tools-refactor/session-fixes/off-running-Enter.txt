@@ -1,0 +1,50 @@
+
+     Build · GPT-5.5 · 9ms · 2500.0 tok/s                                                                                         SCHEDULER_CHILD_RESULT
+
+  ┃
+  ┃   ‹ All flows                                                                                                                                                  ✕
+  ┃  ⠙ Calls · request uhwJcKEY  ━━━━━━ 0/1 · 3s
+  ┃
+  ┃       ┏━ ⠙ Running ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓      ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────╮
+          ┃ › #1 Running QA off                      ┃      │ ⠙ #1 Running QA off                                                                            →   »  │
+          ┃ ◎ quick                                  ┃      │ ───────────────────────────────────────────────────────────────────────────────────────────────────── │
+          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛      │  Status    Running · quick · ◎ openai/gpt-5.5                                                         │
+                                                            │  Dir       /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/      │
+                                                            │            project                                                                                    │
+                                                            │                                                                                                       │
+                                                            │ Task                                                                                                  │
+  ┃                                                         │ NATIVE_RUNNING_QA_off                                                                                 │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+  ┃                                                         ╰───────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Enter/o session · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/project   ↓ 1 subagent · 15 (0%) · $0.01  ctrl+p commands    /…/iolaus-session-fixes-zh3e1w/project
+

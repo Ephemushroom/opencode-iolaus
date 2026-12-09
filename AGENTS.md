@@ -3,7 +3,7 @@
 Iolaus is an OpenCode 2 plugin with OMO-derived Agent prompts, explicit modes,
 model-family selection, a local durable DAG runtime, and structural code tools.
 Native OpenCode remains the owner of general tools, permissions, sessions, and
-skill discovery; Iolaus owns its `iolaus_flow` orchestration tool and child-session
+skill discovery; Iolaus owns native `flow_inspect` / `flow_control`, the Code Mode `flow` namespace and child-session
 runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 `context7` and `grep_app` remote MCP registrations.
 
@@ -105,7 +105,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `opencode_session_interrupt` (`tools.opencode.session.interrupt` in Code Mode) is denied to
   read-only specialists, Prometheus, Sisyphus Junior and category lanes. Role guards also refuse
   planning sessions and unbound/orchestrating Atlas. `registerFlowContinuationGuard` refuses
-  verified scheduler-owned Flow targets: owners cancel through `iolaus_flow action: "cancel"`,
+  verified scheduler-owned Flow targets: owners cancel through `flow_control` with `action: "cancel"`,
   others ask the owning session. Permitted callers may interrupt only their own native subagent
   descendants (up to 8 parent edges); unavailable targets or ancestry fail closed. A Flow worker
   with permission may interrupt its own native subagent, not a scheduler-owned Flow child.
@@ -150,13 +150,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   call the host refuses before running it fails when its caller's turn ends.
   Correlation is cached in memory and read back from the store
   (`controller.observedChild`) after a reload. A call made inside a scheduled
-  `iolaus_flow` node's session (found through its `iolaus_dag_run`/`iolaus_dag_node`
+  Flow node's session (found through its `iolaus_dag_run`/`iolaus_dag_node`
   metadata and `controller.lineage`) joins a batch keyed by that source flow ID, titled
   `<node> › <description>`; the scheduled run's definition is not touched. A
   reopened node keeps its last result, which the view labels with its attempt
   (`resultAttempt`). Observed runs are never scheduled: `retry`, `resume`
   and `amend` reject them. The native binding tells agents to call `subagent`
-  directly for simple delegation and to use `iolaus_flow` only for data
+  directly for simple delegation and to author Flow graphs through Code Mode `tools.flow.start` only for data
   dependencies, retry/resume, gates or conditional branches.
   `definition.observedBatch` stores `{kind: "request" | "flow" | "call", id}`.
   Direct roots use the last real user ID preceding the tool hook's assistant
@@ -170,14 +170,27 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   are `Calls` plus source kind/ID suffix; scheduled labels remain `Flow`.
   Live QA: `node script/qa-subagent-batches.mjs <evidence-dir>`; evidence under
   `.iolaus/evidence/subagent-batch-grouping/`.
-- `iolaus_flow` (`FLOW_TOOL_NAME` in `src/dag/tool.ts`; formerly `iolaus_dag`, which
-  `check:package` refuses in `dist/`) is the only model-facing orchestration tool in
-  the first runtime slice. It is owner-scoped and schema-validated. Action `create`
-  is nonblocking: it initializes the run and returns immediately while frontier
+- Cut X (`createFlowTools` in `src/dag/tool.ts`) exposes seven owner-scoped, schema-validated tools,
+  all sharing `FLOW_PERMISSION = "iolaus_flow"`. There is no legacy `iolaus_flow` tool or alias.
+  Native `flow_inspect({run_id, node_id?, wait?, verbose?})` returns a summary snapshot by default,
+  a full node with `node_id`, a full snapshot with `verbose: true`, or a blocking wait with `wait: true`.
+  `wait: true` and `node_id` cannot be combined. Native `flow_control` handles only runtime actions:
+  `reply`, `approve`, `reject`, `steer`, `retry`, `cancel`, `resume`.
+  Code Mode `tools.flow.start(spec)`, `tools.flow.template(input)` and `tools.flow.amend({run_id, ...spec})`
+  are pinned authoring tools. `tools.flow.snapshot({run_id, verbose?})` and `tools.flow.node({run_id, node_id})`
+  are non-pinned read-only batch helpers. `src/dag/flow-schema.ts` owns their shared strict schemas;
+  `src/dag/compile.ts` compiles `stages` (sequential; inner arrays parallel), `after` (order plus bindings),
+  shorthand `review` (agent by default, dynamic rounds) and `gate` into ordinary definitions.
+  Implicit stage edges bind the previous stage except on gates; explicit `after`/`dependsOn` overrides
+  stage ordering, explicit `inputs` overrides auto-binding, and `inputs: false` suppresses it.
+  Supply exactly one of `stages` or raw `nodes`; raw `nodes` + `loop` is the custom conditional escape hatch.
+  Shorthand `review` cannot accompany `loop`; multi-round review of a parallel final stage needs `target`.
+  `tools.flow.template` starts by default; `dryRun: true` returns the expanded definition without starting.
+  Starting is nonblocking: it initializes the run and returns immediately while frontier
   scheduling executes in the background, keeping the owner session available for user
-  interaction without forcing session switching. Calling `wait` is optional and
+  interaction without forcing session switching. Calling `flow_inspect` with `wait: true` is optional and
   blocks until terminal state (`completed`, `failed`, `cancelled`), including across
-  human gates; `snapshot` and `node` inspect execution state and results on demand without blocking.
+  human gates and child questions; ordinary `flow_inspect` reads execution state and results without blocking.
 - Committed Flow notices (`src/dag/notices.ts`) use `session.synthetic` with
   `delivery: "queue"`. Completion, failure, gates and child questions wake the
   owner (`resume: true`); cancellation and owner-model rescue stay queued without
@@ -217,14 +230,14 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `iolaus.flow.released` (`input` | `settled` | `closed` | `interrupted`).
 - Scheduled Flow children receive `iolaus_ask`, not native `question` or the
   owner's mode body. A recorded question parks the child in `waiting_input`
-  without settling its dependents. The owner can call `iolaus_flow reply`, or
+  without settling its dependents. The owner can call `flow_control` with `action: "reply"`, or
   the user can reply in the TUI (`i`); the first answer wins, identical repeats
   are idempotent, and recovery continues the same child session.
 - Host permission and form prompts on verified Flow children or descendants (`src/dag/host-prompts.ts`)
   appear in the RPC view without waking the owner. Use `p` in the TUI; permissions
   offer Allow once or Reject. Flow colors are calibrated against the active theme
   surface; settled cards use neutral borders and only the success glyph is tinted.
-- Live steering (`action: "steer"` in `src/dag/controller.ts`, schema in `src/dag/tool.ts`,
+- Live steering (`flow_control` with `action: "steer"`, implementation in `src/dag/controller.ts`, schema in `src/dag/flow-schema.ts`,
   runner dispatch in `src/dag/runner.ts`, authorization in `src/roles/steering.ts`):
   allows the owner session to supplement an active child task without switching sessions
   or opening child dialogs. Takes `run_id`, `node_id`, `text`, and a required durable `request_id`.
@@ -407,7 +420,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `search()` catalog is the authority.
 - Specialist permissions follow OMO's agent catalog as per-agent deny lists on
   top of the host default (`DENIED` in `src/host/registration.ts`): oracle, explore
-  and librarian deny `edit`, `subagent` and `iolaus_flow`; metis and momus deny
+  and librarian deny `edit`, `subagent` and the shared `iolaus_flow` permission (hiding all seven Flow tools); metis and momus deny
   only `edit`; multimodal-looker allows only `read`. Shell stays allowed, so
   read-only is the prompt's contract, as in OMO. Host names: `edit` covers
   edit/write/patch, `subagent` is OMO's `task`. The host default is not a
@@ -524,8 +537,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   when an agent node names no `model` and its lane resolves to none; no run is
   stored. The scheduler re-scans the frontier after a skip or block settles in
   the same pass, so a node behind a skipped branch is not left pending.
-- `src/dag/templates.ts` expands `iolaus_flow` action `template` (or `create`
-  with `template` and no `definition`) into ordinary definitions. `plan-review`:
+- `src/dag/templates.ts` expands Code Mode `tools.flow.template(input)` into ordinary definitions
+  and starts them unless `dryRun: true` requests expansion only. `plan-review`:
   `plan` (prometheus) → `review` (momus judge) → `approve` gate → `execute`
   (default sisyphus). `goal-review`: `work` (default hephaestus) → `review`
   → `accept` gate. `ultrawork` defaults to `tier: "light"` (no `review` or `loop`,
@@ -545,7 +558,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and rewires the tail (gate, executor) to it, up to `iterations` rounds. `MAX_LOOP_ROUNDS = 3`
   caps new/amended loops and template iterations (`iterations: 1` disables auto-growth);
   stored higher caps still grow and retry under their original limit.
-  The tool exposes a typed `definition.loop` schema: define round 1 plus the loop,
+  `tools.flow.start` and `tools.flow.amend` expose a typed top-level `loop` schema (compiled `definition.loop`): define round 1 plus the loop,
   never statically pre-unroll review/fix chains with `when`. Round 1 FAIL grows round 2
   automatically. When `stopOnRepeat !== false`, consecutive identical normalized blocker
   signatures (`failureSignature`) stop early as `stopReason: "same_failure_signature"`
@@ -630,8 +643,8 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   and the generic GPT body elsewhere. `script/qa-roles.mjs` is the live QA.
 - `ultrawork` and `hyperplan` are DAG modes (`src/prompts/modes/mode-dag.ts`). The
   session that received `/ultrawork` or `/hyperplan` gets the OMO
-  mode prompt plus an `<iolaus-mode-dag>` block telling it to `create` the
-  matching template and remain available for user interaction (calling `wait`
+  mode prompt plus an `<iolaus-mode-dag>` block telling it to call Code Mode `tools.flow.template` with the
+  matching template and remain available for user interaction (native `flow_inspect` with `wait: true`
   is optional and blocks until terminal state, including across gates); a
   paused gate is the user's decision. The
   `ultrawork` template defaults to `tier: "light"` (`work` + optional `accept` gate, no review/loop);
@@ -666,9 +679,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. `progress.tsx` is a leaf
   shared by sidebar and dialog. Pass reactive accessors and intent callbacks across these modules.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
-  use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The tool name (`iolaus_flow`), RPC id, command ids,
+  use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The shared permission (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
-  prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
+  notice metadata (`iolaus_flow_notice`, `iolaus_flow_quiet`), prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
   tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
   (~88% of terminal height, at least 3 rows above and below). The host fixes its widest dialog preset at
   116 columns and sets only `width`/`maxWidth` on its dialog box, so `useWideDialog` sets that box's `minWidth`

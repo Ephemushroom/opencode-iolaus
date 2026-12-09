@@ -68,10 +68,10 @@ export function buildCategorySkillsDelegationGuide(
 
 Each category is a registered Agent named after the category (\`quick\`, \`deep-low\`, ...) running on its configured
 model. Use it as a DAG node's \`agent\` (omit \`model\` to inherit the lane's model) or
-as a one-off native subagent. Execution is owned by the durable \`iolaus_flow\` graph:
+as a one-off native subagent. Coordinated execution uses a durable graph authored with Code Mode \`tools.flow.start\`:
 select the exact Agent ID, define the node prompt and dependencies, and load
-relevant skills inside the node prompt. Use \`snapshot\`/\`wait\` for completion and
-\`retry\` for a failed generation.
+relevant skills inside the node prompt. Use native \`flow_inspect\` for results (optional \`wait: true\`) and
+\`flow_control\` with \`action: "retry"\` for an eligible failed generation.
 
 ${laneRows.join("\n")}
 

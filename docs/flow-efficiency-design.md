@@ -54,7 +54,7 @@ Iolaus 现有 DAG 运行时具备持久化状态、恢复、worktree 隔离、�
 #### 具体改动点
 - `src/omo/agents/dynamic-agent-core-sections.ts`：在 `buildDelegationTable` / 新增 Momus 避坑提示中渲染 `momus` 的 `avoidWhen`（*Simple, single-task requests / trivial plans / explicit skip*），避免 Sisyphus 只看到触发词看不到禁区。
 - `src/prompts/native-bindings.ts`：更新 `NATIVE_ROUTING_GATE` 与 `DELEGATION`：
-  - 明确区分 L0/L1/L2/L3：能自己直接做完的不委派；独立小改动用 `subagent`；只有真实依赖边/并行汇合/恢复/人工 gate/高风险 review 时才建 `iolaus_flow`；
+  - 明确区分 L0/L1/L2/L3：能自己直接做完的不委派；独立小改动用 `subagent`；只有真实依赖边/并行汇合/恢复/人工 gate/高风险 review 时才通过 Code Mode `tools.flow.start` / `tools.flow.template` 建 Flow；
   - 去掉“不确定就建 Flow”和“因为要 review 所以默认建 Flow”的强引导，补充 `review: false` / `sessionFrom` / `claim-receipt` 契约说明。
 - `src/omo/agents/iolaus-flow-section.ts`：
   - 将无 review 的普通依赖/并行 Flow 放在前面作为首要范例；
@@ -258,7 +258,7 @@ claimReceipt: {
 
 ## 4. 分阶段实施计划与 DAG 依赖
 
-我们在独立工作树 `../opencode-iolaus-wt/iolaus-flow-efficiency`（分支 `iolaus/flow-efficiency`）上，通过 `iolaus_flow` 分 4 个阶段并行/有序交付：
+我们在独立工作树 `../opencode-iolaus-wt/iolaus-flow-efficiency`（分支 `iolaus/flow-efficiency`）上，通过当时的 Flow 编排接口分 4 个阶段并行/有序交付（当前 Cut X 接口为 Code Mode `tools.flow.start` / `tools.flow.template`，原生 `flow_inspect` / `flow_control`）：
 
 1. **Stage 1（并行基础层）**：
    - `p1-prompts`：四档任务阶梯、Momus `avoidWhen` 渲染、`NATIVE_ROUTING_GATE`、`iolaus-flow-section.ts`、`mode-dag.ts` 去偏置 + 更新 `reference/active-manifest.json` 哈希 + 提示词单测；

@@ -1,0 +1,50 @@
+ ⠧ SCHEDULER_CHILD_RESULT          ↳ Scheduled QA (work)         +
+  ┃  eyJuYW1lIjoiZmxvd19jb250cm9sIiwiYXJncyI6eyJhY3Rpb24iOiJyZXRyeSIsInJ1bl9pZCI6IjNlNTQ1YWQyLTJlNmUtNDZiNC1iMjlhLTBiYjAxMjI
+  ┃  zODVkYiIsIm5vZGVfaWQiOiJzdGFsZSJ9fQ==                                                                                        SCHEDULER_CHILD_RESULT
+  ┃
+                                                                                                                                  Context
+     + 1 tool                                                                                                                     15 tokens
+                                                                                                                                  0% used
+     ◈ Instructions updated: api/iolaus.state                                                                                     $0.01 spent
+
+     NATIVE_CHILD_RESULT                                                                                                           Iolaus
+
+     Build · GPT-5.5 · 25ms · 5000.0 tok/s                                                                                         ╭╌ ⠦ running · 2s ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
+                                                                                                                                   ╎ Calls · request 7S3SLzEx        ╎
+     ◈ Instructions updated: api/iolaus.state                                                                                      ╎ ━━━━━━━━━━━━ 0/1                ╎
+                                                                                                                                   ╎ ⠦ Running QA on                 ╎
+     NATIVE_CHILD_RESULT                                                                                                           ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+
+     Build · GPT-5.5 · 9ms · 2500.0 tok/s                                                                                          ╭╌ ⏸ waiting approval · 33s ╌╌╌╌╌╌╮
+                                                                                                                                   ╎ Flow · Session Routing QA       ╎
+  ┃                                                                                                                                ╎ ━━━━━━━━━━━━ 2/4                ╎
+  ┃  QA_COMMAND:                                                                                                                   ╎ Review: no verdict              ╎
+  ┃  eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicXVpY2siLCJkZXNjcmlwdGlvbiI6IlN0YWxlIGF0dGVtcHQgZm9sbG93dXAiLCJzZXNzaW9       ╎ ⏸ Unavailable QA              ◇ ╎
+  ┃  uSUQiOiJzZXNfZGE1OTEyZjVmZmZleVJmYm1LS2Y4U2NMb1oiLCJwcm9tcHQiOiJGb2xsb3cgdXAgb2xkIGZhaWxlZCBhdHRlbXB0In19                     ╎ ✓ Scheduled QA                  ╎
+  ┃                                                                                                                                ╎ ! Judge QA       · no verdict ⚖ ╎
+                                                                                                                                   ╎ · Future QA                     ╎
+     + 1 tool                                                                                                                      ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+
+     NATIVE_CHILD_RESULT                                                                                                           Recent
+                                                                                                                                   ✓ Flow · Stale Attempt QA
+     Build · GPT-5.5 · 16ms · 5000.0 tok/s                                                                                           1/1 · done in 1s
+                                                                                                                                   ✓ Calls · request dtslBeoH
+  ┃                                                                                                                                  1/1 · done in 1s
+  ┃  QA_COMMAND:
+  ┃  eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicXVpY2siLCJkZXNjcmlwdGlvbiI6IlJ1bm5pbmcgUUEgb24iLCJwcm9tcHQiOiJOQVRJVkV        ◈ All flows 4          ctrl+x d ›
+  ┃  fUlVOTklOR19RQV9vbiJ9fQ==
+  ┃
+
+     + 1 tool
+
+     NATIVE_CHILD_RESULT
+
+     Build · GPT-5.5 · 33ms · 5000.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/project   ↓ 1 subagent · 15 (0%) · $0.01  ctrl+p commands    /…/iolaus-session-fixes-zh3e1w/project
+

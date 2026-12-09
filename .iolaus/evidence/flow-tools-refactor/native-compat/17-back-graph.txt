@@ -1,0 +1,30 @@
+
+
+
+
+   ‹ All flows                                                              ✕
+  ? Native Compatibility
+  ━━━━━━ 9/12 · waiting reply & approval · 29s       @repo   ⎇ feature/native
+  Awaiting reply: node-2 · Native card...g host prompt: node-3 · Native card 3
+
+                 ╭─ ✓ Done ─────────────────────────────────╮                █
+                 │ ↑ node-0                                 │                █
+                 │ Native card 0                            │                ▀
+                 │ ◎ quick                                  │
+                 ╰──────────────────────────────────────────╯
+                                      │
+                                      ▼
+                 ┏━ ⏸ Waiting approval ━━━━━━━━━━━━━━━━━━━━━┓
+                 ┃ › node-1                               ◇ ┃
+                 ┃ Native card 1                            ┃
+                 ┃ human · gate                         a/r ┃
+                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                      │
+                                      ▼
+                 ╭─ ? Waiting reply ────────────────────────╮
+
+  ↑/↓ select · Enter/click detai... · Bksp list · PgUp/PgDn scroll · Esc close
+
+                                                               0.1.0-preview.3
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting ...ive card 1      waiting 29s

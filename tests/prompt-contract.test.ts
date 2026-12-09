@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { compileFlowInput } from "../src/dag/compile"
 import { Agent, Model } from "@opencode/plugin"
 import { Session } from "@opencode/schema/session"
 import type { SessionContext } from "@opencode/plugin/effect/session"
@@ -71,7 +72,7 @@ for (const model of CONTRACT_MODELS) {
         sessionID: Session.ID.make("ses_contract"), agent: Agent.ID.make(name), model: Model.Ref.parse(model),
         system: [{ type: "text", text: marker }],
         messages: mode ? [{ role: "user", content: [{ type: "text", text: `${modeMarker(mode)}\nVerify the requested change.` }] }] : [],
-        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "iolaus_flow"]
+        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "flow_inspect", "flow_control"]
           .map((name) => [name, { description: name, input: { type: "object" as const } }])), options: {},
       }
       await Effect.runPromise(composeContext(event, catalogs, options))
@@ -173,8 +174,8 @@ test("visual-engineering delivers the same lane contract across model families w
     expect(contract).toContain("skill({id})")
     expect(contract).toContain("prefers-reduced-motion")
     expect(contract).toMatch(/rendered result.*target surface/)
-    expect(contract).not.toMatch(/\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
-    if (model.startsWith("google/")) expect(body).not.toMatch(/\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
+    expect(contract).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
+    if (model.startsWith("google/")) expect(body).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
     return contract
   })
   expect(new Set(contracts).size).toBe(1)
@@ -183,7 +184,7 @@ test("visual-engineering delivers the same lane contract across model families w
 test("the flow section describes a capability, not a progress ledger", () => {
   const section = buildIolausFlowSection()
   expectNoAbsentTools(section, "flow section")
-  expect(section).toContain("iolaus_flow")
+  expect(section).toContain("tools.flow.start")
   // It must say what the tool buys (fresh context, dependency order) ...
   expect(section).toContain("Fresh context per node")
   expect(section).toContain("dependsOn")
@@ -195,7 +196,7 @@ test("the flow section describes a capability, not a progress ledger", () => {
   expect(section).not.toMatch(/while nodes are open, keep working/i)
   // The worker contract carries no orchestration.
   const worker = buildIolausFlowSection({ worker: true })
-  expect(worker).not.toContain("iolaus_flow action=\"create\"")
+  expect(worker).not.toMatch(/flow_inspect|flow_control|tools\.flow\./)
   expect(worker).toContain("Do not create a flow of your own")
 })
 
@@ -207,7 +208,7 @@ test("native contracts distinguish native interrupts, Flow cancellation and mode
   }
   const contract = nativeBindings(true)
   expect(contract).toContain("tools.opencode.session.interrupt({sessionID})")
-  expect(contract).toContain('iolaus_flow action="cancel"')
+  expect(contract).toContain('flow_control` with `action: "cancel"')
   expect(contract).toMatch(/never by interrupting Flow children directly/)
   const media = renderAgent("multimodal-looker", { model: "openai/gpt-6-astra" })
   expect(media).toMatch(/native `read`/)
@@ -224,7 +225,7 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
   for (const model of models) {
     const prompt = buildSisyphusPromptForModel(model, [], [], [], [])
     expectNoAbsentTools(prompt, model)
-    expect({ model, flow: prompt.includes("iolaus_flow") }).toEqual({ model, flow: true })
+    expect({ model, flow: prompt.includes("tools.flow.start") }).toEqual({ model, flow: true })
   }
 })
 
@@ -246,14 +247,14 @@ test("Momus skip metadata reaches Sisyphus alongside its delegation triggers", (
 
 test("the first Flow example coordinates work without adding a reviewer", () => {
   const section = buildIolausFlowSection()
-  const example = section.match(/<flow_example>\s*iolaus_flow action="create" definition=([\s\S]*?)\s*<\/flow_example>/)
+  const example = section.match(/<flow_example>\s*await tools\.flow\.start\(([\s\S]*?)\)\s*<\/flow_example>/)
   expect(example).not.toBeNull()
-  const definition = JSON.parse(example![1])
+  const definition = compileFlowInput(JSON.parse(example![1]))
   expect(definition.loop).toBeUndefined()
-  expect(definition.nodes.some((node: { agent: string; review?: boolean; kind?: string }) => node.agent === "momus" || node.review || node.kind === "judge")).toBe(false)
-  expect(definition.nodes.at(-1).dependsOn).toEqual(["read", "tests"])
-  expect(definition.nodes.at(-1).inputs).toEqual([{ node: "*" }])
-  expect(section.indexOf("<flow_example>")).toBeLessThan(section.indexOf('"loop":'))
+  expect(definition.nodes.some((node) => node.agent === "momus" || node.review || node.kind === "judge")).toBe(false)
+  expect(definition.nodes.at(-1)!.dependsOn).toEqual(["read", "tests"])
+  expect(definition.nodes.at(-1)!.inputs).toEqual([{ node: "*" }])
+  expect(section.indexOf("<flow_example>")).toBeLessThan(section.indexOf("name: \"implement and review\""))
   expect(section).toContain("Review Earning Rule")
   expect(section).toContain("Reviewers cost an extra agent run: earn them with a written plan, heavy/high-risk scope, or an explicit user request")
   expect(section).toContain("sessionFrom")
@@ -351,7 +352,7 @@ test("explicit ultrawork options pin template fields and encode the cleaned task
     ['ulw --heavy fix  "auth"\nkeep\tspacing', { tier: "heavy", task: 'fix  "auth"\nkeep\tspacing' }],
   ] as const) {
     const instruction = modeDagInstruction("ultrawork", text)!
-    const template = instruction.match(/and template (\{.*\}); do not start/)![1]
+    const template = instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)![1]
     expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
     expect(instruction).not.toContain('"tier": <')
   }

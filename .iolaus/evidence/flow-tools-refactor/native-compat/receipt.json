@@ -1,0 +1,11 @@
+{
+  "verdict": "PASS",
+  "version": "opencode-native v0.1.0-preview.3",
+  "tuiSha256": "c01898db754fda5fe10f15f32f2c2cb4541a4fdcc63e3582edf05421fc2e6655",
+  "databases": [
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/native-compat/sandbox/data/opencode/opencode.db-shm",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/native-compat/sandbox/data/opencode/opencode.db",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/native-compat/sandbox/data/opencode/opencode.db-wal"
+  ],
+  "survivors": []
+}

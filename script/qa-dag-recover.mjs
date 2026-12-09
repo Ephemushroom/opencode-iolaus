@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { appendFileSync, cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -88,13 +89,13 @@ const mock = http.createServer(async (req, res) => {
     text = "IOLAUS_CHILD_DONE"
   } else if (JSON.stringify(input[lastUser] ?? "").includes("IOLAUS_QA_SUBAGENT") && tools.includes("subagent")) {
     // A native subagent call, recorded in the owner's observed "Subagent calls" run.
-    const created = input.slice(lastUser).some((item) => item?.type === "function_call_output")
+    const created = input.slice(lastUser).some((item) => /^(function|custom_tool)_call_output$/.test(item?.type ?? ""))
     if (!created) call = { name: "subagent", args: { agent: "general", description: "slow child", prompt: "IOLAUS_CHILD_SLOW", background: true } }
     else text = "IOLAUS_QA_SUBAGENT_SENT"
   }
-  else if (task && tools.includes("iolaus_flow")) {
-    const created = input.slice(lastUser).some((item) => item?.type === "function_call_output")
-    if (!created) call = { name: "iolaus_flow", args: { action: "create", definition: RUNS[task] } }
+  else if (task && tools.includes("flow_inspect")) {
+    const created = input.slice(lastUser).some((item) => /^(function|custom_tool)_call_output$/.test(item?.type ?? ""))
+    if (!created) call = flowCommand({ action: "create", definition: RUNS[task] })
     else text = "IOLAUS_QA_CREATED"
   }
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })

@@ -1,0 +1,55 @@
+   QA_DONE                       +
+
+     QA_DONE                                                                                                                           QA_DONE
+
+     Build · GPT-5.5 · 125ms · 3750.0 tok/s                                                                                            Context
+                                                                                                                                       15 tokens
+     ↳ Quick finished · Before queued delivery                                                                                         0% used
+                                                                                                                                       $0.01 spent
+     QA_DONE
+                                                                                                                                        Iolaus
+     Build · GPT-5.5 · 154ms · 4000.0 tok/s
+                                                                                                                                        Recent
+  ┃                                                                                                                                     ✓ Calls · request uS0TTlCg
+  ┃  QA_PLAN:                                                                                                                             1/1 · done in 0s
+  ┃  W1t7Im5hbWUiOiJzdWJhZ2VudCIsImFyZ3MiOnsiYWdlbnQiOiJxdWljayIsImRlc2NyaXB0aW9uIjoiUXVldWVkIHJlcXVlc3QgY2hpbGQiLCJwcm9tcHQiOiJD       ✗ Calls · historical aggregate
+  ┃  SElMRF9PSyJ9fV1d                                                                                                                     0/1 · failed in 31h 0m
+  ┃                                                                                                                                     ✓ Calls · request sDUtpPkv
+                                                                                                                                          1/1 · done in 0s
+     + 1 tool
+                                                                                                                                         ◈ All flows 11         ctrl+x d ›
+     QA_DONE
+
+      ‹ All flows                                                                                                                                                       ✕
+     ✓ Calls · request uS0TTlCg  ━━━━━━ 1/1 · done in 0s
+
+                                                                 ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                                                 ┃ › #1 New after legacy                    ┃
+                                                                 ┃ ◎ quick                                  ┃
+                                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+  ┃
+  ┃
+  ┃  ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+  ┃
+  ┃
+
+     + 1 tool
+
+     QA_DONE
+
+     Build · GPT-5.5 · 137ms · 2500.0 tok/s
+
+     ↳ Quick finished · New after legacy
+
+     QA_DONE
+
+     Build · GPT-5.5 · 169ms · 2500.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tool…/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands    /…/subage…/sandbox-24HHsZ/project:main
+

@@ -8,7 +8,7 @@ import { promiseController } from "../src/dag/promise"
 import { createOpenCodeDagRunner, runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import type { DagDefinition, DagExecutionRef, DagSteerRequest } from "../src/dag/types"
 import { denial } from "../src/roles/guard"
-import { createDagTool, FLOW_TOOL_NAME } from "../src/dag/tool"
+import { createFlowTools, FLOW_CONTROL_TOOL } from "../src/dag/tool"
 import { DagRunnerError, DagValidationError } from "../src/dag/errors"
 import { createOpenCodeDagNotifier } from "../src/dag/notices"
 import { SessionStateStore } from "../src/state/database"
@@ -293,14 +293,14 @@ test("the host's default variant is the canonical spelling of an omitted variant
 
 test("steering is delegation and planning or Atlas roles cannot use it", () => {
   for (const policy of ["planner", "planning", "atlas-unbound", "atlas-orchestrator"] as const) {
-    expect(denial(policy, FLOW_TOOL_NAME, { action: "steer" }, "/project")).toBeDefined()
+    expect(denial(policy, FLOW_CONTROL_TOOL, { action: "steer" }, "/project")).toBeDefined()
   }
-  expect(denial("worker", FLOW_TOOL_NAME, { action: "steer" }, "/project")).toBeUndefined()
+  expect(denial("worker", FLOW_CONTROL_TOOL, { action: "steer" }, "/project")).toBeUndefined()
 })
 
 test("the tool exposes steering and rejects missing durable request ids before controller admission", async () => {
   const { effect } = setup({ async start() { throw new Error("not called") }, async wait() { throw new Error("not called") }, async cancel() {} })
-  const tool = createDagTool(effect)
+  const tool = createFlowTools(effect).find((tool) => tool.name === FLOW_CONTROL_TOOL)!
   expect(tool.input).toEqual(expect.objectContaining({ properties: expect.objectContaining({ action: expect.objectContaining({ enum: expect.arrayContaining(["steer"]) }) }) }))
   const result = await Effect.runPromise(tool.execute!({ action: "steer", run_id: "run", node_id: "implement", text: "fontsource" }, { sessionID: "owner" } as never))
   expect(JSON.parse(String(result.content)).error).toContain("request_id")

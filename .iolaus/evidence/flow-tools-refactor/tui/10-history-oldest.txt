@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 120ms · 3750.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃    All 508  Flows 507  Calls 1                                                                                                                       ✕
+  ┃  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 016                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 015                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 014                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 013                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 012                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 011                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 010                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 009                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+  ┃    ✓  ◈ Flow  Seeded history 008                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+       ✓  ◈ Flow  Seeded history 007                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 006                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 005                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 004                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 003                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 002                                                                                                   1/1         done 1s
+         ◎ quick
+     › ✓  ◈ Flow  Seeded history 001                                                                                                   1/1         done 1s
+  ┃      ◎ quick                                                                                                                                          █
+  ┃
+  ┃  ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-to…/.iolaus/evidence/flow-tools-refactor/tui/sandbox-lemT8n/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fl…/tui/sandbox-lemT8n/project:main
+

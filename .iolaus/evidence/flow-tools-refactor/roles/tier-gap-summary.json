@@ -1,0 +1,125 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "continuation": {
+    "callers": {
+      "stored": {
+        "id": "ses_da592f665ffe6Vdcckl6So768F",
+        "agent": "metis"
+      },
+      "supplied": {
+        "id": "ses_da592f553ffegiWXwH1pLAvDed",
+        "agent": "metis"
+      }
+    },
+    "calls": {
+      "stored": {
+        "name": "subagent",
+        "args": {
+          "agent": "quick",
+          "sessionID": "ses_da592f673ffe6eNAcGjRsx8R6o",
+          "description": "mismatched continuation",
+          "prompt": "TIER_FORBIDDEN_WORK"
+        }
+      },
+      "supplied": {
+        "name": "subagent",
+        "args": {
+          "agent": "sisyphus",
+          "sessionID": "ses_da592f66dffePDgdj6nmyVCgpV",
+          "description": "mismatched continuation",
+          "prompt": "TIER_FORBIDDEN_WORK"
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "ses_da592f673ffe6eNAcGjRsx8R6o",
+        "agent": "sisyphus"
+      },
+      {
+        "id": "ses_da592f66dffePDgdj6nmyVCgpV",
+        "agent": "quick"
+      }
+    ],
+    "outputs": {
+      "stored": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus tier] Agent tier boundary: metis cannot delegate to primary sisyphus\"},\"content\":[]}",
+      "supplied": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus tier] Agent tier boundary: metis cannot delegate to primary sisyphus\"},\"content\":[]}"
+    },
+    "targetRequestsBefore": {
+      "ses_da592f673ffe6eNAcGjRsx8R6o": 0,
+      "ses_da592f66dffePDgdj6nmyVCgpV": 0
+    },
+    "targetRequestsAfter": {
+      "ses_da592f673ffe6eNAcGjRsx8R6o": 0,
+      "ses_da592f66dffePDgdj6nmyVCgpV": 0
+    }
+  },
+  "bridges": {
+    "native": {
+      "sessions": [
+        {
+          "id": "ses_da592f43fffeAcdUBYX4Wo3GRJ",
+          "agent": "sisyphus"
+        },
+        {
+          "id": "ses_da592f41fffcK37wLD2tFtyijj",
+          "agent": "metis",
+          "parentID": "ses_da592f43fffeAcdUBYX4Wo3GRJ"
+        },
+        {
+          "id": "ses_da592f405ffduo1GsKUwPI3KTr",
+          "agent": "general",
+          "parentID": "ses_da592f41fffcK37wLD2tFtyijj"
+        }
+      ],
+      "output": "{\"ok\":false,\"error\":\"Agent tier boundary: general cannot delegate to primary sisyphus\"}",
+      "forbiddenModelRequests": 0,
+      "nodeReady": []
+    },
+    "dag": {
+      "sessions": [
+        {
+          "id": "ses_da592f333ffeS0yW2aXcgcs0Av",
+          "agent": "sisyphus"
+        },
+        {
+          "id": "ses_da592f319ffeMvAK5FzbipqyxH",
+          "agent": "metis",
+          "metadata": {
+            "iolaus_dag_node": "work",
+            "iolaus_dag_attempt": 1,
+            "owner_session_id": "ses_da592f333ffeS0yW2aXcgcs0Av",
+            "iolaus_execution_token": "2a0caf5852b5a72f39512904ed8ee5fdb7e008a73881044542b57f9bb2e0f076",
+            "iolaus_dag_run": "957e5191-a2b1-45fd-b0a2-a3cf8bef27ba"
+          }
+        },
+        {
+          "id": "ses_da592f30affcv12Yva51ALEAsW",
+          "agent": "general",
+          "parentID": "ses_da592f319ffeMvAK5FzbipqyxH",
+          "metadata": {
+            "iolaus_dag_node": "work",
+            "iolaus_dag_attempt": 1,
+            "owner_session_id": "ses_da592f333ffeS0yW2aXcgcs0Av",
+            "iolaus_execution_token": "2a0caf5852b5a72f39512904ed8ee5fdb7e008a73881044542b57f9bb2e0f076",
+            "iolaus_dag_run": "957e5191-a2b1-45fd-b0a2-a3cf8bef27ba"
+          }
+        }
+      ],
+      "output": "{\"ok\":false,\"error\":\"Agent tier boundary: general cannot delegate to primary sisyphus\"}",
+      "forbiddenModelRequests": 0,
+      "nodeReady": [
+        {
+          "event": "iolaus.dag.node.ready",
+          "runID": "957e5191-a2b1-45fd-b0a2-a3cf8bef27ba",
+          "generation": 1,
+          "nodeID": "work",
+          "sequence": 2
+        }
+      ]
+    }
+  },
+  "hostStateIsolated": true,
+  "sandboxRemoved": true
+}

@@ -1,0 +1,50 @@
+
+     + 1 tool                                                                                                                     SCHEDULER_CHILD_RESULT
+
+     ◈ Instructions updated: api/iolaus.state                                                                                     Context
+                                                                                                                                  15 tokens
+     NATIVE_CHILD_RESULT                                                                                                          0% used
+                                                                                                                                  $0.01 spent
+     Build · GPT-5.5 · 25ms · 5000.0 tok/s
+                                                                                                                                   Iolaus
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                                   ╭╌ ⏸ waiting approval · 49s ╌╌╌╌╌╌╮
+     NATIVE_CHILD_RESULT                                                                                                           ╎ Flow · Session Routing QA       ╎
+                                                                                                                                   ╎ ━━━━━━━━━━━━ 2/4                ╎
+     Build · GPT-5.5 · 9ms · 2500.0 tok/s                                                                                          ╎ Review: no verdict              ╎
+                                                                                                                                   ╎ ⏸ Unavailable QA              ◇ ╎
+  ┃                                                                                                                                ╎ ✓ Scheduled QA                  ╎
+  ┃  QA_COMMAND:                                                                                                                   ╎ ! Judge QA       · no verdict ⚖ ╎
+  ┃  eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicXVpY2siLCJkZXNjcmlwdGlvbiI6IlN0YWxlIGF0dGVtcHQgZm9sbG93dXAiLCJzZXNzaW9       ╎ · Future QA                     ╎
+  ┃  uSUQiOiJzZXNfZGE1OTEyZjVmZmZleVJmYm1LS2Y4U2NMb1oiLCJwcm9tcHQiOiJGb2xsb3cgdXAgb2xkIGZhaWxlZCBhdHRlbXB0In19                     ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+  ┃
+                                                                                                                                   Recent
+     + 1 tool                                                                                                                      ✓ Calls · request 7S3SLzEx
+                                                                                                                                     1/1 · done in 6s
+     NATIVE_CHILD_RESULT                                                                                                           ✓ Flow · Stale Attempt QA
+                                                                                                                                     1/1 · done in 1s
+     Build · GPT-5.5 · 16ms · 5000.0 tok/s                                                                                         ✓ Calls · request dtslBeoH
+                                                                                                                                     1/1 · done in 1s
+  ┃
+  ┃  QA_COMMAND:                                                                                                                    ◈ All flows 4          ctrl+x d ›
+  ┃  eyJuYW1lIjoic3ViYWdlbnQiLCJhcmdzIjp7ImFnZW50IjoicXVpY2siLCJkZXNjcmlwdGlvbiI6IlJ1bm5pbmcgUUEgb24iLCJwcm9tcHQiOiJOQVRJVkV
+  ┃  fUlVOTklOR19RQV9vbiJ9fQ==
+  ┃
+
+     + 1 tool
+
+     NATIVE_CHILD_RESULT
+
+     Build · GPT-5.5 · 33ms · 5000.0 tok/s
+
+     ↳ Quick finished · Running QA on
+
+     Build · GPT-5.5 · 177ms · interrupted
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/pr…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-zh3e1w/project  15 (0%) · $0.01  ctrl+p commands    /…/iolaus-session-fixes-zh3e1w/project
+

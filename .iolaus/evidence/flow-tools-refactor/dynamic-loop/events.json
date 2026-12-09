@@ -1,0 +1,379 @@
+[
+  {
+    "runID": "7c63f06a-793c-4d6e-952d-6429a7535e16",
+    "events": [
+      {
+        "type": "run.started",
+        "nodeID": null,
+        "payload": null
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work",
+        "payload": {
+          "text": "QA_LOOP_WORK_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "review",
+        "payload": {
+          "nodeID": "work",
+          "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review",
+        "payload": {
+          "text": "Inspected fixture.txt.\nBlocker: missing validation\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review",
+        "payload": {
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "work1",
+        "payload": {
+          "nodeID": "work",
+          "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work1",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "review1",
+        "payload": {
+          "nodeID": "work1",
+          "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review1",
+        "payload": {
+          "text": "Inspected fixture.txt.\nBlocker: missing integration\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review1",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "nextRound": 3,
+          "phase": "judge",
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review-judge",
+        "payload": {
+          "text": "QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\nDECISION: STOP"
+        }
+      },
+      {
+        "type": "loop.exhausted",
+        "nodeID": "review-judge",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "maxRounds": 3,
+          "message": "Continuation judge (review-judge) stopped the review loop after round 2 of 3 instead of entering round 3",
+          "reviewNodeID": "review1",
+          "rounds": 2,
+          "stopReason": "judge_stopped"
+        }
+      },
+      {
+        "type": "run.failed",
+        "nodeID": "review-judge",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "maxRounds": 3,
+          "message": "Continuation judge (review-judge) stopped the review loop after round 2 of 3 instead of entering round 3",
+          "reason": "loop_exhausted",
+          "reviewNodeID": "review1",
+          "rounds": 2,
+          "stopReason": "judge_stopped"
+        }
+      }
+    ]
+  },
+  {
+    "runID": "3b51cba0-5860-429b-b90e-5e3912faf61d",
+    "events": [
+      {
+        "type": "run.started",
+        "nodeID": null,
+        "payload": null
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work",
+        "payload": {
+          "text": "QA_LOOP_WORK_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "review",
+        "payload": {
+          "nodeID": "work",
+          "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review",
+        "payload": {
+          "text": "Inspected fixture.txt.\nBlocker: missing validation\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review",
+        "payload": {
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work1",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "work1",
+        "payload": {
+          "nodeID": "work",
+          "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work1",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review1",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "review1",
+        "payload": {
+          "nodeID": "work1",
+          "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review1",
+        "payload": {
+          "text": "Inspected fixture.txt.\nBlocker: missing integration\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review1",
+        "payload": {
+          "judgeNodeID": "review-judge",
+          "nextRound": 3,
+          "phase": "judge",
+          "round": 2
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review-judge",
+        "payload": null
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review-judge",
+        "payload": {
+          "text": "QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\nDECISION: CONTINUE"
+        }
+      },
+      {
+        "type": "loop.grown",
+        "nodeID": "review-judge",
+        "payload": {
+          "round": 3
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "work2",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "work2",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "work2",
+        "payload": {
+          "nodeID": "work1",
+          "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "work2",
+        "payload": {
+          "text": "QA_LOOP_FIX_DONE"
+        }
+      },
+      {
+        "type": "node.ready",
+        "nodeID": "review2",
+        "payload": null
+      },
+      {
+        "type": "node.started",
+        "nodeID": "review2",
+        "payload": null
+      },
+      {
+        "type": "node.session_reused",
+        "nodeID": "review2",
+        "payload": {
+          "nodeID": "work2",
+          "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc"
+        }
+      },
+      {
+        "type": "node.completed",
+        "nodeID": "review2",
+        "payload": {
+          "text": "Inspected fixture.txt.\nBlocker: missing regression coverage\nVERDICT: FAIL"
+        }
+      },
+      {
+        "type": "loop.exhausted",
+        "nodeID": "review2",
+        "payload": {
+          "maxRounds": 3,
+          "message": "Review loop reached its 3-round limit without passing",
+          "reviewNodeID": "review2",
+          "rounds": 3,
+          "stopReason": "max_rounds"
+        }
+      },
+      {
+        "type": "run.failed",
+        "nodeID": "review2",
+        "payload": {
+          "maxRounds": 3,
+          "message": "Review loop reached its 3-round limit without passing",
+          "reason": "loop_exhausted",
+          "reviewNodeID": "review2",
+          "rounds": 3,
+          "stopReason": "max_rounds"
+        }
+      }
+    ]
+  }
+]

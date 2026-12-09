@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
@@ -30,14 +31,15 @@ const mock = http.createServer(async (req, res) => {
   const chunks = []; for await (const chunk of req) chunks.push(chunk)
   const body = JSON.parse(Buffer.concat(chunks).toString())
   const id = `qa_${++requestCount}`
-  const done = (body.input ?? []).some((item) => item.type === "function_call_output")
-  const args = JSON.stringify({ action: "create", definition: { name: "routing-qa", nodes: [{ id: "gate", kind: "gate", prompt: "Approve routing QA", dependsOn: [] }] } })
+  const done = (body.input ?? []).some((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
+  const call = flowCommand({ action: "create", definition: { name: "routing-qa", stages: [{ id: "gate", kind: "gate", prompt: "Approve routing QA" }] } })
+  const args = JSON.stringify(call.args)
   const events = [{ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: "gpt-5.5" } }]
-  if (!done && (body.tools ?? []).some((tool) => tool.name === "iolaus_flow")) {
+  if (!done && (body.tools ?? []).some((tool) => tool.name === "execute")) {
     events.push(
-      { type: "response.output_item.added", output_index: 0, item: { type: "function_call", id, call_id: id, name: "iolaus_flow", arguments: "" } },
+      { type: "response.output_item.added", output_index: 0, item: { type: "function_call", id, call_id: id, name: call.name, arguments: "" } },
       { type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args },
-      { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id, call_id: id, name: "iolaus_flow", arguments: args, status: "completed" } },
+      { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id, call_id: id, name: call.name, arguments: args, status: "completed" } },
     )
   } else events.push(
     { type: "response.output_item.added", output_index: 0, item: { type: "message", id } },

@@ -1,0 +1,55 @@
+   QA_DONE                       +
+
+     + 1 tool
+
+
+   ‹ All flows                                                                        ✕
+  ✓ Calls · request kRWbukBz  ━━━━━━ 3/3 · done in 0s
+
+  ╭─ Node details ─────────────────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ #2 Grandchild                                                    →   »  │
+  │  Result    Task                                                                    │
+  │ ────────────────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                                         │
+  │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-        │
+  │            refactor/.iolaus/evidence/flow-tools-refactor/subagent-batches/         │
+  │            sandbox-24HHsZ/project                                                  │
+  │  Branch     ⎇ main                                                                 │
+  │  Calls     Parent: #1 Native parent                                                │
+  │                                                                                    │
+  │ QA_DONE                                                                            │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  │                                                                                    │
+  ╰────────────────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task · Ente... · Bksp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flo…/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands
+

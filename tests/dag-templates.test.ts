@@ -10,7 +10,7 @@ import { DAG_TEMPLATE_NAMES, expandTemplate, REVIEW_VERDICT_FAIL, REVIEW_VERDICT
 import { evaluateCondition } from "../src/dag/condition"
 import { reviewVerdictCondition } from "../src/dag/verdict"
 import { growLoop, isLoopJudgeID, loopExhausted, loopJudgeDecision, LOOP_JUDGE_CONTINUE, LOOP_JUDGE_STOP, MAX_LOOP_ROUNDS, shrinkLoop } from "../src/dag/loop"
-import { createDagTool } from "../src/dag/tool"
+import { createFlowTools, FLOW_TEMPLATE_TOOL } from "../src/dag/tool"
 import { DagStore } from "../src/dag/store"
 import { graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
 import { Effect } from "effect"
@@ -24,9 +24,9 @@ test("templates preserve routing defaults through expansion and planning inherit
     expect(expandTemplate({ template, task: "work", reference: "repo-a", directory: "/repo-a" })).toMatchObject({ reference: "repo-a", directory: "/repo-a" })
     for (const key of ["reference", "directory"]) for (const value of ["", " ", 1, null]) expect(() => expandTemplate({ template, task: "work", [key]: value })).toThrow(`template ${key}`)
   }
-  const args: Record<string, unknown> = { action: "create", template: { template: "hyperplan", task: "plan", reference: "repo-a", directory: "/repo-a" } }
-  expect(inheritPlanning("iolaus_flow", args)).toBe(true)
-  expect(args.definition).toMatchObject({ reference: "repo-a", directory: "/repo-a" })
+  const args: Record<string, unknown> = { template: "hyperplan", task: "plan", reference: "repo-a", directory: "/repo-a" }
+  expect(inheritPlanning(FLOW_TEMPLATE_TOOL, args)).toBe(true)
+  expect(expandTemplate(args)).toMatchObject({ reference: "repo-a", directory: "/repo-a" })
 })
 
 type ControllerOptions = Omit<Parameters<typeof createEffectController>[0], "runner"> & { readonly runner: DagRunnerPromise }
@@ -87,14 +87,13 @@ test("routing is fail-closed: a lane without a model is rejected as model_unavai
   ] }
   await expect(controller.create(def, "owner")).rejects.toThrow(/model_unavailable: no configured model for b \(iolaus-unconfigured\)/)
   expect(await controller.list("owner")).toEqual([])
-  const tool = createDagTool(effectController)
-  // Users' permission rules and the guards key on this name.
-  expect(tool.name).toBe("iolaus_flow")
+  const tool = createFlowTools(effectController).find((tool) => tool.name === "template")!
+  expect(tool.options?.permission).toBe("iolaus_flow")
   const call = (input: unknown) => Effect.runPromise(tool.execute(input as never, { sessionID: "owner" } as never))
-  const result = await call({ action: "create", template: { template: "plan-review", task: "x" } })
-  expect(JSON.parse(String(result.content)).error).toMatch(/model_unavailable.*plan \(prometheus\)/)
-  const expanded = await call({ action: "template", template: { template: "goal-review", task: "ship it" } })
-  expect(JSON.parse(String(expanded.content)).nodes.map((n: { id: string }) => n.id)).toEqual(["work", "review", "accept"])
+  const result = await call({ template: "plan-review", task: "x" })
+  expect(result.output).toMatchObject({ ok: false, error: expect.stringMatching(/model_unavailable.*plan \(prometheus\)/) })
+  const expanded = await call({ template: "goal-review", task: "ship it", dryRun: true })
+  expect((expanded.output as { definition: DagDefinition }).definition.nodes.map((node) => node.id)).toEqual(["work", "review", "accept"])
   controller.close()
 })
 
@@ -669,15 +668,16 @@ test("amending an exhausted run with the same definition keeps it failed instead
 test("the Flow tool exposes typed loop and reviewer-kind schemas", () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-loop-schema-"))
   const controller = createEffectController({ directory, databasePath: join(directory, "iolaus.db"), runner: runnerFromPromise(scriptedRunner({})) })
-  const input = createDagTool(controller).input
+  const tools = createFlowTools(controller)
+  const input = tools.find((tool) => tool.name === "start")!.input
   expect(input).toMatchObject({ properties: {
-    definition: { properties: { loop: {
+    loop: {
       type: "object", additionalProperties: false,
       required: ["review", "fix", "executorPrompt", "reviewerPrompt", "failIncludes", "passIncludes", "maxRounds"],
       properties: { review: { type: "string" }, fix: { type: "string" }, executorPrompt: { type: "string" }, reviewerPrompt: { type: "string" }, failIncludes: { type: "string" }, passIncludes: { type: "string" }, maxRounds: { type: "integer", minimum: 1, maximum: 3 }, tail: { type: "array", items: { type: "string" } } },
-    } } },
-    template: { properties: { reviewKind: { type: "string", enum: ["judge", "agent"] }, iterations: { minimum: 1, maximum: 3 } } },
+    },
   } })
+  expect(tools.find((tool) => tool.name === "template")!.input).toMatchObject({ properties: { reviewKind: { type: "string", enum: ["judge", "agent"] }, iterations: { minimum: 1, maximum: 3 } } })
   Effect.runSync(controller.close)
 })
 

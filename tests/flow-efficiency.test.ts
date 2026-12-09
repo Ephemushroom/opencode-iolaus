@@ -14,7 +14,7 @@ import { ReceiptStore, type ReceiptKind } from "../src/dag/receipts"
 import { checkReuseContextBudget, measureReuseChars, createOpenCodeDagRunner, initialMessageID, runnerFromPromise, sessionPermissions, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
 import { flowChildContext } from "../src/dag/ask"
 import { DAG_TEMPLATE_NAMES, expandTemplate } from "../src/dag/templates"
-import { createDagTool } from "../src/dag/tool"
+import { createFlowTools } from "../src/dag/tool"
 import { DagRunnerError } from "../src/dag/errors"
 import type { DagDefinition, DagExecutionRef, DagNodeDefinition, DagRunRecord } from "../src/dag/types"
 import { compilePlan, parseStartWork } from "../src/roles/startwork"
@@ -503,10 +503,11 @@ test.each([true, false])("nudge recovery reconciles its persisted turn without s
 
 test("Flow schema exposes opt-in review, session reuse and loop controls", () => {
   const fixture = setup()
-  expect(createDagTool(fixture.effect).input).toMatchObject({ properties: {
-    definition: { properties: { nodes: { items: { properties: { sessionFrom: { anyOf: [{ type: "string", minLength: 1 }, { type: "boolean", enum: [false] }] } } } }, loop: { properties: { reuseSession: { type: "boolean" }, deltaReview: { type: "boolean" }, stopOnRepeat: { type: "boolean" }, fixModel: { type: "string" } } } } },
-    template: { properties: { review: { anyOf: [{ type: "boolean" }, { type: "string", enum: ["judge", "agent"] }] }, tier: { enum: ["light", "heavy"] }, fixSessionReuse: { type: "boolean" }, reviewSessionMode: { enum: ["fresh", "same-session"] } } },
+  const tools = createFlowTools(fixture.effect)
+  expect(tools.find((tool) => tool.name === "start")!.input).toMatchObject({ properties: {
+    nodes: { items: { properties: { sessionFrom: { anyOf: [{ type: "string", minLength: 1 }, { type: "boolean", const: false }] } } } }, loop: { properties: { reuseSession: { type: "boolean" }, deltaReview: { type: "boolean" }, stopOnRepeat: { type: "boolean" }, fixModel: { type: "string" } } },
   } })
+  expect(tools.find((tool) => tool.name === "template")!.input).toMatchObject({ properties: { review: { anyOf: [{ type: "boolean" }, { type: "string", enum: ["judge", "agent"] }] }, tier: { enum: ["light", "heavy"] }, fixSessionReuse: { type: "boolean" }, reviewSessionMode: { enum: ["fresh", "same-session"] } } })
 })
 
 test("worktree reuse refuses a different target and creates the target's own session", async () => {

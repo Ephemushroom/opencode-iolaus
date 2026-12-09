@@ -78,14 +78,14 @@ Iolaus is an orchestration harness — its prompt is structured like other harne
 
 - **Section shape**: how a harness separates identity, tool selection, delegation, verification, and completion. Iolaus's `<Role>` / `<self_knowledge>` / `<behavior_instructions>` / `<verification>` / `<Iolaus_Flow>` structure is the same kind of shape — compare it to `claude-code/` to see what a harness rule looks like vs. a chatbot rule.
 - **Delegation language**: how other orchestration harnesses phrase the "when to spawn a subagent" decision. Claude Code's per-model prompts show how Anthropic itself tunes the delegation cap across model releases — this is the reference for why 5.0 and 5.5 need different items.
-- **What not to copy**: a harness prompt is tuned to its host's tools, permissions, and session model. Claude Code's `todowrite` tool, its permission prompt shape, its `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` caps — these are host-specific. Iolaus has its own host (OpenCode 2), its own tools (`iolaus_flow`, `ast_grep`, `gh`), and its own session model (DAG nodes in fresh sessions). Copying a rule that names a host tool Iolaus does not register is the defect `prompt-design.md` §6 warns about.
+- **What not to copy**: a harness prompt is tuned to its host's tools, permissions, and session model. Host-specific bookkeeping tools, permission prompt shapes and subagent depth caps do not transfer. Iolaus has its own host (OpenCode 2), native `flow_inspect` / `flow_control`, Code Mode namespaces (`flow`, `ast_grep`, `gh`), and its own session model (fresh DAG sessions or guarded sequential reuse). Copying a rule that names a host tool Iolaus does not register is the defect `prompt-design.md` §6 warns about.
 
 ### How to use the reference
 
 Before changing an Iolaus prompt section:
 1. Read the vendor guide for the model class (§1 above) — this is the authority on what the model does.
 2. Look at how the relevant harness prompt in `system_prompts_leaks` phrases the same concern — this is design reference for the shape a harness rule should take.
-3. Write the rule in Iolaus's own idiom (XML for Anthropic, markdown for OpenAI) and against Iolaus's own tools (`iolaus_flow`, native `subagent`, `skill`). Do not name a tool the host does not register.
+3. Write the rule in Iolaus's own idiom (XML for Anthropic, markdown for OpenAI) and against Iolaus's own tools (Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`, native `flow_inspect` / `flow_control`, `subagent`, `skill`). Do not name a tool the host does not register.
 4. Add the negative assertion (`prompt-design.md` §5) so a missing tool name fails the test suite.
 
 ## 3. Iolaus prompt files
@@ -101,7 +101,7 @@ Where each rule lives in the source, for the next change:
 | `src/omo/agents/sisyphus/gpt-6-astra.ts` | GPT-6 Astra body (completion up front, persistence grant, narrow boundaries) |
 | `src/omo/agents/sisyphus/default.ts` | Generic fallback body |
 | `src/omo/agents/sisyphus/gemini.ts`, `grok-4.ts`, `kimi-*.ts`, `glm-5-2.ts` | Carrier-specific retained variants |
-| `src/omo/agents/iolaus-flow-section.ts` | The `iolaus_flow` capability section (shared across bodies) |
+| `src/prompts/sections/iolaus-flow-section.ts` | The Flow capability section and Cut X tool split (shared across bodies) |
 | `src/prompts/native-bindings.ts` | The `<iolaus-native-contract>` appended to every rendered prompt |
 | `src/omo/agents/sisyphus-dynamic-prompt-*.ts` | Shared dynamic sections (key triggers, tool selection, delegation table, etc.) |
 

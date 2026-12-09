@@ -1,0 +1,120 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "checks": [
+    {
+      "name": "bare-heavy",
+      "verdict": "PASS",
+      "session": "ses_da58fd8a9ffeDJSDpjbhVbqiKc",
+      "tier": "heavy"
+    },
+    {
+      "name": "flag-heavy",
+      "verdict": "PASS",
+      "session": "ses_da58fd716ffezzyOQA973hkwyI",
+      "tier": "heavy"
+    },
+    {
+      "name": "slash-long",
+      "verdict": "PASS",
+      "session": "ses_da58fd6e0ffeHMx2TXl0Stko43",
+      "tier": "heavy"
+    },
+    {
+      "name": "slash-short",
+      "verdict": "PASS",
+      "session": "ses_da58fd6bbffeU0jJdHP8xADjh2",
+      "tier": "heavy"
+    },
+    {
+      "name": "marker-heavy",
+      "verdict": "PASS",
+      "session": "ses_da58fd697ffeAaLu5t2xzsV53q",
+      "tier": "heavy"
+    },
+    {
+      "name": "marker-bare",
+      "verdict": "PASS",
+      "session": "ses_da58fd676ffea1CBU420g3ogAO",
+      "tier": "heavy"
+    },
+    {
+      "name": "bare-light",
+      "verdict": "PASS",
+      "session": "ses_da58fd64effeaDWGY9rHG0dDHM",
+      "tier": "light"
+    },
+    {
+      "name": "flag-light",
+      "verdict": "PASS",
+      "session": "ses_da58fd62dffeDxQjYdAg9DVKtv",
+      "tier": "light"
+    },
+    {
+      "name": "no-review",
+      "verdict": "PASS",
+      "session": "ses_da58fd60effeEhq8Zs3LCB1vgs",
+      "tier": null
+    },
+    {
+      "name": "heavy-no-review",
+      "verdict": "PASS",
+      "session": "ses_da58fd5eaffeHezlgzdzqBq2O0",
+      "tier": "heavy"
+    },
+    {
+      "name": "quoted",
+      "verdict": "PASS",
+      "session": "ses_da58fd5cfffegaMA4F8ARr20ok",
+      "tier": "heavy"
+    },
+    {
+      "name": "task-word",
+      "verdict": "PASS",
+      "session": "ses_da58fd5b4ffePmelJLMxWI78Fu",
+      "tier": null
+    },
+    {
+      "name": "bare-only",
+      "verdict": "PASS",
+      "session": "ses_da58fd599ffebdmslPMJn4rYDy",
+      "tier": null
+    },
+    {
+      "name": "default",
+      "verdict": "PASS",
+      "session": "ses_da58fd570ffella78gEMXB5CwS",
+      "tier": null
+    },
+    {
+      "name": "scheduled-child",
+      "verdict": "PASS",
+      "session": "ses_da58fd548ffebc8qyp3dDHJINj",
+      "tier": null
+    },
+    {
+      "name": "database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "0d0baa1a38def365290468bde938de9b75b244bb4b1e2141a6d6dfeb0c0d53ce",
+  "limitations": [
+    "Local mock provider observes actual host-delivered instructions; it does not test an external model's compliance or launch a Flow."
+  ]
+}

@@ -1,0 +1,42 @@
+
+
+
+
+
+
+
+
+
+
+
+
+                                       Permission: shell                                esc
+
+                                       echo test
+
+                                   ┃   Allow once echo test
+                                       Reject Deny this permission request
+                                       Back Return to Flow details
+
+
+                            ┃
+                            ┃  Ask anything… "Fix a TODO in the codebase"
+                            ┃
+                            ┃  Build · Big Pickle OpenCode
+                            ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                            /…/f…/native-compat/sandbox/project:main  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                 0.1.0-preview.3
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2 · awaiting approval: Native card 1              waiting 18s

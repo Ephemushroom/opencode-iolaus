@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -34,7 +35,7 @@ const until = async (read, label, timeout = 30000) => {
   throw new Error(`timed out: ${label}`)
 }
 const passed = (name, detail = {}) => checks.push({ name, verdict: "PASS", ...detail })
-const flowCall = (action, args) => ({ name: "iolaus_flow", args: { action, ...args } })
+const flowCall = (action, args) => (flowCommand({ action, ...args }))
 const node = (id, marker, dependencies = []) => ({ id, title: id, agent: "visual-engineering", model, prompt: `QA_CHILD:${marker}`, dependsOn: dependencies })
 
 function stream(response, id, text, call) {
@@ -64,7 +65,7 @@ const mock = http.createServer(async (request, response) => {
     const users = input.filter((entry) => entry.role === "user").map((entry) => entry.content.map((part) => part.text).join("\n"))
     const system = [body.instructions ?? "", ...input.filter((entry) => ["system", "developer"].includes(entry.role)).map((entry) =>
       typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n"))].join("\n")
-    const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
+    const outputs = input.filter((entry) => /^(function|custom_tool)_call_output$/.test(entry.type ?? "")).map((entry) => entry.output)
     const marker = users[0]?.match(/QA_CHILD:([a-z-]+)/)?.[1]
     const owner = users[0]?.includes("QA_COMM_OWNER") && !users[0].includes("Here is the first message")
     const notice = owner && [...users].reverse().find((text) => /^Iolaus Flow notice /.test(text))
@@ -187,7 +188,12 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "shell", resource: "*", effect: "ask" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  assert.equal(version, `opencode v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]}`)
+  const sdk = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]
+  const hostVersion = version.match(/(\d+)\.(\d+)\.(\d+)/)?.[0]
+  assert.ok(hostVersion, `no version in: ${version}`)
+  const [host, pin] = [hostVersion, sdk].map((value) => value.split(".").map(Number))
+  assert.equal(host[0], pin[0])
+  assert.ok(host[1] > pin[1] || (host[1] === pin[1] && host[2] >= pin[2]), `host ${hostVersion} is older than ${sdk}`)
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
@@ -395,7 +401,7 @@ try {
   await release("owner-answer")
   await verifyAnswer(agentRun, ownerAnswer, parked.work.sessionID)
   assert.ok(requests.some((entry) => entry.noticeID === ask.record.noticeID && entry.outputs.some((output) => output.includes('"status":"accepted"'))))
-  passed("question text wakes owner; its iolaus_flow reply resumes child with prior tool history and unblocks successor")
+  passed("question text wakes owner; its flow_control reply resumes child with prior tool history and unblocks successor")
 
   const compacted = await create("compact", "compacted turns", [node("work", "compact")])
   const compactChild = (await until(async () => (await view(compacted)).nodes[0].sessionID, "compaction child session"))

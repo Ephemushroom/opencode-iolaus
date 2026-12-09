@@ -1,0 +1,42 @@
+
+
+
+
+
+
+          All 24  Flows 12  Calls 12    24/25 loaded                                                                    ✕
+        ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        ACTIVE · 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────
+        › ?  ◈ Flow  Native Compatibility                                                           ? 9/12  21s
+            ◎ quick
+        RECENT · 11 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+          ✓  ◈ Flow  History 2                                                                        9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 4                                                                        9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 6                                                                        9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 8                                                                        9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 10                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 12                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 14                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 16                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 18                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 20                                                                       9/12  done 30s
+            ◎ quick
+          ✓  ◈ Flow  History 22                                                                       9/12  done 30s
+            ◎ quick
+        Load older runs (m)
+
+        ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · m older · Esc close
+
+
+                                                                                                                 0.1.0-preview.3
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2 · awaiting approval: Native card 1              waiting 21s

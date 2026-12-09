@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -32,8 +33,8 @@ const mock = http.createServer(async (req, res) => {
     requests.push({ scenario: active, model: body.model, instructions: String(body.instructions ?? "").slice(-2500), variant: body.qa_variant ?? null })
     const id = `response_${requests.length}`
     const events = [{ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: body.model } }]
-    const call = active === "global-explore" && (body.tools ?? []).some((tool) => tool.name === "subagent") && !(body.input ?? []).some((item) => item.type === "function_call_output")
-    const cross = active.startsWith("cross-") && (body.tools ?? []).some((tool) => tool.name === "iolaus_flow") && !called.has(active)
+    const call = active === "global-explore" && (body.tools ?? []).some((tool) => tool.name === "subagent") && !(body.input ?? []).some((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
+    const cross = active.startsWith("cross-") && (body.tools ?? []).some((tool) => tool.name === "flow_inspect") && !called.has(active)
     if (call) {
       const args = JSON.stringify({ agent: "explore", description: "global model route", prompt: "Return GLOBAL_CONFIG_QA_OK" })
       events.push({ type: "response.output_item.added", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "subagent", arguments: "" } },
@@ -41,12 +42,13 @@ const mock = http.createServer(async (req, res) => {
         { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "subagent", arguments: args, status: "completed" } })
     } else if (cross) {
       called.add(active)
-      const args = JSON.stringify(active.includes("snapshot") ? { action: "snapshot", run_id: activeRunID } : { action: "create", definition: { name: active, nodes: [{ id: "approve", kind: "gate", prompt: "Approve?", dependsOn: [] }] } })
-      events.push({ type: "response.output_item.added", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "iolaus_flow", arguments: "" } },
+      const command = flowCommand(active.includes("snapshot") ? { action: "snapshot", run_id: activeRunID } : { action: "create", definition: { name: active, nodes: [{ id: "approve", kind: "gate", prompt: "Approve?", dependsOn: [] }] } })
+      const args = JSON.stringify(command.args)
+      events.push({ type: "response.output_item.added", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: command.name, arguments: "" } },
         { type: "response.function_call_arguments.delta", item_id: `item_${id}`, output_index: 0, delta: args },
-        { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: "iolaus_flow", arguments: args, status: "completed" } })
+        { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id: `item_${id}`, call_id: id, name: command.name, arguments: args, status: "completed" } })
     } else events.push({ type: "response.output_item.added", output_index: 0, item: { type: "message", id: `item_${id}` } },
-      { type: "response.output_text.delta", item_id: `item_${id}`, output_index: 0, delta: active.includes("snapshot") ? String((body.input ?? []).findLast((item) => item.type === "function_call_output")?.output ?? "NO_SNAPSHOT") : "GLOBAL_CONFIG_QA_OK" },
+      { type: "response.output_text.delta", item_id: `item_${id}`, output_index: 0, delta: active.includes("snapshot") ? String((body.input ?? []).findLast((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))?.output ?? "NO_SNAPSHOT") : "GLOBAL_CONFIG_QA_OK" },
       { type: "response.output_item.done", output_index: 0, item: { type: "message", id: `item_${id}` } })
     events.push({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
     res.writeHead(200, { "content-type": "text/event-stream" })
@@ -120,7 +122,8 @@ try {
   await check("two projects create runs in one DB without creating project .iolaus", async () => {
     for (const item of [alpha, beta]) {
       const result = await run(item === alpha ? "cross-alpha" : "cross-beta", item)
-      assert.equal(result.code, 0, result.output.slice(-1000))
+      assert.equal(result.code, 1, result.output.slice(-1000))
+      assert.match(result.output, /Cancelled a request for input this run cannot answer: Flow gate/)
       assert.ok(result.trace.some((event) => event.event === "iolaus.dag.run.started"), result.output.slice(-1000))
       assert.ok(!existsSync(join(item.project, ".iolaus")))
     }
@@ -129,7 +132,10 @@ try {
     writeFileSync(join(evidence, "cross-project-runs.json"), JSON.stringify(rows, null, 2))
     const alphaSnapshot = await run("cross-alpha-snapshot", alpha, rows[0].owner_session_id, rows[0].run_id)
     const betaSnapshot = await run("cross-beta-snapshot", beta, rows[1].owner_session_id, rows[1].run_id)
-    assert.equal(alphaSnapshot.code, 0); assert.equal(betaSnapshot.code, 0)
+    for (const snapshot of [alphaSnapshot, betaSnapshot]) {
+      assert.equal(snapshot.code, 1)
+      assert.match(snapshot.output, /Cancelled a request for input this run cannot answer: Flow gate/)
+    }
     assert.ok(alphaSnapshot.output.includes(rows[0].run_id) && !alphaSnapshot.output.includes(rows[1].run_id), "alpha snapshot leaked beta run")
     assert.ok(betaSnapshot.output.includes(rows[1].run_id) && !betaSnapshot.output.includes(rows[0].run_id), "beta snapshot leaked alpha run")
     const foreign = await run("cross-alpha-foreign-snapshot", alpha, rows[0].owner_session_id, rows[1].run_id)

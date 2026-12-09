@@ -31,7 +31,7 @@ export function sessionState(goal: ReturnType<typeof readGoal>, role: ReturnType
     lines.push(`DAG run ${run.runID} "${run.name}" is ${run.status}${run.definition.directory ? ` in ${run.definition.directory}` : ""}; open nodes: ${open.join(", ") || "none"}`)
   }
   if (!lines.length) return undefined
-  return `Iolaus state of this session, kept current by the plugin; work in these runs continues in the background. Inspect runs with iolaus_flow snapshot or node. Stay available if a gate or question may need you; wait blocks through both. Approve or reject only on the user's word. Use reply for a recorded question and steer only for unsolicited supplements to eligible active nodes.
+  return `Iolaus state of this session, kept current by the plugin; work in these runs continues in the background. Inspect runs with flow_inspect and optional node_id. Stay available if a gate or question may need you; wait:true blocks through both. Use flow_control to approve or reject only on the user's word, reply to a recorded question, or steer only for unsolicited supplements to eligible active nodes.
 ${lines.map((line) => `- ${line}`).join("\n")}`
 }
 
