@@ -1,0 +1,273 @@
+# Iolaus for OpenCode
+
+[English](./README.md) | 简体中文
+
+Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的主代理（Primary Agent）、显式工作流模式、按模型家族路由的提示词、本地持久化 Flow DAG 运行时以及实时 TUI。上游来源归属与保留模块映射详见 [`NOTICE.md`](./NOTICE.md)（本仓库不分发上游历史源码快照）。
+
+## 1. 快速开始
+
+### 环境要求
+
+- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（已在 `2.4.6` / `2.5.0` 验证；TUI 同时支持 `opencode-native` 预览宿主）
+- **运行时 Peer 依赖**：`effect` `4.1.0`、`@opentui/core` `>=0.9.9`、`@opentui/solid` `>=0.9.9`
+
+### 在 OpenCode 中安装
+
+将 `opencode-iolaus`（如需 Flow 侧边栏、输入框状态栏及交互弹窗，可一并添加 `opencode-iolaus/tui`）写入 `opencode.json` 或 `opencode.jsonc`：
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["opencode-iolaus", "opencode-iolaus/tui"]
+}
+```
+
+### 配置模型通道（Model Lanes）
+
+创建 `~/.iolaus/iolaus.json`（或 `$IOLAUS_HOME/iolaus.json`）为各代理和分类通道分配模型。每条通道均支持 `"provider/model"` 或 `"provider/model#variant"` 字符串、`{ "model", "variant" }` 对象，或有序数组（首项为主模型，其余项在 Flow 节点发生故障时按顺序作为运行时回退模型）：
+
+```json
+{
+  "models": {
+    "agents": {
+      "sisyphus": { "model": "anthropic/claude-opus-5-5", "variant": "max" },
+      "oracle": "openai/gpt-5.6-sol#xhigh",
+      "momus": "openai/gpt-5.6-sol#high"
+    },
+    "categories": {
+      "quick": ["openai/gpt-6-luna-fast#low", "deepseek/deepseek-flash"],
+      "deep-low": "anthropic/claude-sonnet-4-5",
+      "writing": "anthropic/claude-fable-5-1"
+    }
+  }
+}
+```
+
+- **配置优先、快速失败（Fail-closed）**：Iolaus 不内置默认模型链。`iolaus.json` 中未配置的通道不会被注册；任何指向未配置通道的 Flow 节点都会在校验阶段报错 `model_unavailable`。
+- **宿主隔离**：Iolaus 以裸通道 ID（`sisyphus`、`oracle`、`quick` 等）注册代理，且仅替换宿主的 `explore` 代理。OpenCode 原生的 `build`、`plan`、默认模型及原生工具均保持不变。在 `iolaus.json` 中设置 `{ "enabled": false }` 可全局禁用插件。
+
+## 2. 工作流与命令
+
+Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行。在顶层会话中执行工作流命令时，会话会切换至对应主代理并保留当前模型；在子会话或子代理（subagent）会话中，斜杠命令仅作为普通提示词文本处理。
+
+| 工作流 | 主代理 | 斜杠命令 | 关键词别名 |
+| --- | --- | --- | --- |
+| 通用执行 | **Sisyphus** | `/ultrawork <task>`, `/mass-ulw <task>` | `ulw <task>`, `ultrawork <task>`, `mass-ulw <task>` |
+| 自主目标循环 | **Hephaestus** | `/goal <task>`, `/goal pause\|resume\|clear` | — |
+| 先规划后实施 | **Prometheus → Atlas** | `/hyperplan <request>`，随后 `/start-work <plan>` | `ulw plan <request>`, `ulw-plan <request>`, `ulw-execute <plan>` |
+| 并行分支团队 | *（调用方保留控制权）* | `/team <task>` | — |
+
+### Ultrawork 档位参数
+
+`/ultrawork`（以及 `ulw` / `/ulw` / `/ultra`）默认使用 **light** 模式（不附带额外审阅节点，由实现者直接运行验证）。可通过前置选项锁定档位：
+
+- `ulw heavy <task>` 或 `ulw --heavy <task>` — 启用审阅、同会话修复以及仅针对增量变更（Delta-only）的复审。
+- `ulw light <task>` 或 `ulw --light <task>` — 显式锁定轻量执行，不额外启动审阅节点。
+- `ulw --no-review <task>` — 跳过审阅，即使前面已传入 `--heavy` 亦然。
+
+裸关键词 `heavy` / `light` 仅在紧跟模式前缀且后面接任务内容时生效；类似 `ulw fix heavy query` 的表述会完整保留这些词作为任务文本。
+
+### 角色边界（代码级强制执行）
+
+- **Sisyphus**：通用协调者，负责 `/ultrawork` 与 `/mass-ulw`。在 `/mass-ulw` 中，Sisyphus 通过 `tools.flow.start` 编排显式的多阶段依赖图，在前一阶段收敛后再依次启动下一阶段。
+- **Hephaestus**：适用于任意模型的自主目标循环代理。每次顶层请求都会在 `iolaus.db` 中创建或更新当前激活的目标；当会话即将进入空闲时自动续跑（最多 `50` 次续跑，连续 `3` 轮未调用工具则自动暂停）。其自身发起的活跃子代理、图像、Code Mode 及视频任务会在循环决策前先完成执行。内置 `get_goal`、`create_goal` 和 `update_goal`（`complete` / `paused` / `active`）。
+- **Prometheus**：只读规划代理，负责 `/hyperplan`。仅允许写入 `.iolaus/plans/`、`CONTEXT.md`、`CONTEXT-MAP.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。其余写入、Shell 命令、已应用的 codemod 修改以及非规划类 Flow 模板均会被拦截；其派生的子会话同样继承只读规划约束。计划遵循 `.iolaus/plans/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
+- **Atlas**：计划执行代理，负责 `/start-work <plan>`。在未授权的 `/start-work` 运行外保持只读。运行时会校验计划合法性，按 `Blocked by` 顺序为每个工单创建独立的全新 Atlas 会话，并行执行 Momus 的 Standards 与 Spec 审查；若审查失败则运行单次 `fix` 修复（单工单计划会复用原工单会话），最终停在 `accept` 人工关卡。支持的参数：
+  - `--worktree [path]` — 在分支 `iolaus/<plan>` 对应的隔离 Git worktree 中执行。
+  - `--parallel` — 跨不同目标仓库并行执行，同时保持同一仓库内工单串行。
+  - `--light` — 单工单计划跳过独立审阅；多工单计划将 Standards 与 Spec 合并为单个 `review` 节点。
+  - `--no-review` — 工单完成后直接进入 `accept` 关卡。
+  - `--make-pr` — 隐含 `--worktree`；在 `accept` 通过后提交、推送并通过 `gh pr create` 创建附带验证证据的 PR。
+  - `--ship` — 隐含 `--make-pr`；持续监听 `gh pr checks`、修复分支上的 CI 失败项、以 merge commit 方式合并 PR 并清理 worktree。
+
+### 委派层级
+
+所有非主代理——包括专家代理（`oracle`、`librarian`、`explore`、`metis`、`momus`、`multimodal-looker`、`sisyphus-junior`）及分类通道（`visual-engineering`、`ultrabrain`、`deep-low`、`deep-high`、`artistry`、`quick`、`unspecified-low`、`unspecified-high`、`writing`）——均属于共享的下层执行者（lower workers）。
+
+- **主代理（Primary）**可委派给下层执行者或自身（作为内部工作者），但绝不能委派给其他主代理。
+- **下层执行者**（及其任何后代会话）不得调用任何主代理。
+- **Atlas** 的工单执行仅允许在由顶层 Atlas 会话针对有效计划启动的 `/start-work` 运行内部进行。
+
+## 3. 持久化 Flow 编排
+
+Iolaus Flow 使用按项目目录隔离的 SQLite WAL（`IOLAUS_HOME/iolaus.db`）持久化本地多代理 DAG，并提供共享 `"iolaus_flow"` 权限的双界面拆分 API（不再存在旧版 `iolaus_flow` 单一工具）：
+
+1. **编排接口（Code Mode `tools.flow.*`）**：
+   - 固定入口编排工具：`tools.flow.start(spec)`、`tools.flow.template(input)`（传入 `dryRun: true` 可在启动前预览并修改展开后的图定义），以及 `tools.flow.amend({ run_id, ...spec })`。
+   - 非固定只读辅助工具：`tools.flow.snapshot({ run_id, verbose? })` 与 `tools.flow.node({ run_id, node_id })`。
+
+```javascript
+await tools.flow.start({
+  name: "update settings validation",
+  stages: [
+    [
+      { id: "read", agent: "explore", prompt: "Map settings validation patterns." },
+      { id: "tests", agent: "explore", prompt: "Map settings tests and fixtures." }
+    ],
+    {
+      id: "implement",
+      agent: "deep-low",
+      prompt: "Implement the requested validation and run relevant checks."
+    }
+  ],
+  review: { mode: "agent", maxRounds: 3 },
+  gate: "Accept the validated changes?"
+})
+```
+
+`stages` 中的顶层条目按顺序执行，内层数组中的节点并行执行，并自动绑定上一阶段的结果（`gate` 节点除外）。可在节点上通过 `after` 覆盖默认阶段顺序并绑定指定上游结果，使用 `inputs: false` 关闭自动绑定，或改用原始 `nodes` + `loop` 替代 `stages` 以实现自定义 `when` 条件分支。节点的 `model` 覆盖为可选项——省略 `model` 时会直接继承通道在 `iolaus.json` 中配置的模型与回退链（`fallbackModels` 统一在 `iolaus.json` 中配置，不在节点定义中编写）。
+
+#### 内置模板
+
+| 模板 | 流程结构 | 默认审阅 | 关键参数 |
+| --- | --- | --- | --- |
+| `ultrawork` | `work` → *（可选 review/fix）* → `accept` gate | 关闭（默认 `tier: "light"`）；设为 `heavy` 时为 `judge` | `tier`, `review`, `reviewKind`, `reviewSessionMode`, `fixSessionReuse`, `iterations`, `gate`, `executor`, `reviewer`, `dryRun` |
+| `hyperplan` | `members`（分析 → 交叉质询 → 辩护）→ `metis` 提炼 → `prometheus` 规划 → `review` → `approve` gate | `agent`（`same-session`） | `members`（2–8 个不重复通道）, `reviewer`, `review`, `reviewKind`, `reviewSessionMode`, `gate`, `dryRun` |
+| `team` | `split`（主控）→ 并行 `member<n>` worktree → `integrate` worktree → `review` → `accept` gate | `judge` | `members`（2–8 个通道，允许重复）, `lead`, `reviewer`, `review`, `reviewKind`, `reviewSessionMode`, `gate`, `dryRun` |
+| `goal-review` | `work`（默认 `hephaestus`）→ `review` → `accept` gate | `judge` | `executor`, `reviewer`, `review`, `reviewKind`, `reviewSessionMode`, `fixSessionReuse`, `iterations`, `gate`, `dryRun` |
+| `plan-review` | `prometheus` 规划 → `review` → `approve` gate → `execute` | `judge` | `executor`, `reviewer`, `review`, `reviewKind`, `reviewSessionMode`, `fixSessionReuse`, `iterations`, `gate`, `dryRun` |
+
+> **提示**：`plan-review` 在同一张图中同时包含 Prometheus 和 Sisyphus，因此主代理会受委派层级规则限制而被禁止直接启动。标准的“先规划后实施”流程请使用 `/hyperplan` 配合 `/start-work`。
+
+2. **运行时操作（原生工具 `flow_inspect` 与 `flow_control`）**：
+   - **非阻塞执行与通知**：`start` 与 `template` 会立即返回 `runID`，同时前沿节点在后台继续调度执行。只要存在活跃运行的 Flow，属主会话（owner session）就会保持工作挂起态（working hold），并接收持久化的队列通知——完成、失败、等待关卡及子节点提问会唤醒属主，而取消通知与救援通知则保持静默。
+   - **`flow_inspect({ run_id, node_id?, wait?, verbose? })`**：默认返回精简摘要；传入 `verbose: true` 返回完整运行/事件/干预（steering）详情；传入 `node_id` 返回单个节点记录；传入 `wait: true` 则阻塞等待直至进入终态（不能与 `node_id` 同时使用）。
+   - **`flow_control({ action, run_id, ... })`**：
+     - `reply` — 回答子节点发起的 `iolaus_ask` 提问（`node_id`、`answer`，可选 `question_id`）。
+     - `approve` / `reject` — 根据用户的明确决定放行或拒绝等待中的 `gate`（宿主支持 `session.form` 时也会同步弹出原生审批表单）。
+     - `steer` — 向正在运行的会话型代理节点发送实时补充指令（`node_id`、`text` 及持久化 `request_id`），且不改变其代理或模型。使用相同的 `request_id`、`node_id` 和 `text` 重发具有幂等性；参数不一致则会校验失败。对未入队完成、已收敛、`gate`/`judge`、观察态批次、规划会话或 Atlas `/start-work` 运行均会拒绝。
+     - `retry` / `cancel` / `resume` — 从头重试失败或中断的节点（会重置下游结果）、取消活跃运行及其子会话树，或恢复已暂停的运行。
+   - **锁定子节点目录**：受调度执行的 Flow 子节点拥有调度器锁定的工作目录，禁止调用 `opencode_session_move`；请改用绝对路径、Shell `workdir` 或在节点上配置 `directory` / `reference`。
+
+### 可靠性、审阅与效率机制
+
+- **动态审阅循环**：启用审阅的运行从第 1 轮审阅开始，一旦出现 `VERDICT: FAIL`，即动态追加修复（fix）+ 审阅（review）轮次（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名（blocker signature），会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点（continuation judge）输出 `DECISION: CONTINUE`（而非 `DECISION: STOP`）才能解锁第 3 轮；后续审阅仅接收增量复审指令（Delta-only）与 Git 状态锚点。
+- **同会话复用（`sessionFrom`）**：Agent 类型审阅节点默认采用 `"same-session"` 复用模式（延续执行者的子会话，并在需要时切换代理/模型及刷新元数据，权限允许时亦支持跨目录 `session.move`）。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭。上下文预算、压缩次数与可用性安全阀会在变更前自动回退为全新会话。
+- **模型回退、身份校验与救援机制**：
+  - `verify` 始终校验代理身份、执行令牌（execution token）与工作目录；仅当显式覆盖了节点 `model` 时才校验模型身份（若仅发生纯模型漂移，会切回对应通道配置的模型链以新会话重试）。
+  - 若在 `iolaus.json` 中配置了回退链，当发生提供商失败或空回复时，会在**同一子会话**内通过 `session.switchModel` 沿回退链继续执行，完整保留任务历史、补充指令（steer）与已完成的工具副作用。
+  - 当 `deep-low` 节点无法依据现有证据敲定核心决策时，可在回复末尾输出 `ESCALATE: deep-high`，携带已收集的发现升级至 `deep-high` 重新运行。
+  - 启用 `"rescue": { "ownerModel": true }`（默认关闭）后，当节点耗尽回退链与重试次数时，每个节点生命周期可获得最后一次使用属主会话当前模型的同会话续跑机会（绝不用于 `judge`、`gate`、观察态调用、规划运行或 `/start-work`）。
+- **零 Token `claimReceipt` 校验**：在 SQLite（`session_receipts`，保留 30 天）中记录文件变更与验证命令，并在代理节点收敛时核查完成声明（默认 `"nudge"` 模式，`maxNudges` 为 `1` 或 `2`；也可设为 `"shadow"` 仅记录未验证声明，或 `"off"` / `false` 关闭）。
+- **实时会话状态（`iolaus.state`）**：将活跃或暂停的目标、会话角色以及未完结的 Flow 运行/节点同步至会话指令条目，并在压缩（compaction）与回退（revert）后保持有效。
+
+## 4. Flow TUI 与观察态子代理调用
+
+在 OpenCode 的 `plugins` 列表中启用 `"opencode-iolaus/tui"`，即可开启 Flow 侧边栏、输入框状态栏及交互式弹窗：
+
+- **Flow**：通过 `tools.flow.start`、`tools.flow.template` 或 `/start-work` 创建的受调度 DAG 运行。
+- **Calls**：原生 `subagent` 调用的只读观察批次，按用户请求或经过校验的源 Flow ID 分组。通过 `sessionID` 发起的原生后续追问会以新尝试次数重新打开原节点/批次，且父会话需等待其整个子代理子树全部空闲后才收敛。观察态批次不可被调度、重试、恢复或修改。
+
+### TUI 快捷键与交互速查表
+
+| 上下文 | 按键 / 操作 | 行为 |
+| --- | --- | --- |
+| 全局 / 侧边栏 | `<leader>d`（或命令面板） | 打开当前活跃或待处理的 Flow 详情，或打开 **All Flows** 列表（`Iolaus Flow: show details` / `Iolaus Flow: all flows`） |
+| 侧边栏 / 输入栏 | 点击运行项或节点 | 打开 Flow 弹窗（点击侧边栏节点会直接展开对应节点详情） |
+| All Flows 列表 | `j` / `k`（或 `↑` / `↓`）、`PgUp` / `PgDn` | 上下选择运行项 / 半页滚动 |
+| All Flows 列表 | `Enter` / `o` | 打开所选运行项 |
+| All Flows 列表 | `f` | 循环切换筛选条件（`All` / `Flows` / `Calls`） |
+| All Flows 列表 | `m`（或点击最后一行） | 加载下一页更早的历史运行记录 |
+| Flow 弹窗 | `j` / `k`（或 `↑` / `↓`） | 选择节点卡片（同时标出上游 `↑` 与下游 `↓` 连线） |
+| Flow 弹窗 | `Enter` / `Space` / `d`（或点击卡片） | 打开/切换节点详情（宽屏终端显示右侧分栏抽屉，窄屏显示全屏详情页） |
+| Flow 弹窗（详情面板） | `t` | 在 **Result** 与 **Task** Markdown 标签页间切换 |
+| Flow 弹窗 | `o`（或在详情内按 `Enter`） | 跳转打开所选子会话 |
+| Flow 弹窗 | `a` / `r` | 批准（Approve）或拒绝（Reject）等待中的关卡 |
+| Flow 弹窗 | `i` / `p` | 回答等待中的子节点提问（`i`）或处理待定的宿主权限/表单提示（`p`） |
+| Flow 弹窗 | `c` | 取消当前活跃 Flow（需确认） |
+| Flow 弹窗 | `PgUp` / `PgDn` | 滚动详情面板（详情打开时）或滚动流程图（详情关闭时） |
+| Flow 弹窗 | `Backspace` / `h` | 从窄屏详情页返回流程图，或返回 All Flows 列表 |
+| 任意弹窗 | `Esc` | 先关闭详情面板返回流程图；再次按 `Esc` 关闭弹窗并恢复输入草稿与光标位置 |
+
+## 5. 多仓库协同（Home Repo）
+
+在单一 Home Repo 工作区内协调多个本地仓库的工作：
+
+- **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。在节点上设置 `worktree: true` 会基于该节点目标仓库的 `HEAD` 创建分支 `iolaus/<run8>-<node>`。
+- **跨仓库 `/start-work` 计划**：在 `.iolaus/plans/<slug>/tickets/NN-<name>.md` 的工单中添加 `**Repo:** <alias>`（省略则指向 Home Repo）。权威计划文件始终保留在 Home Repo 中，绝不会复制到外部仓库。
+  - `--parallel` 并发执行不同仓库，同时按依赖顺序串行执行同一仓库内的工单。
+  - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree。
+  - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各个仓库创建并管理 PR。
+- **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
+- **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 即可盘点并初始化/审计 Home Repo（含可选的前端/设计与 PostgreSQL/DBA 基线检查）。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
+
+## 6. 内置代码工具与编辑后校验
+
+| 工具 / 功能 | 暴露方式 | 行为与控制项 |
+| --- | --- | --- |
+| **`ast_grep`**（`search`、`rewrite`、`scan`） | Code Mode `tools.ast_grep.*` | 使用本地 `ast-grep` 二进制文件（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。`rewrite` 默认为 dry-run（设置 `apply: true` 时会逐文件复核 `edit` 权限）。可通过 `"astGrep": false` 禁用。 |
+| **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（仅限 `librarian`） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
+| **远程 MCP**（`context7`、`grep_app`） | Code Mode `tools.context7.*`、`tools.grep_app.searchGitHub` | 自动注册 `mcp.context7.com`（可选 `CONTEXT7_API_KEY`）与 `mcp.grep.app`，若用户已定义同名服务则跳过。查询请求会离开本机。可通过 `"mcps": [...]` 选择或设为 `[]` 禁用。 |
+| **编辑后 `verify`** | 挂载于 `edit`、`write`、`patch`、`apply_patch` 的钩子 | 从最近的标记文件目录自动探测 `tsc`（`tsconfig.json`）、`biome`、`eslint`、`ruff`、`cargo check` 与 `go vet`，并检测“复述请求式”冗余注释（如 "as requested by..."）。支持自定义无 Shell 的 `argv` / JSON 检查器，或通过 `"verify": false` 禁用。 |
+
+## 7. 配置参考
+
+### 文件位置
+
+| 路径 | 用途 |
+| --- | --- |
+| `$IOLAUS_HOME/iolaus.json` *（默认 `~/.iolaus/iolaus.json`）* | 全局配置（功能开关、模型分配、校验规则）。缺失时自动初始化为 `{}`，绝不覆盖现有文件，启用严格 Schema 校验。 |
+| `$IOLAUS_HOME/iolaus.db` *（默认 `~/.iolaus/iolaus.db`）* | 共享 SQLite WAL 存储，用于持久化 DAG 运行、会话角色、Hephaestus 目标与验证凭证。 |
+| `<project>/.iolaus/plans/` | 由 Prometheus 编写并由 `/start-work` 执行的权威计划目录（仅在写入时创建）。 |
+| `<project>/.iolaus/evidence/` | 隔离环境 QA 验收凭证与证据产物目录（仅在写入时创建）。 |
+
+旧版按项目存放的配置/状态文件以及 `~/.iolaus/state.db` 均会被忽略。用户技能与跨会话记忆仍由 OpenCode 及你配置的记忆插件负责。
+
+### 配置项（`iolaus.json`）
+
+| 键名 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `true` | 全局启用或禁用 Iolaus 注册。 |
+| `models` | `{ agents?, categories? }` | `{}` | 将代理/分类通道映射到 `"provider/model[#variant]"`、`{ model, variant }` 或有序回退数组。 |
+| `agents` | `AgentName[]` | 全部 11 个代理 | 指定要注册的 Iolaus 代理子集。 |
+| `categories` | `CategoryName[]` | 全部 9 个分类 | 指定要注册的分类通道子集。 |
+| `modes` | `ModeName[]` | `["ultrawork", "hyperplan", "team", "mass-ulw"]` | 指定要注册的显式工作流模式。 |
+| `astGrep` | `boolean` | `true` | 当检测到 `ast-grep` 二进制文件时，注册 `ast_grep` Code Mode 工具。 |
+| `gh` | `boolean` | `true` | 当 `gh` 已认证登录时，为 `librarian` 注册只读 `gh` Code Mode 工具。 |
+| `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
+| `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
+| `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
+| `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
+| `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |
+| `claimReceipt` | `false \| "off" \| "shadow" \| "nudge" \| { mode?, maxNudges? }` | `{ mode: "nudge", maxNudges: 1 }` | 零 Token 完成声明凭证校验（`maxNudges` 仅接受 `1` 或 `2`）。 |
+
+### 延伸阅读
+
+- [`docs/prompt-design.md`](docs/prompt-design.md) — 提示词结构、模型家族适配校准及修改代理提示词前需核查的规范。
+- [`docs/flow-efficiency-guide.md`](docs/flow-efficiency-guide.md) — 任务分级、按需审阅、同会话复用与完成凭证校验的使用指南（中文）。
+- [`docs/flow-efficiency-design.md`](docs/flow-efficiency-design.md) — Flow 效率机制的架构设计规范。
+- [`NOTICE.md`](NOTICE.md) — 上游来源归属与第三方许可声明。
+
+## 8. 开发与许可协议
+
+### 源码目录结构
+
+| 目录 | 职责 |
+| --- | --- |
+| `src/config/` | 全局配置 Schema、模型通道解析、主目录与计划路径及检查器配置 |
+| `src/host/` | OpenCode 插件注册、MCP/引用仓库适配器及 Promise 到 Effect 的桥接层 |
+| `src/skills/` | 按需启用的内置技能（`@homerepo`）及宿主技能注册 |
+| `src/state/` | 共享 SQLite WAL 表结构及 `iolaus.state` 指令状态同步 |
+| `src/shared/` | 路径边界校验、记录辅助函数、键控锁（keyed locks）与链路追踪 |
+| `src/prompts/` | 代理/模式提示词正文、共享片段及模型家族/变体路由 |
+| `src/dag/` | 持久化 Flow 调度器、编译器、模板、运行器、实时干预（steering）、救援与调用观察 |
+| `src/tui/` | Flow/Calls 弹窗、图布局、节点详情、像素胶囊与模型图标 |
+| `src/roles/` | 层级边界校验、写入/命令守卫、Hephaestus 目标循环与 `/start-work` |
+| `src/verify/`, `src/ast-grep/`, `src/gh/` | 编辑后校验钩子、结构化搜索/重写与只读 GitHub CLI 工具 |
+| `packages/ast-grep-core/` | 内置 `ast-grep` 运行器、模式提示与 search/rewrite/scan 执行器 |
+
+### 验证命令
+
+```bash
+bun install --frozen-lockfile
+bun run typecheck
+bun run check:package
+bun test
+bun pm pack --dry-run
+```
+
+对于运行时改动，位于 `script/qa-*.mjs` 的隔离实机 QA 套件会在沙盒化的 `HOME`/`XDG` 目录中针对构建后的 `dist/` 产物启动真实 OpenCode 会话进行测试。
+
+### 独立性与许可协议
+
+Iolaus 拥有独立的 Git 历史与发布周期，与 OpenCode 或 `oh-my-openagent` 不存在隶属、背书或自动同步关系。衍生自上游的代码继续遵循 [`LICENSE.md`](./LICENSE.md) 中的 **Sustainable Use License**，第三方许可声明完整保留于 [`NOTICE.md`](./NOTICE.md)。
