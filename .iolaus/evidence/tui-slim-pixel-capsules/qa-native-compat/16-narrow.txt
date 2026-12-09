@@ -1,0 +1,30 @@
+
+
+
+
+   ‹ All flows                                                              ✕
+  ? Native Compatibility
+  ━━━━━━ 9/12 · waiting reply & approval · 28s       @repo   ⎇ feature/native
+  Awaiting reply: node-2 · Native card...g host prompt: node-3 · Native card 3
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ⏸ node-1 · Native card 1                                     »  │
+  │  Result    Task                                    ✓ Approve   × Reject  │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Waiting approval · gate · quick · ◎ openai/gpt-6            █ │
+  │  Flow      After: node-0  ·  Next: node-2                                │
+  │                                                                          │
+  │ Approval request                                                         │
+  │ Approve native compatibility?                                            │
+  │                                                                          │
+  │ RESULT_1                                                                 │
+  │                                                                          │
+  │ Result line 0                                                            │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+                                                                         2.5.0
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2waitingt0s

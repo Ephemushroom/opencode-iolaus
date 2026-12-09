@@ -689,6 +689,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   clocks align separately at the right. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
+  Kind/progress badges in the list and Composer use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
+  area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel. Pixel column budgets follow snug glyph
+  metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
+  Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
+  tmux/plain/JS-native hosts retain text badges; the Composer adds one bottom padding row only without pixel support.
+  Arbitrary-text capsules stay text. Regenerate the <15 KB glyph atlas with `script/sync-capsule-glyphs.mjs`.
+  `composer-line.tsx` owns both Composer components; the published `tui` entrypoint exports only `default`.
   `m` or the list's
   last row loads the next older page in place. `<leader>d` opens active or actionable
   details first and otherwise opens the list; the palette can open either.

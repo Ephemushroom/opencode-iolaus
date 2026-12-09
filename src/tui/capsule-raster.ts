@@ -1,0 +1,133 @@
+import { inflateSync } from "node:zlib"
+import { CAPSULE_GLYPHS } from "./capsule-glyphs.generated"
+
+type RGB = readonly [number, number, number]
+type GlyphKey = keyof typeof CAPSULE_GLYPHS.glyphs
+const masks = new Map<GlyphKey, Uint8Array>()
+const clamp = (value: number) => Math.max(0, Math.min(1, value))
+
+function glyphMask(key: GlyphKey) {
+  let pixels = masks.get(key)
+  if (!pixels) {
+    pixels = inflateSync(Buffer.from(CAPSULE_GLYPHS.glyphs[key].alpha, "base64"))
+    masks.set(key, pixels)
+  }
+  return pixels
+}
+
+function roundedBox(horizontal: number, vertical: number, halfWidth: number, halfHeight: number, radius: number) {
+  const deltaX = Math.abs(horizontal) - halfWidth + radius
+  const deltaY = Math.abs(vertical) - halfHeight + radius
+  return Math.hypot(Math.max(deltaX, 0), Math.max(deltaY, 0)) + Math.min(Math.max(deltaX, deltaY), 0) - radius
+}
+
+function segment(horizontal: number, vertical: number, startX: number, startY: number, endX: number, endY: number) {
+  const deltaX = endX - startX, deltaY = endY - startY
+  const along = clamp(((horizontal - startX) * deltaX + (vertical - startY) * deltaY) / (deltaX * deltaX + deltaY * deltaY))
+  return Math.hypot(horizontal - startX - along * deltaX, vertical - startY - along * deltaY)
+}
+
+function iconDistance(icon: string, horizontal: number, vertical: number) {
+  const stroke = 0.13
+  if (icon === "◈") return Math.min(Math.abs((Math.abs(horizontal) + Math.abs(vertical) - 0.82) / Math.SQRT2) - 0.12,
+    (Math.abs(horizontal) + Math.abs(vertical) - 0.26) / Math.SQRT2)
+  if (icon === "▶") return Math.max(-horizontal - 0.48, (horizontal + Math.abs(vertical) * 1.4 - 0.72) / Math.hypot(1, 1.4))
+  if (icon === "⏸") return roundedBox(Math.abs(horizontal) - 0.30, vertical, 0.13, 0.65, 0.04)
+  if (icon === "✗") return Math.min(segment(horizontal, vertical, -0.5, -0.5, 0.5, 0.5), segment(horizontal, vertical, -0.5, 0.5, 0.5, -0.5)) - stroke
+  return Math.min(segment(horizontal, vertical, -0.55, -0.65, -0.55, 0.28), segment(horizontal, vertical, -0.55, 0.28, 0.62, 0.28),
+    segment(horizontal, vertical, 0.25, -0.09, 0.62, 0.28), segment(horizontal, vertical, 0.25, 0.65, 0.62, 0.28)) - stroke
+}
+
+function areaAlpha(key: GlyphKey, left: number, top: number, right: number, bottom: number) {
+  const glyph = CAPSULE_GLYPHS.glyphs[key], pixels = glyphMask(key)
+  let total = 0
+  for (let row = Math.max(0, Math.floor(top)); row < Math.min(glyph.height, Math.ceil(bottom)); row++) {
+    const vertical = Math.min(row + 1, bottom) - Math.max(row, top)
+    for (let column = Math.max(0, Math.floor(left)); column < Math.min(glyph.width, Math.ceil(right)); column++) {
+      total += pixels[row * glyph.width + column] * vertical * (Math.min(column + 1, right) - Math.max(column, left))
+    }
+  }
+  return total / ((right - left) * (bottom - top) * 255)
+}
+
+export function capsuleCanvas(cols: number, cellWidth: number, cellHeight: number) {
+  return { width: Math.max(1, Math.round(cols * cellWidth)), height: Math.max(1, Math.round(cellHeight)) }
+}
+
+function capsuleMetrics(text: string, icon: string | undefined, height: number) {
+  const keys: GlyphKey[] = text === "Flow" || text === "Calls" ? [text] : [...text].map((character) => {
+    if (!Object.hasOwn(CAPSULE_GLYPHS.glyphs, character)) throw new Error(`Unsupported capsule glyph: ${character}`)
+    return character as GlyphKey
+  })
+  if (icon && !["◈", "↳", "▶", "⏸", "?", "✗"].includes(icon)) throw new Error(`Unsupported capsule icon: ${icon}`)
+  const pillHeight = Math.max(1, Math.round(height * 0.68))
+  const glyphs = keys.map((key) => CAPSULE_GLYPHS.glyphs[key])
+  const advance = glyphs.reduce((sum, glyph) => sum + glyph.advance, 0)
+  const top = Math.min(...glyphs.map((glyph) => glyph.top))
+  const bottom = Math.max(...glyphs.map((glyph) => glyph.top + glyph.height))
+  const capHeight = pillHeight * 0.56
+  const naturalScale = capHeight / CAPSULE_GLYPHS.capHeight
+  const naturalWidth = advance * naturalScale + (icon ? capHeight * 1.45 : 0)
+  return { keys, pillHeight, advance, top, bottom, capHeight, naturalScale, naturalWidth }
+}
+
+export function pixelCapsuleCols(text: string, icon: string | undefined, textCols: number, cellWidth: number, cellHeight: number): number {
+  if (cellWidth <= 0) return textCols
+  try {
+    const { pillHeight, naturalWidth } = capsuleMetrics(text, icon, cellHeight)
+    const targetPillWidth = Math.max(pillHeight, naturalWidth + pillHeight * 0.86)
+    const inset = Math.max(1, cellHeight * 0.06)
+    return Math.min(textCols, Math.max(3, Math.ceil((targetPillWidth + inset * 2) / cellWidth)))
+  } catch {
+    return textCols
+  }
+}
+
+export function rasterizeCapsule(text: string, icon: string | undefined, width: number, height: number, surface: RGB, bg: RGB, fg: RGB, iconFg: RGB = fg) {
+  const { keys, pillHeight, advance, top, bottom, capHeight, naturalScale, naturalWidth } = capsuleMetrics(text, icon, height)
+  const inset = Math.min(width * 0.05, Math.max(1, height * 0.06))
+  const pillWidth = Math.min(width - inset * 2, Math.max(pillHeight, Math.round(naturalWidth + pillHeight * 0.96)))
+  const padding = Math.min(pillHeight * 0.35, pillWidth * 0.12)
+  const fit = Math.min(1, Math.max(0.01, pillWidth - padding * 2) / naturalWidth)
+  const scale = naturalScale * fit, iconSize = capHeight * fit, gap = iconSize * 0.45
+  const contentWidth = advance * scale + (icon ? iconSize + gap : 0)
+  const contentLeft = (width - contentWidth) / 2
+  const baseline = height / 2 - (top + bottom) * scale / 2
+  const pixels = new Uint8Array(width * height * 4)
+  const blend = (column: number, row: number, color: RGB, alpha: number) => {
+    const offset = (row * width + column) * 4
+    for (let channel = 0; channel < 3; channel++) pixels[offset + channel] = Math.round(pixels[offset + channel] + (color[channel] - pixels[offset + channel]) * alpha)
+  }
+  for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+    const offset = (row * width + column) * 4
+    pixels.set([...surface, 255], offset)
+    const alpha = clamp(0.5 - roundedBox(column + 0.5 - width / 2, row + 0.5 - height / 2, pillWidth / 2, pillHeight / 2, Math.min(pillHeight, pillWidth) / 2))
+    blend(column, row, bg, alpha)
+  }
+  const drawGlyph = (key: GlyphKey, left: number, baseline: number, scale: number, color: RGB) => {
+    const glyph = CAPSULE_GLYPHS.glyphs[key]
+    const startX = left + glyph.left * scale, startY = baseline + glyph.top * scale
+    for (let row = Math.max(0, Math.floor(startY)); row < Math.min(height, Math.ceil(startY + glyph.height * scale)); row++) {
+      for (let column = Math.max(0, Math.floor(startX)); column < Math.min(width, Math.ceil(startX + glyph.width * scale)); column++) {
+        blend(column, row, color, areaAlpha(key, (column - startX) / scale, (row - startY) / scale, (column + 1 - startX) / scale, (row + 1 - startY) / scale))
+      }
+    }
+  }
+  if (icon === "?") {
+    const glyph = CAPSULE_GLYPHS.glyphs["?"]
+    drawGlyph("?", contentLeft + (iconSize - glyph.advance * scale) / 2, height / 2 - (glyph.top + glyph.height / 2) * scale, scale, iconFg)
+  } else if (icon) {
+    const half = iconSize / 2
+    for (let row = Math.max(0, Math.floor(height / 2 - half)); row < Math.min(height, Math.ceil(height / 2 + half)); row++) {
+      for (let column = Math.max(0, Math.floor(contentLeft)); column < Math.min(width, Math.ceil(contentLeft + iconSize)); column++) {
+        blend(column, row, iconFg, clamp(0.5 - iconDistance(icon, (column + 0.5 - contentLeft - half) / half, (row + 0.5 - height / 2) / half) * half))
+      }
+    }
+  }
+  let cursor = contentLeft + (icon ? iconSize + gap : 0)
+  for (const key of keys) {
+    drawGlyph(key, cursor, baseline, scale, fg)
+    cursor += CAPSULE_GLYPHS.glyphs[key].advance * scale
+  }
+  return pixels
+}

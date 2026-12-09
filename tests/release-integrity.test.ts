@@ -46,6 +46,11 @@ test("release checker accepts the public surface and retained metadata key prefi
   expect(JSON.parse(check()).verdict).toBe("PASS")
 })
 
+test("published TUI entrypoint exposes only default", () => {
+  const output = execFileSync(process.execPath, ["-e", 'console.log(JSON.stringify(Object.keys(await import("./dist/tui.js"))))'], { cwd: root, encoding: "utf8" })
+  expect(JSON.parse(output)).toEqual(["default"])
+})
+
 test("release checker enforces compat-safe TUI imports", () => {
   expect(() => check(({ files }) => { files["dist/tui.js"] = "export default {}" })).toThrow("TUI RPC must use the compat-safe subpath")
   for (const path of ["@opencode/plugin", "effect", "effect/Effect"]) {
