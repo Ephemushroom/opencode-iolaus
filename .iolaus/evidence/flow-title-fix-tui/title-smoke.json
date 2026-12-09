@@ -1,0 +1,17 @@
+{
+  "verdict": "PASS",
+  "untitledSummary": "Complete video template flow",
+  "display": {
+    "primary": "review",
+    "secondary": "← frontend-impl",
+    "heading": "review"
+  },
+  "sessionTitle": "↳ Improve settings · review-stage2",
+  "headersOnly": "undefined",
+  "titleDescriptions": "present",
+  "buildHashes": {
+    "index": "f0889c9887e03d082aa4ffd16919573269c0d137dbe9bc9f6b0168ea1ea6f0e9",
+    "prompts": "e98abd5b814b2a41a3f6c5d6455d567744ea625c740ad71836ae9b2f2def07a9",
+    "tui": "1c078f27665cdd49550dc1d297d6a748ee2d65fd4768bf2304db4d22459973b7"
+  }
+}

@@ -129,7 +129,7 @@ export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "tit
   const title = node.title?.replace(/\s+/g, " ").trim() ?? ""
   const name = runName?.replace(/\s+/g, " ").trim() ?? ""
   const generic = !title || title.toLowerCase() === node.id.toLowerCase()
-    || /^(?:do the work|write the plan|review the (?:plan|work|integrated work)|execute the approved plan|split the work|integrate the branches|distill the positions|approve the plan|accept the (?:work|team's branch)|(?:fix|review|judge) round \d+|(?:analyse|attack the others|defend the position|assignment \d+)\s*\([^)]+\))$/i.test(title)
+    || /^(?:review|approve|do the work|write the plan|review the (?:plan|work|integrated work)|execute the approved plan|split the work|integrate the branches|distill the positions|approve the plan|accept the (?:work|team's branch)|(?:fix|review|judge) round \d+|(?:analyse|attack the others|defend the position|assignment \d+)\s*\([^)]+\))$/i.test(title)
   const suffix = `(${node.id})`
   const tagged = !generic && title.toLowerCase().endsWith(suffix.toLowerCase())
   const label = generic ? name : tagged ? title.slice(0, -suffix.length).trimEnd() : title

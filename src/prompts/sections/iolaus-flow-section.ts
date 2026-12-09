@@ -31,10 +31,10 @@ await tools.flow.start({
   "name": "update settings validation",
   "stages": [
     [
-    { "id": "read", "agent": "explore", "prompt": "Map the existing validation pattern in src/settings." },
-    { "id": "tests", "agent": "explore", "prompt": "Map settings test fixtures and how to run them." }
+    { "id": "read", "title": "Map settings validation", "agent": "explore", "prompt": "Map the existing validation pattern in src/settings." },
+    { "id": "tests", "title": "Find settings test fixtures", "agent": "explore", "prompt": "Map settings test fixtures and how to run them." }
     ],
-    { "id": "implement", "agent": "deep-low",
+    { "id": "implement", "title": "Update settings validation", "agent": "deep-low",
       "prompt": "Apply the requested settings validation using the existing pattern. Run the tests and dev server, exercise the page, and report the results." }
   ]
 })
@@ -112,8 +112,8 @@ For review/fix cycles, prefer shorthand \`review\`: it appends an agent review a
 \`\`\`javascript
 await tools.flow.start({
   name: "implement and review",
-  stages: [{id: "work", agent: "deep-low", prompt: "Implement the requested change and verify it."}],
-  review: {mode: "agent", maxRounds: 3},
+  stages: [{id: "work", title: "Implement and verify the change", agent: "deep-low", prompt: "Implement the requested change and verify it."}],
+  review: {title: "Check the change and test evidence", mode: "agent", maxRounds: 3},
   gate: "Accept the verified change?"
 })
 \`\`\`

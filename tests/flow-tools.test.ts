@@ -11,7 +11,7 @@ import { promiseController } from "../src/dag/promise"
 import { runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import { createFlowTools, FLOW_AUTHOR_TOOLS, type FlowToolOptions } from "../src/dag/tool"
 import { reviewVerdictCondition } from "../src/dag/verdict"
-import { flowDefinitionSchema, flowNodeSchema, flowNodeOutputSchema, flowSnapshotOutputSchema, flowStartOutputSchema, flowTemplateOutputSchema } from "../src/dag/flow-schema"
+import { flowDefinitionSchema, flowInputSchema, flowJsonSchema, flowNodeSchema, flowNodeOutputSchema, flowSnapshotOutputSchema, flowStartOutputSchema, flowTemplateOutputSchema, flowTemplateSchema } from "../src/dag/flow-schema"
 import { applyPlanningNotice, denial, inheritPlanning } from "../src/roles/guard"
 import { PLANNING_NOTICE } from "../src/roles/plan"
 import type { DagDefinition, JsonValue } from "../src/dag/types"
@@ -50,6 +50,23 @@ function harness(overrides: Partial<DagRunnerPromise> = {}, options: FlowToolOpt
 }
 
 describe("structured Flow compiler", () => {
+  test("authoring JSON schemas describe human-readable flow and node titles without requiring node titles", () => {
+    const title = { type: "string", description: expect.stringContaining("in the user's language") }
+    const titledNode = expect.objectContaining({ properties: expect.objectContaining({ title: expect.objectContaining(title) }) })
+    expect(flowJsonSchema(flowInputSchema)).toMatchObject({ properties: {
+      name: { type: "string", description: expect.stringContaining("human-readable flow title") },
+      nodes: { items: titledNode },
+      stages: { items: { anyOf: expect.arrayContaining([titledNode]) } },
+      review: { anyOf: expect.arrayContaining([titledNode]) },
+      gate: { anyOf: expect.arrayContaining([titledNode]) },
+    } })
+    expect(flowJsonSchema(flowTemplateSchema)).toMatchObject({ properties: {
+      name: { type: "string", description: expect.stringContaining("Optional human-readable flow title") },
+    } })
+    expect(flowJsonSchema(flowNodeSchema).required).not.toContain("title")
+    expect(flowNodeSchema.safeParse(node("untitled")).success).toBe(true)
+  })
+
   test("authoring accepts an optional model override but reserves fallback chains and lane markers for the IR", () => {
     expect(flowNodeSchema.safeParse(node("work")).success).toBe(true)
     expect(flowNodeSchema.safeParse(node("work", { model: "test/override#high" })).success).toBe(true)

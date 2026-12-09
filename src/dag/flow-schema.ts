@@ -17,7 +17,7 @@ const bindings = z.array(z.strictObject({ node: text, field: z.string().optional
 
 export const flowNodeSchema = z.strictObject({
   id: text,
-  title: z.string().optional(),
+  title: z.string().optional().describe("Short one-line label shown in the flow view and child session title (in the user's language)."),
   kind: z.enum(["agent", "judge", "gate"]).optional(),
   agent: text.optional().describe("Lane or agent id, e.g. deep-low, quick, explore, momus. Omit on gates."),
   model: text.optional().describe("Optional provider/model[#variant] override. Omit to inherit the lane's configured model and fallback chain."),
@@ -42,7 +42,9 @@ export const flowLoopSchema = z.strictObject({
 })
 
 const review = z.strictObject({
-  id: text.optional(), title: z.string().optional(), agent: text.optional().describe("Reviewer lane or agent id; defaults to momus."),
+  id: text.optional(),
+  title: z.string().optional().describe("Short one-line label for the review node in the flow view (in the user's language)."),
+  agent: text.optional().describe("Reviewer lane or agent id; defaults to momus."),
   model: text.optional().describe("Optional provider/model[#variant] override. Omit to inherit the review lane's configured model and fallback chain."),
   mode: z.enum(["agent", "judge"]).optional(), maxRounds: positive.max(MAX_LOOP_ROUNDS).optional(),
   target: text.optional(), prompt: text.optional(), fixPrompt: text.optional(), fixModel: text.optional(),
@@ -51,18 +53,23 @@ const review = z.strictObject({
 })
 
 export const flowInputSchema = z.strictObject({
-  name: text,
+  name: text.describe("Concise, human-readable flow title shown in the flow list and header (in the user's language)."),
   stages: z.array(z.union([flowNodeSchema, z.array(flowNodeSchema).min(1)])).min(1).optional()
     .describe("Sequential stages; an array within a stage runs in parallel. Implicit edges bind the preceding stage's results, except on gates."),
   nodes: z.array(flowNodeSchema).min(1).optional().describe("Raw graph escape hatch. Supply exactly one of nodes or stages."),
   maxParallel: positive.optional(), directory: text.optional(), reference: text.optional(),
   review: z.union([z.boolean(), review]).optional().describe("Appends an agent review by default, with up to three dynamic rounds. Parallel final stages need target for multi-round fixes."),
-  gate: z.union([z.boolean(), text, z.strictObject({ id: text.optional(), title: z.string().optional(), prompt: text })]).optional(),
+  gate: z.union([z.boolean(), text, z.strictObject({
+    id: text.optional(),
+    title: z.string().optional().describe("Short one-line label for the gate node in the flow view (in the user's language)."),
+    prompt: text,
+  })]).optional(),
   loop: flowLoopSchema.optional(),
 })
 
 export const flowTemplateSchema = z.strictObject({
-  template: z.enum(DAG_TEMPLATE_NAMES), task: text, name: text.optional(),
+  template: z.enum(DAG_TEMPLATE_NAMES), task: text,
+  name: text.optional().describe("Optional human-readable flow title shown in the flow list and header (in the user's language)."),
   reviewer: text.optional(), executor: text.optional(), lead: text.optional(),
   reference: text.optional(), directory: text.optional(),
   reviewKind: z.enum(["judge", "agent"]).optional(),

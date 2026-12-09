@@ -129,6 +129,19 @@ test("Calls deduplicate only IDs derived from their title, including truncated a
   expect(runDoingSummary({ ...run, observed: true, status: "running", nodes: [node("1-explore-foo", "running", [], { title: "Explore foo" })] })).toBe("Running: #1 Explore foo")
 })
 
+test("node names omit blank titles and case-insensitive copies of their IDs", () => {
+  expect(displayNodeName({ id: "review", title: "Review", dependsOn: ["frontend-impl"] })).toEqual({
+    primary: "review", secondary: "← frontend-impl", heading: "review",
+  })
+  for (const title of ["plain", "PLAIN", "  Plain  "]) {
+    expect(displayNodeName({ id: "plain", title })).toEqual({ primary: "plain", secondary: "Start node", heading: "plain" })
+  }
+  expect(displayNodeName({ id: "x", title: "  " })).toEqual({ primary: "x", secondary: "Start node", heading: "x" })
+  expect(displayNodeName({ id: "x", title: "  ", dependsOn: ["a", "b"] })).toEqual({ primary: "x", secondary: "← a, b", heading: "x" })
+  expect(displayNodeName({ id: "work", title: "  Build X  " })).toEqual({ primary: "work", secondary: "Build X", heading: "work · Build X" })
+  expect(displayNodeName({ id: "1-explore-foo", title: "  Explore foo  " }, true)).toEqual({ primary: "#1 Explore foo", heading: "#1 Explore foo" })
+})
+
 test("list titles prefer meaningful Calls tasks and retain stable legacy labels", () => {
   const calls = { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" } as const,
     nodes: [node("1-explore-foo", "running", [], { title: " Explore   foo " })] }
