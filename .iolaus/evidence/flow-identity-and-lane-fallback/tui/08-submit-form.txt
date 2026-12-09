@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     IOLAUS_TUI_QA_DONE                                                                                                           ┃                          ┃
+                                                                                                                        IOLAUS_TUI┃  Iolaus Flow          x  ┃
+     Build · GPT-5.5 · 39.5s · 1785.7 tok/s                                                                                       ┃                          ┃
+                                                                                                                        Context   ┃  Enter a finite number.  ┃
+     IOLAUS_TUI_QA_DONE                                                                                                 15 tokens ┃                          ┃
+                                                                                                                        0% used
+     Build · GPT-5.5 · 39.6s · 1860.5 tok/s                                                                             $0.00 spent
+
+     IOLAUS_TUI_QA_DONE                                                                                                  Iolaus
+
+     Build · GPT-5.5 · 39.6s · 1931.8 tok/s                                                                              Recent
+                                                      Form: QA optional numeric fields                 esc               ✓ Flow · TUI question
+  ┃                                                                                                                        1/1 · done in 4s
+  ┃  IOLAUS_TUI_QUESTION_OWNER                        1 field(s) ready                                                   ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+  ┃                                                                                                                        review passed 2/3 · done in 38s
+                                                  ┃   Submit form
+     ✓ execute                                        Open child session                                                  ◈ All flows 2          ctrl+x d ›
+     › flow.start [name=TUI question]                 Cancel host form
+                                                      Back
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 141ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 207ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 29ms · 5000.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

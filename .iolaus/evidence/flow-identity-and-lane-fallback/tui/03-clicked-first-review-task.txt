@@ -1,0 +1,45 @@
+ ⠴ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+     ⏸ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 4/6 · gen 2 · waiting approval · 15s · Review passed 2/3
+     Awaiting approval: approve · Approve the plan
+
+        ╭─ ✓ Done ─────────────────────────────────╮   █ ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        │ ↑ plan                                   │   █ │ ✗ review · Review the plan                                                                  »  │
+        │ Write the plan                           │   █ │  Result    Task                                                                                │
+        │ ◎ prometheus                             │   █ │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ╰──────────────────────────────────────────╯   █ │  Status    Review failed (round 1) · judge · momus · ◎ openai/gpt-5.5                          │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │ You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>.     │
+        ┏━ ✗ Review failed #1 ━━━━━━━━━━━━━━━━━━━━━┓   █ │ Judge it against the task below. Be concrete: name each defect with where it is and what would │
+        ┃ › review                               ⚖ ┃   █ │ fix it. End your reply with exactly one line, either "VERDICT: PASS" or "VERDICT: FAIL",       │
+        ┃ Review the plan                          ┃   █ │ followed by nothing else.                                                                      │
+        ┃ ◎ momus                                  ┃   █ │                                                                                                │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   █ │ A plan passes only if every step is verifiable, no step depends on unstated assumptions, and   │
+                             │                         █ │ the plan covers the whole task.                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Done ─────────────────────────────────╮   █ │ TASK:                                                                                          │
+        │ ↓ plan1                                  │   █ │ IOLAUS_TUI_TASK                                                                                │
+        │ Fix round 1                              │   █ │                                                                                                │
+        │ ◎ prometheus                             │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Review passed #2 ─────────────────────╮   █ │                                                                                                │
+        │   review1                              ⚖ │   █ │                                                                                                │
+        │ Review round 1                           │   █ │                                                                                                │
+        │ ◎ momus                                  │     │                                                                                                │
+        ╰──────────────────────────────────────────╯     │                                                                                                │
+                             │                           │                                                                                                │
+                             ▼                           │                                                                                                │
+        ╭─ ⏸ Waiting approval ─────────────────────╮     │                                                                                                │
+        │   approve                              ◇ │     │                                                                                                │
+  ┃     │ Approve the plan                         │     ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

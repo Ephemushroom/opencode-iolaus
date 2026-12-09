@@ -49,12 +49,17 @@ const stateBlock = (text) => {
 }
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const requests = []
+const identityHolds = new Map(), identityReleased = new Set()
 const node = (id, agent, prompt, extra = {}) => ({ id, title: id, agent, prompt, dependsOn: [], ...extra })
 const CASES = {
   fallback: { action: "create", definition: { name: "QA fallback", nodes: [node("provider", "quick", "QA_FALLBACK_PROVIDER"), node("empty", "quick", "QA_FALLBACK_EMPTY"), node("pinned", "quick", "QA_FALLBACK_PINNED", { model: `openai/${PRIMARY}` })] } },
   escalate: { action: "create", definition: { name: "QA escalate", nodes: [node("decide", "deep-low", "QA_ESCALATE decide the cache design")] } },
   team: { action: "create", template: { template: "team", task: "QA_TEAM build two files", members: ["quick", "quick"], lead: "unspecified-high" } },
   outside: { action: "create", definition: { name: "QA outside", directory: sandbox, nodes: [node("n", "quick", "QA_NEVER")] } },
+  explicitdrift: { action: "create", definition: { name: "QA explicit drift", nodes: [node("work", "quick", "QA_IDENTITY_EXPLICIT", { model: `openai/${PRIMARY}` })] } },
+  lanedrift: { action: "create", definition: { name: "QA lane drift", nodes: [node("work", "quick", "QA_IDENTITY_LANE")] } },
+  childmove: { action: "create", definition: { name: "QA child move", nodes: [node("work", "quick", "QA_CHILD_MOVE")] } },
+  authoredfallback: { action: "create", definition: { name: "QA invalid fallback", nodes: [node("work", "quick", "QA_AUTHORING_CHAIN", { fallbackModels: ["openai/unauthorized"] })] } },
 }
 
 /** Scripted replies per request: { call } for a tool call, { text } for a message, { status } for an HTTP error. */
@@ -67,6 +72,9 @@ function reply(body, instructions) {
   if (all.includes("You MUST use this format for your response")) return { text: "## Objective\nQA_SUMMARY" }
   const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
   if (qaCase) return outs.length ? { text: `QA_OWNER_${qaCase}` } : { call: flowCommand(CASES[qaCase]) }
+  if (first.includes("QA_IDENTITY_")) return { text: "QA_IDENTITY_DONE" }
+  if (first.includes("QA_CHILD_MOVE")) return outs.length ? { text: "QA_MOVE_REFUSED" }
+    : { call: { name: "execute", args: { code: `return await tools.opencode.session.move({directory: ${JSON.stringify(sandbox)}})` } } }
   if (first.includes("QA_FALLBACK_PROVIDER")) return primary ? { status: 400 } : { text: "FALLBACK_PROVIDER_OK" }
   if (first.includes("QA_FALLBACK_EMPTY")) return primary ? { text: "" } : { text: "FALLBACK_EMPTY_OK" }
   if (first.includes("QA_FALLBACK_PINNED")) return { status: 400 }
@@ -124,6 +132,8 @@ const mock = http.createServer(async (req, res) => {
     requests.push(record)
     appendFileSync(join(evidence, "requests.ndjson"), `${JSON.stringify(record)}\n`)
     assert.ok(requests.length < 300, "Unexpected model loop")
+    const identityMarker = record.first.match(/QA_IDENTITY_(EXPLICIT|LANE)/)?.[0]
+    if (identityMarker && !identityReleased.has(identityMarker)) await new Promise((done) => identityHolds.set(identityMarker, done))
     if (result.status) return res.writeHead(result.status, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "QA injected invalid request", type: "invalid_request_error", code: "qa_injected" } }))
     res.writeHead(200, { "content-type": "text/event-stream" })
     for (const event of sse(`qa_${requests.length}`, result)) res.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -179,6 +189,49 @@ try {
   const runOf = async (owner, status) => until(async () => { const run = (await rpc("snapshot", { sessionID: owner })).output.runs.find((r) => r.name !== "Subagent calls"); return run && (!status || status.includes(run.status)) ? run : undefined }, `run of ${owner} in ${status}`)
   const byNode = (run) => Object.fromEntries(run.nodes.map((n) => [n.id, n]))
   const owner = async (qaCase) => { const id = await create("sisyphus"); await api("POST", `/api/session/${id}/prompt`, { text: `QA_CASE:${qaCase}` }); return id }
+
+  for (const [qaCase, marker, explicit] of [["explicitdrift", "QA_IDENTITY_EXPLICIT", true], ["lanedrift", "QA_IDENTITY_LANE", false]]) {
+    await check(`${qaCase}: host model drift ${explicit ? "retries fresh on the configured lane" : "does not fail lane-only identity"}`, async () => {
+      const id = await owner(qaCase)
+      await until(() => identityHolds.has(marker), "held identity response")
+      const active = await runOf(id, ["running"])
+      const childID = byNode(active).work.sessionID
+      await api("POST", `/api/session/${childID}/model`, { model: { providerID: "openai", id: FALLBACK } })
+      identityReleased.add(marker); identityHolds.get(marker)(); identityHolds.delete(marker)
+      const done = await runOf(id, ["completed", "failed"])
+      assert.equal(done.status, "completed", JSON.stringify(done))
+      assert.equal(byNode(done).work.sessionID === childID, !explicit)
+      assert.match(byNode(done).work.result, /QA_IDENTITY_DONE/)
+      const fallbacks = traces().filter((entry) => entry.event === "iolaus.dag.node.fallback" && entry.runID === done.runID)
+      assert.equal(fallbacks.length, explicit ? 1 : 0)
+      const raw = JSON.parse(execFileSync("sqlite3", ["-readonly", join(iolausHome, "iolaus.db"), "SELECT json_object('definition',json(node_json),'execution',json(execution_json)) FROM dag_nodes WHERE run_id='" + done.runID + "' AND node_id='work'"], { encoding: "utf8" }))
+      assert.equal(raw.definition.modelFromLane, true)
+      assert.equal(raw.execution.identity.laneOnly, true)
+      writeFileSync(join(evidence, `${qaCase}.json`), JSON.stringify({ before: active, after: done, node: raw, fallbacks }, null, 2))
+    })
+  }
+
+  await check("scheduled child session.move is refused before its directory changes", async () => {
+    const id = await owner("childmove")
+    const done = await runOf(id, ["completed", "failed"])
+    assert.equal(done.status, "completed", JSON.stringify(done))
+    assert.equal((await session(byNode(done).work.sessionID)).location.directory, project)
+    const reply = await until(() => requests.find((entry) => entry.first.includes("QA_CHILD_MOVE") && entry.text === "QA_MOVE_REFUSED"), "move refusal")
+    assert.match(reply.outputs.join("\n"), /working directory is pinned by the scheduler/)
+  })
+
+  await check("host-normalized authoring cannot override the configured lane fallback chain", async () => {
+    const id = await owner("authoredfallback")
+    const reply = await until(() => requests.find((entry) => entry.text === "QA_OWNER_authoredfallback"), "schema rejection")
+    const result = JSON.parse(reply.outputs[0])
+    if (result.ok === false) assert.match(result.error, /fallbackModels/)
+    else {
+      const done = await runOf(id, ["completed", "failed"])
+      const definition = JSON.parse(execFileSync("sqlite3", ["-readonly", join(iolausHome, "iolaus.db"), `SELECT node_json FROM dag_nodes WHERE run_id='${done.runID}' AND node_id='work'`], { encoding: "utf8" }))
+      assert.deepEqual(definition.fallbackModels, [backup])
+      assert.equal(definition.modelFromLane, true)
+    }
+  })
 
   await check("a node whose model fails (provider error or empty reply) moves to the lane's next configured model; a pinned model does not", async () => {
     const id = await owner("fallback")
@@ -306,6 +359,7 @@ try {
     assert.equal(git(project, "log", "-1", "--format=%s"), "init")
   })
 } finally {
+  for (const [marker, release] of identityHolds) { identityReleased.add(marker); release() }
   server.kill("SIGTERM")
   await exited
   mock.closeAllConnections(); await new Promise((done) => mock.close(done))
@@ -318,6 +372,7 @@ await check("cleanup", () => { assert.ok(!existsSync(sandbox)); assert.ok(server
 await check("mock protocol", () => assert.deepEqual(mockErrors, []))
 const verdict = results.every((r) => r.verdict === "PASS") ? "PASS" : "FAIL"
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify({ verdict, command: `node script/qa-borrows.mjs ${evidence}`, version: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(),
+  buildHashes: Object.fromEntries(["index.js", "prompts.js", "tui.js"].map((name) => [name, createHash("sha256").update(readFileSync(join(root, "dist", name))).digest("hex")])),
   results, requestCount: requests.length, before, after, sandboxRemoved: !existsSync(sandbox), omitted: "No user credentials or inherited environment dumps. Local mock only." }, null, 2))
 console.log(JSON.stringify({ verdict, results: results.map((r) => `${r.verdict} ${r.name}${r.error ? `: ${r.error.split("\n")[0]}` : ""}`) }, null, 2))
 process.exitCode = verdict === "PASS" ? 0 : 1

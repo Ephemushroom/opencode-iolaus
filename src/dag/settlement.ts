@@ -33,6 +33,7 @@ interface SettlementFacts {
   readonly questions: readonly DagQuestion[]
   readonly continues: boolean
   readonly escalation?: { readonly model: string; readonly fallbacks: readonly string[] }
+  readonly laneFallback?: { readonly model: string; readonly fallbacks: readonly string[] }
   readonly rescue: boolean
   readonly ownerModel?: Exit.Exit<string, DagRunnerError>
   readonly decisionID: string
@@ -73,7 +74,7 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
     const text = replyText(payload)
     const escalated = live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
     if (escalated && !steered && !rescued && !answered) {
-      const definition: DagNodeDefinition = { ...live.definition, agent: "deep-high", model: escalated.model, fallbackModels: escalated.fallbacks.length ? escalated.fallbacks : undefined,
+      const definition: DagNodeDefinition = { ...live.definition, agent: "deep-high", model: escalated.model, modelFromLane: true, fallbackModels: escalated.fallbacks.length ? escalated.fallbacks : undefined,
         prompt: `${live.definition.prompt}\n\n<iolaus-escalation from="deep-low">\nA deep-low attempt escalated this goal because its central decision cannot be settled from evidence alone. Its findings follow; build on them, settle the decision, and deliver.\n${text}\n</iolaus-escalation>` }
       const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), status: "needs_retry", error: undefined, updatedAt: at }))
       return transition(updated, "node.escalated", { from: "deep-low", to: "deep-high", model: escalated.model })
@@ -99,6 +100,13 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
   const retry = (definition: DagNodeDefinition, type: "node.fallback" | "node.rescued", payload: JsonValue, recovery: NodeRecovery = retryRecovery) => {
     const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, recovery, status: "needs_retry", error: message, updatedAt: at }))
     return transition(updated, type, payload)
+  }
+  if (failed instanceof DagRunnerError && failed.modelDrift === true && facts.laneFallback && !live.definition.modelFromLane
+    && live.runtime?.initial !== "unresolved" && !steered && !answered && !rescued) {
+    return retry({ ...live.definition, model: facts.laneFallback.model, modelFromLane: true,
+      fallbackModels: facts.laneFallback.fallbacks.length ? facts.laneFallback.fallbacks : undefined }, "node.fallback",
+      { from: live.definition.model ?? null, to: facts.laneFallback.model, reason: "lane_fallback", message },
+      { failedModels, ...(rescue ? { rescue } : {}) })
   }
   if (continuable && !rescued && next !== undefined) {
     return retry({ ...live.definition, model: next, fallbackModels: rest.length ? rest : undefined }, "node.fallback", { from: live.definition.model ?? null, to: next, message, ...(session ? { continued: true } : {}) })

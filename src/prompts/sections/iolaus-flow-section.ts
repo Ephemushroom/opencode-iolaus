@@ -83,6 +83,8 @@ ${FLOW_EXAMPLE}
 
 A node's \`agent\` is a lane: a category lane (\`deep-low\`, \`deep-high\`, \`ultrabrain\`, \`quick\`, \`visual-engineering\`, \`writing\`, \`artistry\`, \`unspecified-low\`, \`unspecified-high\`) or a specialist (\`explore\`, \`librarian\`, \`oracle\`, \`metis\`, \`momus\`, \`sisyphus-junior\`, \`multimodal-looker\`). Each lane is pinned to its own model in \`IOLAUS_HOME/iolaus.json\`; omit \`model\` on the node and it runs on that lane's configured model. A lane with no configured model is refused at create time rather than discovered when the child fails to start.
 
+\`model\` is an optional \`provider/model[#variant]\` override. Omit it to inherit the lane's configured model and fallback chain; configure fallbacks in \`iolaus.json\`, not an authored \`fallbackModels\` field. Identity verification always checks agent, execution token and directory, and checks model only for explicit overrides. Model-only drift may retry fresh in lane-only mode; steered, answered, rescued or ambiguously admitted work is never replayed this way.
+
 The lane carries the worker's contract, so choose by the work:
 
 - \`explore\`, \`librarian\` and \`oracle\` are read-only; \`metis\` analyses and \`multimodal-looker\` only reads. Use them for gathering, never for editing.
@@ -92,6 +94,8 @@ The lane carries the worker's contract, so choose by the work:
 - A \`deep-low\` node whose central decision cannot be settled from what it can read and run should end its reply with the line \`ESCALATE: deep-high\`; it is then rerun in place on \`deep-high\` with its findings attached. Reserve \`deep-high\` for exactly that case rather than reaching for it up front.
 
 For Home Repo orchestration, agent nodes may set \`reference\` to a registered local alias or \`directory\` to an absolute path in an allowed repository/worktree. Definitions and built-in templates accept the same defaults, including \`team\` worktree bases. References resolve to pinned directories; Git-source references are read-only and refused. Nodes that write in parallel and might touch the same files set \`worktree: true\`; each branch is cut from \`node.directory ?? definition.directory ?? project\` at HEAD, in that repository.
+
+Scheduled Flow children cannot call \`session.move\`: the scheduler pins their working directory. Use absolute paths or shell \`workdir\`, or set \`directory\`/\`reference\` on the node before launch.
 
 ## Choose the review surface
 

@@ -379,7 +379,7 @@ test.each([true, false])("directory drift fails closed for a known child with an
   const session = { get: () => Effect.succeed({ id: input.sessionID, location: { directory: input.directory },
     metadata: { iolaus_dag_run: input.runID, iolaus_dag_node: input.nodeID, iolaus_execution_token: input.token } }) }
   expect(await runEffect(flowChildContext(foreign.effect, session as never, { sessionID: input.sessionID, tools } as never)))
-    .toEqual({ scheduledChild: true, askAvailable: false, drainingQuestion: true })
+    .toEqual({ scheduledChild: true, askAvailable: false, drainingQuestion: false, directoryDrift: expect.stringContaining("Execution directory drift for child") })
   expect(Object.keys(tools)).toEqual([])
 })
 

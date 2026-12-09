@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 140ms · 5000.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+  ┃  ✓ Seeded history 001  ━━━━━━ 1/1 · done in 1s
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › archive                                ┃     │ ✓ archive · Archive check                                                               →   »  │
+        ┃ Archive check                            ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-        │
+                                                         │            fallback/.iolaus/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/       │
+                                                         │            project                                                                             │
+                                                         │  Fallback  ✗ ✳ claude-old → ✗ ◈ deepseek-old → ✓ ◎ gpt-5.5 → ◎ gpt-fallback →                  │
+                                                         │            ✦ gemini-fallback                                                                   │
+                                                         │  Session   reused from work · moved /repo-a → /home                                            │
+                                                         │                                                                                                │
+                                                         │ Task                                                                                           │
+                                                         │ Check the archived run                                                                         │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

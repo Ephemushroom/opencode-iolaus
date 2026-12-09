@@ -40,7 +40,7 @@ Model routing follows configuration only. Write `~/.iolaus/iolaus.json` (or `IOL
 }
 ```
 
-A lane may also name an ordered chain, for example `"quick": ["openai/gpt-6-luna-fast#low", "deepseek/deepseek-flash"]`: the first model is the lane's model, and the rest are runtime fallbacks for DAG nodes. When a node's model fails (a provider error that fails the child session or judge call, or an empty reply) the node moves to the next model of the chain and runs again; a node that pins `model` itself does not fall back.
+A lane may also name an ordered chain, for example `"quick": ["openai/gpt-6-luna-fast#low", "deepseek/deepseek-flash"]`: the first model is the lane's model, and the rest are runtime fallbacks for DAG nodes. Omit the optional node `model` to inherit this chain; an explicit `provider/model[#variant]` override does not inherit provider-error fallbacks. Configure chains in `iolaus.json`, not `fallbackModels` in authoring input.
 
 Plugin options and legacy `models.json` files are ignored. Iolaus is config-first and ships no default model chain: a lane you do not configure is not registered, and a DAG node targeting it is rejected with `model_unavailable`. Use top-level `agents` / `categories` in the global file to select which lanes register.
 
@@ -184,6 +184,8 @@ While a flow runs, its owner session stays in the working state, so the session 
 
 A scheduled child can call `iolaus_ask` instead of the native `question` tool. Its node pauses in `waiting_input` and dependent nodes stay pending. Reply directly from Flow details (`i`) or have the owner relay the answer via `flow_control` with `action: "reply"`, `run_id`, `node_id`, `question_id` and `answer`. The first answer wins and the same child session continues. Pending native permissions and forms appear in Flow details (`p`) without waking the owner. Leave optional numeric or free-text form fields blank to omit them from the reply.
 
+Scheduled Flow children cannot call `session.move`: their working directory is pinned by the scheduler. Use absolute paths or shell `workdir`, or author the node with `directory`/`reference`. Directory drift removes tools and tells the child to stop, not that a question is pending.
+
 Compaction preserves an active Flow turn only if Iolaus previously saw that exact prompt or reply delivered. A verified worktree child can record its question even if the owner location has not loaded yet; the durable notice wakes the owner without replaying the task.
 
 ### Live steering (`flow_control` with `action: "steer"`)
@@ -205,13 +207,15 @@ An owner session can supplement an active child task without switching sessions 
 - **Parameters**: `run_id`, `node_id`, `text`, and a required durable `request_id`. `text` supplements the child task; it never changes the child's agent or model.
 - **Idempotency**: Reusing a `request_id` with identical `node_id` and `text` inspects durable delivery state without resending. Reusing the ID with differing node or text fails validation.
 - **Node state limits**: Steering is accepted only on active, `running` session-backed agent nodes whose initial prompt has already been admitted. It refuses `pending`, `starting`, or settled nodes, gate nodes, judge nodes, observed subagent runs, and unpinned legacy executions.
-- **Identity verification**: Checks verify child execution identity (`token`, `agent`, `model`) to detect and refuse drift, without assuming immutable host identity or atomic pinning. Initial drift is refused before request creation; during admission and settlement, unconfirmed delivery or identity drift marks the request `unresolved`, cancels the child session, interrupts the node, and prevents stale outputs from reaching downstream nodes.
+- **Identity verification**: Checks verify the child's execution token, agent and directory; model identity is checked only for explicit-model nodes, not lane-inherited models. Initial drift is refused before request creation; during steering admission and settlement, unconfirmed delivery or identity drift marks the request `unresolved`, cancels the child session, interrupts the node, and prevents stale outputs from reaching downstream nodes.
 - **Authorization limits**: Steering rechecks the owner's tier, role, and permissions (requiring explicit `allow` on `iolaus_flow` and `subagent` delegation for the child's lane). Planning sessions/children, Atlas sessions, and `/start-work` authorized plans cannot steer or be steered.
 - **Lifecycle restrictions**: A model failure after every supplement was delivered falls back in the same child session, so the supplement is kept. Otherwise steered executions are not retried or escalated automatically, and an explicit retry of a steered node is refused; re-running it needs a new flow with the complete requirements. `tools.flow.amend` refuses flows with active executions or unresolved steering, and invalidates cached outputs of steered nodes and their descendants.
 - **Owner interruption**: Once handed to the controller, steering admission, receipt finalization, and result tracking survive interruption of the owner's tool call. Interrupting the owner stops waiting; it does not cancel the supplement or child. Delivery ambiguity still fails closed.
 - **Delivery guarantees**: Deliveries are tracked conservatively; unconfirmed receipts or delivery ambiguities fail closed as `unresolved` rather than claiming host-spanning exactly-once delivery or atomic identity pinning.
 
 ### Model fallback and owner-model rescue
+
+If an explicit-model node fails identity verification on the model alone, it retries in a fresh session using its lane's configured model and fallback chain. Agent, token or directory drift still fails closed. This lane fallback never replays steered, answered, rescued or ambiguously admitted work. A pre-prompt verification rejection leaves admission pending because nothing was sent; explicit retry restores the planned override.
 
 A model failure (failed child session or empty reply) continues the **same child session** on the next model: Iolaus switches the session's model (`session.switchModel`), re-stamps its execution token and tells it to continue. The task, delivered supplements and completed tool effects stay in the session's history, so nothing is repeated or lost. The configured `fallbackModels` chain runs first, then any remaining `maxAttempts` on the last model, all in that session. A judge node, a child whose session was never created, or a host without `switchModel` retries in a fresh session instead. An explicit `retry` always starts fresh from the planned chain.
 

@@ -1,0 +1,45 @@
+ ⠼ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+     ⏸ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 4/6 · gen 2 · waiting approval · 10s · Review passed 2/3
+     Awaiting approval: approve · Approve the plan
+
+        │ Write the plan                           │     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        │ ◎ prometheus                             │   ▄ │ ⏸ approve · Approve the plan                                                                »  │
+        ╰──────────────────────────────────────────╯   █ │                                                                          ✓ Approve   × Reject  │
+                             │                         █ │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+                             ▼                         █ │  Status    Waiting approval · gate · human                                                     │
+        ╭─ ✗ Review failed #1 ─────────────────────╮   █ │                                                                                                │
+        │   review                               ⚖ │   █ │ Approval request                                                                               │
+        │ Review the plan                          │   █ │ Plan for "IOLAUS_TUI_TASK" passed review. Approve to start execution or reject to stop.        │
+        │ ◎ momus                                  │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Done ─────────────────────────────────╮   █ │                                                                                                │
+        │   plan1                                  │   █ │                                                                                                │
+        │ Fix round 1                              │   █ │                                                                                                │
+        │ ◎ prometheus                             │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         █ │                                                                                                │
+        ╭─ ✓ Review passed #2 ─────────────────────╮   █ │                                                                                                │
+        │ ↑ review1                              ⚖ │   █ │                                                                                                │
+        │ Review round 1                           │   █ │                                                                                                │
+        │ ◎ momus                                  │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                             │                         █ │                                                                                                │
+                             ▼                         ▀ │                                                                                                │
+        ┏━ ⏸ Waiting approval ━━━━━━━━━━━━━━━━━━━━━┓     │                                                                                                │
+        ┃ › approve                              ◇ ┃     │                                                                                                │
+        ┃ Approve the plan                         ┃     │                                                                                                │
+        ┃ human · gate                         a/r ┃     │                                                                                                │
+  ┃     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · a approve · r reject · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

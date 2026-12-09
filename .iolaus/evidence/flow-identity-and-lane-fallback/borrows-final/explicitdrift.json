@@ -1,0 +1,100 @@
+{
+  "before": {
+    "runID": "a4b9f262-bcec-4f7f-b20a-c4236acc5c86",
+    "name": "QA explicit drift",
+    "generation": 1,
+    "status": "running",
+    "createdAt": 1796820475888,
+    "updatedAt": 1796820475899,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "work",
+        "status": "running",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_IDENTITY_EXPLICIT",
+        "sessionID": "ses_da5276008ffe4WJ23C5T9yxRvd",
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project",
+        "branch": "main",
+        "promptSessions": [
+          {
+            "sessionID": "ses_da5276008ffe4WJ23C5T9yxRvd",
+            "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project"
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "runID": "a4b9f262-bcec-4f7f-b20a-c4236acc5c86",
+    "name": "QA explicit drift",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796820475888,
+    "updatedAt": 1796820476240,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 2,
+        "dependsOn": [],
+        "task": "QA_IDENTITY_EXPLICIT",
+        "fallbackModels": [
+          "openai/claude-opus-5-5"
+        ],
+        "failedModels": [
+          "openai/gpt-5.5"
+        ],
+        "sessionID": "ses_da5275f1cffeGZG1kpOFFCi2qx",
+        "result": "{\"text\":\"QA_IDENTITY_DONE\"}",
+        "resultAttempt": 2,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project",
+        "branch": "main"
+      }
+    ]
+  },
+  "node": {
+    "definition": {
+      "agent": "quick",
+      "dependsOn": [],
+      "fallbackModels": [
+        "openai/claude-opus-5-5"
+      ],
+      "id": "work",
+      "model": "openai/gpt-5.5",
+      "modelFromLane": true,
+      "prompt": "QA_IDENTITY_EXPLICIT",
+      "title": "work"
+    },
+    "execution": {
+      "attempt": 2,
+      "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "cee5d61aa9e1e97fb896b58444eccd4781d6c114cfa6df2ef2f378d879b22e78"
+      },
+      "nodeID": "work",
+      "sessionID": "ses_da5275f1cffeGZG1kpOFFCi2qx",
+      "turnMessageID": "msg_cee5d61aa9e1e97fb896b58444eccd4781d6c114cfa6df2ef2f378d879b22e78"
+    }
+  },
+  "fallbacks": [
+    {
+      "event": "iolaus.dag.node.fallback",
+      "runID": "a4b9f262-bcec-4f7f-b20a-c4236acc5c86",
+      "generation": 1,
+      "nodeID": "work",
+      "sequence": 4
+    }
+  ]
+}

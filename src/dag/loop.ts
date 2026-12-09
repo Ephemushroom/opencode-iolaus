@@ -198,6 +198,7 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
       const judge: DagNodeDefinition = {
         id: judgeID, title: `Judge round ${state.rounds + 1}`, kind: "judge", agent: reviewer.agent,
         ...(reviewer.model !== undefined ? { model: reviewer.model } : {}),
+        ...(reviewer.modelFromLane ? { modelFromLane: true } : {}),
         ...(reviewer.fallbackModels !== undefined ? { fallbackModels: reviewer.fallbackModels } : {}),
         ...(reviewer.maxAttempts !== undefined ? { maxAttempts: reviewer.maxAttempts } : {}),
         dependsOn: [settled],
@@ -217,7 +218,7 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
     ?? (round === 1 ? loop.fix : `${loop.fix}${round - 1}`)
   const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined,
     sessionFrom: loop.reuseSession !== false && (executor.kind ?? "agent") === "agent" ? previousWork : undefined, sessionFromInferred: undefined,
-    ...(loop.fixModel ? { model: loop.fixModel } : {}) }
+    ...(loop.fixModel ? { model: loop.fixModel, modelFromLane: undefined } : {}) }
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
   const git = record.result?.provenance.git
   const delta = loop.deltaReview !== false ? `\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.${git?.head ? ` Previous review HEAD: ${git.head}; inspect git diff ${git.head} and the current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""

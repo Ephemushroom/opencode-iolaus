@@ -209,6 +209,10 @@ export const initialMessageID = (token: string) => `msg_${token.replaceAll("-", 
 
 type Message = Effect.Success<ReturnType<SessionApi["context"]>>[number]
 
+function formatSessionModel(model: { readonly providerID: string; readonly id: string; readonly variant?: string } | undefined): string {
+  return model ? `${model.providerID}/${model.id}${model.variant && model.variant !== "default" ? `#${model.variant}` : ""}` : "none"
+}
+
 export function sessionPermissions(runID?: string, directory?: string, planDirectory?: string) {
   return runID ? [
     { action: "question", resource: "*", effect: "deny" as const },
@@ -252,22 +256,36 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
   const verify = (ref: DagExecutionRef) => Effect.gen(function* () {
     if (!ref.identity || ref.sessionID.startsWith(JUDGE_REF)) return
     const session = yield* ctx.session.get({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
-    const model = Model.Ref.parse(ref.identity.model)
-    if (session.agent !== ref.identity.agent || session.model?.providerID !== model.providerID || session.model?.id !== model.id
-      || (session.model?.variant ?? "default") !== (model.variant ?? "default") || session.metadata?.iolaus_execution_token !== ref.identity.token
-      || (ref.directory !== undefined && canonicalProject(session.location.directory) !== canonicalProject(ref.directory))) {
-      return yield* new DagRunnerError({ message: `Execution identity drift for ${ref.nodeID}; expected ${ref.identity.agent} on ${ref.identity.model}, got ${session.agent ?? "unknown"} on ${JSON.stringify(session.model)} (execution token ${session.metadata?.iolaus_execution_token === ref.identity.token ? "matches" : "differs"}). The session was not changed.`, nodeID: ref.nodeID, nonRetryable: true })
+    const drifts: string[] = []
+    if (session.agent !== ref.identity.agent) drifts.push(`agent expected ${ref.identity.agent}, got ${session.agent ?? "none"}`)
+    if (session.metadata?.iolaus_execution_token !== ref.identity.token) drifts.push("execution token differs")
+    if (ref.directory !== undefined && canonicalProject(session.location.directory) !== canonicalProject(ref.directory))
+      drifts.push(`directory expected ${ref.directory}, got ${session.location.directory}`)
+    let modelDriftOnly = false
+    if (!ref.identity.laneOnly) {
+      const model = Model.Ref.parse(ref.identity.model)
+      if (session.model?.providerID !== model.providerID || session.model?.id !== model.id
+        || (session.model?.variant ?? "default") !== (model.variant ?? "default")) {
+        modelDriftOnly = drifts.length === 0
+        drifts.push(`model expected ${formatSessionModel(model)}, got ${formatSessionModel(session.model)}`)
+      }
+    }
+    if (drifts.length) {
+      return yield* new DagRunnerError({ message: `Execution identity drift for ${ref.nodeID}: ${drifts.join("; ")}. The session was not changed.`, nodeID: ref.nodeID, nonRetryable: true,
+        ...(modelDriftOnly ? { modelDrift: true } : {}) })
     }
   })
   const admit = (ref: DagExecutionRef) => Effect.gen(function* () {
     const prompt = pendingPrompts.get(ref.sessionID)
     if (prompt === undefined) return
-    yield* verify(ref)
-    pendingPrompts.delete(ref.sessionID)
-    // Written before the prompt, so the child's first step already has its inputs.
-    if (prompt.inputs !== undefined && instructions) yield* instructions.entry.put({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY, value: prompt.inputs })
-      .pipe(Effect.mapError(runnerError(ref.nodeID)))
-    else if (prompt.clearInputs && instructions) yield* instructions.entry.remove({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+    yield* Effect.gen(function* () {
+      yield* verify(ref)
+      pendingPrompts.delete(ref.sessionID)
+      // Written before the prompt, so the child's first step already has its inputs.
+      if (prompt.inputs !== undefined && instructions) yield* instructions.entry.put({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY, value: prompt.inputs })
+        .pipe(Effect.mapError(runnerError(ref.nodeID)))
+      else if (prompt.clearInputs && instructions) yield* instructions.entry.remove({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY }).pipe(Effect.mapError(runnerError(ref.nodeID)))
+    }).pipe(Effect.mapError((error) => new DagRunnerError({ ...error, message: error.message, beforePrompt: true })))
     yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt.text, delivery: "queue",
       ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 140ms · 5000.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃    All 400  Flows 399  Calls 1    400/508 loaded                                                                                                     ✕
+  ┃  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 491                                                                                                   1/1         done 1s▄
+         ◎ quick                                                                                                                                          ▀
+       ✓  ◈ Flow  Seeded history 490                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 489                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 488                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 487                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 486                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 485                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 484                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+  ┃    ✓  ◈ Flow  Seeded history 483                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+       ✓  ◈ Flow  Seeded history 482                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 481                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 480                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 479                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 478                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 477                                                                                                   1/1         done 1s
+         ◎ quick
+     › ✓  ◈ Flow  Seeded history 476                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+  ┃
+  ┃  ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · m older · Esc close
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.01  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

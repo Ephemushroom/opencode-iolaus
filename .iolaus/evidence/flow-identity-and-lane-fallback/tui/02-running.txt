@@ -1,0 +1,45 @@
+ ⠸ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃  Run a plan-review DAG for IOLAUS_TUI_TASK
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     ✓ execute                                                                                                          0% used
+     › flow.template [template=plan-review, task=IOLAUS_TUI_TASK, executor=sisyphus]                                    $0.00 spent
+
+     ◈ Instructions updated: api/iolaus.state                                                                            Iolaus
+
+                                                                                                                         ╭╌ ⠼ running · 1s ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
+                                                                                                                         ╎ Flow · plan-re...OLAUS_TUI_TASK ╎
+                                                                                                                         ╎ ━━━━━━━━━━━━ 0/4                ╎
+                                                                                                                         ╎ Awaiting review 1/3             ╎
+                                                                                                                         ╎ ⠼ Write the plan                ╎
+                                                                                                                         ╎ · Revie... plan · r1 awaiting ⚖ ╎
+                                                                                                                         ╎ · Approve the plan            ◇ ╎
+                                                                                                                         ╎ · Execute the approved plan     ╎
+                                                                                                                         ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+
+                                                                                                                          ◈ All flows 1          ctrl+x d ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ■■■■■⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

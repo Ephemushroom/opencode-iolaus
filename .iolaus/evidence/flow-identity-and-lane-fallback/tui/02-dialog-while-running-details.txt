@@ -1,0 +1,45 @@
+ ⠹ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+     ⠹ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 0/4 · 2s
+
+        ┏━ ⠹ Running ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › plan                                   ┃     │ ⠹ plan · Write the plan                                                                 →   »  │
+        ┃ Write the plan                           ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ prometheus                             ┃     │  Status    Running · prometheus · ◎ openai/gpt-5.5                                             │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-        │
+                             │                           │            fallback/.iolaus/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/       │
+                             ▼                           │            project                                                                             │
+        ╭─ · Awaiting review #1 ───────────────────╮     │                                                                                                │
+        │ ↓ review                               ⚖ │     │ Task                                                                                           │
+        │ Review the plan                          │     │ Write the work plan for this task into .iolaus/plans/ and return the plan text in full.        │
+        │ ◎ momus                                  │     │ Iolaus plan format (checked by the plugin before /start-work accepts it):                      │
+        ╰──────────────────────────────────────────╯     │                                                                                                │
+                             │                           │ - .iolaus/plans/<plan>/spec.md: problem, solution, user stories, implementation decisions,     │
+                             ▼                           │   testing decisions (the seams to test at), out of scope. No file paths or code snippets.      │
+        ╭─ · Pending ──────────────────────────────╮     │ - .iolaus/plans/<plan>/tickets/NN-<name>.md, one per tracer-bullet vertical slice that fits    │
+        │   approve                              ◇ │     │   one fresh context window. Each starts with "# NN: <title>", has a line "Blocked by: None" or │
+        │ Approve the plan                         │     │   "Blocked by: 01, 02", then what to build and "- [ ]" acceptance criteria.                    │
+        │ human · gate                             │     │ - For multi-repo plans from a Home Repo, optionally add "Repo: <reference-alias>" to each      │
+        ╰──────────────────────────────────────────╯     │   ticket. Name one registered local reference; omitted means the Home Repo. Split cross-repo   │
+                             │                           │   slices into separate tickets linked by Blocked by.                                           │
+                             ▼                           │ - <plan> is lowercase letters, digits, ".", "_" or "-".                                        │
+        ╭─ · Pending ──────────────────────────────╮     │                                                                                                │
+        │   execute                                │     │ TASK:                                                                                          │
+        │ Execute the approved plan                │     │ IOLAUS_TUI_TASK                                                                                │
+        │ ◎ sisyphus                               │     │                                                                                                │
+        ╰──────────────────────────────────────────╯     │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Enter/o session · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝■■■■■ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

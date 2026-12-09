@@ -133,7 +133,7 @@ export function composeContext(
     trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   }
   if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
-    askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, deepLow: category === "deep-low",
+    askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, directoryDrift: ctx.flowChild?.directoryDrift, deepLow: category === "deep-low",
   }) })
   })
 }

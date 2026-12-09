@@ -1,0 +1,45 @@
+ ⠦ IOLAUS_TUI_QA_DONE         ✕    ↳ plan-review: IOLAUS_TUI_TAS +
+  ┃  Iolaus plan format (checked by the plugin before /start-work accepts it):
+  ┃  - .iolaus/plans/<plan>/spec.md: problem, solution, user stories, implementation decisions, testing decisions       ↳ plan-review: IOLAUS_TUI_TASK ·
+  ┃  (the seams to test at), out of scope. No file paths or code snippets.                                              plan1
+  ┃  - .iolaus/plans/<plan>/tickets/NN-<name>.md, one per tracer-bullet vertical slice that fits one fresh context
+  ┃  window. Each starts with "# NN: <title>", has a line "**Blocked by:** None" or "**Blocked by:** 01, 02", then      Context
+  ┃  what to build and "- [ ]" acceptance criteria.                                                                     15 tokens
+  ┃  - For multi-repo plans from a Home Repo, optionally add "**Repo:** <reference-alias>" to each ticket. Name         0% used
+  ┃  one registered local reference; omitted means the Home Repo. Split cross-repo slices into separate tickets         $0.00 spent
+  ┃  linked by Blocked by.
+  ┃  - <plan> is lowercase letters, digits, ".", "_" or "-".                                                             Iolaus
+  ┃                                                                                                                      No active flows
+  ┃  TASK:
+  ┃  IOLAUS_TUI_TASK
+  ┃
+
+     IOLAUS_TUI_PLAN_V1
+
+     Prometheus · GPT-5.5 · 4.5s · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.dag.inputs
+
+  ┃
+  ┃  <iolaus-session-reuse from="plan" node="plan1">
+  ┃  Use the existing history and workspace. Complete only this new node's task; do not repeat completed effects.
+  ┃  </iolaus-session-reuse>
+  ┃
+  ┃  Round 1: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in .
+  ┃  iolaus/plans/, and return the revised plan in full.
+  ┃
+  ┃  TASK:
+  ┃  IOLAUS_TUI_TASK
+  ┃
+
+     IOLAUS_TUI_PLAN_V1
+
+     Prometheus · GPT-5.5 · 4.5s · 2500.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Prometheus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

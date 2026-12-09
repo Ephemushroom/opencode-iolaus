@@ -143,7 +143,6 @@ const mock = http.createServer(async (req, res) => {
     if (!turnHasResult) call = flowCommand({ action: "create", definition: {
       name: historyName, nodes: [{
         id: "check", agent: "quick", title: "Check history", prompt: "IOLAUS_TUI_HISTORY_WORK",
-        fallbackModels: ["openai/gpt-5.5-fallback"],
       }],
     } })
   } else if (messageText.includes("You are the reviewer node")) {
@@ -170,7 +169,7 @@ const mock = http.createServer(async (req, res) => {
 mock.listen(0, "127.0.0.1"); await once(mock, "listening")
 const mockURL = `http://127.0.0.1:${mock.address().port}/v1`
 mkdirSync(join(home, ".iolaus"), { recursive: true })
-writeFileSync(join(home, ".iolaus", "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, verify: false, models: { agents: { prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5", atlas: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } } }))
+writeFileSync(join(home, ".iolaus", "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, verify: false, models: { agents: { prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5", sisyphus: "openai/gpt-5.5", atlas: "openai/gpt-5.5" }, categories: { quick: ["openai/gpt-5.5", "openai/gpt-5.5-fallback"] } } }))
 
 writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
   plugins: [{ package: join(packageRoot, "dist") }],

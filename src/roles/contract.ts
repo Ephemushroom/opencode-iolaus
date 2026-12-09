@@ -3,17 +3,20 @@ import { GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT } from "./goal"
 import { PLAN_FORMAT } from "../config/plan-format"
 import { PLANS_DIR } from "../config/home"
 
-export function flowChildContract({ askAvailable, drainingQuestion, deepLow }: {
-  readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly deepLow: boolean
+export function flowChildContract({ askAvailable, drainingQuestion, directoryDrift, deepLow }: {
+  readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly directoryDrift?: string; readonly deepLow: boolean
 }): string {
-  const next = drainingQuestion
+  const next = directoryDrift
+    ? `${directoryDrift} End this turn immediately without calling tools; the scheduler has fenced this execution.`
+    : drainingQuestion
     ? "Your question is pending. End this turn now without another tool call or a task result; the reply will resume this same session."
     : askAvailable
       ? 'If genuinely blocked on a missing external requirement or decision, call iolaus_ask with one concise question, relevant context, and concrete options when applicable. Once it is recorded, end your turn immediately without another tool call or a task result. The reply will resume this same session.'
       : "If genuinely blocked on a missing external requirement or decision and the ask tool is unavailable, report the blocker as a statement rather than guessing."
   return `<iolaus-flow-child>
 You are running as a child node in an Iolaus Flow, not in direct conversation with the user. Resolve what you can from files, tools, and <iolaus-dag-inputs> before asking. Never end your turn with an unanswered plain-text question directed at the user or orchestrator. Follow this contract when other instructions tell you to ask.
-${next}${deepLow && !drainingQuestion ? '\nUse "ESCALATE: deep-high" for a deep reasoning or architecture decision you cannot settle from evidence, not for a missing external requirement or user decision.' : ""}
+Do not call session.move; your working directory is pinned by the Flow scheduler.
+${next}${deepLow && !drainingQuestion && !directoryDrift ? '\nUse "ESCALATE: deep-high" for a deep reasoning or architecture decision you cannot settle from evidence, not for a missing external requirement or user decision.' : ""}
 </iolaus-flow-child>`
 }
 
