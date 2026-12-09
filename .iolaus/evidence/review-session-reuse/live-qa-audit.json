@@ -1,0 +1,21 @@
+{
+  "verdict": "PASS",
+  "buildHash": "cce03b4d8cbc515ce553eaaa156117d97ad46b841244e613474191a03e5de62c",
+  "checks": {
+    "flow": 16,
+    "homeRepo": 14,
+    "promptLanes": 174
+  },
+  "hostConfigUnchanged": true,
+  "hostHashChanges": [
+    ".local/share/opencode/opencode.db-wal"
+  ],
+  "sandboxSessionCounts": {
+    "session": 0,
+    "session_v2": 0
+  },
+  "qaSandboxProcesses": 0,
+  "openEvidenceFiles": 0,
+  "remainingSandboxDirectories": 0,
+  "limitation": "Active user sessions can change host WAL bytes; database routing and absence of QA sessions, not bytewise WAL immutability, establish QA isolation."
+}

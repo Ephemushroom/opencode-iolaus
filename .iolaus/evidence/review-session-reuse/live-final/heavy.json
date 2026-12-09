@@ -1,0 +1,185 @@
+{
+  "name": "heavy",
+  "owner": "ses_da67af370ffeK5f26dHk9fwAmt",
+  "view": {
+    "runID": "fe78d748-e2c7-4b0e-85bf-f90febdc6a19",
+    "name": "ultrawork: QA_EFF_CHILD:heavy",
+    "generation": 1,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796798221494,
+    "updatedAt": 1796798221687,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+        "sessionID": "ses_da67af346ffe1xecOGfO2f35tq",
+        "result": "{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse"
+      },
+      {
+        "id": "review",
+        "title": "Review the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": {
+          "verdict": "pass",
+          "round": 1
+        },
+        "sessionID": "ses_da67af346ffe1xecOGfO2f35tq",
+        "result": "{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      }
+    ]
+  },
+  "definition": {
+    "loop": {
+      "deltaReview": true,
+      "executorPrompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nRound {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the evidence again.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+      "failIncludes": "VERDICT: FAIL",
+      "fix": "work",
+      "maxRounds": 3,
+      "passIncludes": "VERDICT: PASS",
+      "reuseSession": true,
+      "review": "review",
+      "reviewerPrompt": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nRound {round}: this is the fixed work, and the previous review is in the inputs. check each blocker the previous review cited.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+      "stopOnRepeat": true
+    },
+    "maxParallel": 1,
+    "name": "ultrawork: QA_EFF_CHILD:heavy",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "prompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+        "title": "Do the work"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "inputs": [
+          {
+            "node": "work"
+          }
+        ],
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "prompt": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": true,
+        "sessionFrom": "work",
+        "title": "Review the work"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "fe78d748-e2c7-4b0e-85bf-f90febdc6a19",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"prompt\":\"<iolaus-mode:ultrawork>\\n<iolaus-dag-child>\\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\\n\\nGOAL:\\nQA_EFF_CHILD:heavy\",\"title\":\"Do the work\"}",
+      "fingerprint": "e2386644d2d3deb2fd328c860a42ca2515382c0279c5127d446e032d0f935301",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798221595,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"819645dc18ab515aa1887b350f2bc90ab1862a12d89f8e662fdb042ebc58ff87\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\",\"turnMessageID\":\"msg_819645dc18ab515aa1887b350f2bc90ab1862a12d89f8e662fdb042ebc58ff87\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"fe78d748-e2c7-4b0e-85bf-f90febdc6a19\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"819645dc18ab515aa1887b350f2bc90ab1862a12d89f8e662fdb042ebc58ff87\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\",\"turnMessageID\":\"msg_819645dc18ab515aa1887b350f2bc90ab1862a12d89f8e662fdb042ebc58ff87\"}",
+      "created_at": 1796798221494,
+      "updated_at": 1796798221595
+    },
+    {
+      "run_id": "fe78d748-e2c7-4b0e-85bf-f90febdc6a19",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"inputs\":[{\"node\":\"work\"}],\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"prompt\":\"You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \\\"VERDICT: PASS\\\" or \\\"VERDICT: FAIL\\\", followed by nothing else.\\n\\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\\n\\nGOAL:\\nQA_EFF_CHILD:heavy\\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.\",\"review\":true,\"sessionFrom\":\"work\",\"title\":\"Review the work\"}",
+      "fingerprint": "6aacff3d7e61294deba42bb8339d159b2402a5d1cf5d7ba07794f513fb2aaa15",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798221687,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"24b6202cb1d20e5dcffd1d77b082daef8b787c70874fe3b55cd4dfe8fa82e1cf\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\"},\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\",\"turnMessageID\":\"msg_24b6202cb1d20e5dcffd1d77b082daef8b787c70874fe3b55cd4dfe8fa82e1cf\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"],\"sessionReusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\"}},\"runID\":\"fe78d748-e2c7-4b0e-85bf-f90febdc6a19\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"24b6202cb1d20e5dcffd1d77b082daef8b787c70874fe3b55cd4dfe8fa82e1cf\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\"},\"sessionID\":\"ses_da67af346ffe1xecOGfO2f35tq\",\"turnMessageID\":\"msg_24b6202cb1d20e5dcffd1d77b082daef8b787c70874fe3b55cd4dfe8fa82e1cf\"}",
+      "created_at": 1796798221494,
+      "updated_at": 1796798221687
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "Checked the requested work.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review",
+      "payload": {
+        "nodeID": "work",
+        "sessionID": "ses_da67af346ffe1xecOGfO2f35tq"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "Checked the requested work.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

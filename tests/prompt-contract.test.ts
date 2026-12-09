@@ -298,6 +298,14 @@ test("owner contracts distinguish waking notices from silent ones and reply from
   }
 })
 
+test("review contracts document default inference, explicit opt-out and directory handoffs", () => {
+  for (const contract of [nativeBindings(true), buildIolausFlowSection()]) {
+    for (const text of ["review: true", "loop.review", "sessionFrom: false", 'reviewSessionMode: "fresh"', 'reviewSessionMode: "same-session"', "session.move", "worktree: true", "hyperplan", "team"])
+      expect(contract).toContain(text)
+    expect(contract).not.toContain('default to "fresh"')
+  }
+})
+
 test("ultrawork directives consume only leading options and preserve task text", () => {
   for (const prefix of ["ulw", "ultrawork", "/ulw", "/ultrawork", "/ultra", `${modeMarker("ultrawork")}\n`]) {
     for (const tier of ["heavy", "light"] as const) {

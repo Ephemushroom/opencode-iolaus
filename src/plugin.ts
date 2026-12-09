@@ -40,6 +40,8 @@ import { createFlowHold, type FlowHold } from "./dag/hold"
 import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
+import { PLANNING_MARKER } from "./roles/plan"
+import { resolvePolicy } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -116,6 +118,14 @@ export default Plugin.define({
       admitSteer: (owner, node) => admitSteering(ctx, state, owner, node),
       admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
+      reuseRoleAllowed: (sourceSessionID, targetNode, run) => Effect.gen(function* () {
+        const role = readRole(state, sourceSessionID)
+        if (role?.role === "ticket") return run.authorizedPlan !== undefined && role.plan === run.authorizedPlan
+        if (role?.role !== "planning" || targetNode.prompt.includes(PLANNING_MARKER) || targetNode.agent === "prometheus") return true
+        const owner = yield* getTierSession(run.ownerSessionID)
+        const policy = resolvePolicy(String(owner.agent ?? ""), readRole(state, run.ownerSessionID), false)
+        return policy === "planner" || policy === "planning"
+      }),
       notifier: createOpenCodeDagNotifier(ctx.session),
       onEvent: (event, sessionID) => Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true }),
     })

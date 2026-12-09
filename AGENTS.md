@@ -303,17 +303,29 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   are historical only.
 - Cross-node same-session reuse (`sessionFrom` in `types.ts`, `graph.ts`, `startReuse` in `runner.ts`): an `agent`
   node may name a settled upstream `agent` node (`dependsOn`-ordered; concurrent consumers sharing one root session
-  are refused at validation) to reuse its child session on `attempt === 1` (unless `continueFrom` is set). The runner
-  switches agent (`session.switchAgent`) and model (`session.switchModel`) if needed, re-stamps `iolaus_dag_run`,
+  are refused at validation) to reuse its child session on `attempt === 1` (unless `continueFrom` is set). The graph
+  infers an unambiguous source for agent `review: true` or `loop.review` nodes unless `sessionFrom: false` opts out.
+  Loop reviewers prefer `loop.fix`; otherwise use the unique maximal direct agent dependency. Parallel fan-in stays
+  fresh; conflicting inferred edges are suppressed across whole session-root groups, with authored strings taking
+  priority. Persisted `sessionFromInferred` edges are cleared before authored validation and recomputed on amend;
+  grown agent reviewers carry `review: true`. Reuse fields stay outside fingerprints, but source changes invalidate
+  cached nodes and descendants, and Atlas authorization checks the entire reuse chain.
+  The runner switches agent (`session.switchAgent`) and model (`session.switchModel`) if needed, re-stamps `iolaus_dag_run`,
   `iolaus_dag_node`, `iolaus_dag_attempt`, and `iolaus_execution_token` via `session.update`, replaces `iolaus.dag.inputs`
-  (filtering out `fromNodeID`), prepends `<iolaus-session-reuse>`, and isolates the new reply via `turnBoundary`.
+  (omitting only source whole-payload bindings before any completed compaction, retaining field bindings and other
+  producers), prepends `<iolaus-session-reuse>`, and isolates the new reply via `turnBoundary`.
+  Cross-directory reuse uses `session.move` after source identity/canonical-cwd, target existence, role, permission
+  baseline and budget checks. `worktree: true` targets remain isolated. Strip source-only plan grants before moving,
+  then install exact target permissions and verify the new identity/cwd. Durable `runtime.handoff` reservations block
+  child tools during transition; mutation failures are nonretryable and recovery never replays moves or prompts.
+  Planning roles cannot leak into non-planning workers; ticket roles require the same authorized plan.
   Safety valves (`host_unsupported`, `session_unavailable`, `different_directory`, `context_budget_exceeded`,
-  `missing_source`) fall back to a fresh session. Context budgets use latest assistant input + cache read/write tokens
+  `missing_source`) fall back to a fresh session only before mutation. Context budgets use latest assistant input + cache read/write tokens
   against `min(floor(target limit.context * 0.5), 240_000)`; model lookup defaults to a 200K window. Without token stats,
   measure stripped content (no native/provider blobs) against 480K characters; explicit `maxContextChars` also applies
   with tokens. `maxContextTokens` and `maxContextMessages` override token/message limits; >120 messages or >=2 completed
   compactions trip the guard. Records
-  `provenance.sessionReusedFrom` / `sessionReuseFallback` and `node.session_reused` / `node.session_reuse_fallback`;
+  `provenance.sessionReusedFrom` (including `movedDirectory: {from, to}`) / `sessionReuseFallback` and `node.session_reused` / `node.session_reuse_fallback`;
   `cancel` deduplicates `sessionID` before stopping children.
 - Worktrees (`src/dag/worktree.ts`): run/node `directory` admission follows the
   Home Repo rules above, checked at create/amend/growth. The node directory
@@ -521,8 +533,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `review: true | "judge" | "agent"`, or `reviewKind`. All templates accept `review: false`
   to omit review and loops (conflicting `review` and `reviewKind` values are rejected),
   `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"`
-  (default `"same-session"` for routine agent reviews; explicit `tier: "heavy"`, `hyperplan` and `team` default
-  to `"fresh"`; explicit overrides win, setting `sessionFrom` on same-session agent reviews). Reviewed `plan-review`,
+  (default `"same-session"` for all agent reviews, including explicit `tier: "heavy"`, `hyperplan` and `team`;
+  `"fresh"` sets `sessionFrom: false`). Team reviewers inspect the integration branch/worktree named in the result,
+  not assumed project-root diffs. Standard `/start-work` dual-axis reviews remain fresh; combined `--light` reviews
+  may infer the terminal ticket of a chain, but not parallel fan-in. Reviewed `plan-review`,
   `goal-review`, and `ultrawork` runs start with one review and carry a `loop` spec
   (`reuseSession: true`, `deltaReview: true`, `stopOnRepeat: true` by default): a FAIL
   appends `plan<n>`/`work<n>` (reusing `previousWork` via `sessionFrom` when `reuseSession !== false`,

@@ -35,7 +35,8 @@ const hostState = async () => Object.fromEntries(await Promise.all([
   ".iolaus/iolaus.db", ".iolaus/iolaus.db-wal", ".local/share/opencode/opencode.db", ".local/share/opencode/opencode.db-wal",
 ].map(async (path) => [path, await digest(join(homedir(), path))])))
 const before = await hostState()
-let sandbox, server, exited, startupError, failure, version, active, log = ""
+let sandbox, server, exited, startupError, failure, version, active, inspectTurn, log = ""
+const handoffs = []
 writeFileSync(join(evidence, "requests.ndjson"), "")
 writeFileSync(join(evidence, "trace.ndjson"), "")
 
@@ -72,7 +73,7 @@ const mock = http.createServer(async (request, response) => {
     const record = { sequence: requests.length, scenario: active?.name, model: body.model, owner, marker,
       delta: task.includes("Delta-Only Re-Review"), nudge: users.some((text) => text.includes("<iolaus-claim-receipt>")), tools, outputs }
     requests.push(record)
-    assert.ok(requests.length < 100, "unexpected provider loop")
+    assert.ok(requests.length < 150, "unexpected provider loop")
     let text = "QA_TITLE", call
     if (owner) {
       if (!active.sent) { active.sent = true; call = { name: "iolaus_flow", args: { action: "create", ...active.args } } }
@@ -90,12 +91,30 @@ const mock = http.createServer(async (request, response) => {
         active.tested = true
         call = { name: "shell", args: { command: "bun test" } }
       } else text = "All tests pass."
+    } else if (marker?.startsWith("move-")) {
+      const called = new Set(input.filter((entry) => entry.type === "function_call").map((entry) => entry.call_id))
+      const id = `cwd_${marker}`
+      if (!called.has(id)) {
+        const instructions = [body.instructions, ...input.filter((entry) => ["system", "developer"].includes(entry.role)).map((entry) => typeof entry.content === "string" ? entry.content : (entry.content ?? []).map((part) => part.text ?? "").join("\n"))].filter(Boolean).join("\n")
+        const bindings = [...instructions.matchAll(/<iolaus-dag-inputs>(\[[^\n]*\])<\/iolaus-dag-inputs>/g)].map((match) => JSON.parse(match[1])).flat()
+        handoffs.push({ marker, bindings, ...await inspectTurn(marker) })
+        call = { name: "shell", args: { command: "pwd" } }
+        appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, task, call }) + "\n")
+        return stream(response, id, body.model, "", call)
+      }
+      if (!called.has(`test_${marker}`)) {
+        call = { name: "shell", args: { command: "bun test handoff.test.ts" } }
+        appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, task, call }) + "\n")
+        return stream(response, `test_${marker}`, body.model, "", call)
+      }
+      text = marker === "move-review" ? "Handoff needs the requested fix.\nVERDICT: FAIL"
+        : marker === "move-review-next" ? "Handoff fix verified.\nVERDICT: PASS" : `QA_DONE:${marker}`
     } else if (marker === "review-first" || marker === "repeat-review" || marker === "repeat-next") {
       text = "Authentication still rejects every valid user token.\nVERDICT: FAIL"
     } else if (marker === "review-next") {
       assert.ok(record.delta, "real reviewer request must contain delta instructions")
       text = "Prior blocking defect resolved.\nVERDICT: PASS"
-    } else if (marker === "routine" || marker === "heavy") text = "Checked the requested work.\nVERDICT: PASS"
+   } else if (["routine", "heavy", "fresh", "custom-review"].includes(marker)) text = "Checked the requested work.\nVERDICT: PASS"
     else if (marker) text = `QA_DONE:${marker}`
     appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, task, reply: text, call }) + "\n")
     stream(response, `eff_${record.sequence}`, body.model, text, call, marker === "budget-source" ? 138_000 : 10)
@@ -103,12 +122,17 @@ const mock = http.createServer(async (request, response) => {
 })
 
 try {
-  sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-flow-efficiency-qa-")))
+  sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
   const home = join(sandbox, "home"), project = join(sandbox, "project"), config = join(sandbox, "config"), plugin = join(sandbox, "plugin"), iolaus = join(home, ".iolaus")
+  const repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b")
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, PWD: project, TMPDIR: sandbox, IOLAUS_HOME: iolaus,
     IOLAUS_TRACE: join(evidence, "trace.ndjson"), XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
     OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
-  for (const path of [home, project, join(config, "opencode"), plugin, iolaus]) mkdirSync(path, { recursive: true })
+  for (const path of [home, project, repoA, repoB, join(config, "opencode"), plugin, iolaus]) mkdirSync(path, { recursive: true })
+  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { repoA: { path: repoA }, repoB: { path: repoB } } }))
+  for (const directory of [project, repoA, repoB]) {
+    writeFileSync(join(directory, "handoff.test.ts"), 'import { test, expect } from "bun:test"\ntest("handoff cwd", () => expect(process.cwd()).toBe(' + JSON.stringify(directory) + '))\n')
+  }
   cpSync(join(root, "dist"), join(plugin, "dist"), { recursive: true })
   symlinkSync(join(root, "node_modules"), join(plugin, "node_modules"), "dir")
   writeFileSync(join(plugin, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js" }))
@@ -133,6 +157,13 @@ try {
     return text ? JSON.parse(text) : undefined
   }
   const sql = (query) => JSON.parse(execFileSync("sqlite3", ["-readonly", "-json", join(iolaus, "iolaus.db"), query], { encoding: "utf8" }) || "[]")
+  inspectTurn = async (marker) => {
+    const row = sql(`SELECT execution_json, value_json FROM dag_nodes JOIN dag_node_runtime USING (run_id, node_id) WHERE status = 'running' AND json_extract(node_json, '$.prompt') LIKE '%QA_EFF_CHILD:${marker}%'`)
+    assert.equal(row.length, 1, `one active execution for ${marker}`)
+    const execution = JSON.parse(row[0].execution_json), runtime = JSON.parse(row[0].value_json)
+    const session = (await api("GET", `/api/session/${execution.sessionID}`)).data
+    return { execution, runtime, session }
+  }
   const isolation = (phase) => {
     const table = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
     const pids = [server.pid]
@@ -162,7 +193,8 @@ try {
     const nodes = sql(`SELECT * FROM dag_nodes WHERE run_id = '${initial.runID}'`)
     const events = sql(`SELECT event_type, node_id, payload_json FROM dag_events WHERE run_id = '${initial.runID}' ORDER BY sequence`)
       .map((event) => ({ type: event.event_type, nodeID: event.node_id, payload: event.payload_json ? JSON.parse(event.payload_json) : null }))
-    const result = { name, owner, view, definition: JSON.parse(stored.definition_json), nodes, events }
+    const runtime = sql(`SELECT node_id, value_json FROM dag_node_runtime WHERE run_id = '${initial.runID}'`).map((row) => ({ nodeID: row.node_id, ...JSON.parse(row.value_json) }))
+    const result = { name, owner, view, definition: JSON.parse(stored.definition_json), nodes, runtime, events }
     runs.push(result); save(`${name}.json`, result)
     return result
   }
@@ -178,13 +210,26 @@ try {
   passed("default Light ultrawork has one worker and zero reviews", { runID: light.view.runID, reviewRequests: 0 })
   isolation("start")
 
-  for (const tier of [undefined, "heavy"]) {
-    const name = tier ?? "routine"
-    const reviewed = await run(name, { template: { template: "ultrawork", task: `QA_EFF_CHILD:${name}`, executor: "quick", reviewer: "quick", review: "agent", ...(tier ? { tier } : {}), gate: false } })
+   for (const tier of [undefined, "heavy", "fresh"]) {
+     const name = tier ?? "routine"
+     const reviewed = await run(name, { template: { template: "ultrawork", task: `QA_EFF_CHILD:${name}`, executor: "quick", reviewer: "quick", review: "agent", ...(tier === "heavy" ? { tier } : tier === "fresh" ? { reviewSessionMode: "fresh" } : {}), gate: false } })
     const [work, review] = reviewed.view.nodes
-    assert.equal(review.sessionID === work.sessionID, !tier)
-    assert.equal(reviewed.definition.nodes.find((node) => node.id === "review").sessionFrom, tier ? undefined : "work")
-    passed(`${name} agent review uses ${tier ? "fresh" : "same-session"} default`, { runID: reviewed.view.runID })
+     assert.equal(review.sessionID === work.sessionID, tier !== "fresh")
+     assert.equal(reviewed.definition.nodes.find((node) => node.id === "review").sessionFrom, tier === "fresh" ? false : "work")
+     passed(`${name} agent review uses ${tier === "fresh" ? "explicit fresh opt-out" : "same-session default"}`, { runID: reviewed.view.runID })
+  }
+  for (const fresh of [false, true]) {
+    const name = fresh ? "custom-fresh" : "custom-inferred"
+    const reviewed = await run(name, { definition: { name, nodes: [worker("work", "custom-work"), worker("review", "custom-review", {
+      review: true, dependsOn: ["work"], ...(fresh ? { sessionFrom: false } : {}),
+    })] } })
+    const [work, review] = reviewed.view.nodes
+    assert.equal(review.sessionID === work.sessionID, !fresh)
+    const definition = reviewed.definition.nodes.find((node) => node.id === "review")
+    assert.equal(definition.sessionFrom, fresh ? false : "work")
+    assert.equal(definition.sessionFromInferred, fresh ? undefined : true)
+    assert.equal(review.sessionReusedFrom?.nodeID, fresh ? undefined : "work")
+    passed(`${name} custom review honors automatic reuse and explicit opt-out`, { runID: reviewed.view.runID, workSessionID: work.sessionID, reviewSessionID: review.sessionID })
   }
   for (const targetModel of [model, fixModel]) {
     const name = targetModel === model ? "budget-large" : "budget-small"
@@ -203,15 +248,88 @@ try {
   assert.equal(reuse.definition.nodes.find((node) => node.id === "work1").sessionFrom, "work")
   assert.equal(fix.sessionID, work.sessionID)
   const session = (await api("GET", `/api/session/${fix.sessionID}`)).data
-  assert.equal(session.metadata.iolaus_dag_node, "work1")
-  assert.equal(session.model.id, "gpt-5.4")
+   assert.equal(session.metadata.iolaus_dag_node, "review1")
+   assert.equal(session.model.id, "gpt-5.5")
+   assert.equal(new Set(reuse.view.nodes.map((node) => node.sessionID)).size, 1)
   assert.equal(fix.sessionReusedFrom.nodeID, "work")
   assert.deepEqual(fix.sessionReusedFrom.switchedModel, { from: model, to: fixModel })
   assert.ok(requests.some((request) => request.scenario === "reuse" && request.marker === "fix" && request.model === "gpt-5.4"))
   assert.ok(requests.some((request) => request.scenario === "reuse" && request.marker === "review-next" && request.delta))
   assert.equal(reuse.view.nodes.find((node) => node.id === "review1").review.verdict, "pass")
   save("reuse-session.json", session)
-  passed("grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes", { runID: reuse.view.runID, sessionID: fix.sessionID })
+   passed("grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes", { runID: reuse.view.runID, sessionID: fix.sessionID })
+
+    const moved = await run("directory-moves", { definition: { name: "Home Repo chained review", nodes: [
+      worker("work-a", "move-work-a", { reference: "repoA" }),
+      worker("work-b", "move-work-b", { reference: "repoB", dependsOn: ["work-a"] }),
+      worker("review", "move-review", { review: true, directory: project, dependsOn: ["work-a", "work-b"], inputs: [{ node: "*" }] }),
+    ], loop: { fix: "work-b", review: "review", executorPrompt: "QA_EFF_CHILD:move-fix", reviewerPrompt: "QA_EFF_CHILD:move-review-next",
+      failIncludes: "VERDICT: FAIL", passIncludes: "VERDICT: PASS", maxRounds: 3 } } })
+    assert.deepEqual(moved.view.nodes.map((node) => node.id), ["work-a", "work-b", "review", "work-b1", "review1"])
+    const [moveA, moveB, moveReview, moveFix, moveReviewNext] = moved.view.nodes
+    assert.notEqual(moveA.sessionID, moveB.sessionID)
+    assert.equal(new Set([moveB, moveReview, moveFix, moveReviewNext].map((node) => node.sessionID)).size, 1)
+    const reviewDefinition = moved.definition.nodes.find((node) => node.id === "review")
+    assert.equal(reviewDefinition.sessionFrom, "work-b")
+    assert.equal(reviewDefinition.sessionFromInferred, true)
+    assert.equal(moveReview.sessionReusedFrom.nodeID, "work-b")
+    assert.equal(moveFix.sessionReusedFrom.nodeID, "work-b")
+    assert.equal(moveReviewNext.sessionReusedFrom.nodeID, "work-b1")
+    assert.deepEqual(moveReview.sessionReusedFrom.movedDirectory, { from: repoB, to: project })
+    assert.deepEqual(moveFix.sessionReusedFrom.movedDirectory, { from: project, to: repoB })
+    assert.deepEqual(moveReviewNext.sessionReusedFrom.movedDirectory, { from: repoB, to: project })
+    assert.equal(moveReview.review.verdict, "fail")
+    assert.equal(moveReviewNext.review.verdict, "pass")
+    assert.equal(moved.events.filter((event) => event.type === "loop.grown").length, 1)
+    assert.ok(requests.some((request) => request.marker === "move-review-next" && request.delta))
+    const bindings = handoffs.find((turn) => turn.marker === "move-review").bindings
+    assert.equal(bindings.find((binding) => binding.node === "work-a")?.value.text, "QA_DONE:move-work-a")
+    assert.equal(bindings.some((binding) => binding.node === "work-b"), false)
+    passed("Home Repo review infers maximal chained upstream, retains other bound input, and moves through fix/re-review", { runID: moved.view.runID, sessionID: moveB.sessionID, bindings })
+    const movedContext = (await api("GET", `/api/session/${moveB.sessionID}/context`)).data
+    const sourceContext = (await api("GET", `/api/session/${moveA.sessionID}/context`)).data
+    const receiptRows = sql(`SELECT * FROM session_receipts WHERE session_id IN ('${moveA.sessionID}', '${moveB.sessionID}') ORDER BY id`)
+    const expectedPaths = [repoA, repoB, project, repoB, project]
+    assert.equal(handoffs.length, 5)
+    assert.equal(new Set(handoffs.map((turn) => turn.execution.identity.token)).size, 5)
+    for (const [index, turn] of handoffs.entries()) {
+      const { execution, runtime, session } = turn
+      assert.equal(session.location.directory, expectedPaths[index])
+      assert.deepEqual(session.permissions, [{ action: "question", resource: "*", effect: "deny" }])
+      assert.equal(session.metadata.iolaus_execution_token, execution.identity.token)
+      assert.equal(session.metadata.iolaus_dag_node, execution.nodeID)
+      assert.equal(execution.turnMessageID, `msg_${execution.identity.token}`)
+      const context = index === 0 ? sourceContext : movedContext
+      const start = context.findIndex((message) => message.id === execution.turnMessageID)
+      assert.ok(start >= 0)
+      const next = context.findIndex((message, position) => position > start && message.type === "user")
+      const messages = context.slice(start, next < 0 ? undefined : next)
+      const shells = messages.flatMap((message) => message.content ?? []).filter((part) => part.type === "tool" && part.name === "shell")
+      assert.equal(shells.length, 2)
+      assert.equal(shells[0].state.input.command, "pwd")
+      assert.equal(shells[0].state.content.map((part) => part.text ?? "").join("").trim(), expectedPaths[index])
+      assert.equal(shells[1].state.metadata.exit, 0)
+      const receipt = receiptRows.find((row) => row.session_id === execution.sessionID && row.id > runtime.receiptWatermark)
+      assert.ok(receipt, "real test receipt after this turn's watermark")
+      assert.equal(receipt.ok, 1)
+      assert.equal(receipt.category, "test")
+      if (index > 1) {
+        const previous = handoffs[index - 1]
+        const priorReceipt = receiptRows.find((row) => row.session_id === execution.sessionID && row.id > previous.runtime.receiptWatermark)
+        assert.equal(runtime.receiptWatermark, priorReceipt.id, "new turn excludes the prior turn's receipt")
+      }
+    }
+    save("directory-moves-context.json", movedContext)
+    save("directory-moves-handoffs.json", { homeRepo: project, repoA, repoB, handoffs, receipts: receiptRows })
+    passed("each handoff has exact permissions, distinct turn token, fresh receipt boundary and real cwd/test output", { runID: moved.view.runID, turns: handoffs.length, receipts: receiptRows.length })
+
+   const planning = await run("planning-isolation", { definition: { name: "planning role boundary", nodes: [
+     worker("work", "planning", { prompt: "QA_EFF_CHILD:planning\n<iolaus-planning>\nRead only.\n</iolaus-planning>" }),
+     worker("review", "worker-review", { review: true, dependsOn: ["work"] }),
+   ] } })
+   assert.notEqual(planning.view.nodes[0].sessionID, planning.view.nodes[1].sessionID)
+   assert.equal(planning.view.nodes[1].sessionReuseFallback, "session_unavailable")
+   passed("sticky planning role falls back fresh for a non-planning reviewer", { runID: planning.view.runID })
 
   const repeated = await run("repeat", { definition: loop(true) }, "failed")
   assert.deepEqual(repeated.view.nodes.map((node) => node.id), ["work", "review", "work1", "review1"])

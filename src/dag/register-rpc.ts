@@ -90,6 +90,7 @@ function projectSessionReusedFrom(node: DagNodeRecord): NodeView["sessionReusedF
     nodeID: reused.nodeID,
     ...(reused.switchedModel ? { switchedModel: { from: reused.switchedModel.from, to: reused.switchedModel.to } } : {}),
     ...(reused.switchedAgent ? { switchedAgent: { from: reused.switchedAgent.from, to: reused.switchedAgent.to } } : {}),
+    ...(reused.movedDirectory ? { movedDirectory: { from: reused.movedDirectory.from, to: reused.movedDirectory.to } } : {}),
   }
 }
 

@@ -1,17 +1,18 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DateTime, Effect } from "effect"
+import { Cause, DateTime, Effect } from "effect"
 import { createDagController, type DagControllerOptions } from "../src/dag/controller"
-import { validateDefinition } from "../src/dag/graph"
+import { resolveDefaultSessionReuse, validateDefinition } from "../src/dag/graph"
 import { graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
-import { failureSignature, growLoop, loopExhausted } from "../src/dag/loop"
+import { failureSignature, growLoop, loopExhausted, shrinkLoop } from "../src/dag/loop"
 import { noticeFor } from "../src/dag/notices"
 import { promiseController } from "../src/dag/promise"
 import { ReceiptStore, type ReceiptKind } from "../src/dag/receipts"
-import { checkReuseContextBudget, measureReuseChars, createOpenCodeDagRunner, initialMessageID, runnerFromPromise, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
+import { checkReuseContextBudget, measureReuseChars, createOpenCodeDagRunner, initialMessageID, runnerFromPromise, sessionPermissions, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
+import { flowChildContext } from "../src/dag/ask"
 import { DAG_TEMPLATE_NAMES, expandTemplate } from "../src/dag/templates"
 import { createDagTool } from "../src/dag/tool"
 import { DagRunnerError } from "../src/dag/errors"
@@ -30,6 +31,60 @@ const temp = () => {
 const node = (id: string, extra: Partial<DagNodeDefinition> = {}): DagNodeDefinition => ({ id, agent: "quick", model: "test/one", prompt: id, dependsOn: [], ...extra })
 const graph = (nodes: readonly DagNodeDefinition[]): DagDefinition => ({ name: "efficiency", nodes })
 const getNode = (definition: DagDefinition, id: string) => definition.nodes.find((entry) => entry.id === id)!
+
+test("review inference chooses maximal direct agents without changing edges, inputs or concurrency", () => {
+  for (const dependencies of [["a", "b"], ["b", "a"], ["b"]]) {
+    const input = { ...graph([node("a"), node("b", { dependsOn: ["a"] }), node("audit", { review: true, dependsOn: dependencies, inputs: [{ node: "a" }, { node: "b" }] })]), maxParallel: 4 }
+    const resolved = resolveDefaultSessionReuse(input)
+    expect(getNode(resolved, "audit")).toEqual({ ...getNode(input, "audit"), sessionFrom: "b", sessionFromInferred: true })
+    expect(resolved.maxParallel).toBe(4)
+    expect(getNode(input, "audit").sessionFrom).toBeUndefined()
+    expect(resolveDefaultSessionReuse(resolved)).toEqual(resolved)
+    expect(graphFingerprint(resolved)).toBe(graphFingerprint(input))
+    validateDefinition(resolved)
+  }
+  for (const extra of [{}, { review: true as const, sessionFrom: false as const }]) {
+    const resolved = resolveDefaultSessionReuse(graph([node("a"), node("review", { dependsOn: ["a"], ...extra })]))
+    expect(getNode(resolved, "review").sessionFrom).toBe(extra.sessionFrom)
+  }
+  const fanin = resolveDefaultSessionReuse(graph([node("a"), node("b"), node("audit", { review: true, dependsOn: ["a", "b"] })]))
+  expect(getNode(fanin, "audit").sessionFrom).toBeUndefined()
+  for (const kind of ["judge", "gate"] as const) expect(() => validateDefinition(graph([node("audit", { kind, agent: kind === "gate" ? undefined : "quick", model: kind === "gate" ? undefined : "test/one", sessionFrom: false })]))).toThrow("Only agent")
+  expect(() => validateDefinition(graph([node("bad", { sessionFrom: true as unknown as false })]))).toThrow("node id or false")
+})
+
+test("inference suppresses every conflicting proposal, including transitive explicit borrowers", () => {
+  const audit = (id: string, dependsOn: string[], extra: Partial<DagNodeDefinition> = {}) => node(id, { review: true, dependsOn, ...extra })
+  const cases = [
+    { nodes: [node("root"), audit("left", ["root"]), audit("right", ["root"])], fresh: ["left", "right"] },
+    { nodes: [node("root"), audit("left", ["root"], { sessionFrom: "root" }), audit("right", ["root"])], fresh: ["right"] },
+    { nodes: [node("root"), audit("left", ["root"]), node("borrower", { dependsOn: ["left"], sessionFrom: "left" }), node("explicit", { dependsOn: ["left"], sessionFrom: "root" })], fresh: ["left"] },
+    { nodes: [node("root"), audit("left", ["root"]), node("borrower", { dependsOn: ["left"], sessionFrom: "left" }), audit("right", ["left"])], fresh: ["right"] },
+    { nodes: [node("root"), audit("left", ["root"]), audit("middle", ["left"]), node("borrower", { dependsOn: ["middle"], sessionFrom: "middle" }), audit("right", ["left"])], fresh: ["middle", "right"] },
+  ]
+  for (const fixture of cases) for (const nodes of [fixture.nodes, [...fixture.nodes].reverse()]) {
+    const input = graph(nodes)
+    validateDefinition(input)
+    const result = resolveDefaultSessionReuse(input)
+    validateDefinition(result)
+    for (const id of fixture.fresh) expect(getNode(result, id).sessionFrom).toBeUndefined()
+    for (const authored of nodes.filter((entry) => typeof entry.sessionFrom === "string")) expect(getNode(result, authored.id).sessionFrom).toBe(authored.sessionFrom)
+  }
+})
+
+test("loop inference prefers its fix and shrinking rewrites session borrowers", () => {
+  const base = expandTemplate({ template: "goal-review", task: "work", review: "agent", gate: false })
+  const definition = { ...base, nodes: [node("work"), node("later", { dependsOn: ["work"] }), node("review", { dependsOn: ["later"] })] }
+  expect(getNode(resolveDefaultSessionReuse(definition), "review").sessionFrom).toBe("work")
+  const grown = { ...definition, nodes: [...definition.nodes,
+    node("work1", { dependsOn: ["review"], sessionFrom: "work" }),
+    node("review1", { dependsOn: ["work1"], sessionFrom: "work1" }),
+    node("tail", { dependsOn: ["review1"], sessionFrom: "work1" })] }
+  const shrunk = shrinkLoop(grown, new Set(["review"]))!
+  expect(getNode(shrunk, "tail").sessionFrom).toBe("work")
+  expect(getNode(shrunk, "tail").dependsOn).toEqual(["review"])
+  validateDefinition(shrunk)
+})
 
 test.each([...DAG_TEMPLATE_NAMES])("%s can remove all review machinery without bypassing human approval", (template) => {
   for (const gate of [true, false]) {
@@ -71,13 +126,13 @@ test("ultrawork is light unless review is earned; explicit template names retain
 })
 
 const plan = (count: number): Plan => ({ slug: "work", spec: ".iolaus/plans/work/spec.md", tickets: Array.from({ length: count }, (_, index) => ({ id: `0${index + 1}`, title: `Ticket ${index + 1}`, path: `.iolaus/plans/work/tickets/0${index + 1}-work.md`, blockedBy: [] })) })
-test.each([...DAG_TEMPLATE_NAMES])("%s review session defaults distinguish explicit heavy and honor overrides", (template) => {
+test.each([...DAG_TEMPLATE_NAMES])("%s agent reviews default to reuse at every tier and honor fresh overrides", (template) => {
   for (const tier of [undefined, "light", "heavy"] as const) for (const reviewSessionMode of [undefined, "fresh", "same-session"] as const) {
     for (const review of [{ review: "agent" }, { reviewKind: "agent" }]) {
       const definition = expandTemplate({ template, task: "work", tier, reviewSessionMode, ...review })
-      const expected = reviewSessionMode ?? (tier === "heavy" || template === "hyperplan" || template === "team" ? "fresh" : "same-session")
+      const expected = reviewSessionMode ?? "same-session"
       const reviewer = getNode(definition, "review")
-      expect(reviewer.sessionFrom).toBe(expected === "same-session" ? reviewer.dependsOn[0] : undefined)
+      expect(reviewer.sessionFrom).toBe(expected === "same-session" ? reviewer.dependsOn[0] : false)
       validateDefinition(definition)
     }
     const judge = getNode(expandTemplate({ template, task: "work", tier, reviewSessionMode, review: "judge" }), "review")
@@ -165,7 +220,7 @@ test("sessionFrom validates transitive ordering and entire shared-session roots 
   for (const fixModel of ["", "invalid"]) expect(() => validateDefinition({ ...definition, loop: { ...definition.loop!, fixModel } })).toThrow("fixModel")
 })
 
-type HostSession = { id: string; title?: string; agent: string; model: { providerID: string; id: string; variant?: string }; location: { directory: string }; metadata: Record<string, unknown>; outcome: string; messages: unknown[] }
+type HostSession = { id: string; title?: string; agent: string; model: { providerID: string; id: string; variant?: string }; location: { directory: string }; metadata: Record<string, unknown>; outcome: string; messages: unknown[]; permissions?: readonly unknown[] }
 function nativeHost(directory = "/project") {
   const sessions = new Map<string, HostSession>()
   const calls: { kind: string; input: unknown }[] = []
@@ -183,7 +238,8 @@ function nativeHost(directory = "/project") {
     interrupt: (input: { sessionID: string }) => Effect.sync(() => { calls.push({ kind: "interrupt", input }); return { interrupted: true } }),
     switchAgent: (input: { sessionID: string; agent: string }) => Effect.sync(() => { sessions.get(input.sessionID)!.agent = input.agent; calls.push({ kind: "agent", input }) }),
     switchModel: (input: { sessionID: string; model: HostSession["model"] }) => Effect.sync(() => { sessions.get(input.sessionID)!.model = input.model; calls.push({ kind: "model", input }) }),
-    update: (input: { sessionID: string; title?: string; metadata: Record<string, unknown> }) => Effect.sync(() => { Object.assign(sessions.get(input.sessionID)!, input); calls.push({ kind: "update", input }) }),
+    update: (input: { sessionID: string; title?: string; metadata?: Record<string, unknown>; permissions?: readonly unknown[] }) => Effect.sync(() => { Object.assign(sessions.get(input.sessionID)!, input); calls.push({ kind: "update", input }) }),
+    move: (input: { sessionID: string; directory: string }) => Effect.sync(() => { sessions.get(input.sessionID)!.location = { directory: input.directory }; calls.push({ kind: "move", input }) }),
     instructions: { entry: {
       put: (input: { sessionID: string; value: string }) => Effect.sync(() => { entries.set(input.sessionID, input.value) }),
       remove: (input: { sessionID: string }) => Effect.sync(() => { entries.delete(input.sessionID) }),
@@ -448,7 +504,7 @@ test.each([true, false])("nudge recovery reconciles its persisted turn without s
 test("Flow schema exposes opt-in review, session reuse and loop controls", () => {
   const fixture = setup()
   expect(createDagTool(fixture.effect).input).toMatchObject({ properties: {
-    definition: { properties: { nodes: { items: { properties: { sessionFrom: { type: "string", minLength: 1 } } } }, loop: { properties: { reuseSession: { type: "boolean" }, deltaReview: { type: "boolean" }, stopOnRepeat: { type: "boolean" }, fixModel: { type: "string" } } } } },
+    definition: { properties: { nodes: { items: { properties: { sessionFrom: { anyOf: [{ type: "string", minLength: 1 }, { type: "boolean", enum: [false] }] } } } }, loop: { properties: { reuseSession: { type: "boolean" }, deltaReview: { type: "boolean" }, stopOnRepeat: { type: "boolean" }, fixModel: { type: "string" } } } } },
     template: { properties: { review: { anyOf: [{ type: "boolean" }, { type: "string", enum: ["judge", "agent"] }] }, tier: { enum: ["light", "heavy"] }, fixSessionReuse: { type: "boolean" }, reviewSessionMode: { enum: ["fresh", "same-session"] } } },
   } })
 })
@@ -476,6 +532,307 @@ test("reuse clears stale input entries when the new task has no inputs", async (
   const ref = await delivered(host, { ...initial("fix"), reuseSession: { fromNodeID: "work", ref: source } })
   expect(ref.sessionID).toBe(source.sessionID)
   expect(host.entries.has(source.sessionID)).toBe(false)
+})
+
+test.each([false, true])("reuse preserves structured and other-node bindings (compacted=%s)", async (compacted) => {
+  const host = nativeHost()
+  const source = await delivered(host, initial("b"))
+  if (compacted) host.sessions.get(source.sessionID)!.messages.push({ type: "compaction", status: "completed" })
+  const inputs = [{ node: "a", field: "payload", value: "a report" }, { node: "b", field: "payload", value: "b report" }, { node: "b", field: "text", value: "structured" }]
+  const ref = await delivered(host, { ...initial("review"), inputs: `<iolaus-dag-inputs>${JSON.stringify(inputs)}</iolaus-dag-inputs>`, reuseSession: { fromNodeID: "b", ref: source } })
+  expect(host.entries.get(ref.sessionID)).toContain("a report")
+  expect(host.entries.get(ref.sessionID)).toContain("structured")
+  expect(host.entries.get(ref.sessionID)?.includes("b report")).toBe(compacted)
+})
+
+test("directory handoff removes source grants before moving and installs target permissions after moving", async () => {
+  const root = realpathSync(temp()), work = join(root, "work"), home = join(root, "home")
+  mkdirSync(work); mkdirSync(home)
+  const planDirectory = join(home, ".iolaus/plans/example")
+  const host = nativeHost(work)
+  const source = await delivered(host, { ...initial("work"), planDirectory })
+  const session = host.sessions.get(source.sessionID)!
+  expect(session.permissions).toEqual(sessionPermissions("run", work, planDirectory))
+  const review = await delivered(host, { ...initial("review"), directory: home, planDirectory,
+    reuseSession: { fromNodeID: "work", ref: source, sourcePlanDirectory: planDirectory } })
+  expect(review.reusedFrom?.movedDirectory).toEqual({ from: work, to: home })
+  expect(session.location.directory).toBe(home)
+  expect(session.permissions).toEqual(sessionPermissions("run", home, planDirectory))
+  const moveIndex = host.calls.findIndex((call) => call.kind === "move")
+  expect(host.calls[moveIndex - 1]).toEqual({ kind: "update", input: { sessionID: source.sessionID, permissions: sessionPermissions("run") } })
+  const fix = await delivered(host, { ...initial("fix"), directory: work, planDirectory,
+    reuseSession: { fromNodeID: "work", ref: review, sourcePlanDirectory: planDirectory } })
+  expect(fix.reusedFrom?.movedDirectory).toEqual({ from: home, to: work })
+  expect(session.location.directory).toBe(work)
+  expect(session.permissions).toEqual(sessionPermissions("run", work, planDirectory))
+  expect(host.sessions.size).toBe(1)
+  const prompts = host.calls.filter((call) => call.kind === "prompt").map((call) => (call.input as { text: string }).text)
+  expect(prompts[1]).toContain(`movedFrom="${work}" directory="${home}"`)
+  expect(prompts[2]).toContain(`current working directory ${work}`)
+})
+
+test.each(["move", "legacy", "permissions", "target"])("directory precheck %s falls back without mutating the source", async (scenario) => {
+  const root = realpathSync(temp()), target = join(root, "target")
+  if (scenario !== "target") mkdirSync(target)
+  const host = nativeHost(root)
+  const source = await delivered(host, initial("work"))
+  const current = host.sessions.get(source.sessionID)!
+  if (scenario === "permissions") current.permissions = [...current.permissions!, { action: "edit", resource: "*", effect: "deny" }]
+  const before = structuredClone(current)
+  const runner = createOpenCodeDagRunner({ ...host.ctx, session: { ...host.ctx.session, ...(scenario === "move" ? { move: undefined } : {}) } } as never)
+  let mutated = false
+  const ref = await Effect.runPromise(runner.start({ ...initial("review"), directory: target, reuseSession: {
+    fromNodeID: "work", ref: scenario === "legacy" ? { ...source, identity: undefined } : source,
+    onMutationStarted: () => Effect.sync(() => { mutated = true }),
+  } }))
+  expect(ref.reuseFallback).toBe(scenario === "move" ? "host_unsupported" : scenario === "target" ? "different_directory" : "session_unavailable")
+  expect(mutated).toBe(false)
+  expect(current).toEqual(before)
+  expect(host.calls.filter((call) => ["move", "update", "model", "agent"].includes(call.kind))).toEqual([])
+})
+
+test.each(["strip", "move", "readback", "agent", "model", "update", "verify"])("handoff failure at %s is nonretryable and never creates a duplicate session", async (stage) => {
+  const host = nativeHost("/source")
+  const source = await delivered(host, { ...initial("work"), planDirectory: "/target/plan" })
+  const fail = () => Effect.fail(new Error(`failed ${stage}`))
+  let mutated = false
+  const api = { ...host.ctx.session,
+    move: stage === "move" ? fail : stage === "readback" ? () => Effect.void : host.ctx.session.move,
+    switchAgent: stage === "agent" ? fail : host.ctx.session.switchAgent,
+    switchModel: stage === "model" ? fail : host.ctx.session.switchModel,
+    update: (input: Parameters<typeof host.ctx.session.update>[0]) => {
+      if ((stage === "strip" && !input.metadata) || (stage === "update" && input.metadata)) return fail()
+      return host.ctx.session.update(stage === "verify" && input.metadata ? { ...input, metadata: { ...input.metadata, iolaus_execution_token: "other" } } : input)
+    },
+  }
+  const runner = createOpenCodeDagRunner({ ...host.ctx, session: api } as never)
+  const outcome = await Effect.runPromise(Effect.exit(runner.start({ ...initial("review"), directory: "/target", planDirectory: "/target/plan",
+    node: node("review", { agent: "momus", model: "test/two", maxAttempts: 3 }), identity: { agent: "momus", model: "test/two", token: "review" },
+    reuseSession: { fromNodeID: "work", ref: source, sourcePlanDirectory: "/target/plan", onMutationStarted: () => Effect.sync(() => { mutated = true }) } })))
+  expect(outcome._tag).toBe("Failure")
+  if (outcome._tag === "Failure") expect(Cause.squash(outcome.cause)).toMatchObject({ nonRetryable: true, message: expect.stringContaining("nothing was replayed") })
+  expect(mutated).toBe(true)
+  expect(host.calls.filter((call) => call.kind === "create")).toHaveLength(1)
+})
+
+test("verify and reuse accept canonical aliases but still reject real cwd drift", async () => {
+  const root = realpathSync(temp()), actual = join(root, "actual"), alias = join(root, "alias")
+  mkdirSync(actual); symlinkSync(actual, alias, "dir")
+  const host = nativeHost(alias)
+  const source = await delivered(host, initial("work"))
+  host.sessions.get(source.sessionID)!.location.directory = actual
+  await Effect.runPromise(host.runner.verify!(source))
+  const ref = await delivered(host, { ...initial("review"), directory: actual, reuseSession: { fromNodeID: "work", ref: source } })
+  expect(ref.sessionID).toBe(source.sessionID)
+  expect(ref.reusedFrom?.movedDirectory).toBeUndefined()
+  host.sessions.get(source.sessionID)!.location.directory = root
+  await expect(Effect.runPromise(host.runner.verify!(ref))).rejects.toThrow("identity drift")
+})
+
+test("controller moves work -> review -> fix on one session and resets receipt windows", async () => {
+  const foreign = realpathSync(temp())
+  const fixture = setup({ directoryAllowed: () => true, claimReceipt: { mode: "shadow", maxNudges: 1 } })
+  fixture.host.respond((session) => { fixture.record(session.id, "mutation", "patch"); return "complete" })
+  const definition = graph([node("work", { directory: foreign }), node("review", { review: true, dependsOn: ["work"] }), node("fix", { directory: foreign, dependsOn: ["review"], sessionFrom: "work" })])
+  const run = await fixture.controller.create(definition, "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(fixture.host.sessions.size).toBe(1)
+  const [work, review, fix] = done.nodes
+  const home = realpathSync(fixture.directory)
+  expect(review.result?.provenance.sessionReusedFrom?.movedDirectory).toEqual({ from: foreign, to: home })
+  expect(fix.result?.provenance.sessionReusedFrom?.movedDirectory).toEqual({ from: home, to: foreign })
+  expect(work.runtime!.receiptWatermark!).toBeLessThan(review.runtime!.receiptWatermark!)
+  expect(review.runtime!.receiptWatermark!).toBeLessThan(fix.runtime!.receiptWatermark!)
+  for (const entry of done.nodes) expect(entry.runtime?.handoff).toBeUndefined()
+})
+
+test.each([false, undefined])("grown loop reviewers retain fresh opt-out or inference (%s)", async (sessionFrom) => {
+  const fixture = setup()
+  fixture.host.respond((session) => session.metadata.iolaus_dag_node === "audit" ? "VERDICT: FAIL" : "VERDICT: PASS")
+  const definition = { ...graph([node("seed"), node("work", { dependsOn: ["seed"], sessionFrom: "seed" }), node("audit", { dependsOn: ["work"], sessionFrom })]),
+    loop: { review: "audit", fix: "work", executorPrompt: "fix", reviewerPrompt: "review", maxRounds: 2, passIncludes: "VERDICT: PASS", failIncludes: "VERDICT: FAIL", reuseSession: false } }
+  const run = await fixture.controller.create(definition, "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(getNode(done.definition, "work1").sessionFrom).toBeUndefined()
+  expect(getNode(done.definition, "work1").sessionFromInferred).toBeUndefined()
+  expect(getNode(done.definition, "audit1").sessionFrom).toBe(sessionFrom === false ? false : "work1")
+  expect(getNode(done.definition, "audit1").sessionFromInferred).toBe(sessionFrom === false ? undefined : true)
+})
+
+test.each([false, undefined])("loop growth keeps agent reviews of judge work fresh (%s)", async (sessionFrom) => {
+  const fixture = setup()
+  fixture.host.respond((session) => session.metadata.iolaus_dag_node === "critique" ? "VERDICT: FAIL" : "VERDICT: PASS")
+  const definition = { ...graph([node("draft", { kind: "judge" }), node("critique", { dependsOn: ["draft"], sessionFrom })]),
+    loop: { review: "critique", fix: "draft", executorPrompt: "fix", reviewerPrompt: "review", maxRounds: 2, passIncludes: "VERDICT: PASS", failIncludes: "VERDICT: FAIL" } }
+  const run = await fixture.controller.create(definition, "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(done.nodes.map((entry) => entry.definition.id)).toEqual(["draft", "critique", "draft1", "critique1"])
+  expect(getNode(done.definition, "critique1").review).toBe(true)
+  expect(getNode(done.definition, "critique1").sessionFrom).toBe(sessionFrom)
+  expect(getNode(done.definition, "critique1").sessionFromInferred).toBeUndefined()
+  expect(fixture.host.sessions.size).toBe(2)
+  expect(done.nodes[3].execution?.sessionID).not.toBe(done.nodes[1].execution?.sessionID)
+})
+
+test("loop growth refreshes suppressed reuse on pending consumers before concurrent launch", async () => {
+  const starts = new Map<string, DagRunnerStart>()
+  const concurrent = Promise.withResolvers<void>()
+  const runner: DagRunnerPromise = {
+    async start(input) {
+      starts.set(input.node.id, input)
+      if (starts.has("side") && starts.has("work1")) concurrent.resolve()
+      return { nodeID: input.node.id, attempt: input.attempt, sessionID: input.reuseSession?.ref.sessionID ?? `ses_${input.node.id}`,
+        ...(input.reuseSession ? { reusedFrom: { nodeID: input.reuseSession.fromNodeID, sessionID: input.reuseSession.ref.sessionID } } : {}) }
+    },
+    async wait(ref) {
+      if (ref.nodeID === "side" || ref.nodeID === "work1") await concurrent.promise
+      return { payload: ref.nodeID === "review" ? "VERDICT: FAIL" : "VERDICT: PASS" }
+    },
+    async cancel() {},
+  }
+  const fixture = setup({ runner: runnerFromPromise(runner), maxParallel: 2 })
+  const definition = { ...graph([node("work"), node("review", { review: true, dependsOn: ["work"] }), node("side", { review: true, dependsOn: ["review"] })]),
+    maxParallel: 2,
+    loop: { review: "review", fix: "work", executorPrompt: "fix", reviewerPrompt: "review", maxRounds: 2, passIncludes: "VERDICT: PASS", failIncludes: "VERDICT: FAIL" } }
+  const run = await fixture.controller.create(definition, "owner")
+  expect(getNode(run.definition, "side").sessionFrom).toBe("review")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(getNode(done.definition, "side").sessionFrom).toBeUndefined()
+  const side = done.nodes.find((entry) => entry.definition.id === "side")!
+  const fix = done.nodes.find((entry) => entry.definition.id === "work1")!
+  expect(side.definition.sessionFrom).toBeUndefined()
+  expect(side.definition.sessionFromInferred).toBeUndefined()
+  expect(starts.get("side")?.reuseSession).toBeUndefined()
+  expect(starts.get("work1")?.reuseSession?.fromNodeID).toBe("work")
+  expect(side.execution?.sessionID).not.toBe(fix.execution?.sessionID)
+  expect(done.nodes.find((entry) => entry.definition.id === "review")?.result?.provenance.sessionReusedFrom?.nodeID).toBe("work")
+})
+
+test.each([false, "b", "infer-b"])("amend recomputes inferred edges and invalidates reuse source changes (%s)", async (mode) => {
+  const fixture = setup()
+  const definition = graph([node("a"), node("b", { dependsOn: ["a"] }), node("review", { review: true, dependsOn: ["a"] }), node("tail", { dependsOn: ["review"] })])
+  const run = await fixture.controller.create(definition, "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(getNode(done.definition, "review").sessionFromInferred).toBe(true)
+  const amended = { ...done.definition, nodes: done.definition.nodes.map((entry) => entry.id === "review"
+    ? { ...entry, dependsOn: mode === false ? entry.dependsOn : ["b"], ...(mode === "infer-b" ? {} : { sessionFrom: mode, sessionFromInferred: undefined }) } : entry) }
+  await fixture.controller.amend(run.runID, "owner", amended)
+  const next = await fixture.controller.wait(run.runID, "owner")
+  expect(getNode(next.definition, "review").sessionFrom).toBe(mode === "infer-b" ? "b" : mode)
+  for (const id of ["review", "tail"]) expect(next.nodes.find((entry) => entry.definition.id === id)?.result?.generation).toBe(2)
+  expect(next.nodes.find((entry) => entry.definition.id === "a")?.status).toBe("reused")
+})
+
+test("Atlas authorization refuses direct and transitive injected session chains", async () => {
+  const fixture = setup()
+  const definition = graph([node("source"), node("bridge", { dependsOn: ["source"] }), node("ticket", { agent: "atlas", dependsOn: ["bridge"], sessionFrom: "bridge" })])
+  const run = await Effect.runPromise(fixture.effect.create(definition, "owner", "plan"))
+  await fixture.controller.wait(run.runID, "owner")
+  for (const target of ["bridge", "ticket"]) {
+    const amended = { ...definition, nodes: definition.nodes.map((entry) => entry.id === target ? { ...entry, sessionFrom: "source" } : entry) }
+    await expect(fixture.controller.amend(run.runID, "owner", amended)).rejects.toThrow("unauthorized sessionFrom chain")
+  }
+})
+
+test("amend changing only an explicit reuse source invalidates results despite identical fingerprints", async () => {
+  const fixture = setup()
+  const definition = graph([node("a"), node("b", { dependsOn: ["a"] }), node("review", { dependsOn: ["a", "b"], sessionFrom: "a" }), node("tail", { dependsOn: ["review"] })])
+  const run = await fixture.controller.create(definition, "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  const amended = { ...definition, nodes: definition.nodes.map((entry) => entry.id === "review" ? { ...entry, sessionFrom: "b" } : entry) }
+  expect(graphFingerprint(amended)).toBe(graphFingerprint(definition))
+  await fixture.controller.amend(run.runID, "owner", amended)
+  const next = await fixture.controller.wait(run.runID, "owner")
+  expect(next.nodes.slice(2).map((entry) => entry.result?.generation)).toEqual([2, 2])
+  expect(next.nodes[2].result?.provenance.sessionReusedFrom?.nodeID).toBe("b")
+  expect(next.nodes[2].result?.provenance.execution?.sessionID).not.toBe(done.nodes[2].execution?.sessionID)
+})
+
+test("start-work dual-axis reviews stay fresh while a light chain infers its terminal ticket", () => {
+  const base = plan(2)
+  for (const chained of [false, true]) {
+    const input = { ...base, tickets: base.tickets.map((ticket, index) => index === 1 && chained ? { ...ticket, blockedBy: ["01"] } : ticket) }
+    const standard = resolveDefaultSessionReuse(compilePlan(input))
+    for (const id of ["review-standards", "review-spec"]) expect(getNode(standard, id).sessionFrom).toBeUndefined()
+    const light = resolveDefaultSessionReuse(compilePlan(input, undefined, undefined, undefined, { light: true }))
+    expect(getNode(light, "review").sessionFrom).toBe(chained ? "t02" : undefined)
+    validateDefinition(light)
+  }
+  const team = expandTemplate({ template: "team", task: "work", review: "agent" })
+  expect(getNode(team, "review").prompt).toContain("Inspect that integration branch/worktree")
+})
+
+test("role-sharing denial falls back before a reservation or session mutation", async () => {
+  let checks = 0
+  const fixture = setup({ reuseRoleAllowed: (_session, target) => Effect.sync(() => { checks++; expect(target.id).toBe("review"); return false }) })
+  const run = await fixture.controller.create(graph([node("work"), node("review", { review: true, dependsOn: ["work"] })]), "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(checks).toBe(1)
+  expect(done.nodes[1].result?.provenance.sessionReuseFallback).toBe("session_unavailable")
+  expect(fixture.host.sessions.size).toBe(2)
+  expect(fixture.host.calls.some((call) => call.kind === "update")).toBe(false)
+})
+
+test.each(["reserved", "mutated"])("durable %s handoff fences old/new tools and recovers without replay", async (phase) => {
+  const entered = Promise.withResolvers<void>()
+  const fixture = setup()
+  const nativeStart = fixture.host.runner.start
+  fixture.host.runner.start = (input) => input.reuseSession ? Effect.gen(function* () {
+    if (phase === "mutated") yield* input.reuseSession!.onMutationStarted!()
+    entered.resolve()
+    return yield* Effect.never
+  }) : nativeStart(input)
+  const run = await fixture.controller.create(graph([node("work"), node("review", { review: true, dependsOn: ["work"] })]), "owner")
+  await entered.promise
+  const starting = await fixture.controller.node(run.runID, "owner", "review")
+  const handoff = starting.runtime!.handoff!
+  expect(handoff.phase).toBe(phase)
+  expect(starting.execution).toBeUndefined()
+  for (const [nodeID, token] of [["work", handoff.sourceToken!], ["review", starting.runtime!.identity.token]]) {
+    const identity = { runID: run.runID, nodeID, token, sessionID: handoff.sourceSessionID, directory: fixture.directory }
+    await expect(Effect.runPromise(fixture.effect.guardChildTool(identity, "assistant", "shell", "call"))).rejects.toThrow("handoff in progress")
+    expect((await Effect.runPromise(fixture.effect.activeChild(identity)))?.directoryDrift).toContain("handoff in progress")
+  }
+  const event = { sessionID: handoff.sourceSessionID, tools: { shell: {}, question: {}, iolaus_ask: {} } }
+  const context = await Effect.runPromise(flowChildContext(fixture.effect, fixture.host.ctx.session as never, event as never))
+  expect(context.drainingQuestion).toBe(true)
+  expect(Object.keys(event.tools)).toEqual([])
+  expect(await Effect.runPromise(fixture.effect.lineage(run.runID, "review", handoff.sourceSessionID))).toBeUndefined()
+  fixture.controller.close()
+  let replayed = 0, cancelled = 0
+  const restored = promiseController(createDagController({ directory: fixture.directory, databasePath: fixture.databasePath, runner: runnerFromPromise({
+    async start() { replayed++; throw new Error("replay") }, async wait() { throw new Error("wait") }, async cancel() { cancelled++ },
+  }) }))
+  cleanup.push(restored.close)
+  const done = await restored.wait(run.runID, "owner")
+  expect(done.nodes[1].status).toBe("interrupted")
+  if (phase === "mutated") expect(done.nodes[1].error).toBe("Session handoff was interrupted mid-mutation; nothing was replayed")
+  expect(replayed).toBe(0)
+  expect(cancelled).toBe(0)
+})
+
+test("a lost handoff publication never cancels a session with a newer identity", async () => {
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>(), checked = Promise.withResolvers<void>()
+  let cancelled = 0
+  const fixture = setup({ runner: runnerFromPromise({
+    async start(input) {
+      if (input.reuseSession) { await Effect.runPromise(input.reuseSession.onMutationStarted!()); entered.resolve(); await release.promise }
+      return { nodeID: input.node.id, attempt: input.attempt, sessionID: "ses_shared", identity: input.identity,
+        ...(input.reuseSession ? { reusedFrom: { nodeID: "work", sessionID: "ses_shared" } } : {}) }
+    },
+    async verify(ref) { if (ref.nodeID === "review") { checked.resolve(); throw new Error("newer identity") } },
+    async wait() { return { payload: "complete" } }, async cancel() { cancelled++ },
+  }) })
+  const run = await fixture.controller.create(graph([node("work"), node("review", { review: true, dependsOn: ["work"] })]), "owner")
+  await entered.promise
+  await fixture.controller.cancel(run.runID, "owner")
+  release.resolve()
+  await checked.promise
+  expect(cancelled).toBe(0)
 })
 
 test("nudges preserve steering receipts and stale pre-steer results cannot settle the post-nudge turn", async () => {

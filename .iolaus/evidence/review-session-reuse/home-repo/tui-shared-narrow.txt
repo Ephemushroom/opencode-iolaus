@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                     VERDICT: PASS
+
+  ‹ All flows                                                               ✕
+  ⏸ Shared worktree header
+  ━━━━━━ 4/5 · waiting approval · 6s · Review passed   @repo-a   ⎇ iol...c4-a
+  Awaiting approval: accept
+
+                                · 3 in parallel
+                                      │
+                                      ▼
+                          ╭─ ✓ Review passed ──────╮
+                          │ ↑ review             ⚖ │
+                          │ QA_SHARED_REVIEW       │
+                          │ ◎ quick                │                         ▄
+                          ╰────────────────────────╯                         █
+                                      │                                      █
+                                      ▼                                      █
+                          ┏━ ⏸ Waiting approval ━━━┓                         █
+                          ┃ › accept             ◇ ┃                         █
+                          ┃ ← review               ┃                         █
+                          ┃ human · gate       a/r ┃                         █
+                          ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                         █
+
+  ↑/↓ select · Enter/click detai... · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/home-repo/sandbox-CAbFfH/project:  /…/home-r…/sandbox-CAbFfH/project:main
+

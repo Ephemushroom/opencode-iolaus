@@ -1,0 +1,366 @@
+{
+  "name": "reuse",
+  "owner": "ses_da67aef05ffeT4YoVHxd0SQKjd",
+  "view": {
+    "runID": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+    "name": "reuse",
+    "generation": 2,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796798222616,
+    "updatedAt": 1796798222931,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_EFF_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:work",
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "result": "{\"text\":\"QA_DONE:work\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse"
+      },
+      {
+        "id": "review",
+        "title": "QA_EFF_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_EFF_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "result": "{\"text\":\"Authentication still rejects every valid user token.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.4",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_EFF_CHILD:fix",
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "result": "{\"text\":\"QA_DONE:fix\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work",
+          "switchedModel": {
+            "from": "openai/gpt-5.5",
+            "to": "openai/gpt-5.4"
+          }
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_EFF_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: 348e354f7165352a8dfb900bdaacd7a12d5f4ee2; inspect git diff 348e354f7165352a8dfb900bdaacd7a12d5f4ee2 and the current uncommitted changes. Previous working-tree status hash: c30df5fce43d13ae (not a content diff; use the prior blockers and current diff as evidence).",
+        "review": {
+          "verdict": "pass",
+          "round": 2
+        },
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "result": "{\"text\":\"Prior blocking defect resolved.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work1",
+          "switchedModel": {
+            "from": "openai/gpt-5.4",
+            "to": "openai/gpt-5.5"
+          }
+        }
+      }
+    ]
+  },
+  "definition": {
+    "loop": {
+      "executorPrompt": "QA_EFF_CHILD:fix",
+      "failIncludes": "VERDICT: FAIL",
+      "fix": "work",
+      "fixModel": "openai/gpt-5.4",
+      "maxRounds": 3,
+      "passIncludes": "VERDICT: PASS",
+      "review": "review",
+      "reviewerPrompt": "QA_EFF_CHILD:review-next"
+    },
+    "name": "reuse",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:work"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "inputs": [
+          {
+            "node": "work"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:review-first",
+        "review": true,
+        "sessionFrom": "work",
+        "sessionFromInferred": true
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "review"
+        ],
+        "id": "work1",
+        "inputs": [
+          {
+            "node": "work"
+          },
+          {
+            "node": "review"
+          }
+        ],
+        "model": "openai/gpt-5.4",
+        "prompt": "QA_EFF_CHILD:fix",
+        "sessionFrom": "work",
+        "title": "Fix round 1"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work1"
+        ],
+        "id": "review1",
+        "inputs": [
+          {
+            "node": "work1"
+          },
+          {
+            "node": "review"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: 348e354f7165352a8dfb900bdaacd7a12d5f4ee2; inspect git diff 348e354f7165352a8dfb900bdaacd7a12d5f4ee2 and the current uncommitted changes. Previous working-tree status hash: c30df5fce43d13ae (not a content diff; use the prior blockers and current diff as evidence).",
+        "review": true,
+        "sessionFrom": "work1",
+        "sessionFromInferred": true,
+        "title": "Review round 1"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:work\"}",
+      "fingerprint": "23bacdb40a6f75069c6d2f89818bce8398e5b95a5c0ee7ddd76bfc4fc72dd1ba",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798222698,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:work\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"f05f541fa347f624742226a91307e842c1536defd313d5d833de2d60080262ea\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_f05f541fa347f624742226a91307e842c1536defd313d5d833de2d60080262ea\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"1140da3b-b620-41d4-8874-44201a4dd9ff\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"f05f541fa347f624742226a91307e842c1536defd313d5d833de2d60080262ea\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_f05f541fa347f624742226a91307e842c1536defd313d5d833de2d60080262ea\"}",
+      "created_at": 1796798222616,
+      "updated_at": 1796798222698
+    },
+    {
+      "run_id": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"inputs\":[{\"node\":\"work\"}],\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:review-first\",\"review\":true,\"sessionFrom\":\"work\",\"sessionFromInferred\":true}",
+      "fingerprint": "d9abfa2cfd9b73ab3d5f4ccf1857983e3d5acd8948ee25d387789eb4e1a1389b",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798222777,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"Authentication still rejects every valid user token.\\nVERDICT: FAIL\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"cb6506f89ac9cfdee6a005fe7f9ea5e618b4dd6980a05f1804476180e51453cd\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\"},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_cb6506f89ac9cfdee6a005fe7f9ea5e618b4dd6980a05f1804476180e51453cd\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"],\"sessionReusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\"}},\"runID\":\"1140da3b-b620-41d4-8874-44201a4dd9ff\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"cb6506f89ac9cfdee6a005fe7f9ea5e618b4dd6980a05f1804476180e51453cd\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\"},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_cb6506f89ac9cfdee6a005fe7f9ea5e618b4dd6980a05f1804476180e51453cd\"}",
+      "created_at": 1796798222616,
+      "updated_at": 1796798222777
+    },
+    {
+      "run_id": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+      "node_id": "work1",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"review\"],\"id\":\"work1\",\"inputs\":[{\"node\":\"work\"},{\"node\":\"review\"}],\"model\":\"openai/gpt-5.4\",\"prompt\":\"QA_EFF_CHILD:fix\",\"sessionFrom\":\"work\",\"title\":\"Fix round 1\"}",
+      "fingerprint": "d309eae79c79c125c4169c37abd3519663cd9031a8a2fd4be556153d27fce745",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798222852,\"generation\":2,\"inputRevision\":0,\"nodeID\":\"work1\",\"payload\":{\"text\":\"QA_DONE:fix\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.4\",\"token\":\"1546157b42ae0e90a2f7393615b4ccf2a93d5bff6a0e6b7eb3e1329c5f44bf44\"},\"nodeID\":\"work1\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.5\",\"to\":\"openai/gpt-5.4\"}},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_1546157b42ae0e90a2f7393615b4ccf2a93d5bff6a0e6b7eb3e1329c5f44bf44\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.4\",\"parentNodeIDs\":[\"review\"],\"sessionReusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.5\",\"to\":\"openai/gpt-5.4\"}}},\"runID\":\"1140da3b-b620-41d4-8874-44201a4dd9ff\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.4\",\"token\":\"1546157b42ae0e90a2f7393615b4ccf2a93d5bff6a0e6b7eb3e1329c5f44bf44\"},\"nodeID\":\"work1\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.5\",\"to\":\"openai/gpt-5.4\"}},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_1546157b42ae0e90a2f7393615b4ccf2a93d5bff6a0e6b7eb3e1329c5f44bf44\"}",
+      "created_at": 1796798222779,
+      "updated_at": 1796798222852
+    },
+    {
+      "run_id": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+      "node_id": "review1",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work1\"],\"id\":\"review1\",\"inputs\":[{\"node\":\"work1\"},{\"node\":\"review\"}],\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:review-next\\n\\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: 348e354f7165352a8dfb900bdaacd7a12d5f4ee2; inspect git diff 348e354f7165352a8dfb900bdaacd7a12d5f4ee2 and the current uncommitted changes. Previous working-tree status hash: c30df5fce43d13ae (not a content diff; use the prior blockers and current diff as evidence).\",\"review\":true,\"sessionFrom\":\"work1\",\"sessionFromInferred\":true,\"title\":\"Review round 1\"}",
+      "fingerprint": "f05baafcfba88ff7b972dfed9a0d02b57467a9236fe17f5c745d427db0be7ef8",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798222931,\"generation\":2,\"inputRevision\":0,\"nodeID\":\"review1\",\"payload\":{\"text\":\"Prior blocking defect resolved.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"236a21d0c846dc8e9c5dda40b8b364ee79ba3ea870ccae0488441256bddbe1c9\"},\"nodeID\":\"review1\",\"reusedFrom\":{\"nodeID\":\"work1\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.4\",\"to\":\"openai/gpt-5.5\"}},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_236a21d0c846dc8e9c5dda40b8b364ee79ba3ea870ccae0488441256bddbe1c9\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work1\"],\"sessionReusedFrom\":{\"nodeID\":\"work1\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.4\",\"to\":\"openai/gpt-5.5\"}}},\"runID\":\"1140da3b-b620-41d4-8874-44201a4dd9ff\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"236a21d0c846dc8e9c5dda40b8b364ee79ba3ea870ccae0488441256bddbe1c9\"},\"nodeID\":\"review1\",\"reusedFrom\":{\"nodeID\":\"work1\",\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"switchedModel\":{\"from\":\"openai/gpt-5.4\",\"to\":\"openai/gpt-5.5\"}},\"sessionID\":\"ses_da67aeee5ffevpjOu5JrkAN0s7\",\"turnMessageID\":\"msg_236a21d0c846dc8e9c5dda40b8b364ee79ba3ea870ccae0488441256bddbe1c9\"}",
+      "created_at": 1796798222779,
+      "updated_at": 1796798222931
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:work"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review",
+      "payload": {
+        "nodeID": "work",
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "Authentication still rejects every valid user token.\nVERDICT: FAIL"
+      }
+    },
+    {
+      "type": "loop.grown",
+      "nodeID": "review",
+      "payload": {
+        "round": 2
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work1",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work1",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "work1",
+      "payload": {
+        "nodeID": "work",
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "switchedModel": {
+          "from": "openai/gpt-5.5",
+          "to": "openai/gpt-5.4"
+        }
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work1",
+      "payload": {
+        "text": "QA_DONE:fix"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review1",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review1",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review1",
+      "payload": {
+        "nodeID": "work1",
+        "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7",
+        "switchedModel": {
+          "from": "openai/gpt-5.4",
+          "to": "openai/gpt-5.5"
+        }
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review1",
+      "payload": {
+        "text": "Prior blocking defect resolved.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

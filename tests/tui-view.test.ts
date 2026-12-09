@@ -1109,6 +1109,9 @@ test("session reuse and receipt formatters stay silent when absent or clean with
   expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
     sessionReusedFrom: { nodeID: "work", switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" } },
   }))).toBe("reused from work · gpt-5.4 → gpt-5.5")
+  expect(nodeSessionReuseLabel(node("review", "running", ["work"], {
+    sessionReusedFrom: { nodeID: "work", movedDirectory: { from: `${homedir()}/repo`, to: "/workspace/home" } },
+  }))).toBe("reused from work · moved ~/repo → /workspace/home")
   expect(nodeSessionReuseLabel(node("fix", "running", ["work"], {
     sessionReusedFrom: {
       nodeID: "work",

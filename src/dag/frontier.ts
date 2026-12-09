@@ -36,7 +36,12 @@ export function acceptGrowth(run: DagRunRecord, proposal: GrowthProposal, defini
   const fingerprints = fingerprintNodes(definition)
   const nodes = definition.nodes.map((node) => {
     const old = previousByID.get(node.id)
-    if (old && old.fingerprint === fingerprints.get(node.id)) return old
+    if (old && old.fingerprint === fingerprints.get(node.id)) {
+      if ((old.status === "pending" || old.status === "needs_retry") &&
+        (old.definition.sessionFrom !== node.sessionFrom || old.definition.sessionFromInferred !== node.sessionFromInferred))
+        return { ...old, definition: { ...old.definition, sessionFrom: node.sessionFrom, sessionFromInferred: node.sessionFromInferred }, updatedAt: at }
+      return old
+    }
     if (old) return { ...old, definition: node, fingerprint: fingerprints.get(node.id)!, updatedAt: at }
     return { definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending" as const, attempt: 0, createdAt: at, updatedAt: at }
   })

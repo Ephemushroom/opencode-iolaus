@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                     VERDICT: PASS
+
+  ‹ All flows                                                               ✕
+  ⏸ Shared worktree header
+  ━━━━━━ 4/5 · waiting approval · 7s · Review passed   @repo-a   ⎇ iol...c4-a
+  Awaiting approval: accept
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ shared3 · QA_NODE:shared3                              →   »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                               │
+  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-   │
+  │            wt/iolaus-review-session-reuse/.iolaus/evidence/review-       │
+  │            session-reuse/home-repo/sandbox-CAbFfH/repo-a-wt/iolaus-      │
+  │            a86b61c4-a                                                    │
+  │  Worktree   ⎇ iolaus/a86b61c4-a                                          │
+  │  Flow      Next: review                                                  │
+  │                                                                          │
+  │ ATTACH_DONE                                                              │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/home-repo/sandbox-CAbFfH/project:  /…/home-r…/sandbox-CAbFfH/project:main
+

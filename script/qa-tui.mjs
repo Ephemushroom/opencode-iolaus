@@ -221,7 +221,10 @@ const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["
       store.createRun({ runID, ownerSessionID, name, generation: 1, status: "completed", definition,
         fingerprint: graphFingerprint(definition), createdAt, updatedAt,
         nodes: [{ definition: node, fingerprint: nodeFingerprint(node), status: "completed", attempt: 1, createdAt, updatedAt,
-          ...(index === 1 ? { recovery: { failedModels: ["anthropic/claude-old", "ds-bryan/deepseek-old"] } } : {}),
+          ...(index === 1 ? { recovery: { failedModels: ["anthropic/claude-old", "ds-bryan/deepseek-old"] },
+            execution: { nodeID: "archive", attempt: 1, sessionID: "ses_qa_archive", reusedFrom: {
+              nodeID: "work", sessionID: "ses_qa_archive", movedDirectory: { from: "/repo-a", to: "/home" },
+            } } } : {}),
         }],
       })
     }
@@ -974,6 +977,7 @@ assert.match(screens.oldestDetails, /Fallback +✗ ✳ claude-old +→ +✗ ◈ 
 assert.match(screens.oldestDetails, /✓ ◎ gpt-5\.5 +→/)
 assert.match(screens.oldestDetails, /◎ gpt-fallback +→[│\s]*✦ gemini-fallback/)
 assert.doesNotMatch(screens.oldestDetails, /Failed +|Fallbacks +/)
+assert.match(screens.oldestDetails, /Session +reused from work · moved \/repo-a → \/home/)
 const fallbackAnsi = readFileSync(join(evidence, "10-history-oldest-details.ansi"), "utf8")
 assert.equal(cellStyle(fallbackAnsi, "claude-old").strikethrough, true)
 assert.equal(cellStyle(fallbackAnsi, "deepseek-old").strikethrough, true)

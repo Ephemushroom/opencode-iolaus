@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 +
+
+  ┃
+
+  ‹ All flows                                                               ✕
+  ✓ Home Repo parallel  ━━━━━━ 3/3 · done in 1s
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ a · QA_NODE:a                                          →   »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                               │
+  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-   │
+  │            wt/iolaus-review-session-reuse/.iolaus/evidence/review-       │
+  │            session-reuse/home-repo/sandbox-CAbFfH/repo-a-wt/iolaus-      │
+  │            a86b61c4-a                                                    │
+  │  Worktree   ⎇ iolaus/a86b61c4-a                                          │
+  │  Flow      Next: join                                                    │
+  │                                                                          │
+  │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-      │
+  │ review-session-reuse/.iolaus/evidence/review-session-reuse/home-repo/    │
+  │ sandbox-CAbFfH/repo-a-wt/iolaus-a86b61c4-a                               │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/home-repo/sandbox-CAbFfH/project:main    15 (0%) · $0.00  ctrl+p commands
+

@@ -529,6 +529,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
           sessionID: "ses_work",
           switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" },
           switchedAgent: { from: "quick", to: "deep-high" },
+          movedDirectory: { from: "/work", to: "/home" },
         },
         receipt: {
           status: "unverified",
@@ -589,6 +590,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
       nodeID: "work",
       switchedModel: { from: "openai/gpt-5.4", to: "openai/gpt-5.5" },
       switchedAgent: { from: "quick", to: "deep-high" },
+      movedDirectory: { from: "/work", to: "/home" },
     })
     expect(completedView.sessionReusedFrom).not.toHaveProperty("sessionID")
     expect(completedView.receipt).toStrictEqual({
@@ -603,6 +605,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
     expect(minimalView.sessionReusedFrom).toStrictEqual({ nodeID: "work" })
     expect(minimalView.sessionReusedFrom).not.toHaveProperty("switchedModel")
     expect(minimalView.sessionReusedFrom).not.toHaveProperty("switchedAgent")
+    expect(minimalView.sessionReusedFrom).not.toHaveProperty("movedDirectory")
     expect(minimalView.receipt).toStrictEqual({ status: "verified", checksPassed: ["test", "typecheck"] })
     expect(minimalView.receipt).not.toHaveProperty("unverifiedClaims")
     expect(minimalView.receipt).not.toHaveProperty("unresolvedVerifyIssues")

@@ -1,0 +1,257 @@
+{
+  "name": "directory-moves",
+  "owner": "ses_da67aed61ffeCq0HO3Lc6L9y4H",
+  "view": {
+    "runID": "b6f89bb2-503f-4f2d-acc4-75b8426db8f3",
+    "name": "cross-directory reuse",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796798223072,
+    "updatedAt": 1796798223633,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_EFF_CHILD:move-work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:move-work",
+        "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl",
+        "result": "{\"text\":\"QA_DONE:move-work\"}",
+        "resultAttempt": 1,
+        "reference": "repo-a",
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse"
+      },
+      {
+        "id": "review",
+        "title": "QA_EFF_CHILD:move-review",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_EFF_CHILD:move-review",
+        "review": {},
+        "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl",
+        "result": "{\"text\":\"QA_DONE:move-review\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work",
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project"
+          }
+        }
+      },
+      {
+        "id": "fix",
+        "title": "QA_EFF_CHILD:move-fix",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_EFF_CHILD:move-fix",
+        "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl",
+        "result": "{\"text\":\"QA_DONE:move-fix\"}",
+        "resultAttempt": 1,
+        "reference": "repo-a",
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse",
+        "sessionReusedFrom": {
+          "nodeID": "work",
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a"
+          }
+        }
+      }
+    ]
+  },
+  "definition": {
+    "name": "cross-directory reuse",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+        "id": "work",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:move-work",
+        "reference": "repo-a"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "inputs": [
+          {
+            "node": "work"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:move-review",
+        "review": true,
+        "sessionFrom": "work",
+        "sessionFromInferred": true
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "review"
+        ],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+        "id": "fix",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:move-fix",
+        "reference": "repo-a",
+        "sessionFrom": "work"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "b6f89bb2-503f-4f2d-acc4-75b8426db8f3",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:move-work\",\"reference\":\"repo-a\"}",
+      "fingerprint": "37dec98d82f50c21715a0bca498eea3cf49e0322aeda2d325961c4ac9e2b6737",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798223422,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:move-work\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"b9090956aea8ce5211c97159c3b90fc6b98ab3b78d5d725a9ca096a8edfd443d\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_b9090956aea8ce5211c97159c3b90fc6b98ab3b78d5d725a9ca096a8edfd443d\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"b6f89bb2-503f-4f2d-acc4-75b8426db8f3\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"b9090956aea8ce5211c97159c3b90fc6b98ab3b78d5d725a9ca096a8edfd443d\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_b9090956aea8ce5211c97159c3b90fc6b98ab3b78d5d725a9ca096a8edfd443d\"}",
+      "created_at": 1796798223072,
+      "updated_at": 1796798223422
+    },
+    {
+      "run_id": "b6f89bb2-503f-4f2d-acc4-75b8426db8f3",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"inputs\":[{\"node\":\"work\"}],\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:move-review\",\"review\":true,\"sessionFrom\":\"work\",\"sessionFromInferred\":true}",
+      "fingerprint": "26b9a1010e283aef3cdb49c5148145ea6554207d19838f47b9a69cb554aa7a1e",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798223521,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"QA_DONE:move-review\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"bf2f5aa4ab70ef844e6e4636d4e07f2bb4de9d00029cf8d9b91328de9386e017\"},\"nodeID\":\"review\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"},\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_bf2f5aa4ab70ef844e6e4636d4e07f2bb4de9d00029cf8d9b91328de9386e017\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"],\"sessionReusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"}},\"runID\":\"b6f89bb2-503f-4f2d-acc4-75b8426db8f3\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"bf2f5aa4ab70ef844e6e4636d4e07f2bb4de9d00029cf8d9b91328de9386e017\"},\"nodeID\":\"review\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"},\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_bf2f5aa4ab70ef844e6e4636d4e07f2bb4de9d00029cf8d9b91328de9386e017\"}",
+      "created_at": 1796798223072,
+      "updated_at": 1796798223521
+    },
+    {
+      "run_id": "b6f89bb2-503f-4f2d-acc4-75b8426db8f3",
+      "node_id": "fix",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"review\"],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"id\":\"fix\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:move-fix\",\"reference\":\"repo-a\",\"sessionFrom\":\"work\"}",
+      "fingerprint": "e3910523d4b1a6c90ebd675c0492d4f85ec074ef44d9253a9aa7c577750b5a31",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796798223633,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"fix\",\"payload\":{\"text\":\"QA_DONE:move-fix\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"4e90c376193c1981afe0005abafba8d543b69fdce51582add8d559d441bd744c\"},\"nodeID\":\"fix\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"},\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_4e90c376193c1981afe0005abafba8d543b69fdce51582add8d559d441bd744c\"},\"git\":{\"dirtyHash\":\"c30df5fce43d13ae\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"review\"],\"sessionReusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"}},\"runID\":\"b6f89bb2-503f-4f2d-acc4-75b8426db8f3\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"4e90c376193c1981afe0005abafba8d543b69fdce51582add8d559d441bd744c\"},\"nodeID\":\"fix\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\"},\"sessionID\":\"ses_da67aed1dffeHd50kt51HFLHXl\",\"turnMessageID\":\"msg_4e90c376193c1981afe0005abafba8d543b69fdce51582add8d559d441bd744c\"}",
+      "created_at": 1796798223072,
+      "updated_at": 1796798223633
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:move-work"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review",
+      "payload": {
+        "movedDirectory": {
+          "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+          "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project"
+        },
+        "nodeID": "work",
+        "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "QA_DONE:move-review"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "fix",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "fix",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "fix",
+      "payload": {
+        "movedDirectory": {
+          "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+          "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a"
+        },
+        "nodeID": "work",
+        "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "fix",
+      "payload": {
+        "text": "QA_DONE:move-fix"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

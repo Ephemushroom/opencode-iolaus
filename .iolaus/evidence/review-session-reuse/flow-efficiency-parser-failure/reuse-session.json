@@ -1,0 +1,46 @@
+{
+  "id": "ses_da6744d45ffe9Iuzk8OYNb9KlZ",
+  "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+  "agent": "quick",
+  "model": {
+    "id": "gpt-5.5",
+    "providerID": "openai",
+    "variant": "default"
+  },
+  "cost": 0.0007,
+  "tokens": {
+    "input": 40,
+    "output": 20,
+    "reasoning": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "outcome": "succeeded",
+  "time": {
+    "created": 1796798657212,
+    "updated": 1796798657548,
+    "busy": 1796798657503,
+    "idle": 1796798657551
+  },
+  "title": "↳ reuse · review1",
+  "subpath": ".iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-Wgrnd5/project",
+  "metadata": {
+    "iolaus_dag_node": "review1",
+    "iolaus_dag_attempt": 1,
+    "owner_session_id": "ses_da6744d6bffeAX1AEhqsXtHMiO",
+    "iolaus_execution_token": "8b8cc516269570f276d10767668b69f1c49829c8da926afc0b3a9406680db029",
+    "iolaus_dag_run": "cc377779-d1e0-42bd-8e03-fa5e5834a3d2"
+  },
+  "permissions": [
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "location": {
+    "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-Wgrnd5/project"
+  }
+}

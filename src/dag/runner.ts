@@ -1,4 +1,5 @@
 import { DateTime, Effect } from "effect"
+import { existsSync, realpathSync } from "node:fs"
 import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
@@ -8,6 +9,7 @@ import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
 import { canonicalProject } from "../shared/paths"
 import { inside } from "../shared/paths"
+import { canonicalJson } from "./canonical-json"
 
 export interface DagExecutionResult {
   readonly payload: JsonValue
@@ -35,7 +37,12 @@ export interface DagRunnerStart {
    * instead of creating a new session. Its history (task, supplements, completed tools) stays in place.
    */
   readonly continueFrom?: DagExecutionRef
-  readonly reuseSession?: ReuseContextBudget & { readonly fromNodeID: string; readonly ref: DagExecutionRef }
+  readonly reuseSession?: ReuseContextBudget & {
+    readonly fromNodeID: string
+    readonly ref: DagExecutionRef
+    readonly sourcePlanDirectory?: string
+    readonly onMutationStarted?: () => Effect.Effect<void>
+  }
 }
 
 export interface ReuseContextBudget {
@@ -189,7 +196,7 @@ const ENTRY_MAX_BYTES = 256 * 1024
  * `switchModel` and `update` enable same-session continuation; without them a retry starts a new session.
  * Without `instructions` a child's inputs stay in its prompt.
  */
-type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "switchAgent" | "update" | "instructions">>
+type SessionApi = Pick<Context["session"], "create" | "prompt" | "synthetic" | "wait" | "list" | "get" | "context" | "interrupt"> & Partial<Pick<Context["session"], "switchModel" | "switchAgent" | "update" | "move" | "instructions">>
 type GenerateApi = Pick<Context["experimental"]["generate"], "text">
 
 function runnerError(nodeID: string, model = false) {
@@ -201,6 +208,14 @@ const JUDGE_REF = "judge:"
 export const initialMessageID = (token: string) => `msg_${token.replaceAll("-", "")}`
 
 type Message = Effect.Success<ReturnType<SessionApi["context"]>>[number]
+
+export function sessionPermissions(runID?: string, directory?: string, planDirectory?: string) {
+  return runID ? [
+    { action: "question", resource: "*", effect: "deny" as const },
+    ...(planDirectory && directory && !inside(canonicalProject(directory), canonicalProject(planDirectory))
+      ? [planDirectory, `${planDirectory}/*`].map((resource) => ({ action: "external_directory", resource, effect: "allow" as const })) : []),
+  ] : []
+}
 
 export function turnIdentity(ref: DagExecutionRef): DagTurnIdentity | undefined {
   return ref.turnMessageID && ref.identity ? { sessionID: ref.sessionID, token: ref.identity.token, messageID: ref.turnMessageID } : undefined
@@ -240,7 +255,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const model = Model.Ref.parse(ref.identity.model)
     if (session.agent !== ref.identity.agent || session.model?.providerID !== model.providerID || session.model?.id !== model.id
       || (session.model?.variant ?? "default") !== (model.variant ?? "default") || session.metadata?.iolaus_execution_token !== ref.identity.token
-      || (ref.directory !== undefined && session.location.directory !== ref.directory)) {
+      || (ref.directory !== undefined && canonicalProject(session.location.directory) !== canonicalProject(ref.directory))) {
       return yield* new DagRunnerError({ message: `Execution identity drift for ${ref.nodeID}; expected ${ref.identity.agent} on ${ref.identity.model}, got ${session.agent ?? "unknown"} on ${JSON.stringify(session.model)} (execution token ${session.metadata?.iolaus_execution_token === ref.identity.token ? "matches" : "differs"}). The session was not changed.`, nodeID: ref.nodeID, nonRetryable: true })
     }
   })
@@ -296,8 +311,23 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     }))
     if (available._tag === "Failure" || !available.value.session || available.value.session.outcome !== "succeeded") return "session_unavailable"
     const { session, messages } = available.value
+    const fromDir = canonicalProject(session.location.directory), toDir = canonicalProject(directory)
+    if (reuse.ref.directory !== undefined && fromDir !== canonicalProject(reuse.ref.directory)) return "different_directory"
+    const needsMove = fromDir !== toDir
+    if (needsMove && !reuse.ref.identity) return "session_unavailable"
+    const checked = yield* Effect.exit(verify(reuse.ref))
+    if (checked._tag === "Failure") return "session_unavailable"
+    if (input.node.worktree && needsMove) return "different_directory"
+    if (needsMove) {
+      if (!ctx.session.move) return "host_unsupported"
+      const validTarget = yield* Effect.exit(Effect.sync(() => !existsSync(fromDir) || (existsSync(directory) && realpathSync(directory) === toDir)))
+      if (validTarget._tag === "Failure" || !validTarget.value) return "different_directory"
+    }
     if (session.agent !== input.node.agent && !switchAgent) return "host_unsupported"
-    if (session.location.directory !== directory) return "different_directory"
+    const expectedSourcePerms = sessionPermissions(input.runID, reuse.ref.directory ?? fromDir, reuse.sourcePlanDirectory)
+    const targetPerms = sessionPermissions(input.runID, directory, input.planDirectory)
+    const actualPerms = (session as { permissions?: readonly unknown[] }).permissions
+    if (actualPerms !== undefined && canonicalJson(actualPerms) !== canonicalJson(expectedSourcePerms)) return "session_unavailable"
     let contextWindow = DEFAULT_CONTEXT_WINDOW
     if (ctx.model) {
       const listed = yield* Effect.exit(ctx.model.list())
@@ -309,29 +339,46 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     }
     const budget = checkReuseContextBudget(messages, reuse, contextWindow)
     if (budget) return budget
-    const checked = yield* Effect.exit(verify(reuse.ref))
-    if (checked._tag === "Failure") return "session_unavailable"
     const previousModel = session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown"
     const targetModel = normalizedModel(input.node.model)
     const switchedAgent = session.agent !== input.node.agent ? { from: String(session.agent), to: input.node.agent! } : undefined
     const switchedModel = previousModel !== targetModel ? { from: previousModel, to: targetModel } : undefined
-    if (switchedAgent) yield* switchAgent!({ sessionID, agent: Agent.ID.make(switchedAgent.to) }).pipe(Effect.mapError(runnerError(input.node.id)))
-    if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(input.node.model) }).pipe(Effect.mapError(runnerError(input.node.id)))
-    yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName), metadata: { ...session.metadata,
-      ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}),
-      iolaus_dag_run: input.runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity.token } as never }).pipe(Effect.mapError(runnerError(input.node.id)))
     let inputs = input.inputs
-    if (inputs?.startsWith("<iolaus-dag-inputs>")) {
+    if (inputs?.startsWith("<iolaus-dag-inputs>") && !messages.some((message) => message.type === "compaction" && message.status === "completed")) {
       const resolved = JSON.parse(inputs.slice("<iolaus-dag-inputs>".length, -"</iolaus-dag-inputs>".length)) as DagResolvedInput[]
-      const retained = resolved.filter((entry) => entry.node !== reuse.fromNodeID)
+      const retained = resolved.filter((entry) => entry.node !== reuse.fromNodeID || (entry.field !== undefined && entry.field !== "payload"))
       inputs = retained.length ? `<iolaus-dag-inputs>${JSON.stringify(retained)}</iolaus-dag-inputs>` : undefined
     }
     const entry = inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(inputs)).length <= ENTRY_MAX_BYTES
-    const prompt = `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}">\nUse the existing history and workspace. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
-    pendingPrompts.set(reuse.ref.sessionID, { text: entry ? prompt : composePrompt({ prompt, inputs }), ...(entry ? { inputs } : { clearInputs: true }) })
-    return { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory,
+    const prompt = needsMove
+      ? `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}" movedFrom="${fromDir}" directory="${toDir}">\nThis session was moved from ${fromDir} to ${toDir}. Use the existing conversation context for background, and execute all tools in the current working directory ${toDir}. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
+      : `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}">\nUse the existing history and workspace. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
+    const ref: DagExecutionRef = { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory: toDir,
       turnMessageID: initialMessageID(input.identity.token), reusedFrom: { nodeID: reuse.fromNodeID, sessionID: reuse.ref.sessionID,
-        ...(switchedAgent ? { switchedAgent } : {}), ...(switchedModel ? { switchedModel } : {}) } }
+        ...(switchedAgent ? { switchedAgent } : {}), ...(switchedModel ? { switchedModel } : {}), ...(needsMove ? { movedDirectory: { from: fromDir, to: toDir } } : {}) } }
+    const identity = input.identity, model = input.node.model
+    yield* Effect.gen(function* () {
+      yield* (reuse.onMutationStarted?.() ?? Effect.void)
+      const permsChanged = canonicalJson(expectedSourcePerms) !== canonicalJson(targetPerms)
+      if (needsMove && permsChanged && expectedSourcePerms.some((rule) => rule.action === "external_directory"
+        && !targetPerms.some((target) => canonicalJson(target) === canonicalJson(rule)))) {
+        yield* update({ sessionID, permissions: sessionPermissions(input.runID) })
+      }
+      if (needsMove) {
+        yield* ctx.session.move!({ sessionID, directory: directory as never })
+        const moved = yield* ctx.session.get({ sessionID })
+        if (canonicalProject(moved.location.directory) !== toDir) return yield* new DagRunnerError({ message: "Session move did not reach the target directory" })
+      }
+      if (switchedAgent) yield* switchAgent!({ sessionID, agent: Agent.ID.make(switchedAgent.to) })
+      if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(model) })
+      yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName), metadata: { ...session.metadata,
+        ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}),
+        iolaus_dag_run: input.runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, iolaus_execution_token: identity.token } as never,
+        ...(permsChanged ? { permissions: targetPerms } : {}) })
+      yield* verify(ref)
+    }).pipe(Effect.catchCause((cause) => Effect.fail(new DagRunnerError({ message: `Session handoff failed after mutation started; nothing was replayed: ${String(cause)}`, nodeID: input.node.id, nonRetryable: true }))))
+    pendingPrompts.set(reuse.ref.sessionID, { text: entry ? prompt : composePrompt({ prompt, inputs }), ...(entry ? { inputs } : { clearInputs: true }) })
+    return ref
   })
   /**
    * Continues an earlier execution's session on the node's model: wait for it to stop, check it is still that
@@ -428,11 +475,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },
-        ...(input.runID ? { permissions: [
-          { action: "question", resource: "*", effect: "deny" as const },
-          ...(input.planDirectory && !inside(canonicalProject(directory), canonicalProject(input.planDirectory))
-            ? [input.planDirectory, `${input.planDirectory}/*`].map((resource) => ({ action: "external_directory", resource, effect: "allow" as const })) : []),
-        ] } : {}),
+        ...(input.runID ? { permissions: sessionPermissions(input.runID, directory, input.planDirectory) } : {}),
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}), ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })

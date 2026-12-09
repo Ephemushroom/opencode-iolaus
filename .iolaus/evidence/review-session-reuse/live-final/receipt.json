@@ -1,0 +1,122 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "command": "node script/qa-flow-efficiency.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/live-final",
+  "checks": [
+    {
+      "name": "default Light ultrawork has one worker and zero reviews",
+      "verdict": "PASS",
+      "runID": "905ea23b-20a5-4997-bc18-45af0fd33821",
+      "reviewRequests": 0
+    },
+    {
+      "name": "database isolation start",
+      "verdict": "PASS",
+      "pids": [
+        55422
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "routine agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "c3b58a3f-3355-484e-a760-d47544359f5c"
+    },
+    {
+      "name": "heavy agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "fe78d748-e2c7-4b0e-85bf-f90febdc6a19"
+    },
+    {
+      "name": "fresh agent review uses explicit fresh opt-out",
+      "verdict": "PASS",
+      "runID": "6fd50021-65a1-4220-ba21-e2cb10af20ea"
+    },
+    {
+      "name": "138K real reported tokens reuse on 1M target window",
+      "verdict": "PASS",
+      "runID": "679cb115-761f-4bee-a1fa-0b8bdd3f545a"
+    },
+    {
+      "name": "138K real reported tokens fall back fresh on 200K target window",
+      "verdict": "PASS",
+      "runID": "d3a13d33-9ec3-4208-9e1c-479409d3a367",
+      "sessionReuseFallback": "context_budget_exceeded"
+    },
+    {
+      "name": "grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes",
+      "verdict": "PASS",
+      "runID": "1140da3b-b620-41d4-8874-44201a4dd9ff",
+      "sessionID": "ses_da67aeee5ffevpjOu5JrkAN0s7"
+    },
+    {
+      "name": "real session.move round trip preserves one session and tools execute in each target cwd",
+      "verdict": "PASS",
+      "runID": "b6f89bb2-503f-4f2d-acc4-75b8426db8f3",
+      "sessionID": "ses_da67aed1dffeHd50kt51HFLHXl"
+    },
+    {
+      "name": "sticky planning role falls back fresh for a non-planning reviewer",
+      "verdict": "PASS",
+      "runID": "79162436-0cb6-4b23-b9c5-0dedd5eb05b6"
+    },
+    {
+      "name": "identical substantive blockers stop before third round or continuation judge",
+      "verdict": "PASS",
+      "runID": "a1995247-a075-44c1-8e3a-fb2a65ce0b38",
+      "stopReason": "same_failure_signature"
+    },
+    {
+      "name": "unsupported test claim triggers one same-session nudge and real passing post-edit test receipt",
+      "verdict": "PASS",
+      "runID": "e4cd8a6c-958c-4a17-99fa-b7413ae540ad",
+      "sessionID": "ses_da67ae7dfffemPQ6zq3Oa6qw3F",
+      "mutationID": 1,
+      "testID": 2,
+      "receipt": {
+        "status": "verified",
+        "checksPassed": [
+          "test"
+        ],
+        "nudges": 1
+      }
+    },
+    {
+      "name": "database isolation end",
+      "verdict": "PASS",
+      "pids": [
+        55422,
+        56100
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "requests": 75,
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "cce03b4d8cbc515ce553eaaa156117d97ad46b841244e613474191a03e5de62c",
+  "limitations": [
+    "Local mock OpenAI SSE provider; no external model or cross-provider conversion.",
+    "Real API sessions and RPC metadata verified; no interactive TUI rendering in this script."
+  ]
+}

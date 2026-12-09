@@ -106,11 +106,12 @@ export interface DagNodeDefinition {
    * Marks an agent node as the flow's reviewer: its reply is read for a verdict the
    * way a judge's is. Templates set it when no downstream condition tests the review
    * (a gate that can be turned off), so the flow still shows the verdict it returned.
-   * Display metadata only: it does not change how the node executes and is not part
-   * of its fingerprint.
+   * Agent reviewers also default to upstream session reuse unless sessionFrom is false.
+   * Not part of the fingerprint.
    */
   readonly review?: true
-  readonly sessionFrom?: string
+  readonly sessionFrom?: string | false
+  readonly sessionFromInferred?: true
 }
 
 /**
@@ -187,6 +188,7 @@ export interface SessionReusedFrom {
   readonly sessionID: string
   readonly switchedModel?: { readonly from: string; readonly to: string }
   readonly switchedAgent?: { readonly from: string; readonly to: string }
+  readonly movedDirectory?: { readonly from: string; readonly to: string }
 }
 
 export interface DagExecutionRef {
@@ -222,6 +224,14 @@ export interface DagExecutionState {
   readonly receiptWatermark?: number
   readonly claimNudges?: number
   readonly claimNudge?: { readonly messageID: string; readonly phase: "reserved" | "admitted" | "unresolved" }
+  readonly handoff?: {
+    readonly sourceNodeID: string
+    readonly sourceSessionID: string
+    readonly sourceToken?: string
+    readonly sourceDirectory?: string
+    readonly targetDirectory: string
+    readonly phase: "reserved" | "mutated"
+  }
 }
 
 export interface DagQuestion {
