@@ -1279,16 +1279,18 @@ export function displayNodeName(
   node: Pick<DagViewNode, "id" | "title"> & Partial<Pick<DagViewNode, "dependsOn">>,
   observed = false,
 ): { readonly primary: string; readonly secondary?: string; readonly heading: string } {
-  const match = observed && node.title ? /^(\d+)-(.+)$/.exec(node.id) : undefined
-  const slug = node.title?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "subagent"
+  const trimmedTitle = node.title?.trim()
+  const sameAsID = Boolean(trimmedTitle && trimmedTitle.toLowerCase() === node.id.toLowerCase())
+  const match = observed && trimmedTitle ? /^(\d+)-(.+)$/.exec(node.id) : undefined
+  const slug = trimmedTitle?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "subagent"
   if (match && match[2] === slug) {
-    const heading = `#${match[1]} ${node.title}`
+    const heading = `#${match[1]} ${trimmedTitle}`
     return { primary: heading, heading }
   }
   return {
     primary: node.id,
-    secondary: node.title ?? (node.dependsOn?.length ? `← ${node.dependsOn.join(", ")}` : "Start node"),
-    heading: node.title && node.title !== node.id ? `${node.id} · ${node.title}` : node.id,
+    secondary: trimmedTitle && !sameAsID ? trimmedTitle : (node.dependsOn?.length ? `← ${node.dependsOn.join(", ")}` : "Start node"),
+    heading: trimmedTitle && !sameAsID ? `${node.id} · ${trimmedTitle}` : node.id,
   }
 }
 

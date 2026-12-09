@@ -254,6 +254,7 @@ test("the first Flow example coordinates work without adding a reviewer", () => 
   expect(definition.nodes.some((node) => node.agent === "momus" || node.review || node.kind === "judge")).toBe(false)
   expect(definition.nodes.at(-1)!.dependsOn).toEqual(["read", "tests"])
   expect(definition.nodes.at(-1)!.inputs).toEqual([{ node: "*" }])
+  expect(definition.nodes.every((node) => Boolean(node.title?.trim()))).toBe(true)
   expect(section.indexOf("<flow_example>")).toBeLessThan(section.indexOf("name: \"implement and review\""))
   expect(section).toContain("Review Earning Rule")
   expect(section).toContain("Reviewers cost an extra agent run: earn them with a written plan, heavy/high-risk scope, or an explicit user request")

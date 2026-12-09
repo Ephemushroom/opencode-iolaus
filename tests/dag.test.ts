@@ -103,12 +103,14 @@ test("flow session titles describe the task and retain the step without duplicat
 })
 
 test("template and loop boilerplate use the flow name instead", () => {
-  for (const title of [undefined, "", "PLAN1", "Do the work", "Write the plan", "Review the plan", "Review the work",
+  for (const title of [undefined, "", "PLAN1", "Review", "Approve", "REVIEW", "approve", "Do the work", "Write the plan", "Review the plan", "Review the work",
     "Review the integrated work", "Execute the approved plan", "Split the work", "Integrate the branches",
     "Distill the positions", "Approve the plan", "Accept the work", "Accept the team's branch", "Fix round 1",
     "Review round 2", "Judge round 3", "Analyse (deep-low)", "Attack the others (oracle)", "Defend the position (quick)", "Assignment 2 (member)"]) {
     expect(formatFlowSessionTitle({ id: "plan1", title }, "plan-review: IOLAUS_TUI_TASK")).toBe("↳ plan-review: IOLAUS_TUI_TASK · plan1")
   }
+  expect(formatFlowSessionTitle({ id: "review-frontend", title: "Review" }, "Improve settings")).toBe("↳ Improve settings · review-frontend")
+  expect(formatFlowSessionTitle({ id: "gate", title: "Approve" }, "Improve settings")).toBe("↳ Improve settings · gate")
 })
 
 test("long session titles truncate by code point before the intact step tag", () => {

@@ -28,6 +28,37 @@ test("a node's title wins; otherwise the first meaningful prompt line summarises
   expect(nodeSummary("  ", "")).toBeUndefined()
 })
 
+test.each([
+  ["[CONTEXT]\nWorking directory: /foo\nSome explanation\n\n1. TASK:\nComplete video template flow", "Complete video template flow"],
+  ["[TASK]\nImplement X", "Implement X"],
+  ["## Context\nWorking directory: /foo\n## Task\nImplement X", "Implement X"],
+  ["1. TASK: Implement X", "Implement X"],
+  ["Context: Setup details\n**GOAL**: Ship Y", "Ship Y"],
+  ["### 1. Goal\nShip Y", "Ship Y"],
+  ["**TASK**:\nImplement X", "Implement X"],
+  ["**TASK:** Implement X", "Implement X"],
+  ["[CONTEXT]\nSetup\n[REQUEST]:\nRead the design", "Read the design"],
+  ["Context: Setup\nREQUEST: Read the design", "Read the design"],
+  ["---\n===\n***\n___\n- - -\n# Add billing retries", "Add billing retries"],
+  ["[CONTEXT]\nWorking directory: /foo\nFix the login bug", "Working directory: /foo"],
+  ["CONTEXT: Fix the login bug", "Fix the login bug"],
+  ["[EXPECTED OUTCOME]\n[DOWNSTREAM]\n1. Fix the login bug", "Fix the login bug"],
+  ["<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end.\n\nGOAL:\nBuild X\n</iolaus-dag-child>", "Build X"],
+  ["[TASK]\n---\n<iolaus-dag-child>Fix X</iolaus-dag-child>", "Fix X"],
+  ["[TASK]\n[CONTEXT]\nSetup details\n[GOAL]\nBuild X", "Build X"],
+  ["[CONTEXT]\n[GOAL]\n[TASK]\n[REQUEST]\n[EXPECTED OUTCOME]\n[DOWNSTREAM]\n## Context\n### 1. Goal\n1. TASK:\n**TASK**:\nCONTEXT:\nREQUEST:\n---\n===\n***", undefined],
+])("untitled prompt %j has a meaningful task summary", (prompt, expected) => {
+  expect(nodeSummary(undefined, prompt!)).toBe(expected)
+})
+
+test("summary preference preserves explicit titles and existing truncation limits", () => {
+  expect(nodeSummary("  Explicit title  ", "TASK: Other task")).toBe("Explicit title")
+  expect(nodeSummary("x".repeat(180), "TASK: Other task")).toBe("x".repeat(160))
+  for (const prefix of ["", "[CONTEXT]\nSetup\nTASK:\n"]) {
+    expect(nodeSummary(undefined, `${prefix}${"x".repeat(180)}`)).toBe(`${"x".repeat(159)}…`)
+  }
+})
+
 test("a long reply is cut inside its text, so the excerpt stays JSON the dialog renders as Markdown", () => {
   const parsed = JSON.parse(resultExcerpt({ text: `# Report\n${"x".repeat(20000)}` }))
   expect(parsed.text.startsWith("# Report\n")).toBe(true)
@@ -69,7 +100,7 @@ test("cancel settles running nodes, a late child outcome cannot reopen them, and
   const controller = createDagController({ directory, runner })
   const run = await Effect.runPromise(controller.create({ name: "t", nodes: [
     { id: "design", title: "设计更好的 UI 界面", agent: "sisyphus", model: "p/m", prompt: "do it", dependsOn: [] },
-    { id: "build", agent: "sisyphus", model: "p/m", prompt: "GOAL:\nBuild the thing", dependsOn: ["design"] },
+    { id: "build", agent: "sisyphus", model: "p/m", prompt: "[CONTEXT]\nWorking directory: /foo\n1. TASK:\nBuild the thing", dependsOn: ["design"] },
   ] }, "owner"))
   await new Promise((done) => setTimeout(done, 30))
   const cancelled = await Effect.runPromise(controller.cancel(run.runID, "owner"))
@@ -90,6 +121,7 @@ test("cancel settles running nodes, a late child outcome cannot reopen them, and
   const reopened = createDagController({ directory, runner })
   const again = await Effect.runPromise(dagView(reopened, "owner"))
   expect(again.runs[0].nodes.every((node) => node.status === "cancelled")).toBe(true)
+  expect(again.runs[0].nodes.find((node) => node.id === "build")?.title).toBe("Build the thing")
   await Effect.runPromise(reopened.close)
 })
 

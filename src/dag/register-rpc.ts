@@ -35,14 +35,28 @@ export function viewNodeStatus(run: DagRunStatus, node: DagNodeStatus): DagNodeS
   return run === "cancelled" ? "cancelled" : "interrupted"
 }
 
-/** The node's title, else the first line of its prompt that is not a marker or a section label. */
 export function nodeSummary(title: string | undefined, prompt: string): string | undefined {
   if (title?.trim()) return title.trim().slice(0, 160)
-  for (const raw of prompt.split("\n")) {
-    const line = raw.replace(/<\/?iolaus-[^>]*>/g, "").replace(/^\s*(TASK|GOAL|REQUEST)\s*:\s*/i, "").trim()
-    if (line) return line.length > 160 ? `${line.slice(0, 159)}…` : line
+  const lines = prompt.split("\n").map((raw) => {
+    const line = raw.replace(/<\/?iolaus-[^>]*>/g, "").trim()
+      .replace(/^(?:(?:#{1,6}|\d+[.)])\s+)+/, "")
+      .replace(/^(\*\*|__)(.+?)\1/, "$2")
+      .trim()
+    if (!line || /^(?:[-=*_]\s*){3,}$/.test(line)) return { text: "" }
+    const bracket = /^\[([^\]]+)\]\s*:?$/.exec(line)
+    if (bracket) return { section: bracket[1].trim(), text: "" }
+    const label = /^(TASK|GOAL|REQUEST|CONTEXT)\s*(?::\s*(.*))?$/i.exec(line)
+    if (label) return { section: label[1], text: label[2]?.trim() ?? "" }
+    if (/^(EXPECTED OUTCOME|DOWNSTREAM)\s*:?$/i.test(line)) return { section: line, text: "" }
+    return { text: line }
+  })
+  let preferred = false
+  for (const line of lines) {
+    if (line.section !== undefined) preferred = /^(TASK|GOAL|REQUEST)$/i.test(line.section)
+    if (preferred && line.text) return line.text.length > 160 ? `${line.text.slice(0, 159)}…` : line.text
   }
-  return undefined
+  const first = lines.find((line) => line.text)?.text
+  return first && first.length > 160 ? `${first.slice(0, 159)}…` : first
 }
 
 function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
