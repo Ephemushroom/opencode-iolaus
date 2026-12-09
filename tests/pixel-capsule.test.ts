@@ -2,15 +2,40 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { inflateSync } from "node:zlib"
 import { createTestRenderer } from "@opentui/core/testing"
-import { capsuleCanvas, pixelCapsuleCols, rasterizeCapsule } from "../src/tui/capsule-raster"
+import { capsuleCanvas, capsuleVerticalBounds, pixelCapsuleCols, rasterizeCapsule } from "../src/tui/capsule-raster"
 import { CAPSULE_GLYPHS } from "../src/tui/capsule-glyphs.generated"
 import { acquireCapsuleImage } from "../src/tui/pixel-capsule"
+import { measureCapsuleInk } from "./fixtures/capsule-measure"
 
 const badges = [
-  ["Flow", "◈", 8], ["Calls", "↳", 9], ["0/3", "▶", 7], ["0/0", undefined, 5],
+  ["Flow", "◈", 8], ["Calls", "↳", 9], ["0/3", "▶", 7], ["2/3", "▶", 7], ["3/3", undefined, 5], ["0/0", undefined, 5],
   ["4/5", "⏸", 7], ["0/1", "?", 7], ["1/3", "✗", 7], ["5/5", undefined, 5],
   ["12/40", undefined, 7], ["999/999", undefined, 9], ["100/120", "▶", 11],
 ] as const
+
+test("capsule ink is optically centered with extra bottom breathing room", () => {
+  for (const [text, icon, textCols] of badges) {
+    const width = pixelCapsuleCols(text, icon, textCols, 20, 44) * 20, height = 44
+    const pixels = rasterizeCapsule(text, icon, width, height, [0, 0, 0], [64, 64, 64], [255, 255, 255])
+    const measured = measureCapsuleInk(pixels, width, height)
+    const { pillTop, pillBottom, centerY } = capsuleVerticalBounds(height)
+    expect([measured.pillMinY, measured.pillMaxY + 1], text).toEqual([pillTop, pillBottom])
+    expect(pillTop, text).toBeLessThan(height - pillBottom)
+    expect(Math.abs(measured.leftPad - measured.rightPad), text).toBeLessThanOrEqual(2)
+    expect(Math.abs(measured.inkCenterY - centerY), text).toBeLessThanOrEqual(1.5)
+  }
+})
+
+test("vertical geometry snaps the optical center to integer pill edges", () => {
+  expect(capsuleVerticalBounds(24)).toEqual({ pillHeight: 16, pillTop: 3, pillBottom: 19, centerY: 11 })
+  expect(capsuleVerticalBounds(44)).toEqual({ pillHeight: 30, pillTop: 5, pillBottom: 35, centerY: 20 })
+  expect(capsuleVerticalBounds(48)).toEqual({ pillHeight: 33, pillTop: 6, pillBottom: 39, centerY: 22.5 })
+  for (let height = 1; height <= 128; height++) {
+    const { pillTop, pillBottom } = capsuleVerticalBounds(height)
+    expect(pillTop).toBeGreaterThanOrEqual(height >= 5 ? 1 : 0)
+    expect(height - pillBottom).toBeGreaterThanOrEqual(pillTop)
+  }
+})
 
 test("offline alpha atlas is bounded and contains glyphs, not ratio combinations", () => {
   expect(readFileSync("src/tui/capsule-glyphs.generated.ts").length).toBeLessThan(15000)
@@ -31,7 +56,7 @@ test("offline alpha atlas is bounded and contains glyphs, not ratio combinations
 test("pixel columns fit snug glyph metrics without reducing text fallback budgets", () => {
   for (const [text, icon, textCols, expected] of [
     ["Flow", "◈", 8, 6], ["Calls", "↳", 9, 6], ["0/3", "▶", 7, 5],
-    ["3/3", undefined, 5, 4], ["0/0", undefined, 5, 4], ["12/40", undefined, 7, 6],
+    ["3/3", undefined, 5, 4], ["0/0", undefined, 5, 4], ["12/40", undefined, 7, 5],
   ] as const) expect(pixelCapsuleCols(text, icon, textCols, 20, 44)).toBe(expected)
   expect(pixelCapsuleCols("branch", undefined, 8, 20, 44)).toBe(8)
   expect(pixelCapsuleCols("Flow", "!", 8, 20, 44)).toBe(8)
@@ -47,11 +72,8 @@ test("wide cell and fixed-width canvases keep the pill snug and centered", () =>
     const { width, height } = capsuleCanvas(cols, 30, 44)
     const pixels = rasterizeCapsule("Flow", "◈", width, height, surface, [210, 210, 210], [20, 20, 20])
     const occupied = Array.from({ length: width }, (_, column) => column).filter((column) =>
-      pixels[(Math.floor(height / 2) * width + column) * 4] !== surface[0])
-    const pillHeight = Math.round(height * 0.68)
-    const capHeight = pillHeight * 0.56
-    const naturalWidth = CAPSULE_GLYPHS.glyphs.Flow.advance * capHeight / CAPSULE_GLYPHS.capHeight + capHeight * 1.45
-    expect(occupied.length).toBeLessThanOrEqual(Math.round(naturalWidth + pillHeight * 0.96) + 1)
+      pixels[(Math.floor(capsuleVerticalBounds(height).centerY) * width + column) * 4] !== surface[0])
+    expect(occupied.length).toBeLessThanOrEqual(102)
     expect(occupied[0] + occupied.at(-1)!).toBe(width - 1)
   }
 })
@@ -70,12 +92,13 @@ for (const dark of [false, true]) for (const [cellWidth, cellHeight] of [[20, 44
       const pixels = rasterizeCapsule(text, icon, width, height, surface, bg, fg, iconFg)
       expect(pixels.length).toBe(width * height * 4)
       expect(pixels.every((value, offset) => Number.isFinite(value) && (offset % 4 !== 3 || value === 255))).toBe(true)
-      const margin = Math.floor((height - Math.round(height * 0.68)) / 2)
+      const { pillTop, pillBottom } = capsuleVerticalBounds(height)
+      if (height >= 24) expect(pillTop).toBeLessThan(height - pillBottom)
       let solid = 0, ink = 0, iconInk = 0, minInk = width, maxInk = -1
       for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
         const offset = (row * width + column) * 4
         const pixel = pixels.subarray(offset, offset + 3)
-        if (row < margin || row >= height - margin) expect([...pixel]).toEqual([...surface])
+        if (row < pillTop || row >= pillBottom) expect([...pixel]).toEqual([...surface])
         if (pixel.every((value, channel) => value === bg[channel])) solid++
         if (pixel.every((value, channel) => Math.abs(value - fg[channel]) < 70)) {
           ink++; minInk = Math.min(minInk, column); maxInk = Math.max(maxInk, column)
