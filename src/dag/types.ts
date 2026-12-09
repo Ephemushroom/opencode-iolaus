@@ -83,6 +83,7 @@ export interface DagNodeDefinition {
   readonly kind?: DagNodeKind
   readonly agent?: string
   readonly model?: string
+  readonly modelFromLane?: true
   readonly prompt: string
   readonly dependsOn: readonly string[]
   readonly inputs?: readonly DagInputBinding[]
@@ -208,6 +209,7 @@ export interface DagExecutionIdentity {
   readonly token: string
   readonly agent: string
   readonly model: string
+  readonly laneOnly?: true
 }
 
 export interface DagTurnIdentity {

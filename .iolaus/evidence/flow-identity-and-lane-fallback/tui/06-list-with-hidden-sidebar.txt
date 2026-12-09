@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+
+
+    All 1  Flows 1  Calls 0                                                                     ✕
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+  › ✓  ◈ Flow  plan-review: IOLAUS_TUI_TASK                                    6/6        done 38s
+      ◎ prometheus   ◎ momus   ◎ sisyphus
+
+
+
+  ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+
+     Build · GPT-5.5 · 39.5s · 1785.7 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 39.6s · 1860.5 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 39.6s · 1931.8 tok/s
+
+  ┃
+  ┃  jkoar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-identity-and-lane-fal…/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.00  ctrl+p commands
+

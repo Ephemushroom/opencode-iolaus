@@ -446,6 +446,15 @@ test("each deep-low Flow turn distinguishes external questions, escalation and a
   }
 })
 
+test("Flow directory drift reaches the rendered stop contract instead of a pending question", async () => {
+  const event = { ...context(), agent: Agent.ID.make("deep-low"), tools: {}, system: [{ type: "text" as const, text: categoryMarker("deep-low") }] }
+  const directoryDrift = "Execution directory drift for work; expected /project, got /elsewhere. Stop this turn."
+  await Effect.runPromise(composeContext(event, { ...catalogs, flowChild: { scheduledChild: true, askAvailable: false, drainingQuestion: false, directoryDrift } }, parseOptions({})))
+  expect(event.system.at(-1)?.text).toContain(directoryDrift)
+  expect(event.system.at(-1)?.text).not.toContain("Your question is pending")
+  expect(Object.keys(event.tools)).toEqual([])
+})
+
 test("ids and display names are the bare lane names; explore replaces the host agent with its own rules", async () => {
   const fixture = registry()
   await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))

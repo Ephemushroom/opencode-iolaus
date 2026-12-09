@@ -233,6 +233,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   without settling its dependents. The owner can call `flow_control` with `action: "reply"`, or
   the user can reply in the TUI (`i`); the first answer wins, identical repeats
   are idempotent, and recovery continues the same child session.
+  Scheduled children cannot call `opencode_session_move`: the scheduler pins their directory.
+  Use absolute paths, shell `workdir`, or authored node `directory`/`reference` instead.
+  Directory drift clears tools and renders its own stop contract, never a pending-question message.
 - Host permission and form prompts on verified Flow children or descendants (`src/dag/host-prompts.ts`)
   appear in the RPC view without waking the owner. Use `p` in the TUI; permissions
   offer Allow once or Reject. Flow colors are calibrated against the active theme
@@ -242,7 +245,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   allows the owner session to supplement an active child task without switching sessions
   or opening child dialogs. Takes `run_id`, `node_id`, `text`, and a required durable `request_id`.
   - Execution tokens and fencing: Each execution allocates a `DagExecutionIdentity`
-    (`token`, `agent`, `model`) on `DagExecutionRef` used to detect and refuse drift,
+    (`token`, `agent`, `model`, optional `laneOnly`) on `DagExecutionRef` used to detect and refuse drift,
     without assuming immutable host identity or atomic pinning. Initial drift is refused
     before request creation; initial prompts are fenced until admission
     (`DagExecutionState.initial: "admitted"`). `steer` advances `inputRevision`, records a
@@ -277,7 +280,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
   (`laneFallbacks` in `src/config/models.ts`) fills `fallbackModels` on agent and judge
-  nodes that omit `model`. The runner marks a failed child session, failed
+  nodes that omit optional `model`, marking `modelFromLane: true` (outside fingerprints).
+  Public authoring accepts `model` overrides, not `fallbackModels`; the latter stays in internal/output IR.
+  `verify` checks agent, token and directory, plus model only without `identity.laneOnly`.
+  Model-only drift on an explicit-model node retries fresh on its configured lane and chain (`node.fallback`,
+  `reason: lane_fallback`), never for steered, answered, rescued or unresolved-admission work.
+  Pre-prompt rejection retains `initial: pending`; attempted/ambiguous prompt delivery remains unresolved.
+  Pinned provider errors do not enter this lane fallback. The runner marks a failed child session, failed
   `session.create` or failed judge call as `DagRunnerError({model: true})`; that,
   or an empty reply, moves the node to the next fallback (`node.fallback`,
   `needs_retry`) until the chain is exhausted, then ordinary `maxAttempts` applies.

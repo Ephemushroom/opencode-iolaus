@@ -1,0 +1,215 @@
+{
+  "name": "heavy",
+  "owner": "ses_da510644effeebIM4or5ASU8zx",
+  "view": {
+    "runID": "aa6caf3f-c3de-46fb-be86-4e0122537896",
+    "name": "ultrawork: QA_EFF_CHILD:heavy",
+    "generation": 1,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796821982172,
+    "updatedAt": 1796821982451,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+        "sessionID": "ses_da510641fffebbx3nuQ4bQsDM5",
+        "result": "{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback"
+      },
+      {
+        "id": "review",
+        "title": "Review the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": {
+          "verdict": "pass",
+          "round": 1
+        },
+        "sessionID": "ses_da510641fffebbx3nuQ4bQsDM5",
+        "result": "{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      }
+    ]
+  },
+  "definition": {
+    "loop": {
+      "deltaReview": true,
+      "executorPrompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nRound {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the evidence again.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+      "failIncludes": "VERDICT: FAIL",
+      "fix": "work",
+      "maxRounds": 3,
+      "passIncludes": "VERDICT: PASS",
+      "reuseSession": true,
+      "review": "review",
+      "reviewerPrompt": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nRound {round}: this is the fixed work, and the previous review is in the inputs. check each blocker the previous review cited.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+      "stopOnRepeat": true
+    },
+    "maxParallel": 1,
+    "name": "ultrawork: QA_EFF_CHILD:heavy",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:heavy",
+        "title": "Do the work"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "inputs": [
+          {
+            "node": "work"
+          }
+        ],
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\n\nGOAL:\nQA_EFF_CHILD:heavy\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": true,
+        "sessionFrom": "work",
+        "title": "Review the work"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "aa6caf3f-c3de-46fb-be86-4e0122537896",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"<iolaus-mode:ultrawork>\\n<iolaus-dag-child>\\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\\n\\nGOAL:\\nQA_EFF_CHILD:heavy\",\"title\":\"Do the work\"}",
+      "fingerprint": "e2386644d2d3deb2fd328c860a42ca2515382c0279c5127d446e032d0f935301",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821982301,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\",\"turnMessageID\":\"msg_b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"aa6caf3f-c3de-46fb-be86-4e0122537896\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\",\"turnMessageID\":\"msg_b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc\"}",
+      "created_at": 1796821982172,
+      "updated_at": 1796821982301
+    },
+    {
+      "run_id": "aa6caf3f-c3de-46fb-be86-4e0122537896",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"inputs\":[{\"node\":\"work\"}],\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \\\"VERDICT: PASS\\\" or \\\"VERDICT: FAIL\\\", followed by nothing else.\\n\\nThe work passes only if every scenario in the contract is met with real evidence (commands and outputs, not claims), the real-surface artifact is present, and nothing out of scope was changed.\\n\\nGOAL:\\nQA_EFF_CHILD:heavy\\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.\",\"review\":true,\"sessionFrom\":\"work\",\"title\":\"Review the work\"}",
+      "fingerprint": "6aacff3d7e61294deba42bb8339d159b2402a5d1cf5d7ba07794f513fb2aaa15",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821982451,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\"},\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\",\"turnMessageID\":\"msg_d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"],\"sessionReusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\"}},\"runID\":\"aa6caf3f-c3de-46fb-be86-4e0122537896\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6\"},\"nodeID\":\"review\",\"reusedFrom\":{\"nodeID\":\"work\",\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\"},\"sessionID\":\"ses_da510641fffebbx3nuQ4bQsDM5\",\"turnMessageID\":\"msg_d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6\"}",
+      "created_at": 1796821982172,
+      "updated_at": 1796821982451
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "review",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_d55369cb09aaef0ba32c94dd7685d348e2bb47240e3a5a10e6f76662a405f2c6"
+    },
+    {
+      "nodeID": "work",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_b19ed9a2e624463342ff46f18173a88b38bd32777589041a380d2ed48d9e8bbc"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "Checked the requested work.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review",
+      "payload": {
+        "nodeID": "work",
+        "sessionID": "ses_da510641fffebbx3nuQ4bQsDM5"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "Checked the requested work.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

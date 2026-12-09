@@ -1,0 +1,546 @@
+{
+  "name": "directory-moves",
+  "owner": "ses_da5105519ffe44I0S00LTmuuNR",
+  "view": {
+    "runID": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+    "name": "Home Repo chained review",
+    "generation": 2,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796821986164,
+    "updatedAt": 1796821987751,
+    "nodes": [
+      {
+        "id": "work-a",
+        "title": "QA_EFF_CHILD:move-work-a",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:move-work-a",
+        "sessionID": "ses_da5105488ffew7e3BM0g3M29ot",
+        "result": "{\"text\":\"QA_DONE:move-work-a\"}",
+        "resultAttempt": 1,
+        "reference": "repoA",
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-a",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "receipt": {
+          "status": "clean",
+          "checksPassed": [
+            "test"
+          ]
+        }
+      },
+      {
+        "id": "work-b",
+        "title": "QA_EFF_CHILD:move-work-b",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work-a"
+        ],
+        "task": "QA_EFF_CHILD:move-work-b",
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB",
+        "result": "{\"text\":\"QA_DONE:move-work-b\"}",
+        "resultAttempt": 1,
+        "reference": "repoB",
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "receipt": {
+          "status": "clean",
+          "checksPassed": [
+            "test"
+          ]
+        }
+      },
+      {
+        "id": "review",
+        "title": "QA_EFF_CHILD:move-review",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work-a",
+          "work-b"
+        ],
+        "task": "QA_EFF_CHILD:move-review",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB",
+        "result": "{\"text\":\"Handoff needs the requested fix.\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "sessionReusedFrom": {
+          "nodeID": "work-b",
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project"
+          }
+        },
+        "receipt": {
+          "status": "clean",
+          "checksPassed": [
+            "test"
+          ]
+        }
+      },
+      {
+        "id": "work-b1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_EFF_CHILD:move-fix",
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB",
+        "result": "{\"text\":\"QA_DONE:move-fix\"}",
+        "resultAttempt": 1,
+        "reference": "repoB",
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "sessionReusedFrom": {
+          "nodeID": "work-b",
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b"
+          }
+        },
+        "receipt": {
+          "status": "clean",
+          "checksPassed": [
+            "test"
+          ]
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work-b1"
+        ],
+        "task": "QA_EFF_CHILD:move-review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: e345986c6f644ce6b82490e57c3655906013c670; inspect git diff e345986c6f644ce6b82490e57c3655906013c670 and the current uncommitted changes. Previous working-tree status hash: 2ec83f7a85b778be (not a content diff; use the prior blockers and current diff as evidence).",
+        "review": {
+          "verdict": "pass",
+          "round": 2
+        },
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB",
+        "result": "{\"text\":\"Handoff fix verified.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback",
+        "sessionReusedFrom": {
+          "nodeID": "work-b1",
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project"
+          }
+        },
+        "receipt": {
+          "status": "clean",
+          "checksPassed": [
+            "test"
+          ]
+        }
+      }
+    ]
+  },
+  "definition": {
+    "loop": {
+      "executorPrompt": "QA_EFF_CHILD:move-fix",
+      "failIncludes": "VERDICT: FAIL",
+      "fix": "work-b",
+      "maxRounds": 3,
+      "passIncludes": "VERDICT: PASS",
+      "review": "review",
+      "reviewerPrompt": "QA_EFF_CHILD:move-review-next"
+    },
+    "name": "Home Repo chained review",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-a",
+        "id": "work-a",
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:move-work-a",
+        "reference": "repoA"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work-a"
+        ],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+        "id": "work-b",
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:move-work-b",
+        "reference": "repoB"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work-a",
+          "work-b"
+        ],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "id": "review",
+        "inputs": [
+          {
+            "node": "*"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:move-review",
+        "review": true,
+        "sessionFrom": "work-b",
+        "sessionFromInferred": true
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "review"
+        ],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+        "id": "work-b1",
+        "inputs": [
+          {
+            "node": "work-b"
+          },
+          {
+            "node": "review"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:move-fix",
+        "reference": "repoB",
+        "sessionFrom": "work-b",
+        "title": "Fix round 1"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work-b1"
+        ],
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "id": "review1",
+        "inputs": [
+          {
+            "node": "work-b1"
+          },
+          {
+            "node": "review"
+          }
+        ],
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:move-review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: e345986c6f644ce6b82490e57c3655906013c670; inspect git diff e345986c6f644ce6b82490e57c3655906013c670 and the current uncommitted changes. Previous working-tree status hash: 2ec83f7a85b778be (not a content diff; use the prior blockers and current diff as evidence).",
+        "review": true,
+        "sessionFrom": "work-b1",
+        "sessionFromInferred": true,
+        "title": "Review round 1"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+      "node_id": "work-a",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-a\",\"id\":\"work-a\",\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:move-work-a\",\"reference\":\"repoA\"}",
+      "fingerprint": "4a95269218e3f66a994ba6f51c0c5f74c694ecc6f186144109c2f79004bdcc63",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821986696,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work-a\",\"payload\":{\"text\":\"QA_DONE:move-work-a\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-a\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e\"},\"nodeID\":\"work-a\",\"sessionID\":\"ses_da5105488ffew7e3BM0g3M29ot\",\"turnMessageID\":\"msg_869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[],\"receipt\":{\"checksPassed\":[\"test\"],\"mutatedFiles\":[],\"status\":\"clean\"}},\"runID\":\"f5f8cf4f-572d-4246-b9da-2ca13fe19479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-a\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e\"},\"nodeID\":\"work-a\",\"sessionID\":\"ses_da5105488ffew7e3BM0g3M29ot\",\"turnMessageID\":\"msg_869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e\"}",
+      "created_at": 1796821986164,
+      "updated_at": 1796821986696
+    },
+    {
+      "run_id": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+      "node_id": "work-b",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work-a\"],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"id\":\"work-b\",\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:move-work-b\",\"reference\":\"repoB\"}",
+      "fingerprint": "33705654f09c46a7395864aed89f32b9306ba9975b1dfeabfab9f19548276d3a",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821987090,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work-b\",\"payload\":{\"text\":\"QA_DONE:move-work-b\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work-a\"],\"receipt\":{\"checksPassed\":[\"test\"],\"mutatedFiles\":[],\"status\":\"clean\"}},\"runID\":\"f5f8cf4f-572d-4246-b9da-2ca13fe19479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23\"}",
+      "created_at": 1796821986164,
+      "updated_at": 1796821987090
+    },
+    {
+      "run_id": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work-a\",\"work-b\"],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"id\":\"review\",\"inputs\":[{\"node\":\"*\"}],\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:move-review\",\"review\":true,\"sessionFrom\":\"work-b\",\"sessionFromInferred\":true}",
+      "fingerprint": "3c03ff04443a151c246f661d8318bb547fe1e0a17baa68e0e624edaa6aa2975f",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821987277,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"Handoff needs the requested fix.\\nVERDICT: FAIL\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f\"},\"nodeID\":\"review\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work-a\",\"work-b\"],\"receipt\":{\"checksPassed\":[\"test\"],\"mutatedFiles\":[],\"status\":\"clean\"},\"sessionReusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"}},\"runID\":\"f5f8cf4f-572d-4246-b9da-2ca13fe19479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f\"},\"nodeID\":\"review\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f\"}",
+      "created_at": 1796821986164,
+      "updated_at": 1796821987277
+    },
+    {
+      "run_id": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+      "node_id": "work-b1",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"review\"],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"id\":\"work-b1\",\"inputs\":[{\"node\":\"work-b\"},{\"node\":\"review\"}],\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:move-fix\",\"reference\":\"repoB\",\"sessionFrom\":\"work-b\",\"title\":\"Fix round 1\"}",
+      "fingerprint": "8c2c006d2805c0f719c669e9f31ad8d517653587b4281c09266de6d333ef394c",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821987569,\"generation\":2,\"inputRevision\":0,\"nodeID\":\"work-b1\",\"payload\":{\"text\":\"QA_DONE:move-fix\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8\"},\"nodeID\":\"work-b1\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"review\"],\"receipt\":{\"checksPassed\":[\"test\"],\"mutatedFiles\":[],\"status\":\"clean\"},\"sessionReusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"}},\"runID\":\"f5f8cf4f-572d-4246-b9da-2ca13fe19479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8\"},\"nodeID\":\"work-b1\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\"},\"nodeID\":\"work-b\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8\"}",
+      "created_at": 1796821987383,
+      "updated_at": 1796821987569
+    },
+    {
+      "run_id": "f5f8cf4f-572d-4246-b9da-2ca13fe19479",
+      "node_id": "review1",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work-b1\"],\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"id\":\"review1\",\"inputs\":[{\"node\":\"work-b1\"},{\"node\":\"review\"}],\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:move-review-next\\n\\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks. Previous review HEAD: e345986c6f644ce6b82490e57c3655906013c670; inspect git diff e345986c6f644ce6b82490e57c3655906013c670 and the current uncommitted changes. Previous working-tree status hash: 2ec83f7a85b778be (not a content diff; use the prior blockers and current diff as evidence).\",\"review\":true,\"sessionFrom\":\"work-b1\",\"sessionFromInferred\":true,\"title\":\"Review round 1\"}",
+      "fingerprint": "32b372d0d4475e7018beb7e72629bf58e7750c2c03ada6a248086d08900c1337",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821987751,\"generation\":2,\"inputRevision\":0,\"nodeID\":\"review1\",\"payload\":{\"text\":\"Handoff fix verified.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966\"},\"nodeID\":\"review1\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b1\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work-b1\"],\"receipt\":{\"checksPassed\":[\"test\"],\"mutatedFiles\":[],\"status\":\"clean\"},\"sessionReusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b1\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"}},\"runID\":\"f5f8cf4f-572d-4246-b9da-2ca13fe19479\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966\"},\"nodeID\":\"review1\",\"reusedFrom\":{\"movedDirectory\":{\"from\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b\",\"to\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\"},\"nodeID\":\"work-b1\",\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\"},\"sessionID\":\"ses_da5105271ffeFenJxVByFxD6wB\",\"turnMessageID\":\"msg_85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966\"}",
+      "created_at": 1796821987383,
+      "updated_at": 1796821987751
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "review",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 2,
+      "turnMessageID": "msg_982b7510a45f93ec2d739254d292da63a8c5a38c230cd6bb5a69c683cd9f0d1f"
+    },
+    {
+      "nodeID": "review1",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 4,
+      "turnMessageID": "msg_85ef27ee1e493a623d8044cc26b136f280be7c3a1c1225ca53ccce5949a6c966"
+    },
+    {
+      "nodeID": "work-a",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_869d95d6cd51bf08a5fb2efd3f1733a04811a4b987a0aa12e52f32ce02b4e35e"
+    },
+    {
+      "nodeID": "work-b",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_a459d621e79cfe44c374e33cde6e72576d0db0dcb6d536ff92dfe4d856e56d23"
+    },
+    {
+      "nodeID": "work-b1",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 3,
+      "turnMessageID": "msg_ec65c071e1162256cc32ee53ef597fc46fbf79cbd198d6c6f52aa10b1813f4b8"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work-a",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work-a",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work-a",
+      "payload": {
+        "text": "QA_DONE:move-work-a"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work-b",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work-b",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work-b",
+      "payload": {
+        "text": "QA_DONE:move-work-b"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review",
+      "payload": {
+        "movedDirectory": {
+          "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+          "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project"
+        },
+        "nodeID": "work-b",
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "Handoff needs the requested fix.\nVERDICT: FAIL"
+      }
+    },
+    {
+      "type": "loop.grown",
+      "nodeID": "review",
+      "payload": {
+        "round": 2
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work-b1",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work-b1",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "work-b1",
+      "payload": {
+        "movedDirectory": {
+          "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+          "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b"
+        },
+        "nodeID": "work-b",
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work-b1",
+      "payload": {
+        "text": "QA_DONE:move-fix"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review1",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review1",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "review1",
+      "payload": {
+        "movedDirectory": {
+          "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/repo-b",
+          "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project"
+        },
+        "nodeID": "work-b1",
+        "sessionID": "ses_da5105271ffeFenJxVByFxD6wB"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review1",
+      "payload": {
+        "text": "Handoff fix verified.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

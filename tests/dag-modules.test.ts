@@ -177,6 +177,28 @@ test("owner-model lookup is a pure request whose eventual decision cannot settle
   expect(current.nodes[0]?.recovery).toBeUndefined()
 })
 
+test.each(["plain", "steered", "answered", "rescued", "unresolved", "lane", "unconfigured", "provider"])("model-drift lane fallback preserves the %s settlement boundary", (scenario) => {
+  const base = running(), original = base.nodes[0]!
+  const node = { ...original,
+    definition: { ...original.definition, ...(scenario === "lane" ? { modelFromLane: true as const } : {}) },
+    runtime: { ...original.runtime!, ...(scenario === "unresolved" ? { initial: "unresolved" as const } : {}) },
+    ...(scenario === "rescued" ? { recovery: { failedModels: [], rescue: { decisionID: "rescue", model: "mock/main", from: "mock/previous", preRescueDefinition: original.definition, settled: false, decidedAt: 1 } } } : {}),
+  }
+  const current = { ...base, nodes: [node] }
+  const steering: DagSteerRequest[] = scenario === "steered" ? [{ runID: current.runID, nodeID: "work", requestID: "steer", text: "blue", execution: node.execution!, generation: 1,
+    revision: 1, messageID: "msg_steer", state: "delivered", createdAt: 2 }] : []
+  const questions: DagQuestion[] = scenario === "answered" ? [{ questionID: "question", runID: current.runID, nodeID: "work", generation: 1, fingerprint: node.fingerprint,
+    attempt: 1, token: "token", sessionID: "ses_worker", agent: "quick", model: "mock/main", askingMessageID: "msg_initial", callID: "call",
+    question: "Which color?", answer: "blue", createdAt: 2, phase: "admitted", continuationMessageID: "msg_reply" }] : []
+  const outcome = Exit.fail(new DagRunnerError({ message: "model changed", nonRetryable: true, ...(scenario === "provider" ? { model: true } : { modelDrift: true }) }))
+  const result = decideSettlement(current, node, outcome, { steering, questions, continues: true, rescue: false, at: 3, decisionID: "decision",
+    ...(scenario !== "unconfigured" ? { laneFallback: { model: "mock/lane", fallbacks: ["mock/backup"] } } : {}) })
+  if (!result || !("change" in result)) throw new Error("Expected settlement")
+  expect(result.change.events?.some((event) => event.type === "node.fallback")).toBe(scenario === "plain")
+  expect(result.change.run.nodes[0]?.recovery?.continueFrom).toBeUndefined()
+  expect(result.change.run.nodes[0]?.status === "needs_retry").toBe(scenario === "plain")
+})
+
 test("recovery steering reconciliation respects the captured turn and input revision", () => {
   const current = running()
   const node = current.nodes[0]!

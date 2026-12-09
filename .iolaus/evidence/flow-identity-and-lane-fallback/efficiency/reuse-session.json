@@ -1,0 +1,46 @@
+{
+  "id": "ses_da5105a65ffedmc2oRBiWoNPLc",
+  "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+  "agent": "quick",
+  "model": {
+    "id": "gpt-5.5",
+    "providerID": "openai",
+    "variant": "default"
+  },
+  "cost": 0.0007,
+  "tokens": {
+    "input": 40,
+    "output": 20,
+    "reasoning": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "outcome": "succeeded",
+  "time": {
+    "created": 1796821984686,
+    "updated": 1796821985559,
+    "busy": 1796821985501,
+    "idle": 1796821985561
+  },
+  "title": "↳ reuse · review1",
+  "subpath": ".iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+  "metadata": {
+    "iolaus_dag_node": "review1",
+    "iolaus_dag_attempt": 1,
+    "owner_session_id": "ses_da5105ab0ffeukQiktLLOF7Oe1",
+    "iolaus_execution_token": "5ca284a2c805549e89c75a17aa57afe29f3ec4d02987d9ebd201b62a3a611702",
+    "iolaus_dag_run": "5a028383-7f94-4aa3-94fc-db1ba0658935"
+  },
+  "permissions": [
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "location": {
+    "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project"
+  }
+}

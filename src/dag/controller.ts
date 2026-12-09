@@ -25,6 +25,7 @@ import { buildClaimReceiptNudge, detectPassedClaims, evaluateReceipts, type Rece
 import type { ClaimReceiptMode } from "../config/options"
 import { gitSnapshot } from "./git-snapshot"
 import { nodeWorktree } from "./worktree"
+import { SESSION_MOVE_TOOL } from "../host/session-tools"
 import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagQuestion, DagReply, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
 
 export { DagValidationError }
@@ -142,7 +143,7 @@ export function applyDefaultModels(definition: DagDefinition, defaultModel: DagC
     const model = defaultModel?.(node.agent)
     if (model === undefined) { missing.push(`${node.id} (${node.agent})`); return node }
     const fallbacks = node.fallbackModels ?? fallbackModels?.(node.agent) ?? []
-    return { ...node, model, ...(fallbacks.length ? { fallbackModels: fallbacks } : {}) }
+    return { ...node, model, modelFromLane: true as const, ...(fallbacks.length ? { fallbackModels: fallbacks } : {}) }
   })
   if (missing.length) throw new DagValidationError(`model_unavailable: no configured model for ${missing.join(", ")}; set model on the node or configure the lane in IOLAUS_HOME/iolaus.json`)
   return { ...definition, nodes }
@@ -259,8 +260,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const text = Exit.isSuccess(outcome) ? replyText(outcome.value.payload) : undefined
     const model = node.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? options.defaultModel?.("deep-high") : undefined
     const escalation = model ? { model, fallbacks: options.fallbackModels?.("deep-high") ?? [] } : undefined
+    const laneModel = !node.definition.modelFromLane && node.definition.agent ? options.defaultModel?.(node.definition.agent) : undefined
+    const laneFallback = laneModel ? { model: laneModel, fallbacks: options.fallbackModels?.(node.definition.agent!) ?? [] } : undefined
     return commits.mutateRun<RescueLookup | undefined>(runID, (run) => {
-      const decision = run && decideSettlement(run, node, outcome, { at, decisionID, ownerModel, escalation,
+      const decision = run && decideSettlement(run, node, outcome, { at, decisionID, ownerModel, escalation, laneFallback,
         steering: store.steering(runID), questions: store.questions(runID), continues: runner.continues === true, rescue: options.rescue?.ownerModel === true })
       return { value: decision && "lookup" in decision ? decision.lookup : undefined, change: decision && "change" in decision ? decision.change : undefined }
     })
@@ -273,13 +276,18 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (!current || !live) return
       const requests = executionRequests(runID, live)
       if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return
-      if (live.execution && runner.verify) {
+      if (live.execution && runner.verify && (!live.runtime || live.runtime.initial === "admitted")) {
         const checked = yield* Effect.exit(runner.verify(live.execution))
         if (Exit.isFailure(checked)) outcome = Exit.failCause(checked.cause)
       }
       if (requests.length) {
         const checked = yield* Effect.exit(authorizeSteer(current, live))
         if (Exit.isFailure(checked)) outcome = Exit.fail(new DagRunnerError({ message: errorMessage(Cause.squash(checked.cause)), nodeID }))
+      }
+      const failed = Exit.isFailure(outcome) ? Cause.squash(outcome.cause) : undefined
+      if (failed instanceof DagRunnerError && failed.modelDrift && live.execution && live.runtime?.initial === "admitted") {
+        const stopped = yield* Effect.exit(runner.cancel(live.execution))
+        if (Exit.isFailure(stopped)) outcome = Exit.fail(new DagRunnerError({ message: `Could not stop drifted session: ${errorMessage(Cause.squash(stopped.cause))}`, nodeID, nonRetryable: true }))
       }
       const rescue = publishSettlement(runID, node, outcome)
       if (!rescue) return
@@ -371,7 +379,9 @@ export function createDagController(options: DagControllerOptions): DagControlle
         }))
         if (!admitted) return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
         const admission = yield* Effect.exit(runner.admit?.(ref) ?? Effect.void)
-        const initial = Exit.isFailure(admission) ? "unresolved" : "admitted"
+        const rejection = Exit.isFailure(admission) ? Cause.squash(admission.cause) : undefined
+        const beforePrompt = rejection instanceof DagRunnerError && rejection.beforePrompt === true
+        const initial = Exit.isFailure(admission) ? beforePrompt ? "pending" : "unresolved" : "admitted"
         const recorded = yield* locked(runID, Effect.sync(() => retryConflict(() => {
           const current = store.getRun(runID)
           const live = activeExecution(current, expected)
@@ -380,7 +390,13 @@ export function createDagController(options: DagControllerOptions): DagControlle
           return true
         })))
         if (Exit.isFailure(admission)) {
-          yield* runner.cancel(ref).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.initial.cancel-failed", { runID, nodeID, error: error.message }))))
+          const stopped = yield* Effect.exit(runner.cancel(ref))
+          if (Exit.isFailure(stopped)) {
+            const message = errorMessage(Cause.squash(stopped.cause))
+            trace("iolaus.dag.initial.cancel-failed", { runID, nodeID, error: message })
+            if (beforePrompt) return yield* new DagRunnerError({ message: `Could not stop rejected session: ${message}`, nodeID, nonRetryable: true })
+          }
+          if (beforePrompt) return yield* Effect.failCause(admission.cause)
           return yield* new DagRunnerError({ message: `Initial prompt admission unresolved: ${errorMessage(Cause.squash(admission.cause))}. Nothing will be replayed.`, nodeID, nonRetryable: true })
         }
         if (!recorded) return yield* new DagRunnerError({ message: "Execution changed during initial admission", nodeID, nonRetryable: true })
@@ -678,6 +694,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const binding = activeChild(identity)
         if (!binding) return
         if (binding.directoryDrift) return yield* Effect.fail(new DagValidationError(binding.directoryDrift))
+        if (tool === SESSION_MOVE_TOOL) return yield* Effect.fail(new DagValidationError("Scheduled Flow children cannot call session.move: their working directory is pinned by the scheduler. Use absolute paths, shell workdir, or set directory/reference on the node."))
         if (tool === "question") return yield* Effect.fail(new DagValidationError("Scheduled Flow children cannot use question; call iolaus_ask instead."))
         const { run, node } = binding
         const question = questionFor(run.runID, node, binding.ownerProject !== project)

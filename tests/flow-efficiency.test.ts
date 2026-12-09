@@ -13,6 +13,8 @@ import { promiseController } from "../src/dag/promise"
 import { ReceiptStore, type ReceiptKind } from "../src/dag/receipts"
 import { checkReuseContextBudget, measureReuseChars, createOpenCodeDagRunner, initialMessageID, runnerFromPromise, sessionPermissions, turnBoundary, type DagRunnerPromise, type DagRunnerStart } from "../src/dag/runner"
 import { flowChildContext } from "../src/dag/ask"
+import { flowChildContract } from "../src/roles/contract"
+import { SESSION_MOVE_TOOL } from "../src/host/session-tools"
 import { DAG_TEMPLATE_NAMES, expandTemplate } from "../src/dag/templates"
 import { createFlowTools } from "../src/dag/tool"
 import { DagRunnerError } from "../src/dag/errors"
@@ -378,6 +380,125 @@ function setup(options: Partial<DagControllerOptions> = {}) {
   return { directory, databasePath, host, effect, controller, receipts, record }
 }
 
+test.each(["admit", "finish"])("explicit model-only drift at %s retries fresh on the lane and restores the planned model on manual retry", async (phase) => {
+  const fixture = setup({ defaultModel: () => "test/lane", fallbackModels: () => ["test/backup"] })
+  const nativeStart = fixture.host.runner.start, nativeWait = fixture.host.runner.wait
+  let drift = true
+  const change = (ref: DagExecutionRef) => {
+    if (drift && !ref.identity?.laneOnly) fixture.host.sessions.get(ref.sessionID)!.model = { providerID: "test", id: "other" }
+  }
+  fixture.host.runner.start = (input) => nativeStart(input).pipe(Effect.tap((ref) => Effect.sync(() => { if (phase === "admit") change(ref) })))
+  fixture.host.runner.wait = (ref, requests) => Effect.gen(function* () {
+    if (phase === "finish") change(ref)
+    return yield* nativeWait(ref, requests)
+  })
+  const run = await fixture.controller.create(graph([node("work")]), "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(done.nodes[0]).toMatchObject({ attempt: 2, definition: { model: "test/lane", modelFromLane: true, fallbackModels: ["test/backup"] },
+    runtime: { initial: "admitted", identity: { laneOnly: true } }, recovery: { failedModels: ["test/one"] } })
+  expect(done.nodes[0].recovery?.continueFrom).toBeUndefined()
+  expect(fixture.host.sessions.size).toBe(2)
+  expect(fixture.host.calls.filter((call) => call.kind === "interrupt").map((call) => call.input)).toEqual([{ sessionID: "ses_1", resume: false }])
+  expect(fixture.host.calls.filter((call) => call.kind === "prompt")).toHaveLength(phase === "admit" ? 1 : 2)
+  expect((await fixture.controller.snapshot(run.runID, "owner")).events.filter((event) => event.type === "node.fallback")).toMatchObject([
+    { payload: { from: "test/one", to: "test/lane", reason: "lane_fallback" } },
+  ])
+  drift = false
+  await fixture.controller.retry(run.runID, "owner", "work")
+  const retried = await fixture.controller.wait(run.runID, "owner")
+  expect(retried.status).toBe("completed")
+  expect(retried.nodes[0].definition.model).toBe("test/one")
+  expect(retried.nodes[0].definition.modelFromLane).toBeUndefined()
+  expect(retried.nodes[0].execution?.identity?.laneOnly).toBeUndefined()
+  expect(fixture.host.sessions.size).toBe(3)
+})
+
+test.each(["agent", "directory", "token"])("explicit %s drift never enters lane fallback, even alongside model drift", async (field) => {
+  for (const phase of ["admit", "finish"]) {
+    const fixture = setup({ defaultModel: () => "test/lane", fallbackModels: () => ["test/backup"] })
+    const nativeStart = fixture.host.runner.start, nativeWait = fixture.host.runner.wait
+    const change = (ref: DagExecutionRef) => {
+      const session = fixture.host.sessions.get(ref.sessionID)!
+      session.model = { providerID: "test", id: "other" }
+      if (field === "agent") session.agent = "momus"
+      if (field === "directory") session.location = { directory: "/elsewhere" }
+      if (field === "token") session.metadata.iolaus_execution_token = "other"
+    }
+    fixture.host.runner.start = (input) => nativeStart(input).pipe(Effect.tap((ref) => Effect.sync(() => { if (phase === "admit") change(ref) })))
+    fixture.host.runner.wait = (ref, requests) => Effect.gen(function* () { if (phase === "finish") change(ref); return yield* nativeWait(ref, requests) })
+    const run = await fixture.controller.create(graph([node("work", { maxAttempts: 3 })]), "owner")
+    const done = await fixture.controller.wait(run.runID, "owner")
+    expect(done.status).toBe("failed")
+    expect(done.nodes[0].runtime?.initial).toBe(phase === "admit" ? "pending" : "admitted")
+    expect(done.nodes[0].error).toContain(field === "token" ? "execution token differs" : `${field} expected`)
+    expect(fixture.host.sessions.size).toBe(1)
+    expect((await fixture.controller.snapshot(run.runID, "owner")).events.some((event) => event.type === "node.fallback")).toBe(false)
+  }
+})
+
+test("model drift after prompt dispatch remains unresolved and cannot trigger lane replay", async () => {
+  const fixture = setup({ defaultModel: () => "test/lane" })
+  fixture.host.respond((session) => { session.model = { providerID: "test", id: "other" }; return "answer" })
+  const run = await fixture.controller.create(graph([node("work")]), "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("failed")
+  expect(done.nodes[0].runtime?.initial).toBe("unresolved")
+  expect(fixture.host.sessions.size).toBe(1)
+  await expect(fixture.controller.retry(run.runID, "owner", "work")).rejects.toThrow("unresolved")
+})
+
+test.each(["admit", "finish"])("failed cancellation at %s refuses a concurrent lane fallback", async (phase) => {
+  const fixture = setup({ defaultModel: () => "test/lane" })
+  const nativeStart = fixture.host.runner.start, nativeWait = fixture.host.runner.wait
+  const change = (ref: DagExecutionRef) => { fixture.host.sessions.get(ref.sessionID)!.model = { providerID: "test", id: "other" } }
+  fixture.host.runner.start = (input) => nativeStart(input).pipe(Effect.tap((ref) => Effect.sync(() => { if (phase === "admit") change(ref) })))
+  fixture.host.runner.wait = (ref, requests) => Effect.gen(function* () { if (phase === "finish") change(ref); return yield* nativeWait(ref, requests) })
+  fixture.host.runner.cancel = () => Effect.fail(new DagRunnerError({ message: "stop failed" }))
+  const run = await fixture.controller.create(graph([node("work")]), "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("failed")
+  expect(done.nodes[0].error).toContain("Could not stop")
+  expect(fixture.host.sessions.size).toBe(1)
+  expect((await fixture.controller.snapshot(run.runID, "owner")).events.some((event) => event.type === "node.fallback")).toBe(false)
+})
+
+test("lane-inherited models ignore host model drift and retain their fallback chain", async () => {
+  const fixture = setup({ defaultModel: () => "test/lane", fallbackModels: () => ["test/backup"] })
+  fixture.host.respond((session) => { session.model = { providerID: "test", id: "other" }; return "answer" })
+  const run = await fixture.controller.create(graph([node("work", { model: undefined })]), "owner")
+  const done = await fixture.controller.wait(run.runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(done.nodes[0].definition).toMatchObject({ modelFromLane: true, fallbackModels: ["test/backup"] })
+  expect(fixture.host.sessions.size).toBe(1)
+})
+
+test("scheduled children cannot move themselves, and drift fences tools without inventing a question", async () => {
+  const waiting = Promise.withResolvers<void>()
+  const fixture = setup()
+  fixture.host.runner.wait = () => Effect.gen(function* () { waiting.resolve(); yield* Effect.never; return { payload: "never" } })
+  const run = await fixture.controller.create(graph([node("work")]), "owner")
+  await waiting.promise
+  const record = await fixture.controller.node(run.runID, "owner", "work")
+  const identity = { runID: run.runID, nodeID: "work", sessionID: record.execution!.sessionID, token: record.execution!.identity!.token, directory: fixture.directory }
+  await expect(Effect.runPromise(fixture.effect.guardChildTool(identity, "assistant", SESSION_MOVE_TOOL, "call"))).rejects.toThrow("working directory is pinned")
+  await Effect.runPromise(fixture.effect.guardChildTool(identity, "assistant", "shell", "call"))
+  fixture.host.sessions.get(identity.sessionID)!.location = { directory: "/elsewhere" }
+  const event = { sessionID: identity.sessionID, tools: { shell: {}, question: {}, iolaus_ask: {} } }
+  const context = await Effect.runPromise(flowChildContext(fixture.effect, fixture.host.ctx.session as never, event as never))
+  expect(context.scheduledChild).toBe(true)
+  expect(context.askAvailable).toBe(false)
+  expect(context.drainingQuestion).toBe(false)
+  expect(context.directoryDrift).toContain("directory drift")
+  expect(Object.keys(event.tools)).toEqual([])
+  expect(typeof context.directoryDrift).toBe("string")
+  const contract = flowChildContract({ ...context, deepLow: true })
+  expect(contract).toContain(context.directoryDrift!)
+  expect(contract).toContain("End this turn immediately without calling tools")
+  expect(contract).not.toContain("Your question is pending")
+  expect(contract).not.toContain("ESCALATE:")
+})
+
 test("controller stamps the run owner on local and cross-repository reference/directory children", async () => {
   const foreign = realpathSync(temp())
   const fixture = setup({ resolveReferences: () => Effect.succeed([{ name: "foreign", path: foreign, source: { type: "local" as const } }]) })
@@ -393,15 +514,18 @@ test("controller stamps the run owner on local and cross-repository reference/di
   }
 })
 
-test("controller reuse follows the latest session owner through same-session review and escalates fix models", async () => {
-  const fixture = setup()
+test.each([false, true])("controller reuse follows the latest session owner and keeps fixModel explicit (inherited=%s)", async (inherited) => {
+  const fixture = setup({ defaultModel: () => "test/one" })
   const base = expandTemplate({ template: "goal-review", task: "work", executor: "quick", review: "agent", reviewSessionMode: "same-session", gate: false })
-  const definition = { ...base, loop: { ...base.loop!, fixModel: "test/two" }, nodes: base.nodes.map((entry) => ({ ...entry, model: "test/one" })) }
+  const definition = { ...base, loop: { ...base.loop!, fixModel: "test/two" }, nodes: base.nodes.map((entry) => ({ ...entry, model: inherited ? undefined : "test/one" })) }
   fixture.host.respond((session) => session.metadata.iolaus_dag_node === "review" ? "A blocking defect in authentication remains.\nVERDICT: FAIL" : "VERDICT: PASS")
   const run = await fixture.controller.create(definition, "owner")
   const done = await fixture.controller.wait(run.runID, "owner")
   expect(done.status).toBe("completed")
   expect(fixture.host.sessions.size).toBe(1)
+  expect(getNode(done.definition, "work").modelFromLane).toBe(inherited ? true : undefined)
+  expect(getNode(done.definition, "work1").modelFromLane).toBeUndefined()
+  expect(done.nodes.find((entry) => entry.definition.id === "work1")?.execution?.identity?.laneOnly).toBeUndefined()
   expect(done.nodes.find((entry) => entry.definition.id === "work1")?.result?.provenance.sessionReusedFrom).toMatchObject({ nodeID: "work", switchedAgent: { from: "momus", to: "quick" }, switchedModel: { from: "test/one", to: "test/two" } })
   expect(getNode(done.definition, "review1").sessionFrom).toBe("work1")
   expect(getNode(done.definition, "review1").prompt).toContain("Delta-Only Re-Review")
@@ -800,7 +924,8 @@ test.each(["reserved", "mutated"])("durable %s handoff fences old/new tools and 
   }
   const event = { sessionID: handoff.sourceSessionID, tools: { shell: {}, question: {}, iolaus_ask: {} } }
   const context = await Effect.runPromise(flowChildContext(fixture.effect, fixture.host.ctx.session as never, event as never))
-  expect(context.drainingQuestion).toBe(true)
+  expect(context.drainingQuestion).toBe(false)
+  expect(context.directoryDrift).toContain("handoff in progress")
   expect(Object.keys(event.tools)).toEqual([])
   expect(await Effect.runPromise(fixture.effect.lineage(run.runID, "review", handoff.sourceSessionID))).toBeUndefined()
   fixture.controller.close()

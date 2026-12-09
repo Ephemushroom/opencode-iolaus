@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     ✓ flow_inspect [run_id=44ffb6ee-6ac7-4bd3-b2cf-0cd74f77c2bf, verbose=true]
+                                                                                                                        IOLAUS_TUI_QA_DONE
+
+      ‹ All flows                                                                                                                                        ✕
+     ? TUI question  ━━━━━━ 0/1 · waiting reply · 3s
+     Awaiting reply: ask · Pick a color
+
+        ┏━ ? Waiting reply ━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › ask                                    ┃     │ ? ask · Pick a color                                                                    →   »  │
+        ┃ Pick a color                             ┃     │                                                                                       ↩ Reply  │
+        ┃ ◎ sisyphus                       i reply ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Status    Waiting reply · sisyphus · ◎ openai/gpt-5.5                                         │
+                                                         │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-        │
+                                                         │            fallback/.iolaus/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/       │
+                                                         │            project                                                                             │
+                                                         │                                                                                                │
+                                                         │ Agent question · Awaiting reply                                                                │
+                                                         │ Which color should live-tui use?                                                               │
+  ┃                                                      │ ↩ Reply to question                                                                            │
+  ┃                                                      │                                                                                                │
+  ┃                                                      │ Task                                                                                           │
+                                                         │ IOLAUS_TUI_QUESTION_CHILD                                                                      │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · Enter/o session · i reply · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/flow-identity-and-lane-fallback/tui/sandbox-9uqmVc/project:main  15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-9uqmVc/project:main
+

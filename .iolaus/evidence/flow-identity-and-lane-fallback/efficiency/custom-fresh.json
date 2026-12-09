@@ -1,0 +1,180 @@
+{
+  "name": "custom-fresh",
+  "owner": "ses_da5105f4fffeZr3NQ0SFGhtOO4",
+  "view": {
+    "runID": "5eff18d8-7fb7-4776-8872-8d1f92fffff9",
+    "name": "custom-fresh",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796821983446,
+    "updatedAt": 1796821983694,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_EFF_CHILD:custom-work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:custom-work",
+        "sessionID": "ses_da5105f23ffeAxuFOJLZxrPNBg",
+        "result": "{\"text\":\"QA_DONE:custom-work\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback"
+      },
+      {
+        "id": "review",
+        "title": "QA_EFF_CHILD:custom-review",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_EFF_CHILD:custom-review",
+        "review": {
+          "verdict": "pass"
+        },
+        "sessionID": "ses_da5105eaeffeNqKL8Vv6qUgamP",
+        "result": "{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project",
+        "worktree": true,
+        "branch": "iolaus/flow-identity-and-lane-fallback"
+      }
+    ]
+  },
+  "definition": {
+    "name": "custom-fresh",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:custom-work"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "model": "openai/gpt-5.5",
+        "modelFromLane": true,
+        "prompt": "QA_EFF_CHILD:custom-review",
+        "review": true,
+        "sessionFrom": false
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "5eff18d8-7fb7-4776-8872-8d1f92fffff9",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:custom-work\"}",
+      "fingerprint": "08170472a8d7e5996e6c8e600b2156064695ddc265ef85f9124be007b8d61a11",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821983566,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:custom-work\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da5105f23ffeAxuFOJLZxrPNBg\",\"turnMessageID\":\"msg_36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"5eff18d8-7fb7-4776-8872-8d1f92fffff9\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da5105f23ffeAxuFOJLZxrPNBg\",\"turnMessageID\":\"msg_36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185\"}",
+      "created_at": 1796821983446,
+      "updated_at": 1796821983566
+    },
+    {
+      "run_id": "5eff18d8-7fb7-4776-8872-8d1f92fffff9",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"model\":\"openai/gpt-5.5\",\"modelFromLane\":true,\"prompt\":\"QA_EFF_CHILD:custom-review\",\"review\":true,\"sessionFrom\":false}",
+      "fingerprint": "b9c9ed5f979da4b884852df43f02b8d0acf0c2dda40a1bbcf9975a2367b212c5",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796821983694,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"Checked the requested work.\\nVERDICT: PASS\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2\"},\"nodeID\":\"review\",\"sessionID\":\"ses_da5105eaeffeNqKL8Vv6qUgamP\",\"turnMessageID\":\"msg_9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2\"},\"git\":{\"dirtyHash\":\"2ec83f7a85b778be\",\"head\":\"e345986c6f644ce6b82490e57c3655906013c670\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"]},\"runID\":\"5eff18d8-7fb7-4776-8872-8d1f92fffff9\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/efficiency/sandbox-xDCC8w/project\",\"identity\":{\"agent\":\"quick\",\"laneOnly\":true,\"model\":\"openai/gpt-5.5\",\"token\":\"9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2\"},\"nodeID\":\"review\",\"sessionID\":\"ses_da5105eaeffeNqKL8Vv6qUgamP\",\"turnMessageID\":\"msg_9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2\"}",
+      "created_at": 1796821983446,
+      "updated_at": 1796821983694
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "review",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_9e6d45edb6c6bb655eb7952115c0d7f4e04ca454ce7ec969763fce5d91d925b2"
+    },
+    {
+      "nodeID": "work",
+      "identity": {
+        "agent": "quick",
+        "laneOnly": true,
+        "model": "openai/gpt-5.5",
+        "token": "36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_36f748ad1519bd8cff853ad860ca53cc6ac6eff22854383b234b20be273c5185"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:custom-work"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "Checked the requested work.\nVERDICT: PASS"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

@@ -26,6 +26,7 @@ export interface FlowChildContext {
   readonly scheduledChild: boolean
   readonly askAvailable: boolean
   readonly drainingQuestion: boolean
+  readonly directoryDrift?: string
 }
 
 export function flowChildContext(controller: DagController, session: SessionApi & Pick<Context["session"], "context">, event: SessionContext): Effect.Effect<FlowChildContext> {
@@ -38,7 +39,7 @@ export function flowChildContext(controller: DagController, session: SessionApi 
     }
     if (child.directoryDrift) {
       for (const tool of Object.keys(event.tools)) delete event.tools[tool]
-      return { scheduledChild: true, askAvailable: false, drainingQuestion: true }
+      return { scheduledChild: true, askAvailable: false, drainingQuestion: false, directoryDrift: child.directoryDrift }
     }
     delete event.tools.question
     const ref = child.node.execution!

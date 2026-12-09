@@ -11,7 +11,7 @@ import { promiseController } from "../src/dag/promise"
 import { runnerFromPromise, type DagRunnerPromise } from "../src/dag/runner"
 import { createFlowTools, FLOW_AUTHOR_TOOLS, type FlowToolOptions } from "../src/dag/tool"
 import { reviewVerdictCondition } from "../src/dag/verdict"
-import { flowNodeOutputSchema, flowSnapshotOutputSchema, flowStartOutputSchema, flowTemplateOutputSchema } from "../src/dag/flow-schema"
+import { flowDefinitionSchema, flowNodeSchema, flowNodeOutputSchema, flowSnapshotOutputSchema, flowStartOutputSchema, flowTemplateOutputSchema } from "../src/dag/flow-schema"
 import { applyPlanningNotice, denial, inheritPlanning } from "../src/roles/guard"
 import { PLANNING_NOTICE } from "../src/roles/plan"
 import type { DagDefinition, JsonValue } from "../src/dag/types"
@@ -50,6 +50,14 @@ function harness(overrides: Partial<DagRunnerPromise> = {}, options: FlowToolOpt
 }
 
 describe("structured Flow compiler", () => {
+  test("authoring accepts an optional model override but reserves fallback chains and lane markers for the IR", () => {
+    expect(flowNodeSchema.safeParse(node("work")).success).toBe(true)
+    expect(flowNodeSchema.safeParse(node("work", { model: "test/override#high" })).success).toBe(true)
+    for (const extra of [{ fallbackModels: ["test/backup"] }, { modelFromLane: true }]) {
+      expect(() => compileFlowInput({ name: "invalid", nodes: [node("work", extra)] })).toThrow()
+    }
+    expect(flowDefinitionSchema.safeParse({ name: "IR", nodes: [node("work", { dependsOn: [], model: "test/lane", modelFromLane: true, fallbackModels: ["test/backup"] })] }).success).toBe(true)
+  })
   test("serial and parallel stages wire only the previous stage and do not mutate the input", () => {
     const input = { name: "stages", stages: [node("seed"), [node("a"), node("b")], node("join"), { id: "approve", kind: "gate", prompt: "Go?" }] }
     const before = structuredClone(input)
@@ -216,6 +224,13 @@ describe("Cut X tools", () => {
     expect(flowTemplateOutputSchema.safeParse(dry).success).toBe(true)
     expect(dry.definition.nodes.map((item: { id: string }) => item.id)).toEqual(["work", "accept"])
     expect(await host.controller.list("owner")).toHaveLength(0)
+    const roundtrip = await host.call("start", dry.definition)
+    expect(roundtrip.ok).toBe(true)
+    await host.status(roundtrip.runID, "paused")
+    for (const method of ["start", "amend"]) {
+      const rejected = await host.call(method, { name: "invalid", nodes: [node("work", { fallbackModels: ["test/backup"] })], ...(method === "amend" ? { run_id: roundtrip.runID } : {}) })
+      expect(rejected).toMatchObject({ ok: false, error: expect.stringContaining("fallbackModels") })
+    }
     for (const dryRun of [false, undefined]) {
       const created = await host.call("template", { template: "ultrawork", task: "Implement", dryRun })
       expect(created.ok).toBe(true)

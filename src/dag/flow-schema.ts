@@ -19,15 +19,14 @@ export const flowNodeSchema = z.strictObject({
   id: text,
   title: z.string().optional(),
   kind: z.enum(["agent", "judge", "gate"]).optional(),
-  agent: text.optional(),
-  model: text.optional(),
+  agent: text.optional().describe("Lane or agent id, e.g. deep-low, quick, explore, momus. Omit on gates."),
+  model: text.optional().describe("Optional provider/model[#variant] override. Omit to inherit the lane's configured model and fallback chain."),
   prompt: text,
   dependsOn: strings.optional(),
   after: z.union([text, strings]).optional().describe("Adds dependencies and binds their results unless inputs is explicit or false."),
   inputs: z.union([z.literal(false), bindings]).optional().describe("Explicit upstream result bindings; false suppresses auto-binding. node: '*' binds all dependencies."),
   when: condition.optional(),
   maxAttempts: positive.optional(),
-  fallbackModels: strings.optional(),
   worktree: z.boolean().optional(),
   reference: text.optional(),
   directory: text.optional(),
@@ -43,7 +42,8 @@ export const flowLoopSchema = z.strictObject({
 })
 
 const review = z.strictObject({
-  id: text.optional(), title: z.string().optional(), agent: text.optional(), model: text.optional(),
+  id: text.optional(), title: z.string().optional(), agent: text.optional().describe("Reviewer lane or agent id; defaults to momus."),
+  model: text.optional().describe("Optional provider/model[#variant] override. Omit to inherit the review lane's configured model and fallback chain."),
   mode: z.enum(["agent", "judge"]).optional(), maxRounds: positive.max(MAX_LOOP_ROUNDS).optional(),
   target: text.optional(), prompt: text.optional(), fixPrompt: text.optional(), fixModel: text.optional(),
   session: z.enum(["same-session", "fresh"]).optional(), deltaReview: z.boolean().optional(),
@@ -86,7 +86,7 @@ export const flowControlSchema = z.strictObject({
 export const flowDefinitionSchema = z.strictObject({
   name: text, nodes: z.array(z.strictObject({
     ...flowNodeSchema.omit({ after: true, inputs: true }).shape,
-    dependsOn: strings, inputs: bindings.optional(),
+    dependsOn: strings, inputs: bindings.optional(), fallbackModels: strings.optional(), modelFromLane: z.literal(true).optional(),
   })),
   maxParallel: positive.optional(), directory: text.optional(), reference: text.optional(), loop: flowLoopSchema.optional(),
 })

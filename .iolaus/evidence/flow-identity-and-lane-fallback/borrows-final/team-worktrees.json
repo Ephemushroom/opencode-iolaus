@@ -1,0 +1,9 @@
+{
+  "dirs": {
+    "member1": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project-wt/iolaus-37208da5-member1",
+    "member2": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project-wt/iolaus-37208da5-member2",
+    "integrate": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-borrows-qa-IxA0Cn/project-wt/iolaus-37208da5-integrate"
+  },
+  "integrateBranch": "iolaus/37208da5-integrate",
+  "log": "990be0d merge iolaus/37208da5-member2\na55e5f7 merge iolaus/37208da5-member1\n8c5c4f4 m2\n6b8671d m1\n01440ad init"
+}

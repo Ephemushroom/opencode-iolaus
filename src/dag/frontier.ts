@@ -156,7 +156,7 @@ export function advanceFrontier(run: DagRunRecord, facts: { readonly questions: 
       if (activeCount(run) >= Math.min(maxParallel, run.definition.maxParallel ?? maxParallel)) continue
       const token = fingerprint([facts.reservation, run.runID, node.definition.id, node.attempt + 1])
       run = updateNode(run, node.definition.id, at, (current) => ({ ...current, status: "starting", attempt: current.attempt + 1, execution: undefined, error: undefined,
-        runtime: { identity: { token, agent: current.definition.agent!, model: current.definition.model! }, initial: "pending", inputRevision: 0, turnMessageID: initialMessageID(token),
+        runtime: { identity: { token, agent: current.definition.agent!, model: current.definition.model!, ...(current.definition.modelFromLane ? { laneOnly: true as const } : {}) }, initial: "pending", inputRevision: 0, turnMessageID: initialMessageID(token),
           ...(current.recovery?.continueFrom ? { receiptWatermark: current.runtime?.receiptWatermark, claimNudges: current.runtime?.claimNudges } : {}) }, updatedAt: at }))
       events.push({ type: "node.ready", nodeID: node.definition.id })
       launches.push(run.nodes.find((candidate) => candidate.definition.id === node.definition.id)!)

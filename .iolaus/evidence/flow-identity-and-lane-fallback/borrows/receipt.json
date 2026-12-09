@@ -1,0 +1,107 @@
+{
+  "verdict": "FAIL",
+  "command": "node script/qa-borrows.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/.iolaus/evidence/flow-identity-and-lane-fallback/borrows",
+  "version": "opencode v2.5.0",
+  "buildHashes": {
+    "index.js": "a05b992f45226316b5ef66ded1ae54b7eeacbc4ee79e41361dc4d62152f4bcb9",
+    "prompts.js": "23231f48e2d37160e7a5c5d1b4fba3e63139e961d89dc19646f1de36c9f03e60",
+    "tui.js": "25c4fc63958379f270b825e1f85ba08d9e15abb535aa05c5602290e583c1ae54"
+  },
+  "results": [
+    {
+      "name": "explicitdrift: host model drift retries fresh on the configured lane",
+      "verdict": "PASS"
+    },
+    {
+      "name": "lanedrift: host model drift does not fail lane-only identity",
+      "verdict": "PASS"
+    },
+    {
+      "name": "scheduled child session.move is refused before its directory changes",
+      "verdict": "PASS"
+    },
+    {
+      "name": "authoring rejects fallbackModels instead of overriding the configured lane chain",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /fallbackModels/. Input:\n\n'{\"ok\":true,\"runID\":\"2f9b2e01-840e-40df-8761-f01a0ed665c8\",\"name\":\"QA invalid fallback\",\"status\":\"running\",\"generation\":1,\"nodes\":[{\"id\":\"work\",\"title\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}'\n\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:226:12\n    at async check (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:171:9)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:223:3"
+    },
+    {
+      "name": "a node whose model fails (provider error or empty reply) moves to the lane's next configured model; a pinned model does not",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a deep-low node ending with ESCALATE: deep-high is rerun on deep-high with its findings",
+      "verdict": "PASS"
+    },
+    {
+      "name": "team: members build in their own worktrees, the lead integrates on a branch, the user's tree is untouched",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a run directory outside the project's repository is refused at create",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(!requests.some((r) => r.first.includes(\"QA_NEVER\")))\n\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:291:12\n    at async check (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:171:9)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-identity-and-lane-fallback/script/qa-borrows.mjs:286:3"
+    },
+    {
+      "name": "/start-work rejects an unknown option",
+      "verdict": "PASS"
+    },
+    {
+      "name": "/start-work --make-pr works the tickets in a new worktree and opens the PR there after the accept gate",
+      "verdict": "PASS"
+    },
+    {
+      "name": "the orchestrator's requests carry its role and paused run as session context",
+      "verdict": "PASS"
+    },
+    {
+      "name": "compaction keeps the session context in the summary request",
+      "verdict": "PASS"
+    },
+    {
+      "name": "a fork does not inherit the parent's session state",
+      "verdict": "PASS"
+    },
+    {
+      "name": "approving the gate runs the PR node in the worktree",
+      "verdict": "PASS"
+    },
+    {
+      "name": "host state isolation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mock protocol",
+      "verdict": "PASS"
+    }
+  ],
+  "requestCount": 58,
+  "before": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.iolaus/iolaus.json": "3adde77d7e455323d93a490aae735da843f5c889dcba76c710c1a853d40a7640"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.iolaus/iolaus.json": "3adde77d7e455323d93a490aae735da843f5c889dcba76c710c1a853d40a7640"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "sandboxRemoved": true,
+  "omitted": "No user credentials or inherited environment dumps. Local mock only."
+}
