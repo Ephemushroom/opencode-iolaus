@@ -1,0 +1,50 @@
+{
+  "verdict": "PASS",
+  "hostVersion": "opencode v2.5.0",
+  "bunVersion": "1.4.5 (a7733435c)",
+  "cleanupReceipt": "cleanup-audit.json",
+  "buildHashes": {
+    "dist/index.js": "a897ae5f1c5a6df216f94663baa9b058008b44bae89486b2c2fc9983685a3a2b",
+    "dist/prompts.js": "fc6c62caa93ebc6ad73e9fcb9fd80c30b8746fc4deb13d365a93fbc2f4d2fe77",
+    "dist/tui.js": "88b0dff5ce560d89416d5f9edd8665ef242bebb0b8e4f7cd68acd858c89d9dd0"
+  },
+  "commands": [
+    { "command": "bun run typecheck", "exitCode": 0, "output": "$ tsc --noEmit" },
+    { "command": "bun run check:package", "exitCode": 0, "output": "Build succeeded; package verdict PASS" },
+    { "command": "bun test", "exitCode": 0, "passed": 909, "failed": 0, "expectations": 97165, "files": 48, "seconds": 63.35 },
+    { "command": "bun pm pack --dry-run", "exitCode": 0, "files": 7, "unpackedSize": "2.10MB" },
+    { "command": "IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-all-flows-redesign/renderer bun --preload @opentui/solid/preload tests/fixtures/list-chrome-render.tsx", "exitCode": 0, "output": "LIST_CHROME_RENDER_PASS; 40 layout cases; dark/light idle/hover AA >=4.5; directional surface contrast >=1.05; first nonempty shortcut; Kitty/Sixel; listener counts 3,3,3,3,3,3 and 0 on unmount" },
+    { "command": "IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-all-flows-redesign/renderer bun --preload @opentui/solid/preload tests/fixtures/run-chrome-render.tsx", "exitCode": 0, "output": "RUN_CHROME_RENDER_PASS: H2, ED2, C2 Flow/Calls light/dark rounded/flat 180/150/94/88/70/62/40, long titles, sidebar bar" },
+    { "command": "node --check script/qa-tui.mjs", "exitCode": 0 },
+    { "command": "node --check script/qa-tui-controls.mjs", "exitCode": 0 },
+    { "command": "git diff --check", "exitCode": 0 },
+    { "command": "shasum -a 256 -c .iolaus/evidence/tui-all-flows-redesign/build-sha256.txt", "exitCode": 0, "output": "dist/index.js: OK; dist/prompts.js: OK; dist/tui.js: OK" }
+  ],
+  "suites": {
+    "qa-tui-light": {
+      "command": "IOLAUS_QA_THEME=light node script/qa-tui.mjs .iolaus/evidence/tui-all-flows-redesign/qa-tui-light",
+      "exitCode": 0, "verdict": "PASS", "receipt": "qa-tui-light/receipt.json", "sidebarCaptureMode": "dark",
+      "loadedRows": [200, 400, 508], "capabilityListenerWarnings": false
+    },
+    "qa-tui-dark": {
+      "command": "IOLAUS_QA_THEME=dark node script/qa-tui.mjs .iolaus/evidence/tui-all-flows-redesign/qa-tui-dark",
+      "exitCode": 0, "verdict": "PASS", "receipt": "qa-tui-dark/receipt.json", "sidebarCaptureMode": "light",
+      "loadedRows": [200, 400, 508], "capabilityListenerWarnings": false
+    },
+    "qa-tui-responsive": {
+      "command": "node script/qa-tui-responsive.mjs .iolaus/evidence/tui-all-flows-redesign/qa-tui-responsive",
+      "exitCode": 0, "verdict": "PASS", "receipt": "qa-tui-responsive/receipt.json", "checks": 17
+    }
+  },
+  "historicalCoverageNotRerun": {
+    "recovery": { "verdict": "PASS", "receipt": "recovery/receipt.json" },
+    "home-repo": { "verdict": "PASS", "receipt": "home-repo/receipt.json" }
+  },
+  "notes": [
+    "Per-segment RGB, AA and adjacent-surface contrast measurements are in each final theme receipt's sidebarEntry object.",
+    "Theme suites switch mode before ES1 capture; directory names describe the starting theme, not the sidebar capture theme.",
+    "Only final receipts and representative screens remain; historical recovery/Home Repo coverage is labeled explicitly. Raw traces, tmux logs and superseded runs were removed.",
+    "Renderer samples retain all layout cases with trailing whitespace and redundant blank rows removed.",
+    "No repository commits or pushes. Changes stay in the task worktree; QA sandboxes are worktree-local."
+  ]
+}

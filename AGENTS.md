@@ -659,15 +659,23 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   (~88% of terminal height, at least 3 rows above and below). The host fixes its widest dialog preset at
   116 columns and sets only `width`/`maxWidth` on its dialog box, so `useWideDialog` sets that box's `minWidth`
   to `dialogWidth` (terminal width − 8, up to 200) on mount and clears it on cleanup. The split gives the graph
-  ~34% (34–56 columns); a pane too narrow for two cards side by side stacks full-width cards. The graph, list and sidebar show review state
+  ~34% (34–56 columns); a pane too narrow for two cards side by side stacks full-width cards. The graph and sidebar show review state
   and round when known. Node cards scale width via `adaptiveCardWidth`, carry their status in the border title,
   show a model-family icon beside the agent and actionable shortcut badge (`a/r`, `i reply`, `p prompt`), and are joined row to row by fork/join
   connectors (`connector` in `src/tui/view.ts`); task prompts, agent replies, questions and approval requests render through
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
-  The sidebar's clickable `All flows` footer shows the full session total and
-  one shortcut hint. The Flow/Calls list shows loaded out of total; `m` or its
+  ES1 is a full-width raised, hoverable sidebar entry: `◈ All flows <total>` with one right-aligned shortcut and chevron.
+  ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.
+  H3 leads the All flows dialog with the F2 raised segmented tray (`All`, `Flows`, `Calls`, each with loaded counts)
+  and outer close, followed by a one-row rule. Only partial history shows `loaded/total loaded` beside the tray.
+  K1 kind capsules distinguish lavender `◈ Flow` and sage-slate `↳ Calls`; Calls titles summarize the first meaningful task.
+  P1 semantic progress capsules use amber for running/host prompts, blue for waiting, soft red for failures and neutral for completion;
+  clocks align separately at the right. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
+  Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
+  deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
+  `m` or the list's
   last row loads the next older page in place. `<leader>d` opens active or actionable
   details first and otherwise opens the list; the palette can open either.
   Opening a flow without a node starts in graph-only mode; clicking a sidebar node opens directly to its details.
@@ -684,13 +692,14 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   gates-first ordering in the overview. H2 (`run-header.tsx`) combines glyph/title and six-cell progress,
   clock and non-pending review in L2: natural-width title and metadata inline left-aligned with a two-cell gap,
   shared worktree capsules right-aligned separately. Narrow headers fall back to a full-width title row and a
-  metadata row with optional right-aligned capsules. Dialog/composer titles omit
-  `Flow ·` but retain muted `Calls ·`; sidebar/list labels and twelve-cell sidebar progress stay unchanged.
+  metadata row with optional right-aligned capsules. Dialog titles omit
+  `Flow ·` but retain muted `Calls ·`; sidebar labels and twelve-cell sidebar progress stay unchanged.
   Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
-  C3 (`composer-line.tsx`) appears only with active runs and hidden sidebar: bold neutral title, muted numeric count,
-  title-first single-node activity and right-aligned clock; only glyphs/blocking actions are accented. Running clocks
+  C2 (`composer-line.tsx`) appears only with active runs and hidden sidebar: status glyph, K1 kind capsule, bold neutral title,
+  P1 progress capsule, optional nonduplicate activity and right-aligned clock. Calls use meaningful task titles. Running clocks
   omit `running`; waiting/terminal wording remains. Clicking still opens details; no composer shortcut hint.
-  C3 shows an unambiguous shared/active agent worktree only at widths >=88 with >=10 spare cells.
+  C2 shows an unambiguous shared/active agent worktree only at widths >=88 with >=10 spare cells;
+  below 60 cells it hides activity and prioritizes glyph, kind, title, progress and clock. Budgets include capsule edges and gaps.
   Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
   active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
@@ -714,7 +723,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Cache keys include family, mode, backdrop and dimensions; capability, resize and frame events refresh geometry.
   Kitty/Sixel capability probes upgrade icons reactively; tmux and text terminals
   use contrast-calibrated one-cell glyphs, never image blocks. Embedded LobeHub MIT PNGs are generated offline with
-  `node script/sync-model-icons.mjs`; header/list summaries remain text-only. Details show the actual execution
+  `node script/sync-model-icons.mjs`; header summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children
   capture their session location. Worktree/branch labels come from filesystem Git metadata without subprocesses; cards
   show softened reference capsules, A1-lite worktree capsules (`⎇ branch`) with low-chroma neutral fills and gray text

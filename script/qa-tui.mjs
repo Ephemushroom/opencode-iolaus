@@ -6,8 +6,8 @@ import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
-import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-controls.mjs"
-import { assertC3, assertH2 } from "./qa-tui-header.mjs"
+import { assertFilterPills, assertNeutralHover, cellStyle, contrast, luminance } from "./qa-tui-controls.mjs"
+import { assertC2, assertH2 } from "./qa-tui-header.mjs"
 
 const root = resolve(new URL("..", import.meta.url).pathname)
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
@@ -257,12 +257,16 @@ const click = (x, y) => {
   keys("-l", `\x1b[<0;${x + 1};${y + 1}m`)
 }
 const SIDEBAR_HEADER = /^\s*Iolaus\s*$/m
-const COMPOSER_STATUS = /plan-review: IOLAUS_TUI_TASK · \d+\/\d+ ·/
-const GATE_STATUS = /⏸ plan-review: IOLAUS_TUI_TASK · \d+\/6 · awaiting approval: Approve the plan +waiting \d+(?:s|m(?: \d+s)?)/
+const COMPOSER_STATUS = /◈ Flow +plan-review: IOLAUS_TUI_TASK +[▶⏸?] \d+\/\d+/
+const GATE_STATUS = /⏸ +◈ Flow +plan-review: IOLAUS_TUI_TASK +⏸ \d+\/6 +awaiting [^\n]*waiting \d+(?:s|m(?: \d+s)?)/
 const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] ${name}`)
 const DIALOG = details("plan-review")
-const LIST = /All flows \((?:\d+ shown · )?\d+\/\d+ loaded\) +All +Flows +Calls +✕/
-const SHORTCUT = /All flows \(\d+\) · ctrl\+x d/i
+const LIST = /All \d+ +Flows \d+ +Calls \d+(?: +\d+\/\d+ loaded)? +✕/
+const listBody = (screen) => {
+  const lines = screen.split("\n")
+  return lines.slice(lines.findIndex((line) => LIST.test(line)), lines.findIndex((line) => /Enter\/o open/.test(line)) + 1).join("\n")
+}
+const SHORTCUT = /◈ All flows \d+ +ctrl\+x d ›/i
 const SIDEBAR_MOUNTED = /iolaus\.tui\.sidebar\.mounted/
 const SIDEBAR_UNMOUNTED = /iolaus\.tui\.sidebar\.unmounted/
 const screens = {}
@@ -319,6 +323,7 @@ let colors = [], nodeOrder = [], presence
 let questionReply = false
 let optionalFormReply
 let pagedHistory
+let sidebarEntry
 tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
   version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
@@ -415,7 +420,7 @@ try {
   screens.narrowStatus = capture("03-narrow-composer-status")
   assert.doesNotMatch(strip(screens.narrowStatus), SIDEBAR_HEADER, "narrow layout must hide the sidebar")
   assert.match(strip(screens.narrowStatus), GATE_STATUS, "composer status must appear when the host hides the sidebar")
-  assertC3(screens.narrowStatus, readFileSync(join(evidence, "03-narrow-composer-status.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
+   assertC2(screens.narrowStatus, readFileSync(join(evidence, "03-narrow-composer-status.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
   keys("-l", "nrw"); await sleep(300)
   const statusLines = capture("03-narrow-before-click").split("\n")
   const statusRow = statusLines.findIndex((line) => COMPOSER_STATUS.test(line))
@@ -547,7 +552,7 @@ try {
   screens.manualHidden = capture("03-manual-hidden-sidebar")
   assert.doesNotMatch(strip(screens.manualHidden), SIDEBAR_HEADER, "the toggle must hide the sidebar")
   assert.match(strip(screens.manualHidden), GATE_STATUS, "composer status must appear when the user hides the sidebar on a wide terminal")
-  assertC3(screens.manualHidden, readFileSync(join(evidence, "03-manual-hidden-sidebar.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
+   assertC2(screens.manualHidden, readFileSync(join(evidence, "03-manual-hidden-sidebar.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
   keys("-l", "hid"); await sleep(300)
   screens.manualTyping = capture("03-manual-hidden-typing")
   assert.match(screens.manualTyping, /hid/, "the composer must keep accepting input under the status line")
@@ -716,8 +721,8 @@ try {
   keys("C-x"); await sleep(150); keys("d"); await sleep(400)
   screens.hiddenSidebar = await waitForScreen("06-list-with-hidden-sidebar", LIST)
   assertFilterPills(readFileSync(join(evidence, "06-list-with-hidden-sidebar.ansi"), "utf8"), "All")
-  assert.match(screens.hiddenSidebar, /Flow · plan-review: IOLAUS_TUI_TASK/)
-  assert.match(screens.hiddenSidebar, /Review passed 2\/3/)
+   assert.match(screens.hiddenSidebar, /◈ Flow +plan-review: IOLAUS_TUI_TASK/)
+   assert.doesNotMatch(listBody(screens.hiddenSidebar), /Review passed|gpt-5\.5/)
   keys("Enter"); await waitForScreen("06-details-from-narrow-list", DIALOG)
   keys("Escape"); await sleep(200)
   tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(300)
@@ -831,6 +836,25 @@ assert.match(screens.questionGraph, details("TUI question"))
 assert.match(screens.questionGraph, /Waiting reply/)
 assert.match(screens.questionGraph, /i reply/, "question card must surface the reply shortcut")
 assert.doesNotMatch(screens.questionGraph, /Node details/)
+const backLines = screens.questionGraph.split("\n")
+const backRow = backLines.findIndex((line) => line.includes("‹ All flows"))
+const backColumn = backLines[backRow].indexOf("All flows")
+const backIdle = cellStyle(readFileSync(join(evidence, "07-question-graph.ansi"), "utf8"), "All flows")
+keys("-l", `\x1b[<35;${backColumn + 1};${backRow + 1}M`)
+await sleep(250); capture("07-back-hover")
+const backHover = cellStyle(readFileSync(join(evidence, "07-back-hover.ansi"), "utf8"), "All flows")
+assert.notEqual(backHover.bg, backIdle.bg, "ED2 capsule has hover feedback")
+click(backColumn, backRow)
+const grouped = await waitForScreen("07-grouped-list", /ACTIVE · 1[\s\S]*RECENT · 1/)
+assert.match(grouped, /All 2 +Flows 2 +Calls 0/)
+assert.match(grouped, /› [^\n]*◈ Flow +TUI question/)
+assert.doesNotMatch(listBody(grouped), /gpt-5\.5|Review passed/)
+keys("j")
+await waitForScreen("07-grouped-recent-selected", /› ✓ +◈ Flow +plan-review:/)
+keys("k")
+await waitForScreen("07-grouped-active-selected", /› [^\n]*◈ Flow +TUI question/)
+keys("Enter")
+await waitForScreen("07-grouped-return-graph", details("TUI question"))
 keys("Enter"); await sleep(450)
 screens.question = capture("07-question-dialog")
 assert.match(screens.question, details("TUI question"))
@@ -876,22 +900,50 @@ await waitFor(/iolaus\.subagent\.observed.*"agent":"quick"/, 15000, "native Call
 const observed = traceRows().findLast((event) => event.event === "iolaus.subagent.observed")
 assert.ok(observed?.runID)
 await waitFor(new RegExp(`iolaus\\.dag\\.run\\.completed[^\n]*"runID":"${observed.runID}"`), 15000, "native Calls batch completed")
-const sidebarHistory = await waitForScreen("09-sidebar-history", /All flows \(7\) · ctrl\+x d/i)
+const sidebarHistory = await waitForScreen("09-sidebar-history", /◈ All flows 7 +ctrl\+x d ›/i)
 const sidebarLines = sidebarHistory.split("\n")
 assert.equal(sidebarLines.filter((line) => /ctrl\+x d/i.test(line)).length, 1, "sidebar must render the shortcut once")
 assert.doesNotMatch(sidebarHistory, /Click for details|\+\d+ older \(details:/, "neither former sidebar hint should appear even when history overflows")
 assert.equal(sidebarLines.filter((line) => /[✓✗] (?:Flow|Calls) ·/.test(line)).length, 3, "only three finished entries belong in the sidebar preview")
 const footerRow = sidebarLines.findIndex((line) => SHORTCUT.test(line))
 assert.ok(footerRow >= 0)
+const footerIdle = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "All flows")
+const sidebarPanel = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "Iolaus")
+assert.ok(contrast(footerIdle.bg, sidebarPanel.bg) >= 1.05, "ES1 idle bar is raised against the actual sidebar panel")
+keys("-l", `\x1b[<35;${sidebarLines[footerRow].indexOf("All flows") + 1};${footerRow + 1}M`)
+await sleep(250); capture("09-sidebar-entry-hover")
+const footerHover = cellStyle(readFileSync(join(evidence, "09-sidebar-entry-hover.ansi"), "utf8"), "All flows")
+const sidebarMode = mode === "light" ? "dark" : "light"
+assert.ok(contrast(footerHover.bg, footerIdle.bg) >= 1.05, "ES1 hover is distinct from idle")
+for (const [surface, previous] of [[footerIdle.bg, sidebarPanel.bg], [footerHover.bg, footerIdle.bg]]) {
+  assert.ok(sidebarMode === "dark" ? luminance(surface) > luminance(previous) : luminance(surface) < luminance(previous), `ES1 ${sidebarMode} panel/idle/hover moves in the correct luminance direction`)
+}
+sidebarEntry = { mode: sidebarMode, panel: sidebarPanel.bg, idle: footerIdle.bg, hover: footerHover.bg,
+  idlePanelContrast: contrast(footerIdle.bg, sidebarPanel.bg), hoverIdleContrast: contrast(footerHover.bg, footerIdle.bg), text: {} }
+for (const [state, name] of [["idle", "09-sidebar-history"], ["hover", "09-sidebar-entry-hover"]]) {
+  const ansi = readFileSync(join(evidence, `${name}.ansi`), "utf8")
+  const entryLine = ansi.split("\n").find((line) => SHORTCUT.test(strip(line)))
+  assert.ok(entryLine, "ES1 entry line is present")
+  sidebarEntry.text[state] = {}
+  for (const [label, offset] of [["◈", 0], ["All flows", 0], ["All flows 7", 10], ["ctrl+x d ›", 0], ["ctrl+x d ›", 9]]) {
+    const style = cellStyle(entryLine, label, offset)
+    const ratio = contrast(style.fg, style.bg)
+    assert.ok(ratio >= 4.5, `ES1 ${sidebarMode} ${state} ${label} meets AA: ${ratio}`)
+    sidebarEntry.text[state][offset === 10 ? "count" : offset === 9 ? "chevron" : label] = { fg: style.fg, bg: style.bg, contrast: ratio }
+  }
+}
 const listsBeforeFooter = traceCount(/iolaus\.tui\.list\.open/)
 click(sidebarLines[footerRow].indexOf("All flows") + 1, footerRow)
 await waitForMore(/iolaus\.tui\.list\.open/, listsBeforeFooter, 5000, "sidebar footer opens flow list")
-screens.footerList = await waitForScreen("09-list-from-footer", /All flows \(7\/7 loaded\) +All +Flows/)
-assert.match(screens.footerList, /✓ Calls · request\b/, "list must include the observed Calls batch")
-for (const name of historyRuns) assert.match(screens.footerList, new RegExp(`✓ Flow · ${name} +1/1 · done in`))
-assert.match(screens.footerList, /✓ Flow · plan-review: IOLAUS_TUI_TASK[^\n]*\n[^\n]*Review passed 2\/3/)
+screens.footerList = await waitForScreen("09-list-from-footer", /All 7 +Flows 6 +Calls 1/)
+assert.match(screens.footerList, /✓ +↳ Calls +Check TUI call history/, "list must name the observed task")
+for (const name of historyRuns) assert.match(screens.footerList, new RegExp(`✓ +◈ Flow +${name} +1/1 +done`))
+assert.match(screens.footerList, /✓ +◈ Flow +plan-review: IOLAUS_TUI_TASK[^\n]*\n[^\n]*◎ prometheus +◎ momus +◎ sisyphus/)
+assert.doesNotMatch(listBody(screens.footerList), /Review passed|gpt-5\.5|loaded/)
 keys("f")
-await waitForScreen("09-list-filtered", /All flows \(6 shown · 7\/7 loaded\) +All +Flows/)
+await waitFor(/iolaus\.tui\.list\.filter[^\n]*"filter":"flows"/, 5000, "Flows filter selected")
+await sleep(300)
+await waitForScreen("09-list-filtered", /All 7 +Flows 6 +Calls 1/)
 assertFilterPills(readFileSync(join(evidence, "09-list-filtered.ansi"), "utf8"), "Flows")
 assert.match(readFileSync(tracePath, "utf8"), /iolaus\.tui\.list\.filter[^\n]*"filter":"flows"/)
 keys("Escape"); await sleep(300)
@@ -899,9 +951,9 @@ keys("-l", "historydraft"); keys("Left", "Left")
 const listsBeforeShortcut = traceCount(/iolaus\.tui\.list\.open/)
 keys("C-x"); await sleep(150); keys("d")
 await waitForMore(/iolaus\.tui\.list\.open/, listsBeforeShortcut, 5000, "idle shortcut opens flow list")
-await waitForScreen("09-list-from-shortcut", /All flows \(7\/7 loaded\) +All +Flows/)
+await waitForScreen("09-list-from-shortcut", /All 7 +Flows 6 +Calls 1/)
 keys("f"); await sleep(300); keys("j")
-await waitForScreen("09-list-second-selected", /› ✓ Flow · TUI history 3\b/)
+await waitForScreen("09-list-second-selected", /› ✓ +◈ Flow +TUI history 3\b/)
 keys("Enter")
 await waitForScreen("09-graph-from-list", details("TUI history 3"))
 keys("Enter")
@@ -910,7 +962,7 @@ assert.doesNotMatch(screens.historyDetails, /Fallback|gpt-5\.5-fallback/, "confi
 const detailOpened = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.open")
 assert.ok(detailOpened?.runID, "opening the selected history run must trace its run ID")
 keys("BSpace")
-screens.backToList = await waitForScreen("09-back-to-list", /All flows \(6 shown · 7\/7 loaded\) +All +Flows[\s\S]*› ✓ Flow · TUI history 3\b/)
+screens.backToList = await waitForScreen("09-back-to-list", /All 7 +Flows 6 +Calls 1[\s\S]*› ✓ +◈ Flow +TUI history 3\b/)
 const back = traceRows().findLast((event) => event.event === "iolaus.tui.dialog.back")
 const restored = traceRows().findLast((event) => event.event === "iolaus.tui.list.open")
 assert.equal(back?.runID, detailOpened.runID)
@@ -919,8 +971,8 @@ assert.equal(restored?.filter, "flows")
 tmux("resize-window", "-t", session, "-x", "100", "-y", "45"); await sleep(600)
 screens.narrowList = capture("09-narrow-list")
 assert.match(screens.narrowList, LIST)
-assert.match(screens.narrowList, /› ✓ Flow · TUI history 3 +1\/1 · done in/)
-assert.match(screens.narrowList, /Review passed 2\/3/)
+assert.match(screens.narrowList, /› ✓ +◈ Flow +TUI history 3 +1\/1 +done/)
+assert.doesNotMatch(listBody(screens.narrowList), /Review passed|gpt-5\.5/)
 assert.match(screens.narrowList, /Enter\/o open[^\n]*Esc close/)
 const listsBeforeEsc = traceCount(/iolaus\.tui\.list\.closed/)
 keys("Escape")
@@ -932,26 +984,26 @@ tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 const seeded = 501
 const history = seedHistory(ownerID, seeded)
 assert.deepEqual(history, { before: 7, total: 7 + seeded })
-const pagedFooter = new RegExp(`All flows \\(${history.total}\\) · ctrl\\+x d`, "i")
+const pagedFooter = new RegExp(`All flows ${history.total} +ctrl\\+x d ›`, "i")
 screens.fullCount = await waitForScreen("10-sidebar-full-total", pagedFooter, 20000)
 assert.equal(screens.fullCount.split("\n").filter((line) => /ctrl\+x d/i.test(line)).length, 1)
 const fullCountLines = screens.fullCount.split("\n")
 const fullCountRow = fullCountLines.findIndex((line) => pagedFooter.test(line))
 click(fullCountLines[fullCountRow].indexOf("All flows") + 1, fullCountRow)
-const pageCount = (loaded) => new RegExp(`All flows \\(${loaded}/${history.total} loaded\\) +All +Flows`)
+const pageCount = (loaded) => new RegExp(`All ${loaded} +Flows ${loaded - 1} +Calls 1${loaded < history.total ? ` +${loaded}/${history.total} loaded` : " +✕"}`)
 screens.historyPage1 = await waitForScreen("10-history-page-1", pageCount(200))
 assertBreathingRoom(screens.historyPage1, "10-history-page-1")
 keys("PageDown", "PageDown")
 const selection = (screen) => screen.split("\n").map((line, row) => ({ line, row }))
-  .flatMap(({ line, row }) => [...line.matchAll(/› ✓ Flow · (Seeded history \d+)\b/g)].map((match) => ({ name: match[1], row }))).at(0)
-const beforeKey = selection(await waitForScreen("10-history-before-key", /› ✓ Flow · Seeded history \d+/))
+  .flatMap(({ line, row }) => [...line.matchAll(/› ✓ +◈ Flow +(Seeded history \d+)\b/g)].map((match) => ({ name: match[1], row }))).at(0)
+const beforeKey = selection(await waitForScreen("10-history-before-key", /› ✓ +◈ Flow +Seeded history \d+/))
 assert.ok(beforeKey)
 keys("m")
 screens.nextHistoryPage = await waitForScreen("10-history-page-2", pageCount(400))
 assert.deepEqual(selection(screens.nextHistoryPage), beforeKey, "the page key must keep the selected row at the same viewport position")
 keys(...Array(32).fill("PageDown"))
 const endOfPage = `Seeded history ${String(history.total - 400 + 1).padStart(3, "0")}`
-const pageEnd = await waitForScreen("10-history-end-of-page", new RegExp(`› ✓ Flow · ${endOfPage}\\b`))
+const pageEnd = await waitForScreen("10-history-end-of-page", new RegExp(`› ✓ +◈ Flow +${endOfPage}\\b`))
 wheel(65, 60, selection(pageEnd).row)
 const beforeClick = await waitForScreen("10-history-before-click", /Load older runs \(m\)/)
 const olderLines = beforeClick.split("\n")
@@ -962,7 +1014,7 @@ assert.deepEqual(selection(screens.lastHistoryPage), selection(beforeClick), "th
 keys(...Array(12).fill("PageDown"))
 const oldestName = "Seeded history 001"
 const oldestRunID = "qa-history-001"
-const oldestSelected = new RegExp(`› ✓ Flow · ${oldestName}\\b`)
+const oldestSelected = new RegExp(`› ✓ +◈ Flow +${oldestName}\\b`)
 screens.oldestHistory = await waitForScreen("10-history-oldest", oldestSelected)
 assert.doesNotMatch(screens.oldestHistory, /Load older runs|m older/, "the last page must not offer another load")
 keys("Enter")
@@ -991,6 +1043,7 @@ assert.deepEqual(pages.map(({ source, loaded, total, more, sessionID }) => ({ so
 assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.back")?.runID, oldestRunID)
 assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.list.open")?.selectedRunID, oldestRunID)
 pagedHistory = { seeded, total: history.total, pages: pages.map((event) => event.loaded), oldestRunID }
+assert.doesNotMatch(readFileSync(tmuxLog, "utf8"), /MaxListenersExceededWarning[^\n]*capabilities/, "large history pages and refreshes must not trigger capability-listener warnings")
 keys("Escape", "C-c"); await sleep(500)
 } catch (error) {
   failure = error
@@ -1034,6 +1087,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   questionReply,
   optionalFormReply,
   pagedHistory,
+  sidebarEntry,
   requestCount: requests.length,
   realBefore,
   realAfter,

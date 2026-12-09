@@ -1,0 +1,73 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.5.0",
+  "packageRoot": "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/tui-all-flows-redesign",
+  "checks": [
+    {
+      "name": "plugin reloaded mid-run",
+      "verdict": "PASS",
+      "loads": 2
+    },
+    {
+      "name": "running node reattached and run completed",
+      "verdict": "PASS"
+    },
+    {
+      "name": "running C2 kind/progress capsules, title-first activity and bare elapsed clock",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cancel keybind declines and confirms",
+      "verdict": "PASS"
+    },
+    {
+      "name": "observed subagent node reattached after reload",
+      "verdict": "PASS"
+    }
+  ],
+  "screens": [
+    "01-composer-running",
+    "01-dialog-running",
+    "02-confirm-shown",
+    "03-confirm-declined",
+    "04-confirm-again",
+    "05-after-confirm",
+    "05-cancelled-header"
+  ],
+  "requestCount": 14,
+  "realBefore": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "852c286ff8f9fd0bd834870e37349dfe7567b8a9f2b94a6ae6d8df7f26d9854d"
+  },
+  "realAfter": {
+    "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    "database": "852c286ff8f9fd0bd834870e37349dfe7567b8a9f2b94a6ae6d8df7f26d9854d"
+  },
+  "hostConfigUnchanged": true,
+  "realDatabaseDigestChanged": false,
+  "isolation": {
+    "databasePaths": [
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db-wal"
+    ],
+    "databasePathsAtEnd": [
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/data/opencode/opencode.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/home/.iolaus/iolaus.db-wal"
+    ]
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true
+  },
+  "omitted": "No provider credentials, auth files or inherited secret-bearing environment values were recorded."
+}

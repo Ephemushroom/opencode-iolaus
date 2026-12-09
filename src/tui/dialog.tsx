@@ -6,6 +6,7 @@ import { useDialogActions } from "./dialog-actions"
 import { FlowGraph, type FlowGraphHandle } from "./flow-graph"
 import { useDagData, useNow, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
+import { AllFlowsBack } from "./list-chrome"
 import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout"
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
 import { RunHeader, measureRunHeader } from "./run-header"
@@ -156,7 +157,7 @@ export function DagDialog(props: {
       onSizeChange={function () { setContentWidth(Math.max(0, this.width - 2)) }}>
       <box flexDirection="row" justifyContent="space-between" width="100%">
         <Show when={props.onBack} fallback={<box />}>
-          <text flexShrink={0} fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) props.onBack?.() }}>‹ All flows</text>
+          <AllFlowsBack context={context} theme={theme()} onBack={() => props.onBack?.()} />
         </Show>
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>

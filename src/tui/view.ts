@@ -2,6 +2,7 @@ import { RGBA, type TerminalCapabilities } from "@opentui/core"
 import { homedir } from "node:os"
 import { sep } from "node:path"
 import type { DagView, HostPrompt } from "../dag/rpc"
+import { resolveModelFamily } from "./model-icons"
 
 export type DagViewRun = DagView["runs"][number]
 export type DagViewNode = DagViewRun["nodes"][number]
@@ -32,12 +33,13 @@ export function runDialogHeaderLayout(width: number, titleWidth: number, metadat
   return { singleRow, capsuleWidth, titleWidth: resolvedTitleWidth, metadataWidth: resolvedMetadataWidth }
 }
 
-export function runComposerLayout(width: number, titleWidth: number, countWidth: number, activityWidth: number, clockWidth: number, worktreeWidth = 0) {
-  const left = Math.max(0, width - clockWidth - 2)
-  const title = Math.min(titleWidth, Math.max(0, Math.floor(left * 0.45)))
-  const remaining = left - 2 - title - countWidth - 6 - Math.min(activityWidth, 24) - 1
+export function runComposerLayout(width: number, titleWidth: number, progressWidth: number, activityWidth: number, clockWidth: number, worktreeWidth = 0, kindWidth = 8) {
+  const available = Math.max(0, width - clockWidth - 2 - 2 - kindWidth - 1 - progressWidth - 1)
+  const title = Math.min(titleWidth, width < 60 ? available : Math.max(Math.min(titleWidth, 24), Math.floor(available * 0.65)), available)
+  const activity = width < 60 ? 0 : Math.min(activityWidth, Math.max(0, available - title - 1))
+  const remaining = available - title - (activity ? activity + 1 : 0) - 1
   const capsuleWidth = worktreeWidth && width >= 88 && remaining >= 10 ? Math.min(worktreeWidth, remaining) : 0
-  return { titleWidth: title, capsuleWidth }
+  return { titleWidth: title, activityWidth: activity, capsuleWidth }
 }
 
 /** The semantic tokens consumed from the host's resolved theme. */
@@ -227,8 +229,24 @@ export function supportsRoundedCapsules(
     Boolean(env.WEZTERM_EXECUTABLE || env.KITTY_WINDOW_ID || env.GHOSTTY_RESOURCES_DIR)
 }
 
-export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: "worktree" | "reference" | "neutral") {
+export type CapsuleTone = "worktree" | "reference" | "neutral" | "flow" | "calls" | "warning" | "error" | "info"
+
+export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTone) {
   const light = mode === "light"
+  const tint = {
+    flow: ["#e9e6f3", "#282436", "#504273", "#beb0dc", "#655392", "#a995d8"],
+    calls: ["#e8ecea", "#1e2928", "#455852", "#9fc2b9", "#386b5c", "#6eb5a2"],
+    warning: ["#f6ebd8", "#2e2618"], error: ["#f7e2e2", "#321c1d"], info: ["#e1eef6", "#182733"],
+  }
+  if (tone === "flow" || tone === "calls" || tone === "warning" || tone === "error" || tone === "info") {
+    const colors = tint[tone]
+    const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
+    const bg = calibrateColor(RGBA.fromHex(colors[light ? 0 : 1]), surface, mode, 1.08)
+    const filled = { ...surface, background: { base: bg } }
+    const kind = tone === "flow" || tone === "calls"
+    const fg = kind ? RGBA.fromHex(colors[light ? 2 : 3]) : theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
+    return { bg, fg: calibrateColor(fg, filled, mode), ...(kind ? { iconFg: calibrateColor(RGBA.fromHex(colors[light ? 4 : 5]), filled, mode) } : {}) }
+  }
   const bg = RGBA.fromHex(tone === "worktree" ? light ? "#ecece8" : "#24242c"
     : tone === "reference" ? light ? "#efebf5" : "#272430"
     : light ? "#d5d5d5" : "#3a3a3a")
@@ -526,6 +544,57 @@ export function cardBorderColor(node: DagViewNode, chosen: boolean, theme: DagTh
 /** Running and paused runs still need attention; everything else is history. */
 export function isActiveRun(run: DagViewRun): boolean {
   return run.status === "running" || run.status === "paused"
+}
+
+export function observedRunTitle(run: DagViewRun): string {
+  const title = run.nodes.find((node) => node.title?.trim())?.title?.replace(/\s+/g, " ").trim().replace(/^#\d+\s+/, "")
+  if (title) return `${title}${run.nodes.length > 1 ? ` (+${run.nodes.length - 1})` : ""}`
+  return run.observedBatch ? `${run.observedBatch.kind} ${run.observedBatch.id.slice(-8)}` : "historical aggregate"
+}
+
+export function runDisplayTitle(run: DagViewRun): string {
+  return run.observed ? observedRunTitle(run) : run.name
+}
+
+export function runProgressDisplay(run: DagViewRun): { tone: CapsuleTone; icon?: string; text: string } {
+  const text = `${settledCount(run)}/${run.nodes.length}`
+  if (["failed", "rejected", "cancelled"].includes(run.status) || (run.status === "completed" && runReviewSummary(run)?.tone === "error")) return { tone: "error", icon: "✗", text }
+  if (isActiveRun(run)) {
+    if (pendingQuestionCount(run)) return { tone: "info", icon: "?", text }
+    if (pendingGateCount(run) || run.status === "paused") return { tone: "info", icon: "⏸", text }
+    if (hostPromptCount(run)) return { tone: "warning", icon: "⏸", text }
+    return { tone: "warning", icon: "▶", text }
+  }
+  return { tone: "neutral", text }
+}
+
+export function runListAgents(run: DagViewRun): { agent: string; model: string }[] {
+  const seen = new Set<string>()
+  return run.nodes.flatMap((node) => {
+    if (node.kind === "gate") return []
+    const agent = node.agent.trim() || "unassigned"
+    const key = JSON.stringify([agent, resolveModelFamily(node.model) ?? ""])
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [{ agent, model: node.model }]
+  })
+}
+
+export function runListCounts(runs: readonly DagViewRun[]) {
+  const calls = runs.filter((run) => run.observed).length
+  return { all: runs.length, flows: runs.length - calls, calls }
+}
+
+export function runListGroups(runs: readonly DagViewRun[]) {
+  const active = runs.filter(isActiveRun), recent = runs.filter((run) => !isActiveRun(run))
+  return active.length && recent.length
+    ? [{ label: `ACTIVE · ${active.length}`, runs: active }, { label: `RECENT · ${recent.length}`, runs: recent }]
+    : [{ label: "", runs: [...runs] }]
+}
+
+export function runListClock(run: DagViewRun, now: number, compact = false): string {
+  const duration = elapsed(run.status === "paused" ? run.updatedAt : run.createdAt, isActiveRun(run) ? now : run.updatedAt) || "0s"
+  return !compact && run.status === "completed" ? `done ${duration}` : duration
 }
 
 /** Active runs first (newest first), then at most `history` finished runs; `hidden` counts the rest. */

@@ -1,0 +1,27 @@
+{
+  "verdict": "PASS",
+  "phase": "Final ES1 polish live QA and evidence compaction",
+  "trackedPIDs": [84953, 85057, 84950, 85056, 84890, 84815],
+  "survivors": [],
+  "standaloneOpenCodeProcessesRemaining": 0,
+  "method": "Read final receipts, probe all six tracked PIDs with signal 0, inspect ps -axo pid=,ppid=,command= for opencode --standalone. No processes killed by this audit.",
+  "suites": {
+    "qa-tui-light": {
+      "receipt": "qa-tui-light/receipt.json",
+      "verdict": "PASS", "hostUnchanged": true, "sandboxRemoved": true,
+      "mockClosed": true, "tmuxStopped": true, "trackedPIDs": [84953, 85057], "survivors": []
+    },
+    "qa-tui-dark": {
+      "receipt": "qa-tui-dark/receipt.json",
+      "verdict": "PASS", "hostUnchanged": true, "sandboxRemoved": true,
+      "mockClosed": true, "tmuxStopped": true, "trackedPIDs": [84950, 85056], "survivors": []
+    },
+    "qa-tui-responsive": {
+      "receipt": "qa-tui-responsive/receipt.json",
+      "verdict": "PASS", "hostUnchanged": true, "sandboxRemoved": true,
+      "mockClosed": true, "tmuxStopped": true, "trackedPIDs": [84890, 84815], "forcedCleanup": [], "survivors": []
+    }
+  },
+  "historicalCoverage": ["recovery/receipt.json", "home-repo/receipt.json"],
+  "isolation": "Final live receipts prove worktree-local HOME/XDG/database paths and unchanged host configuration. Unrelated user sessions were preserved."
+}
