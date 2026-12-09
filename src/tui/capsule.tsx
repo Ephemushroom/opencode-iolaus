@@ -5,7 +5,10 @@ import { supportsRoundedCapsules } from "./view"
 import { measureCellWidth } from "./measure"
 
 export function roundedCapsuleSupport(renderer: CliRenderer) {
-  if (!renderer.nativeScene) return () => false
+  if (!renderer.nativeScene) {
+    const rounded = supportsRoundedCapsules(undefined)
+    return () => rounded
+  }
   const [rounded, setRounded] = createSignal(supportsRoundedCapsules(renderer.capabilities))
   const update = () => setRounded(supportsRoundedCapsules(renderer.capabilities))
   renderer.on?.("capabilities", update)
