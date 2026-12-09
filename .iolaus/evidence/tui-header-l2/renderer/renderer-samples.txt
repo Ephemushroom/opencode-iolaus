@@ -1,0 +1,166 @@
+dark 180
+‹ All flows                                                                                                                                                                        ✕
+⏸ Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                    @repo-a   ⎇ iolaus/12345678-a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                                @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+
+dark 170
+‹ All flows                                                                                                                                                              ✕
+⏸ Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                          @repo-a   ⎇ iolaus/12345678-a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                      @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+
+dark 74
+‹ All flows                                                              ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict   @...a   ⎇ ...a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept     waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+dark 66
+‹ All flows                                                      ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting...l: accept  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+dark 62
+‹ All flows                                                  ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiti... accept  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+light 180
+‹ All flows                                                                                                                                                                        ✕
+⏸ Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                    @repo-a   ⎇ iolaus/12345678-a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                                @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+
+light 170
+‹ All flows                                                                                                                                                              ✕
+⏸ Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                          @repo-a   ⎇ iolaus/12345678-a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                      @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+
+light 74
+‹ All flows                                                              ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict   @...a   ⎇ ...a
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting approval: accept     waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+light 66
+‹ All flows                                                      ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiting...l: accept  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+light 62
+‹ All flows                                                  ✕
+⏸ Shared worktree header
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict
+Awaiting approval: accept
+BODY
+⏸ Shared worktree header · 4/5 · awaiti... accept  waiting 20s
+━━━━━━━━━━━━ 4/5
+
+
+
+
+
+
+Calls 150
+‹ All flows                                                                                                                                          ✕
+⠴ Calls · request 12345678  ━━━━━━ 0/1 · 30s
+BODY
+⠴ Calls · request 12345678 · 0/1 · Migrate PC + Mobile                                                              @repo-a   ⎇ iolaus/12345678-a  30s
+━━━━━━━━━━━━ 0/1
+
+
+
+
+
+
+
+
+title 120
+⠴ Migration  ━━━━━━ 0/1 · 30s
+title 170
+⠴ Migration  ━━━━━━ 0/1 · 30s
+title 120
+⠴ 数据库迁移  ━━━━━━ 0/1 · 30s
+title 170
+⠴ 数据库迁移  ━━━━━━ 0/1 · 30s
+title 120
+⠴ Migration Migration Migration Migration Migratio...Migration Migration Migration Migration Migration  ━━━━━━ 0/1 · 30s
+title 170
+⠴ Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration  ━━━━━━ 0/1 · 30s

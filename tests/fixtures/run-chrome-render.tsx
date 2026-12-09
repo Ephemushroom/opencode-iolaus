@@ -44,19 +44,25 @@ try {
     <ComposerLine run={run()} context={context} theme={theme()} now={31000} width={width()} onOpen={() => {}} />
     <Progress run={run()} context={context} theme={theme()} />
   </box>, renderer)
-  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [170, 74, 66]) {
+  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [180, 170, 74, 66, 62]) {
     setMode(nextMode)
     setWidth(nextWidth)
     await setup.flush()
     await setup.renderOnce()
     const screen = setup.captureCharFrame()
     const lines = screen.split("\n")
-    const metadataRow = nextWidth === 170 ? 1 : 2
+    const metadataRow = nextWidth >= 170 ? 1 : 2
     assert.match(lines[0], /‹ All flows +✕/)
     assert.match(lines[1], /⏸ Shared worktree header/)
     assert.match(lines[metadataRow], /━━━━━━ 4\/5 · waiting approval · 20s · Review: no verdict/)
-    assert.equal(lines[metadataRow].includes("⎇"), nextWidth !== 66)
-    if (nextWidth === 170) assert.match(lines[1], /@repo-a +⎇ iolaus\/12345678-a/)
+    assert.equal(lines[metadataRow].includes("⎇"), nextWidth >= 74)
+    if (nextWidth >= 170) {
+      assert.match(lines[1], /Shared worktree header {2}━━━━━━/)
+      assert.match(lines[1], /@repo-a +⎇ iolaus\/12345678-a/)
+      assert.equal(lines[1].indexOf("@repo-a"), nextWidth - layout().capsuleWidth + 1)
+      assert.equal(measureEditText(lines[1].trimEnd(), { widthMethod: renderer.widthMethod }), nextWidth - 1)
+    }
+    if (nextWidth === 74) assert.equal(measureEditText(lines[2].trimEnd(), { widthMethod: renderer.widthMethod }), nextWidth - 1)
     assert.match(lines[metadataRow + 1], /Awaiting approval: accept/)
     assert.equal(lines[metadataRow + 2].trim(), "BODY")
     assert.match(lines[metadataRow + 4], /━━━━━━━━━━━━ 4\/5/)
@@ -69,7 +75,7 @@ try {
   setWidth(150)
   await setup.flush()
   const lines = setup.captureCharFrame().split("\n")
-  assert.match(lines[1], /Migration +━━━━━━ 0\/1 · 30s/)
+  assert.match(lines[1], /Migration {2}━━━━━━ 0\/1 · 30s/)
   assert.equal(lines[2].trim(), "BODY")
   assert.match(lines[3], /Migration · 0\/1 · Migrate PC \+ Mobile/)
   assert.match(lines[3], /@repo-a +⎇ iolaus\/12345678-a +30s/)
@@ -111,7 +117,20 @@ try {
   setWidth(150)
   setRun({ ...live, observed: true, observedBatch: { kind: "request", id: "message-12345678" } })
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /Calls · request 12345678/)
+  assert.match(setup.captureCharFrame().split("\n")[1], /Calls · request 12345678 {2}━━━━━━/)
+  samples.push(`Calls 150\n${setup.captureCharFrame()}`)
+  for (const title of ["Migration", "数据库迁移", "Migration ".repeat(12).trimEnd()]) for (const nextWidth of [120, 170]) {
+    setWidth(nextWidth)
+    setRun({ ...live, name: title })
+    await setup.flush()
+    const header = setup.captureCharFrame().split("\n")[1]
+    const measured = measureEditText(`${header.slice(0, header.indexOf("━━━━━━")).trimEnd()}`, { widthMethod: renderer.widthMethod })
+    assert.equal(measureEditText(header.slice(0, header.indexOf("━━━━━━")), { widthMethod: renderer.widthMethod }) - measured, 2, JSON.stringify({ title, nextWidth, header, layout: layout() }))
+    assert.equal(measured, layout().titleWidth)
+    assert.ok(measureEditText(header.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
+    samples.push(`title ${nextWidth}\n${header}`)
+  }
+  setWidth(150)
   setRun({ ...live, status: "paused", nodes: [{ ...agent, id: "approve", title: "Approve the plan", status: "waiting_approval", kind: "gate" }] })
   await setup.flush()
   const waiting = setup.captureCharFrame().split("\n").find((line) => line.includes("awaiting approval:"))!

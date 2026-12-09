@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "date": "2026-12-09",
+  "bun": "1.4.5",
+  "checks": [
+    { "command": "bun run typecheck", "exitCode": 0 },
+    { "command": "bun run check:package", "exitCode": 0, "build": "PASS", "package": "PASS" },
+    { "command": "bun test", "exitCode": 0, "passed": 900, "failed": 0, "assertions": 96605, "files": 48 },
+    { "command": "bun pm pack --dry-run", "exitCode": 0, "files": 7, "prepackBuild": "PASS" },
+    { "command": "node --check script/qa-tui-header.mjs", "exitCode": 0 },
+    { "command": "git diff --check", "exitCode": 0 },
+    {
+      "command": "IOLAUS_QA_CHROME_EVIDENCE=\"$PWD/.iolaus/evidence/tui-header-l2/renderer\" bun --preload @opentui/solid/preload tests/fixtures/run-chrome-render.tsx",
+      "exitCode": 0,
+      "coverage": ["dark/light", "shared capsules at 180/170", "narrow 74/66/62", "exact two-cell title-progress gap", "right-edge capsules", "Calls", "wide-character titles", "long truncated titles", "C3 unchanged", "12-cell default Progress unchanged"]
+    },
+    { "check": "New assertH2 rejects both prior right-anchored live captures, with and without worktree", "verdict": "PASS" },
+    { "check": "git diff --exit-code -- src/tui/composer-line.tsx src/tui/progress.tsx src/tui/list.tsx src/tui.tsx", "exitCode": 0 }
+  ]
+}

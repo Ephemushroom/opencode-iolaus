@@ -1,0 +1,29 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                     VERDICT: PASS
+
+  ‹ All flows                                                               ✕
+  ⏸ Shared worktree header
+  ━━━━━━ 4/5 · waiting approval · 7s · Review passed   @repo-a   ⎇ iol...68-a
+  Awaiting approval: accept
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ shared3 · QA_NODE:shared3                              →   »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                               │
+  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-   │
+  │            wt/iolaus-tui-header-l2/.iolaus/evidence/tui-header-l2/qa-    │
+  │            home-repo/sandbox-Baf7HT/repo-a-wt/iolaus-a2bf0e68-a          │
+  │  Worktree   ⎇ iolaus/a2bf0e68-a                                          │
+  │  Flow      Next: review                                                  │
+  │                                                                          │
+  │ ATTACH_DONE                                                              │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qa-home-re…/sandbox-Baf7HT/projec  /…/qa-hom…/sandbox-Baf7HT/project:main

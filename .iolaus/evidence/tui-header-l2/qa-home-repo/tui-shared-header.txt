@@ -1,0 +1,44 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃  QA_CASE:shared
+  ┃                                                                                                                                         Context
+                                                                                                                                            15 tokens
+     + 1 tool                                                                                                                               0% used
+                                                                                                                                            $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+
+     ‹ All flows                                                                                                                                                             ✕
+     ⏸ Shared worktree header  ━━━━━━ 4/5 · waiting approval · 6s · Review passed                                                                @repo-a   ⎇ iolaus/a2bf0e68-a
+     Awaiting approval: accept
+
+                                            ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮
+                                            │   shared1                  │ │   shared2                  │ │   shared3                  │
+                                            │ QA_NODE:shared1            │ │ QA_NODE:shared2            │ │ QA_NODE:shared3            │
+                                            │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │
+                                            ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+                                                          └──────────────────────────────┼──────────────────────────────┘
+                                                                                         ▼
+                                                                           ╭─ ✓ Review passed ──────────╮
+                                                                           │ ↑ review                 ⚖ │
+                                                                           │ QA_SHARED_REVIEW           │
+                                                                           │ ◎ quick                    │
+                                                                           ╰────────────────────────────╯
+                                                                                         │
+                                                                                         ▼
+                                                                           ┏━ ⏸ Waiting approval ━━━━━━━┓
+                                                                           ┃ › accept                 ◇ ┃
+                                                                           ┃ ← review                   ┃
+                                                                           ┃ human · gate           a/r ┃
+                                                                           ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+     ↑/↓ select · Enter/click details · a approve · r reject · c cancel · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/0p3…/iolaus-tui-header-l2/.iolaus/evidence/tui-header-l2/qa-home-repo/sandbox-Baf7HT/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-Baf7HT/project:main

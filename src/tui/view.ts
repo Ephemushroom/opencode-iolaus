@@ -24,8 +24,12 @@ export function runDialogHeaderLayout(width: number, titleWidth: number, metadat
   const singleRow = minimumTitle + 2 + metadataWidth + (worktreeWidth ? 10 : 0) <= width
   const remaining = width - metadataWidth - 2 - (singleRow ? minimumTitle + 2 : 0)
   const capsuleWidth = worktreeWidth && width >= 72 && remaining >= 8 ? Math.min(worktreeWidth, remaining) : 0
-  const metadata = Math.min(width, metadataWidth + (capsuleWidth ? capsuleWidth + 2 : 0))
-  return { singleRow, capsuleWidth, metadataWidth: metadata, titleWidth: singleRow ? width - metadata - 2 : width }
+  const maxTitleWidth = singleRow
+    ? Math.max(0, width - metadataWidth - 2 - (capsuleWidth ? capsuleWidth + 2 : 0))
+    : width
+  const resolvedTitleWidth = singleRow ? Math.min(titleWidth, maxTitleWidth) : width
+  const resolvedMetadataWidth = Math.min(width, metadataWidth)
+  return { singleRow, capsuleWidth, titleWidth: resolvedTitleWidth, metadataWidth: resolvedMetadataWidth }
 }
 
 export function runComposerLayout(width: number, titleWidth: number, countWidth: number, activityWidth: number, clockWidth: number, worktreeWidth = 0) {
