@@ -9,6 +9,7 @@ import { ComposerLine } from "../../src/tui/composer-line"
 import { RunHeader, measureRunHeader } from "../../src/tui/run-header"
 import { Progress } from "../../src/tui/progress"
 import { AllFlowsBack } from "../../src/tui/list-chrome"
+import { capsuleVerticalBounds } from "../../src/tui/capsule-raster"
 import { runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
@@ -175,7 +176,9 @@ try {
       assert.equal(image.image!.height, 44)
       assert.ok(image.x >= 0 && image.x + image.width <= nextWidth, "pixel badges stay in the column budget")
       const { data, width, height } = image.image!.raw()
-      for (const row of [0, 6, height - 7, height - 1]) for (let column = 0; column < width; column++) {
+      const { pillTop, pillBottom } = capsuleVerticalBounds(height)
+      for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+        if (row >= pillTop && row < pillBottom) continue
         const offset = (row * width + column) * 4
         assert.deepEqual([...data.slice(offset, offset + 4)], theme().background.base.toInts())
       }

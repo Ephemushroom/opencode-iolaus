@@ -1,0 +1,1 @@
+{"verdict":"PASS","protocols":["kitty","sixel"],"geometry":[[20,44],[16,44],[24,48],[12,24],[30,44]],"retiredSources":282,"listeners":[[2,1,1],[2,1,1],[2,1,1],[2,1,1]],"composerHeights":{"pixel":1,"text":2},"imageErrorFallback":"6-column pixel Flow restores full 8-column text"}

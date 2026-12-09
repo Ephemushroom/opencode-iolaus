@@ -7,6 +7,7 @@ import { render } from "@opentui/solid"
 import { For, Show, createSignal } from "solid-js"
 import { AllFlowsBack, AllFlowsEntry, RunFilters, RunListRow } from "../../src/tui/list-chrome"
 import { roundedCapsuleSupport } from "../../src/tui/capsule"
+import { capsuleVerticalBounds } from "../../src/tui/capsule-raster"
 import { contrastRatio, detailMetaBackdrop, relativeLuminance, runListGroups, type DagViewRun, type RunListFilter, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
@@ -171,9 +172,9 @@ try {
         assert.deepEqual([...image.image!.raw().data.slice(0, 4)], background.toInts(), "native model image composites onto exact row background")
         if (image.width > 2) {
           const { data, width, height } = image.image!.raw()
-          const margin = Math.floor((height - Math.round(height * 0.68)) / 2)
+          const { pillTop, pillBottom } = capsuleVerticalBounds(height)
           for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
-            if (row < margin || row >= height - margin) assert.deepEqual([...data.slice((row * width + column) * 4, (row * width + column) * 4 + 4)], background.toInts(), "slim badge margins exactly match selected/unselected surface")
+            if (row < pillTop || row >= pillBottom) assert.deepEqual([...data.slice((row * width + column) * 4, (row * width + column) * 4 + 4)], background.toInts(), "slim badge margins exactly match selected/unselected surface")
           }
         }
       }

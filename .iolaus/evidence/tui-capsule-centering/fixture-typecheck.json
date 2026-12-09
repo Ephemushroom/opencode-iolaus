@@ -1,0 +1,27 @@
+{
+  "baseline": [
+    {
+      "file": "tests/fixtures/list-chrome-render.tsx",
+      "code": 2352,
+      "message": "Conversion of type '{ renderer: CliRenderer; readonly themeMode: ThemeMode; keymap: { shortcuts: () => string[]; }; }' to type 'Context' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.   Type '{ renderer: CliRenderer; readonly themeMode: ThemeMode; keymap: { shortcuts: () => string[]; }; }' is missing the following properties from type 'Context': options, location, app, client, and 6 more."
+    },
+    {
+      "file": "tests/fixtures/pixel-capsule-render.tsx",
+      "code": 2769,
+      "message": "No overload matches this call.   Overload 1 of 2, '(props: { when: boolean | null | undefined; keyed?: false | undefined; fallback?: Element; children: Element; }): Element', gave the following error.     Type '() => JSX.Element' is not assignable to type 'Element'.   Overload 2 of 2, '(props: { when: boolean | null | undefined; keyed: true; fallback?: Element; children: Element; }): Element', gave the following error.     Type '() => JSX.Element' is not assignable to type 'Element'."
+    }
+  ],
+  "current": [
+    {
+      "file": "tests/fixtures/list-chrome-render.tsx",
+      "code": 2352,
+      "message": "Conversion of type '{ renderer: CliRenderer; readonly themeMode: ThemeMode; keymap: { shortcuts: () => string[]; }; }' to type 'Context' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.   Type '{ renderer: CliRenderer; readonly themeMode: ThemeMode; keymap: { shortcuts: () => string[]; }; }' is missing the following properties from type 'Context': options, location, app, client, and 6 more."
+    },
+    {
+      "file": "tests/fixtures/pixel-capsule-render.tsx",
+      "code": 2769,
+      "message": "No overload matches this call.   Overload 1 of 2, '(props: { when: boolean | null | undefined; keyed?: false | undefined; fallback?: Element; children: Element; }): Element', gave the following error.     Type '() => JSX.Element' is not assignable to type 'Element'.   Overload 2 of 2, '(props: { when: boolean | null | undefined; keyed: true; fallback?: Element; children: Element; }): Element', gave the following error.     Type '() => JSX.Element' is not assignable to type 'Element'."
+    }
+  ],
+  "unchanged": true
+}

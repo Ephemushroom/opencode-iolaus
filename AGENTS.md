@@ -703,7 +703,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
   Kind/progress badges in the list and Composer use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
-  area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel. Pixel column budgets follow snug glyph
+  area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel, optically centered vertically with integer pill edges and horizontally by ink bounds. Pixel column budgets follow snug glyph
   metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
   Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
   tmux/plain/JS-native hosts retain text badges; the Composer adds one bottom padding row only without pixel support.

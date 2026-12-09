@@ -7,7 +7,8 @@ import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testi
 import { render } from "@opentui/solid"
 import { For, Show, createSignal } from "solid-js"
 import { PixelCapsule, pixelCapsuleSupport } from "../../src/tui/pixel-capsule"
-import { pixelCapsuleCols } from "../../src/tui/capsule-raster"
+import { capsuleVerticalBounds, pixelCapsuleCols, rasterizeCapsule } from "../../src/tui/capsule-raster"
+import { measureCapsuleInk } from "./capsule-measure"
 import { DagComposerStatus } from "../../src/tui/composer-line"
 import { createSlotPresence } from "../../src/tui/presence"
 import { capsuleColors, type ThemeMode, type DagViewRun } from "../../src/tui/view"
@@ -22,7 +23,7 @@ const [mode, setMode] = createSignal<ThemeMode>("dark")
 const [background, setBackground] = createSignal("#121212")
 const [badges, setBadges] = createSignal([
   { text: "Flow", icon: "◈", width: 8 }, { text: "Calls", icon: "↳", width: 9 },
-  { text: "0/3", icon: "▶", width: 7 }, { text: "3/3", width: 5 }, { text: "0/0", width: 5 },
+  { text: "0/3", icon: "▶", width: 7 }, { text: "2/3", icon: "▶", width: 7 }, { text: "3/3", width: 5 }, { text: "0/0", width: 5 },
   { text: "4/5", icon: "⏸", width: 7 }, { text: "0/1", icon: "?", width: 7 }, { text: "1/3", icon: "✗", width: 7 },
   { text: "12/40", width: 7 }, { text: "999/999", width: 9 },
 ])
@@ -36,7 +37,9 @@ const context = { renderer, get themeMode() { return mode() }, get theme() { ret
 const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
 const renderedImages = () => descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
 const sources = new Set<NativeImage>()
-const samples: { text: string; width: number; height: number; rgba: string }[] = []
+const samples: { text: string; label: string; mode: ThemeMode; cellWidth: number; width: number; height: number; rgba: string }[] = []
+const measurements: object[] = []
+const badgeCount = badges().length
 let captureSamples = true
 const events = ["capabilities", "resize", "frame"] as const
 const before = events.map((event) => renderer.listenerCount(event))
@@ -58,16 +61,24 @@ const inspect = async (protocol: "kitty" | "sixel") => {
     assert.equal(width, expectedWidth)
     assert.equal(height, Math.round(resolution ? resolution.height / renderer.terminalHeight : 48))
     const surface = theme().background.base.toInts()
-    const margin = Math.floor((height - Math.round(height * 0.68)) / 2)
+    const { pillTop, pillBottom, centerY } = capsuleVerticalBounds(height)
     for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
       const offset = (row * width + column) * 4
       assert.equal(data[offset + 3], 255)
-      if (row < margin || row >= height - margin) assert.deepEqual([...data.slice(offset, offset + 4)], surface)
+      if (row < pillTop || row >= pillBottom) assert.deepEqual([...data.slice(offset, offset + 4)], surface)
     }
     if (index < badges().length) {
       const badge = badges()[index]
       assert.equal(image.width, pixelCapsuleCols(badge.text, badge.icon, badge.width, resolution!.width / renderer.terminalWidth, resolution!.height / renderer.terminalHeight))
-      if (captureSamples && protocol === "kitty" && [2000, 1200, 3000].includes(resolution!.width)) samples.push({ text: `${mode()} ${resolution!.width / renderer.terminalWidth}x${height} ${badge.icon ?? ""} ${badge.text}`, width, height, rgba: Buffer.from(data).toString("base64") })
+      if (captureSamples && protocol === "kitty" && [2000, 1200, 3000].includes(resolution!.width)) {
+        samples.push({ text: `${mode()} ${resolution!.width / renderer.terminalWidth}x${height} ${badge.icon ?? ""} ${badge.text}`, label: badge.text, mode: mode(), cellWidth: resolution!.width / renderer.terminalWidth, width, height, rgba: Buffer.from(data).toString("base64") })
+        if (mode() === "dark" && resolution!.width === 2000) {
+          const measured = measureCapsuleInk(rasterizeCapsule(badge.text, badge.icon, width, height, [0, 0, 0], [64, 64, 64], [255, 255, 255]), width, height)
+          assert.ok(Math.abs(measured.leftPad - measured.rightPad) <= 2, badge.text)
+          assert.ok(Math.abs(measured.inkCenterY - centerY) <= 1.5, badge.text)
+          measurements.push({ text: badge.text, icon: badge.icon ?? null, width, height, pillTop, pillBottom, centerY, ...measured })
+        }
+      }
     }
   }
   assert.equal(renderer.root.findDescendantById("dag-composer-status")!.height, 1, "pixel Composer needs no extra row")
@@ -152,19 +163,42 @@ try {
     mkdirSync(evidence, { recursive: true })
     const png = execFileSync("python3", ["-c", `
 import base64, io, json, sys
-from PIL import Image, ImageDraw
-samples = json.load(sys.stdin)
-canvas = Image.new("RGB", (1260, 1040), "#808080")
+from PIL import Image, ImageDraw, ImageFont
+payload = json.load(sys.stdin)
+samples, count = payload["samples"], payload["badgeCount"]
+sheet_height = count * 52 * 2
+canvas = Image.new("RGB", (1260, sheet_height + 260), "#808080")
 draw = ImageDraw.Draw(canvas)
 for index, sample in enumerate(samples):
     image = Image.frombytes("RGBA", (sample["width"], sample["height"]), base64.b64decode(sample["rgba"]))
-    left = (index // 10 % 3) * 420
-    top = (index // 30 * 10 + index % 10) * 52
+    left = (index // count % 3) * 420
+    top = (index // (count * 3) * count + index % count) * 52
     canvas.paste(image, (left+220, top+4))
     draw.text((left+6, top+18), sample["text"], fill="white")
+labels = ["Flow", "Calls", "0/3", "2/3", "3/3", "4/5", "0/1", "1/3"]
+font = ImageFont.truetype("/System/Library/Fonts/Monaco.ttf", 28)
+text_bounds = font.getbbox("I5")
+for mode_index, mode in enumerate(["light", "dark"]):
+    top = sheet_height + mode_index * 126
+    surface = "#ffffff" if mode == "light" else "#121212"
+    foreground = "#202020" if mode == "light" else "#eeeeee"
+    draw.rectangle((0, top, 1259, top+125), fill=surface)
+    draw.text((12, top+6), "Inline alignment: 44px cells; cyan = 45.5% (20.02px); pill center = 20px; Monaco I5 calibrated to guide (not a Ghostty capture)", fill=foreground)
+    left = 12
+    for label in labels:
+        sample = next(sample for sample in samples if sample["mode"] == mode and sample["cellWidth"] == 20 and sample["label"] == label)
+        image = Image.frombytes("RGBA", (sample["width"], sample["height"]), base64.b64decode(sample["rgba"]))
+        canvas.paste(image, (left, top+36))
+        draw.text((left+4, top+92), label, fill=foreground)
+        draw.text((left+sample["width"]+4, top+36+44*0.455-(text_bounds[1]+text_bounds[3])/2), "I5", font=font, fill=foreground)
+        left += sample["width"] + 52
+    guide = top + 36 + round(44 * 0.455)
+    for column in range(0, 1260, 4):
+        draw.point((column, guide), fill="#20a7ba")
 canvas.save(sys.stdout.buffer, format="PNG", optimize=True)
-`], { input: JSON.stringify(samples) })
+`], { input: JSON.stringify({ samples, badgeCount }) })
     writeFileSync(`${evidence}/pixel-capsule-native-samples.png`, png)
+    writeFileSync(`${evidence}/pixel-capsule-measurements.json`, JSON.stringify({ colors: { surface: 0, background: 64, ink: 255 }, inkThreshold: 96, pixelCenters: true, measurements }, null, 2))
     writeFileSync(`${evidence}/pixel-capsule-renderer.json`, JSON.stringify({ verdict: "PASS", protocols: ["kitty", "sixel"], geometry: [[20, 44], [16, 44], [24, 48], [12, 24], [30, 44]], retiredSources: sources.size, listeners, composerHeights: { pixel: 1, text: 2 }, imageErrorFallback: "6-column pixel Flow restores full 8-column text" }))
   }
   console.log(`PIXEL_CAPSULE_RENDER_PASS: Kitty/Sixel light/dark, exact opaque margins, error/tmux/plain fallback, composer padding, ${sources.size} sources retired, listeners ${JSON.stringify(listeners)}`)
