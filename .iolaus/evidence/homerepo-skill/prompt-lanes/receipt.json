@@ -1,6 +1,6 @@
 {
   "binary": "/opt/homebrew/bin/opencode",
-  "buildSHA256": "495b10b59d4b78edd7d0c4fcd8e46ad3dc2a58d9941376fbc23013dc7ccf956e",
+  "buildSHA256": "a897ae5f1c5a6df216f94663baa9b058008b44bae89486b2c2fc9983685a3a2b",
   "scope": "Local mock only. Prompt delivery and advertised tool surface, not model behavior or performance.",
   "passed": 174,
   "failed": 0,

@@ -108,6 +108,50 @@ test("homerepo uses native contracts and gates frontend bootstrap on scope and a
   expect(content).toMatch(/no duplicate skill IDs were introduced/)
 })
 
+test("homerepo scopes PostgreSQL DBA guidance and installs to the Home Repo", () => {
+  const content = homerepoSkill().content
+  const inventory = content.split("## Step 1:")[1].split("## Step 2:")[0]
+  for (const signal of ["Prisma", "Drizzle", "Alembic", "Flyway", "Liquibase", "SQL migrations", "container/infra Postgres", "DATABASE.md", "SCHEMA.md", "docs/database/", "database MCP configs"]) expect(inventory).toContain(signal)
+  expect(inventory).toMatch(/Record PostgreSQL versions and non-sensitive\s+structure only/)
+  expect(content).toMatch(/Never read `\.env` or secret files or collect credentials or connection strings/)
+  const bootstrap = content.split("**PostgreSQL & DBA Bootstrap.**")[1].split("## Step 3:")[0]
+  expect(bootstrap).toMatch(/Only when Core\/Secondary includes PostgreSQL-backed/)
+  for (const root of ["~/.agents/skills", "~/.claude/skills", "~/.config/opencode/skills", "repo `.agents/skills`"]) expect(bootstrap).toContain(root)
+  expect(bootstrap).toMatch(/Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents/)
+  for (const baseline of ["DATABASE.md", "docs/database/DATABASE.md", "AGENTS.md", "PostgreSQL versions", "migration tool", "zero-downtime DDL", "lock/never-generate", "local/staging/prod", "read-only database MCP name"]) expect(bootstrap).toContain(baseline)
+  const command = bootstrap.match(/`(npx skills@latest add postgres-ai\/postgresai [^`]+)`/)?.[1]
+  expect(command).toBe("npx skills@latest add postgres-ai/postgresai --skill postgres-migrations postgres-query-tuning postgres-schema-design postgres-operations --agent opencode")
+  expect(command).not.toContain("--global")
+  expect(bootstrap).toMatch(/Add `postgres-testing` only for pre-deploy lock\/plan\s+verification on clones or test DBs/)
+  expect(bootstrap).toMatch(/Exclude the `postgresai` platform skill\s+and `postgres-hacking`; avoid `npx pgai skills`/)
+  expect(bootstrap).toMatch(/install into `<home>\/\.agents\/skills\/` by running\s+this command from `<home>` without `--global`/)
+  expect(bootstrap).toMatch(/standalone single-repo sessions outside the Home\s+Repo do not automatically discover a sibling Home Repo's `\.agents\/skills\/`/)
+  expect(bootstrap).toMatch(/Install globally only if the user explicitly asks/)
+  expect(bootstrap).toMatch(/reuse an existing host\/user database MCP with read-only\s+access/)
+  expect(bootstrap).toMatch(/If none exists and live schema\/`EXPLAIN` inspection is needed/)
+  for (const guardrail of ["bytebase/dbhub", "database-side least-privilege", "read-only credentials", "statement timeouts", "row limits"]) expect(bootstrap).toContain(guardrail)
+  expect(bootstrap).toMatch(/Never auto-approve\s+write tools or store credentials in the Home Repo/)
+  expect(bootstrap).toMatch(/`referenceMcp`\s+defaults to `"remote-only"`: local MCP servers in sibling references are not\s+auto-executed/)
+})
+
+test("homerepo waits for explicit DBA approval and verifies only approved local additions", () => {
+  const content = homerepoSkill().content
+  const proposal = content.split("## Step 3:")[1].split("## Step 4:")[0]
+  expect(proposal).toMatch(/If PostgreSQL repos were found and the user opted into DBA setup/)
+  for (const target of ["`DATABASE.md` target path", "exact skill install command", "<home>/.agents/skills/", "read-only MCP choice/guardrails", "`AGENTS.md` PostgreSQL pointer", "installed `postgres-*` skills"]) expect(proposal).toContain(target)
+  expect(proposal).toMatch(/without altering global\s+`referenceMcp` or writing credentials/)
+  expect(proposal).toMatch(/inspect live schemas\/`EXPLAIN` via read-only\s+MCP before proposing changes/)
+  expect(proposal).toMatch(/baseline path resolvable from each intended\s+working directory/)
+  expect(proposal).toMatch(/user explicitly approves the full plan, before installing\s+skills, modifying `opencode.json`\/MCP config, or writing files/)
+  expect(proposal).toContain("Earlier choices are not write approval")
+  const apply = content.split("## Step 4:")[1]
+  expect(apply).toMatch(/Apply only approved DBA additions: create or link `DATABASE.md`/)
+  expect(apply).toMatch(/approved skill install inside `<home>` without modifying global skill roots/)
+  expect(apply).toContain("add the `AGENTS.md` PostgreSQL pointer")
+  expect(apply).toMatch(/Verify baseline and skill paths\s+resolve, no duplicate skill IDs exist across the audited roots/)
+  expect(apply).toMatch(/no `\.env`,\s+credentials, or database connection strings were introduced into the Home Repo/)
+})
+
 test("tool display uses advertised native names without inventing tool families", () => {
   const tools = categorizeTools(["grep", "glob", "read", "execute", "skill", "opencode_session_get"])
   expect(tools).toEqual([
