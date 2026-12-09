@@ -7,7 +7,7 @@ from disk and Git; bring the user decisions, not discovery chores. For wide
 scans, use parallel read-only `explore` subagents when delegation is available.
 Present decisions in numbered rounds with a recommended default so "yes"
 accepts it. Defer questions whose answers depend on an earlier decision.
-Never read `.env` or secret files or collect credentials into the Home Repo.
+Never read `.env` or secret files or collect credentials or connection strings.
 
 ## Step 1: Inventory and Choose the Boundary
 
@@ -20,6 +20,11 @@ working onboarding plan without verified access. Redact credentials in remote UR
 Identify frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI).
 Record existing `DESIGN.md`, `PRODUCT.md`, and shared design-system repos
 so later design setup builds on the project's established direction.
+Identify PostgreSQL-backed repos through migration/ORM folders (Prisma,
+Drizzle, Alembic, Flyway, Liquibase, SQL migrations), container/infra Postgres
+definitions, `DATABASE.md`, `SCHEMA.md`, `docs/database/`, and existing host
+or repo-level database MCP configs. Record PostgreSQL versions and non-sensitive
+structure only; inspect MCP names and capabilities without exposing secrets.
 
 **Location and anti-pollution.** Keep `AGENTS.md`, `CLAUDE.md`, `opencode.json`,
 and `.agents/` out of a multi-repo umbrella such as `Workspace/`. OpenCode
@@ -67,7 +72,7 @@ Core/Secondary/Excluded membership. Done when every candidate has a verified
 identity and tier, ancestor conflicts are resolved in the proposal, and the
 user has chosen these boundaries. No files have changed.
 
-## Step 2: Reusable Guidance and Frontend Design Capabilities
+## Step 2: Reusable Guidance, Frontend Design, and PostgreSQL DBA Capabilities
 
 Inspect existing skills, `AGENTS.md`/`CLAUDE.md`, and shared docs in selected
 repos and user-level folders. Bucket each artifact as shared, duplicate,
@@ -106,6 +111,36 @@ Check duplicate IDs before proposing this opt-in setup; reuse installed equivale
   outside the Home Repo do not inherit sibling `.agents/skills/` unless those
   skills are also installed globally or in the frontend repo. Record this limit.
 
+**PostgreSQL & DBA Bootstrap.** Only when Core/Secondary includes PostgreSQL-backed
+repos, audit installed PostgreSQL/DBA skills in `~/.agents/skills`,
+`~/.claude/skills`, `~/.config/opencode/skills`, and repo `.agents/skills`.
+Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents.
+
+- **DBA baseline:** keep project-specific PostgreSQL rules in the Home Repo's
+  `DATABASE.md` or `docs/database/DATABASE.md`, linked from `AGENTS.md`.
+  Record target PostgreSQL versions, migration tool, zero-downtime DDL rules,
+  lock/never-generate guardrails, environment boundaries (local/staging/prod),
+  and any configured read-only database MCP name. Keep credentials and
+  connection strings out of the Home Repo.
+- **External skills:** recommend a curated subset of `postgres-ai/postgresai`:
+  `postgres-migrations`, `postgres-query-tuning`, `postgres-schema-design`,
+  and `postgres-operations`. Add `postgres-testing` only for pre-deploy lock/plan
+  verification on clones or test DBs. Exclude the `postgresai` platform skill
+  and `postgres-hacking`; avoid `npx pgai skills`, which bundles `postgresai`.
+- **Home Repo only (default):** install into `<home>/.agents/skills/` by running
+  this command from `<home>` without `--global`:
+  `npx skills@latest add postgres-ai/postgresai --skill postgres-migrations postgres-query-tuning postgres-schema-design postgres-operations --agent opencode`.
+  Record in the proposal that standalone single-repo sessions outside the Home
+  Repo do not automatically discover a sibling Home Repo's `.agents/skills/`.
+  Install globally only if the user explicitly asks.
+- **Read-only MCP:** reuse an existing host/user database MCP with read-only
+  access. If none exists and live schema/`EXPLAIN` inspection is needed, propose
+  a read-only MCP such as `bytebase/dbhub`, with database-side least-privilege
+  read-only credentials, statement timeouts, and row limits. Never auto-approve
+  write tools or store credentials in the Home Repo. Iolaus's `referenceMcp`
+  defaults to `"remote-only"`: local MCP servers in sibling references are not
+  auto-executed.
+
 Done when every proposed reuse has a source, destination or retained-global
 pointer, dependency/link check, and duplicate-ID decision. Ask a later numbered
 round only for unresolved choices that affect the plan.
@@ -122,6 +157,14 @@ use the installed design, motion, and QA skills. Make the path resolvable
 from each intended working directory, including sibling reference repos.
 Never install global skills or modify `~/.agents/skills/` without explicit
 approval in this step; opting into the proposal alone is not install approval.
+If PostgreSQL repos were found and the user opted into DBA setup, include the
+`DATABASE.md` target path, exact skill install command and `<home>/.agents/skills/`
+destination, and read-only MCP choice/guardrails without altering global
+`referenceMcp` or writing credentials. Include an `AGENTS.md` PostgreSQL pointer:
+read the Home Repo `DATABASE.md` baseline, apply installed `postgres-*` skills
+for migrations/queries/schema/ops, and inspect live schemas/`EXPLAIN` via read-only
+MCP before proposing changes. Keep the baseline path resolvable from each intended
+working directory; if live inspection is unavailable, report that boundary.
 
 The `AGENTS.md` outline must include the tiers/exclusions and a dual-track
 workflow: start in Home Repo for cross-repo planning (Prometheus `/hyperplan`),
@@ -137,7 +180,8 @@ explicit user choices. Reference MCP attachment defaults to
 `referenceMcp: "remote-only"` in `~/.iolaus/iolaus.json`; any change to this
 global setting needs separate approval.
 
-Done only when the user explicitly approves the full plan, including any
+Done only when the user explicitly approves the full plan, before installing
+skills, modifying `opencode.json`/MCP config, or writing files, including any
 global settings edits or skill moves. Earlier choices are not write approval.
 Respect the current agent's permissions; approval does not grant a planner
 implementation privileges.
@@ -154,6 +198,11 @@ Apply only approved design additions: create or link `DESIGN.md`, run the
 approved skill installs, and add the `AGENTS.md` design baseline pointer.
 Verify the baseline and skill paths resolve from the intended sessions and
 that no duplicate skill IDs were introduced across the audited roots.
+Apply only approved DBA additions: create or link `DATABASE.md`, run the
+approved skill install inside `<home>` without modifying global skill roots,
+and add the `AGENTS.md` PostgreSQL pointer. Verify baseline and skill paths
+resolve, no duplicate skill IDs exist across the audited roots, and no `.env`,
+credentials, or database connection strings were introduced into the Home Repo.
 
 Validate JSON with `jq .`, verify every local reference path exists relative
 to the Home Repo, and recheck skill links and duplicate IDs. Confirm the

@@ -48,7 +48,7 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 
 - `src/skills/index.ts` registers opt-in built-in skills through `ctx.skill.transform`, preserving pre-existing
   user-defined IDs and tracing registered/skipped IDs. `homerepo` uses `autoinvoke: false` and is explicitly
-  attached with `@homerepo` to bootstrap or audit a Home Repo, including optional frontend/design setup.
+  attached with `@homerepo` to bootstrap or audit a Home Repo, including optional frontend/design and PostgreSQL/DBA setup.
   `composeContext` filters `autoinvoke === false` skills from ambient catalogs: no ambient context load.
   The Markdown body is bundled into `dist/index.js`, not written to a skills directory or exported by `dist/prompts.js`.
   Live QA: `node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill` checks registration, attachment,
