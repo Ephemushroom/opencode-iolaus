@@ -19,8 +19,8 @@ export function registerFlowContinuationGuard(ctx: Context, controller: DagContr
     if (interrupt) {
       if (run) {
         const next = String(event.sessionID) === run.ownerSessionID
-          ? `Use iolaus_flow action: "cancel", run_id: "${run.runID}" to cancel the run.`
-          : 'Ask the owning Flow session to use iolaus_flow action: "cancel" to cancel the run.'
+          ? `Use flow_control action: "cancel", run_id: "${run.runID}" to cancel the run.`
+          : 'Ask the owning Flow session to use flow_control action: "cancel" to cancel the run.'
         return yield* Effect.fail(new Tool.Error({ message: `[iolaus flow] This session is scheduler-owned. Never interrupt a Flow child directly. ${next}` }))
       }
       if (input.sessionID !== event.sessionID) {
@@ -35,7 +35,7 @@ export function registerFlowContinuationGuard(ctx: Context, controller: DagContr
     }
     if (!run) {
       if (session.parentID === event.sessionID) return
-      return yield* Effect.fail(new Tool.Error({ message: "[iolaus subagent] Continuation requires a direct native child of this calling session. Use the sessionID returned by your own native subagent call, inspect a Flow through its owning session with iolaus_flow, or start a new subagent with complete context. This call was not recorded or replayed." }))
+      return yield* Effect.fail(new Tool.Error({ message: "[iolaus subagent] Continuation requires a direct native child of this calling session. Use the sessionID returned by your own native subagent call, inspect a Flow through its owning session with flow_inspect, or start a new subagent with complete context. This call was not recorded or replayed." }))
     }
     const node = run.nodes.find((candidate) => candidate.definition.id === metadata?.iolaus_dag_node)!
     const owner = String(event.sessionID) === run.ownerSessionID
@@ -44,10 +44,10 @@ export function registerFlowContinuationGuard(ctx: Context, controller: DagContr
     const target = `run_id: "${run.runID}", node_id: "${node.definition.id}"`
     const next = !owner ? "Ask the owning Flow session to inspect its node and choose the supported action."
       : node.status === "running" && node.runtime?.initial === "admitted" && node.execution?.identity && !run.authorizedPlan
-        ? `Use iolaus_flow action: "steer", ${target}, text and a unique request_id to supplement the active task, subject to steering permissions and eligibility.`
+        ? `Use flow_control action: "steer", ${target}, text and a unique request_id to supplement the active task, subject to steering permissions and eligibility.`
         : ["failed", "interrupted", "needs_retry"].includes(node.status) && !steered && node.runtime?.initial !== "unresolved"
-          ? `Use iolaus_flow action: "retry", ${target} to rerun the task in a fresh session, subject to retry eligibility; this is not conversational continuation.`
-          : "For additional work, create a new Flow or native subagent with the complete context. Inspect the existing node with iolaus_flow first; completed nodes are not conversation continuations."
+          ? `Use flow_control action: "retry", ${target} to rerun the task in a fresh session, subject to retry eligibility; this is not conversational continuation.`
+          : "For additional work, start a new Flow with tools.flow.start or tools.flow.template in Code Mode, or a native subagent with complete context. Inspect the existing node with flow_inspect first; completed nodes are not conversation continuations."
     return yield* Effect.fail(new Tool.Error({ message: `[iolaus flow] This session is scheduler-owned, not a native subagent child. subagent({sessionID}) cannot continue it.${owner ? ` Flow target: ${target}.` : ""} ${next}` }))
   }))
 }

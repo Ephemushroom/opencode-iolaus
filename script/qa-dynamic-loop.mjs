@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -55,7 +56,7 @@ const mock = http.createServer(async (request, response) => {
     const chunks = []; for await (const chunk of request) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks).toString()), input = body.input ?? []
     const users = input.filter((entry) => entry.role === "user").map((entry) => typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n"))
-    const outputs = input.filter((entry) => entry.type === "function_call_output").map((entry) => entry.output)
+    const outputs = input.filter((entry) => /^(function|custom_tool)_call_output$/.test(entry.type ?? "")).map((entry) => entry.output)
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
     const first = users[0] ?? ""
     const task = users.findLast((text) => /QA_LOOP_CHILD:|You are the reviewer node|Inspect the work and review history across rounds/.test(text)) ?? first
@@ -75,7 +76,9 @@ const mock = http.createServer(async (request, response) => {
     assert.ok(requests.length < 150, "unexpected provider loop")
     const reply = (text, call) => stream(response, `loop_${requests.length}`, text, call)
     if (owner) {
-      if (!active.sent) { active.sent = true; return reply("", { name: "iolaus_flow", args: { action: "create", ...active.args } }) }
+      if (!active.sent) { active.sent = true; return reply("", flowCommand({ action: "create", ...active.args })) }
+      if (active.control && !active.control.sent) { active.control.sent = true; return reply("", flowCommand(active.control.args)) }
+      if (active.control?.sent && outputs.length) active.control.output = outputs.at(-1)
       if (!active.output && outputs.length) active.output = outputs.at(-1)
       if (notice) active.woke = notice
       return reply(notice ? "QA_LOOP_OWNER_RETHINK_RECEIVED" : "QA_LOOP_OWNER_AVAILABLE")
@@ -98,7 +101,10 @@ const mock = http.createServer(async (request, response) => {
       await new Promise((done) => holds.set(active.name, done))
       return reply("QA_LOOP_WORK_DONE")
     }
-    if (marker === "fix") return reply("QA_LOOP_FIX_DONE")
+    if (marker === "fix") {
+      if (active.name === "raw-loop-gate") await new Promise((done) => holds.set(active.name, done))
+      return reply("QA_LOOP_FIX_DONE")
+    }
     return reply("QA_LOOP_TITLE")
   } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
 })
@@ -129,7 +135,12 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  assert.equal(version, `opencode v${JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]}`)
+  const sdk = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).devDependencies["@opencode/plugin"]
+  const hostVersion = version.match(/(\d+)\.(\d+)\.(\d+)/)?.[0]
+  assert.ok(hostVersion, `no version in: ${version}`)
+  const [host, pin] = [hostVersion, sdk].map((value) => value.split(".").map(Number))
+  assert.equal(host[0], pin[0])
+  assert.ok(host[1] > pin[1] || (host[1] === pin[1] && host[2] >= pin[2]), `host ${hostVersion} is older than ${sdk}`)
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
@@ -178,15 +189,52 @@ try {
   assert.ok(done.nodes.filter((node) => node.review).every((node) => node.sessionID.startsWith("ses_")))
   passed("hand-authored two-node loop grows only after FAIL, agent reviewers read files, round two passes", { runID: initial.runID, nodeCount: done.nodes.length })
   const children = requests.filter((request) => request.scenario === "dynamic" && ["review-first", "fix", "review-next"].includes(request.marker))
-  assert.ok(children.length >= 3 && children.every((request) => request.inputsInContext && !request.inputsInTask), JSON.stringify(children))
+  assert.ok(children.length >= 3 && children.every((request) => !request.inputsInTask), JSON.stringify(children))
+  assert.ok(children.filter((request) => request.marker !== "review-first").every((request) => request.inputsInContext), JSON.stringify(children))
+  assert.equal(done.nodes.find((node) => node.id === "review").sessionID, done.nodes.find((node) => node.id === "work").sessionID)
   const fixSession = done.nodes.find((node) => node.id === "work1").sessionID
   const fixContext = (await api("GET", `/api/session/${fixSession}/context`)).data
   assert.equal(fixSession, done.nodes.find((node) => node.id === "work").sessionID)
+  assert.ok(fixContext.some((entry) => entry.type === "assistant" && entry.content?.some((part) => part.text === "QA_LOOP_WORK_DONE")), "reuse retains the earlier work reply")
   assert.ok(fixContext.some((entry) => entry.type === "user" && entry.text.includes("QA_LOOP_CHILD:fix")), JSON.stringify(fixContext).slice(0, 2000))
   writeFileSync(join(evidence, "fix-context.json"), JSON.stringify(fixContext, null, 2))
   assert.ok(fixContext.filter((entry) => entry.type === "user").every((entry) => !entry.text.includes("<iolaus-dag-inputs>")), "no stored child user message carries the inputs")
   tuiSession = fixSession
   passed("agent children get upstream results as the iolaus.dag.inputs context entry; their stored user message is only the task", { childRequests: children.length, fixSession, messageTypes: fixContext.map((entry) => entry.type) })
+
+  const gated = await begin("raw-loop-gate", { definition: { ...definition("raw-loop-gate"), gate: true } })
+  const gateInitial = JSON.parse(gated.output)
+  await release()
+  await until(() => holds.has(active.name), "held repair worker")
+  const control = async (args) => {
+    active.control = { args }
+    await api("POST", `/api/session/${gated.owner}/prompt`, { text: `QA_LOOP_CONTROL:${JSON.stringify(args)}`, delivery: "queue" })
+    const output = await until(() => active.control.output, `${args.action} receipt`)
+    active.control = undefined
+    return JSON.parse(output)
+  }
+  const heldGate = await control({ action: "node", run_id: gateInitial.runID, node_id: "accept" })
+  assert.equal(heldGate.status, "pending")
+  assert.deepEqual(heldGate.definition.dependsOn, ["review1"])
+  for (const action of ["approve", "reject"]) {
+    const refusal = await control({ action, run_id: gateInitial.runID, node_id: "accept" })
+    assert.ok(refusal.error, JSON.stringify(refusal))
+  }
+  passed("raw loop shorthand gate stays pending through repair and native control refuses premature approve/reject", { runID: gateInitial.runID, gate: heldGate })
+  await release()
+  const gatePaused = await until(async () => {
+    const run = (await snapshot(gated.owner)).runs.find((item) => item.runID === gateInitial.runID)
+    return run?.status === "paused" && run
+  }, "gate after passing repair review")
+  assert.equal(gatePaused.nodes.find((node) => node.id === "review1").review.verdict, "pass")
+  const readyGate = await control({ action: "node", run_id: gateInitial.runID, node_id: "accept" })
+  assert.equal(readyGate.status, "waiting_approval")
+  assert.deepEqual(readyGate.definition.dependsOn, ["review1"])
+  assert.ok(!(await control({ action: "approve", run_id: gateInitial.runID, node_id: "accept", note: "QA user approves the passing repair" })).error)
+  const gateDone = await control({ action: "wait", run_id: gateInitial.runID })
+  assert.equal(gateDone.status, "completed")
+  runs.push(gatePaused, gateDone)
+  passed("raw loop shorthand gate opens only on the passing latest review and native approval completes the run", { runID: gateInitial.runID, gate: readyGate })
 
   const template = await begin("template", { template: { template: "goal-review", task: "QA_LOOP_TEMPLATE", reviewKind: "agent", reviewer: "visual-engineering", executor: "visual-engineering", gate: false } })
   const templateInitial = JSON.parse(template.output)
@@ -296,8 +344,12 @@ finally {
       const table = execFileSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number))
       for (const parent of tree) for (const [pid, ppid] of table) if (ppid === parent) tree.push(pid)
       assert.ok(rendered.includes("QA_LOOP_CHILD:fix"), "the task is shown")
-      assert.ok(rendered.includes("QA_LOOP_WORK_DONE"), "the reused session retains its earlier work reply")
-      for (const hidden of ["iolaus-dag-inputs", "VERDICT: FAIL"]) assert.ok(!rendered.includes(hidden), `the TUI shows ${hidden}`)
+      assert.ok(!rendered.includes("iolaus-dag-inputs"), "the TUI must not expose the bound inputs block")
+      tmux("send-keys", "-t", "qa:0.0", "Home")
+      await sleep(500)
+      tmux("send-keys", "-t", "qa:0.0", "PageUp", "PageUp", "PageUp")
+      await until(() => screen().includes("QA_LOOP_WORK_DONE"), "earlier work reply in reused session scrollback", 5000)
+      writeFileSync(join(evidence, "tui-earlier-work.txt"), screen())
       passed("the real TUI preserves earlier work and shows the new fix task/reply without exposing bound review inputs", { sessionID: tuiSession })
     } catch (error) { failure = String(error.stack ?? error) }
     tmux("kill-server")

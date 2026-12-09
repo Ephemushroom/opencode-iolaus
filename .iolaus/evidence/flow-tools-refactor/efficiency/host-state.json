@@ -1,0 +1,26 @@
+{
+  "before": {
+    ".iolaus/iolaus.json": "3adde77d7e455323d93a490aae735da843f5c889dcba76c710c1a853d40a7640",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".iolaus/iolaus.db": "e1f977b181705e63988956e8807109a474850a8e9c2cee3d821811aa1a93692c",
+    ".iolaus/iolaus.db-wal": "09b891e312004ad4537fd8eac664db87286539ff7da14c5c0fc6431f22d4420d",
+    ".local/share/opencode/opencode.db": "868eb17fca7336eb6e77765713853cd7b14cf715aeee0a843f60656b30603b89",
+    ".local/share/opencode/opencode.db-wal": "57ad5be09ce0743ff60475dc5e9dba175072a28529f2fc5ea1dd915624be8d22"
+  },
+  "after": {
+    ".iolaus/iolaus.json": "3adde77d7e455323d93a490aae735da843f5c889dcba76c710c1a853d40a7640",
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".iolaus/iolaus.db": "e1f977b181705e63988956e8807109a474850a8e9c2cee3d821811aa1a93692c",
+    ".iolaus/iolaus.db-wal": "09b891e312004ad4537fd8eac664db87286539ff7da14c5c0fc6431f22d4420d",
+    ".local/share/opencode/opencode.db": "868eb17fca7336eb6e77765713853cd7b14cf715aeee0a843f60656b30603b89",
+    ".local/share/opencode/opencode.db-wal": "62184740b0aefa48d85bd167ce8f45849627a1ae960b3501e2ddc20d7621fb56"
+  },
+  "changed": [
+    ".local/share/opencode/opencode.db-wal"
+  ],
+  "isolation": "Real host databases are hashed read-only. Concurrent owner sessions may change them; start/end lsof assertions require every QA host/plugin database to be sandbox-local."
+}

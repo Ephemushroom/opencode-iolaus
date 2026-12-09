@@ -1,0 +1,21 @@
+{
+  "sessions": [
+    {
+      "id": "ses_da592f43fffeAcdUBYX4Wo3GRJ",
+      "agent": "sisyphus"
+    },
+    {
+      "id": "ses_da592f41fffcK37wLD2tFtyijj",
+      "agent": "metis",
+      "parentID": "ses_da592f43fffeAcdUBYX4Wo3GRJ"
+    },
+    {
+      "id": "ses_da592f405ffduo1GsKUwPI3KTr",
+      "agent": "general",
+      "parentID": "ses_da592f41fffcK37wLD2tFtyijj"
+    }
+  ],
+  "output": "{\"ok\":false,\"error\":\"Agent tier boundary: general cannot delegate to primary sisyphus\"}",
+  "forbiddenModelRequests": 0,
+  "nodeReady": []
+}

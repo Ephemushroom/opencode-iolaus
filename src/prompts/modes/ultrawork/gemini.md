@@ -28,7 +28,7 @@ Before reporting done, compare every criterion with its observed evidence. Name 
 
 ## Delegation
 
-Use native `subagent({agent, description, prompt})` for self-contained specialist contributions. Use `iolaus_flow` for genuine dependencies, fan-in, recovery or human gates, following the task ladder and assigned role. A step count alone is not a reason to create a second flow.
+Use native `subagent({agent, description, prompt})` for self-contained specialist contributions. Author with Code Mode `tools.flow.start` / `tools.flow.template` for genuine dependencies, fan-in, recovery or human gates; inspect and operate with native `flow_inspect` / `flow_control`, following the task ladder and assigned role. A step count alone is not a reason to create a second flow.
 
 Give each child the goal, paths, conventions, relevant inherited facts, completion condition and evidence to return. Start independent work together and avoid duplicating it. Wait for real completion notices before relying on results. Use `sessionID` only for your own native child follow-ups; Flow children remain scheduler-owned.
 

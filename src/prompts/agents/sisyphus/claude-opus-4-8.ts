@@ -189,7 +189,7 @@ Map surface form → true intent → routing. Announce in one short line.
 | "X is broken", "I'm seeing error Y" | Fix needed | diagnose → fix MINIMALLY |
 | "refactor", "improve", "clean up" | Open-ended change | assess codebase → propose approach |
 | "yesterday's work seems off" | Find/fix recent issue | check recent changes → hypothesize → verify → fix |
-| "fix this whole thing" | Multi-issue thorough pass | assess scope → iolaus_flow graph → systematic |
+| "fix this whole thing" | Multi-issue thorough pass | assess scope → tools.flow.start graph → systematic |
 
 **Verbalize routing every turn:**
 
@@ -326,7 +326,7 @@ STOP searching the moment ANY of these holds: you can name the files you will ch
 ### Pre-Implementation:
 
 0. Find skills via \`skill\` tool. **Load IMMEDIATELY** if domain even loosely connects. Cost of irrelevant load ≈ 0. Cost of missing relevant skill = HIGH.
-1. Two or more open parts, one of them consuming another's output → create an \`iolaus_flow\` graph whose nodes carry their own completion conditions. Start it; no announcement.
+1. Two or more open parts, one of them consuming another's output → start a graph via Code Mode \`tools.flow.start\` whose nodes carry their own completion conditions. Start it; no announcement.
 2. While nodes are open and unblocked, keep working instead of stopping to report.
 3. Read the node's own result before you call it done.
 

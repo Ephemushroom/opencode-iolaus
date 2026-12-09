@@ -8,7 +8,7 @@ import {
   type AgentName, type CategoryName, type ModeName,
 } from "../prompts/catalog"
 import { modelString, resolveLane, type LaneAssignment, type ModelsConfig } from "../config/models"
-import { FLOW_TOOL_NAME } from "../dag/tool"
+import { FLOW_PERMISSION } from "../dag/tool"
 import { DAG_MODE_TEMPLATES } from "../prompts/modes/mode-dag"
 import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "../roles/command"
 import { GOAL_TOOL_NAMES } from "../roles/goal"
@@ -20,13 +20,13 @@ const REPLACES_HOST = new Set<AgentName>(["explore"])
 
 /**
  * Per-specialist deny lists, after OMO's agent catalog: everything else (shell included) keeps the host default.
- * Host permission names: `edit` covers edit/write/patch, `subagent` is OMO's `task`, `FLOW_TOOL_NAME` is the flow tool.
+ * Host permission names: `edit` covers edit/write/patch, `subagent` is OMO's `task`, `FLOW_PERMISSION` covers all flow tools.
  * `gh` stays librarian-only.
  */
 const DENIED: Partial<Record<AgentName, readonly string[]>> = {
-  oracle: ["edit", "subagent", FLOW_TOOL_NAME, "gh", SESSION_INTERRUPT_TOOL],
-  librarian: ["edit", "subagent", FLOW_TOOL_NAME, SESSION_INTERRUPT_TOOL],
-  explore: ["edit", "subagent", FLOW_TOOL_NAME, "gh", SESSION_INTERRUPT_TOOL],
+  oracle: ["edit", "subagent", FLOW_PERMISSION, "gh", SESSION_INTERRUPT_TOOL],
+  librarian: ["edit", "subagent", FLOW_PERMISSION, SESSION_INTERRUPT_TOOL],
+  explore: ["edit", "subagent", FLOW_PERMISSION, "gh", SESSION_INTERRUPT_TOOL],
   metis: ["edit", "gh", SESSION_INTERRUPT_TOOL],
   momus: ["edit", "gh", SESSION_INTERRUPT_TOOL],
 }

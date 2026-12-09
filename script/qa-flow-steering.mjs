@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -60,7 +61,7 @@ const mock = http.createServer(async (request, response) => {
     assert.ok(requests.length < 220, "unexpected provider loop")
     let text = "QA_TITLE", call
     if (body.tools?.length && command) {
-      const outputs = input.slice(lastUser).filter((item) => item.type === "function_call_output")
+      const outputs = input.slice(lastUser).filter((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
       if (!outputs.length) call = JSON.parse(Buffer.from(command, "base64").toString())
       // Only outputs after this command's own message are its receipt; earlier ones are conversation history.
       else record.receipt = outputs.at(-1).output
@@ -135,8 +136,8 @@ try {
   }, `session ${id} idle or held`, 35000)
   const context = async (id) => (await api("GET", `/api/session/${id}/context`)).data
   const inbox = async (id) => (await api("GET", `/api/session/${id}/inbox`)).data
-  const command = async (id, args, name = "iolaus_flow") => {
-    const encoded = Buffer.from(JSON.stringify({ name, args })).toString("base64")
+  const command = async (id, args, name) => {
+    const encoded = Buffer.from(JSON.stringify(name ? { name, args } : flowCommand(args))).toString("base64")
     const mark = requests.length
     await api("POST", `/api/session/${id}/prompt`, { text: `QA_COMMAND:${encoded}`, delivery: "queue" })
     // The receipt first: a held session reads as settled until the prompt reaches it.
@@ -450,7 +451,7 @@ try {
     const childID = (await run(interrupted.runID)).nodes.find((item) => item.id === target).sessionID
     const identityBefore = (await api("GET", `/api/session/${childID}`)).data
     const args = { action: "steer", run_id: interrupted.runID, node_id: target, request_id: target, text: "QA_SUPPLEMENT Fontsource" }
-    const encoded = Buffer.from(JSON.stringify({ name: "iolaus_flow", args })).toString("base64")
+    const encoded = Buffer.from(JSON.stringify(flowCommand(args))).toString("base64")
     await api("POST", `/api/session/${owner}/prompt`, { text: `QA_COMMAND:${encoded}` })
     await pauseHit(target)
     const requestState = () => JSON.parse(execFileSync("sqlite3", [db, `SELECT value_json FROM dag_steering WHERE request_id='${target}'`], { encoding: "utf8" }))

@@ -11,7 +11,7 @@ import { composeContext } from "./host/context"
 import { trace } from "./shared/trace"
 import { createDagController } from "./dag/controller"
 import { createOpenCodeDagRunner } from "./dag/runner"
-import { createDagTool } from "./dag/tool"
+import { createFlowTools, FLOW_NAMESPACE, FLOW_NAMESPACE_DESCRIPTION } from "./dag/tool"
 import { registerDagRpc } from "./dag/register-rpc"
 import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./config/models"
 import { agentName, categoryName } from "./prompts/catalog"
@@ -41,7 +41,7 @@ import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 import { PLANNING_MARKER } from "./roles/plan"
-import { resolvePolicy } from "./roles/guard"
+import { applyPlanningNotice, resolvePolicy } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -165,7 +165,17 @@ export default Plugin.define({
     // with the parent: the fork owns none of them, so its entry is recomputed (and normally removed).
     yield* ctx.session.hook("fork", (event) => stateSync.refresh(String(event.sessionID)))
     yield* ctx.tool.transform((editor) => {
-      editor.add(createDagTool(controller))
+      editor.namespace({ name: FLOW_NAMESPACE, description: FLOW_NAMESPACE_DESCRIPTION })
+      for (const tool of createFlowTools(controller, {
+        transformDefinition: (sessionID, definition, tool) => Effect.gen(function* () {
+          const session = yield* getTierSession(sessionID)
+          const agent = String(session.agent ?? "")
+          const policy = resolvePolicy(agent, readRole(state, sessionID), false)
+          if (policy !== "planner" && policy !== "planning") return definition
+          trace("iolaus.role.inherited", { sessionID, agent, tool })
+          return applyPlanningNotice(definition)
+        }),
+      })) editor.add(tool)
       editor.add(createDagAskTool(controller, ctx.session))
     })
     yield* registerDagQuestionGuard(ctx, controller)

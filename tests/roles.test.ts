@@ -20,7 +20,7 @@ import { evaluateCondition } from "../src/dag/condition"
 import { classifyReview } from "../src/dag/loop"
 import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../src/dag/verdict"
 import { registerAgents } from "../src/host/registration"
-import { FLOW_TOOL_NAME } from "../src/dag/tool"
+import { FLOW_START_TOOL, FLOW_TEMPLATE_TOOL, FLOW_INSPECT_TOOL } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
 import { evaluate } from "../src/ast-grep/permissions"
@@ -105,17 +105,17 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
   expect(denial("planner", "edit", edit("../outside/.iolaus/plans/x.md"), dir)).toMatch(/read-only/)
   expect(denial("planner", "patch", { patchText: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** End Patch" }, dir)).toMatch(/src\/a\.ts/)
   expect(denial("planner", "shell", { command: "ls" }, dir)).toMatch(/no shell/)
-  expect(denial("planner", FLOW_TOOL_NAME, { action: "create", template: { template: "ultrawork", task: "x" } }, dir)).toMatch(/only planning runs/)
-  expect(denial("planner", FLOW_TOOL_NAME, { action: "create", template: { template: "hyperplan", task: "x" } }, dir)).toBeUndefined()
-  expect(denial("planner", FLOW_TOOL_NAME, { action: "wait", run_id: "r" }, dir)).toBeUndefined()
+  expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "ultrawork", task: "x" }, dir)).toMatch(/only planning runs/)
+  expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "hyperplan", task: "x" }, dir)).toBeUndefined()
+  expect(denial("planner", FLOW_INSPECT_TOOL, { wait: true, run_id: "r" }, dir)).toBeUndefined()
   expect(denial("planner", "ast_grep_rewrite", { apply: true }, dir)).toBeUndefined()
   expect(denial("planning", "ast_grep_rewrite", { apply: true }, dir)).toMatch(/codemods/)
-  for (const [tool, input] of [["edit", edit("src/a.ts")], ["shell", {}], ["subagent", { prompt: "x" }], [FLOW_TOOL_NAME, { action: "create" }]] as const) {
+  for (const [tool, input] of [["edit", edit("src/a.ts")], ["shell", {}], ["subagent", { prompt: "x" }], [FLOW_START_TOOL, {}]] as const) {
     expect(denial("atlas-unbound", tool, input, dir)).toMatch(/\/start-work/)
     expect(denial("atlas-orchestrator", tool, input, dir)).toMatch(/orchestrates/)
   }
   expect(denial("atlas-unbound", "read", { path: "a" }, dir)).toBeUndefined()
-  expect(denial("atlas-orchestrator", FLOW_TOOL_NAME, { action: "wait", run_id: "r" }, dir)).toBeUndefined()
+  expect(denial("atlas-orchestrator", FLOW_INSPECT_TOOL, { wait: true, run_id: "r" }, dir)).toBeUndefined()
   expect(denial("worker", "edit", edit(".iolaus/plans/x/spec.md"), dir)).toBeUndefined()
   expect(denial("worker", "edit", edit("src/a.ts"), dir)).toBeUndefined()
   expect(denial("native", "edit", edit(".iolaus/plans/x/spec.md"), dir)).toBeUndefined()
@@ -135,13 +135,13 @@ test("a planner's subagents and DAG nodes inherit the planning notice; gates and
   expect(sub.prompt.endsWith(PLANNING_MARKER + "\nThis session consults for a planning run and is read-only: Iolaus blocks file edits and shell here. Report findings and recommendations; do not implement.")).toBe(true)
   inheritPlanning("subagent", sub)
   expect(sub.prompt.split(PLANNING_MARKER).length).toBe(2)
-  const dag: Record<string, unknown> = { action: "create", template: { template: "hyperplan", task: "t", members: ["ultrabrain", "artistry"] } }
-  expect(inheritPlanning(FLOW_TOOL_NAME, dag)).toBe(true)
-  expect(dag.template).toBeUndefined()
-  const nodes = (dag.definition as { nodes: { id: string; kind?: string; prompt: string }[] }).nodes
+  const dag: Record<string, unknown> = { name: "planning", stages: [{ id: "work", agent: "quick", prompt: "Plan" }], review: true, gate: true }
+  expect(inheritPlanning(FLOW_START_TOOL, dag)).toBe(true)
+  expect(dag.stages).toBeUndefined()
+  const nodes = dag.nodes as { id: string; kind?: string; prompt: string }[]
   expect(nodes.filter((n) => n.kind !== "gate" && n.kind !== "judge").every((n) => n.prompt.includes(PLANNING_MARKER))).toBe(true)
   expect(nodes.find((n) => n.kind === "gate")?.prompt.includes(PLANNING_MARKER)).toBe(false)
-  expect(inheritPlanning(FLOW_TOOL_NAME, { action: "wait", run_id: "r" })).toBe(false)
+  expect(inheritPlanning(FLOW_INSPECT_TOOL, { wait: true, run_id: "r" })).toBe(false)
 })
 
 test("session interrupt follows planning and Atlas role restrictions", () => {

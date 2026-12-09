@@ -26,7 +26,7 @@ Exercise the deliverable yourself: run the CLI or TUI through shell and availabl
 
 ## Delegation
 
-Use native `subagent({agent, description, prompt})` for self-contained specialist work. Use `iolaus_flow` when real dependencies, fan-in, recovery or human gates justify it. Follow the task ladder and the assigned role; workers finish their part rather than reproducing their owner's orchestration.
+Use native `subagent({agent, description, prompt})` for self-contained specialist work. Author with Code Mode `tools.flow.start` / `tools.flow.template` when real dependencies, fan-in, recovery or human gates justify it; inspect and operate with native `flow_inspect` / `flow_control`. Follow the task ladder and the assigned role; workers finish their part rather than reproducing their owner's orchestration.
 
 Give children the goal, paths, conventions, inherited facts, completion condition and evidence required. Start independent work together; avoid duplicate searches while it runs. Read completion reports before using their results. Follow up only with your own native child's `sessionID`; scheduler-owned sessions use Flow controls.
 

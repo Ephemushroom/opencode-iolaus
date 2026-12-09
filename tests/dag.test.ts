@@ -10,7 +10,7 @@ import { canonicalJson } from "../src/dag/canonical-json"
 import { fingerprint, graphFingerprint } from "../src/dag/fingerprint"
 import { DagValidationError, validateDefinition } from "../src/dag/graph"
 import { DagStore } from "../src/dag/store"
-import { createDagTool } from "../src/dag/tool"
+import { createFlowTools } from "../src/dag/tool"
 import { Deferred, Effect } from "effect"
 import type { DagDefinition, DagExecutionRef, DagNodeDefinition } from "../src/dag/types"
 
@@ -734,7 +734,7 @@ test("retry refuses an empty node id and an empty selection, and resume reruns w
   await controller.wait(done.runID, "owner")
   await expect(controller.retry(done.runID, "owner", "")).rejects.toThrow("Unknown DAG node")
   await expect(controller.retry(done.runID, "owner")).rejects.toThrow("Nothing to retry")
-  const tool = createDagTool(effect)
+  const tool = createFlowTools(effect).find((tool) => tool.name === "flow_control")!
   const call = async (input: unknown) => JSON.parse(String((await Effect.runPromise(tool.execute(input as never, { sessionID: "owner" } as never))).content))
   expect((await call({ action: "retry", run_id: done.runID, node_id: "" })).error).toMatch(/node_id is required/)
   expect((await controller.snapshot(done.runID, "owner")).run.generation).toBe(1)

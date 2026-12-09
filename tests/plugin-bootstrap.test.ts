@@ -25,7 +25,7 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
     installed.push(id)
     yield* Effect.addFinalizer(() => Effect.sync(() => { removed.push(id) }))
   })
-  const call = (input: unknown) => tools.get("iolaus_flow")!.execute(input, { sessionID: "owner" } as never)
+  const call = (name: string, input: unknown) => tools.get(name)!.execute(input, { sessionID: "owner" } as never)
   const ctx = {
     app: { version: "2.4.6" }, location: { directory },
     agent: { transform: () => install("agents") },
@@ -43,8 +43,8 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       synthetic: (input: { messageID: string }) => Effect.succeed({ messageID: input.messageID }),
     },
     tool: {
-      transform: (apply: (editor: { add: (tool: Tool.Info) => void }) => void) => Effect.gen(function* () {
-        apply({ add: (tool) => { tools.set(tool.name, tool) } })
+      transform: (apply: (editor: { add: (tool: Tool.Info) => void; namespace: (input: { name: string }) => void }) => void) => Effect.gen(function* () {
+        apply({ add: (tool) => { tools.set(tool.name, tool) }, namespace: (input) => { expect(input.name).toBe("flow") } })
         yield* install("tools")
       }),
       hook: (name: string, hook: (event: unknown) => Effect.Effect<unknown, unknown>) => Effect.gen(function* () {
@@ -53,8 +53,8 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       }),
     },
     rpc: { register: () => Effect.gen(function* () {
-      const result = yield* call({ action: "create", definition: { name: "startup", nodes: [{ id: "approval", kind: "gate", prompt: "Approve?" }] } })
-      runID = JSON.parse((result as { content: string }).content).runID
+      const result = yield* call("start", { name: "startup", stages: [{ id: "approval", kind: "gate", prompt: "Approve?" }] })
+      runID = (result.output as { runID: string }).runID
       expect(runID).toBeString()
       yield* Effect.yieldNow
       expect(observations).toContain("state")
@@ -80,7 +80,7 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       agent = "sisyphus-junior"
       const refused = yield* Effect.exit(Effect.forEach(before, (hook) => hook({ tool: "subagent", agent, sessionID: "owner", id: "blocked", messageID: "message", input: { agent: "hephaestus", prompt: "not allowed" } })))
       expect(refused._tag).toBe("Failure")
-      const snapshot = yield* call({ action: "snapshot", run_id: runID })
+      const snapshot = yield* call("flow_inspect", { run_id: runID, verbose: true })
       expect(JSON.parse((snapshot as { content: string }).content).run.nodes).toHaveLength(1)
       expect(observations).toContain("rpc")
     })))

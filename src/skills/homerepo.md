@@ -104,7 +104,7 @@ Check duplicate IDs before proposing this opt-in setup; reuse installed equivale
 - **Personal Home Repo (default):** recommend general frontend skills globally
   in `~/.agents/skills/`; add `--global` to the selected install command.
   They then work in Home Repo sessions, standalone single-repo sessions, and
-  cross-repo `iolaus_flow` runs targeting sibling `reference` repos. A sibling
+  cross-repo Flow runs targeting sibling `reference` repos. A sibling
   Home Repo's `.agents/skills/` is not discovered from sibling repos.
 - **Team-shared Home Repo:** offer versioned `<home>/.agents/skills/`; run the
   selected command from `<home>` without `--global`. Single-repo sessions
@@ -169,7 +169,9 @@ working directory; if live inspection is unavailable, report that boundary.
 The `AGENTS.md` outline must include the tiers/exclusions and a dual-track
 workflow: start in Home Repo for cross-repo planning (Prometheus `/hyperplan`),
 multi-repo `/start-work` tickets with `**Repo:** <alias>`, cross-repo
-`iolaus_flow`, protocol alignment, multi-repo PR/release checks, and
+Flow authoring via Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`,
+runtime inspection and operations via native `flow_inspect` / `flow_control`,
+protocol alignment, multi-repo PR/release checks, and
 cross-service debugging. Start in an individual repo or feature worktree
 for single-repo features and tests.
 

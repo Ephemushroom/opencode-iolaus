@@ -1,0 +1,30 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃
+
+   ‹ All flows                                                              ✕
+  ! Responsive seven parallel cards who... truncate on an eighty-column screen
+  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+  Outcome: completed · review has no verdict (7/7 settled)
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ! p1 · Parallel card 1                                       »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │ RESULT_LINE_52                                                           │
+  │ RESULT_LINE_53                                                           │
+  │ RESULT_LINE_54                                                           │
+  │ RESULT_LINE_55                                                           │
+  │ RESULT_LINE_56                                                           │
+  │ RESULT_LINE_57                                                           │
+  │ RESULT_LINE_58                                                           │
+  │ RESULT_LINE_59                                                           │
+  │ RESULT_LINE_60                                                           │
+  │ RESULT_END                                                             █ │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task · Bksp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-respon…/sandbox-nzMeZ6/project:main  15 (0%) · $0.00  ctrl+p commands
+

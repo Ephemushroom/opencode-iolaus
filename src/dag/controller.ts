@@ -607,7 +607,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
   const executionRequests = (runID: string, node: DagNodeRecord, foreign = false) => requestsForExecution(store.steering(runID, foreign), node)
 
   const schedulable = (run: DagRunRecord): Effect.Effect<void, DagValidationError> => run.definition.observed
-    ? Effect.fail(new DagValidationError("This run records native subagent calls; it cannot be retried, resumed or amended. Call the subagent again, or build an iolaus_flow definition when the work needs scheduling."))
+    ? Effect.fail(new DagValidationError("This run records native subagent calls; it cannot be retried, resumed or amended. Call the subagent again, or use tools.flow.start in Code Mode when the work needs scheduling."))
     : Effect.void
 
   const checkAtlas = (run: DagRunRecord, definition: DagDefinition): Effect.Effect<void, DagValidationError> => validated(() => {

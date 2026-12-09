@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -91,23 +92,23 @@ const mock = http.createServer(async (req, res) => {
     let text = "RESPONSIVE_QA_READY", call
     if (node) text = node === "1" ? longResult : `SHORT_RESULT_${node}`
     else if (part) text = `FORK_RESULT_${part}`
-    else if (tools.includes("iolaus_flow")) {
+    else if (tools.includes("flow_inspect")) {
       // Each user turn creates its own flow: only this turn's tool results say whether it already exists.
       const lastUser = input.findLastIndex((item) => item?.type === "message" && item.role === "user")
       const turn = lastUser >= 0 ? input.slice(lastUser) : input
       const user = JSON.stringify(input[lastUser] ?? "")
       const forkTurn = user.includes("Create the FORK_JOIN_QA flow")
       const responsiveTurn = user.includes("Create the responsive seven parallel QA DAG")
-      const prior = turn.filter((item) => item?.type === "function_call_output").at(-1)?.output
+      const prior = turn.filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type ?? "")).at(-1)?.output
       let result
       if (typeof prior === "string") {
         try { result = JSON.parse(prior); if (result?.run && result?.events) result = result.run }
         catch (error) { throw new Error(`Mock received invalid tool result: ${String(error)}`) }
       }
-      if (!result && (forkTurn || responsiveTurn)) call = { name: "iolaus_flow", args: { action: "create", definition: forkTurn ? fork : definition } }
+      if (!result && (forkTurn || responsiveTurn)) call = flowCommand({ action: "create", definition: forkTurn ? fork : definition })
       else if (result?.status === "running" || result?.status === "paused") {
         await sleep(500)
-        call = { name: "iolaus_flow", args: { action: "snapshot", run_id: result.runID } }
+        call = flowCommand({ action: "snapshot", run_id: result.runID })
       }
     }
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })

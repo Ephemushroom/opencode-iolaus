@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]                                         IOLAUS_TUI_QA_DONE
+
+      ‹ All flows                                                                                                                                        ✕
+     ✓ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 6/6 · gen 2 · done in 38s · Review passed 2/3
+
+                                                         ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓                                                     █
+                                                         ┃ › plan                                   ┃                                                     █
+                                                         ┃ Write the plan                           ┃                                                     █
+                                                         ┃ ◎ prometheus                             ┃                                                     █
+                                                         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛                                                     █
+                                                                              │                                                                           █
+                                                                              ▼                                                                           █
+                                                         ╭─ ✗ Review failed #1 ─────────────────────╮                                                     █
+                                                         │ ↓ review                               ⚖ │                                                     █
+                                                         │ Review the plan                          │                                                     █
+                                                         │ ◎ momus                                  │                                                     █
+                                                         ╰──────────────────────────────────────────╯                                                     █
+                                                                              │                                                                           █
+                                                                              ▼                                                                           █
+                                                         ╭─ ✓ Done ─────────────────────────────────╮                                                     █
+                                                         │   plan1                                  │                                                     █
+                                                         │ Fix round 1                              │                                                     █
+                                                         │ ◎ prometheus                             │                                                     █
+                                                         ╰──────────────────────────────────────────╯                                                     █
+                                                                              │                                                                           █
+                                                                              ▼                                                                           █
+                                                         ╭─ ✓ Review passed #2 ─────────────────────╮                                                     █
+                                                         │   review1                              ⚖ │                                                     █
+                                                         │ Review round 1                           │                                                     █
+                                                         │ ◎ momus                                  │                                                     █
+                                                         ╰──────────────────────────────────────────╯                                                     ▀
+                                                                              │
+                                                                              ▼
+                                                         ╭─ ✓ Done ─────────────────────────────────╮
+                                                         │   approve                              ◇ │
+                                                         │ Approve the plan                         │
+  ┃                                                      │ human · gate                             │
+  ┃
+  ┃  ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-to…/.iolaus/evidence/flow-tools-refactor/tui/sandbox-lemT8n/project:main  15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-lemT8n/project:main
+

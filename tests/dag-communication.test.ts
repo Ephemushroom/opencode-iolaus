@@ -614,7 +614,7 @@ test.each([true, false])("continuation STOP emits one waking rethink notice, gat
     expect(notice?.resume).toBe(true)
     expect(notice?.text).toContain("after 2 failed review rounds (review node review1), continuation judge review-judge decided NOT to enter round 3 of 3")
     expect(notice?.text).toContain("Stop patching and do NOT launch another fix loop")
-    expect(notice?.text).toContain("snapshot or node (review-judge and review1)")
+    expect(notice?.text).toContain("flow_inspect with run_id and node_id (review-judge and review1)")
     expect(notice?.text).toContain("root cause and alternative paths")
   }
 })

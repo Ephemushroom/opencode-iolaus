@@ -156,7 +156,7 @@ test("interrupt preflight protects Flow targets and fails closed outside the cal
       expect(Exit.isFailure(result)).toBe(true)
       const message = Exit.isFailure(result) ? Cause.pretty(result.cause) : ""
       expect(message).toContain("[iolaus flow]")
-      expect(message).toContain('iolaus_flow action: "cancel"')
+      expect(message).toContain('flow_control action: "cancel"')
       if (caller === "owner") expect(message).toContain('run_id: "flow"')
       else expect(message).toContain("Ask the owning Flow session")
     }

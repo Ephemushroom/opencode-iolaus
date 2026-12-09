@@ -1,0 +1,28 @@
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/global-explore/iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/global-explore/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/global-explore/iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":false,"startWork":false}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":true,"configured":true}
+{"event":"iolaus.agent.replaced","agent":"explore","previous":"Explore"}
+{"event":"iolaus.agent.model","agent":"explore","name":"Explore","model":"ds-bryan/deepseek-v4-flash","variant":"max","source":"config"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.dag.run.started","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","generation":1,"nodeID":"1-global-model-route","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da58fda5effewkwRhx6afT5uPZ","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","nodeID":"1-global-model-route","agent":"explore","nested":false}
+{"event":"iolaus.dag.node.started","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","generation":1,"nodeID":"1-global-model-route","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"explore","model":"ds-bryan/deepseek-v4-flash","sessionID":"ses_da58fd93cffebde3FHsaOWAYF3"}
+{"event":"iolaus.dag.node.completed","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","generation":1,"nodeID":"1-global-model-route","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"ca754705-a3fb-47a9-96a5-5a0fcb4630bc","generation":1,"sequence":5}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-global-config-Cjh16Y/global-explore/project"}

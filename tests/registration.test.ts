@@ -8,7 +8,7 @@ import type { SessionContext } from "@opencode/plugin/effect/session"
 import { Session } from "@opencode/schema/session"
 import { registerAgents, registerModes, agentMarker, categoryMarker, modeDispatchText } from "../src/host/registration"
 import { evaluate } from "../src/ast-grep/permissions"
-import { FLOW_TOOL_NAME } from "../src/dag/tool"
+import { FLOW_PERMISSION } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
 import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX, skillLocation } from "../src/host/context"
@@ -70,7 +70,7 @@ test("specialists follow OMO's per-agent deny lists", async () => {
   }
   for (const name of ["oracle", "explore", "librarian"]) {
     expect(permission(name, "subagent")).toBe("deny")
-    expect(permission(name, FLOW_TOOL_NAME)).toBe("deny")
+    expect(permission(name, FLOW_PERMISSION)).toBe("deny")
   }
   for (const name of ["metis", "momus"]) expect(permission(name, "subagent")).toBe("allow")
   expect(permission("multimodal-looker", "read")).toBe("allow")
@@ -220,18 +220,18 @@ test("composeContext canonicalizes symlinked project roots and skill files", asy
 
 test("the routing gate is reserved for the top-level Sisyphus orchestrator", async () => {
   const sisyphus = context("sisyphus")
-  sisyphus.tools.iolaus_flow = sisyphus.tools.read
+  sisyphus.tools.flow_inspect = sisyphus.tools.read
   await Effect.runPromise(composeContext(sisyphus, catalogs, parseOptions({})))
   expect(sisyphus.system[0].text).toContain("<iolaus-delegation-routing>")
 
   const worker = context("hephaestus")
-  worker.tools.iolaus_flow = worker.tools.read
+  worker.tools.flow_inspect = worker.tools.read
   await Effect.runPromise(composeContext(worker, catalogs, parseOptions({})))
   expect(worker.system[0].text).not.toContain("<iolaus-delegation-routing>")
   expect(worker.system[0].text).toContain("Do not create a flow of your own")
   for (const session of [{ parentID: "ses_parent" }, { metadata: { iolaus_dag_node: "implement" } }]) {
     const child = context()
-    child.tools.iolaus_flow = child.tools.read
+    child.tools.flow_inspect = child.tools.read
     const nested = { ...catalogs, session: { get: () => Effect.succeed(session) } } as never as typeof catalogs
     await Effect.runPromise(composeContext(child, nested, parseOptions({})))
     expect(child.system[0].text).not.toContain("<iolaus-delegation-routing>")
@@ -346,7 +346,7 @@ test("ultrawork context pins explicit tier and review flags from the latest real
       { role: "user", content: [{ type: "text", text: "Flow completed" }], metadata: { iolaus_flow_notice: "notice" } },
     ]
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
-    const template = event.system.at(-1)!.text.match(/and template (\{.*\}); do not start/)![1]
+    const template = event.system.at(-1)!.text.match(/tools\.flow\.template\((\{.*\})\); do not start/)![1]
     expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
   }
 })

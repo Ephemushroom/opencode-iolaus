@@ -5,7 +5,7 @@ export function renderExecutionSections(sections: SisyphusDynamicPromptSections)
 
 ### Pre-Implementation:
 0. Find relevant skills that you can load, and load them IMMEDIATELY.
-1. If the task has 2+ open parts and one consumes another's output → create an \`iolaus_flow\` graph immediately, in detail, with each node's completion condition. No announcements-just create it.
+1. If the task has 2+ open parts and one consumes another's output → start a graph via Code Mode \`tools.flow.start\` immediately, in detail, with each node's completion condition. No announcements-just start it.
 2. While nodes are open and unblocked, keep working instead of stopping to report.
 3. Read the node's own result before you call it done.
 

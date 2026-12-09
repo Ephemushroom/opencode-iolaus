@@ -1,0 +1,55 @@
+   QA_DONE                       +
+     ↳ Quick finished · Native parent
+                                                                                                                                       QA_DONE
+     QA_DONE
+                                                                                                                                       Context
+     Build · GPT-5.5 · 297ms · 3750.0 tok/s                                                                                            15 tokens
+                                                                                                                                       0% used
+     ↳ Quick finished · Independent                                                                                                    $0.01 spent
+
+     QA_DONE                                                                                                                            Iolaus
+
+     Build · GPT-5.5 · 326ms · 4000.0 tok/s                                                                                             Recent
+                                                                                                                                        ✓ Flow · Source A
+  ┃                                                                                                                                       1/1 · done in 1s
+  ┃  QA_PLAN:                                                                                                                           ✓ Flow · Source B
+  ┃  W1t7Im5hbWUiOiJleGVjdXRlIiwiYXJncyI6eyJjb2RlIjoicmV0dXJuIGF3YWl0IHRvb2xzLmZsb3cuc3RhcnQoe1wibmFtZVwiOlwiU291cmNlIEFcIixcIm5v         1/1 · done in 1s
+  ┃  ZGVzXCI6W3tcImlkXCI6XCJ3b3JrXCIsXCJhZ2VudFwiOlwicXVpY2tcIixcInByb21wdFwiOlwiUUFfUExBTjpXMXQ3SW01aGJXVWlPaUp6ZFdKaFoyVnVkQ0lz       ✓ Calls · flow 899a3dfe
+  ┃  SW1GeVozTWlPbnNpWVdkbGJuUWlPaUp4ZFdsamF5SXNJbVJsYzJOeWFYQjBhVzl1SWpvaVUyOTFjbU5sSUVFZ1kyaHBiR1FpTENKd2NtOXRjSFFpT2lKUlFWOVFU         2/2 · done in 0s
+  ┃  RUZPT2xjeGREZEpiVFZvWWxkVmFVOXBTbnBrVjBwb1dqSldkV1JEU1hOSmJVWjVXak5OYVU5dWMybFpWMlJzWW01UmFVOXBTbmhrVjJ4cVlYbEpjMGx0VW14ak1r
+  ┃  NTVZVmhDTUdGWE9YVkphbTlwVWpOS2FHSnRVbXBoUjJ4eldrTkpjMGx1UW5saU1qRjNaRU5KTmtsclRrbFRWWGhGV0RBNVRFbHVNVGxZVmpBOUluMTlYVjA9XCIs        ◈ All flows 7          ctrl+x d ›
+  ┃  XCJkZXBlbmRzT25cIjpbXX1dfSkifX0seyJuYW1lIjoiZXhlY3V0ZSIsImFyZ3MiOnsiY29kZSI6InJldHVybiBhd2FpdCB0b29scy5mbG93LnN0YXJ0KHtcIm5h
+  ┃  bWVcIjpcIlNvdXJjZSBCXCIsXCJub2Rlc1wiOlt7XCJpZFwiOlwid29ya1wiLFwiYWdlbnRcIjpcInF1aWNrXCIsXCJwcm9tcHRcIjpcIlFBX1BMQU46VzF0N0lt
+  ┃  NWhiV1VpT2lKemRXSmhaMlZ1ZENJc0ltRnlaM01pT25zaVlXZGxiblFpT2lKeGRXbGpheUlzSW1SbGMyTnlhWEIwYVc5dUlqb2lVMjkxY21ObElFSWdZMmhwYkdR
+  ┃  aUxDSndjbTl0Y0hRaU9pSlJRVjlRVEVGT09sY3hkRGRKYlRWb1lsZFZhVTlwU25wa1YwcG9XakpXZFdSRFNYTkpiVVo1V2pOTmFVOXVjMmxaVjJSc1ltNVJhVTlw
+  ┃  U25oa1YyeHFZWGxKYzBsdFVteGpNazU1WVZoQ01HRlhPWFZKYW05cFVqTkthR0p0VW1waFIyeHpXa05KYzBsdVFubGlNakYzWkVOSk5rbHJUa2xUVlhoRldEQTVU
+  ┃  RWx1TVRsWVZqQTlJbjE5WFYwPVwiLFwiZGVwZW5kc09uXCI6W119XX0pIn19XV0=
+  ┃
+
+     + 2 tools
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_DONE
+
+     Build · GPT-5.5 · 199ms · 1111.1 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_DONE
+
+     Build · GPT-5.5 · 644ms · 1500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_DONE
+
+     Build · GPT-5.5 · 669ms · 1666.7 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tool…/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands    /…/subage…/sandbox-24HHsZ/project:main
+

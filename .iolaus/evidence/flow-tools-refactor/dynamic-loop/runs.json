@@ -1,0 +1,1139 @@
+[
+  {
+    "runID": "dee9dc3c-cdd9-4f34-97ae-893311fcf7a4",
+    "name": "dynamic",
+    "generation": 2,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796813377268,
+    "updatedAt": 1796813377661,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_da593b0f5ffe7uwxx1xmo53EJR",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da593b0f5ffe7uwxx1xmo53EJR",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing validation\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593b0f5ffe7uwxx1xmo53EJR",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "pass",
+          "round": 2
+        },
+        "sessionID": "ses_da593b0f5ffe7uwxx1xmo53EJR",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      }
+    ]
+  },
+  {
+    "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+    "name": "raw-loop-gate",
+    "generation": 2,
+    "status": "paused",
+    "reviewRounds": 3,
+    "createdAt": 1796813377740,
+    "updatedAt": 1796813378119,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing validation\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "pass",
+          "round": 2
+        },
+        "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      },
+      {
+        "id": "accept",
+        "title": "Approve",
+        "status": "waiting_approval",
+        "kind": "gate",
+        "agent": "",
+        "model": "",
+        "attempt": 1,
+        "dependsOn": [
+          "review1"
+        ],
+        "prompt": "Approve \"raw-loop-gate\"?"
+      }
+    ]
+  },
+  {
+    "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+    "ownerSessionID": "ses_da593af52ffeBYXMFT60fN0xAv",
+    "name": "raw-loop-gate",
+    "definition": {
+      "loop": {
+        "executorPrompt": "QA_LOOP_CHILD:fix",
+        "failIncludes": "VERDICT: FAIL",
+        "fix": "work",
+        "maxRounds": 3,
+        "passIncludes": "VERDICT: PASS",
+        "review": "review",
+        "reviewerPrompt": "QA_LOOP_CHILD:review-next",
+        "tail": [
+          "accept"
+        ]
+      },
+      "maxParallel": 1,
+      "name": "raw-loop-gate",
+      "nodes": [
+        {
+          "agent": "visual-engineering",
+          "dependsOn": [],
+          "id": "work",
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:work"
+        },
+        {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "work"
+          ],
+          "id": "review",
+          "inputs": [
+            {
+              "node": "work"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:review-first",
+          "review": true,
+          "sessionFrom": "work",
+          "sessionFromInferred": true
+        },
+        {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "review"
+          ],
+          "id": "work1",
+          "inputs": [
+            {
+              "node": "work"
+            },
+            {
+              "node": "review"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:fix",
+          "sessionFrom": "work",
+          "title": "Fix round 1"
+        },
+        {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "work1"
+          ],
+          "id": "review1",
+          "inputs": [
+            {
+              "node": "work1"
+            },
+            {
+              "node": "review"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+          "review": true,
+          "sessionFrom": "work1",
+          "sessionFromInferred": true,
+          "title": "Review round 1"
+        },
+        {
+          "dependsOn": [
+            "review1"
+          ],
+          "id": "accept",
+          "kind": "gate",
+          "prompt": "Approve \"raw-loop-gate\"?",
+          "title": "Approve",
+          "when": {
+            "any": [
+              {
+                "field": "text",
+                "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                "node": "review1"
+              },
+              {
+                "all": [
+                  {
+                    "not": {
+                      "exists": true,
+                      "field": "text",
+                      "node": "review1"
+                    }
+                  },
+                  {
+                    "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                    "node": "review1"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "fingerprint": "74138cdd78fa904b0a5cfa7502aa75d16c1ea69d253bd5d19a0eef0349332897",
+    "generation": 2,
+    "status": "completed",
+    "createdAt": 1796813377740,
+    "updatedAt": 1796813378207,
+    "nodes": [
+      {
+        "definition": {
+          "agent": "visual-engineering",
+          "dependsOn": [],
+          "id": "work",
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:work"
+        },
+        "fingerprint": "44c70f86fdab6b2aa4abcf15d251d525d0a5346c2c32c3c85df082cee9fa2db0",
+        "status": "completed",
+        "attempt": 1,
+        "runtime": {
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "receiptWatermark": 0,
+          "turnMessageID": "msg_14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+        },
+        "result": {
+          "attempt": 1,
+          "createdAt": 1796813377819,
+          "generation": 1,
+          "inputRevision": 0,
+          "nodeID": "work",
+          "payload": {
+            "text": "QA_LOOP_WORK_DONE"
+          },
+          "provenance": {
+            "agent": "visual-engineering",
+            "execution": {
+              "attempt": 1,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+              "identity": {
+                "agent": "visual-engineering",
+                "model": "openai/gpt-5.5",
+                "token": "14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+              },
+              "nodeID": "work",
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+              "turnMessageID": "msg_14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+            },
+            "model": "openai/gpt-5.5",
+            "parentNodeIDs": []
+          },
+          "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+          },
+          "nodeID": "work",
+          "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+          "turnMessageID": "msg_14c9183484d08d39830df41485bcb97476364b96dbbfdadca56c6f850414944f"
+        },
+        "createdAt": 1796813377740,
+        "updatedAt": 1796813377819
+      },
+      {
+        "definition": {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "work"
+          ],
+          "id": "review",
+          "inputs": [
+            {
+              "node": "work"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:review-first",
+          "review": true,
+          "sessionFrom": "work",
+          "sessionFromInferred": true
+        },
+        "fingerprint": "8a7d1635f3209f31c61e8a46909af9676ee577a71b926995e09830f49200c918",
+        "status": "completed",
+        "attempt": 1,
+        "runtime": {
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "receiptWatermark": 0,
+          "turnMessageID": "msg_2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+        },
+        "result": {
+          "attempt": 1,
+          "createdAt": 1796813377888,
+          "generation": 1,
+          "inputRevision": 0,
+          "nodeID": "review",
+          "payload": {
+            "text": "Inspected fixture.txt.\nBlocker: missing validation\nVERDICT: FAIL"
+          },
+          "provenance": {
+            "agent": "visual-engineering",
+            "execution": {
+              "attempt": 1,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+              "identity": {
+                "agent": "visual-engineering",
+                "model": "openai/gpt-5.5",
+                "token": "2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+              },
+              "nodeID": "review",
+              "reusedFrom": {
+                "nodeID": "work",
+                "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+              },
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+              "turnMessageID": "msg_2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+            },
+            "model": "openai/gpt-5.5",
+            "parentNodeIDs": [
+              "work"
+            ],
+            "sessionReusedFrom": {
+              "nodeID": "work",
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+            }
+          },
+          "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+          },
+          "nodeID": "review",
+          "reusedFrom": {
+            "nodeID": "work",
+            "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+          },
+          "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+          "turnMessageID": "msg_2e5adba23c603e7567efe07484f79f0be60b326c8cc6e6858ff682bf8dd2e4ed"
+        },
+        "createdAt": 1796813377740,
+        "updatedAt": 1796813377888
+      },
+      {
+        "definition": {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "review"
+          ],
+          "id": "work1",
+          "inputs": [
+            {
+              "node": "work"
+            },
+            {
+              "node": "review"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:fix",
+          "sessionFrom": "work",
+          "title": "Fix round 1"
+        },
+        "fingerprint": "82a4469908e85591dde496114963371c9eb73cc072bb56c07a337cc4f7fa90b7",
+        "status": "completed",
+        "attempt": 1,
+        "runtime": {
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "receiptWatermark": 0,
+          "turnMessageID": "msg_bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+        },
+        "result": {
+          "attempt": 1,
+          "createdAt": 1796813378087,
+          "generation": 2,
+          "inputRevision": 0,
+          "nodeID": "work1",
+          "payload": {
+            "text": "QA_LOOP_FIX_DONE"
+          },
+          "provenance": {
+            "agent": "visual-engineering",
+            "execution": {
+              "attempt": 1,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+              "identity": {
+                "agent": "visual-engineering",
+                "model": "openai/gpt-5.5",
+                "token": "bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+              },
+              "nodeID": "work1",
+              "reusedFrom": {
+                "nodeID": "work",
+                "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+              },
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+              "turnMessageID": "msg_bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+            },
+            "model": "openai/gpt-5.5",
+            "parentNodeIDs": [
+              "review"
+            ],
+            "sessionReusedFrom": {
+              "nodeID": "work",
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+            }
+          },
+          "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+          },
+          "nodeID": "work1",
+          "reusedFrom": {
+            "nodeID": "work",
+            "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+          },
+          "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+          "turnMessageID": "msg_bb35553ae94763cf0b6694bfb3ed356495af82f6c24f3627aeb2dbd3add0576a"
+        },
+        "createdAt": 1796813377889,
+        "updatedAt": 1796813378087
+      },
+      {
+        "definition": {
+          "agent": "visual-engineering",
+          "dependsOn": [
+            "work1"
+          ],
+          "id": "review1",
+          "inputs": [
+            {
+              "node": "work1"
+            },
+            {
+              "node": "review"
+            }
+          ],
+          "model": "openai/gpt-5.5",
+          "prompt": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+          "review": true,
+          "sessionFrom": "work1",
+          "sessionFromInferred": true,
+          "title": "Review round 1"
+        },
+        "fingerprint": "3d51e32c63815f18ee810084b0fdb32451ccf263870570099606c814038a03a2",
+        "status": "completed",
+        "attempt": 1,
+        "runtime": {
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "receiptWatermark": 0,
+          "turnMessageID": "msg_18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+        },
+        "result": {
+          "attempt": 1,
+          "createdAt": 1796813378118,
+          "generation": 2,
+          "inputRevision": 0,
+          "nodeID": "review1",
+          "payload": {
+            "text": "Inspected fixture.txt.\nVERDICT: PASS"
+          },
+          "provenance": {
+            "agent": "visual-engineering",
+            "execution": {
+              "attempt": 1,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+              "identity": {
+                "agent": "visual-engineering",
+                "model": "openai/gpt-5.5",
+                "token": "18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+              },
+              "nodeID": "review1",
+              "reusedFrom": {
+                "nodeID": "work1",
+                "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+              },
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+              "turnMessageID": "msg_18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+            },
+            "model": "openai/gpt-5.5",
+            "parentNodeIDs": [
+              "work1"
+            ],
+            "sessionReusedFrom": {
+              "nodeID": "work1",
+              "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+            }
+          },
+          "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+          },
+          "nodeID": "review1",
+          "reusedFrom": {
+            "nodeID": "work1",
+            "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou"
+          },
+          "sessionID": "ses_da593af27ffeSUHm1MP7ndX1Ou",
+          "turnMessageID": "msg_18583f3f279a539b3fa6a6e5309c97d6b8ab4c23091e56d7a1422cd4d3d28c9e"
+        },
+        "createdAt": 1796813377889,
+        "updatedAt": 1796813378118
+      },
+      {
+        "definition": {
+          "dependsOn": [
+            "review1"
+          ],
+          "id": "accept",
+          "kind": "gate",
+          "prompt": "Approve \"raw-loop-gate\"?",
+          "title": "Approve",
+          "when": {
+            "any": [
+              {
+                "field": "text",
+                "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                "node": "review1"
+              },
+              {
+                "all": [
+                  {
+                    "not": {
+                      "exists": true,
+                      "field": "text",
+                      "node": "review1"
+                    }
+                  },
+                  {
+                    "matches": "(?:^|[\\r\\n\\u2028\\u2029])(?=[^\\r\\n\\u2028\\u2029]*\\S)[^\\r\\n\\u2028\\u2029]*VERDICT: PASS[^\\r\\n\\u2028\\u2029]*\\s*$",
+                    "node": "review1"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "fingerprint": "c36c227e7dba4980523d49f334af7ae7b99a0316d765363d9b263648bd4fe7f9",
+        "status": "completed",
+        "attempt": 1,
+        "result": {
+          "attempt": 1,
+          "createdAt": 1796813378207,
+          "generation": 2,
+          "nodeID": "accept",
+          "payload": {
+            "decision": "approved",
+            "note": "QA user approves the passing repair"
+          },
+          "provenance": {
+            "agent": "human",
+            "model": "gate",
+            "parentNodeIDs": [
+              "review1"
+            ]
+          },
+          "runID": "deb3cb74-9c34-4963-baa2-b6f5b65408b0",
+          "status": "completed"
+        },
+        "createdAt": 1796813377740,
+        "updatedAt": 1796813378207
+      }
+    ]
+  },
+  {
+    "runID": "53b29026-0819-4944-bd2f-190698ea850d",
+    "name": "goal-review: QA_LOOP_TEMPLATE",
+    "generation": 1,
+    "status": "completed",
+    "reviewRounds": 3,
+    "createdAt": 1796813378306,
+    "updatedAt": 1796813378433,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "Achieve this goal end to end and report what changed and how you verified it.\n\nGOAL:\nQA_LOOP_TEMPLATE",
+        "sessionID": "ses_da593acf5ffeqNfugGM3Cyvydw",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "Review the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either \"VERDICT: PASS\" or \"VERDICT: FAIL\", followed by nothing else.\n\nThe work passes only if the goal is met, the reported verification is real (commands and outputs, not claims), and nothing out of scope was changed.\n\nGOAL:\nQA_LOOP_TEMPLATE\nInspect actual files and diffs and run relevant checks rather than trusting the report alone.",
+        "review": {
+          "verdict": "pass",
+          "round": 1
+        },
+        "sessionID": "ses_da593acf5ffeqNfugGM3Cyvydw",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nVERDICT: PASS\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      }
+    ]
+  },
+  {
+    "runID": "a1fe56e8-1f7c-4362-9f7f-308826b08ffb",
+    "name": "exhausted",
+    "generation": 2,
+    "status": "failed",
+    "reviewRounds": 2,
+    "createdAt": 1796813378600,
+    "updatedAt": 1796813378804,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_da593abcfffehfLs07mfWCs1n4",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da593abcfffehfLs07mfWCs1n4",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing validation\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593abcfffehfLs07mfWCs1n4",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_da593abcfffehfLs07mfWCs1n4",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing integration\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      }
+    ]
+  },
+  {
+    "runID": "7c63f06a-793c-4d6e-952d-6429a7535e16",
+    "name": "judge-stop",
+    "generation": 3,
+    "status": "failed",
+    "reviewRounds": 3,
+    "createdAt": 1796813378882,
+    "updatedAt": 1796813379049,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing validation\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_da593aab5ffeFC4zM0sr0ROcpx",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing integration\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      },
+      {
+        "id": "review-judge",
+        "title": "Judge round 3",
+        "status": "completed",
+        "kind": "judge",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review1"
+        ],
+        "task": "Inspect the work and review history across rounds 1..2 in <iolaus-dag-inputs>. Decide whether entering final round 3 is likely to converge cleanly. If so, briefly state what the next fix must focus on and choose DECISION: CONTINUE. If blockers are repeating, expanding, or exposing a specification or approach flaw, explain the root cause for the user and choose DECISION: STOP. End with exactly one line: DECISION: CONTINUE or DECISION: STOP.",
+        "sessionID": "judge:review-judge:1:1796813379047",
+        "result": "{\"text\":\"QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\\nDECISION: STOP\"}",
+        "resultAttempt": 1
+      }
+    ]
+  },
+  {
+    "runID": "3b51cba0-5860-429b-b90e-5e3912faf61d",
+    "name": "judge-continue",
+    "generation": 4,
+    "status": "failed",
+    "reviewRounds": 3,
+    "createdAt": 1796813379121,
+    "updatedAt": 1796813379348,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_LOOP_CHILD:work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_LOOP_CHILD:work",
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"QA_LOOP_WORK_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project"
+      },
+      {
+        "id": "review",
+        "title": "QA_LOOP_CHILD:review-first",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_LOOP_CHILD:review-first",
+        "review": {
+          "verdict": "fail",
+          "round": 1
+        },
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing validation\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "work1",
+        "title": "Fix round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work"
+        }
+      },
+      {
+        "id": "review1",
+        "title": "Review round 1",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work1"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "fail",
+          "round": 2
+        },
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing integration\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      },
+      {
+        "id": "review-judge",
+        "title": "Judge round 3",
+        "status": "completed",
+        "kind": "judge",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review1"
+        ],
+        "task": "Inspect the work and review history across rounds 1..2 in <iolaus-dag-inputs>. Decide whether entering final round 3 is likely to converge cleanly. If so, briefly state what the next fix must focus on and choose DECISION: CONTINUE. If blockers are repeating, expanding, or exposing a specification or approach flaw, explain the root cause for the user and choose DECISION: STOP. End with exactly one line: DECISION: CONTINUE or DECISION: STOP.",
+        "sessionID": "judge:review-judge:1:1796813379274",
+        "result": "{\"text\":\"QA_LOOP_JUDGE_FOCUS: correct the repeated specification mismatch\\nDECISION: CONTINUE\"}",
+        "resultAttempt": 1
+      },
+      {
+        "id": "work2",
+        "title": "Fix round 2",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "review-judge"
+        ],
+        "task": "QA_LOOP_CHILD:fix",
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"QA_LOOP_FIX_DONE\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work1"
+        }
+      },
+      {
+        "id": "review2",
+        "title": "Review round 2",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work2"
+        ],
+        "task": "QA_LOOP_CHILD:review-next\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.",
+        "review": {
+          "verdict": "fail",
+          "round": 3
+        },
+        "sessionID": "ses_da593a9c5ffepkov2VfklYFWFc",
+        "result": "{\"text\":\"Inspected fixture.txt.\\nBlocker: missing regression coverage\\nVERDICT: FAIL\"}",
+        "resultAttempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project",
+        "sessionReusedFrom": {
+          "nodeID": "work2"
+        }
+      }
+    ]
+  }
+]

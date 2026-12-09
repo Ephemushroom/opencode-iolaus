@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, spawnSync, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -74,7 +75,7 @@ function reply(body) {
   if (first.includes("QA_TEMPLATE")) return outputs.length ? { text: `TEMPLATE_DONE ${outputs.join(" ")}` } : { call: { name: "shell", args: { command: "pwd" } } }
   if (first.includes("QA_NESTED")) return outputs.length ? { text: "NESTED_DONE" } : { call: { name: "patch", args: { patchText: '*** Begin Patch\n*** Update File: packages/sub/a.ts\n@@\n-export const nested: number = 1\n+export const nested: number = "bad"\n*** End Patch' } } }
   const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
-  if (qaCase) return outputs.length ? { text: `QA_OWNER_${qaCase}` } : { call: { name: "iolaus_flow", args: cases[qaCase] } }
+  if (qaCase) return outputs.length ? { text: `QA_OWNER_${qaCase}` } : { call: flowCommand(cases[qaCase]) }
   const child = first.match(/QA_NODE:(\w+)/)?.[1]
   if (child === "join") {
     const context = `${body.instructions ?? ""}${JSON.stringify(body.input ?? [])}`

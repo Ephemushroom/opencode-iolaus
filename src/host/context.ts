@@ -20,6 +20,7 @@ import { DAG_MODE_TEMPLATES, modeDagInstruction, parseUltraworkDirective } from 
 import { flowChildContract, ROLE_CONTRACTS } from "../roles/contract"
 import { isTopLevel } from "../roles/tier"
 import { ASK_TOOL_NAME, type FlowChildContext } from "../dag/ask"
+import { FLOW_INSPECT_TOOL } from "../dag/tool"
 
 export function lastUserText(messages: SessionContext["messages"]): string {
   for (const message of [...messages].reverse()) {
@@ -119,7 +120,7 @@ export function composeContext(
       tools: categorizeTools(Object.keys(event.tools)),
     })
     const contract = ROLE_CONTRACTS[name]
-    const routing = name === "sisyphus" && !selectedMode && "iolaus_flow" in event.tools &&
+    const routing = name === "sisyphus" && !selectedMode && FLOW_INSPECT_TOOL in event.tools &&
       !scheduledChild && session !== undefined && isTopLevel(session)
     event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation: name !== "sisyphus-junior" && name !== "oracle" }) }
     trace("iolaus.agent.rendered", { agent: name, model, sessionID: event.sessionID })

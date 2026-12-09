@@ -1,0 +1,527 @@
+{
+  "homeRepo": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+  "repoA": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-a",
+  "repoB": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+  "handoffs": [
+    {
+      "marker": "move-work-a",
+      "bindings": [],
+      "execution": {
+        "attempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-a",
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "291dd4931abccc38f1894bbda296201291882f8e1e0c999aaa21b379b1049f42"
+        },
+        "nodeID": "work-a",
+        "sessionID": "ses_da5912860ffejgm4LETU0hhlMN",
+        "turnMessageID": "msg_291dd4931abccc38f1894bbda296201291882f8e1e0c999aaa21b379b1049f42"
+      },
+      "runtime": {
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "291dd4931abccc38f1894bbda296201291882f8e1e0c999aaa21b379b1049f42"
+        },
+        "initial": "admitted",
+        "inputRevision": 0,
+        "receiptWatermark": 0,
+        "turnMessageID": "msg_291dd4931abccc38f1894bbda296201291882f8e1e0c999aaa21b379b1049f42"
+      },
+      "session": {
+        "id": "ses_da5912860ffejgm4LETU0hhlMN",
+        "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+        "agent": "quick",
+        "model": {
+          "id": "gpt-5.5",
+          "providerID": "openai",
+          "variant": "default"
+        },
+        "cost": 0,
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "time": {
+          "created": 1796813543329,
+          "updated": 1796813543469,
+          "busy": 1796813543470
+        },
+        "title": "↳ Home Repo chained review · work-a",
+        "subpath": ".iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-a",
+        "metadata": {
+          "iolaus_dag_node": "work-a",
+          "iolaus_dag_attempt": 1,
+          "owner_session_id": "ses_da59128aaffeWVcaPhdGChipuI",
+          "iolaus_execution_token": "291dd4931abccc38f1894bbda296201291882f8e1e0c999aaa21b379b1049f42",
+          "iolaus_dag_run": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14"
+        },
+        "permissions": [
+          {
+            "action": "question",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "location": {
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-a"
+        }
+      }
+    },
+    {
+      "marker": "move-work-b",
+      "bindings": [],
+      "execution": {
+        "attempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "235f6b7153abb7ca879d17851dea08937f2993a641aca1bfb2d5d42c55a71f62"
+        },
+        "nodeID": "work-b",
+        "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "turnMessageID": "msg_235f6b7153abb7ca879d17851dea08937f2993a641aca1bfb2d5d42c55a71f62"
+      },
+      "runtime": {
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "235f6b7153abb7ca879d17851dea08937f2993a641aca1bfb2d5d42c55a71f62"
+        },
+        "initial": "admitted",
+        "inputRevision": 0,
+        "receiptWatermark": 0,
+        "turnMessageID": "msg_235f6b7153abb7ca879d17851dea08937f2993a641aca1bfb2d5d42c55a71f62"
+      },
+      "session": {
+        "id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+        "agent": "quick",
+        "model": {
+          "id": "gpt-5.5",
+          "providerID": "openai",
+          "variant": "default"
+        },
+        "cost": 0,
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "time": {
+          "created": 1796813543702,
+          "updated": 1796813543826,
+          "busy": 1796813543827
+        },
+        "title": "↳ Home Repo chained review · work-b",
+        "subpath": ".iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+        "metadata": {
+          "iolaus_dag_node": "work-b",
+          "iolaus_dag_attempt": 1,
+          "owner_session_id": "ses_da59128aaffeWVcaPhdGChipuI",
+          "iolaus_execution_token": "235f6b7153abb7ca879d17851dea08937f2993a641aca1bfb2d5d42c55a71f62",
+          "iolaus_dag_run": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14"
+        },
+        "permissions": [
+          {
+            "action": "question",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "location": {
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b"
+        }
+      }
+    },
+    {
+      "marker": "move-review",
+      "bindings": [
+        {
+          "node": "work-a",
+          "field": "payload",
+          "value": {
+            "text": "QA_DONE:move-work-a"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da5912860ffejgm4LETU0hhlMN"
+          }
+        }
+      ],
+      "execution": {
+        "attempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "c2a5334c0a4f6ab4f8fce70b5758a560bf9c1b941780f10c6bc5a26409319d61"
+        },
+        "nodeID": "review",
+        "reusedFrom": {
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project"
+          },
+          "nodeID": "work-b",
+          "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2"
+        },
+        "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "turnMessageID": "msg_c2a5334c0a4f6ab4f8fce70b5758a560bf9c1b941780f10c6bc5a26409319d61"
+      },
+      "runtime": {
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "c2a5334c0a4f6ab4f8fce70b5758a560bf9c1b941780f10c6bc5a26409319d61"
+        },
+        "initial": "admitted",
+        "inputRevision": 0,
+        "receiptWatermark": 2,
+        "turnMessageID": "msg_c2a5334c0a4f6ab4f8fce70b5758a560bf9c1b941780f10c6bc5a26409319d61"
+      },
+      "session": {
+        "id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+        "agent": "quick",
+        "model": {
+          "id": "gpt-5.5",
+          "providerID": "openai",
+          "variant": "default"
+        },
+        "cost": 0.0006000000000000001,
+        "tokens": {
+          "input": 30,
+          "output": 15,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "outcome": "succeeded",
+        "time": {
+          "created": 1796813543702,
+          "updated": 1796813544011,
+          "busy": 1796813544012,
+          "idle": 1796813543966
+        },
+        "title": "↳ Home Repo chained review · review",
+        "subpath": ".iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "metadata": {
+          "iolaus_dag_node": "review",
+          "iolaus_dag_attempt": 1,
+          "owner_session_id": "ses_da59128aaffeWVcaPhdGChipuI",
+          "iolaus_execution_token": "c2a5334c0a4f6ab4f8fce70b5758a560bf9c1b941780f10c6bc5a26409319d61",
+          "iolaus_dag_run": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14"
+        },
+        "permissions": [
+          {
+            "action": "question",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "location": {
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project"
+        }
+      }
+    },
+    {
+      "marker": "move-fix",
+      "bindings": [
+        {
+          "node": "work-a",
+          "field": "payload",
+          "value": {
+            "text": "QA_DONE:move-work-a"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da5912860ffejgm4LETU0hhlMN"
+          }
+        },
+        {
+          "node": "review",
+          "field": "payload",
+          "value": {
+            "text": "Handoff needs the requested fix.\nVERDICT: FAIL"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2"
+          }
+        }
+      ],
+      "execution": {
+        "attempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "bede1b8c4f7af8abd7adb277ee7f5c5dd1aeb2f7abb449a2e5d1ba5480dd3f54"
+        },
+        "nodeID": "work-b1",
+        "reusedFrom": {
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b"
+          },
+          "nodeID": "work-b",
+          "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2"
+        },
+        "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "turnMessageID": "msg_bede1b8c4f7af8abd7adb277ee7f5c5dd1aeb2f7abb449a2e5d1ba5480dd3f54"
+      },
+      "runtime": {
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "bede1b8c4f7af8abd7adb277ee7f5c5dd1aeb2f7abb449a2e5d1ba5480dd3f54"
+        },
+        "initial": "admitted",
+        "inputRevision": 0,
+        "receiptWatermark": 3,
+        "turnMessageID": "msg_bede1b8c4f7af8abd7adb277ee7f5c5dd1aeb2f7abb449a2e5d1ba5480dd3f54"
+      },
+      "session": {
+        "id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+        "agent": "quick",
+        "model": {
+          "id": "gpt-5.5",
+          "providerID": "openai",
+          "variant": "default"
+        },
+        "cost": 0.0012000000000000001,
+        "tokens": {
+          "input": 60,
+          "output": 30,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "outcome": "succeeded",
+        "time": {
+          "created": 1796813543702,
+          "updated": 1796813544295,
+          "busy": 1796813544295,
+          "idle": 1796813544139
+        },
+        "title": "↳ Home Repo chained review · work-b1",
+        "subpath": ".iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+        "metadata": {
+          "iolaus_dag_node": "work-b1",
+          "iolaus_dag_attempt": 1,
+          "owner_session_id": "ses_da59128aaffeWVcaPhdGChipuI",
+          "iolaus_execution_token": "bede1b8c4f7af8abd7adb277ee7f5c5dd1aeb2f7abb449a2e5d1ba5480dd3f54",
+          "iolaus_dag_run": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14"
+        },
+        "permissions": [
+          {
+            "action": "question",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "location": {
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b"
+        }
+      }
+    },
+    {
+      "marker": "move-review-next",
+      "bindings": [
+        {
+          "node": "work-a",
+          "field": "payload",
+          "value": {
+            "text": "QA_DONE:move-work-a"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da5912860ffejgm4LETU0hhlMN"
+          }
+        },
+        {
+          "node": "review",
+          "field": "payload",
+          "value": {
+            "text": "Handoff needs the requested fix.\nVERDICT: FAIL"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2"
+          }
+        }
+      ],
+      "execution": {
+        "attempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "d4e788cd1f1781356d241b154cbf60172db851c6b6d02fd3b59f62be175e6f46"
+        },
+        "nodeID": "review1",
+        "reusedFrom": {
+          "movedDirectory": {
+            "from": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/repo-b",
+            "to": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project"
+          },
+          "nodeID": "work-b1",
+          "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2"
+        },
+        "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "turnMessageID": "msg_d4e788cd1f1781356d241b154cbf60172db851c6b6d02fd3b59f62be175e6f46"
+      },
+      "runtime": {
+        "identity": {
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "token": "d4e788cd1f1781356d241b154cbf60172db851c6b6d02fd3b59f62be175e6f46"
+        },
+        "initial": "admitted",
+        "inputRevision": 0,
+        "receiptWatermark": 4,
+        "turnMessageID": "msg_d4e788cd1f1781356d241b154cbf60172db851c6b6d02fd3b59f62be175e6f46"
+      },
+      "session": {
+        "id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+        "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+        "agent": "quick",
+        "model": {
+          "id": "gpt-5.5",
+          "providerID": "openai",
+          "variant": "default"
+        },
+        "cost": 0.0018000000000000004,
+        "tokens": {
+          "input": 90,
+          "output": 45,
+          "reasoning": 0,
+          "cache": {
+            "read": 0,
+            "write": 0
+          }
+        },
+        "outcome": "succeeded",
+        "time": {
+          "created": 1796813543702,
+          "updated": 1796813544453,
+          "busy": 1796813544454,
+          "idle": 1796813544406
+        },
+        "title": "↳ Home Repo chained review · review1",
+        "subpath": ".iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "metadata": {
+          "iolaus_dag_node": "review1",
+          "iolaus_dag_attempt": 1,
+          "owner_session_id": "ses_da59128aaffeWVcaPhdGChipuI",
+          "iolaus_execution_token": "d4e788cd1f1781356d241b154cbf60172db851c6b6d02fd3b59f62be175e6f46",
+          "iolaus_dag_run": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14"
+        },
+        "permissions": [
+          {
+            "action": "question",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "location": {
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project"
+        }
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "id": 1,
+      "session_id": "ses_da5912860ffejgm4LETU0hhlMN",
+      "message_id": "msg_25a6ed8b40012PYkz5YoK7QkUC",
+      "call_id": "test_move-work-a",
+      "kind": "command",
+      "category": "test",
+      "summary": "bun test handoff.test.ts",
+      "ok": 1,
+      "issue_count": 0,
+      "created_at": 1796813543632
+    },
+    {
+      "id": 2,
+      "session_id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+      "message_id": "msg_25a6ed9dc001TsBSNB6s7Ywtvw",
+      "call_id": "test_move-work-b",
+      "kind": "command",
+      "category": "test",
+      "summary": "bun test handoff.test.ts",
+      "ok": 1,
+      "issue_count": 0,
+      "created_at": 1796813543929
+    },
+    {
+      "id": 3,
+      "session_id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+      "message_id": "msg_25a6eda8400159dz6efzDNQ70w",
+      "call_id": "test_move-review",
+      "kind": "command",
+      "category": "test",
+      "summary": "bun test handoff.test.ts",
+      "ok": 1,
+      "issue_count": 0,
+      "created_at": 1796813544102
+    },
+    {
+      "id": 4,
+      "session_id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+      "message_id": "msg_25a6edb95001x1bxfcYcXRufuE",
+      "call_id": "test_move-fix",
+      "kind": "command",
+      "category": "test",
+      "summary": "bun test handoff.test.ts",
+      "ok": 1,
+      "issue_count": 0,
+      "created_at": 1796813544371
+    },
+    {
+      "id": 5,
+      "session_id": "ses_da59126eaffeNzeHqQ8x79r3E2",
+      "message_id": "msg_25a6edc38001NjD31y5PtiKthZ",
+      "call_id": "test_move-review-next",
+      "kind": "command",
+      "category": "test",
+      "summary": "bun test handoff.test.ts",
+      "ok": 1,
+      "issue_count": 0,
+      "created_at": 1796813544531
+    }
+  ]
+}

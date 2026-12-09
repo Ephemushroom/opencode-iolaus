@@ -12,7 +12,7 @@
 
 | 档位 | 适用任务特征 | 推荐做法 | 验真方式 |
 |---|---|---|---|
-| **L0 · Trivial** | 错别字、单文件微调、明确局部问答 | **当前会话直接完成**，不派 `subagent`、不建 `iolaus_flow` | `edit`/`write`/`patch` 自动触发 `src/verify/` + 一条直接校验命令 |
+| **L0 · Trivial** | 错别字、单文件微调、明确局部问答 | **当前会话直接完成**，不派 `subagent`、不建 Flow | `edit`/`write`/`patch` 自动触发 `src/verify/` + 一条直接校验命令 |
 | **L1 · Light（默认）** | 已知模式、局部 bugfix、1–2 个文件常规修改 | 单个原生 `subagent`（优先 `quick` / `deep-low`）；仅当存在真实依赖、并行汇聚、worktree 隔离、断点恢复或人工审批门时，才用**无 Review 的轻量 Flow**（`tier: "light"` 或 `review: false`） | 自动校验 + 实现者真实测试输出 + 0-token `claim-receipt` 核验（不加额外 reviewer） |
 | **L2 · Heavy** | 新抽象设计、安全/鉴权、数据库 schema/迁移、并发/状态机、跨模块重构，或用户明确要求审查 | 使用带审查的 Flow（`tier: "heavy"` 或 `review: "agent"` / `"judge"`），配合同会话 Fix 与 Delta-Only 复审 | 独立审查节点 + 自动/命令收据 + 可选 `gate` 人工接受 |
 | **L3 · Spec / Multi-Repo** | Prometheus 编写的多 ticket 计划（`/start-work`）或 `/team` 多分支并行集成 | 所有 ticket / 分支完成后在末尾统一审查一次 + 单轮聚焦修复 + 人工 `accept` 门禁（不按 ticket 逐个审查） | 统一审查 + `accept` gate + `claim-receipt` |
@@ -59,7 +59,7 @@ ulw --no-review <task>
 
 ### 2.2 `template` 关键参数说明
 
-在 `iolaus_flow` 的 `action: "create"` 或 `action: "template"` 中，可在 `template` 对象传入以下参数：
+在 Code Mode 中调用 `tools.flow.template({...})`，直接传入以下参数（不再嵌套 `action` / `template` 对象）。默认启动 Flow；`dryRun: true` 仅返回展开后的 `definition`，可修改后交给 `tools.flow.start(definition)`：
 
 - `tier`: `"light" | "heavy"`
   - `ultrawork` 默认 `"light"`；其他 4 个模板默认 `"heavy"`。
@@ -77,90 +77,69 @@ ulw --no-review <task>
 - `reviewSessionMode`: `"fresh" | "same-session"`。所有模板的 agent 审查默认 `"same-session"`，包括显式 `tier: "heavy"`、`hyperplan`、`team`，在上游会话中切换 agent/模型。需要独立上下文时显式设置 `"fresh"`（展开为 `sessionFrom: false`）。judge 无会话，不受此参数影响。
 - `gate`: `boolean`（默认 `true`）。设为 `false` 可去掉人类审批门。
 
-### 2.3 完整 `iolaus_flow` JSON 示例
+### 2.3 Cut X 工具分层与完整示例
+
+Code Mode 的 `tools.flow.start`、`tools.flow.template`、`tools.flow.amend` 是 pinned 构图工具；`tools.flow.snapshot`、`tools.flow.node` 是非 pinned、只读批量查询工具。原生 `flow_inspect({run_id, node_id?, wait?, verbose?})` 默认返回摘要，`node_id` 读取完整节点，`verbose: true` 读取完整快照；`wait: true` 阻塞到终态，不能与 `node_id` 同用，也不应在需要处理 gate/问题时等待。原生 `flow_control` 的 `action` 为 `reply`、`approve`、`reject`、`steer`、`retry`、`cancel`、`resume`。七个工具共用权限 `"iolaus_flow"`，旧同名工具没有注册或别名。
+
+`src/dag/compile.ts` 编译结构化 DSL：`stages` 顺序执行，阶段内数组并行；未显式指定 `after` / `dependsOn` 的后续阶段自动依赖前一阶段并绑定其结果（gate 不自动绑定）。`after` 添加依赖和结果绑定，显式 `inputs` 覆盖自动绑定，`inputs: false` 关闭自动绑定。原始 `nodes` + `loop` 保留为自定义 `when` 分支的出口；`stages` 与 `nodes` 二选一。
 
 #### 示例 A：轻量无审查的自定义依赖与并行 Flow（推荐 L1 复杂协调场景）
 
 先并行跑两个只读检索节点，再汇聚到单个实现节点，由实现节点自行跑验证并凭借 `claim-receipt` 验真，无需任何 reviewer：
 
-```json
-{
-  "action": "create",
-  "definition": {
-    "name": "update settings validation",
-    "nodes": [
-      {
-        "id": "read",
-        "title": "Map validation pattern",
-        "agent": "explore",
-        "prompt": "Map the existing validation pattern in src/settings."
-      },
-      {
-        "id": "tests",
-        "title": "Map settings tests",
-        "agent": "explore",
-        "prompt": "Map settings test fixtures and how to run them."
-      },
-      {
-        "id": "implement",
-        "title": "Implement and verify validation",
-        "agent": "deep-low",
-        "dependsOn": ["read", "tests"],
-        "inputs": [{ "node": "*" }],
-        "prompt": "Apply the requested settings validation using the existing pattern. Run the typechecker and tests, and report concrete verification output."
-      }
-    ]
-  }
-}
+```javascript
+await tools.flow.start({
+  name: "update settings validation",
+  stages: [
+    [
+      {id: "read", agent: "explore", prompt: "Map the existing validation pattern in src/settings."},
+      {id: "tests", agent: "explore", prompt: "Map settings test fixtures and how to run them."}
+    ],
+    {id: "implement", agent: "deep-low", prompt: "Apply the requested settings validation using the existing pattern. Run the typechecker and tests, and report concrete verification output."}
+  ]
+})
 ```
 
 #### 示例 B：`/ultrawork` 显式开启 Heavy Agent 审查
 
 高风险变更（如鉴权或迁移）时，显式使用 `tier: "heavy"` 与 `review: "agent"`，让 Momus 默认复用上游会话核对真实 diff 并运行检查；如需独立审计上下文，再加 `reviewSessionMode: "fresh"`：
 
-```json
-{
-  "action": "create",
-  "template": {
-    "template": "ultrawork",
-    "name": "auth-token-rotation",
-    "task": "Implement JWT refresh token rotation with revocation list and integration tests.",
-    "tier": "heavy",
-    "review": "agent",
-    "iterations": 3,
-    "gate": true
-  }
-}
+```javascript
+await tools.flow.template({
+  template: "ultrawork",
+  name: "auth-token-rotation",
+  task: "Implement JWT refresh token rotation with revocation list and integration tests.",
+  tier: "heavy",
+  review: "agent",
+  iterations: 3,
+  gate: true
+})
 ```
+
+自定义结构化 Flow 可使用 `review: {mode: "agent", maxRounds: 3}` 与 `gate: "Accept the verified change?"` 简写；默认 agent 审查，`mode: "judge"` 仅审阅文本，`session: "fresh"` 禁用 agent 审查的上下文复用。并行末阶段需要 `review.target` 指定多轮修复目标；`maxRounds: 1` 关闭修复循环。简写 `review` 不可与原始 `loop` 混用。
 
 #### 示例 C：关闭其他模板的自动审查或自动循环
 
 对已经自行验证充分的任务，关闭 `goal-review` 的审查直接进入审批门：
 
-```json
-{
-  "action": "create",
-  "template": {
-    "template": "goal-review",
-    "task": "Refactor internal helper naming in src/utils/format.ts and run bun test.",
-    "review": false,
-    "gate": true
-  }
-}
+```javascript
+await tools.flow.template({
+  template: "goal-review",
+  task: "Refactor internal helper naming in src/utils/format.ts and run bun test.",
+  review: false,
+  gate: true
+})
 ```
 
 或者仅保留**单次审查**（不进入自动修补循环）：
 
-```json
-{
-  "action": "create",
-  "template": {
-    "template": "goal-review",
-    "task": "Audit cache eviction edge cases.",
-    "review": "agent",
-    "iterations": 1
-  }
-}
+```javascript
+await tools.flow.template({
+  template: "goal-review",
+  task: "Audit cache eviction edge cases.",
+  review: "agent",
+  iterations: 1
+})
 ```
 
 ---
@@ -216,10 +195,8 @@ ulw --no-review <task>
 - **`loop.fixModel`**（可选，格式 `"provider/model[#variant]"`）：
   指定修复轮次使用的模型。例如平时用快速/低成本模型写初稿，一旦触发审查失败，可在**不丢失原会话代码上下文**的前提下，直接在原会话里切换升级到更强模型修复：
 
-```json
-{
-  "action": "create",
-  "definition": {
+```javascript
+await tools.flow.start({
     "name": "implement with escalation fix",
     "nodes": [
       {
@@ -249,8 +226,7 @@ ulw --no-review <task>
       "passIncludes": "VERDICT: PASS",
       "maxRounds": 3
     }
-  }
-}
+})
 ```
 
 ### 4.2 自定义 DAG 使用 `sessionFrom` 与 `reviewSessionMode: "same-session"`
@@ -259,10 +235,8 @@ ulw --no-review <task>
 
 `review: true` 或 `loop.review` 指定的 agent 审查节点已默认推断上游会话：loop 优先选 `loop.fix`，否则选唯一的最大直接 agent 依赖。例如 `A -> B` 且审查依赖 `[A, B]` 时选 B，与数组顺序无关；不可比较的并行 fan-in 保持新会话。冲突的推断边全部取消，显式字符串边优先且仍须满足图校验。节点名称或下游 verdict 条件本身不会触发推断。设置 `sessionFrom: false` 可显式禁用，后续审查轮次也保持 fresh。标准 `/start-work` 的双轴审查保持独立；`--light` 合并审查可复用单链的末端 ticket。
 
-```json
-{
-  "action": "create",
-  "definition": {
+```javascript
+await tools.flow.start({
     "name": "implement then same-session audit",
     "nodes": [
       {
@@ -282,22 +256,18 @@ ulw --no-review <task>
         "prompt": "Inspect the changes you just made in this workspace, run verification, and end with VERDICT: PASS or VERDICT: FAIL."
       }
     ]
-  }
-}
+})
 ```
 
 若使用内置模板且开启了 `"agent"` 审查，也可直接设置 `reviewSessionMode: "same-session"`：
 
-```json
-{
-  "action": "create",
-  "template": {
-    "template": "goal-review",
-    "task": "Refactor retry backoff in src/client.ts",
-    "review": "agent",
-    "reviewSessionMode": "same-session"
-  }
-}
+```javascript
+await tools.flow.template({
+  template: "goal-review",
+  task: "Refactor retry backoff in src/client.ts",
+  review: "agent",
+  reviewSessionMode: "same-session"
+})
 ```
 
 **图校验规则（`validateDefinition` 强制检查）**：
@@ -332,7 +302,7 @@ ulw --no-review <task>
 
 Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input + cache.read + cache.write`，按**目标模型** `limit.context` 设置 `min(floor(limit.context * 0.5), 240_000)`。200K / 400K / 1M 窗口分别允许 100K / 200K / 240K tokens；模型查询不可用时按 200K 窗口处理。有效 token 统计优先于 JSON 大小，不会被加密 reasoning 或 JSON 键开销误伤。无 token 统计时剥离 `native`、`providerMetadata` 和空/加密 reasoning 再测字符数。Runner 调用方可覆盖 `maxContextTokens`、`maxContextMessages`、`maxContextChars`；显式字符上限即使有 token 统计也生效，这些不是 Flow schema 配置字段。
 
-你可以通过 `iolaus_flow` 的 `action: "node"` 或 `action: "snapshot"` 在节点结果的 `result.provenance` 中查看：
+你可以通过原生 `flow_inspect({run_id, node_id})` 或 `flow_inspect({run_id, verbose: true})` 在节点结果的 `result.provenance` 中查看：
 - 复用成功时：
   - 事件：`node.session_reused`
   - 字段：`provenance.sessionReusedFrom`：
@@ -430,9 +400,9 @@ Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input 
 
 ### 6.3 如何查看收据与复用记录
 
-#### 方式 1：通过 `iolaus_flow` 工具查看完整 Provenance
+#### 方式 1：通过原生 `flow_inspect` 查看完整 Provenance
 
-调用 `iolaus_flow` 的 `action: "node"`（或 `action: "snapshot"`）读取节点的 `result.provenance`：
+调用 `flow_inspect({run_id, node_id})`（或 `flow_inspect({run_id, verbose: true})`）读取节点的 `result.provenance`；Code Mode 批量读取可使用 `tools.flow.node` / `tools.flow.snapshot`：
 
 ```json
 {
@@ -462,7 +432,7 @@ Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input 
 
 #### 方式 2：TUI 详情面板与交互限制说明
 
-Flow TUI（`<leader>d` 或侧边栏点击节点）的详情卡片中，`Status` 保留完整 provider/model；统一的 `Fallback` 行按顺序展示带删除线的失败模型、当前模型（运行中 ▶ / 完成 ✓，owner rescue 标记 `(rescue)`）、待尝试模型，以箭头连接。仅配置 fallback 而未失败的首跑隐藏此行；新 attempt 开始时清除上一轮错误。`Session` 显示 `reused from <node>` 及 agent/model 切换，或 `fresh (<reason>)` 说明复用降级原因。`Receipt` 展示校验摘要；`Dir`、`Flow` 关系和 `Result` / `Task` Markdown 保持原有展示。完整 provenance 仍可通过 `node` / `snapshot` 或 SQLite 查询核对。
+Flow TUI（`<leader>d` 或侧边栏点击节点）的详情卡片中，`Status` 保留完整 provider/model；统一的 `Fallback` 行按顺序展示带删除线的失败模型、当前模型（运行中 ▶ / 完成 ✓，owner rescue 标记 `(rescue)`）、待尝试模型，以箭头连接。仅配置 fallback 而未失败的首跑隐藏此行；新 attempt 开始时清除上一轮错误。`Session` 显示 `reused from <node>` 及 agent/model 切换，或 `fresh (<reason>)` 说明复用降级原因。`Receipt` 展示校验摘要；`Dir`、`Flow` 关系和 `Result` / `Task` Markdown 保持原有展示。完整 provenance 仍可通过 `flow_inspect` 或 SQLite 查询核对。
 
 #### 方式 3：直接查询 SQLite `iolaus.db`
 
@@ -492,7 +462,7 @@ WHERE run_id = '<run_id>';
 ### 常见问题（FAQ）
 
 **Q1：升级后 `/ultrawork` 默认不走 Momus Review 了，我想对某个重要任务强制做严格审查怎么办？**
-- 在通过 `iolaus_flow` 调用模板时传 `"tier": "heavy"`（或直接传 `"review": "agent"`）；
+- 在 Code Mode `tools.flow.template` 中传 `"tier": "heavy"`（或直接传 `"review": "agent"`）；
 - 通过 `ulw heavy <task>` 或 `/ultrawork --heavy <task>` 可显式锁定 `tier: "heavy"`；具体参数见第 2 节。
 
 **Q2：为什么我跑了 `bun run typecheck && bun test`，却没有在 `session_receipts` 里看到 `typecheck` 和 `test` 收据？**

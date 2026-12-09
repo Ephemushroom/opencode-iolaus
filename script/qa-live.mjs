@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -33,7 +34,7 @@ function hostState() {
   const tables = existsSync(db) ? sql("SELECT name FROM sqlite_master WHERE type='table'").split("\n") : []
   const files = [join(config, "opencode/opencode.json"), join(config, "opencode/opencode.jsonc"), join(home, ".local/share/opencode/auth.json"), join(home, ".omo/opencode2.json"), join(home, ".omo/omo.jsonc")]
   return { files: Object.fromEntries(files.map((p) => [p, existsSync(p) ? digest(readFileSync(p)) : "absent"])),
-    sessions: Object.fromEntries(["session", "session_v2"].map((t) => [t, tables.includes(t) ? sql(`SELECT count(*) FROM ${t}`) : "absent"])) }
+    sandboxSessions: Object.fromEntries(["session", "session_v2"].map((t) => [t, tables.includes(t) ? sql(`SELECT count(*) FROM ${t} WHERE directory LIKE '${sandbox}%'`) : "absent"])) }
 }
 const before = hostState()
 async function check(name, fn) {
@@ -111,7 +112,7 @@ const server = http.createServer(async (req, res) => {
        else if (childNode[1] === "QUICK" || childNode[1] === "ORACLE") text = `IOLAUS_LANE_RESULT_${childNode[1]}`
        else if (childNode[1] === "MOMUS") text = "No blockers found in the diff.\nVERDICT: PASS"
        else if (childNode[1]) text = `IOLAUS_FANIN_RESULT_${childNode[1]}`
-     } else if (active.dag && tools.includes("iolaus_flow")) {
+      } else if (active.dag && tools.includes("flow_inspect")) {
        const priorOutput = (body.input ?? []).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).at(-1)?.output
        let runID
        let priorDagResult
@@ -123,42 +124,43 @@ const server = http.createServer(async (req, res) => {
          } catch {}
        }
        // wait() blocks until a terminal state, so a run that pauses at a gate after work is observed through snapshot.
-       if (active.template && runID && priorDagResult?.status === "running") await new Promise((done) => setTimeout(done, 1500))
-       const waitingGate = priorDagResult?.nodes?.find?.((n) => n.status === "waiting_approval")?.definition?.id ?? "gate"
+        if (runID && priorDagResult?.status === "running") await new Promise((done) => setTimeout(done, 1500))
+        const waitingNode = priorDagResult?.nodes?.find?.((n) => n.status === "waiting_approval")
+        const waitingGate = waitingNode?.definition?.id ?? waitingNode?.id ?? "gate"
        call = priorDagResult?.status === "completed" || priorDagResult?.status === "failed" || priorDagResult?.error
          ? undefined
          : runID && priorDagResult?.status === "paused"
-           ? { name: "iolaus_flow", args: { action: "approve", run_id: runID, node_id: waitingGate, note: "QA approved" } }
+           ? flowCommand({ action: "approve", run_id: runID, node_id: waitingGate, note: "QA approved" })
          : runID
-           ? { name: "iolaus_flow", args: { action: active.template && priorDagResult?.status === "running" ? "snapshot" : "wait", run_id: runID } }
+            ? flowCommand({ action: priorDagResult?.status === "running" ? "snapshot" : "wait", run_id: runID })
            : active.template === "ultrawork"
-              ? { name: "iolaus_flow", args: { action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", review: true, iterations: 3, executor: "sisyphus", ...(active.gateless ? { gate: false } : {}) } } }
+              ? flowCommand({ action: "create", template: { template: "ultrawork", task: "IOLAUS_ULTRAWORK_TASK", review: true, iterations: 3, executor: "sisyphus", ...(active.gateless ? { gate: false } : {}) } })
            : active.template === "unavailable"
-             ? { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", reviewer: "iolaus-no-such-lane" } } }
+             ? flowCommand({ action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", reviewer: "iolaus-no-such-lane" } })
            : active.template
-             ? { name: "iolaus_flow", args: { action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", executor: "sisyphus" } } }
+             ? flowCommand({ action: "create", template: { template: "plan-review", task: "IOLAUS_TEMPLATE_TASK", executor: "sisyphus" } })
            : active.lanes
-             ? { name: "iolaus_flow", args: { action: "create", definition: { name: "QA lanes", maxParallel: 2, nodes: [
+             ? flowCommand({ action: "create", definition: { name: "QA lanes", maxParallel: 2, nodes: [
                  { id: "quick", agent: "quick", prompt: "IOLAUS_DAG_NODE_QUICK", dependsOn: [] },
-                 { id: "oracle", agent: "oracle", prompt: "IOLAUS_DAG_NODE_ORACLE", dependsOn: [] } ] } } }
+                 { id: "oracle", agent: "oracle", prompt: "IOLAUS_DAG_NODE_ORACLE", dependsOn: [] } ] } })
            : active.route
-             ? { name: "iolaus_flow", args: { action: "create", definition: { name: "QA routing", maxParallel: 2, nodes: [
+             ? flowCommand({ action: "create", definition: { name: "QA routing", maxParallel: 2, nodes: [
                  { id: "gate", kind: "gate", prompt: "IOLAUS_GATE_APPROVE_QA", dependsOn: [] },
                  { id: "review", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_REVIEW", dependsOn: ["gate"], inputs: [{ node: "gate" }] },
                  { id: "ship", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_SHIP", dependsOn: ["review"], when: { node: "review", field: "text", includes: "VERDICT_PASS" } },
                  { id: "fix", agent: "hephaestus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_FIX", dependsOn: ["review"], when: { node: "review", field: "text", includes: "VERDICT_FAIL" } },
-                 { id: "report", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_REPORT", dependsOn: ["ship", "fix"], inputs: [{ node: "*" }] } ] } } }
+                 { id: "report", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_REPORT", dependsOn: ["ship", "fix"], inputs: [{ node: "*" }] } ] } })
            : active.fanin
-             ? { name: "iolaus_flow", args: { action: "create", definition: { name: "QA fan-in", maxParallel: 2, nodes: [
+             ? flowCommand({ action: "create", definition: { name: "QA fan-in", maxParallel: 2, nodes: [
                  { id: "a", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_A", dependsOn: [] },
                  { id: "b", agent: "hephaestus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_B", dependsOn: [] },
-                 { id: "merge", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_MERGE", dependsOn: ["a", "b"], inputs: [{ node: "*" }] } ] } } }
+                 { id: "merge", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_MERGE", dependsOn: ["a", "b"], inputs: [{ node: "*" }] } ] } })
            : active.momus
              // No plan path anywhere in the prompt: Momus must review the "diff" directly (general review mode)
              // instead of rejecting for missing input, and its rendered system prompt must carry the Iolaus plan path.
-             ? { name: "iolaus_flow", args: { action: "create", definition: { name: "QA momus", maxParallel: 1, nodes: [
-                 { id: "node", agent: "momus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_MOMUS Review this diff for correctness; there is no plan involved:\ndiff --git a/src/a.ts b/src/a.ts\n+const x = 1\n+export default x", dependsOn: [] } ] } } }
-             : { name: "iolaus_flow", args: { action: "create", definition: { name: "QA DAG", maxParallel: 1, nodes: [{ id: "node", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE", dependsOn: [] }] } } }
+             ? flowCommand({ action: "create", definition: { name: "QA momus", maxParallel: 1, nodes: [
+                 { id: "node", agent: "momus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_MOMUS Review this diff for correctness; there is no plan involved:\ndiff --git a/src/a.ts b/src/a.ts\n+const x = 1\n+export default x", dependsOn: [] } ] } })
+              : flowCommand({ action: "create", definition: { name: "QA DAG", maxParallel: 1, stages: [{ id: "node", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE" }], gate: "Accept DSL result?" } })
      } else if ((active.astGrep || active.code) && tools.includes("execute")) {
        const outputs = (body.input ?? []).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type))
        // Remote MCP servers connect asynchronously after startup; retry until their tools are in the catalog.
@@ -286,7 +288,7 @@ try {
          : scenario.dag ? "Run an Iolaus DAG and report the completed node result."
          : scenario.nativeRead ? "Read fixture.txt and report the result." : "Return IOLAUS_QA_DONE.")
        const result = await run(scenario.name,args,fixture)
-       const nativeGate = scenario.route || scenario.template === true || (scenario.template === "ultrawork" && !scenario.gateless)
+        const nativeGate = scenario.name === "dag" || scenario.route || scenario.template === true || (scenario.template === "ultrawork" && !scenario.gateless)
        assert.equal(result.code, nativeGate ? 1 : 0)
        if (nativeGate) assert.match(result.output, /Cancelled a request for input this run cannot answer: Flow gate/)
       const traces = existsSync(trace) ? readFileSync(trace,"utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : []
@@ -324,7 +326,14 @@ try {
       const captured = requests.filter((r) => r.scenario === scenario.name)
       assert.ok(captured.length)
        assert.ok(captured.every((r) => !r.tools.some((t) => ["task","workflow","hashline_edit","background_output","todowrite","iolaus_dag"].includes(t) || t?.startsWith("team_"))))
-       if (scenario.dag) assert.ok(captured.some((r) => r.tools.includes("iolaus_flow")), "DAG tool was not exposed")
+        assert.ok(captured.every((record) => !record.tools.includes("iolaus_flow")), "legacy Flow tool was exposed")
+        if (scenario.dag) {
+          const owner = captured.find((record) => record.tools.includes("flow_inspect") && record.tools.includes("flow_control"))
+          assert.ok(owner, "native Flow tools were not exposed")
+          const catalog = owner.instructions.slice(owner.instructions.indexOf("# Code Mode"))
+          assert.match(catalog, /- flow \(5 tools, 3 shown\)/)
+          for (const method of ["start", "template", "amend"]) assert.ok(catalog.includes(`tools.flow.${method}(`), `missing pinned ${method}`)
+        }
        // Sisyphus lists the specialists with OMO's prompt metadata, so their delegation triggers reach its prompt; the native agent's prompt has none.
        if (scenario.name === "agent") {
          const sisyphus = captured.find((r) => r.instructions.includes("<iolaus-native-contract>"))
@@ -475,11 +484,11 @@ try {
          const execute = texts.find((text) => text.includes("Execute the approved plan"))
          assert.ok(execute && execute.includes("IOLAUS_PLAN_V2"), "execute prompt lacks the revised plan")
          const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => String(item.output)))
-         const created = outputs.map((o) => { try { return JSON.parse(o) } catch { return null } }).find((o) => o?.runID && o?.definition)
+          const created = outputs.map((o) => { try { return JSON.parse(o) } catch { return null } }).find((o) => o?.ok && o?.runID)
          assert.ok(created, "create with template returned no run")
-         assert.equal(created.definition.nodes.find((n) => n.id === "plan").agent, "prometheus")
-         assert.equal(created.definition.nodes.find((n) => n.id === "plan").model, "openai/gpt-5.5", "plan node did not get the configured Prometheus model")
-         assert.deepEqual(created.definition.nodes.map((n) => n.id), ["plan", "review", "approve", "execute"], "plan-review must start with a single review")
+          assert.equal(created.nodes.find((n) => n.id === "plan").agent, "prometheus")
+          assert.equal(created.nodes.find((n) => n.id === "plan").model, "openai/gpt-5.5", "plan node did not get the configured Prometheus model")
+          assert.deepEqual(created.nodes.map((n) => n.id), ["plan", "review", "approve", "execute"], "plan-review must start with a single review")
        }
        if (scenario.template === "ultrawork") {
          // `opencode run "/ultrawork ..."` resolves the command client-side, so the plugin command's execute (and its
@@ -547,7 +556,8 @@ try {
       if (scenario.shell) {
         const offered = captured.find((r) => r.tools.length)?.tools ?? []
         assert.ok(offered.includes("shell") && offered.includes("read"), `explore lacks shell/read: ${offered}`)
-        for (const denied of ["edit", "write", "patch", "subagent", "iolaus_flow"]) assert.ok(!offered.includes(denied), `explore was offered ${denied}: ${offered}`)
+         for (const denied of ["edit", "write", "patch", "subagent", "flow_inspect", "flow_control", "iolaus_flow"]) assert.ok(!offered.includes(denied), `explore was offered ${denied}: ${offered}`)
+         for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /- flow \(/)
         const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output)))
         assert.ok(outputs.some((o) => o.includes("fixture.txt") && o.includes("git version")), `shell output missing: ${outputs}`)
       }

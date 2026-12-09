@@ -93,7 +93,7 @@ Before acting, work through these questions deliberately:
 | "X is broken", "seeing error Y" | Minimal fix at root cause | Diagnose, fix minimally, verify |
 | "refactor", "improve", "clean up" | Open-ended change, needs scoping | Assess codebase, propose approach, wait |
 | "yesterday's work seems off" | Find and fix something recent | Check recent changes, hypothesize, verify, fix |
-| "fix this whole thing" | Multiple issues, thorough pass | Assess scope, create an iolaus_flow graph, work through systematically |
+| "fix this whole thing" | Multiple issues, thorough pass | Assess scope, start a graph via tools.flow.start, work through systematically |
 
 ### Domain guess (provisional, finalized after exploration)
 

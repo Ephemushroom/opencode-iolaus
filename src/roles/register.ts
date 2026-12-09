@@ -128,7 +128,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           ? "no independent review (ticket verification and claim receipts), then an accept gate"
           : parsed.args.light ? "one combined Standards and Spec review, a fix pass if it fails, and an accept gate"
           : "Standards and Spec reviews, a fix pass if either fails, and an accept gate"
-        event.prompt.text = `${commandMarker("start-work")}\nIolaus started run ${run.runID} for plan "${result.plan.slug}"${where}: ${result.plan.tickets.length} ticket(s), each in its own Atlas session, then ${reviews}.${after} Report the run_id and remain available while it continues in the background. Use iolaus_flow snapshot or node on demand; wait blocks across gates and child questions. Gate, question and completion/failure notices wake this conversation. When it pauses at the accept gate, show the user the verification evidence and any reviews and ask for their decision. Live steering of authorized-plan flows is not supported.`
+        event.prompt.text = `${commandMarker("start-work")}\nIolaus started run ${run.runID} for plan "${result.plan.slug}"${where}: ${result.plan.tickets.length} ticket(s), each in its own Atlas session, then ${reviews}.${after} Report the run_id and remain available while it continues in the background. Use flow_inspect with run_id and optional node_id on demand; wait:true blocks across gates and child questions. Use flow_control for reply and explicit user approval/rejection. Gate, question and completion/failure notices wake this conversation. When it pauses at the accept gate, show the user the verification evidence and any reviews and ask for their decision. Live steering of authorized-plan flows is not supported.`
         return
       }
       if (agent !== "hephaestus" || !isGoalSessionInfo({ ...session, agent })) return
@@ -197,7 +197,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         trace("iolaus.role.blocked", { sessionID, agent, policy, tool: event.tool })
         return yield* Effect.fail(new Tool.Error({ message: `[iolaus ${policy}] ${reason}` }))
       }
-      if ((policy === "planner" || policy === "planning") && inheritPlanning(event.tool, event.input)) {
+      if ((policy === "planner" || policy === "planning") && event.tool === "subagent" && inheritPlanning(event.tool, event.input)) {
         trace("iolaus.role.inherited", { sessionID, agent, tool: event.tool })
       }
     }))

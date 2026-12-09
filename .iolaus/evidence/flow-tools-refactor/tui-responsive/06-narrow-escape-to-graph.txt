@@ -1,0 +1,30 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃
+
+   ‹ All flows                                                              ✕
+  ! Responsive seven parallel cards who... truncate on an eighty-column screen
+  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+  Outcome: completed · review has no verdict (7/7 settled)
+
+             │ Parallel card 3        │ │ Parallel card 4        │
+             │ ◎ momus                │ │ ◎ momus                │
+             ╰────────────────────────╯ ╰────────────────────────╯
+
+             ╭─ ! No verdict ─────────╮ ╭─ ! No verdict ─────────╮
+             │   p5                 ⚖ │ │   p6                 ⚖ │           ▄
+             │ Parallel card 5        │ │ Parallel card 6        │           █
+             │ ◎ momus                │ │ ◎ momus                │           █
+             ╰────────────────────────╯ ╰────────────────────────╯           █
+                                                                             █
+                           ┏━ ! No verdict ━━━━━━━━━┓                        █
+                           ┃ › p7                 ⚖ ┃                        █
+                           ┃ CARD_LAST_VISIBLE      ┃                        █
+                           ┃ ◎ momus                ┃                        █
+                           ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                        ▀
+
+  ↑/↓ select · Enter/click details · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-respon…/sandbox-nzMeZ6/project:main  15 (0%) · $0.00  ctrl+p commands
+

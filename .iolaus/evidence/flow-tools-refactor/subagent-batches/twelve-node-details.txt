@@ -1,0 +1,55 @@
+   QA_DONE                       +
+                                                                                                                                                    ┃                       ┃
+     + 1 tool                                                                                                                          QA_DONE      ┃  Session failed    x  ┃
+                                                                                                                                                    ┃                       ┃
+     ↳ Quick finished · Work 3                                                                                                         Context      ┃  QA old failed batch  ┃
+                                                                                                                                       15 tokens    ┃                       ┃
+     + 1 tool                                                                                                                          0% used
+                                                                                                                                       $0.01 spent
+     ↳ Quick finished · Work 4
+                                                                                                                                        Iolaus
+     + 1 tool
+                                                                                                                                        Recent
+     ↳ Quick finished · Work 5                                                                                                          ✓ Calls · request EK0TXb4C
+                                                                                                                                          12/12 · done in 1s
+     + 1 tool                                                                                                                           ✗ Calls · request vuIEeVTT
+                                                                                                                                          0/1 · failed in 0s
+     ↳ Quick finished · Work 6
+
+      ‹ All flows                                                                                                                                                       ✕
+     ✓ Calls · request EK0TXb4C  ━━━━━━ 12/12 · done in 1s
+
+           ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮
+           ┃ › #1 Work 1                ┃ │   #2 Work 2                │ │   #3 Work 3                │ │   #4 Work 4                │ │   #5 Work 5                │
+           ┃ ◎ quick                    ┃ │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │
+           ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+
+           ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮
+           │   #6 Work 6                │ │   #7 Work 7                │ │   #8 Work 8                │ │   #9 Work 9                │ │   #10 Work 10              │
+           │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │ │ ◎ quick                    │
+           ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+
+                                                         ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮
+                                                         │   #11 Work 11              │ │   #12 Work 12              │
+                                                         │ ◎ quick                    │ │ ◎ quick                    │
+                                                         ╰────────────────────────────╯ ╰────────────────────────────╯
+                                                                                   · 12 calls
+
+     ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+     Build · GPT-5.5 · 758ms · 3000.0 tok/s
+
+     ↳ Quick finished · Work 12
+
+     QA_DONE
+
+     Build · GPT-5.5 · 807ms · 3095.2 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tool…/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands    /…/subage…/sandbox-24HHsZ/project:main
+

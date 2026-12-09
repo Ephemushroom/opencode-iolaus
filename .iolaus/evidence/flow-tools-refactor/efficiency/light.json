@@ -1,0 +1,104 @@
+{
+  "name": "light",
+  "owner": "ses_da59134c4ffedtBRVRxZoycPor",
+  "view": {
+    "runID": "80adbf29-d721-4dcd-894d-8e00c033bd5e",
+    "name": "ultrawork: QA_EFF_CHILD:light",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796813540632,
+    "updatedAt": 1796813540774,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "Do the work",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:light",
+        "sessionID": "ses_da59132ddffeI2HT1324huby1D",
+        "result": "{\"text\":\"QA_DONE:light\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "worktree": true,
+        "branch": "iolaus/flow-tools-refactor"
+      }
+    ]
+  },
+  "definition": {
+    "maxParallel": 1,
+    "name": "ultrawork: QA_EFF_CHILD:light",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "maxAttempts": 2,
+        "model": "openai/gpt-5.5",
+        "prompt": "<iolaus-mode:ultrawork>\n<iolaus-dag-child>\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\n\nGOAL:\nQA_EFF_CHILD:light",
+        "title": "Do the work"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "80adbf29-d721-4dcd-894d-8e00c033bd5e",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"maxAttempts\":2,\"model\":\"openai/gpt-5.5\",\"prompt\":\"<iolaus-mode:ultrawork>\\n<iolaus-dag-child>\\nAchieve this goal end to end. Report the scenario contract, what changed, and the verification evidence for each scenario.\\n\\nGOAL:\\nQA_EFF_CHILD:light\",\"title\":\"Do the work\"}",
+      "fingerprint": "375d445c0cf11cd49bdb9bbdd7129d81aedfe7d618ba60f7654d88f0fd40dd59",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796813540774,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:light\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da59132ddffeI2HT1324huby1D\",\"turnMessageID\":\"msg_4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290\"},\"git\":{\"dirtyHash\":\"228a3ee6adb91a6f\",\"head\":\"ca87a48e043bae11cf455efe4dacc7206b8b884a\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"80adbf29-d721-4dcd-894d-8e00c033bd5e\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da59132ddffeI2HT1324huby1D\",\"turnMessageID\":\"msg_4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290\"}",
+      "created_at": 1796813540632,
+      "updated_at": 1796813540774
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "work",
+      "identity": {
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "token": "4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_4e994695a2cf66a27ea86de7c97627200d5555bab9e0920d238434bc33bb1290"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:light"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

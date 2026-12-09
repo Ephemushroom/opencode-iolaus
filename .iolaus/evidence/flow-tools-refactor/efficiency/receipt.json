@@ -1,0 +1,159 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "command": "node script/qa-flow-efficiency.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency",
+  "checks": [
+    {
+      "name": "default Light ultrawork has one worker and zero reviews",
+      "verdict": "PASS",
+      "runID": "80adbf29-d721-4dcd-894d-8e00c033bd5e",
+      "reviewRequests": 0
+    },
+    {
+      "name": "database isolation start",
+      "verdict": "PASS",
+      "pids": [
+        30144
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "routine agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "db5b0361-0950-4272-9e6c-ad117f37c4a8"
+    },
+    {
+      "name": "heavy agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "ee070133-e6d9-4c16-8478-1394d3d37ed2"
+    },
+    {
+      "name": "fresh agent review uses explicit fresh opt-out",
+      "verdict": "PASS",
+      "runID": "7b620cad-1bec-46c2-a5fc-a2a8210fe4d2"
+    },
+    {
+      "name": "custom-inferred custom review honors automatic reuse and explicit opt-out",
+      "verdict": "PASS",
+      "runID": "7aa5e2bb-85e7-4ef2-8a4d-753004913706",
+      "workSessionID": "ses_da5912e21ffe1rrrQl3u3icA4g",
+      "reviewSessionID": "ses_da5912e21ffe1rrrQl3u3icA4g"
+    },
+    {
+      "name": "custom-fresh custom review honors automatic reuse and explicit opt-out",
+      "verdict": "PASS",
+      "runID": "f0c5bf3b-6bdc-4e55-a07e-718bfd44d5c5",
+      "workSessionID": "ses_da5912d03ffeKxY4P3gJxyNaBl",
+      "reviewSessionID": "ses_da5912ca6ffdNR7QVrGdZBfGvQ"
+    },
+    {
+      "name": "138K real reported tokens reuse on 1M target window",
+      "verdict": "PASS",
+      "runID": "6e0e570a-fa40-4547-9e4b-dd80ced9c069"
+    },
+    {
+      "name": "138K real reported tokens fall back fresh on 200K target window",
+      "verdict": "PASS",
+      "runID": "1dee8cbd-7cc1-4765-840c-5ca52882445b",
+      "sessionReuseFallback": "context_budget_exceeded"
+    },
+    {
+      "name": "grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes",
+      "verdict": "PASS",
+      "runID": "21154a91-018c-4fcb-afec-56ae07c1c739",
+      "sessionID": "ses_da5912a01ffe7OOfISXEORrG0h"
+    },
+    {
+      "name": "Home Repo review infers maximal chained upstream, retains other bound input, and moves through fix/re-review",
+      "verdict": "PASS",
+      "runID": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14",
+      "sessionID": "ses_da59126eaffeNzeHqQ8x79r3E2",
+      "bindings": [
+        {
+          "node": "work-a",
+          "field": "payload",
+          "value": {
+            "text": "QA_DONE:move-work-a"
+          },
+          "provenance": {
+            "agent": "quick",
+            "model": "openai/gpt-5.5",
+            "attempt": 1,
+            "status": "completed",
+            "sessionID": "ses_da5912860ffejgm4LETU0hhlMN"
+          }
+        }
+      ]
+    },
+    {
+      "name": "each handoff has exact permissions, distinct turn token, fresh receipt boundary and real cwd/test output",
+      "verdict": "PASS",
+      "runID": "e955dea0-c5ef-4d2f-949f-b15be1ca8d14",
+      "turns": 5,
+      "receipts": 5
+    },
+    {
+      "name": "sticky planning role falls back fresh for a non-planning reviewer",
+      "verdict": "PASS",
+      "runID": "8df1aac7-52cd-4350-b10d-f18df9501081"
+    },
+    {
+      "name": "identical substantive blockers stop before third round or continuation judge",
+      "verdict": "PASS",
+      "runID": "54571450-e458-4d68-b878-76ae6fbdc3f3",
+      "stopReason": "same_failure_signature"
+    },
+    {
+      "name": "unsupported test claim triggers one same-session nudge and real passing post-edit test receipt",
+      "verdict": "PASS",
+      "runID": "b998ca9b-ece3-4b1c-a449-4f1bb1d097a9",
+      "sessionID": "ses_da5911f82ffeEbRDJD63lj4QVB",
+      "mutationID": 6,
+      "testID": 7,
+      "receipt": {
+        "status": "verified",
+        "checksPassed": [
+          "test"
+        ],
+        "nudges": 1
+      }
+    },
+    {
+      "name": "database isolation end",
+      "verdict": "PASS",
+      "pids": [
+        30144,
+        31609
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "requests": 96,
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "0d0baa1a38def365290468bde938de9b75b244bb4b1e2141a6d6dfeb0c0d53ce",
+  "limitations": [
+    "Local mock OpenAI SSE provider; no external model or cross-provider conversion.",
+    "Real API sessions and RPC metadata verified; no interactive TUI rendering in this script."
+  ]
+}

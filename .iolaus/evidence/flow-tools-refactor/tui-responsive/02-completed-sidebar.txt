@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃  Create the responsive seven parallel QA DAG
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 2 tools                                                                                                          0% used
+                                                                                                                        $0.00 spent
+     RESPONSIVE_QA_READY
+                                                                                                                         Iolaus
+     Build · GPT-5.5 · 677ms · 2500.0 tok/s
+                                                                                                                         Recent
+     RESPONSIVE_QA_READY                                                                                                 ! Flow · Responsi...y-column screen
+                                                                                                                           no verdict · done in 0s
+     Build · GPT-5.5 · 702ms · 2857.1 tok/s
+                                                                                                                          ◈ All flows 1          ctrl+x d ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iol…/evidence/flow-tools-refactor/tui-responsive/sandbox-nzMeZ6/project:main  15 (0%) · $0.00  ctrl+p commands    /…/tui-re…/sandbox-nzMeZ6/project:main
+

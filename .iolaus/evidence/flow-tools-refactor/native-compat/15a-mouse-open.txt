@@ -1,0 +1,42 @@
+
+
+
+
+         ‹ All flows                                                                                                    ✕
+        ? Native Compatibility  ━━━━━━ 9/12 · waiting reply & approval · 25s                     @repo   ⎇ feature/native
+        Awaiting reply: node-2 · Native card 2 · Awaiting appro...ve card 1 · Awaiting host prompt: node-3 · Native card 3
+
+                                          ╭─ ✓ Done ─────────────────────────────────╮                                   █
+                                          │ ↑ node-0                                 │                                   █
+                                          │ Native card 0                            │                                   █
+                                          │ ◎ quick                                  │                                   █
+                                          ╰──────────────────────────────────────────╯                                   █
+                                                               │                                                         █
+                                                               ▼                                                         █
+                                          ┏━ ⏸ Waiting approval ━━━━━━━━━━━━━━━━━━━━━┓                                   █
+                                          ┃ › node-1                               ◇ ┃                                   █
+                                          ┃ Native card 1                            ┃                                   ▀
+                                          ┃ human · gate                         a/r ┃
+                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                               │
+                                                               ▼
+                                          ╭─ ? Waiting reply ────────────────────────╮
+                                          │ ↓ node-2                                 │
+                                          │ Native card 2                            │
+                                          │ ◎ quick                          i reply │
+                                          ╰──────────────────────────────────────────╯
+                                                               │
+                                                               ▼
+                                          ╭─ ⠏ Running ──────────────────────────────╮
+                                          │   node-3                             [1] │
+                                          │ Native card 3                            │
+                                          │ ◎ quick                         p prompt │
+                                          ╰──────────────────────────────────────────╯
+                                                               │
+                                                               ▼
+
+        ↑/↓ select · Enter/click details · a approve · r reject · c cancel · Bksp list · PgUp/PgDn scroll · Esc close
+
+                                                                                                                 0.1.0-preview.3
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2 · awaiting approval: Native card 1              waiting 25s

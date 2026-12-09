@@ -1,0 +1,42 @@
+
+
+
+
+
+
+
+
+
+
+
+
+                                      Reply to node-2                                    esc
+
+                                      Which color?
+
+                                      Type your reply...
+
+                                                                                     Submit
+
+
+                            ┃
+                            ┃  Ask anything… "What is the tech stack of this project?"
+                            ┃
+                            ┃  Build · Big Pickle OpenCode
+                            ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                            /…/f…/native-compat/sandbox/project:main  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                 0.1.0-preview.3
+
+…

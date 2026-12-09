@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]                                         IOLAUS_TUI_QA_DONE
+
+     ◈ Instructions updated: api/iolaus.state                                                                           Context
+                                                                                                                        15 tokens
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]                                         0% used
+                                                                                                                        $0.00 spent
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]
+                                                                                                                         Iolaus
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]
+                                                                                                                         Recent
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]                                          ✓ Flow · plan-rev...IOLAUS_TUI_TASK
+                                                                                                                           review passed 2/3 · done in 38s
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]
+                                                                                                                          ◈ All flows 1          ctrl+x d ›
+     ✓ flow_inspect [run_id=de75169b-7ae3-45c8-9fc2-e29eae66ba07, verbose=true]
+
+
+       All 1  Flows 1  Calls 0                                                                                                                           ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     › ✓  ◈ Flow  plan-review: IOLAUS_TUI_TASK                                                                                          6/6        done 38s
+         ◎ prometheus   ◎ momus   ◎ sisyphus
+
+
+
+     ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+
+     Build · GPT-5.5 · 39.6s · 1315.8 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 39.6s · 1379.3 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 39.6s · 1416.7 tok/s
+
+  ┃
+  ┃  jkoar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-to…/.iolaus/evidence/flow-tools-refactor/tui/sandbox-lemT8n/project:main  15 (0%) · $0.00  ctrl+p commands    /…/fl…/tui/sandbox-lemT8n/project:main
+

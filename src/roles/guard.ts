@@ -4,8 +4,9 @@ import { asRecord } from "../shared/record"
 import { PLANS_DIR } from "../config/home"
 import { MUTATION_TOOLS } from "../config/verification"
 import { mutatedPaths } from "../verify/run"
-import { expandTemplate } from "../dag/templates"
-import { FLOW_TOOL_NAME } from "../dag/tool"
+import { compileFlowInput } from "../dag/compile"
+import type { DagDefinition } from "../dag/types"
+import { FLOW_AUTHOR_TOOLS, FLOW_CONTROL_TOOL, FLOW_TEMPLATE_TOOL } from "../dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../host/session-tools"
 import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 
@@ -57,21 +58,21 @@ export function plannerWritable(directory: string, path: string): boolean {
 }
 
 const appliesCodemod = (tool: string, input: unknown) => tool.startsWith("ast_grep") && asRecord(input)?.apply === true
-const startsWork = (input: unknown) => ["create", "amend"].includes(String(asRecord(input)?.action))
-const steersWork = (input: unknown) => asRecord(input)?.action === "steer"
+const startsWork = (tool: string) => FLOW_AUTHOR_TOOLS.has(tool)
+const steersWork = (tool: string, input: unknown) => tool === FLOW_CONTROL_TOOL && asRecord(input)?.action === "steer"
 const changes = (tool: string, input: unknown) => MUTATION_TOOLS.has(tool) || tool === "shell" || tool === "subagent" || tool === SESSION_INTERRUPT_TOOL || appliesCodemod(tool, input)
 
 export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan with Prometheus into .iolaus/plans/<plan>/, then run /start-work <plan>. Until then Atlas may read but not edit, run shell, delegate or start DAG runs."
-export const ATLAS_ORCHESTRATOR = "This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Operate the background run with iolaus_flow (snapshot, node, retry; optional blocking wait; approve or reject only on the user's word) instead of changing files or steering tickets here."
+export const ATLAS_ORCHESTRATOR = "This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
 
 export function denial(policy: Policy, tool: string, input: unknown, directory: string): string | undefined {
   switch (policy) {
     case "native":
     case "worker": return undefined
-    case "atlas-unbound": return changes(tool, input) || (tool === FLOW_TOOL_NAME && (startsWork(input) || steersWork(input))) ? ATLAS_UNBOUND : undefined
-    case "atlas-orchestrator": return changes(tool, input) || (tool === FLOW_TOOL_NAME && (startsWork(input) || steersWork(input))) ? ATLAS_ORCHESTRATOR : undefined
+    case "atlas-unbound": return changes(tool, input) || startsWork(tool) || steersWork(tool, input) ? ATLAS_UNBOUND : undefined
+    case "atlas-orchestrator": return changes(tool, input) || startsWork(tool) || steersWork(tool, input) ? ATLAS_ORCHESTRATOR : undefined
   }
-  if (tool === FLOW_TOOL_NAME && steersWork(input)) return "Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+  if (steersWork(tool, input)) return "Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
   if (tool === SESSION_INTERRUPT_TOOL) return "Planning sessions cannot interrupt other sessions."
   if (MUTATION_TOOLS.has(tool)) {
     const paths = mutatedPaths(input, directory)
@@ -82,9 +83,9 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
   }
   if (tool === "shell") return "Planning sessions run no shell commands. Use read, grep, glob and ast_grep search to inspect the workspace."
   if (policy === "planning" && appliesCodemod(tool, input)) return "Planning sessions may not apply codemods; preview with apply: false."
-  if (tool === FLOW_TOOL_NAME && startsWork(input)) {
-    const template = asRecord(asRecord(input)?.template)?.template
-    if (asRecord(input)?.definition === undefined && typeof template === "string" && !PLANNER_TEMPLATES.has(template)) {
+  if (tool === FLOW_TEMPLATE_TOOL) {
+    const template = asRecord(input)?.template
+    if (typeof template === "string" && !PLANNER_TEMPLATES.has(template)) {
       return `A planner may start only planning runs (${[...PLANNER_TEMPLATES].join(", ")}, or a custom definition, whose nodes then run read-only). "${template}" implements; it starts when the user runs /start-work <plan> or /ultrawork.`
     }
   }
@@ -93,6 +94,16 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
 
 function withNotice(prompt: string): string {
   return prompt.includes(PLANNING_MARKER) ? prompt : `${prompt}\n\n${PLANNING_NOTICE}`
+}
+
+export function applyPlanningNotice(definition: DagDefinition): DagDefinition {
+  const reviewer = definition.nodes.find((node) => node.id === definition.loop?.review)
+  return { ...definition,
+    nodes: definition.nodes.map((node) => node.kind === "gate" || node.kind === "judge" ? node : { ...node, prompt: withNotice(node.prompt) }),
+    ...(definition.loop ? { loop: { ...definition.loop, executorPrompt: withNotice(definition.loop.executorPrompt),
+      ...((reviewer?.kind ?? "agent") === "agent" ? { reviewerPrompt: withNotice(definition.loop.reviewerPrompt) } : {}),
+    } } : {}),
+  }
 }
 
 /**
@@ -108,20 +119,16 @@ export function inheritPlanning(tool: string, input: unknown): boolean {
     args.prompt = withNotice(args.prompt)
     return true
   }
-  if (tool !== FLOW_TOOL_NAME || !startsWork(args)) return false
-  let definition = asRecord(args.definition)
-  if (!definition && args.template !== undefined) {
-    try { definition = expandTemplate(args.template) as unknown as Record<string, unknown> } catch { return false }
+  if (!startsWork(tool)) return false
+  if (tool === FLOW_TEMPLATE_TOOL) {
+    if (typeof args.task !== "string") return false
+    args.task = withNotice(args.task)
+    return true
   }
-  if (!definition || !Array.isArray(definition.nodes)) return false
-  args.definition = {
-    ...definition,
-    nodes: definition.nodes.map((node) => {
-      const value = asRecord(node)
-      if (!value || value.kind === "gate" || value.kind === "judge" || typeof value.prompt !== "string") return node
-      return { ...value, prompt: withNotice(value.prompt) }
-    }),
-  }
-  delete args.template
+  const { run_id, ...inputDefinition } = args
+  let definition: DagDefinition
+  try { definition = applyPlanningNotice(compileFlowInput(inputDefinition)) } catch { return false }
+  for (const key of Object.keys(args)) delete args[key]
+  Object.assign(args, definition, run_id === undefined ? {} : { run_id })
   return true
 }

@@ -1,0 +1,45 @@
+ • ↳ dynamic · review1           +
+
+  ┃                                                                                                                     ↳ dynamic · review1
+  ┃  QA_LOOP_CHILD:work
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     QA_LOOP_WORK_DONE                                                                                                  0% used
+                                                                                                                        $0.00 spent
+     Visual-Engineering · GPT-5.5 · 32ms · 1666.7 tok/s
+                                                                                                                         Iolaus
+  ┃                                                                                                                      No active flows
+  ┃  <iolaus-session-reuse from="work" node="review">
+  ┃  Use the existing history and workspace. Complete only this new node's task; do not repeat completed effects.
+  ┃  </iolaus-session-reuse>
+  ┃
+  ┃  QA_LOOP_CHILD:review-first
+  ┃
+
+     + 1 read
+
+     Inspected fixture.txt.
+     Blocker: missing validation
+     VERDICT: FAIL
+
+     Visual-Engineering · GPT-5.5 · 30ms · 2000.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.dag.inputs
+
+  ┃
+  ┃  <iolaus-session-reuse from="work" node="work1">
+  ┃  Use the existing history and workspace. Complete only this new node's task; do not repeat completed effects.
+  ┃  </iolaus-session-reuse>
+  ┃
+  ┃  QA_LOOP_CHILD:fix
+  ┃
+
+     QA_LOOP_FIX_DONE
+                                                                                                    Jump to latest ↓
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fo…/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-dynamic-loop-qa-CyNeJD/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-dynamic-loop-qa-CyN…/project
+

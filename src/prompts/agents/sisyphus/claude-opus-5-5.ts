@@ -107,10 +107,10 @@ export function buildClaudeOpus55SisyphusPrompt(
   );
   const withNonblockingFlow = withItem3Replaced
     .replace(
-      `1. Two or more open parts, one of them consuming another's output → create an \`iolaus_flow\` graph whose nodes carry their own completion conditions. Start it; no announcement.
+      `1. Two or more open parts, one of them consuming another's output → start a graph via Code Mode \`tools.flow.start\` whose nodes carry their own completion conditions. Start it; no announcement.
 2. While nodes are open and unblocked, keep working instead of stopping to report.
 3. Read the node's own result before you call it done.`,
-      `1. When delegating dependent stages, create an \`iolaus_flow\` graph with a completion condition for each node. Creation is nonblocking; report the run ID.
+      `1. When delegating dependent stages, start a graph via Code Mode \`tools.flow.start\` with a completion condition for each node. Creation is nonblocking; report the run ID.
 2. Continue your own authorized work that does not overlap with a node or depend on a pending result.`,
     )
     .replace(

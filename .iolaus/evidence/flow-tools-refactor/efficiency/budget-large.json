@@ -1,0 +1,183 @@
+{
+  "name": "budget-large",
+  "owner": "ses_da5912c23ffeHgcX2oLnANNzkq",
+  "view": {
+    "runID": "6e0e570a-fa40-4547-9e4b-dd80ced9c069",
+    "name": "budget-large",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796813542395,
+    "updatedAt": 1796813542550,
+    "nodes": [
+      {
+        "id": "source",
+        "title": "QA_EFF_CHILD:budget-source",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:budget-source",
+        "sessionID": "ses_da5912c02ffegX9iXfrqgAw9zi",
+        "result": "{\"text\":\"QA_DONE:budget-source\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "worktree": true,
+        "branch": "iolaus/flow-tools-refactor"
+      },
+      {
+        "id": "next",
+        "title": "QA_EFF_CHILD:budget-next",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "source"
+        ],
+        "task": "QA_EFF_CHILD:budget-next",
+        "sessionID": "ses_da5912c02ffegX9iXfrqgAw9zi",
+        "result": "{\"text\":\"QA_DONE:budget-next\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project",
+        "worktree": true,
+        "branch": "iolaus/flow-tools-refactor",
+        "sessionReusedFrom": {
+          "nodeID": "source"
+        }
+      }
+    ]
+  },
+  "definition": {
+    "name": "budget-large",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "source",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:budget-source"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "source"
+        ],
+        "id": "next",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:budget-next",
+        "sessionFrom": "source"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "6e0e570a-fa40-4547-9e4b-dd80ced9c069",
+      "node_id": "source",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"source\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:budget-source\"}",
+      "fingerprint": "401840a34a05ff5c0d9197267de45c03b8e0384183f2867109794e92abc9dcec",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796813542473,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"source\",\"payload\":{\"text\":\"QA_DONE:budget-source\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e\"},\"nodeID\":\"source\",\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\",\"turnMessageID\":\"msg_7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e\"},\"git\":{\"dirtyHash\":\"228a3ee6adb91a6f\",\"head\":\"ca87a48e043bae11cf455efe4dacc7206b8b884a\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"6e0e570a-fa40-4547-9e4b-dd80ced9c069\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e\"},\"nodeID\":\"source\",\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\",\"turnMessageID\":\"msg_7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e\"}",
+      "created_at": 1796813542395,
+      "updated_at": 1796813542473
+    },
+    {
+      "run_id": "6e0e570a-fa40-4547-9e4b-dd80ced9c069",
+      "node_id": "next",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"source\"],\"id\":\"next\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:budget-next\",\"sessionFrom\":\"source\"}",
+      "fingerprint": "b6d332656054ee7becb60d8aaa05e46e0f0c835d6d357795acd320c73b90779d",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796813542550,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"next\",\"payload\":{\"text\":\"QA_DONE:budget-next\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767\"},\"nodeID\":\"next\",\"reusedFrom\":{\"nodeID\":\"source\",\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\"},\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\",\"turnMessageID\":\"msg_741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767\"},\"git\":{\"dirtyHash\":\"228a3ee6adb91a6f\",\"head\":\"ca87a48e043bae11cf455efe4dacc7206b8b884a\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"source\"],\"sessionReusedFrom\":{\"nodeID\":\"source\",\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\"}},\"runID\":\"6e0e570a-fa40-4547-9e4b-dd80ced9c069\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/flow-tools-refactor/.iolaus/evidence/flow-tools-refactor/efficiency/sandbox-JYz8Ls/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767\"},\"nodeID\":\"next\",\"reusedFrom\":{\"nodeID\":\"source\",\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\"},\"sessionID\":\"ses_da5912c02ffegX9iXfrqgAw9zi\",\"turnMessageID\":\"msg_741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767\"}",
+      "created_at": 1796813542395,
+      "updated_at": 1796813542550
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "next",
+      "identity": {
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "token": "741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_741c322557264339771f5ba0c8fa950e3e90772aef5fbabb19d1b135a14d0767"
+    },
+    {
+      "nodeID": "source",
+      "identity": {
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "token": "7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_7cc4ccd66911b9c25e3abcad763d7ed9fe7a2af23ab730d47352d2c02fb47a6e"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "source",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "source",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "source",
+      "payload": {
+        "text": "QA_DONE:budget-source"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "next",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "next",
+      "payload": null
+    },
+    {
+      "type": "node.session_reused",
+      "nodeID": "next",
+      "payload": {
+        "nodeID": "source",
+        "sessionID": "ses_da5912c02ffegX9iXfrqgAw9zi"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "next",
+      "payload": {
+        "text": "QA_DONE:budget-next"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

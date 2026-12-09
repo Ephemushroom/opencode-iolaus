@@ -1,0 +1,55 @@
+   QA_DONE                       +
+
+     ↳ Quick finished · Work 8                                                                                                         QA_DONE
+
+     + 1 tool                                                                                                                          Context
+                                                                                                                                       15 tokens
+     ↳ Quick finished · Work 9                                                                                                         0% used
+                                                                                                                                       $0.01 spent
+     + 1 tool
+                                                                                                                                        Iolaus
+     ↳ Quick finished · Work 10
+                                                                                                                                        Recent
+     + 1 tool                                                                                                                           ✓ Calls · request kRWbukBz
+                                                                                                                                          3/3 · done in 0s
+     ↳ Quick finished · Work 11                                                                                                         ✓ Calls · request EK0TXb4C
+                                                                                                                                          12/12 · done in 1s
+     QA_DONE                                                                                                                            ✗ Calls · request vuIEeVTT
+                                                                                                                                          0/1 · failed in 0s
+     Build · GPT-5.5 · 758ms · 3000.0 tok/s
+                                                                                                                                         ◈ All flows 3          ctrl+x d ›
+     ↳ Quick finished · Work 12
+
+      ‹ All flows                                                                                                                                                       ✕
+     ✓ Calls · request kRWbukBz  ━━━━━━ 3/3 · done in 0s
+
+                                         ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ───────────────────╮ ╭─ ✓ Done ───────────────────╮
+  ┃                                      ┃ › #1 Native parent         ┃ │ ↓ #2 Grandchild            │ │   #3 Independent           │
+  ┃                                      ┃ ◎ quick                    ┃ │ ◎ quick                    │ │ ◎ quick                    │
+  ┃                                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────╯ ╰────────────────────────────╯
+  ┃
+  ┃
+  ┃
+  ┃  ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+     + 2 tools
+
+     ↳ Quick finished · Native parent
+
+     QA_DONE
+
+     Build · GPT-5.5 · 297ms · 3750.0 tok/s
+
+     ↳ Quick finished · Independent
+
+     QA_DONE
+
+     Build · GPT-5.5 · 326ms · 4000.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tool…/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands    /…/subage…/sandbox-24HHsZ/project:main
+

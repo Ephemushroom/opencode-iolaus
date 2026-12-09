@@ -162,10 +162,11 @@ const SCENARIOS = [
 
 const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa/i
 const TOOL_EDITS = ["edit", "write", "patch"]
-const DELEGATION_TOOLS = ["subagent", "iolaus_flow"]
+const DELEGATION_TOOLS = ["subagent", "flow_inspect", "flow_control"]
 
 function checkAuditTurn(scenario, { tools, instructions }) {
-  const [body, binding] = instructions.split("<iolaus-native-contract>")
+  const body = instructions.split("<iolaus-native-contract>")[0]
+  const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1] ?? ""
   assert.ok(tools.includes("read"), "the agent was not advertised the read tool")
   assert.ok(!tools.some((tool) => /^(?:lsp_\w+|get_goal|create_goal|update_goal)$/.test(tool)), "unexpected LSP or goal tool advertised")
   switch (scenario.audit) {
@@ -173,7 +174,7 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       assert.match(body, /\bYou are Oracle\b/i)
       assert.doesNotMatch(body, /\bGPT[- ]\d/i)
       assert.ok(![...TOOL_EDITS, ...DELEGATION_TOOLS].some((tool) => tools.includes(tool)), "Oracle was advertised an edit or delegation tool")
-      assert.doesNotMatch(binding, /\b(?:subagent|iolaus_flow)\b/)
+       assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
       break
     case "planner":
       assert.match(body, /\bYou are Prometheus\b/i)
@@ -200,8 +201,8 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       }
       assert.ok(!tools.includes("subagent"), "worker was advertised native delegation")
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
-      assert.doesNotMatch(body, /\b(?:subagent|iolaus_flow|lsp_\w+)\b/)
-      assert.doesNotMatch(binding, /\b(?:subagent|iolaus_flow)\b/)
+       assert.doesNotMatch(body, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
+       assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
       break
   }
 }
@@ -328,13 +329,13 @@ try {
 
     if (!scenario.audit && scenario.agent === "sisyphus") {
       await check(`${scenario.name}: ordinary owner gets delegation routing, explicit mode keeps its template`, () => {
-        const turns = agentTurns().filter((r) => r.model === served && r.tools.includes("iolaus_flow"))
+        const turns = agentTurns().filter((r) => r.model === served && r.tools.includes("flow_inspect"))
         assert.ok(turns.length)
         for (const turn of turns) assert.equal(turn.instructions.includes("<iolaus-delegation-routing>"), !scenario.keyword)
       })
       await check(`${scenario.name}: carries the flow rule`, () => {
         const instructions = agentTurns().map((r) => r.instructions).join("\n")
-        assert.ok(instructions.includes("iolaus_flow"), "no iolaus_flow rule in the rendered prompt")
+        for (const surface of ["flow_inspect", "flow_control", "tools.flow.start"]) assert.ok(instructions.includes(surface), `no ${surface} rule in the rendered prompt`)
         // The section is an orchestration capability, not a todo replacement: assert
         // what it promises and that it does not turn itself into a ledger.
         assert.ok(instructions.includes("Fresh context per node"), "flow section lacks its context rationale")
@@ -345,7 +346,7 @@ try {
     if (scenario.keyword) {
       await check(`${scenario.name}: keyword "${scenario.keyword}" injects the flow mandate`, () => {
         const instructions = agentTurns().map((r) => r.instructions).join("\n")
-        assert.ok(instructions.includes("iolaus_flow"), "keyword mode rendered without iolaus_flow")
+        assert.ok(instructions.includes("tools.flow.template"), "keyword mode rendered without tools.flow.template")
         const marker = scenario.keyword === "mass-ulw" ? 'mode="mass-ulw"' : 'template="ultrawork"'
         assert.ok(instructions.includes(marker), `keyword mode rendered without ${marker}`)
         if (scenario.keyword === "mass-ulw") {
@@ -354,7 +355,7 @@ try {
         } else {
           const mode = instructions.match(/<iolaus-mode-dag template="ultrawork">([\s\S]*?)<\/iolaus-mode-dag>/)?.[1]
           assert.ok(mode, "ultrawork has no mode instruction")
-          assert.match(mode, /iolaus_flow with action "create" and template \{"template": "ultrawork"/)
+          assert.match(mode, /tools\.flow\.template\(\{"template": "ultrawork"/)
         }
       })
     }

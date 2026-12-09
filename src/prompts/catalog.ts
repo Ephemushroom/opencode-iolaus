@@ -74,7 +74,7 @@ export function modeMarker(mode: ModeName): string {
  * - `ulw plan <request>` / `ulw-plan`: Prometheus writes a reviewed plan first.
  * - `ulw-execute <plan>`: Atlas runs that plan (the same thing as `/start-work`).
  * - `mass-ulw <task>`: the main agent writes the dependency graph itself and
- *   drives it through iolaus_flow, one run per phase.
+ *   starts it through Code Mode tools.flow.start, one run per phase.
  * Order matters: the longer forms are tested before the bare `ulw`.
  */
 const MODE_ALIASES: ReadonlyArray<readonly [RegExp, ModeName]> = [

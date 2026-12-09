@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
@@ -59,13 +60,13 @@ const CASES = {
 /** Scripted replies per request: { call } for a tool call, { text } for a message, { status } for an HTTP error. */
 function reply(body, instructions) {
   const items = body.input ?? []
-  const outs = items.filter((item) => item?.type === "function_call_output")
+  const outs = items.filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type ?? ""))
   const first = JSON.stringify(items.find((item) => item?.type === "message" && item.role === "user") ?? "")
   const all = JSON.stringify(items)
   const primary = body.model === PRIMARY
   if (all.includes("You MUST use this format for your response")) return { text: "## Objective\nQA_SUMMARY" }
   const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
-  if (qaCase) return outs.length ? { text: `QA_OWNER_${qaCase}` } : { call: { name: "iolaus_flow", args: CASES[qaCase] } }
+  if (qaCase) return outs.length ? { text: `QA_OWNER_${qaCase}` } : { call: flowCommand(CASES[qaCase]) }
   if (first.includes("QA_FALLBACK_PROVIDER")) return primary ? { status: 400 } : { text: "FALLBACK_PROVIDER_OK" }
   if (first.includes("QA_FALLBACK_EMPTY")) return primary ? { text: "" } : { text: "FALLBACK_EMPTY_OK" }
   if (first.includes("QA_FALLBACK_PINNED")) return { status: 400 }
@@ -116,7 +117,7 @@ const mock = http.createServer(async (req, res) => {
       compaction: JSON.stringify(body.input ?? []).includes("You MUST use this format for your response"),
       first: JSON.stringify((body.input ?? []).find((i) => i?.type === "message" && i.role === "user") ?? "").slice(0, 3000),
       last: JSON.stringify((body.input ?? []).findLast((i) => i?.type === "message" && i.role === "user") ?? "").slice(0, 3000),
-      outputs: (body.input ?? []).filter((i) => i?.type === "function_call_output").map((i) => String(i.output).slice(0, 400)),
+      outputs: (body.input ?? []).filter((i) => /^(function|custom_tool)_call_output$/.test(i?.type ?? "")).map((i) => String(i.output).slice(0, 400)),
       // What the current instruction block says, and whether the host has told the model it no longer applies.
       state: stateBlock(instructions + JSON.stringify(body.input ?? [])),
       removal: JSON.stringify(body.input ?? []).replaceAll('\\"', '"').includes('The context under "iolaus.state" no longer applies. Disregard it.') }

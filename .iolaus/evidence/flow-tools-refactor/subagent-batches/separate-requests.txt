@@ -1,0 +1,55 @@
+   QA_DONE                       +
+                                                                                                                                                    ┃                       ┃
+     + 1 tool                                                                                                                          QA_DONE      ┃  Session failed    x  ┃
+                                                                                                                                                    ┃                       ┃
+     ↳ Quick finished · Work 3                                                                                                         Context      ┃  QA old failed batch  ┃
+                                                                                                                                       15 tokens    ┃                       ┃
+     + 1 tool                                                                                                                          0% used
+                                                                                                                                       $0.01 spent
+     ↳ Quick finished · Work 4
+                                                                                                                                        Iolaus
+     + 1 tool
+                                                                                                                                        Recent
+     ↳ Quick finished · Work 5                                                                                                          ✓ Calls · request EK0TXb4C
+                                                                                                                                          12/12 · done in 1s
+     + 1 tool                                                                                                                           ✗ Calls · request vuIEeVTT
+                                                                                                                                          0/1 · failed in 0s
+     ↳ Quick finished · Work 6
+                                                                                                                                         ◈ All flows 2          ctrl+x d ›
+     + 1 tool
+
+     ↳ Quick finished · Work 7
+
+     + 1 tool
+
+     ↳ Quick finished · Work 8
+
+     + 1 tool
+
+     ↳ Quick finished · Work 9
+
+     + 1 tool
+
+     ↳ Quick finished · Work 10
+
+     + 1 tool
+
+     ↳ Quick finished · Work 11
+
+     QA_DONE
+
+     Build · GPT-5.5 · 758ms · 3000.0 tok/s
+
+     ↳ Quick finished · Work 12
+
+     QA_DONE
+
+     Build · GPT-5.5 · 807ms · 3095.2 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tool…/.iolaus/evidence/flow-tools-refactor/subagent-batches/sandbox-24HHsZ/project:main  15 (0%) · $0.01  ctrl+p commands    /…/subage…/sandbox-24HHsZ/project:main
+

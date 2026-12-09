@@ -3,7 +3,7 @@ import { buildGeminiSisyphusJuniorPrompt } from "../src/prompts/agents/junior/ge
 import { CATEGORY_NAMES } from "../src/prompts/catalog"
 import { renderAgent, renderCategory } from "../src/prompts/render"
 
-const absentToolCalls = /\b(?:subagent|iolaus_flow|lsp_\w+|todowrite|todoread|task_create|task_update|task_list|TaskCreate|TaskUpdate)\b/
+const absentToolCalls = /\b(?:subagent|iolaus_flow|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+|todowrite|todoread|task_create|task_update|task_list|TaskCreate|TaskUpdate)\b/
 
 for (const model of ["bryan/gemini-4-hydrogen", "bryan/gemini-4-carbon", "bryan/gemini-4-neon"]) {
   test(`${model} renders the Gemini worker contract as Junior and in every category`, () => {

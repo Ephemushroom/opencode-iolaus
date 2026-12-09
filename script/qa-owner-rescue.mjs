@@ -1,6 +1,7 @@
 // Live QA: model fallback and owner-model rescue continue the failed child session (same session, switched model)
 // on a stock OpenCode host, in an isolated HOME/XDG sandbox with a local mock provider.
 import assert from "node:assert/strict"
+import { flowCommand } from "./qa-flow-command.mjs"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
@@ -55,7 +56,7 @@ const mock = http.createServer(async (request, response) => {
     const command = JSON.stringify(input[lastUser] ?? "").match(/QA_COMMAND:([A-Za-z0-9+/=]+)/)?.[1]
     const first = JSON.stringify(input.find((item) => item.type === "message" && item.role === "user") ?? "")
     const marker = body.tools?.length && !command ? first.match(/QA_CHILD:([a-z-]+)/)?.[1] : undefined
-    const outputs = input.filter((item) => item.type === "function_call_output")
+    const outputs = input.filter((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
     const record = { sequence: requests.length, model: body.model, marker, command: command !== undefined, commandKey: command, toolOutputs: outputs.length,
       sawStep: all.includes("STEP_A"), sawContinuation: all.includes("<iolaus-continuation"), sawSupplement: all.includes("QA_SUPPLEMENT"), sawTask: all.includes("QA_CHILD:") }
     requests.push(record); appendFileSync(join(evidence, "requests.ndjson"), JSON.stringify({ ...record, input }) + "\n")
@@ -67,7 +68,7 @@ const mock = http.createServer(async (request, response) => {
     }
     if (!body.tools?.length) return reply("QA_TITLE")
     if (command) {
-      const fresh = input.slice(lastUser).filter((item) => item.type === "function_call_output")
+      const fresh = input.slice(lastUser).filter((item) => /^(function|custom_tool)_call_output$/.test(item.type ?? ""))
       // Only outputs after this command's own message are its receipt; earlier ones are conversation history.
       if (fresh.length) record.receipt = fresh.at(-1).output
       return fresh.length ? reply("QA_OWNER_OK") : reply("", JSON.parse(Buffer.from(command, "base64").toString()))
@@ -129,7 +130,7 @@ try {
   const info = async (id) => (await api("GET", `/api/session/${id}`)).data
   const owner = (await api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-owner" }, location: { directory: project } })).data.id
   const command = async (args) => {
-    const encoded = Buffer.from(JSON.stringify({ name: "iolaus_flow", args })).toString("base64")
+    const encoded = Buffer.from(JSON.stringify(flowCommand(args))).toString("base64")
     const mark = requests.length
     await api("POST", `/api/session/${owner}/prompt`, { text: `QA_COMMAND:${encoded}` })
     // The receipt first: a held session reads as settled until the prompt reaches it.

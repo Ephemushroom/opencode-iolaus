@@ -1,0 +1,24 @@
+{
+  "id": "work",
+  "title": "rescue",
+  "status": "running",
+  "kind": "agent",
+  "agent": "deep-low",
+  "model": "openai/gpt-owner",
+  "attempt": 3,
+  "dependsOn": [],
+  "task": "QA_CHILD:rescue finish the task",
+  "failedModels": [
+    "openai/gpt-a",
+    "openai/gpt-b"
+  ],
+  "rescued": true,
+  "sessionID": "ses_da592a802ffeQ66ezQiIvL6BiF",
+  "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-iPoOCS/project",
+  "promptSessions": [
+    {
+      "sessionID": "ses_da592a802ffeQ66ezQiIvL6BiF",
+      "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-iPoOCS/project"
+    }
+  ]
+}

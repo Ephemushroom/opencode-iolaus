@@ -1,0 +1,132 @@
+{"event":"iolaus.tui.loaded","host":"2.5.0"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.model","agent":"sisyphus","name":"Sisyphus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.dag.run.started","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"slow","sequence":2}
+{"event":"iolaus.flow.hold","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.dag.node.started","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"slow","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da59289d0ffe2nsm1aQ4Y0vqho"}
+{"event":"iolaus.flow.released","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","reason":"closed"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.dag.recovered","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","nodeID":"slow","outcome":"reattached","sessionID":"ses_da59289d0ffe2nsm1aQ4Y0vqho"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.agent.model","agent":"sisyphus","name":"Sisyphus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.dag.node.completed","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"slow","sequence":4}
+{"event":"iolaus.dag.node.ready","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"after","sequence":5}
+{"event":"iolaus.dag.node.started","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"after","sequence":6}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da5927b2fffeIu6DXB3mUjkGJZ"}
+{"event":"iolaus.dag.node.completed","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"nodeID":"after","sequence":7}
+{"event":"iolaus.dag.run.completed","runID":"71645ee0-0b37-4f0d-b3a0-f3306ae47d10","generation":1,"sequence":8}
+{"event":"iolaus.dag.run.started","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","generation":1,"nodeID":"hang","sequence":2}
+{"event":"iolaus.flow.hold","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.dag.node.started","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","generation":1,"nodeID":"hang","sequence":3}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da5927abaffekcJ2ETVLLHSgmr"}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.tui.sidebar.mounted","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"hang"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","nodeID":"hang"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"hang"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b"}
+{"event":"iolaus.tui.dialog.open","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","nodeID":"hang"}
+{"event":"iolaus.tui.cancel.confirmed","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b"}
+{"event":"iolaus.dag.run.cancelled","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","generation":1,"sequence":4}
+{"event":"iolaus.flow.released","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","reason":"settled"}
+{"event":"iolaus.tui.action","action":"cancel","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b","nodeID":"hang"}
+{"event":"iolaus.tui.dialog.reveal.stop","reason":"closed","nodeID":"hang"}
+{"event":"iolaus.tui.dialog.closed","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"3a8ee208-1d6c-4a9f-b371-3b3bb4ce573b"}
+{"event":"iolaus.dag.run.started","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.started","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","generation":1,"nodeID":"1-slow-child","sequence":2}
+{"event":"iolaus.subagent.observed","owner":"ses_da5928a3bffeLhHvQ4UWiU0aUQ","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","nodeID":"1-slow-child","agent":"general","nested":false}
+{"event":"iolaus.dag.node.started","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","generation":1,"nodeID":"1-slow-child","sequence":3}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.0"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/project/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.registered","enabled":true,"binary":"/opt/homebrew/bin/ast-grep"}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.dag.recovered","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","nodeID":"1-slow-child","outcome":"reattached","sessionID":"ses_da5925d98ffeZPwE3wbggTm3Ub"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.agent.model","agent":"sisyphus","name":"Sisyphus","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"quick","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.dag.node.completed","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","generation":1,"nodeID":"1-slow-child","sequence":4}
+{"event":"iolaus.dag.run.completed","runID":"0f43278f-3ccc-4d6c-96b6-98d2c4d40022","generation":1,"sequence":5}
+{"event":"iolaus.tui.sidebar.unmounted","sessionID":"ses_da5928a3bffeLhHvQ4UWiU0aUQ"}
+{"event":"iolaus.tui.closed"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-6rfMYr/project"}

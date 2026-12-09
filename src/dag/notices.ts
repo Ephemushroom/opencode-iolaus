@@ -18,7 +18,7 @@ export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQues
   let text: string
   switch (event.type) {
     case "run.completed":
-      text = `The run ${event.type.slice(4)}. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry.`
+      text = `The run ${event.type.slice(4)}. Use flow_inspect with run_id and optional node_id, and report committed outcomes and any remaining blocker to the user. Do not automatically retry.`
       break
     case "run.failed": {
       const payload = event.payload
@@ -35,18 +35,18 @@ export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQues
           : stopReason === "judge_stopped"
           ? `after ${rounds} failed review rounds (review node ${reviewNodeID}), continuation judge ${judgeNodeID} decided NOT to enter round ${Number(rounds) + 1} of ${maxRounds}`
           : `its review loop reached its ${maxRounds}-round limit without passing (review node ${reviewNodeID})`
-        text = `The run failed because ${reason}. Stop patching and do NOT launch another fix loop. Inspect iolaus_flow snapshot or node (${stopReason === "judge_stopped" ? `${judgeNodeID} and ` : ""}${reviewNodeID}), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.`
-      } else text = "The run failed. Inspect iolaus_flow snapshot or node and report committed outcomes and any remaining blocker to the user. Do not automatically retry."
+        text = `The run failed because ${reason}. Stop patching and do NOT launch another fix loop. Use flow_inspect with run_id and node_id (${stopReason === "judge_stopped" ? `${judgeNodeID} and ` : ""}${reviewNodeID}), diagnose why the approach or specification is not converging, and present the root cause and alternative paths to the user.`
+      } else text = "The run failed. Use flow_inspect with run_id and optional node_id, and report committed outcomes and any remaining blocker to the user. Do not automatically retry."
       break
     }
     case "node.waiting": {
       const prompt = run.nodes.find((node) => node.definition.id === event.nodeID)?.definition.prompt ?? ""
-      text = `Gate ${event.nodeID} is waiting for the user's decision: ${JSON.stringify(prompt.slice(0, 4000))}. A native approval form is opened when supported by the host. Inspect upstream results and present a concise summary so the user can decide in the form (or reply in chat). Do not ask a duplicate question or call approve/reject unless the user replies in chat with an explicit decision. Never approve or reject autonomously.`
+      text = `Gate ${event.nodeID} is waiting for the user's decision: ${JSON.stringify(prompt.slice(0, 4000))}. A native approval form is opened when supported by the host. Inspect upstream results with flow_inspect and present a concise summary so the user can decide in the form (or reply in chat). Do not ask a duplicate question or call flow_control approve/reject unless the user replies in chat with an explicit decision. Never approve or reject autonomously.`
       break
     }
     case "node.waiting_input":
       if (!question) return undefined
-      text = `Node ${question.nodeID} asks question ${question.questionID}: ${JSON.stringify(question.question)}. Inspect node first; if the TUI already answered, do nothing. Otherwise reply via iolaus_flow action="reply" with run_id, node_id, question_id and answer if established by conversation context; if not, prefer the native question tool (when available) over plain-text prose to ask the user, then relay their answer via iolaus_flow action="reply". The user can also answer directly in the TUI.`
+      text = `Node ${question.nodeID} asks question ${question.questionID}: ${JSON.stringify(question.question)}. Use flow_inspect with run_id and node_id first; if the TUI already answered, do nothing. Otherwise reply via flow_control action="reply" with run_id, node_id, question_id and answer if established by conversation context; if not, prefer the native question tool (when available) over plain-text prose to ask the user, then relay their answer via flow_control action="reply". The user can also answer directly in the TUI.`
       break
     case "run.cancelled":
       resume = false

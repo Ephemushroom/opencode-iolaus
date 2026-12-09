@@ -214,7 +214,7 @@ export function useDialogActions(options: {
   const hasPendingPrompt = () => !busy() && effectiveHostPrompts().length > 0
   const hasSession = () => sessionUnavailable(current()) === undefined
   // An observed run records native subagent calls; the controller refuses to retry, resume or amend it, so the
-  // action is not offered. Re-run the subagent, or build an iolaus_flow definition when the work needs scheduling.
+  // action is not offered. Re-run the subagent, or author a graph with tools.flow.start when the work needs scheduling.
   const retryable = () => !busy() && !run()?.observed && ["failed", "needs_retry", "interrupted"].includes(current()?.status ?? "")
   const cancellable = () => !busy() && (run()?.status === "running" || run()?.status === "paused")
   const decide = async (action: "approve" | "reject" | "retry" | "cancel") => {

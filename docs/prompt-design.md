@@ -48,10 +48,10 @@ The two vendors do not respond best to the same shape, and pretending otherwise 
 
 OpenCode 2 has no todo tool. The OMO-era `todowrite` / `TaskCreate` guidance was removed for a reason: a bookkeeping list adds no capability and costs context on every turn. It also promised a `[SYSTEM REMINDER - TODO CONTINUATION]` hook that does not exist, so a model created a list, waited for a nudge that never came, and finished outside the graph.
 
-Replacing it with "the flow is your checklist" is the same mistake under a new name. The flow section therefore says what `iolaus_flow` **gives you** and leaves the decision to the model:
+Replacing it with "the flow is your checklist" is the same mistake under a new name. The flow section therefore says what Flow **gives you** and leaves the decision to the model:
 
-- a fresh session per node, so the orchestrator holds conclusions instead of transcripts;
-- `dependsOn` for order and `inputs` for passing results without restating them;
+- fresh context per node when needed, with guarded sequential `sessionFrom` reuse and unambiguous agent-review reuse by default;
+- `stages` / `after` for order and result bindings, or raw `dependsOn` with `inputs`;
 - parallel nodes that join;
 - retry of one node without restating the task;
 - a gate that waits for the user.
@@ -60,18 +60,22 @@ It is worth its coordination cost only when one of those is load-bearing: a part
 
 Workers (Hephaestus, category lanes) get the completion contract instead: finish your part, run what you changed, report what you observed, do not create a flow of your own.
 
+Cut X separates authoring from runtime interaction. In Code Mode, pinned `tools.flow.start`, `tools.flow.template`, and `tools.flow.amend` author graphs; non-pinned `tools.flow.snapshot` and `tools.flow.node` provide read-only batch inspection. Native `flow_inspect` returns a summary, full node (`node_id`), full snapshot (`verbose: true`), or optional blocking `wait: true`. Native `flow_control` handles `reply`, `approve`, `reject`, `steer`, `retry`, `cancel`, and `resume`. All seven tools use the unchanged permission `"iolaus_flow"`; the legacy tool is not registered or aliased.
+
+Teach the structured DSL compiled by `src/dag/compile.ts` first: sequential `stages`, parallel stage arrays, `after` for dependencies with result binding, earned shorthand `review` and human `gate`. Keep the review-free parallel/fan-in example before any reviewed loop. Raw `nodes` + `loop` remains the escape hatch for custom `when` branches; supply only round 1 and let the runtime grow up to three rounds. `tools.flow.template` starts by default; `dryRun: true` expands without starting. Worker, category and read-only prompt bodies receive no Flow tool names.
+
 ## 4. Keyword modes are explicit intent
 
 A leading keyword selects a mode, the same way the slash command does, and hands the session to that mode's owner. Only agent ownership changes; the user's model choice is kept.
 
 | You type | Mode | What it mandates |
 | --- | --- | --- |
-| `ulw <task>`, `ultrawork <task>` | `ultrawork` | First tool call is `iolaus_flow` with the `ultrawork` template, then wait |
+| `ulw <task>`, `ultrawork <task>` | `ultrawork` | Call Code Mode `tools.flow.template` with the `ultrawork` template, report the run ID and remain available |
 | `ulw plan <req>`, `ulw-plan <req>` | `hyperplan` | Adversarial planning through the `hyperplan` template; the plan lands in `.iolaus/plans/<plan>/` |
 | `ulw-execute <plan>` | `start-work` | Atlas runs the plan, one fresh session per ticket |
-| `mass-ulw <task>`, `/mass-ulw` | `mass-ulw` | The agent writes the dependency graph itself and drives it through `iolaus_flow`, one run per phase |
+| `mass-ulw <task>`, `/mass-ulw` | `mass-ulw` | The agent writes the dependency graph itself and starts it via Code Mode `tools.flow.start`, one run per phase |
 
-`mass-ulw` is a mode, not a template: the task decides the phases, so no built-in graph exists. Its mandate is "the first run exists before implementation starts" and "each later phase is a new run fed by `inputs` from the previous one".
+`mass-ulw` is a mode, not a template: the task decides the phases, so no built-in graph exists. Its mandate is "the first run exists before implementation starts" and "each later phase starts after inspecting the prior phase's committed success". Carry needed prior-run evidence and provenance into the new task prompts; `inputs` binds upstream nodes within one run, not across runs. Inspect with `flow_inspect` and operate with `flow_control` after wake notices, rather than creating a duplicate flow.
 
 The distinction matters: **keyword modes mandate the flow; the ordinary prompt only describes it**. A keyword is the user saying which workflow they want, so the mode is allowed to be prescriptive. Without one, the model decides.
 
@@ -87,7 +91,7 @@ A prompt that tells the model to call a missing tool is a defect, not a stylisti
 
 `todowrite`, `task_create`, `TaskCreate`, `TaskUpdate`, `task_update`, `TODO CONTINUATION`, `TASK CONTINUATION`, `background_output`, `background_cancel`, `load_skills`, `run_in_background`, `subagent_type`, `call_omo_agent`, `delegate_task`, `team_create` (and the rest of the `team_*` set), `update_plan`, `oh-my-opencode`, and the `ulw-plan` skill.
 
-The native contract is `subagent({agent, description, prompt, background?, sessionID?})`, `skill({id})`, and `iolaus_flow`.
+The native contract is `subagent({agent, description, prompt, sessionID?})`, `skill({id})`, `flow_inspect` and `flow_control`; graph authoring is Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`. Scheduled children retain `iolaus_ask`; metadata, RPC IDs and prompt markers are unchanged.
 
 ## 7. Verification
 
