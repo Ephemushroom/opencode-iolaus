@@ -1,9 +1,14 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import { measureCellWidth } from "./measure"
-import { Show, createMemo } from "solid-js"
-import { Capsule, CapsuleRow, roundedCapsuleSupport } from "./capsule"
+import { For, Show, createMemo, createSignal } from "solid-js"
+import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
+import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
+import { pixelCapsuleCols } from "./capsule-raster"
+import { openDagDialog } from "./dialogs"
+import { useDagData, useNow } from "./hooks"
+import type { SlotPresence } from "./presence"
 import {
-  capsuleColors, hasActionableRun, hostPromptCount, liveGlyph, pendingGateCount, pendingQuestionCount,
+  calibratedTheme, capsuleColors, hasActionableRun, hostPromptCount, isActiveRun, liveGlyph, pendingGateCount, pendingQuestionCount,
   runActivity, runComposerClock, runComposerLayout, runComposerWorktree, runDisplayTitle, runProgressDisplay,
   statusColor, statusGlyph, type DagTheme, type DagViewRun,
 } from "./view"
@@ -17,11 +22,21 @@ export function ComposerLine(props: {
   readonly onOpen: () => void
 }) {
   const rounded = roundedCapsuleSupport(props.context.renderer)
+  const pixel = pixelCapsuleSupport(props.context.renderer)
+  const [kindFailed, setKindFailed] = createSignal(false)
+  const [progressFailed, setProgressFailed] = createSignal(false)
   const title = createMemo(() => runDisplayTitle(props.run))
   const location = createMemo(() => runComposerWorktree(props.run))
   const progress = () => runProgressDisplay(props.run)
   const measure = (text: string) => measureCellWidth(text, props.context.renderer)
-  const progressWidth = () => measure(progress().text) + (progress().icon ? 4 : 2)
+  const progressTextWidth = () => measure(progress().text) + (progress().icon ? 4 : 2)
+  const kindTextWidth = () => props.run.observed ? 9 : 8
+  const kindText = () => props.run.observed ? "Calls" : "Flow"
+  const kindIcon = () => props.run.observed ? "↳" : "◈"
+  const badgeWidth = (text: string, icon: string | undefined, textCols: number) => pixel().supported
+    ? pixelCapsuleCols(text, icon, textCols, pixel().cellWidth, pixel().cellHeight) : textCols
+  const kindWidth = () => badgeWidth(kindText(), kindIcon(), kindTextWidth())
+  const progressWidth = () => badgeWidth(progress().text, progress().icon, progressTextWidth())
   const clock = () => runComposerClock(props.run, props.now)
   const activity = () => {
     const activity = runActivity(props.run)
@@ -33,19 +48,19 @@ export function ComposerLine(props: {
   const tone = () => statusColor(lineStatus(), props.theme, props.context.themeMode)
   const layout = createMemo(() => {
     const shared = location()
-    return runComposerLayout(props.width, measure(title()), progressWidth(), measure(activity()), measure(clock()),
-      shared ? measure(`${shared.reference ? `${shared.reference}   ` : ""}⎇ ${shared.branch}`) + 2 : 0, props.run.observed ? 9 : 8)
+    return runComposerLayout(props.width, measure(title()), progressFailed() ? progressTextWidth() : progressWidth(), measure(activity()), measure(clock()),
+      shared ? measure(`${shared.reference ? `${shared.reference}   ` : ""}⎇ ${shared.branch}`) + 2 : 0, kindFailed() ? kindTextWidth() : kindWidth())
   })
   return <box flexDirection="row" justifyContent="space-between" width="100%" height={1}
     onMouseUp={(event) => { if (event.button === 0) props.onOpen() }}>
     <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} height={1}>
       <text flexShrink={0} fg={tone()}>{`${lineGlyph()} `}</text>
-      <Capsule icon={props.run.observed ? "↳" : "◈"} text={props.run.observed ? "Calls" : "Flow"} width={props.run.observed ? 9 : 8} rounded={rounded()}
+      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={kindIcon()} text={kindText()} width={kindWidth()} fallbackWidth={kindTextWidth()} onFallbackChange={setKindFailed} rounded={rounded()}
         surface={props.theme.background?.base} {...capsuleColors(props.theme, props.context.themeMode, props.run.observed ? "calls" : "flow")} />
       <box flexDirection="row" width={layout().titleWidth} marginLeft={1} marginRight={1} flexShrink={0} minWidth={0}>
         <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={props.theme.text.base} attributes={1}>{title()}</text>
       </box>
-      <Capsule icon={progress().icon} text={progress().text} width={progressWidth()} rounded={rounded()} surface={props.theme.background?.base}
+      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={progress().icon} text={progress().text} width={progressWidth()} fallbackWidth={progressTextWidth()} onFallbackChange={setProgressFailed} rounded={rounded()} surface={props.theme.background?.base}
         {...capsuleColors(props.theme, props.context.themeMode, progress().tone)} />
       <Show when={layout().activityWidth}><text width={layout().activityWidth} marginLeft={1} flexShrink={0} minWidth={0} wrapMode="none" truncate fg={hasActionableRun(props.run) ? tone() : props.theme.text.muted}>{activity()}</text></Show>
     </box>
@@ -61,4 +76,21 @@ export function ComposerLine(props: {
       <text flexShrink={0} fg={props.theme.text.muted}>{clock()}</text>
     </box>
   </box>
+}
+
+export function DagComposerStatus(props: { readonly sessionID: string; readonly context: Context; readonly presence: SlotPresence }) {
+  const { context } = props
+  const pixel = pixelCapsuleSupport(context.renderer)
+  const theme = createMemo(() => calibratedTheme(context.theme, context.themeMode))
+  const { runs } = useDagData(props, false)
+  const now = useNow(200)
+  const active = createMemo(() => runs().filter(isActiveRun))
+  const shown = createMemo(() => !props.presence.visible(props.sessionID) && active().length > 0)
+  const [width, setWidth] = createSignal(Math.max(0, context.renderer.width - 4))
+  return <Show when={shown()}>
+    <box id="dag-composer-status" flexDirection="column" paddingLeft={2} paddingRight={2} paddingBottom={pixel().supported ? 0 : 1} onSizeChange={function () { setWidth(Math.max(0, this.width - 4)) }}>
+      <For each={active()}>{(run) => <ComposerLine run={run} context={context} theme={theme()} now={now()} width={width()}
+        onOpen={() => openDagDialog(context, props.sessionID, run.runID)} />}</For>
+    </box>
+  </Show>
 }

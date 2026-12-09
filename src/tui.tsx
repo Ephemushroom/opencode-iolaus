@@ -5,7 +5,7 @@ import { trace } from "./shared/trace"
 import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/progress"
-import { ComposerLine } from "./tui/composer-line"
+import { DagComposerStatus } from "./tui/composer-line"
 import { AllFlowsEntry } from "./tui/list-chrome"
 import { openDagDialog, openDagListDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
@@ -16,7 +16,6 @@ import {
   calibratedTheme,
   describeNodeReview,
   isActionableNode,
-  isActiveRun,
   kindMark,
   launcherTarget,
   liveGlyph,
@@ -115,23 +114,6 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
       </Show>
     </box>
   )
-}
-
-/** Live line above the composer while the sidebar is hidden; the transcript's flow_inspect row is static while the tool waits. */
-function DagComposerStatus(props: { readonly sessionID: string; readonly context: Context; readonly presence: SlotPresence }) {
-  const { context } = props
-  const theme = createMemo(() => calibratedTheme(context.theme, context.themeMode))
-  const { runs } = useDagData(props, false)
-  const now = useNow(200)
-  const active = createMemo(() => runs().filter(isActiveRun))
-  const shown = createMemo(() => !props.presence.visible(props.sessionID) && active().length > 0)
-  const [width, setWidth] = createSignal(Math.max(0, context.renderer.width - 4))
-  return <Show when={shown()}>
-    <box flexDirection="column" paddingLeft={2} paddingRight={2} onSizeChange={function () { setWidth(Math.max(0, this.width - 4)) }}>
-      <For each={active()}>{(run) => <ComposerLine run={run} context={context} theme={theme()} now={now()} width={width()}
-        onOpen={() => openDagDialog(context, props.sessionID, run.runID)} />}</For>
-    </box>
-  </Show>
 }
 
 function DagLauncher(props: { readonly context: Context }) {

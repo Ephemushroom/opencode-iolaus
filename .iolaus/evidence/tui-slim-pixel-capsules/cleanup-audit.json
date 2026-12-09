@@ -1,0 +1,99 @@
+{
+  "verdict": "PASS",
+  "suites": [
+    {
+      "suite": "qa-tui-light",
+      "verdict": "PASS",
+      "version": "opencode v2.5.0",
+      "sandboxRemoved": true,
+      "survivors": [],
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "trackedPIDs": [
+          6757,
+          6888
+        ],
+        "survivors": []
+      }
+    },
+    {
+      "suite": "qa-tui-dark",
+      "verdict": "PASS",
+      "version": "opencode v2.5.0",
+      "sandboxRemoved": true,
+      "survivors": [],
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "trackedPIDs": [
+          6756,
+          6886
+        ],
+        "survivors": []
+      }
+    },
+    {
+      "suite": "qa-tui-responsive",
+      "verdict": "PASS",
+      "version": "opencode v2.5.0",
+      "sandboxRemoved": true,
+      "survivors": [],
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "trackedPIDs": [
+          6674,
+          6599
+        ],
+        "forcedCleanup": [],
+        "survivors": []
+      }
+    },
+    {
+      "suite": "qa-native-compat",
+      "verdict": "PASS",
+      "version": "opencode v2.5.0",
+      "sandboxRemoved": true,
+      "survivors": [],
+      "cleanup": {
+        "survivors": []
+      }
+    },
+    {
+      "suite": "qa-native-compat-js",
+      "verdict": "PASS",
+      "version": "opencode-native v0.1.0-preview.3",
+      "sandboxRemoved": true,
+      "survivors": [],
+      "cleanup": {
+        "survivors": []
+      }
+    }
+  ],
+  "nativeCompatSockets": [
+    {
+      "path": ".iolaus/native-compat-2914.sock",
+      "serverStopped": true,
+      "removed": true
+    },
+    {
+      "path": ".iolaus/native-compat-2911.sock",
+      "serverStopped": true,
+      "removed": true
+    }
+  ],
+  "liveComposerBlankRowVerified": [
+    "light",
+    "dark"
+  ],
+  "originalBytes": 11164551,
+  "priorQaBackupRemoved": true,
+  "trackedPidsRecheckedAbsent": true,
+  "rawLogsAndTracesRemoved": true,
+  "onlyTaskOwnedArtifactsRemoved": true,
+  "compaction": "Retained final-build receipts, representative text captures, eight ANSI captures and native renderer samples; removed repetitive frames, tmux logs and raw traces. Renderer text matrices retain representative excerpts."
+}

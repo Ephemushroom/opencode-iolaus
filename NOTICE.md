@@ -58,6 +58,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Capsule bitmap glyphs
+
+`script/sync-capsule-glyphs.mjs` and the capsule SDF/vector strokes are
+Iolaus-authored. The offline generator uses Python Pillow to rasterize only
+`0123456789/?`, `Flow`, and `Calls` at 64px from macOS's installed Chalkboard SE Bold
+(`/System/Library/Fonts/Supplemental/ChalkboardSE.ttc`, TTC face index 2, Apple Inc.).
+Digits are centered within a shared maximum advance for tabular alignment.
+The generated module records the source font SHA-256 and face index and contains only compressed
+8-bit alpha bitmaps and metrics, not font software or outlines. No font file,
+Pillow package, or font rasterizer is shipped or required at runtime. Regeneration
+requires that installed font; the checked-in atlas is the portable build input.
+
 ## Bundled zod
 
 `zod` 4.1.8, https://github.com/colinhacks/zod, is bundled for schema validation.

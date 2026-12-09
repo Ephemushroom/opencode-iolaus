@@ -1,0 +1,42 @@
+
+
+
+
+      ‹ All flows                                                                                                          ✕
+     ? Native Compatibility  ━━━━━━ 9/12 · waiting reply & approval · 2s                            @repo   ⎇ feature/native
+     Awaiting reply: node-2 · Native card 2 · Awaiting approval...ative card 1 · Awaiting host prompt: node-3 · Native card 3
+
+     ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓█ ╭─ Node details ──────────────────────────────────────────────────────────────╮
+     ┃ › node-0                            ┃█ │ ✓ node-0 · Native card 0                                             →   »  │
+     ┃ Native card 0                       ┃█ │  Result    Task                                                             │
+     ┃ ◎ quick                             ┃█ │ ─────────────────────────────────────────────────────────────────────────── │
+     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛█ │  Status    Done · quick · ◎ openai/gpt-6                                  █ │
+                        │                   █ │  Dir       @repo: /Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/   █ │
+                        ▼                   █ │            tui-slim-pixel-capsules/.iolaus/evidence/tui-slim-pixel-       █ │
+     ╭─ ⏸ Waiting approval ────────────────╮█ │            capsules/qa-native-compat/sandbox/project                      █ │
+     │ ↓ node-1                          ◇ │█ │                                                                           █ │
+     │ Native card 1                       │▀ │ RESULT_0                                                                  █ │
+     │ human · gate                    a/r │  │                                                                             │
+     ╰─────────────────────────────────────╯  │ Result line 0                                                               │
+                        │                     │                                                                             │
+                        ▼                     │ Result line 1                                                               │
+     ╭─ ? Waiting reply ───────────────────╮  │                                                                             │
+     │   node-2                            │  │ Result line 2                                                               │
+     │ Native card 2                       │  │                                                                             │
+     │ ◎ quick                     i reply │  │ Result line 3                                                               │
+     ╰─────────────────────────────────────╯  │                                                                             │
+                        │                     │ Result line 4                                                               │
+                        ▼                     │                                                                             │
+     ╭─ ⠦ Running ─────────────────────────╮  │ Result line 5                                                               │
+     │   node-3                        [1] │  │                                                                             │
+     │ Native card 3                       │  │ Result line 6                                                               │
+     │ ◎ quick                    p prompt │  │                                                                             │
+     ╰─────────────────────────────────────╯  │ Result line 7                                                               │
+                        │                     │                                                                             │
+                        ▼                     ╰─────────────────────────────────────────────────────────────────────────────╯
+
+     ↑/↓ node · t result/task · Enter/o session · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+
+                                                                                                                           2.5.0
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2 · awaiting approval: Native card 1               waiting 0s

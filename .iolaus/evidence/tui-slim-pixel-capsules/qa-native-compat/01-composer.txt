@@ -1,0 +1,42 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                               ▄
+                                              █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                              █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                              ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+
+                            ┃
+                            ┃  Ask anything… "Fix a TODO in the codebase"
+                            ┃
+                            ┃  Build · Big Pickle OpenCode
+                            ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                            /…/tui…/qa-native-compat/sandbox/project  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                           2.5.0
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2 · awaiting approval: Native card 1               waiting 0s

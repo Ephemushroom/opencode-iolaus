@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     ✓ iolaus_flow [action=snapshot, run_id=9a666527-8c53-4e11-a884-06c7b6cdd2fd]                                       IOLAUS_TUI_QA_DONE
+
+     ✓ iolaus_flow [action=snapshot, run_id=9a666527-8c53-4e11-a884-06c7b6cdd2fd]                                       Context
+                                                                                                                        15 tokens
+     ◈ Instructions updated: api/iolaus.state                                                                           0% used
+                                                                                                                        $0.00 spent
+     IOLAUS_TUI_QA_DONE
+                                                                                                                         Iolaus
+     Build · GPT-5.5 · 39.5s · 2027.0 tok/s
+                                                                                                                         ╭╌ ? waiting reply · 2s ╌╌╌╌╌╌╌╌╌╌╮
+     IOLAUS_TUI_QA_DONE                                                                                                  ╎ Flow · TUI question             ╎
+                                                                                                                         ╎ ━━━━━━━━━━━━ 0/1                ╎
+     Build · GPT-5.5 · 39.6s · 2105.3 tok/s                                                                              ╎ ? Pick a color                  ╎
+                                                                                                                         ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     IOLAUS_TUI_QA_DONE
+
+       All 2  Flows 2  Calls 0                                                                                                                           ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┃  ACTIVE · 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┃  › ?  ◈ Flow  TUI question                                                                                                        ? 0/1              2s
+  ┃      ◎ sisyphus
+     RECENT · 1 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+       ✓  ◈ Flow  plan-review: IOLAUS_TUI_TASK                                                                                          6/6        done 38s
+         ◎ prometheus   ◎ momus   ◎ sisyphus
+
+     ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · Esc close
+
+
+     Build · GPT-5.5 · 132ms · 3333.3 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 204ms · 3750.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/tui-slim-pixel-capsules/qa-tui-dark/sandbox-SEznZK/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-tui…/sandbox-SEznZK/project:main
+

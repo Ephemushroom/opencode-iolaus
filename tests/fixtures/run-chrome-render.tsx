@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
-import { RGBA, measureEditText } from "@opentui/core"
+import { ImageRenderable, RGBA, measureEditText, type Renderable } from "@opentui/core"
 import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { Show, createMemo, createSignal } from "solid-js"
@@ -158,6 +158,39 @@ try {
   const glyph = waitingSpans.find((span) => span.text.includes("⏸"))!
   assert.deepEqual(activity.fg.toInts(), glyph.fg.toInts())
   assert.notDeepEqual(activity.fg.toInts(), theme().text.muted.toInts())
+  const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
+  for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const observed of [false, true]) for (const nextWidth of [150, 40]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    setMode(nextMode); setWidth(nextWidth); setRun({ ...live, observed })
+    await setup.flush()
+    const images = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+    assert.equal(images.length, 2, "kind and progress are the only pixel badges; worktrees stay text")
+    assert.deepEqual(images.map((image) => image.width), [6, 5], "Composer uses snug kind/progress columns")
+    for (const image of images) {
+      await image.loadPromise
+      assert.equal(image.effectiveProtocol, protocol)
+      assert.equal(image.image!.info().hasAlpha, false)
+      assert.equal(image.image!.width, image.width * 20)
+      assert.equal(image.image!.height, 44)
+      assert.ok(image.x >= 0 && image.x + image.width <= nextWidth, "pixel badges stay in the column budget")
+      const { data, width, height } = image.image!.raw()
+      for (const row of [0, 6, height - 7, height - 1]) for (let column = 0; column < width; column++) {
+        const offset = (row * width + column) * 4
+        assert.deepEqual([...data.slice(offset, offset + 4)], theme().background.base.toInts())
+      }
+    }
+  }
+  for (const image of descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)) image.onError?.(new Error("QA image load failure"))
+  await setup.flush()
+  const fallback = setup.captureCharFrame().split("\n").find((line) => line.includes("▶ 0/1"))!
+  assert.match(fallback, /↳ Calls/, `image failure restores full kind text: ${setup.captureCharFrame()}`)
+  assert.match(fallback, /30s\s*$/)
+  assert.ok(measureEditText(fallback.trimEnd(), { widthMethod: renderer.widthMethod }) <= 40)
+  setMode("light")
+  await setup.flush()
+  const recovered = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+  assert.deepEqual(recovered.map((image) => image.width), [6, 5], "a fresh image restores snug budgets after fallback")
   if (evidence) {
     mkdirSync(evidence, { recursive: true })
     writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n"))

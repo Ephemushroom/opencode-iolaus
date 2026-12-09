@@ -90,11 +90,14 @@ const context = {
   ui: { dialog: { set: () => {}, clear: () => { closed++ } }, router: { current: () => ({ type: "session", sessionID: "owner" }), navigate: (route: { sessionID: string }) => opened.push(route.sessionID) } },
   keymap: { layer: (value: Layer) => { layer = value } },
 }
-mock.module("@opencode/plugin/tui", () => ({ usePlugin: () => context }))
+mock.module("@opencode/plugin/tui", () => ({ usePlugin: () => context, Plugin: { define: (value: unknown) => value } }))
 const { DagDialog } = await import("../../src/tui/dialog")
 const { DagListDialog } = await import("../../src/tui/list")
-const { ComposerLine } = await import("../../src/tui/composer-line")
+const { ComposerLine, DagComposerStatus } = await import("../../src/tui/composer-line")
 const { Capsule, CapsuleRow } = await import("../../src/tui/capsule")
+const { createSlotPresence } = await import("../../src/tui/presence")
+const { pixelCapsuleSupport } = await import("../../src/tui/pixel-capsule")
+assert.deepEqual(pixelCapsuleSupport(renderer as unknown as core.CliRenderer)(), { supported: false, cellWidth: 24, cellHeight: 48 })
 const flush = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve() }
 const command = async (key: string) => {
   const current = layer!()
@@ -151,11 +154,13 @@ try {
   assert.equal(panel.listenerCount("focused"), 0)
   assert.equal(panel.listenerCount("blurred"), 0)
   dispose = mount(() => {
+    DagComposerStatus({ context: context as unknown as Context, sessionID: "owner", presence: createSlotPresence() })
     ComposerLine({ context: context as unknown as Context, run, theme, now: 1000, width: 100, onOpen: () => {} })
     Capsule({ text: "\u4e2d\u6587", rounded: false, bg: color, fg: color })
     CapsuleRow({ labels: [{ text: "\u4e2d\u6587", bg: color, fg: color }, { text: "native", bg: color, fg: color }], width: 20, rounded: false })
   })
   await flush()
+  assert.equal(nodes.find((node) => node.props.id === "dag-composer-status")?.props.paddingBottom, 1)
   assert.ok(nodes.some((node) => node.kind === "box" && node.props.width === 6), "CJK capsule uses display cells plus two caps")
   for (const node of nodes) {
     if (typeof node.props.width === "number") assert.ok(Number.isFinite(node.props.width), "composer/capsule width is finite")
