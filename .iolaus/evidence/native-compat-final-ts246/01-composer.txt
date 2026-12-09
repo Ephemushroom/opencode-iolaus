@@ -1,0 +1,42 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                               ▄
+                                              █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                              █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                              ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+
+                            ┃
+                            ┃  Ask anything… "Fix a TODO in the codebase"
+                            ┃
+                            ┃  Build · Big Pickle OpenCode
+                            ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                            /…/native-compat-final-…/sandbox/project  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                           2.4.6
+
+? Native Compatibility · 9/12 · awaiting reply: Native card ...ting approval: Native card 1   @repo   ⎇ feature/native  waiting 0s

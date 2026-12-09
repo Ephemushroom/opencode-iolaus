@@ -1,5 +1,6 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import { SyntaxStyle, TextAttributes, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
+import { createDynamic, type JSX } from "@opentui/solid"
 import { For, Show, createEffect, createMemo, on, onCleanup, type Accessor } from "solid-js"
 import { trace } from "../shared/trace"
 import { Capsule, roundedCapsuleSupport } from "./capsule"
@@ -52,6 +53,10 @@ export interface NodeDetailsHandle {
   readonly resetScroll: () => void
 }
 
+function HostMarkdown(props: Omit<JSX.IntrinsicElements["markdown"], "syntaxStyle"> & { syntaxStyle?: SyntaxStyle }) {
+  return createDynamic(() => "markdown", props)
+}
+
 export function NodeDetails(props: {
   readonly context: Context
   readonly theme: Accessor<Context["theme"]>
@@ -99,7 +104,9 @@ export function NodeDetails(props: {
 
   // A style may still be drawn by the frame that drops it, so it is freed once the renderer is idle, as the host does.
   const retire = (style: SyntaxStyle) => {
-    void context.renderer.idle().then(() => style.destroy(), (error: unknown) => {
+    const idle = context.renderer.idle?.()
+    if (!idle) { style.destroy(); return }
+    void idle.then(() => style.destroy(), (error: unknown) => {
       trace("iolaus.tui.markdown.idle.failed", { error: String(error) })
       style.destroy()
     })
@@ -107,7 +114,8 @@ export function NodeDetails(props: {
   let style: SyntaxStyle | undefined
   const markdown = createMemo(() => {
     if (style) retire(style)
-    return (style = markdownStyle(theme(), context.renderer.nativeScene.resourceContext))
+    const owner = context.renderer.nativeScene?.resourceContext
+    return (style = owner ? markdownStyle(theme(), owner) : undefined)
   })
   onCleanup(() => { if (style) retire(style) })
   const separatorWidth = () => Math.max(10, (layout().detailWidth || contentWidth() || 80) - 4)
@@ -262,7 +270,7 @@ export function NodeDetails(props: {
                   : question().phase === "unresolved" ? theme().text.feedback.error.base : theme().text.muted
                 return <box flexDirection="column">
                   <text fg={headerColor()} attributes={1}>Agent question · {questionPhaseLabel(question().phase, question().answeredBy)}</text>
-                  <markdown content={parsed().body} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
+                  <HostMarkdown content={parsed().body} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
                   <Show when={parsed().options.length > 0}>
                     <For each={parsed().options}>{(option, index) => <text fg={theme().text.base}>  {index() + 1}. {option}</text>}</For>
                   </Show>
@@ -291,7 +299,7 @@ export function NodeDetails(props: {
               <Show when={node().prompt}>{(prompt) => (
                 <box flexDirection="column">
                   <text fg={theme().text.action.primary.base} attributes={1}>Approval request</text>
-                  <markdown content={prompt()} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
+                  <HostMarkdown content={prompt()} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
                 </box>
               )}</Show>
               <Show when={node().error}>{(error) => (
@@ -305,14 +313,14 @@ export function NodeDetails(props: {
                 return <box flexDirection="column">
                   <Show when={!canSwitchTab()}><text fg={theme().text.muted} attributes={1}>{resTabLabel()}</text></Show>
                   <Show when={shown().markdown} fallback={<text fg={theme().text.base}>{shown().text}</text>}>
-                    <markdown content={shown().text} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
+                    <HostMarkdown content={shown().text} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
                   </Show>
                 </box>
               }}</Show>
               <Show when={activeTab() === "task" && node().task}>{(task) => (
                 <box flexDirection="column">
                   <Show when={!canSwitchTab()}><text fg={theme().text.action.primary.base} attributes={1}>Task</text></Show>
-                  <markdown content={task()} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
+                  <HostMarkdown content={task()} syntaxStyle={markdown()} fg={theme().text.base} tableOptions={{ style: "grid", cellPaddingX: 1 }} />
                 </box>
               )}</Show>
               <Show when={!node().result && !node().task && !node().error && !node().prompt && !node().question && effectiveHostPrompts().length === 0}>

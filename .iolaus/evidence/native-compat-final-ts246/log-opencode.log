@@ -1,0 +1,77 @@
+timestamp=2026-12-09T07:27:01.106Z level=INFO run=ba056b5e message="cli starting" version=2.4.6 channel=latest local=false args="[\"--standalone\"]" role=cli
+timestamp=2026-12-09T07:27:01.246Z level=INFO run=ba056b5e message="update check skipped" reason=disabled version=2.4.6 channel=latest role=cli
+timestamp=2026-12-09T07:27:01.461Z level=INFO run=ba056b5e message="event stream connecting" component=client attempt=0 role=cli
+timestamp=2026-12-09T07:27:01.475Z level=INFO run=ba056b5e message="event stream connected" component=client role=cli
+timestamp=2026-12-09T07:27:01.492Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=1 role=cli
+timestamp=2026-12-09T07:27:01.598Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=1 durationMs=106 plugins=16 role=cli
+timestamp=2026-12-09T07:27:01.628Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=2 role=cli
+timestamp=2026-12-09T07:27:01.636Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=2 durationMs=8 plugins=16 role=cli
+timestamp=2026-12-09T07:27:01.636Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=3 role=cli
+timestamp=2026-12-09T07:27:01.639Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=3 durationMs=3 plugins=16 role=cli
+timestamp=2026-12-09T07:27:01.639Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=4 role=cli
+timestamp=2026-12-09T07:27:01.646Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=4 durationMs=7 plugins=16 role=cli
+timestamp=2026-12-09T07:27:01.789Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=5 role=cli
+timestamp=2026-12-09T07:27:01.794Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=5 durationMs=5 plugins=16 role=cli
+timestamp=2026-12-09T07:27:01.168Z level=INFO run=11c07dad message="cli starting" version=2.4.6 channel=latest local=false args="[\"serve\",\"--stdio\",\"--port\",\"0\"]" role=cli
+timestamp=2026-12-09T07:27:01.220Z level=INFO run=11c07dad message="database schema bootstrap started" migrations=74 role=server
+timestamp=2026-12-09T07:27:01.226Z level=INFO run=11c07dad message="database schema bootstrap completed" migrations=74 durationMs=6 role=server
+timestamp=2026-12-09T07:27:01.392Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode type=directory ignores=6 http.span=74 role=server
+timestamp=2026-12-09T07:27:01.394Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/.opencode type=directory ignores=6 http.span=76 role=server
+timestamp=2026-12-09T07:27:01.395Z level=INFO run=11c07dad message="watcher subscribe" path="/Library/Application Support" type=entries ignores=0 http.span=77 role=server
+timestamp=2026-12-09T07:27:01.395Z level=INFO run=11c07dad message="watcher started" path="/Library/Application Support" type=entries backend=node ignores=0 http.span=77 role=server
+timestamp=2026-12-09T07:27:01.395Z level=INFO run=11c07dad message="watcher subscribe" path=/ type=entries ignores=0 http.span=77 role=server
+timestamp=2026-12-09T07:27:01.396Z level=INFO run=11c07dad message="watcher started" path=/ type=entries backend=node ignores=0 http.span=78 role=server
+timestamp=2026-12-09T07:27:01.396Z level=INFO run=11c07dad message="watcher subscribe" path=/Users type=entries ignores=0 http.span=78 role=server
+timestamp=2026-12-09T07:27:01.396Z level=INFO run=11c07dad message="watcher started" path=/Users type=entries backend=node ignores=0 http.span=78 role=server
+timestamp=2026-12-09T07:27:01.396Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan type=entries ignores=0 http.span=78 role=server
+timestamp=2026-12-09T07:27:01.398Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan type=entries backend=node ignores=0 http.span=80 role=server
+timestamp=2026-12-09T07:27:01.398Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme type=entries ignores=0 http.span=80 role=server
+timestamp=2026-12-09T07:27:01.399Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme type=entries backend=node ignores=0 http.span=81 role=server
+timestamp=2026-12-09T07:27:01.399Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project type=entries ignores=0 http.span=81 role=server
+timestamp=2026-12-09T07:27:01.399Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project type=entries backend=node ignores=0 http.span=81 role=server
+timestamp=2026-12-09T07:27:01.399Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI type=entries ignores=0 http.span=81 role=server
+timestamp=2026-12-09T07:27:01.400Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI type=entries backend=node ignores=0 http.span=82 role=server
+timestamp=2026-12-09T07:27:01.400Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus type=entries ignores=0 http.span=82 role=server
+timestamp=2026-12-09T07:27:01.400Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus type=entries backend=node ignores=0 http.span=82 role=server
+timestamp=2026-12-09T07:27:01.400Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus type=entries ignores=0 http.span=82 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus type=entries backend=node ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence type=entries ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence type=entries backend=node ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246 type=entries ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246 type=entries backend=node ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.401Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox type=entries ignores=0 http.span=83 role=server
+timestamp=2026-12-09T07:27:01.402Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox type=entries backend=node ignores=0 http.span=84 role=server
+timestamp=2026-12-09T07:27:01.402Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project type=entries ignores=0 http.span=84 role=server
+timestamp=2026-12-09T07:27:01.402Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project type=entries backend=node ignores=0 http.span=84 role=server
+timestamp=2026-12-09T07:27:01.402Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/home type=entries ignores=0 http.span=84 role=server
+timestamp=2026-12-09T07:27:01.402Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/home type=entries backend=node ignores=0 http.span=84 role=server
+timestamp=2026-12-09T07:27:01.406Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode type=directory backend=fs-events ignores=6 http.span=88 role=server
+timestamp=2026-12-09T07:27:01.406Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/.opencode type=directory backend=fs-events ignores=6 http.span=88 role=server
+timestamp=2026-12-09T07:27:01.429Z level=INFO run=11c07dad message="location services booted" directory=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project workspaceID=undefined durationMs=94 http.span=111 role=server
+timestamp=2026-12-09T07:27:01.613Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/AGENTS.md type=file ignores=0
+timestamp=2026-12-09T07:27:01.613Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.614Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/home/.claude/CLAUDE.md type=file ignores=0
+timestamp=2026-12-09T07:27:01.614Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/AGENTS.md type=file ignores=0
+timestamp=2026-12-09T07:27:01.614Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/AGENTS.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.614Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/CLAUDE.md type=file ignores=0
+timestamp=2026-12-09T07:27:01.614Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/CLAUDE.md type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.624Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/.claude/skills type=directory ignores=8
+timestamp=2026-12-09T07:27:01.625Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/.claude/skills type=directory backend=fs-events ignores=8 role=server
+timestamp=2026-12-09T07:27:01.669Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/.agents/skills type=directory ignores=8
+timestamp=2026-12-09T07:27:01.670Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/.agents/skills type=directory backend=fs-events ignores=8 role=server
+timestamp=2026-12-09T07:27:01.684Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/skill type=file ignores=0
+timestamp=2026-12-09T07:27:01.684Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/skill type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.684Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/skills type=file ignores=0
+timestamp=2026-12-09T07:27:01.685Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/config/opencode/skills type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.685Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/.opencode/skill type=file ignores=0
+timestamp=2026-12-09T07:27:01.686Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/.opencode/skill type=file backend=node ignores=0 role=server
+timestamp=2026-12-09T07:27:01.686Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/.opencode/skills type=directory ignores=8
+timestamp=2026-12-09T07:27:01.697Z level=INFO run=11c07dad message=event event.id=evt_259b2d441001onsKlj7Q6vKsc9 event.created=1796801221697 event.type=provider.updated event.location.directory=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project event.location.workspaceID=undefined event.data={} http.span=379 role=server
+timestamp=2026-12-09T07:27:01.702Z level=INFO run=11c07dad message=event event.id=evt_259b2d446001RKoF1zJiVAs0L3 event.created=1796801221702 event.type=model.updated event.location.directory=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project event.location.workspaceID=undefined event.data={} http.span=384 role=server
+timestamp=2026-12-09T07:27:01.709Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/.opencode/skills type=directory backend=fs-events ignores=8 role=server
+timestamp=2026-12-09T07:27:01.757Z level=INFO run=11c07dad message=event event.id=evt_259b2d47d002GubYziEJk15jTT event.created=1796801221757 event.type=agent.updated event.location.directory=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project event.location.workspaceID=undefined event.data={} http.span=439 role=server
+timestamp=2026-12-09T07:27:01.758Z level=INFO run=11c07dad message=event event.id=evt_259b2d47e001vvWlcmYaQyj4Ux event.created=1796801221758 event.type=command.updated event.location.directory=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project event.location.workspaceID=undefined event.data={} http.span=440 role=server
+timestamp=2026-12-09T07:27:01.781Z level=INFO run=11c07dad message="watcher subscribe" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/.git/HEAD type=file ignores=0 http.span=463 role=server
+timestamp=2026-12-09T07:27:01.781Z level=INFO run=11c07dad message="watcher started" path=/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-ts246/sandbox/project/.git/HEAD type=file backend=node ignores=0 http.span=463 role=server
+timestamp=2026-12-09T07:27:18.552Z level=INFO run=ba056b5e message="plugin reconciliation started" component=plugin id=6 role=cli
+timestamp=2026-12-09T07:27:18.555Z level=INFO run=ba056b5e message="plugin reconciliation completed" component=plugin id=6 durationMs=3 plugins=16 role=cli

@@ -31,7 +31,8 @@ export function modelIconBackdrop(bg: RGBA | undefined, mode: ThemeMode): [numbe
 const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
 
 export function acquireModelImage(renderer: CliRenderer, spec: ModelIconSpec, mode: ThemeMode, options?: { bg?: RGBA; width?: number; height?: number }) {
-  const owner = renderer.nativeScene.resourceContext
+  const owner = renderer.nativeScene?.resourceContext
+  if (!owner) throw new Error("Model images require a native scene")
   let cache = images.get(owner)
   if (!cache) images.set(owner, cache = new Map())
   const target = modelIconCanvas(renderer)
@@ -76,6 +77,7 @@ type PixelState = { supported: boolean; width: number; height: number }
 const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
 
 function pixelSupport(renderer: CliRenderer) {
+  if (!renderer.nativeScene) return () => ({ supported: false, width: 48, height: 48 })
   let entry = support.get(renderer)
   if (!entry) {
     const check = () => ({

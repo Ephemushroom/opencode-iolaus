@@ -1,0 +1,11 @@
+{
+  "verdict": "PASS",
+  "version": "opencode-native v0.1.0-preview.3",
+  "tuiSha256": "8fc3b51f42422973996114ad2fb4d53033aa0e6b8866ae9b7f8f8bcbd15e8023",
+  "databases": [
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-rust/sandbox/data/opencode/opencode.db-shm",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-rust/sandbox/data/opencode/opencode.db",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus/.iolaus/evidence/native-compat-final-rust/sandbox/data/opencode/opencode.db-wal"
+  ],
+  "survivors": []
+}

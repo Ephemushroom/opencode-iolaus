@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃  Run a plan-review DAG for IOLAUS_TUI_TASK
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     ✓ iolaus_flow [action=create]                                                                                      0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Iolaus
+     ✓ iolaus_flow [action=snapshot, run_id=cae48bb3-0c6f-4fd3-a660-77f0a8549f0d]
+                                                                                                                         ╭╌ ⏸ waiting approval · 11s ╌╌╌╌╌╌╮
+     ✓ iolaus_flow [action=snapshot, run_id=cae48bb3-0c6f-4fd3-a660-77f0a8549f0d]                                        ╎ Flow · plan-re...OLAUS_TUI_TASK ╎
+                                                                                                                         ╎ ━━━━━━━━━━━━ 4/6 · gen 2        ╎
+     ◈ Instructions updated: api/iolaus.state                                                                            ╎ Review passed 2/3               ╎
+                                                                                                                         ╎ ⏸ Approve the plan            ◇ ╎
+     ✓ iolaus_flow [action=snapshot, run_id=cae48bb3-0c6f-4fd3-a660-77f0a8549f0d]                                        ╎ ✓ Write the plan                ╎
+                                                                                                                         ╎ ✗ Review the plan   · r1 fail ⚖ ╎
+     IOLAUS_TUI_QA_DONE                                                                                                  ╎ ✓ Fix round 1                   ╎
+                                                                                                                         ╎ ✓ Review round 1    · r2 pass ⚖ ╎
+     Build · GPT-5.5 · 9.2s · 2272.7 tok/s                                                                               ╎ · Execute the approved plan     ╎
+                                                                                                                         ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         All flows (1) · ctrl+x d
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 30ms · 2500.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  jkoXar
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/ope…/.iolaus/evidence/native-compat-final-ts-full/sandbox-0bFIkb/project:main  15 (0%) · $0.00  ctrl+p commands    /…/native…/sandbox-0bFIkb/project:main
+

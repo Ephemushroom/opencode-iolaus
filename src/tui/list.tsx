@@ -1,5 +1,6 @@
 import { usePlugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
+import { onResize } from "@opentui/solid"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
 import { useDagListData, useNow, useWideDialog } from "./hooks"
@@ -77,7 +78,7 @@ export function DagListDialog(props: {
   function reveal() {
     const id = selectedRunID(), box = listBox
     if (!id || !box) return false
-    const row = box.content.findDescendantById(`dag-list-run-${id}`)
+    const row = box.content?.findDescendantById?.(`dag-list-run-${id}`)
     if (!row) return false
     const before = box.scrollTop
     box.scrollTop = revealScroll(before, row.y - box.viewport.y, row.height, box.viewport.height)
@@ -92,13 +93,18 @@ export function DagListDialog(props: {
   function onFrame() {
     if (Date.now() > deadline) return stopReveal("timeout")
     try {
-      if (reveal() || context.renderer.root.isDirty) return
+      if (reveal() || context.renderer.root?.isDirty) return
     } catch (error) {
       trace("iolaus.tui.list.reveal.failed", { error: String(error) })
     }
     stopReveal("settled")
   }
   function startReveal() {
+    if (!listBox?.content?.findDescendantById) {
+      const id = selectedRunID()
+      if (id && typeof listBox?.scrollChildIntoView === "function") listBox.scrollChildIntoView(`dag-list-run-${id}`)
+      return
+    }
     deadline = Date.now() + 3000
     if (!revealing) {
       revealing = true
@@ -113,12 +119,19 @@ export function DagListDialog(props: {
   onCleanup(() => stopReveal("closed"))
 
   useWideDialog(context, () => panel)
+  onResize((_width, height) => setHeight(height))
   onMount(() => {
     context.ui.dialog.set({ size: "xlarge", centered: true })
+    const onFocused = () => setFocused(true)
+    const onBlurred = () => setFocused(false)
+    panel?.on("focused", onFocused)
+    panel?.on("blurred", onBlurred)
+    setFocused(Boolean(panel?.focused))
     panel?.focus()
-    const resize = () => setHeight(context.renderer.height)
-    context.renderer.on("resize", resize)
-    onCleanup(() => context.renderer.off("resize", resize))
+    onCleanup(() => {
+      panel?.off("focused", onFocused)
+      panel?.off("blurred", onBlurred)
+    })
   })
   onCleanup(() => trace("iolaus.tui.list.closed", { sessionID: props.sessionID }))
 
@@ -179,9 +192,7 @@ export function DagListDialog(props: {
       paddingLeft={1}
       paddingRight={1}
       paddingBottom={1}
-      on:focused={() => setFocused(true)}
-      on:blurred={() => setFocused(false)}
-      onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault() } }}
+      onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault?.() } }}
       onSizeChange={function () { setWidth(this.width - 2) }}
     >
       <box flexDirection="row" justifyContent="space-between" width="100%">
@@ -246,9 +257,9 @@ export function DagListDialog(props: {
             return (
               <box
                 id={`dag-list-run-${run.runID}`}
+                ref={(row) => { if (!context.renderer.nativeScene) row.getLayout() }}
                 flexDirection="column"
                 width="100%"
-                onMouseDown={(event) => { if (event.button === 0) setSelectedRunID(run.runID) }}
                 onMouseUp={(event) => { if (event.button === 0) { setSelectedRunID(run.runID); openRun(run.runID) } }}
               >
                 <box flexDirection="row" width="100%">

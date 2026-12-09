@@ -1,5 +1,5 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { measureEditText } from "@opentui/core"
+import { measureCellWidth } from "./measure"
 import { Show, createMemo } from "solid-js"
 import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import {
@@ -27,7 +27,7 @@ export function ComposerLine(props: {
   const lineGlyph = () => hasActionableRun(props.run) && !hostPromptCount(props.run) ? statusGlyph(lineStatus()) : liveGlyph(lineStatus(), Math.floor(props.now / 200))
   const tone = () => statusColor(lineStatus(), props.theme, props.context.themeMode)
   const layout = createMemo(() => {
-    const measure = (text: string) => measureEditText(text, { widthMethod: props.context.renderer.widthMethod })
+    const measure = (text: string) => measureCellWidth(text, props.context.renderer)
     const shared = location()
     return runComposerLayout(props.width, measure(`${title().prefix ?? ""}${title().title}`), measure(count()), measure(activity()), measure(clock()),
       shared ? measure(`${shared.reference ? `${shared.reference}   ` : ""}⎇ ${shared.branch}`) + 2 : 0)

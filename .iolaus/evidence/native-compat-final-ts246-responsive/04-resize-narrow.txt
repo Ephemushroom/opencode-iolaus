@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃
+
+  ‹ All flows                                                                                   ✕
+  ! Responsive seven paral...an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+  Outcome: completed · review has no verdict (7/7 settled)
+
+  ╰───────────────────────────────╯  ╭─ Node details ────────────────────────────────────────────╮
+                                     │ ! p7 · CARD_LAST_VISIBLE                               »  │
+  ╭─ ! Review: no verdict ────────╮  │  Result    Task                                           │
+  │   p3                        ⚖ │  │ ───────────────────────────────────────────────────────── │
+  │ Parallel card 3               │  │  Status    Review: no verdict · judge · momus · ◎         │
+  │ ◎ momus                       │  │            openai/gpt-5.5                                 │
+  ╰───────────────────────────────╯  │                                                           │
+                                   ▄ │ SHORT_RESULT_7                                            │
+  ╭─ ! Review: no verdict ────────╮█ │                                                           │
+  │   p4                        ⚖ │█ │                                                           │
+  │ Parallel card 4               │█ │                                                           │
+  │ ◎ momus                       │█ │                                                           │
+  ╰───────────────────────────────╯█ │                                                           │
+                                   █ │                                                           │
+  ╭─ ! Review: no verdict ────────╮█ │                                                           │
+  │   p5                        ⚖ │█ │                                                           │
+  │ Parallel card 5               │█ │                                                           │
+  │ ◎ momus                       │█ │                                                           │
+  ╰───────────────────────────────╯█ │                                                           │
+                                   █ │                                                           │
+  ╭─ ! Review: no verdict ────────╮█ │                                                           │
+  │   p6                        ⚖ │█ │                                                           │
+  │ Parallel card 6               │█ │                                                           │
+  │ ◎ momus                       │█ │                                                           │
+  ╰───────────────────────────────╯█ │                                                           │
+                                   █ │                                                           │
+  ┏━ ! Review: no verdict ━━━━━━━━┓█ │                                                           │
+  ┃ › p7                        ⚖ ┃█ │                                                           │
+  ┃ CARD_LAST_VISIBLE             ┃█ │                                                           │
+  ┃ ◎ momus                       ┃█ │                                                           │
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  ╰───────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/native-compat-final-ts246-resp…/sandbox-OEl9wC/project:main  15 (0%) · $0.00  ctrl+p commands
+

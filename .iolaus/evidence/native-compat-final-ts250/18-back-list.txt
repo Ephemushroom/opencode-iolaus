@@ -1,0 +1,30 @@
+
+
+
+
+  All flows (24/25 loaded)   All   Flows   Calls                            ✕
+
+  › ? Flow · Native Compatibility                          9/12 · waiting 29s█
+      quick · gpt-6                                                          █
+    ✓ Calls · historical aggregate                         9/12 · done in 30s█
+      quick · gpt-6                                                          █
+    ✓ Flow · History 2                                     9/12 · done in 30s█
+      quick · gpt-6                                                          █
+    ✓ Calls · historical aggregate                         9/12 · done in 30s▀
+      quick · gpt-6
+    ✓ Flow · History 4                                     9/12 · done in 30s
+      quick · gpt-6
+    ✓ Calls · historical aggregate                         9/12 · done in 30s
+      quick · gpt-6
+    ✓ Flow · History 6                                     9/12 · done in 30s
+      quick · gpt-6
+    ✓ Calls · historical aggregate                         9/12 · done in 30s
+      quick · gpt-6
+    ✓ Flow · History 8                                     9/12 · done in 30s
+      quick · gpt-6
+
+  ↑/↓ j/k select · Enter/o open ...er · PgUp/PgDn scroll · m older · Esc close
+
+                                                                         2.5.0
+
+? Native Compatibility · 9/12 · awa...d 1   @repo   ⎇ feature/native  waiting 0s

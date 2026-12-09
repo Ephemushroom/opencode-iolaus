@@ -1,5 +1,6 @@
 import { usePlugin } from "@opencode/plugin/tui"
-import { measureEditText, type BoxRenderable } from "@opentui/core"
+import type { BoxRenderable } from "@opentui/core"
+import { onResize } from "@opentui/solid"
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
 import { useDialogActions } from "./dialog-actions"
@@ -8,6 +9,7 @@ import { useDagData, useNow, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
 import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout"
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
+import { measureCellWidth } from "./measure"
 import { RunHeader, measureRunHeader } from "./run-header"
 import {
   calibratedTheme, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
@@ -49,7 +51,7 @@ export function DagDialog(props: {
   const layout = createMemo(() => detailLayout(contentWidth(), detailOpen()))
   const headerLayout = createMemo(() => {
     const value = run()
-    return value ? measureRunHeader(value, contentWidth(), now(), (text) => measureEditText(text, { widthMethod: context.renderer.widthMethod })) : undefined
+    return value ? measureRunHeader(value, contentWidth(), now(), (text) => measureCellWidth(text, context.renderer)) : undefined
   })
   const chromeRows = () => 8 - (headerLayout()?.singleRow ? 1 : 0) + (run() && showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
   const maxBody = createMemo(() => dialogBodyHeight(height(), chromeRows()))
@@ -73,15 +75,22 @@ export function DagDialog(props: {
     if (!tabPinned()) setDetailTab(hasResult ? "result" : "task")
   }))
   useWideDialog(context, () => panel)
+  onResize((_width, height) => {
+    setHeight(height)
+    if (panel && panel.width > 2) setContentWidth(panel.width - 2)
+  })
   onMount(() => {
     context.ui.dialog.set({ size: "xlarge", centered: true })
+    const onFocused = () => setFocused(true)
+    const onBlurred = () => setFocused(false)
+    panel?.on("focused", onFocused)
+    panel?.on("blurred", onBlurred)
+    setFocused(Boolean(panel?.focused))
     panel?.focus()
-    const resize = () => {
-      setHeight(context.renderer.height)
-      if (panel && panel.width > 2) setContentWidth(panel.width - 2)
-    }
-    context.renderer.on("resize", resize)
-    onCleanup(() => context.renderer.off("resize", resize))
+    onCleanup(() => {
+      panel?.off("focused", onFocused)
+      panel?.off("blurred", onBlurred)
+    })
   })
   onCleanup(() => trace("iolaus.tui.dialog.closed", { sessionID: props.sessionID, runID: props.runID }))
 
@@ -151,8 +160,7 @@ export function DagDialog(props: {
 
   return (
     <box ref={(value) => { panel = value }} focusable flexDirection="column" paddingLeft={1} paddingRight={1} paddingBottom={1}
-      on:focused={() => setFocused(true)} on:blurred={() => setFocused(false)}
-      onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault() } }}
+      onMouseDown={(event) => { if (event.button === 0) { panel?.focus(); event.preventDefault?.() } }}
       onSizeChange={function () { setContentWidth(Math.max(0, this.width - 2)) }}>
       <box flexDirection="row" justifyContent="space-between" width="100%">
         <Show when={props.onBack} fallback={<box />}>

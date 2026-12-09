@@ -25,6 +25,8 @@ For the live Flow sidebar, add the TUI entry alongside the main plugin:
 
 Iolaus 0.2.0 builds and runs its live QA against OpenCode 2.4.6, with a `@opencode/plugin: ^2.4.3` peer range. It requires the host's `effect: 4.1.0` and `@opentui/core` / `@opentui/solid` `>=0.9.9`. Bundled builds externalize `effect`, `@opencode/plugin`, and `@opentui/core` so the plugin shares the host's runtime instance rather than loading duplicate copies.
 
+The TUI also supports OpenCode 2.5.0 and the `opencode-native` 0.1.0-preview.3 JS compatibility host. Native preview uses the host's Markdown defaults, text icons and flat capsules when no OpenTUI scene exists. Cell widths fall back to `Bun.stringWidth` when the host's `measureEditText` export is inert; dialogs use renderable focus events and the Solid resize hook on both hosts. The TUI imports RPC through `@opencode/plugin/rpc` without loading the Effect-backed plugin barrel. Run `node script/qa-native-compat.mjs <evidence-dir>` with `QA_OPENCODE_BIN` selecting either host for isolated keyboard, mouse, Markdown, scroll and layout QA. The preview still reports its unsupported `nativeScene`, measurement probe and `flexBasis` once; `flexBasis` is retained for correct OpenTUI layouts.
+
 Iolaus registers agents under their plain names (`sisyphus`, `oracle`, `quick`) and commands `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work`. The host's own `explore` agent is replaced by Iolaus's. It does not replace `build`, `plan`, the default model, or OpenCode's native tools. Configure `{ "enabled": false }` in `IOLAUS_HOME/iolaus.json` to disable it globally.
 
 Model routing follows configuration only. Write `~/.iolaus/iolaus.json` (or `IOLAUS_HOME/iolaus.json`) to pin models per lane:

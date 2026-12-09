@@ -1,0 +1,42 @@
+
+
+
+
+
+
+
+
+
+
+
+
+                                       Permission: shell                                esc
+
+                                       echo test
+
+                                   ┃   Allow once echo test
+                                       Reject Deny this permission request
+                                       Back Return to Flow details
+
+
+                            ┃
+                            ┃  Ask anything… "Fix broken tests"
+                            ┃
+                            ┃  Build · Big Pickle OpenCode
+                            ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                            /…/native-compat-f…/sandbox/project:main  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                           2.5.0
+
+? Native Compatibility · 9/12 · awaiting reply: Native card ...ting approval: Native card 1   @repo   ⎇ feature/native  waiting 0s

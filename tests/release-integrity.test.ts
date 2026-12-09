@@ -18,7 +18,7 @@ function fixture() {
     "package.json": packageJSON,
     "README.md": "readme", "LICENSE.md": "license", "NOTICE.md": "notice",
     "dist/index.js": 'export default {}; const metadataKey = "iolaus_dag_run"',
-    "dist/tui.js": "export default {}",
+    "dist/tui.js": 'import { Rpc } from "@opencode/plugin/rpc"; export default {}',
     "dist/prompts.js": Object.keys(prompts).map((name) => `export const ${name} = true`).join("\n"),
   }
   const metadata = [
@@ -44,6 +44,13 @@ function check(mutate?: (value: ReturnType<typeof fixture>) => void) {
 
 test("release checker accepts the public surface and retained metadata key prefix", () => {
   expect(JSON.parse(check()).verdict).toBe("PASS")
+})
+
+test("release checker enforces compat-safe TUI imports", () => {
+  expect(() => check(({ files }) => { files["dist/tui.js"] = "export default {}" })).toThrow("TUI RPC must use the compat-safe subpath")
+  for (const path of ["@opencode/plugin", "effect", "effect/Effect"]) {
+    expect(() => check(({ files }) => { files["dist/tui.js"] += `\nimport ${JSON.stringify(path)}` })).toThrow("TUI must not load the Effect-backed plugin barrel")
+  }
 })
 
 for (const path of [...JSON.parse(packageJSON).files, "dist/metafile.json"]) {

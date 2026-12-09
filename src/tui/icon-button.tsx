@@ -80,7 +80,8 @@ export function rasterizeIconButton(kind: IconButtonKind, width: number, height:
 const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
 
 export function acquireIconButtonImage(renderer: CliRenderer, kind: IconButtonKind, width: number, height: number, surface: RGB, bg: RGB, fg: RGB) {
-  const owner = renderer.nativeScene.resourceContext
+  const owner = renderer.nativeScene?.resourceContext
+  if (!owner) throw new Error("Icon button images require a native scene")
   let cache = images.get(owner)
   if (!cache) images.set(owner, cache = new Map())
   const key = [kind, width, height, ...surface, ...bg, ...fg].join(":")
@@ -105,6 +106,7 @@ type PixelState = { supported: boolean; width: number; height: number }
 const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
 
 export function iconButtonPixelSupport(renderer: CliRenderer) {
+  if (!renderer.nativeScene) return () => ({ supported: false, width: 72, height: 48 })
   let entry = support.get(renderer)
   if (!entry) {
     const check = () => ({

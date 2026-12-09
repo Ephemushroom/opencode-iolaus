@@ -1,13 +1,15 @@
-import { measureEditText, type CliRenderer, type ColorInput } from "@opentui/core"
+import type { CliRenderer, ColorInput } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js"
 import { supportsRoundedCapsules } from "./view"
+import { measureCellWidth } from "./measure"
 
 export function roundedCapsuleSupport(renderer: CliRenderer) {
+  if (!renderer.nativeScene) return () => false
   const [rounded, setRounded] = createSignal(supportsRoundedCapsules(renderer.capabilities))
   const update = () => setRounded(supportsRoundedCapsules(renderer.capabilities))
-  renderer.on("capabilities", update)
-  onCleanup(() => renderer.off("capabilities", update))
+  renderer.on?.("capabilities", update)
+  onCleanup(() => renderer.off?.("capabilities", update))
   return rounded
 }
 
@@ -22,20 +24,20 @@ interface CapsuleLabel {
 
 export function Capsule(props: CapsuleLabel & { readonly rounded: boolean; readonly width?: number }) {
   const renderer = useRenderer()
-  const width = createMemo(() => props.width ?? measureEditText(props.icon ? `${props.icon} ${props.text}` : props.text, { widthMethod: renderer.widthMethod }) + 2)
+  const width = createMemo(() => props.width ?? measureCellWidth(props.icon ? `${props.icon} ${props.text}` : props.text, renderer) + 2)
   const [measuredWidth, setMeasuredWidth] = createSignal<number>()
   const available = () => Math.min(width(), measuredWidth() ?? width())
   const icon = createMemo(() => {
     if (!props.icon) return ""
-    const cells = measureEditText(props.icon, { widthMethod: renderer.widthMethod })
+    const cells = measureCellWidth(props.icon, renderer)
     return available() < cells + 3 ? "" : available() === cells + 3 ? props.icon : `${props.icon} `
   })
   const text = createMemo(() => {
-    const budget = available() - 2 - measureEditText(icon(), { widthMethod: renderer.widthMethod })
+    const budget = available() - 2 - measureCellWidth(icon(), renderer)
     if (budget > 3) return props.text
     let prefix = ""
     for (const character of props.text) {
-      if (measureEditText(prefix + character, { widthMethod: renderer.widthMethod }) > budget) break
+      if (measureCellWidth(prefix + character, renderer) > budget) break
       prefix += character
     }
     return prefix
@@ -52,7 +54,7 @@ export function Capsule(props: CapsuleLabel & { readonly rounded: boolean; reado
 export function CapsuleRow(props: { readonly labels: readonly CapsuleLabel[]; readonly width: number; readonly rounded: boolean }) {
   const renderer = useRenderer()
   const widths = createMemo(() => {
-    const desired = props.labels.map((label, index) => ({ index, width: measureEditText(label.icon ? `${label.icon} ${label.text}` : label.text, { widthMethod: renderer.widthMethod }) + 2 }))
+    const desired = props.labels.map((label, index) => ({ index, width: measureCellWidth(label.icon ? `${label.icon} ${label.text}` : label.text, renderer) + 2 }))
     const allocated: number[] = []
     let remaining = props.width - Math.max(0, desired.length - 1)
     const ordered = desired.toSorted((first, second) => first.width - second.width)

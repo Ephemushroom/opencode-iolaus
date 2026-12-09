@@ -1,0 +1,42 @@
+
+
+
+
+        ‹ All flows                                                                                                     ✕
+        ? Native Compatibility  ━━━━━━ 9/12 · waiting reply & approval · 26s                     @repo   ⎇ feature/native
+        Awaiting reply: node-2 · Native card 2 · Awaiting appro...ve card 1 · Awaiting host prompt: node-3 · Native card 3
+
+        ╭─ ✓ Done ──────────────────────────╮█ ╭─ Node details ──────────────────────────────────────────────────────────╮
+        │ ↑ node-0                          │█ │ ⏸ node-1 · Native card 1                                             »  │
+        │ Native card 0                     │█ │  Result    Task                                   ✓ Approve   × Reject  │
+        │ ◎ quick                           │█ │ ─────────────────────────────────────────────────────────────────────── │
+        ╰───────────────────────────────────╯█ │  Status    Waiting approval · gate · quick · ◎ openai/gpt-6           █ │
+                          │                  █ │ Approval request                                                      █ │
+                          ▼                  █ │ Approve native compatibility?                                         █ │
+        ┏━ ⏸ Waiting approval ━━━━━━━━━━━━━━┓█ │ RESULT_1                                                              █ │
+        ┃ › node-1                        ◇ ┃█ │                                                                       █ │
+        ┃ Native card 1                     ┃▀ │ Result line 0                                                         █ │
+        ┃ human · gate                  a/r ┃  │                                                                         │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │ Result line 1                                                           │
+                          │                    │                                                                         │
+                          ▼                    │ Result line 2                                                           │
+        ╭─ ? Waiting reply ─────────────────╮  │                                                                         │
+        │ ↓ node-2                          │  │ Result line 3                                                           │
+        │ Native card 2                     │  │                                                                         │
+        │ ◎ quick                   i reply │  │ Result line 4                                                           │
+        ╰───────────────────────────────────╯  │                                                                         │
+                          │                    │ Result line 5                                                           │
+                          ▼                    │                                                                         │
+        ╭─ ⠧ Running ───────────────────────╮  │ Result line 6                                                           │
+        │   node-3                      [1] │  │                                                                         │
+        │ Native card 3                     │  │ Result line 7                                                           │
+        │ ◎ quick                  p prompt │  │                                                                         │
+        ╰───────────────────────────────────╯  │ Result line 8                                                           │
+                          │                    │                                                                         │
+                          ▼                    ╰─────────────────────────────────────────────────────────────────────────╯
+
+        ↑/↓ node · t result/task · a approve · r reject · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+
+                                                                                                                 0.1.0-preview.3
+
+? Native Compatibility · 9/12 · awaiting reply: Native card ...ting approval: Native card 1   @repo   ⎇ feature/native  waiting 1s

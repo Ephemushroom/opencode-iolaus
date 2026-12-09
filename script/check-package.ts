@@ -67,5 +67,8 @@ for (const file of distFiles) {
 }
 
 const prompts = await import(pathToFileURL(join(root, "dist/prompts.js")).href)
+const tuiImports = new Bun.Transpiler({ loader: "js" }).scanImports(readFileSync(join(root, "dist/tui.js"), "utf8")).map((entry) => entry.path)
+assert.ok(tuiImports.includes("@opencode/plugin/rpc"), "TUI RPC must use the compat-safe subpath")
+assert.ok(!tuiImports.some((path) => path === "@opencode/plugin" || path === "effect" || path.startsWith("effect/")), "TUI must not load the Effect-backed plugin barrel")
 for (const name of requiredExports) assert.ok(Object.hasOwn(prompts, name), `Missing public prompt export: ${name}`)
 console.log(JSON.stringify({ packageFiles, entrypoints, promptExports: requiredExports, hostSingletons, verdict: "PASS" }, null, 2))

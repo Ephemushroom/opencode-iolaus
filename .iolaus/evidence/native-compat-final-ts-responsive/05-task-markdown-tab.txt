@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃
+  ┃  ‹ All flows                                                                                                                                         ✕
+     ! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+     Outcome: completed · review has no verdict (7/7 settled)
+
+        ┏━ ! Review: no verdict ━━━━━━━━━━━━━━━━━━━┓   █ ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › p1                                   ⚖ ┃   █ │ ! p1 · Parallel card 1                                                                      »  │
+        ┃ Parallel card 1                          ┃   █ │  Result    Task                                                                                │
+        ┃ ◎ momus                                  ┃   █ │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   █ │  Status    Review: no verdict · judge · momus · ◎ openai/gpt-5.5                               │
+                                                       █ │                                                                                                │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │ RESPONSIVE_FIXTURE_NODE_1                                                                      │
+        │   p2                                   ⚖ │   █ │                                                                                                │
+        │ Parallel card 2                          │   █ │ TASK_HEADING                                                                                   │
+        │ ◎ momus                                  │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │ - TASK_BOLD requirement                                                                        │
+                                                       █ │ - TASK_CODE token                                                                              │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │                                                                                                │
+        │   p3                                   ⚖ │   █ │                                                                                                │
+        │ Parallel card 3                          │   █ │                                                                                                │
+        │ ◎ momus                                  │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   █ │                                                                                                │
+                                                       █ │                                                                                                │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │                                                                                                │
+        │   p4                                   ⚖ │   █ │                                                                                                │
+        │ Parallel card 4                          │   █ │                                                                                                │
+        │ ◎ momus                                  │   █ │                                                                                                │
+        ╰──────────────────────────────────────────╯   ▀ │                                                                                                │
+                                                         │                                                                                                │
+        ╭─ ! Review: no verdict ───────────────────╮     │                                                                                                │
+        │   p5                                   ⚖ │     │                                                                                                │
+        │ Parallel card 5                          │     │                                                                                                │
+        │ ◎ momus                                  │     │                                                                                                │
+        ╰──────────────────────────────────────────╯     │                                                                                                │
+                                                         │                                                                                                │
+  ┃     ╭─ ! Review: no verdict ───────────────────╮     ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iola…/evidence/native-compat-final-ts-responsive/sandbox-FRmf6E/project:main  15 (0%) · $0.00  ctrl+p commands    /…/native…/sandbox-FRmf6E/project:main
+

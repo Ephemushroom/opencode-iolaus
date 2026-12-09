@@ -83,7 +83,7 @@ export function FlowGraph(props: {
   function reveal() {
     const id = selected(), box = list
     if (!id || !box || !showGraph()) return false
-    const card = box.content.findDescendantById(`dag-dialog-node-${id}`)
+    const card = box.content?.findDescendantById?.(`dag-dialog-node-${id}`)
     if (!card) return false
     const before = box.scrollTop
     box.scrollTop = revealScroll(before, card.y - box.viewport.y, card.height, box.viewport.height)
@@ -101,7 +101,7 @@ export function FlowGraph(props: {
     // frame after every wheel scroll. The deadline and the scroll handler bound it instead.
     if (Date.now() > deadline) return stopReveal("timeout")
     try {
-      if (reveal() || context.renderer.root.isDirty) return
+      if (reveal() || context.renderer.root?.isDirty) return
     } catch (error) {
       trace("iolaus.tui.dialog.reveal.failed", { error: String(error) })
     }
@@ -109,6 +109,11 @@ export function FlowGraph(props: {
   }
   function startReveal() {
     if (!showGraph()) return stopReveal("settled")
+    if (!list?.content?.findDescendantById) {
+      const id = selected()
+      if (id && typeof list?.scrollChildIntoView === "function") list.scrollChildIntoView(`dag-dialog-node-${id}`)
+      return
+    }
     deadline = Date.now() + 3000
     if (!revealing) {
       revealing = true
@@ -152,7 +157,7 @@ export function FlowGraph(props: {
             <For each={wave}>{(node) => {
               const chosen = () => selected() === node.id
               const hint = () => nodeActionHint(node)
-              return <box id={`dag-dialog-node-${node.id}`} width={cardWidth()} flexShrink={0} flexDirection="column" paddingLeft={1} paddingRight={1}
+              return <box id={`dag-dialog-node-${node.id}`} ref={(card) => { if (!context.renderer.nativeScene) card.getLayout() }} width={cardWidth()} flexShrink={0} flexDirection="column" paddingLeft={1} paddingRight={1}
                 border borderStyle={chosen() ? "heavy" : "rounded"} borderColor={cardBorderColor(node, chosen(), theme(), context.themeMode)}
                 title={borderTitle(nodeLiveGlyph(node, frame()), nodeStatusLabel(node), cardWidth(), node.attempt, nodeStatusFallbacks(node))} titleColor={nodeStatusColor(node, theme(), context.themeMode)}
                 onMouseUp={(event) => { if (event.button === 0) props.onSelect(node.id) }}>

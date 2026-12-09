@@ -1,4 +1,4 @@
-import { Rpc } from "@opencode/plugin"
+import { Rpc } from "@opencode/plugin/rpc"
 import { z } from "zod"
 
 const id = z.string().min(1).max(256)
