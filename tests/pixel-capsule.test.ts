@@ -14,6 +14,7 @@ const badges = [
 
 test("offline alpha atlas is bounded and contains glyphs, not ratio combinations", () => {
   expect(readFileSync("src/tui/capsule-glyphs.generated.ts").length).toBeLessThan(15000)
+  expect(CAPSULE_GLYPHS.fontIndex).toBe(2)
   expect(Object.keys(CAPSULE_GLYPHS.glyphs).sort()).toEqual([..."0123456789/?", "Flow", "Calls"].sort())
   const advances = new Set<number>()
   for (const [key, glyph] of Object.entries(CAPSULE_GLYPHS.glyphs)) {
@@ -30,7 +31,7 @@ test("offline alpha atlas is bounded and contains glyphs, not ratio combinations
 test("pixel columns fit snug glyph metrics without reducing text fallback budgets", () => {
   for (const [text, icon, textCols, expected] of [
     ["Flow", "◈", 8, 6], ["Calls", "↳", 9, 6], ["0/3", "▶", 7, 5],
-    ["3/3", undefined, 5, 4], ["0/0", undefined, 5, 4], ["12/40", undefined, 7, 5],
+    ["3/3", undefined, 5, 4], ["0/0", undefined, 5, 4], ["12/40", undefined, 7, 6],
   ] as const) expect(pixelCapsuleCols(text, icon, textCols, 20, 44)).toBe(expected)
   expect(pixelCapsuleCols("branch", undefined, 8, 20, 44)).toBe(8)
   expect(pixelCapsuleCols("Flow", "!", 8, 20, 44)).toBe(8)
