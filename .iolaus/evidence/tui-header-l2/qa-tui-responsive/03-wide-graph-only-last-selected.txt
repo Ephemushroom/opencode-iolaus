@@ -1,0 +1,44 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃  Create the responsive seven parallel QA DAG
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 2 tools                                                                                                          0% used
+                                                                                                                        $0.00 spent
+     RESPONSIVE_QA_READY
+                                                                                                                         Iolaus
+     Build · GPT-5.5 · 682ms · 1875.0 tok/s
+                                                                                                                         Recent
+     RESPONSIVE_QA_READY                                                                                                 ! Flow · Responsi...y-column screen
+
+     ‹ All flows                                                                                                                                         ✕
+     ! Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+     Outcome: completed · review has no verdict (7/7 settled)
+
+                   ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮
+                   │   p1                     ⚖ │ │   p2                     ⚖ │ │   p3                     ⚖ │ │   p4                     ⚖ │
+                   │ Parallel card 1            │ │ Parallel card 2            │ │ Parallel card 3            │ │ Parallel card 4            │
+                   │ ◎ momus                    │ │ ◎ momus                    │ │ ◎ momus                    │ │ ◎ momus                    │
+                   ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯ ╰────────────────────────────╯
+
+                                  ╭─ ! Review: no verdict ─────╮ ╭─ ! Review: no verdict ─────╮ ┏━ ! Review: no verdict ━━━━━┓
+                                  │   p5                     ⚖ │ │   p6                     ⚖ │ ┃ › p7                     ⚖ ┃
+                                  │ Parallel card 5            │ │ Parallel card 6            │ ┃ CARD_LAST_VISIBLE          ┃
+                                  │ ◎ momus                    │ │ ◎ momus                    │ ┃ ◎ momus                    ┃
+                                  ╰────────────────────────────╯ ╰────────────────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                                         · 7 in parallel
+
+     ↑/↓ select · Enter/click details · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/tui-header-l2/qa-tui-responsive/sandbox-lp4F2A/project:main   15 (0%) · $0.00  ctrl+p commands    /…/qa-tui…/sandbox-lp4F2A/project:main

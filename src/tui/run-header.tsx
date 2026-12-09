@@ -30,24 +30,39 @@ export function RunHeader(props: {
   const title = createMemo(() => runHeaderTitle(props.run))
   const review = createMemo(() => runDialogReviewSummary(props.run))
   const shared = createMemo(() => runSharedWorktree(props.run))
-  return <box flexDirection={props.layout.singleRow ? "row" : "column"} width="100%" flexShrink={0}>
-    <box flexDirection="row" width={props.layout.titleWidth} height={1} flexShrink={0} minWidth={0}>
-      <text flexShrink={0} fg={runStatusColor(props.run, props.theme, props.context.themeMode)}>{`${runStatusGlyph(props.run, Math.floor(props.now / 200))} `}</text>
-      <Show when={title().prefix}>{(prefix) => <text flexShrink={0} fg={props.theme.text.muted}>{prefix()}</text>}</Show>
-      <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={1} fg={runLabelColor(props.run, props.theme, props.context.themeMode)}>{title().title}</text>
+  const Title = () => <box flexDirection="row" width={props.layout.titleWidth} height={1} flexShrink={0} minWidth={0}>
+    <text flexShrink={0} fg={runStatusColor(props.run, props.theme, props.context.themeMode)}>{`${runStatusGlyph(props.run, Math.floor(props.now / 200))} `}</text>
+    <Show when={title().prefix}>{(prefix) => <text flexShrink={0} fg={props.theme.text.muted}>{prefix()}</text>}</Show>
+    <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={1} fg={runLabelColor(props.run, props.theme, props.context.themeMode)}>{title().title}</text>
+  </box>
+  const Metadata = () => <box flexDirection="row" width={props.layout.metadataWidth} height={1} flexShrink={0} marginLeft={props.layout.singleRow ? 2 : 0}>
+    <box flexShrink={0}><Progress run={props.run} context={props.context} theme={props.theme} width={6} /></box>
+    <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={props.theme.text.muted}>{` · ${runDialogClock(props.run, props.now)}`}</text>
+    <Show when={review()}>{(summary) => <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={toneColor(summary().tone, props.theme, props.context.themeMode)}>{` · ${summary().label}`}</text>}</Show>
+  </box>
+  const Capsules = () => <Show when={shared()}>{(location) => <Show when={props.layout.capsuleWidth}>
+    <box marginLeft={2} flexShrink={0}>
+      <CapsuleRow width={props.layout.capsuleWidth} rounded={rounded()} labels={[
+        ...(location().reference ? [{ text: location().reference!, ...capsuleColors(props.theme, props.context.themeMode, "reference") }] : []),
+        { icon: "⎇", text: location().branch, ...capsuleColors(props.theme, props.context.themeMode, "worktree") },
+      ]} />
     </box>
-    <box flexDirection="row" width={props.layout.metadataWidth} height={1} flexShrink={0} marginLeft={props.layout.singleRow ? 2 : 0}>
-      <box flexShrink={0}><Progress run={props.run} context={props.context} theme={props.theme} width={6} /></box>
-      <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={props.theme.text.muted}>{` · ${runDialogClock(props.run, props.now)}`}</text>
-      <Show when={review()}>{(summary) => <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={toneColor(summary().tone, props.theme, props.context.themeMode)}>{` · ${summary().label}`}</text>}</Show>
-      <Show when={shared()}>{(location) => <Show when={props.layout.capsuleWidth}>
-        <box marginLeft={2} flexShrink={0}>
-          <CapsuleRow width={props.layout.capsuleWidth} rounded={rounded()} labels={[
-            ...(location().reference ? [{ text: location().reference!, ...capsuleColors(props.theme, props.context.themeMode, "reference") }] : []),
-            { icon: "⎇", text: location().branch, ...capsuleColors(props.theme, props.context.themeMode, "worktree") },
-          ]} />
+  </Show>}</Show>
+  return <box width="100%" flexShrink={0}>
+    <Show when={props.layout.singleRow} fallback={<>
+      <Title />
+      <box flexDirection="row" justifyContent="space-between" width="100%" height={1} flexShrink={0}>
+        <Metadata />
+        <Capsules />
+      </box>
+    </>}>
+      <box flexDirection="row" justifyContent="space-between" width="100%" height={1} flexShrink={0}>
+        <box flexDirection="row" flexShrink={1} minWidth={0}>
+          <Title />
+          <Metadata />
         </box>
-      </Show>}</Show>
-    </box>
+        <Capsules />
+      </box>
+    </Show>
   </box>
 }

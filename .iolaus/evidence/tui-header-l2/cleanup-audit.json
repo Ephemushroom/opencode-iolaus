@@ -1,0 +1,86 @@
+{
+  "verdict": "PASS",
+  "trackedPIDs": [
+    63144,
+    63248,
+    63143,
+    63247,
+    63082,
+    63007,
+    57928
+  ],
+  "survivors": [],
+  "qaProcesses": [],
+  "qaFilesOpenByHostOrTmux": [],
+  "realHostSandboxSessionCounts": {
+    "session": 0,
+    "session_v2": 0
+  },
+  "buildHashesUnchanged": true,
+  "captures": [
+    {
+      "suite": "qa-tui-dark",
+      "captures": 106
+    },
+    {
+      "suite": "qa-tui-light",
+      "captures": 106
+    },
+    {
+      "suite": "qa-tui-responsive",
+      "captures": 30
+    },
+    {
+      "suite": "qa-home-repo",
+      "captures": 9
+    },
+    {
+      "suite": "qa-dag-recover",
+      "captures": 7
+    }
+  ],
+  "method": "After all five completed drivers: ps census, tracked PID liveness, lsof of OpenCode/0p3nc0d3/tmux processes, read-only real-host session queries, SHA-256 comparison. Driver receipts independently verify sandbox-only databases, host config hashes and cleanup.",
+  "compaction": {
+    "retainedFiles": [
+      "README.md",
+      "build-sha256.txt",
+      "cleanup-audit.json",
+      "qa-dag-recover/01-composer-running.txt",
+      "qa-dag-recover/01-dialog-running.txt",
+      "qa-dag-recover/05-cancelled-header.txt",
+      "qa-dag-recover/receipt.json",
+      "qa-home-repo/receipt.json",
+      "qa-home-repo/tui-composer-shared-narrow.txt",
+      "qa-home-repo/tui-composer-shared-wide.txt",
+      "qa-home-repo/tui-shared-header.txt",
+      "qa-home-repo/tui-shared-narrow-details.txt",
+      "qa-home-repo/tui-shared-narrow.txt",
+      "qa-home-repo/tui-shared-tight.txt",
+      "qa-tui-dark/02-dialog-while-running.txt",
+      "qa-tui-dark/02-graph-reviewing.txt",
+      "qa-tui-dark/03-dag-dialog-graph.txt",
+      "qa-tui-dark/03-dialog-narrow.txt",
+      "qa-tui-dark/03-narrow-composer-status.txt",
+      "qa-tui-dark/receipt.json",
+      "qa-tui-light/02-dialog-while-running.txt",
+      "qa-tui-light/02-graph-reviewing.txt",
+      "qa-tui-light/03-dag-dialog-graph.txt",
+      "qa-tui-light/03-narrow-composer-status.txt",
+      "qa-tui-light/receipt.json",
+      "qa-tui-responsive/03-wide-graph-only-last-selected.txt",
+      "qa-tui-responsive/04-resize-narrow-94.txt",
+      "qa-tui-responsive/04-resize-narrow-short.txt",
+      "qa-tui-responsive/receipt.json",
+      "renderer/renderer-samples.txt",
+      "verification.json"
+    ],
+    "retainedBytes": 107830,
+    "removedEntries": 518,
+    "removedTemporaryArtifacts": [
+      ".bun-501-295fc1275a70d982.dylib",
+      ".bun-501-8d8e500ac6016a7b.dylib",
+      ".bun-501-c22f2ef692948d9e.node",
+      "opencode"
+    ]
+  }
+}

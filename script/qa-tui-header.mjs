@@ -10,6 +10,15 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   const metadataRow = lines.findIndex((line, index) => index >= titleRow && /━{6} \d+\/\d+/.test(line))
   assert.ok(metadataRow === titleRow || metadataRow === titleRow + 1, "H2 metadata stays on one row or the immediate fallback row")
   if (singleRow !== undefined) assert.equal(metadataRow === titleRow, singleRow, "H2 responsive row count")
+  if (metadataRow === titleRow) {
+    const beforeProgress = lines[titleRow].slice(0, lines[titleRow].indexOf("━━━━━━"))
+    assert.equal(beforeProgress.length - beforeProgress.trimEnd().length, 2, "L2 title and progress have exactly two cells between them")
+  }
+  if (lines[metadataRow].includes("⎇")) {
+    const rightEdge = lines[nav].indexOf("✕") + 2
+    const capsuleEnd = lines[metadataRow].trimEnd().length
+    assert.ok(rightEdge - capsuleEnd >= 0 && rightEdge - capsuleEnd <= 3, "L2 shared capsules stay at the right edge")
+  }
   const header = lines.slice(titleRow, metadataRow + 1).join("\n")
   assert.doesNotMatch(header, /Flow ·|running ·|Awaiting review|models|gpt-|claude-/i)
   if (review) assert.ok(header.includes(review), "non-pending review remains in the header")

@@ -194,19 +194,27 @@ test("H2 review and alert filters retain every non-pending review state", () => 
   expect(runDialogAlertColor({ ...intervention, status: "failed" }, theme)).toBe(theme.text.feedback.error.base)
 })
 
-test("H2 budgets title and metadata before optional worktree capsules", () => {
-  expect(runDialogHeaderLayout(170, 25, 52, 32)).toMatchObject({ singleRow: true, capsuleWidth: 32 })
-  expect(runDialogHeaderLayout(74, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 20, titleWidth: 74, metadataWidth: 74 })
+test("H2 L2 keeps natural titles inline with metadata and budgets separate worktree capsules", () => {
+  expect(runDialogHeaderLayout(160, 26, 19)).toEqual({ singleRow: true, capsuleWidth: 0, titleWidth: 26, metadataWidth: 19 })
+  expect(runDialogHeaderLayout(120, 100, 35)).toEqual({ singleRow: true, capsuleWidth: 0, titleWidth: 83, metadataWidth: 35 })
+  expect(runDialogHeaderLayout(170, 25, 52, 32)).toEqual({ singleRow: true, capsuleWidth: 32, titleWidth: 25, metadataWidth: 52 })
+  expect(runDialogHeaderLayout(120, 80, 40, 32)).toEqual({ singleRow: true, capsuleWidth: 22, titleWidth: 54, metadataWidth: 40 })
+  expect(runDialogHeaderLayout(74, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 20, titleWidth: 74, metadataWidth: 52 })
   expect(runDialogHeaderLayout(62, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 0, titleWidth: 62, metadataWidth: 52 })
   expect(runDialogHeaderLayout(70, 100, 45).singleRow).toBe(false)
   expect(runDialogHeaderLayout(150, 100, 45).singleRow).toBe(true)
   expect(runDialogHeaderLayout(74, 25, 65, 32).capsuleWidth).toBe(0)
   expect(runDialogHeaderLayout(74, 25, 64, 32).capsuleWidth).toBe(8)
-  for (const width of [40, 62, 70, 84, 108, 150, 170]) for (const title of [8, 25, 100]) for (const metadata of [20, 52, 90]) {
-    const layout = runDialogHeaderLayout(width, title, metadata, 32)
+  for (const width of [0, 1, 20, 40, 62, 70, 71, 72, 74, 84, 108, 120, 150, 170]) for (const title of [0, 8, 25, 100]) for (const metadata of [0, 20, 52, 90]) for (const worktree of [0, 32]) {
+    const layout = runDialogHeaderLayout(width, title, metadata, worktree)
+    const capsule = layout.capsuleWidth ? layout.capsuleWidth + 2 : 0
     expect(layout.titleWidth).toBeGreaterThanOrEqual(0)
-    expect(layout.metadataWidth).toBeLessThanOrEqual(width)
-    if (layout.singleRow) expect(layout.titleWidth + 2 + layout.metadataWidth).toBe(width)
+    expect(layout.metadataWidth).toBe(Math.min(width, metadata))
+    expect(layout.metadataWidth + capsule).toBeLessThanOrEqual(width)
+    if (layout.singleRow) {
+      expect(layout.titleWidth).toBe(Math.min(title, width - metadata - 2 - capsule))
+      expect(layout.titleWidth + 2 + layout.metadataWidth + capsule).toBeLessThanOrEqual(width)
+    } else expect(layout.titleWidth).toBe(width)
   }
 })
 

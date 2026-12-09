@@ -681,8 +681,10 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. H2 (`run-header.tsx`) combines glyph/title and right-side six-cell progress,
-  clock and non-pending review in one measured row, falling back to two rows when narrow. Dialog/composer titles omit
+  gates-first ordering in the overview. H2 (`run-header.tsx`) combines glyph/title and six-cell progress,
+  clock and non-pending review in L2: natural-width title and metadata inline left-aligned with a two-cell gap,
+  shared worktree capsules right-aligned separately. Narrow headers fall back to a full-width title row and a
+  metadata row with optional right-aligned capsules. Dialog/composer titles omit
   `Flow ·` but retain muted `Calls ·`; sidebar/list labels and twelve-cell sidebar progress stay unchanged.
   Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
   C3 (`composer-line.tsx`) appears only with active runs and hidden sidebar: bold neutral title, muted numeric count,

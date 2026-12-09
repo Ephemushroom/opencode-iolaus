@@ -1,0 +1,44 @@
+ ⠼ IOLAUS_TUI_QA_DONE            +
+
+  ┃                                                                                                                     IOLAUS_TUI_QA_DONE
+  ┃  Run a plan-review DAG for IOLAUS_TUI_TASK
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+
+     ‹ All flows                                                                                                                                         ✕
+     ⠋ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 0/4 · 2s
+
+                                                          ┏━ ⠋ Running ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+                                                          ┃ › plan                                   ┃
+                                                          ┃ Write the plan                           ┃
+                                                          ┃ ◎ prometheus                             ┃
+                                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+                                                                               │
+                                                                               ▼
+                                                          ╭─ · Awaiting review #1 ───────────────────╮
+                                                          │ ↓ review                               ⚖ │
+                                                          │ Review the plan                          │
+                                                          │ ◎ momus                                  │
+                                                          ╰──────────────────────────────────────────╯
+                                                                               │
+                                                                               ▼
+                                                          ╭─ · Pending ──────────────────────────────╮
+                                                          │   approve                              ◇ │
+                                                          │ Approve the plan                         │
+                                                          │ human · gate                             │
+                                                          ╰──────────────────────────────────────────╯
+                                                                               │
+                                                                               ▼
+                                                          ╭─ · Pending ──────────────────────────────╮
+                                                          │   execute                                │
+                                                          │ Execute the approved plan                │
+                                                          │ ◎ sisyphus                               │
+                                                          ╰──────────────────────────────────────────╯
+
+     ↑/↓ select · Enter/click details · o session · c cancel · Bksp list · PgUp/PgDn scroll · Esc close
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qa-tui…/sandbox-RKZKkL/project:main
