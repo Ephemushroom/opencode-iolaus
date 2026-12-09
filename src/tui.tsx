@@ -6,6 +6,7 @@ import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/progress"
 import { ComposerLine } from "./tui/composer-line"
+import { AllFlowsEntry } from "./tui/list-chrome"
 import { openDagDialog, openDagListDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
 import { createSlotPresence, trackSlotPresence, type SlotPresence } from "./tui/presence"
@@ -33,7 +34,6 @@ import {
   runStatusColor,
   runStatusGlyph,
   settledCount,
-  sidebarFooterLabel,
   statusColor,
   statusGlyph,
   toneColor,
@@ -60,6 +60,9 @@ function RunNodes(props: { readonly run: DagViewRun; readonly frame: number; rea
 function DagSidebar(props: { readonly sessionID: string; readonly context: Context; readonly presence: SlotPresence }) {
   const { context } = props
   const theme = createMemo(() => calibratedTheme(context.theme, context.themeMode))
+  const entryTheme = createMemo(() => calibratedTheme({ ...context.theme, background: {
+    ...context.theme.background, base: context.theme.background.raised.base,
+  } }, context.themeMode))
   trackSlotPresence(props.presence, () => props.sessionID, (sessionID, mounted) => trace(mounted ? "iolaus.tui.sidebar.mounted" : "iolaus.tui.sidebar.unmounted", { sessionID }))
   const { state, runs } = useDagData(props, false)
   const now = useNow(200)
@@ -108,9 +111,7 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
         </box>
       }}</For>
       <Show when={state().total > 0}>
-        <text marginTop={1} fg={theme().text.muted} onMouseUp={(event) => { if (event.button === 0) openList() }}>
-          {sidebarFooterLabel(state().total, context.keymap.shortcuts("iolaus.dag.show"))}
-        </text>
+        <box marginTop={1}><AllFlowsEntry context={context} theme={entryTheme()} total={state().total} onOpen={openList} /></box>
       </Show>
     </box>
   )

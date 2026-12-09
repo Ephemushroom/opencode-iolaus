@@ -6,31 +6,18 @@ import { trace } from "../shared/trace"
 import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
 import { IconButton } from "./icon-button"
+import { roundedCapsuleSupport } from "./capsule"
+import { RunFilters, RunListRow } from "./list-chrome"
 import {
   calibratedTheme,
   detailChipColors,
   filterRuns,
   nextRunListFilter,
   orderRunsForList,
-  runClock,
-  runLabel,
-  runLabelColor,
-  runListHeading,
-  runModelSummary,
-  runReviewSummary,
-  runStatusColor,
-  runStatusGlyph,
+  runListGroups,
   runListSelection,
-  settledCount,
-  toneColor,
   type RunListFilter,
 } from "./view"
-
-const FILTER_OPTIONS: readonly { readonly value: RunListFilter; readonly label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "flows", label: "Flows" },
-  { value: "calls", label: "Calls" },
-]
 
 export function DagListDialog(props: {
   readonly sessionID: string
@@ -40,6 +27,7 @@ export function DagListDialog(props: {
   readonly onOpenRun: (runID: string, filter: RunListFilter, pageCount: number) => void
 }) {
   const context = usePlugin()
+  const rounded = roundedCapsuleSupport(context.renderer)
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
   const chips = createMemo(() => ({
     close: detailChipColors(theme(), context.themeMode, "close"),
@@ -52,11 +40,11 @@ export function DagListDialog(props: {
   const [filter, setFilter] = createSignal<RunListFilter>(props.initialFilter ?? "all")
   const ordered = createMemo(() => orderRunsForList(runs()))
   const visible = createMemo(() => filterRuns(ordered(), filter()))
+  const groups = createMemo(() => runListGroups(visible()))
   const [focused, setFocused] = createSignal(false)
   const [width, setWidth] = createSignal(88)
   const [height, setHeight] = createSignal(context.renderer.height)
   const now = useNow(200)
-  const frame = () => Math.floor(now() / 200)
   let panel: BoxRenderable | undefined
   let listBox: ScrollBoxRenderable | undefined
 
@@ -65,7 +53,7 @@ export function DagListDialog(props: {
   const listHeight = createMemo(() => {
     const chrome = state().error ? 7 : 6
     const available = dialogBodyHeight(height(), chrome)
-    const content = Math.max(4, visible().length * 2 + Number(more()))
+    const content = Math.max(4, visible().length * 2 + groups().filter((group) => group.label).length + Number(more()))
     return Math.min(available, content)
   })
 
@@ -197,28 +185,12 @@ export function DagListDialog(props: {
     >
       <box flexDirection="row" justifyContent="space-between" width="100%">
         <box flexDirection="row" flexShrink={1} gap={2}>
-          <text flexShrink={0} fg={theme().text.base} attributes={1}>
-            {state().status === "ready" ? runListHeading(runs().length, state().total, filter() === "all" ? undefined : visible().length) : "All flows"}
-          </text>
-          <box flexDirection="row" flexShrink={0} gap={1}>
-            <For each={FILTER_OPTIONS}>{(option) => {
-              const active = () => filter() === option.value
-              return (
-                <text
-                  flexShrink={0}
-                  bg={active() ? chips().tab.bg : undefined}
-                  fg={active() ? chips().tab.fg : theme().text.muted}
-                  attributes={active() ? 1 : 0}
-                  onMouseUp={(event) => { if (event.button === 0) selectFilter(option.value) }}
-                >
-                  {` ${option.label} `}
-                </text>
-              )
-            }}</For>
-          </box>
+          <RunFilters runs={runs()} filter={filter()} theme={theme()} context={context} onSelect={selectFilter} />
+          <Show when={runs().length < state().total}><text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={theme().text.muted}>{`${runs().length}/${state().total} loaded`}</text></Show>
         </box>
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>
+      <text height={1} flexShrink={0} wrapMode="none" fg={theme().border?.base ?? theme().text.muted}>{"─".repeat(Math.max(0, width()))}</text>
 
       <Show when={state().status === "loading"}>
         <text marginTop={1} fg={theme().text.muted}>Loading flows...</text>
@@ -241,68 +213,15 @@ export function DagListDialog(props: {
           width="100%"
           height={listHeight()}
           flexShrink={0}
-          marginTop={1}
           scrollX={false}
           contentOptions={{ flexDirection: "column" }}
           onMouseScroll={haltReveal}
         >
-          <For each={visible()}>{(run) => {
-            const chosen = () => selectedRunID() === run.runID
-            const review = () => runReviewSummary(run)
-            const models = () => {
-              const reviewLen = review() ? review()!.label.length + 3 : 0
-              const budget = Math.max(20, (width() || 80) - 4 - reviewLen)
-              return runModelSummary(run, budget)
-            }
-            return (
-              <box
-                id={`dag-list-run-${run.runID}`}
-                ref={(row) => { if (!context.renderer.nativeScene) row.getLayout() }}
-                flexDirection="column"
-                width="100%"
-                onMouseUp={(event) => { if (event.button === 0) { setSelectedRunID(run.runID); openRun(run.runID) } }}
-              >
-                <box flexDirection="row" width="100%">
-                  <text flexShrink={0} fg={chosen() ? theme().text.action.primary.base : theme().text.muted} attributes={chosen() ? 1 : 0}>
-                    {chosen() ? "› " : "  "}
-                  </text>
-                  <text flexShrink={0} fg={runStatusColor(run, theme(), context.themeMode)}>
-                    {`${runStatusGlyph(run, frame())} `}
-                  </text>
-                  <text
-                    flexGrow={1}
-                    flexShrink={1}
-                    wrapMode="none"
-                    truncate
-                    fg={runLabelColor(run, theme(), context.themeMode)}
-                    attributes={chosen() ? 1 : 0}
-                  >
-                    {runLabel(run)}
-                  </text>
-                  <text flexShrink={0} fg={theme().text.muted}>
-                    {`  ${settledCount(run)}/${run.nodes.length} · ${runClock(run, now())}`}
-                  </text>
-                </box>
-                <box flexDirection="row" width="100%">
-                  <text flexShrink={0}>{"    "}</text>
-                  <Show when={models()}>{(summary) => (
-                    <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{summary()}</text>
-                  )}</Show>
-                  <Show when={review()}>{(summary) => (
-                    <>
-                      <Show when={models()}><text flexShrink={0} fg={theme().text.muted}> · </text></Show>
-                      <text flexShrink={0} fg={toneColor(summary().tone, theme(), context.themeMode)}>{summary().label}</text>
-                    </>
-                  )}</Show>
-                  <Show when={!models() && !review()}>
-                    <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>
-                      {run.nodes.length === 0 ? "No nodes" : "Human gate only"}
-                    </text>
-                  </Show>
-                </box>
-              </box>
-            )
-          }}</For>
+          <For each={groups()}>{(group) => <>
+            <Show when={group.label}><text height={1} flexShrink={0} wrapMode="none" truncate fg={theme().text.faint ?? theme().text.muted}>{`${group.label} ${"─".repeat(Math.max(0, width() - group.label.length - 2))}`}</text></Show>
+            <For each={group.runs}>{(run) => <RunListRow run={run} selected={selectedRunID() === run.runID} width={width()} now={now()} context={context} theme={theme()} rounded={rounded()}
+              onSelect={() => setSelectedRunID(run.runID)} onOpen={() => { setSelectedRunID(run.runID); openRun(run.runID) }} />}</For>
+          </>}</For>
           <Show when={more()}>
             <text
               flexShrink={0}

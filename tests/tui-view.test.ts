@@ -74,6 +74,13 @@ import {
   runHeadline,
   runLabelColor,
   runListHeading,
+  observedRunTitle,
+  runDisplayTitle,
+  runListAgents,
+  runListCounts,
+  runListGroups,
+  runListClock,
+  runProgressDisplay,
   runListSelection,
   runModelPairs,
   runModelSummary,
@@ -120,6 +127,83 @@ test("Calls deduplicate only IDs derived from their title, including truncated a
   expect(displayNodeName(node("child", "pending", ["parent"])).secondary).toBe("← parent")
   expect(displayNodeName({ id: "root" }).secondary).toBe("Start node")
   expect(runDoingSummary({ ...run, observed: true, status: "running", nodes: [node("1-explore-foo", "running", [], { title: "Explore foo" })] })).toBe("Running: #1 Explore foo")
+})
+
+test("list titles prefer meaningful Calls tasks and retain stable legacy labels", () => {
+  const calls = { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" } as const,
+    nodes: [node("1-explore-foo", "running", [], { title: " Explore   foo " })] }
+  expect(observedRunTitle(calls)).toBe("Explore foo")
+  expect(runDisplayTitle(calls)).toBe("Explore foo")
+  expect(runDisplayTitle(run)).toBe(run.name)
+  expect(runLabel(calls)).toBe("Calls · request 12345678")
+  expect(observedRunTitle({ ...calls, nodes: [...calls.nodes, node("next", "pending")] })).toBe("Explore foo (+1)")
+  expect(observedRunTitle({ ...calls, nodes: [node("unknown", "running", [], { title: "  " })] })).toBe("request 12345678")
+  expect(observedRunTitle({ ...calls, observedBatch: undefined, nodes: [] })).toBe("historical aggregate")
+  expect(observedRunTitle({ ...calls, nodes: [node("1", "running", [], { title: "#1 数据库迁移" })] })).toBe("数据库迁移")
+})
+
+test("S1 agents deduplicate by trimmed name and model family, not model variant", () => {
+  const nodes = [
+    node("a", "running", [], { agent: " quick ", model: "openai/gpt-6#high" }),
+    node("b", "running", [], { agent: "quick", model: "proxy-codex/gpt-5#low" }),
+    node("c", "running", [], { agent: "quick", model: "anthropic/claude-fable" }),
+    node("d", "running", [], { agent: "momus", model: "openai/gpt-6" }),
+    node("g", "waiting_approval", [], { kind: "gate" }),
+    node("u", "pending", [], { agent: "", model: "local/custom" }),
+    node("u2", "pending", [], { agent: "", model: "local/other" }),
+  ]
+  expect(runListAgents({ ...run, nodes })).toEqual([
+    { agent: "quick", model: "openai/gpt-6#high" }, { agent: "quick", model: "anthropic/claude-fable" },
+    { agent: "momus", model: "openai/gpt-6" }, { agent: "unassigned", model: "local/custom" },
+  ])
+  expect(runListAgents({ ...run, nodes: [nodes[4]] })).toEqual([])
+  expect(runListAgents({ ...run, nodes: [] })).toEqual([])
+})
+
+test("F2 counts loaded kinds and grouped headers appear only across the active/history boundary", () => {
+  const active = { ...run, runID: "active" }, recent = { ...run, runID: "recent", status: "completed", observed: true }
+  expect(runListCounts([active, recent])).toEqual({ all: 2, flows: 1, calls: 1 })
+  expect(runListCounts([])).toEqual({ all: 0, flows: 0, calls: 0 })
+  expect(runListGroups([recent, active])).toEqual([{ label: "ACTIVE · 1", runs: [active] }, { label: "RECENT · 1", runs: [recent] }])
+  for (const runs of [[], [active], [recent]]) expect(runListGroups(runs)).toEqual([{ label: "", runs }])
+})
+
+test("P1 progress is semantic and terminal runs ignore stale pending prompts", () => {
+  const live = { ...run, status: "running", createdAt: 1000, updatedAt: 11000, nodes: [node("work", "running")] }
+  expect(runProgressDisplay(live)).toEqual({ tone: "warning", icon: "▶", text: "0/1" })
+  expect(runProgressDisplay(run)).toEqual({ tone: "info", icon: "⏸", text: "3/5" })
+  expect(runProgressDisplay({ ...live, nodes: [node("ask", "waiting_input")] }).icon).toBe("?")
+  expect(runProgressDisplay({ ...live, nodes: [node("ask", "running", [], { hostPrompts: [{ kind: "form", id: "f", title: "Pick", sessionID: "s", directory: "/p" }] })] })).toEqual({ tone: "warning", icon: "⏸", text: "0/1" })
+  for (const status of ["failed", "rejected", "cancelled"]) expect(runProgressDisplay({ ...run, status }).tone).toBe("error")
+  expect(runProgressDisplay({ ...run, status: "completed" })).toEqual({ tone: "neutral", text: "3/5" })
+  expect(runProgressDisplay({ ...live, status: "completed", nodes: [node("review", "completed", [], { review: { verdict: "fail" } })] }).tone).toBe("error")
+  expect(runListClock(live, 31000)).toBe("30s")
+  expect(runListClock({ ...live, status: "completed" }, 999000)).toBe("done 10s")
+  expect(runListClock({ ...live, status: "completed" }, 999000, true)).toBe("10s")
+})
+
+test("kind and progress capsules meet AA on both selected and ordinary surfaces", () => {
+  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#282436", "#e8ecea"]) {
+    const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
+    for (const tone of ["flow", "calls", "warning", "error", "info"] as const) {
+      const colors = capsuleColors(palette, mode, tone)
+      expect(contrastRatio(colors.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
+      expect(contrastRatio(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5)
+      if (colors.iconFg) expect(contrastRatio(colors.iconFg, colors.bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  }
+})
+
+test("C2 budgets both capsule edges, gaps, activity, worktree and clock without overflow", () => {
+  for (const width of [180, 150, 94, 88, 70, 62, 40]) for (const title of [8, 30, 120]) for (const activity of [0, 20, 100]) for (const kind of [8, 9]) {
+    const progress = 9, clock = 11
+    const layout = runComposerLayout(width, title, progress, activity, clock, 35, kind)
+    const total = 2 + kind + 1 + layout.titleWidth + 1 + progress + (layout.activityWidth ? 1 + layout.activityWidth : 0) + 2 + clock + (layout.capsuleWidth ? layout.capsuleWidth + 1 : 0)
+    expect(total).toBeLessThanOrEqual(width)
+    expect(layout.titleWidth).toBeGreaterThan(0)
+    if (width < 60) expect(layout.activityWidth).toBe(0)
+    if (width < 88) expect(layout.capsuleWidth).toBe(0)
+  }
 })
 
 test("dialog secondary row appears only for intervention, failure or abnormal completion", () => {

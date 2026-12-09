@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
-import { cellStyle } from "./qa-tui-controls.mjs"
+import { cellStyle, contrast } from "./qa-tui-controls.mjs"
 
 export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   const lines = screen.split("\n")
-  const nav = lines.findIndex((line) => /‹ All flows +✕/.test(line))
+  const nav = lines.findIndex((line) => /‹ All flows[\uE0B4 ]+✕/.test(line))
   assert.ok(nav >= 0, "H2 keeps navigation and outer close")
   const titleRow = nav + 1
   assert.ok(lines[titleRow].includes(title), "H2 title directly follows navigation")
@@ -27,22 +27,21 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   return { header, titleRow, metadataRow }
 }
 
-export function assertC3(screen, ansi, title) {
-  const line = screen.split("\n").find((line) => line.includes(title) && / · \d+\/\d+ · /.test(line))
-  assert.ok(line, "C3 has a title, numeric count and activity on one row")
+export function assertC2(screen, ansi, title) {
+  const line = screen.split("\n").find((line) => line.includes(title) && /[▶⏸?] \d+\/\d+/.test(line))
+  assert.ok(line, "C2 has kind, title, semantic progress and clock on one row")
+  assert.match(line, /◈ Flow|↳ Calls/)
   assert.doesNotMatch(line, /Flow ·|running|━|ctrl\+x d/i)
   assert.match(line, /waiting \d+(?:s|m(?: \d+s)?)\s*$/)
-  const titleStyle = cellStyle(ansi, `${title} ·`)
+  const titleStyle = cellStyle(ansi, title)
   const count = cellStyle(ansi, line.match(/\d+\/\d+/)[0])
   const clock = cellStyle(ansi, line.match(/waiting \d+(?:s|m(?: \d+s)?)/)[0])
-  const action = cellStyle(ansi, "awaiting approval:")
-  assert.ok(titleStyle.bold, "C3 title is bold")
-  assert.notEqual(titleStyle.fg, count.fg, "C3 title and muted count have distinct hierarchy")
-  assert.equal(count.fg, clock.fg, "C3 count and clock share muted color")
-  assert.notEqual(action.fg, count.fg, "C3 blocking action carries semantic color")
-  for (const style of [titleStyle, count, clock]) {
+  assert.ok(titleStyle.bold, "C2 title is bold")
+  assert.ok(contrast(count.fg, count.bg) >= 4.5, "P1 progress meets AA")
+  assert.notEqual(count.bg, clock.bg, "P1 progress uses a tinted capsule")
+  for (const style of [titleStyle, clock]) {
     assert.match(style.fg, /^\d+,\d+,\d+$/)
     const channels = style.fg.split(",").map(Number)
-    assert.ok(Math.max(...channels) - Math.min(...channels) <= 20, "C3 non-action text is grayscale")
+    assert.ok(Math.max(...channels) - Math.min(...channels) <= 20, "C2 title and clock remain neutral")
   }
 }

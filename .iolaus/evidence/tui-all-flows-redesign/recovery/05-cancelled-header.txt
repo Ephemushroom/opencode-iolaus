@@ -1,0 +1,44 @@
+   IOLAUS_QA_OK                  +
+
+  ┃                                                                                                                     IOLAUS_QA_OK
+  ┃  Run IOLAUS_QA_RECOVER
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Iolaus
+     IOLAUS_QA_CREATED
+                                                                                                                         Recent
+     Build · GPT-5.5 · 56ms · 2000.0 tok/s                                                                               × Flow · QA cancel
+                                                                                                                           0/1 · cancelled in 6s
+     ◈ Instructions updated: api/iolaus.state                                                                            ✓ Flow · QA recover
+                                                                                                                           2/2 · done in 4s
+
+      ‹ All flows                                                                                                                                        ✕
+     × QA cancel  ━━━━━━ 0/1 · cancelled in 6s
+
+  ┃                                                       ┏━ × Cancelled ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                       ┃ › hang                                   ┃
+  ┃                                                       ┃ Implement scoped change                  ┃
+                                                          ┃ ◎ sisyphus                               ┃
+                                                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+     ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+
+     Build · GPT-5.5 · 22ms · 3333.3 tok/s
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-recover-qa-h3kXu5/project   15 (0%) · $0.00  ctrl+p commands    /…/T/iolaus-recover-qa-h3kXu5/project

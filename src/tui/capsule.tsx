@@ -1,4 +1,4 @@
-import type { CliRenderer, ColorInput } from "@opentui/core"
+import type { CliRenderer, ColorInput, MouseEvent } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js"
 import { supportsRoundedCapsules } from "./view"
@@ -22,7 +22,14 @@ interface CapsuleLabel {
   readonly surface?: ColorInput
 }
 
-export function Capsule(props: CapsuleLabel & { readonly rounded: boolean; readonly width?: number }) {
+export function Capsule(props: CapsuleLabel & {
+  readonly rounded: boolean
+  readonly width?: number
+  readonly bold?: boolean
+  readonly onMouseUp?: (event: MouseEvent) => void
+  readonly onMouseOver?: (event: MouseEvent) => void
+  readonly onMouseOut?: (event: MouseEvent) => void
+}) {
   const renderer = useRenderer()
   const width = createMemo(() => props.width ?? measureCellWidth(props.icon ? `${props.icon} ${props.text}` : props.text, renderer) + 2)
   const [measuredWidth, setMeasuredWidth] = createSignal<number>()
@@ -43,10 +50,11 @@ export function Capsule(props: CapsuleLabel & { readonly rounded: boolean; reado
     return prefix
   })
   return <box width={width()} height={1} flexDirection="row" flexShrink={props.width === undefined ? 1 : 0} minWidth={3}
+    onMouseUp={props.onMouseUp} onMouseOver={props.onMouseOver} onMouseOut={props.onMouseOut}
     onSizeChange={function () { setMeasuredWidth(this.width) }}>
     <text width={1} flexShrink={0} bg={props.rounded ? props.surface : props.bg} fg={props.bg}>{props.rounded ? "\uE0B6" : " "}</text>
-    <Show when={icon()}>{(label) => <text flexShrink={0} bg={props.bg} fg={props.iconFg ?? props.fg}>{label()}</text>}</Show>
-    <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={1} wrapMode="none" truncate bg={props.bg} fg={props.fg}>{text()}</text>
+    <Show when={icon()}>{(label) => <text flexShrink={0} attributes={props.bold ? 1 : 0} bg={props.bg} fg={props.iconFg ?? props.fg}>{label()}</text>}</Show>
+    <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={1} wrapMode="none" truncate attributes={props.bold ? 1 : 0} bg={props.bg} fg={props.fg}>{text()}</text>
     <text width={1} flexShrink={0} bg={props.rounded ? props.surface : props.bg} fg={props.bg}>{props.rounded ? "\uE0B4" : " "}</text>
   </box>
 }

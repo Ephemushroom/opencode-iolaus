@@ -58,7 +58,7 @@ const fork = {
   ],
 }
 const DIALOG = /‹ All flows +✕[^\n]*\n[^\n]*! Responsive seven/
-const LIST = /All flows \(\d+\/\d+ loaded\) +All +Flows +Calls +✕/
+const LIST = /All \d+ +Flows \d+ +Calls \d+ +✕/
 const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[!✓] ${title}`)
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {

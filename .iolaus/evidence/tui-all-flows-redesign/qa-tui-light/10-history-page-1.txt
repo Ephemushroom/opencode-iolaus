@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     Build · GPT-5.5 · 254ms · 937.5 tok/s                                                                              IOLAUS_TUI_QA_DONE
+
+  ┃    All 200  Flows 199  Calls 1    200/508 loaded                                                                                                     ✕
+  ┃  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ┃  › ✓  ↳ Calls  Check TUI call history · aH0NAIlP                                                                                   1/1         done 0s█
+         ◎ quick                                                                                                                                          █
+       ✓  ◈ Flow  TUI history 4                                                                                                        1/1         done 0s▀
+         ◎ quick
+       ✓  ◈ Flow  TUI history 3                                                                                                        1/1         done 0s
+         ◎ quick
+       ✓  ◈ Flow  TUI history 2                                                                                                        1/1         done 0s
+         ◎ quick
+       ✓  ◈ Flow  TUI history 1                                                                                                        1/1         done 0s
+         ◎ quick
+       ✓  ◈ Flow  TUI question                                                                                                         1/1         done 4s
+         ◎ sisyphus
+       ✓  ◈ Flow  plan-review: IOLAUS_TUI_TASK                                                                                         6/6        done 38s
+         ◎ prometheus   ◎ momus   ◎ sisyphus
+       ✓  ◈ Flow  Seeded history 501                                                                                                   1/1         done 1s
+         ◎ quick
+  ┃    ✓  ◈ Flow  Seeded history 500                                                                                                   1/1         done 1s
+  ┃      ◎ quick
+  ┃    ✓  ◈ Flow  Seeded history 499                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 498                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 497                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 496                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 495                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 494                                                                                                   1/1         done 1s
+         ◎ quick
+       ✓  ◈ Flow  Seeded history 493                                                                                                   1/1         done 1s
+         ◎ quick
+  ┃    ✓  ◈ Flow  Seeded history 492                                                                                                   1/1         done 1s
+  ┃
+  ┃  ↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll · m older · Esc close
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.io…/evidence/tui-all-flows-redesign/qa-tui-light/sandbox-1SuyPE/project:main  15 (0%) · $0.01  ctrl+p commands    /…/qa-tui…/sandbox-1SuyPE/project:main
+

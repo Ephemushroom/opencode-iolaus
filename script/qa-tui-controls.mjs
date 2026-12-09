@@ -27,12 +27,13 @@ export function cellStyle(ansi, label, offset = 0) {
   throw new Error(`${label} is not on the screen`)
 }
 
+export function luminance(rgb) {
+  assert.match(rgb, /^\d+,\d+,\d+$/)
+  const values = rgb.split(",").map((value) => Number(value) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722
+}
+
 export function contrast(first, second) {
-  const luminance = (rgb) => {
-    assert.match(rgb, /^\d+,\d+,\d+$/)
-    const values = rgb.split(",").map((value) => Number(value) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
-    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722
-  }
   const left = luminance(first), right = luminance(second)
   return (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05)
 }
@@ -45,12 +46,17 @@ export function assertNeutralHover(idle, hover, error) {
 }
 
 export function assertFilterPills(ansi, active) {
-  const starts = { All: 0, Flows: 6, Calls: 14 }
-  const styleAt = (label, offset = 1) => cellStyle(ansi, " All   Flows   Calls ", starts[label] + offset)
+  const header = ansi.split("\n").find((line) => /All \d+ +Flows \d+ +Calls \d+/.test(line.replace(/\x1b\[[0-9;:]*m/g, "")))
+  assert.ok(header, "F2 tray contains loaded All/Flows/Calls counts")
+  const plain = header.replace(/\x1b\[[0-9;:]*m/g, "")
+  assert.doesNotMatch(plain, /All flows/, "H3 omits the redundant title")
+  const styleAt = (label, offset = 0) => cellStyle(header, `${label} `, offset)
   for (const label of ["All", "Flows", "Calls"]) {
     const style = styleAt(label)
     assert.equal(style.bold, label === active)
-    for (const offset of [0, label.length + 1]) assert.deepEqual(styleAt(label, offset), style, "pill padding shares its style")
+    const segment = plain.match(new RegExp(`${label} \\d+`))[0]
+    for (const offset of [-1, segment.length]) assert.deepEqual(styleAt(label, offset), style, "pill padding shares its style")
+    assert.ok(contrast(style.fg, style.bg) >= 4.5, "every filter meets AA on the tray")
     if (label === active) {
       assert.ok(contrast(style.fg, style.bg) >= 4.5)
       const other = styleAt(label === "All" ? "Flows" : "All")

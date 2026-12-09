@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-for (const fixture of ["flow-graph-render", "dialog-actions", "run-chrome-render"]) {
+for (const fixture of ["flow-graph-render", "dialog-actions", "run-chrome-render", "list-chrome-render"]) {
   test(`${fixture}: extracted dialog behavior remains stable`, async () => {
     const child = Bun.spawn([process.execPath, "--preload", "@opentui/solid/preload", `tests/fixtures/${fixture}.tsx`], { cwd: process.cwd(), stdout: "pipe", stderr: "pipe" })
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])

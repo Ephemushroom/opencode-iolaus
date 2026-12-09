@@ -2,12 +2,13 @@ import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
 import { RGBA, measureEditText } from "@opentui/core"
-import { createTestRenderer } from "@opentui/core/testing"
+import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { Show, createMemo, createSignal } from "solid-js"
 import { ComposerLine } from "../../src/tui/composer-line"
 import { RunHeader, measureRunHeader } from "../../src/tui/run-header"
 import { Progress } from "../../src/tui/progress"
+import { AllFlowsBack } from "../../src/tui/list-chrome"
 import { runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
@@ -37,7 +38,7 @@ const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
 const samples: string[] = []
 try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
-    <box flexDirection="row" justifyContent="space-between"><text>‹ All flows</text><text>✕</text></box>
+    <box flexDirection="row" justifyContent="space-between"><AllFlowsBack context={context} theme={theme()} onBack={() => {}} /><text>✕</text></box>
     <RunHeader run={run()} context={context} theme={theme()} now={31000} layout={layout()} />
     <Show when={showRunDoingSummary(run())}><text fg={runDialogAlertColor(run(), theme(), mode())}>{runDoingSummary(run())}</text></Show>
     <text>BODY</text>
@@ -77,14 +78,14 @@ try {
   const lines = setup.captureCharFrame().split("\n")
   assert.match(lines[1], /Migration {2}━━━━━━ 0\/1 · 30s/)
   assert.equal(lines[2].trim(), "BODY")
-  assert.match(lines[3], /Migration · 0\/1 · Migrate PC \+ Mobile/)
+  assert.match(lines[3], /◈ Flow +Migration +▶ 0\/1 +Migrate PC \+ Mobile/)
   assert.match(lines[3], /@repo-a +⎇ iolaus\/12345678-a +30s/)
   assert.doesNotMatch(lines[3], /migrate ·|running|Flow ·|━|ctrl\+x d/)
   const spans = setup.captureSpans().lines[3].spans
   const color = (text: string) => spans.find((span) => span.text.includes(text))!.fg.toInts()
   assert.deepEqual(color("Migration"), theme().text.base.toInts())
   assert.deepEqual(color("Migrate PC"), theme().text.muted.toInts())
-  assert.deepEqual(color("0/1"), theme().text.muted.toInts())
+  assert.notDeepEqual(color("0/1"), theme().text.muted.toInts())
   assert.deepEqual(color("30s"), theme().text.muted.toInts())
   const reviewing = { ...live, generation: 2, reviewRounds: 3, nodes: [
     { ...live.nodes[0], status: "completed" },
@@ -109,7 +110,7 @@ try {
     setRun({ ...live, name: "Migration ".repeat(12) })
     await setup.flush()
     const screen = setup.captureCharFrame()
-    const composer = screen.split("\n").find((line) => line.includes(" · 0/1 ·"))!
+    const composer = screen.split("\n").find((line) => line.includes("▶ 0/1"))!
     assert.ok(composer, screen)
     assert.match(composer, /30s\s*$/)
     assert.doesNotMatch(composer, /⎇|@repo/)
@@ -119,6 +120,23 @@ try {
   await setup.flush()
   assert.match(setup.captureCharFrame().split("\n")[1], /Calls · request 12345678 {2}━━━━━━/)
   samples.push(`Calls 150\n${setup.captureCharFrame()}`)
+  for (const rounded of [true, false]) for (const nextMode of ["light", "dark"] as const) for (const observed of [true, false]) for (const nextWidth of [180, 150, 94, 88, 70, 62, 40]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, rounded ? { terminal: { name: "WezTerm" } } : { terminal: { name: "kitty" }, multiplexer: "tmux" }))
+    setMode(nextMode)
+    setWidth(nextWidth)
+    setRun({ ...live, observed, name: "Migration ".repeat(12), nodes: [{ ...live.nodes[0], title: "Migrate PC + Mobile" }] })
+    await setup.flush()
+    const screen = setup.captureCharFrame()
+    const composer = screen.split("\n").find((line) => line.includes("▶ 0/1"))!
+    assert.ok(composer, screen)
+    assert.match(composer, /30s\s*$/)
+    assert.ok(measureEditText(composer.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
+    assert.equal(composer.includes("\uE0B6"), rounded)
+    assert.match(composer, observed ? /↳ Calls/ : /◈ Flow/)
+    if (observed && nextWidth >= 62) assert.equal(composer.match(/Migrate PC \+ Mobile/g)?.length, 1)
+    if (nextWidth < 88) assert.doesNotMatch(composer, /⎇|@repo/)
+    samples.push(`C2 ${nextMode} ${nextWidth} ${observed ? "Calls" : "Flow"} ${rounded ? "rounded" : "flat"}\n${composer}`)
+  }
   for (const title of ["Migration", "数据库迁移", "Migration ".repeat(12).trimEnd()]) for (const nextWidth of [120, 170]) {
     setWidth(nextWidth)
     setRun({ ...live, name: title })
@@ -144,7 +162,7 @@ try {
     mkdirSync(evidence, { recursive: true })
     writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n"))
   }
-  console.log("RUN_CHROME_RENDER_PASS: H2 180/80/72, alert-only rows, C3 grayscale/action hierarchy, Calls, long titles, sidebar bar")
+  console.log("RUN_CHROME_RENDER_PASS: H2, ED2, C2 Flow/Calls light/dark rounded/flat 180/150/94/88/70/62/40, long titles, sidebar bar")
 } finally {
   await setup.dispose()
 }
