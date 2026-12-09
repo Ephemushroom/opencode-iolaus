@@ -1,0 +1,5 @@
+c941fb6247fa9f8cdca5f4ab5920211dc6b9ff9e8ee70607f0f99ebc13c1cadf  dist/index.js
+396ec54524a376292b0039c65054b5fdc75d6ceb481925f923076d59c5aa774e  dist/prompts.js
+268d7ece04b69c27439da171294a79bd613c18073780578a8eed943f32cd0ee4  dist/tui.js
+cdad02236dda50d80801414cb4aaaa261c0b6ddc3f55ec0c23b0ae40caf99412  src/tui/capsule-glyphs.generated.ts
+d72db21f9242aedd6b917d8549ad5921766b24d5f8d0becfda2ff4c620b3c2e0  /System/Library/Fonts/Supplemental/Arial Bold.ttf

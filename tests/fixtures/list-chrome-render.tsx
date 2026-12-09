@@ -153,7 +153,7 @@ try {
   assert.equal(selected(), "flow")
   assert.equal(rowClicks, 1)
   const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
-  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: 1800, height: 400 }) })
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const nextSelected of ["flow", "calls"]) {
     renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
     setMode(nextMode); setSelected(nextSelected)
@@ -161,16 +161,30 @@ try {
     for (const run of [flow, calls]) {
       const row = renderer.root.findDescendantById(`dag-list-run-${run.runID}`)!
       const images = descendants(row).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-      assert.equal(images.length, run === flow ? 1 : 2)
+      assert.equal(images.length, run === flow ? 3 : 4)
+      assert.deepEqual(images.slice(0, 2).map((image) => image.width), run === flow ? [6, 5] : [6, 4], "kind and progress use snug column budgets")
       for (const image of images) {
         await image.loadPromise
         assert.equal(image.effectiveProtocol, protocol)
         assert.equal(image.image!.info().hasAlpha, false)
         const background = nextSelected === run.runID ? detailMetaBackdrop(theme(), nextMode) : theme().background.base
         assert.deepEqual([...image.image!.raw().data.slice(0, 4)], background.toInts(), "native model image composites onto exact row background")
+        if (image.width > 2) {
+          const { data, width, height } = image.image!.raw()
+          const margin = Math.floor((height - Math.round(height * 0.68)) / 2)
+          for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
+            if (row < margin || row >= height - margin) assert.deepEqual([...data.slice((row * width + column) * 4, (row * width + column) * 4 + 4)], background.toInts(), "slim badge margins exactly match selected/unselected surface")
+          }
+        }
       }
     }
   }
+  const brokenRow = renderer.root.findDescendantById("dag-list-run-flow")!
+  const broken = descendants(brokenRow).find((node): node is ImageRenderable => node instanceof ImageRenderable)!
+  broken.onError?.(new Error("QA image load failure"))
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /◈ Flow/, "list image failure restores the full text badge")
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "kitty" }, multiplexer: "tmux" }))
   setWidth(40)
   setViewRuns([{ ...flow, name: "数据库迁移".repeat(20), nodes: Array.from({ length: 8 }, (_, index) => ({ ...worker, id: `${index}`, agent: `agent-${index}-with-a-very-long-name` })) }])
   await setup.flush()
@@ -183,12 +197,13 @@ try {
   await setup.flush()
   assert.match(setup.captureCharFrame(), /No nodes/)
   const listenerCounts: number[] = []
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true }))
   for (const count of [12, 200, 200, 200, 200, 200]) {
     setViewRuns(Array.from({ length: count }, (_, index) => ({ ...flow, runID: `refresh-${index}` })))
     await setup.flush()
     listenerCounts.push(renderer.listenerCount("capabilities"))
   }
-  assert.deepEqual(listenerCounts, Array(6).fill(3), "list refreshes retain only shared list, back capsule and model-icon listeners")
+  assert.deepEqual(listenerCounts, Array(6).fill(4), "list refreshes retain only shared list, back capsule, model-icon and pixel-capsule listeners")
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/list-renderer-samples.txt`, samples.join("\n")) }
   console.log("LIST_CHROME_RENDER_PASS: F2/K1/P1/grouped/H3/S1/ED2/ES1 dark/light rounded/flat 180/150/94/70/40; mouse clicks/hover/right-button refusal; Kitty/Sixel exact selected-row backdrop; ES1 directional panel/idle/hover contrast >=1.05 and every text segment AA >=4.5; first shortcut only; 12/200-row refresh capability listeners: " + listenerCounts.join(","))

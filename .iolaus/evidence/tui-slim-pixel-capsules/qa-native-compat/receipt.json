@@ -1,0 +1,11 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.0",
+  "tuiSha256": "268d7ece04b69c27439da171294a79bd613c18073780578a8eed943f32cd0ee4",
+  "databases": [
+    "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/tui-slim-pixel-capsules/.iolaus/evidence/tui-slim-pixel-capsules/qa-native-compat/sandbox/data/opencode/opencode.db-shm",
+    "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/tui-slim-pixel-capsules/.iolaus/evidence/tui-slim-pixel-capsules/qa-native-compat/sandbox/data/opencode/opencode.db",
+    "/Users/Bryan/Programme/Project/AI/0p3nc0d3-iolaus-wt/tui-slim-pixel-capsules/.iolaus/evidence/tui-slim-pixel-capsules/qa-native-compat/sandbox/data/opencode/opencode.db-wal"
+  ],
+  "survivors": []
+}

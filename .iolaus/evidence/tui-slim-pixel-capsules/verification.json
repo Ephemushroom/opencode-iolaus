@@ -1,0 +1,26 @@
+{
+  "verdict": "PASS",
+  "commands": [
+    { "command": "bun run typecheck", "exitCode": 0, "output": "$ tsc --noEmit" },
+    { "command": "bun run check:package", "exitCode": 0, "output": "Built prompt-only Iolaus plugin and prompt library.", "verdict": "PASS" },
+    { "command": "bun test", "exitCode": 0, "output": "970 pass\n0 fail\n251125 expect() calls\nRan 970 tests across 50 files. [63.59s]" },
+    { "command": "bun pm pack --dry-run", "exitCode": 0, "output": "Total files: 7\nUnpacked size: 2.14MB" },
+    { "command": "git diff --check", "exitCode": 0, "output": "" },
+    { "command": "bun -e 'console.log(JSON.stringify(Object.keys(await import(\"./dist/tui.js\"))));console.log(Bun.file(\"./dist/tui.js\").size)'", "exitCode": 0, "output": "[\"default\"]\n440630" },
+    { "command": "IOLAUS_QA_THEME=light node script/qa-tui.mjs .iolaus/evidence/tui-slim-pixel-capsules/qa-tui-light", "exitCode": 0, "verdict": "PASS" },
+    { "command": "IOLAUS_QA_THEME=dark node script/qa-tui.mjs .iolaus/evidence/tui-slim-pixel-capsules/qa-tui-dark", "exitCode": 0, "verdict": "PASS" },
+    { "command": "node script/qa-tui-responsive.mjs .iolaus/evidence/tui-slim-pixel-capsules/qa-tui-responsive", "exitCode": 0, "verdict": "PASS" },
+    { "command": "QA_OPENCODE_BIN=/opt/homebrew/bin/opencode node script/qa-native-compat.mjs .iolaus/evidence/tui-slim-pixel-capsules/qa-native-compat", "exitCode": 0, "output": "NATIVE_COMPAT_LIVE_PASS", "version": "opencode v2.5.0" },
+    { "command": "QA_OPENCODE_BIN=/Users/Bryan/.local/bin/opencode-native node script/qa-native-compat.mjs .iolaus/evidence/tui-slim-pixel-capsules/qa-native-compat-js", "exitCode": 0, "output": "NATIVE_COMPAT_LIVE_PASS", "version": "opencode-native v0.1.0-preview.3" },
+    { "command": "IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-slim-pixel-capsules/renderer bun --preload @opentui/solid/preload tests/fixtures/pixel-capsule-render.tsx", "exitCode": 0, "output": "PIXEL_CAPSULE_RENDER_PASS: Kitty/Sixel light/dark, exact opaque margins, error/tmux/plain fallback, composer padding, 259 sources retired, listeners [[2,1,1],[2,1,1],[2,1,1],[2,1,1]]" },
+    { "command": "IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-slim-pixel-capsules/renderer bun --preload @opentui/solid/preload tests/fixtures/list-chrome-render.tsx", "exitCode": 0, "output": "LIST_CHROME_RENDER_PASS", "capabilityListeners": [4, 4, 4, 4, 4, 4] },
+    { "command": "IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-slim-pixel-capsules/renderer bun --preload @opentui/solid/preload tests/fixtures/run-chrome-render.tsx", "exitCode": 0, "output": "RUN_CHROME_RENDER_PASS" }
+  ],
+  "bundle": { "beforeBytes": 415503, "previousOptionCBytes": 438049, "afterBytes": 440630, "deltaBytes": 25127, "refinementDeltaBytes": 2581, "atlasBytes": 10412, "exports": ["default"], "sha256": "268d7ece04b69c27439da171294a79bd613c18073780578a8eed943f32cd0ee4" },
+  "pixelCapsuleCols20x44": { "Flow": 6, "Calls": 6, "running0/3": 5, "3/3": 4, "0/0": 4, "12/40": 5 },
+  "callsWidthNote": "The exact requested formula and current atlas advance 154 / capHeight 46 yield 6 columns, satisfying the <=7 bound.",
+  "initialFailuresResolved": ["Example Calls width expected 7, actual formula yields 6; corrected assertions", "40-column Composer image fallback overlapped clock; fallback state now recalculates layout budgets", "Native compatibility fixture retained old DagComposerStatus import; moved it to composer-line"],
+  "runtimeChangesAfterLiveQA": false,
+  "committed": false,
+  "pushed": false
+}

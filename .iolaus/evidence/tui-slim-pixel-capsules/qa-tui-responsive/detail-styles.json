@@ -1,0 +1,32 @@
+{
+  "active": {
+    "fg": "250,250,250",
+    "bg": "16,16,16",
+    "bold": true,
+    "strikethrough": false
+  },
+  "idle": {
+    "fg": "128,128,128",
+    "bg": "250,250,250",
+    "bold": false,
+    "strikethrough": false
+  },
+  "close": {
+    "fg": "80,80,80",
+    "bg": "242,242,242",
+    "bold": true,
+    "strikethrough": false
+  },
+  "metadata": {
+    "fg": "128,128,128",
+    "bg": "242,242,242",
+    "bold": false,
+    "strikethrough": false
+  },
+  "body": {
+    "fg": "16,16,16",
+    "bg": "250,250,250",
+    "bold": false,
+    "strikethrough": false
+  }
+}

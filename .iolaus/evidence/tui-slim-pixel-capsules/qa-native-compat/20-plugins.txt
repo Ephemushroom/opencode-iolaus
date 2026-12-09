@@ -1,0 +1,30 @@
+
+
+
+
+
+
+
+
+
+     Plugins                                                            esc
+
+     Search
+
+     TUI
+ ┃   iolaus.qa.native-compat                                          local
+     iolaus.tui                                                       local
+
+
+     show internal ctrl+a                                     disable enter
+
+   /…/qa-native-compat/sandbox/project:main  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+                                                                         2.5.0
+
+?  ◈ Flow  Native Compatibility  ? 9/12  awaiting reply: Native card 2waitingt0s

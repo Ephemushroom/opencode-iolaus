@@ -3,6 +3,8 @@ import { For, Show, createMemo, createSignal } from "solid-js"
 import { Capsule, roundedCapsuleSupport } from "./capsule"
 import { measureCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
+import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
+import { pixelCapsuleCols } from "./capsule-raster"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, isActiveRun,
   runDisplayTitle, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
@@ -32,6 +34,12 @@ export function RunListRow(props: {
   readonly rounded: boolean
   readonly context: Context; readonly theme: DagTheme; readonly onSelect: () => void; readonly onOpen: () => void
 }) {
+  const pixel = pixelCapsuleSupport(props.context.renderer)
+  const badgeWidth = (text: string, icon: string | undefined, textCols: number) => pixel().supported
+    ? pixelCapsuleCols(text, icon, textCols, pixel().cellWidth, pixel().cellHeight) : textCols
+  const kindTextWidth = () => props.run.observed ? 9 : 8
+  const kindText = () => props.run.observed ? "Calls" : "Flow"
+  const kindIcon = () => props.run.observed ? "↳" : "◈"
   const background = () => props.selected ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
   const rowTheme = createMemo(() => {
     const base = background()
@@ -40,6 +48,7 @@ export function RunListRow(props: {
   const progress = () => runProgressDisplay(props.run)
   const kind = () => props.run.observed ? "calls" : "flow"
   const measure = (text: string) => measureCellWidth(text, props.context.renderer)
+  const progressTextWidth = () => measure(progress().text) + (progress().icon ? 4 : 2)
   const agents = createMemo(() => runListAgents(props.run))
   const agentLayout = createMemo(() => {
     const budget = Math.max(0, props.width - 5)
@@ -63,13 +72,13 @@ export function RunListRow(props: {
     <box flexDirection="row" width="100%" height={1}>
       <text flexShrink={0} fg={rowTheme().text.action.primary.base} attributes={1}>{props.selected ? "› " : "  "}</text>
       <text flexShrink={0} fg={runStatusColor(props.run, rowTheme(), props.context.themeMode)}>{`${runStatusGlyph(props.run, Math.floor(props.now / 200))} `}</text>
-      <Capsule icon={props.run.observed ? "↳" : "◈"} text={props.run.observed ? "Calls" : "Flow"}
-        width={props.run.observed ? 9 : 8} rounded={props.rounded} surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, kind())} />
+      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={kindIcon()} text={kindText()}
+        width={badgeWidth(kindText(), kindIcon(), kindTextWidth())} fallbackWidth={kindTextWidth()} rounded={props.rounded} surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, kind())} />
       <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={1}>
         <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={props.selected ? 1 : 0} fg={runLabelColor(props.run, rowTheme(), props.context.themeMode)}>{runDisplayTitle(props.run)}</text>
         <Show when={suffix()}><text flexShrink={0} fg={rowTheme().text.faint ?? rowTheme().text.muted}>{suffix()}</text></Show>
       </box>
-      <Capsule icon={progress().icon} text={progress().text} width={measure(progress().text) + (progress().icon ? 4 : 2)} rounded={props.rounded}
+      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={progress().icon} text={progress().text} width={badgeWidth(progress().text, progress().icon, progressTextWidth())} fallbackWidth={progressTextWidth()} rounded={props.rounded}
         surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, progress().tone)} />
       <text width={props.width < 70 ? 9 : 14} marginLeft={1} flexShrink={0} wrapMode="none" truncate textAlign="right"
         fg={isActiveRun(props.run) ? runStatusColor(props.run, rowTheme(), props.context.themeMode) : rowTheme().text.muted}>

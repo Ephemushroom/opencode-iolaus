@@ -1,0 +1,13 @@
+{"loaded":"0.1.0-preview.3","nativeScene":false}
+{"navigate":{"type":"session","sessionID":"child-11"}}
+{"action":{"sessionID":"owner","action":"approve","runID":"compat","generation":1,"nodeID":"node-1"}}
+{"action":{"sessionID":"owner","action":"reject","runID":"compat","generation":1,"nodeID":"node-1"}}
+{"action":{"sessionID":"owner","action":"reply","runID":"compat","generation":1,"nodeID":"node-2","questionID":"question","answer":"green"}}
+{"action":{"sessionID":"owner","action":"permissionReply","runID":"compat","generation":1,"nodeID":"node-3","promptSessionID":"child-3","requestID":"permission","decision":"once"}}
+{"list":false}
+{"list":true}
+{"list":false}
+{"list":true}
+{"list":false}
+{"list":false}
+{"list":false}
