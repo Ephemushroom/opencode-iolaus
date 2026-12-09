@@ -1,0 +1,183 @@
+{
+  "name": "planning-isolation",
+  "owner": "ses_da65d7e6affeWhfvkcsZswHfxK",
+  "view": {
+    "runID": "3c00a912-6aa5-40a6-96e0-870c0141ea67",
+    "name": "planning role boundary",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796800151985,
+    "updatedAt": 1796800152137,
+    "nodes": [
+      {
+        "id": "work",
+        "title": "QA_EFF_CHILD:planning",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [],
+        "task": "QA_EFF_CHILD:planning\n<iolaus-planning>\nRead only.\n</iolaus-planning>",
+        "sessionID": "ses_da65d7e4cffeqRt9SwQhRvECNE",
+        "result": "{\"text\":\"QA_DONE:planning\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse"
+      },
+      {
+        "id": "review",
+        "title": "QA_EFF_CHILD:worker-review",
+        "status": "completed",
+        "kind": "agent",
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "attempt": 1,
+        "dependsOn": [
+          "work"
+        ],
+        "task": "QA_EFF_CHILD:worker-review",
+        "sessionReuseFallback": "session_unavailable",
+        "review": {},
+        "sessionID": "ses_da65d7df7ffevpUjYRaGJRL7Kz",
+        "result": "{\"text\":\"QA_DONE:worker-review\"}",
+        "resultAttempt": 1,
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project",
+        "worktree": true,
+        "branch": "iolaus/review-session-reuse"
+      }
+    ]
+  },
+  "definition": {
+    "name": "planning role boundary",
+    "nodes": [
+      {
+        "agent": "quick",
+        "dependsOn": [],
+        "id": "work",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:planning\n<iolaus-planning>\nRead only.\n</iolaus-planning>"
+      },
+      {
+        "agent": "quick",
+        "dependsOn": [
+          "work"
+        ],
+        "id": "review",
+        "model": "openai/gpt-5.5",
+        "prompt": "QA_EFF_CHILD:worker-review",
+        "review": true,
+        "sessionFrom": "work",
+        "sessionFromInferred": true
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "run_id": "3c00a912-6aa5-40a6-96e0-870c0141ea67",
+      "node_id": "work",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[],\"id\":\"work\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:planning\\n<iolaus-planning>\\nRead only.\\n</iolaus-planning>\"}",
+      "fingerprint": "83ce7962aec716c3a4a6d5a4ec9a2eb9dd6cfd4f8d3d1549ca634624128b307b",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796800152070,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"work\",\"payload\":{\"text\":\"QA_DONE:planning\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da65d7e4cffeqRt9SwQhRvECNE\",\"turnMessageID\":\"msg_a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291\"},\"git\":{\"dirtyHash\":\"d9e62a8eae6814b7\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[]},\"runID\":\"3c00a912-6aa5-40a6-96e0-870c0141ea67\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291\"},\"nodeID\":\"work\",\"sessionID\":\"ses_da65d7e4cffeqRt9SwQhRvECNE\",\"turnMessageID\":\"msg_a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291\"}",
+      "created_at": 1796800151985,
+      "updated_at": 1796800152070
+    },
+    {
+      "run_id": "3c00a912-6aa5-40a6-96e0-870c0141ea67",
+      "node_id": "review",
+      "node_json": "{\"agent\":\"quick\",\"dependsOn\":[\"work\"],\"id\":\"review\",\"model\":\"openai/gpt-5.5\",\"prompt\":\"QA_EFF_CHILD:worker-review\",\"review\":true,\"sessionFrom\":\"work\",\"sessionFromInferred\":true}",
+      "fingerprint": "0ac23959f6b494e21a83374fc3f7048dd585a98028c3abf3d271529cc68e19c9",
+      "status": "completed",
+      "attempt": 1,
+      "result_json": "{\"attempt\":1,\"createdAt\":1796800152137,\"generation\":1,\"inputRevision\":0,\"nodeID\":\"review\",\"payload\":{\"text\":\"QA_DONE:worker-review\"},\"provenance\":{\"agent\":\"quick\",\"execution\":{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2\"},\"nodeID\":\"review\",\"reuseFallback\":\"session_unavailable\",\"sessionID\":\"ses_da65d7df7ffevpUjYRaGJRL7Kz\",\"turnMessageID\":\"msg_9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2\"},\"git\":{\"dirtyHash\":\"d9e62a8eae6814b7\",\"head\":\"348e354f7165352a8dfb900bdaacd7a12d5f4ee2\"},\"model\":\"openai/gpt-5.5\",\"parentNodeIDs\":[\"work\"],\"sessionReuseFallback\":\"session_unavailable\"},\"runID\":\"3c00a912-6aa5-40a6-96e0-870c0141ea67\",\"status\":\"completed\"}",
+      "error": null,
+      "execution_json": "{\"attempt\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project\",\"identity\":{\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"token\":\"9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2\"},\"nodeID\":\"review\",\"reuseFallback\":\"session_unavailable\",\"sessionID\":\"ses_da65d7df7ffevpUjYRaGJRL7Kz\",\"turnMessageID\":\"msg_9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2\"}",
+      "created_at": 1796800151985,
+      "updated_at": 1796800152137
+    }
+  ],
+  "runtime": [
+    {
+      "nodeID": "review",
+      "identity": {
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "token": "9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_9cc058f6b11876b5a0dc596570a2c7cc0c2121b641f994ba3f48f2063a369fe2"
+    },
+    {
+      "nodeID": "work",
+      "identity": {
+        "agent": "quick",
+        "model": "openai/gpt-5.5",
+        "token": "a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291"
+      },
+      "initial": "admitted",
+      "inputRevision": 0,
+      "receiptWatermark": 0,
+      "turnMessageID": "msg_a8bae2d8ac0d16e7cfe6e32d6208c524602b172f25b140ccca384683ec15a291"
+    }
+  ],
+  "events": [
+    {
+      "type": "run.started",
+      "nodeID": null,
+      "payload": null
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "work",
+      "payload": null
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "work",
+      "payload": {
+        "text": "QA_DONE:planning"
+      }
+    },
+    {
+      "type": "node.ready",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.started",
+      "nodeID": "review",
+      "payload": null
+    },
+    {
+      "type": "node.session_reuse_fallback",
+      "nodeID": "review",
+      "payload": {
+        "reason": "session_unavailable"
+      }
+    },
+    {
+      "type": "node.completed",
+      "nodeID": "review",
+      "payload": {
+        "text": "QA_DONE:worker-review"
+      }
+    },
+    {
+      "type": "run.completed",
+      "nodeID": null,
+      "payload": null
+    }
+  ]
+}

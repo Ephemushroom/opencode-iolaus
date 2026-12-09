@@ -1,0 +1,442 @@
+[
+  {
+    "id": "msg_b9090956aea8ce5211c97159c3b90fc6b98ab3b78d5d725a9ca096a8edfd443d",
+    "time": {
+      "created": 1796798223238
+    },
+    "text": "QA_EFF_CHILD:move-work",
+    "type": "user"
+  },
+  {
+    "id": "msg_259851387001rqYs93n1hue2nc",
+    "time": {
+      "created": 1796798223242,
+      "firstToken": 1796798223284,
+      "streamed": 1796798223286,
+      "completed": 1796798223361
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "tool",
+        "id": "cwd_move-work",
+        "name": "shell",
+        "executed": false,
+        "native": {
+          "itemId": "cwd_move-work"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "command": "pwd"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\n"
+            }
+          ],
+          "metadata": {
+            "status": "completed",
+            "truncated": false,
+            "exit": 0
+          }
+        },
+        "time": {
+          "created": 1796798223284,
+          "ran": 1796798223285,
+          "completed": 1796798223353
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "tool-calls",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259851405001YEWkvSGERiibCf",
+    "time": {
+      "created": 1796798223368,
+      "firstToken": 1796798223377,
+      "streamed": 1796798223378,
+      "completed": 1796798223387
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "QA_DONE:move-work",
+        "native": {
+          "itemId": "eff_47"
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "stop",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_25985141c002M39Ua4FJN23HoX",
+    "time": {
+      "created": 1796798223388
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+  },
+  {
+    "id": "msg_259851443001ptVYwMU6BlLrkK",
+    "time": {
+      "created": 1796798223427
+    },
+    "type": "location-switched",
+    "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+    "subpath": ".iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project",
+    "location": {
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project"
+    },
+    "previous": {
+      "location": {
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a"
+      },
+      "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+      "subpath": ".iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a"
+    }
+  },
+  {
+    "id": "msg_259851449001L9CaQhWeoaQNEo",
+    "metadata": {
+      "notice": "instructions",
+      "instructionSources": [
+        "core/environment"
+      ],
+      "instructionDelta": {
+        "core/environment": "16ef7b1420d73b08b318e4b4c4b2602cdee0d6a8ae86ec6c7d71cf92b6ec47c9"
+      }
+    },
+    "time": {
+      "created": 1796798223433
+    },
+    "type": "system",
+    "text": "The environment you are running in is now:\n<env>\n  Working directory: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\n  Workspace root folder: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse\n  Is directory a git repo: yes\n  Platform: darwin\n  Prefer /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>",
+    "description": "Instructions updated: core/environment"
+  },
+  {
+    "id": "msg_bf2f5aa4ab70ef844e6e4636d4e07f2bb4de9d00029cf8d9b91328de9386e017",
+    "time": {
+      "created": 1796798223434
+    },
+    "text": "<iolaus-session-reuse from=\"work\" node=\"review\" movedFrom=\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\" directory=\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\">\nThis session was moved from /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a to /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project. Use the existing conversation context for background, and execute all tools in the current working directory /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\nQA_EFF_CHILD:move-review",
+    "type": "user"
+  },
+  {
+    "id": "msg_25985144b001KEGvVX11LqlacJ",
+    "time": {
+      "created": 1796798223437,
+      "firstToken": 1796798223446,
+      "streamed": 1796798223448,
+      "completed": 1796798223461
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "tool",
+        "id": "cwd_move-review",
+        "name": "shell",
+        "executed": false,
+        "native": {
+          "itemId": "cwd_move-review"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "command": "pwd"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\n"
+            }
+          ],
+          "metadata": {
+            "status": "completed",
+            "truncated": false,
+            "exit": 0
+          }
+        },
+        "time": {
+          "created": 1796798223447,
+          "ran": 1796798223447,
+          "completed": 1796798223454
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "tool-calls",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259851469001y3TVXAUkKC9jV7",
+    "time": {
+      "created": 1796798223467,
+      "firstToken": 1796798223476,
+      "streamed": 1796798223477,
+      "completed": 1796798223485
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "QA_DONE:move-review",
+        "native": {
+          "itemId": "eff_49"
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "stop",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_25985147f001WgKunrPUbXR6y5",
+    "time": {
+      "created": 1796798223487
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+  },
+  {
+    "id": "msg_2598514ac001CorvA46Uy3eZic",
+    "time": {
+      "created": 1796798223532
+    },
+    "type": "location-switched",
+    "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+    "subpath": ".iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a",
+    "location": {
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a"
+    },
+    "previous": {
+      "location": {
+        "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project"
+      },
+      "projectID": "c1d0b768d1957eaed909bc6aad1d07f16abee39c",
+      "subpath": ".iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project"
+    }
+  },
+  {
+    "id": "msg_2598514b4001km4drwQyuhT6mF",
+    "metadata": {
+      "notice": "instructions",
+      "instructionSources": [
+        "core/environment"
+      ],
+      "instructionDelta": {
+        "core/environment": "bdeb044ca84a402eec2de9cea11c9bcb9ae2134e40bded155f7ba42d27f14eae"
+      }
+    },
+    "time": {
+      "created": 1796798223540
+    },
+    "type": "system",
+    "text": "The environment you are running in is now:\n<env>\n  Working directory: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\n  Workspace root folder: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse\n  Is directory a git repo: yes\n  Platform: darwin\n  Prefer /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>",
+    "description": "Instructions updated: core/environment"
+  },
+  {
+    "id": "msg_4e90c376193c1981afe0005abafba8d543b69fdce51582add8d559d441bd744c",
+    "time": {
+      "created": 1796798223541
+    },
+    "text": "<iolaus-session-reuse from=\"work\" node=\"fix\" movedFrom=\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project\" directory=\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\">\nThis session was moved from /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/project to /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a. Use the existing conversation context for background, and execute all tools in the current working directory /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\nQA_EFF_CHILD:move-fix",
+    "type": "user"
+  },
+  {
+    "id": "msg_2598514b6001eM23gcDG6SVAwp",
+    "time": {
+      "created": 1796798223545,
+      "firstToken": 1796798223555,
+      "streamed": 1796798223556,
+      "completed": 1796798223571
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "tool",
+        "id": "cwd_move-fix",
+        "name": "shell",
+        "executed": false,
+        "native": {
+          "itemId": "cwd_move-fix"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "command": "pwd"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/tmp/iolaus-flow-efficiency-qa-pbzVW3/repo-a\n"
+            }
+          ],
+          "metadata": {
+            "status": "completed",
+            "truncated": false,
+            "exit": 0
+          }
+        },
+        "time": {
+          "created": 1796798223555,
+          "ran": 1796798223556,
+          "completed": 1796798223562
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "tool-calls",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_2598514d7001UX8jmFxC0Elu0n",
+    "time": {
+      "created": 1796798223577,
+      "firstToken": 1796798223586,
+      "streamed": 1796798223588,
+      "completed": 1796798223597
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "QA_DONE:move-fix",
+        "native": {
+          "itemId": "eff_51"
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "end": "e3ab673777f11e4830c250b88b8a280f4c370bed",
+      "files": []
+    },
+    "finish": "stop",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_2598514ef001f9PVm2zA96H7za",
+    "time": {
+      "created": 1796798223599
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+  }
+]

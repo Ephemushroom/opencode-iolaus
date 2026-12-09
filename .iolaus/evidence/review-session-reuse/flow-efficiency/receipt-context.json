@@ -1,0 +1,259 @@
+[
+  {
+    "id": "msg_325f5d6064be89c680b20c173731fedada7e16207414a646013c290a5b37f533",
+    "time": {
+      "created": 1796800152672
+    },
+    "text": "QA_EFF_CHILD:receipt",
+    "type": "user"
+  },
+  {
+    "id": "msg_259a28461001In5jIA34246Dhe",
+    "time": {
+      "created": 1796800152675,
+      "firstToken": 1796800152692,
+      "streamed": 1796800152693,
+      "completed": 1796800152751
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "tool",
+        "id": "eff_90",
+        "name": "patch",
+        "executed": false,
+        "native": {
+          "itemId": "eff_90"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "patchText": "*** Begin Patch\n*** Update File: value.ts\n@@\n-export const value = 1\n+export const value = 2\n*** End Patch"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Success. Updated the following files:\nM value.ts"
+            }
+          ],
+          "metadata": {
+            "files": [
+              {
+                "file": "value.ts",
+                "patch": "Index: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project/value.ts\n===================================================================\n--- /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project/value.ts\n+++ /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project/value.ts\n@@ -1,1 +1,1 @@\n-export const value = 1\n+export const value = 2\n",
+                "status": "modified",
+                "additions": 1,
+                "deletions": 1
+              }
+            ],
+            "truncated": false
+          }
+        },
+        "time": {
+          "created": 1796800152692,
+          "ran": 1796800152693,
+          "completed": 1796800152697
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "8cdfbc33f2998d3fce900632d1426c0b049eda0e",
+      "end": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "files": [
+        ".iolaus/evidence/review-session-reuse/flow-efficiency/sandbox-MQvx7b/project/value.ts"
+      ]
+    },
+    "finish": "tool-calls",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259a284b3001k1NVn6Ka8HYzQI",
+    "time": {
+      "created": 1796800152758,
+      "firstToken": 1796800152766,
+      "streamed": 1796800152768,
+      "completed": 1796800152775
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "All tests pass.",
+        "native": {
+          "itemId": "eff_92"
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "end": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "files": []
+    },
+    "finish": "stop",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259a284c9001SGxho4yrJcU09F",
+    "time": {
+      "created": 1796800152777
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+  },
+  {
+    "id": "msg_22fd7cea7db74a82ae8144e05d0a49dd",
+    "metadata": {
+      "iolaus_claim_nudge": true,
+      "iolaus_execution_token": "325f5d6064be89c680b20c173731fedada7e16207414a646013c290a5b37f533"
+    },
+    "time": {
+      "created": 1796800152783
+    },
+    "text": "<iolaus-claim-receipt>\nMissing passing receipts after your last edit: test. Run those checks or correct the unsupported claims.\nContinue this task in the same session, then report the actual verification results.\n</iolaus-claim-receipt>",
+    "type": "synthetic"
+  },
+  {
+    "id": "msg_259a284d1001g09a1ccV7R2i02",
+    "time": {
+      "created": 1796800152788,
+      "firstToken": 1796800152797,
+      "streamed": 1796800152798,
+      "completed": 1796800152819
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "tool",
+        "id": "eff_93",
+        "name": "shell",
+        "executed": false,
+        "native": {
+          "itemId": "eff_93"
+        },
+        "state": {
+          "status": "completed",
+          "input": {
+            "command": "bun test"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "bun test v1.4.5 (a7733435c)\n\n 2 pass\n 0 fail\n 2 expect() calls\nRan 2 tests across 2 files. [3.00ms]\n"
+            }
+          ],
+          "metadata": {
+            "status": "completed",
+            "truncated": false,
+            "exit": 0
+          }
+        },
+        "time": {
+          "created": 1796800152797,
+          "ran": 1796800152797,
+          "completed": 1796800152812
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "end": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "files": []
+    },
+    "finish": "tool-calls",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259a284f7001LeNUI5ZCApqsEM",
+    "time": {
+      "created": 1796800152825,
+      "firstToken": 1796800152834,
+      "streamed": 1796800152835,
+      "completed": 1796800152842
+    },
+    "type": "assistant",
+    "agent": "quick",
+    "model": {
+      "id": "gpt-5.5",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "All tests pass.",
+        "native": {
+          "itemId": "eff_94"
+        }
+      }
+    ],
+    "snapshot": {
+      "start": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "end": "b0640acca5e2f60abfc39ccb649c380496e35471",
+      "files": []
+    },
+    "finish": "stop",
+    "cost": 0.0002,
+    "tokens": {
+      "input": 10,
+      "output": 5,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    }
+  },
+  {
+    "id": "msg_259a2850c001Fic9KnyDZEIKD7",
+    "time": {
+      "created": 1796800152844
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+  }
+]

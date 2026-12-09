@@ -74,7 +74,7 @@ ulw --no-review <task>
 - `iterations`: `1 | 2 | 3`（默认 `3`，仅适用于 `ultrawork`、`goal-review`、`plan-review`）。
   - 设为 `1` 时只做 1 轮审查，**关闭自动修复循环**（即使审查返回 `VERDICT: FAIL` 也不会生长 `fix1`/`review1`）。
 - `fixSessionReuse`: `boolean`（默认 `true`）。循环中生成的 `fix` 回合是否通过 `sessionFrom` 复用前一轮工作会话。
-- `reviewSessionMode`: `"fresh" | "same-session"`。常规单 worker 模板的 agent 审查默认 `"same-session"`，通过 `sessionFrom` 在工作节点会话中切换 agent/模型；显式 `tier: "heavy"`、`hyperplan`、`team` 默认 `"fresh"`。显式 `reviewSessionMode` 始终优先。`goal-review` / `plan-review` 默认开启审查不等于显式传入 heavy；未传 heavy 的 agent 审查仍默认复用。judge 无会话，不受此参数影响。
+- `reviewSessionMode`: `"fresh" | "same-session"`。所有模板的 agent 审查默认 `"same-session"`，包括显式 `tier: "heavy"`、`hyperplan`、`team`，在上游会话中切换 agent/模型。需要独立上下文时显式设置 `"fresh"`（展开为 `sessionFrom: false`）。judge 无会话，不受此参数影响。
 - `gate`: `boolean`（默认 `true`）。设为 `false` 可去掉人类审批门。
 
 ### 2.3 完整 `iolaus_flow` JSON 示例
@@ -116,7 +116,7 @@ ulw --no-review <task>
 
 #### 示例 B：`/ultrawork` 显式开启 Heavy Agent 审查
 
-高风险变更（如鉴权或迁移）时，显式使用 `tier: "heavy"` 与 `review: "agent"`，让 Momus 在独立会话中核对真实 diff 并运行检查：
+高风险变更（如鉴权或迁移）时，显式使用 `tier: "heavy"` 与 `review: "agent"`，让 Momus 默认复用上游会话核对真实 diff 并运行检查；如需独立审计上下文，再加 `reviewSessionMode: "fresh"`：
 
 ```json
 {
@@ -205,14 +205,14 @@ ulw --no-review <task>
 
 ## 4. 同会话复用（`sessionFrom`）与同 Session 切模型 / 切 Agent
 
-传统 DAG 每次节点执行都会冷启动新会话，导致修补节点（`fix`）必须重新读取文件和重建上下文。Iolaus 基于宿主原生的 `session.switchModel`、`session.switchAgent` 与 `session.update`，提供受护栏保护的跨节点同会话复用能力。
+传统 DAG 每次节点执行都会冷启动新会话，导致修补节点（`fix`）必须重新读取文件和重建上下文。Iolaus 基于宿主原生的 `session.switchModel`、`session.switchAgent`、`session.update` 与跨目录 `session.move`，提供受护栏保护的跨节点同会话复用能力。
 
 ### 4.1 Loop `fix` 自动复用与 `fixModel` 升级
 
 在 `plan-review`、`goal-review`、`ultrawork` 模板以及自定义 `definition.loop` 中：
 
 - **`loop.reuseSession`**（默认 `true`，在模板中由 `fixSessionReuse` 控制，默认也为 `true`）：
-  当第 1 轮 `review` 返回 `VERDICT: FAIL` 后，调度器生长出的修复节点（如 `work1` / `fix1`）会自动携带 `sessionFrom` 指向前一轮工作节点，并在 `inputs` 中自动剔除冗长的旧工作报告本身，仅保留本轮 `review` 发现的缺陷（以及可选的 continuation judge 指导）。
+  当第 1 轮 `review` 返回 `VERDICT: FAIL` 后，调度器生长出的修复节点（如 `work1` / `fix1`）会自动携带 `sessionFrom` 指向前一轮工作节点。未发生 completed compaction 时，仅省略该源节点的整份 payload 绑定；保留字段绑定、其他节点的结果及审查缺陷。已压缩过则保留所有绑定。设为 `false` 时修复节点不继承旧执行器的 `sessionFrom`。
 - **`loop.fixModel`**（可选，格式 `"provider/model[#variant]"`）：
   指定修复轮次使用的模型。例如平时用快速/低成本模型写初稿，一旦触发审查失败，可在**不丢失原会话代码上下文**的前提下，直接在原会话里切换升级到更强模型修复：
 
@@ -256,6 +256,8 @@ ulw --no-review <task>
 ### 4.2 自定义 DAG 使用 `sessionFrom` 与 `reviewSessionMode: "same-session"`
 
 在任意自定义 DAG 中，`agent` 节点可显式设置 `sessionFrom: "<upstream-node-id>"`：
+
+`review: true` 或 `loop.review` 指定的 agent 审查节点已默认推断上游会话：loop 优先选 `loop.fix`，否则选唯一的最大直接 agent 依赖。例如 `A -> B` 且审查依赖 `[A, B]` 时选 B，与数组顺序无关；不可比较的并行 fan-in 保持新会话。冲突的推断边全部取消，显式字符串边优先且仍须满足图校验。节点名称或下游 verdict 条件本身不会触发推断。设置 `sessionFrom: false` 可显式禁用，后续审查轮次也保持 fresh。标准 `/start-work` 的双轴审查保持独立；`--light` 合并审查可复用单链的末端 ticket。
 
 ```json
 {
@@ -308,22 +310,24 @@ ulw --no-review <task>
 - **适合 `same-session` / `sessionFrom`**：
   - `Review FAIL → Fix` 连续修补（实现者已读完相关文件，直接按 blocker 修改）；
   - `/start-work` 单 ticket 的 `fix` 回合（已默认自动开启）；
-  - 短上下文内的顺承检查或同目录后续修改。
+   - 短上下文内的顺承检查，包括经过准入校验的跨目录后续任务。
 - **建议保持 `"fresh"`（不复用）**：
   - 长对话后上下文已逼近臃肿区，或已有多次压缩；
-   - 需要完全独立、不受“实现者自证偏见”影响的严格审计（例如安全、核心架构审查，显式 `tier: "heavy"` 默认 `"fresh"`）；
-  - 节点切换了工作目录 / 启用了独立 `worktree: true`，或处于并行分支上。
+   - 需要完全独立、不受“实现者自证偏见”影响的严格审计：显式使用 `reviewSessionMode: "fresh"` 或 `sessionFrom: false`，heavy 本身不会禁用复用；
+   - 启用了独立 `worktree: true` 的目标，或处于并行分支上。
+
+跨目录时，宿主通过 `session.move({ sessionID, directory })` 移动同一个会话，提示明确说明新工作目录。`work@A -> review@Home -> fix@A` 可保持同一 session ID，`movedDirectory` 记录每次实际的前后路径。team 审查应检查 integrate 报告中的集成分支/worktree，不假设项目根目录有未提交修改。
 
 ### 4.4 安全阀自动降级与 Provenance 字段解读
 
-在节点首次启动（`attempt === 1`）尝试复用时，`runner.ts` 会先做安全检查。**只要任一条件不满足，都会安全降级为新建独立会话，绝不让节点报错卡死**。可能触发的 `sessionReuseFallback` 原因包括：
+在节点首次启动（`attempt === 1`）尝试复用时，`runner.ts` 会先做安全检查。**变更宿主会话之前**检查失败会降级为新建会话；一旦持久化交接进入 `mutated` 阶段，任何失败均不可自动重试，不会再创建第二个会话。恢复只报告交接中断，不重放 move 或 prompt。可能触发的 `sessionReuseFallback` 原因包括：
 
 | `sessionReuseFallback` 值 | 触发原因 |
 |---|---|
 | `"context_budget_exceeded"` | 源会话超过 token 预算、**消息数 > 120** 或**已完成 compaction 次数 ≥ 2**；无 token 统计时使用剥离后的 **480,000 字符**预算 |
-| `"different_directory"` | 目标工作目录与源会话 `location.directory` 不一致（例如当前节点设置了 `worktree: true` 或不同 `directory`） |
-| `"session_unavailable"` | 源会话无法结算/读取、`outcome !== "succeeded"`，或执行身份校验未通过 |
-| `"host_unsupported"` | 当前宿主缺少 `session.switchModel` / `session.update`（或需要切 agent 时缺少 `switchAgent`） |
+| `"different_directory"` | 源会话 cwd 相对执行记录发生手动漂移、目标目录无效，或跨目录目标设置了 `worktree: true`；合法跨目录本身不再降级 |
+| `"session_unavailable"` | 源会话无法结算/读取、未成功结束、身份或权限基线不匹配、旧记录缺少跨目录身份，或 planning/ticket 角色不能安全共享 |
+| `"host_unsupported"` | 宿主缺少 `session.switchModel` / `session.update`、需要的 `switchAgent` 或跨目录需要的 `session.move` |
 | `"missing_source"` | 源节点未实际产出可用会话（例如上游节点被条件 `skipped`） |
 
 Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input + cache.read + cache.write`，按**目标模型** `limit.context` 设置 `min(floor(limit.context * 0.5), 240_000)`。200K / 400K / 1M 窗口分别允许 100K / 200K / 240K tokens；模型查询不可用时按 200K 窗口处理。有效 token 统计优先于 JSON 大小，不会被加密 reasoning 或 JSON 键开销误伤。无 token 统计时剥离 `native`、`providerMetadata` 和空/加密 reasoning 再测字符数。Runner 调用方可覆盖 `maxContextTokens`、`maxContextMessages`、`maxContextChars`；显式字符上限即使有 token 统计也生效，这些不是 Flow schema 配置字段。
@@ -345,6 +349,8 @@ Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input 
   - 字段：`provenance.sessionReuseFallback`（上述 5 个枚举值之一）。
 
 此外，Iolaus 在复用同一会话前会重新签发全新的 `iolaus_execution_token`、`iolaus_dag_node`、`iolaus_dag_attempt` 与 `turnMessageID`，通过 `turnBoundary` 精确切分本节点回复，不会把上一节点的回答混入当前节点输出；若运行被取消，`controller.cancel` 也会按 `sessionID` 去重中断。
+
+交接持久化为 `runtime.handoff`（reserved / mutated），过渡期间旧、新 token 的工具调用都会被阻止。跨目录前移除源目录专属的 plan 授权，移动后安装目标权限并校验目录、agent、模型和 token；未知用户权限不会被覆盖。planning 角色不能泄漏给普通 worker，ticket 角色须属于同一个授权计划。amend 会重新计算推断边；有效源节点变化使审查结果及其下游失效，Atlas 还校验完整复用链。TUI Session 行与 RPC provenance 显示 `movedDirectory: { from, to }`。
 
 ---
 

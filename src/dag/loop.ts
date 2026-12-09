@@ -216,13 +216,16 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   const previousWork = record.definition.dependsOn.find((id) => scheduledRound(id, loop.fix) !== undefined)
     ?? (round === 1 ? loop.fix : `${loop.fix}${round - 1}`)
   const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined,
-    ...(loop.reuseSession !== false && (executor.kind ?? "agent") === "agent" ? { sessionFrom: previousWork } : {}),
+    sessionFrom: loop.reuseSession !== false && (executor.kind ?? "agent") === "agent" ? previousWork : undefined, sessionFromInferred: undefined,
     ...(loop.fixModel ? { model: loop.fixModel } : {}) }
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
   const git = record.result?.provenance.git
   const delta = loop.deltaReview !== false ? `\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.${git?.head ? ` Previous review HEAD: ${git.head}; inspect git diff ${git.head} and the current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""
   const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${round}`, prompt: loop.reviewerPrompt.replaceAll("{round}", String(round)) + delta, dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined,
-    ...(reviewer.sessionFrom ? { sessionFrom: fixID } : {}) }
+    ...((reviewer.kind ?? "agent") === "agent" ? { review: true,
+      sessionFrom: reviewer.sessionFrom === false ? false : (executor.kind ?? "agent") === "agent" ? fixID : undefined,
+      sessionFromInferred: (executor.kind ?? "agent") === "agent" ? reviewer.sessionFromInferred : undefined }
+      : { sessionFrom: undefined, sessionFromInferred: undefined }) }
   // Tail nodes follow the newest review, and their inputs naming the previous work read the newest work.
   const nodes = run.definition.nodes.map((node) => tail.has(node.id)
     ? {
@@ -286,7 +289,7 @@ export function shrinkLoop(definition: DagDefinition, rerun: ReadonlySet<string>
     return entry.kind !== "fix" ? entry.from : byID.get(entry.from)?.dependsOn.find((dependency) => scheduledRound(dependency, loop.fix) !== undefined) ?? loop.fix
   }
   const tail = new Set(loop.tail ?? [])
-  const follows = (node: DagNodeDefinition) => tail.has(node.id) || node.dependsOn.some((id) => grown.has(id)) || (node.inputs ?? []).some((input) => grown.has(input.node))
+  const follows = (node: DagNodeDefinition) => tail.has(node.id) || node.dependsOn.some((id) => grown.has(id)) || (node.inputs ?? []).some((input) => grown.has(input.node)) || (typeof node.sessionFrom === "string" && grown.has(node.sessionFrom))
   return { ...definition, nodes: definition.nodes.filter((node) => !grown.has(node.id)).map((node) => follows(node) ? {
     ...node,
     dependsOn: [...new Set(node.dependsOn.flatMap((id) => {
@@ -296,6 +299,7 @@ export function shrinkLoop(definition: DagDefinition, rerun: ReadonlySet<string>
     }))],
     ...(node.when ? { when: renamed(node.when, rename) } : {}),
     ...(node.inputs ? { inputs: node.inputs.map((input) => ({ ...input, node: rename(input.node) })) } : {}),
+    ...(typeof node.sessionFrom === "string" && grown.has(node.sessionFrom) ? { sessionFrom: rename(node.sessionFrom) } : {}),
   } : node) }
 }
 

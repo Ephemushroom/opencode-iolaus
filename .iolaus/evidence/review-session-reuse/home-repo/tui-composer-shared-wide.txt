@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃
+  ┃  QA_CASE:shared
+  ┃
+
+     + 1 tool
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 469ms · 2500.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 54ms · 2500.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ⏸ Shared worktree header · 4/5 · awaiting approval: accept                                                                         @repo-a   ⎇ iolaus/a86b61c4-a  waiting 5s
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/Prog…/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/home-repo/sandbox-CAbFfH/project:main  15 (0%) · $0.00  ctrl+p commands
+

@@ -29,6 +29,7 @@ const node = z.object({
     nodeID: id,
     switchedModel: z.object({ from: z.string(), to: z.string() }).optional(),
     switchedAgent: z.object({ from: z.string(), to: z.string() }).optional(),
+    movedDirectory: z.object({ from: z.string(), to: z.string() }).optional(),
   }).optional(),
   receipt: z.object({
     status: z.enum(["clean", "verified", "unverified"]),

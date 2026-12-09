@@ -48,6 +48,11 @@ export function controllerRegistry(directory: string, path = resolveDagDatabaseP
     },
     findRun(store: Pick<DagStore, "getRun" | "ownerProject">, identity: DagChildIdentity) {
       const run = store.getRun(identity.runID, true)
+      const transition = run && !terminal(run.status) && !run.definition.observed ? run.nodes.find((node) => node.status === "starting"
+        && node.runtime?.handoff?.sourceSessionID === identity.sessionID
+        && (identity.token === node.runtime.handoff.sourceToken || identity.token === node.runtime.identity.token)) : undefined
+      if (transition) return { run: run!, node: transition, ownerProject: store.ownerProject(identity.runID)!,
+        directoryDrift: `Session handoff in progress for ${transition.definition.id}. Stop this turn.` }
       const node = run?.nodes.find((value) => value.definition.id === identity.nodeID)
       if (!run || terminal(run.status) || run.definition.observed || !node || (node.definition.kind ?? "agent") !== "agent"
         || !["running", "starting", "waiting_input"].includes(node.status) || node.execution?.sessionID !== identity.sessionID

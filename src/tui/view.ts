@@ -1180,6 +1180,7 @@ export function nodeSessionReuseLabel(node: Pick<DagViewNode, "sessionReusedFrom
   const parts = [`reused from ${reused.nodeID}`]
   if (reused.switchedAgent) parts.push(`${reused.switchedAgent.from} → ${reused.switchedAgent.to}`)
   if (reused.switchedModel) parts.push(`${shortModelId(reused.switchedModel.from)} → ${shortModelId(reused.switchedModel.to)}`)
+  if (reused.movedDirectory) parts.push(`moved ${formatDisplayPath(reused.movedDirectory.from)} → ${formatDisplayPath(reused.movedDirectory.to)}`)
   return parts.join(" · ")
 }
 

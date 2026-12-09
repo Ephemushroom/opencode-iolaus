@@ -41,7 +41,9 @@ export function recoverRuns(
       const ref = node.execution
       if (!ref) {
         trace("iolaus.dag.recovered", { runID: run.runID, nodeID: node.definition.id, outcome: "interrupted" })
-        yield* interrupt(run.runID, node, "The controller stopped before this node started; retry it to run again")
+        yield* interrupt(run.runID, node, node.runtime?.handoff?.phase === "mutated"
+          ? "Session handoff was interrupted mid-mutation; nothing was replayed"
+          : "The controller stopped before this node started; retry it to run again")
         continue
       }
       trace("iolaus.dag.recovered", { runID: run.runID, nodeID: node.definition.id, outcome: "reattached", sessionID: ref.sessionID })

@@ -116,19 +116,84 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
   for (const node of definition.nodes) {
     if (node.sessionFrom === undefined) continue
     if ((node.kind ?? "agent") !== "agent") throw new DagValidationError(`Only agent nodes can reuse sessions: ${node.id}`)
+    if (node.sessionFrom === false) continue
+    if (typeof node.sessionFrom !== "string") throw new DagValidationError(`sessionFrom must be a node id or false: ${node.id}`)
     const source = nodes.get(node.sessionFrom)
     if (!source || (source.kind ?? "agent") !== "agent") throw new DagValidationError(`sessionFrom must name an agent node: ${node.id}`)
     if (!above(node.id).has(source.id)) throw new DagValidationError(`sessionFrom ${source.id} is not upstream of ${node.id}`)
   }
-  const root = (node: DagNodeDefinition): string => node.sessionFrom === undefined ? node.id : root(nodes.get(node.sessionFrom)!)
+  const root = (node: DagNodeDefinition): string => typeof node.sessionFrom !== "string" ? node.id : root(nodes.get(node.sessionFrom)!)
   const groups = new Map<string, DagNodeDefinition[]>()
-  for (const node of definition.nodes.filter((node) => node.sessionFrom !== undefined)) {
+  for (const node of definition.nodes.filter((node) => typeof node.sessionFrom === "string")) {
     const key = root(node)
     const peers = groups.get(key) ?? []
     for (const peer of peers) if (!above(node.id).has(peer.id) && !above(peer.id).has(node.id))
       throw new DagValidationError(`Concurrent sessionFrom reuse of ${key}: ${peer.id} and ${node.id} must be ordered`)
     groups.set(key, [...peers, node])
   }
+}
+
+export function clearInferredSessionReuse(definition: DagDefinition): DagDefinition {
+  return { ...definition, nodes: definition.nodes.map((node) => {
+    if (!node.sessionFromInferred) return node
+    const { sessionFrom, sessionFromInferred, ...authored } = node
+    return authored
+  }) }
+}
+
+export function resolveDefaultSessionReuse(input: DagDefinition): DagDefinition {
+  const definition = clearInferredSessionReuse(input)
+  const nodes = new Map(definition.nodes.map((node) => [node.id, node]))
+  const upstream = new Map<string, ReadonlySet<string>>()
+  const above = (id: string): ReadonlySet<string> => {
+    const known = upstream.get(id)
+    if (known) return known
+    const found = new Set<string>()
+    for (const parent of nodes.get(id)?.dependsOn ?? []) {
+      found.add(parent)
+      for (const ancestor of above(parent)) found.add(ancestor)
+    }
+    upstream.set(id, found)
+    return found
+  }
+  const agent = (id: string) => nodes.has(id) && (nodes.get(id)!.kind ?? "agent") === "agent"
+  const proposed = new Map<string, string>()
+  for (const node of definition.nodes) {
+    if (!agent(node.id) || node.sessionFrom !== undefined || (!node.review && definition.loop?.review !== node.id)) continue
+    const fix = definition.loop?.review === node.id ? definition.loop.fix : undefined
+    if (fix && agent(fix) && above(node.id).has(fix)) { proposed.set(node.id, fix); continue }
+    const direct = [...new Set(node.dependsOn.filter(agent))]
+    const maximal = direct.filter((candidate) => !direct.some((other) => other !== candidate && above(other).has(candidate)))
+    if (maximal.length === 1) proposed.set(node.id, maximal[0])
+  }
+  const source = (id: string) => {
+    const explicit = nodes.get(id)?.sessionFrom
+    return typeof explicit === "string" ? explicit : proposed.get(id)
+  }
+  for (;;) {
+    const groups = new Map<string, Array<{ id: string; inferred: Set<string> }>>()
+    const suppressed = new Set<string>()
+    for (const node of definition.nodes) {
+      if (!source(node.id)) continue
+      let root = node.id
+      const inferred = new Set<string>()
+      for (let parent = source(root); parent !== undefined; parent = source(root)) {
+        if (proposed.has(root)) inferred.add(root)
+        root = parent
+      }
+      const peers = groups.get(root) ?? []
+      for (const peer of peers) {
+        if (above(node.id).has(peer.id) || above(peer.id).has(node.id)) continue
+        for (const id of inferred) if (!peer.inferred.has(id)) suppressed.add(id)
+        for (const id of peer.inferred) if (!inferred.has(id)) suppressed.add(id)
+      }
+      groups.set(root, [...peers, { id: node.id, inferred }])
+    }
+    if (!suppressed.size) break
+    for (const id of suppressed) proposed.delete(id)
+  }
+  return { ...definition, nodes: definition.nodes.map((node) => proposed.has(node.id)
+    ? { ...node, sessionFrom: proposed.get(node.id)!, sessionFromInferred: true } : node) }
 }
 
 /**

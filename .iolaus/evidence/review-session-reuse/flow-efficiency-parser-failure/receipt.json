@@ -1,0 +1,99 @@
+{
+  "verdict": "FAIL",
+  "failure": "Error: timeout: directory-moves settlement\n    at until (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:23:9)\n    at async run (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:185:18)\n    at async file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:262:19",
+  "version": "opencode v2.5.0",
+  "command": "node script/qa-flow-efficiency.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/.iolaus/evidence/review-session-reuse/flow-efficiency",
+  "checks": [
+    {
+      "name": "default Light ultrawork has one worker and zero reviews",
+      "verdict": "PASS",
+      "runID": "23ce5709-5941-400b-96ee-3995cf53229b",
+      "reviewRequests": 0
+    },
+    {
+      "name": "database isolation start",
+      "verdict": "PASS",
+      "pids": [
+        71028
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "routine agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "82a6bb3f-c1d3-4f91-af56-38d6cfd1197d"
+    },
+    {
+      "name": "heavy agent review uses same-session default",
+      "verdict": "PASS",
+      "runID": "9fc0613a-918b-4ebc-a1fe-55a60e6e215f"
+    },
+    {
+      "name": "fresh agent review uses explicit fresh opt-out",
+      "verdict": "PASS",
+      "runID": "540e3e65-3d87-43f1-b0e5-95c0ce29c91d"
+    },
+    {
+      "name": "custom-inferred custom review honors automatic reuse and explicit opt-out",
+      "verdict": "PASS",
+      "runID": "3df500fb-4971-43e3-b00c-2e061a248e2b",
+      "workSessionID": "ses_da67452b2ffe9Je4Mwb4761PGd",
+      "reviewSessionID": "ses_da67452b2ffe9Je4Mwb4761PGd"
+    },
+    {
+      "name": "custom-fresh custom review honors automatic reuse and explicit opt-out",
+      "verdict": "PASS",
+      "runID": "7b167eaf-7910-4e3e-928c-1ef473270c87",
+      "workSessionID": "ses_da674517cffe2fQNpyXvl5lECI",
+      "reviewSessionID": "ses_da6745125ffdFyaR1K58Li0J7n"
+    },
+    {
+      "name": "138K real reported tokens reuse on 1M target window",
+      "verdict": "PASS",
+      "runID": "a7251288-2a57-41a0-b0af-ce65409daf92"
+    },
+    {
+      "name": "138K real reported tokens fall back fresh on 200K target window",
+      "verdict": "PASS",
+      "runID": "21690def-96d1-437f-b612-f47c941eb8bb",
+      "sessionReuseFallback": "context_budget_exceeded"
+    },
+    {
+      "name": "grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes",
+      "verdict": "PASS",
+      "runID": "cc377779-d1e0-42bd-8e03-fa5e5834a3d2",
+      "sessionID": "ses_da6744d45ffe9Iuzk8OYNb9KlZ"
+    }
+  ],
+  "requests": 73,
+  "errors": [
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+    "SyntaxError: Unexpected token '`', \"` block as\"... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:128\n    at Array.map (<anonymous>)\n    at Server.<anonymous> (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/iolaus-review-session-reuse/script/qa-flow-efficiency.mjs:99:108)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+  ],
+  "cleanup": {
+    "processGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "cce03b4d8cbc515ce553eaaa156117d97ad46b841244e613474191a03e5de62c",
+  "limitations": [
+    "Local mock OpenAI SSE provider; no external model or cross-provider conversion.",
+    "Real API sessions and RPC metadata verified; no interactive TUI rendering in this script."
+  ]
+}
