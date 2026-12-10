@@ -396,7 +396,7 @@ try {
   keys("C-x")
   await delay(150)
   keys("d")
-  await until(() => /‹ All flows +✕[^\n]*\n[^\n]*⏸ Shared worktree header/.test(pane()) && pane().includes("⎇"), "hoisted shared worktree header")
+  await until(() => /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*⏸ [\uE0B6 ]*◈ Flow[\uE0B4 ]+Shared worktree header/.test(pane()) && pane().includes("⎇"), "hoisted shared worktree header")
   const assertSharedHeader = (screen, visible, columns) => {
     assertH2(screen, "Shared worktree header", { singleRow: columns === 180, review: "Review passed", alert: /Awaiting approval: accept/ })
     const lines = screen.split("\n")
