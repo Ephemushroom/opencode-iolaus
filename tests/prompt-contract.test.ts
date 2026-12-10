@@ -9,10 +9,13 @@ import { parseOptions } from "../src/config/options"
 import { agentMarker, categoryMarker } from "../src/host/registration"
 import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
 import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
+import { buildGeminiSisyphusPrompt } from "../src/prompts/agents/sisyphus/gemini"
 import { buildDynamicHephaestusPrompt } from "../src/prompts/agents/hephaestus/route"
 import { buildSisyphusJuniorPrompt } from "../src/prompts/agents/junior/route"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
 import { buildDelegationTable } from "../src/prompts/sections/dynamic-agent-core-sections"
+import { buildCategorySkillsDelegationGuide } from "../src/prompts/sections/dynamic-agent-category-skills-guide"
+import type { AvailableCategory, AvailableSkill } from "../src/prompts/sections/dynamic-agent-prompt-types"
 import { renderAgent, renderCategory, renderMode } from "../src/prompts/render"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
 import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
@@ -31,6 +34,7 @@ import { ROLE_CONTRACTS } from "../src/roles/contract"
 const ABSENT = [
   /interactive_bash/, /task_id/, /Final Verification Wave/, /DURABLE NOTEPAD/,
   /All todos marked completed/i, /Manage todos/i, /\blsp_\w+/, /\btask\(/,
+  /\bLspDiagnostics\b/, /\bLspGotoDefinition\b/, /\bLspFindReferences\b/, /\bLspSymbols\b/, /\bAstGrepSearch\b/, /LINE#ID/,
   /context7_resolve-library-id|context7_query-docs|grep_app_searchGitHub|websearch_exa/,
   /<system-reminder>/, /\.omo\//,
   /todowrite/i, /task_create/i, /TaskCreate/, /TaskUpdate/, /task_update/,
@@ -52,10 +56,12 @@ function expectNoAbsentTools(text: string, where: string, goalOwner = false) {
   if (!goalOwner) expect({ where, goal: text.match(/\bcreate_goal\b/)?.[0] }).toEqual({ where, goal: undefined })
 }
 
+const GEMINI_MODELS = ["google/gemini-4", "bryan/gemini-4-neon", "bryan/gemini-4-hydrogen", "bryan/gemini-4-carbon"]
+
 const CONTRACT_MODELS = [
   "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
   "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-5.6", "openai/gpt-6-astra",
-  "openai/gpt-6.2-sol", "google/gemini-4", "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
+  "openai/gpt-6.2-sol", ...GEMINI_MODELS, "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
   "moonshot/kimi-k3", "zhipu/glm-5.2", "custom/deepseek-v4", "custom/unknown-model",
 ]
 
@@ -261,15 +267,45 @@ test("native contracts distinguish native interrupts, Flow cancellation and mode
 })
 
 test("every Sisyphus family receives the flow rule and no dead tool", () => {
-  const models = [
-    "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
-    "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra",
-    "moonshot/kimi-k2.6", "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "custom/unknown-model",
-  ]
-  for (const model of models) {
+  for (const model of CONTRACT_MODELS) {
     const prompt = buildSisyphusPromptForModel(model, [], [], [], [])
     expectNoAbsentTools(prompt, model)
     expect({ model, flow: prompt.includes("tools.flow.start") }).toEqual({ model, flow: true })
+  }
+})
+
+test("Gemini Sisyphus routes directly to its native body with shared delegation capabilities", () => {
+  const agents = [{ name: "momus", description: "Reviewer", metadata: momusPromptMetadata }]
+  const categories: AvailableCategory[] = [{ name: "quick", description: "Scoped implementation" }]
+  const skills: AvailableSkill[] = [{ name: "project-verification", description: "Project checks", location: "project" }]
+  for (const model of GEMINI_MODELS) {
+    const prompt = buildSisyphusPromptForModel(model, agents, [], skills, categories)
+    expect(prompt).toBe(buildGeminiSisyphusPrompt(model, agents, [], skills, categories))
+    expect(prompt).toContain(buildDelegationTable(agents))
+    expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills))
+    expect(prompt).toContain(buildIolausFlowSection())
+    expect(prompt).toContain("tools.flow.start")
+    for (const entry of momusPromptMetadata.avoidWhen!) expect(prompt).toContain(entry)
+    expect(prompt).not.toMatch(/<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
+    expectNoAbsentTools(prompt, `Gemini Sisyphus ${model}`)
+  }
+})
+
+test("Sisyphus variants do not require the legacy English intent declaration", () => {
+  for (const model of CONTRACT_MODELS) {
+    expect({ model, template: renderAgent("sisyphus", { model }).match(/I detect\s*\[/)?.[0] })
+      .toEqual({ model, template: undefined })
+  }
+})
+
+test("Gemini Atlas and Ultrawork retain scope gates without requiring pre-tool text", () => {
+  for (const model of GEMINI_MODELS) {
+    for (const prompt of [renderAgent("atlas", { model }), renderMode("ultrawork", model, "sisyphus")]) {
+      const gate = prompt.match(/<GEMINI_INTENT_GATE>([\s\S]*?)<\/GEMINI_INTENT_GATE>/)?.[1]
+      expect(gate).toBeDefined()
+      expect(gate).not.toMatch(/state[^\n]*in one sentence/i)
+      expectNoAbsentTools(prompt, `Gemini scope gate ${model}`)
+    }
   }
 })
 
@@ -278,7 +314,7 @@ test("Momus skip metadata reaches Sisyphus alongside its delegation triggers", (
   for (const model of [
     "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
     "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra",
-    "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", "google/gemini-4", "custom/unknown-model",
+    "moonshot/kimi-k3", "xai/grok-4-6", "zhipu/glm-5.2", ...GEMINI_MODELS, "custom/unknown-model",
   ]) {
     const prompt = buildSisyphusPromptForModel(model, agents, [], [], [])
     expectNoAbsentTools(prompt, `Momus metadata on ${model}`)
