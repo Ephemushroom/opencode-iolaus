@@ -1,5 +1,5 @@
-{"event":"iolaus.loaded","enabled":true,"host":"2.4.6"}
-{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/home/.iolaus/README.md"]}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.1"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/project/.iolaus","created":["/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/home/.iolaus/README.md"]}
 {"event":"iolaus.models.loaded","source":"iolaus.json"}
 {"event":"iolaus.roles.registered","goal":true,"startWork":true}
 {"event":"iolaus.subagent.observer-registered"}
@@ -27,18 +27,18 @@
 {"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
 {"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
 {"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
-{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da6d006c8ffem1CIv5s51uako8"}
-{"event":"iolaus.goal.set","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1","via":"prompt"}
-{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1"}
-{"event":"iolaus.goal.continued","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1","continuations":1,"stagnant":1}
-{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1"}
-{"event":"iolaus.goal.continued","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1","continuations":2,"stagnant":2}
-{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1"}
-{"event":"iolaus.goal.paused","sessionID":"ses_da6d004d5ffevQ9sdN7IZsxws1","reason":"stagnated","continuations":2}
-{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da6d0045cffeaZB2qnYn9lDEgL"}
-{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/project"}
-{"event":"iolaus.loaded","enabled":true,"host":"2.4.6"}
-{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/project/.iolaus","created":[]}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da14f49a4ffeLU2apV36pU0UOe"}
+{"event":"iolaus.goal.set","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL","via":"prompt"}
+{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL"}
+{"event":"iolaus.goal.continued","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL","continuations":1,"stagnant":1}
+{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL"}
+{"event":"iolaus.goal.continued","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL","continuations":2,"stagnant":2}
+{"event":"iolaus.agent.rendered","agent":"hephaestus","model":"openai/gpt-5.5","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL"}
+{"event":"iolaus.goal.paused","sessionID":"ses_da14f47e6ffeOVVHvm1IlR1ObL","reason":"stagnated","continuations":2}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da14f4771ffepjMBRMy6K94roJ"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/project"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.1"}
+{"event":"iolaus.home.ready","user":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/home/.iolaus","project":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/project/.iolaus","created":[]}
 {"event":"iolaus.models.loaded","source":"iolaus.json"}
 {"event":"iolaus.roles.registered","goal":true,"startWork":true}
 {"event":"iolaus.subagent.observer-registered"}
@@ -66,5 +66,5 @@
 {"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
 {"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
 {"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
-{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da6d0035affeU69nS3xB0XiO4f"}
-{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-ozPbPL/project"}
+{"event":"iolaus.agent.rendered","agent":"sisyphus","model":"openai/gpt-5.5","sessionID":"ses_da14f466bffeWLgwg44nb41zs0"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-skill-qa-dVzkJB/project"}

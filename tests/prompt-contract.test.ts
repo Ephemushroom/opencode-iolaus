@@ -153,6 +153,36 @@ test("homerepo waits for explicit DBA approval and verifies only approved local 
   expect(apply).toMatch(/no `\.env`,\s+credentials, or database connection strings were introduced into the Home Repo/)
 })
 
+test("homerepo audits checkout baselines and plans task-owned worktree routing before writes", () => {
+  const content = homerepoSkill().content
+  const inventory = content.split("## Step 1:")[1].split("## Step 2:")[0]
+  expect(inventory).toMatch(/For each Core candidate, audit the main checkout's branch and cleanliness/)
+  for (const state of ["default release branch", "`main`/`master`", "feature branch", "detached HEAD", "dirty working tree", "`prunable`", "outside `*-wt/` containers"]) expect(inventory).toContain(state)
+  expect(inventory).toMatch(/Local `references` resolve directly to their\s+configured paths/)
+  expect(inventory).toMatch(/`worktree: true` and `\/start-work --worktree` cut new\s+branches from that checkout's `HEAD`/)
+  expect(inventory).toMatch(/Round 1: propose normalizing clean base checkouts or isolating\s+active WIP, without silently moving\/deleting worktrees or discarding changes/)
+  const tooling = content.split("**Worktree Governance & Tooling.**")[1].split("**Frontend & Design Bootstrap.**")[0]
+  expect(tooling).toMatch(/When Core\/Secondary repos have active `\*-wt\/`/)
+  for (const target of ["`scripts/`", "`<home>/.agents/skills/`", "checking duplicate IDs", ".iolaus/plans/<plan>/spec.md", "gitignored `.iolaus/worktrees.local.md`"]) expect(tooling).toContain(target)
+  expect(tooling).toMatch(/audit main-checkout baselines.*after fetching `origin`, create task worktrees\s+from `origin\/<prod>` instead of local `HEAD`/)
+  expect(tooling).toContain("only after Step 3 approval")
+  const proposal = content.split("## Step 3:")[1].split("## Step 4:")[0]
+  expect(proposal).toMatch(/Clean-Reference Rule.*keep `references` main checkouts on clean default\s+release branches as read-only base anchors/)
+  expect(proposal).toMatch(/Route implementation into `\*-wt\/`\s+task worktrees rather than editing a shared\/dirty main checkout/)
+  expect(proposal).toMatch(/Worktree Resolution Order.*resolve the task worktree from plan\/local task\s+state and `git -C <ref-path> worktree list` first/)
+  expect(proposal).toMatch(/fetch `origin`\s+and branch from `origin\/<prod>` \(or an explicitly approved integration line\)\s+into `<repo>-wt\/<topic>`/)
+  expect(proposal).toMatch(/pass BOTH\s+`reference: "<alias>"` and `directory: "<abs-worktree-path>"`.*\s+omitting `worktree: true`/)
+  expect(proposal).toMatch(/verify the effective base directory's `HEAD` matches the intended\s+base branch/)
+  expect(proposal).toMatch(/document target worktrees and base branches in `\.iolaus\/plans\/<plan>\/spec.md`/)
+  expect(proposal).toContain("The spec records intent, not a routing override")
+  expect(proposal).toMatch(/external `\*\*Repo:\*\*` deliveries needing isolation, pass `--worktree` \(or\s+`--make-pr`\/`--ship`, which imply it\)/)
+  const apply = content.split("## Step 4:")[1]
+  expect(apply).toContain("Alongside `git status`, report baseline/worktree audit findings")
+  expect(apply).toMatch(/flag every Core `reference` main checkout still dirty, detached, or off its\s+default release branch/)
+  expect(apply).toMatch(/`prunable`, `detached HEAD`, or out-of-container\s+worktrees left for user cleanup/)
+  expect(apply).toContain("Do not silently move, delete, or prune them")
+})
+
 test("tool display uses advertised native names without inventing tool families", () => {
   const tools = categorizeTools(["grep", "glob", "read", "execute", "skill", "opencode_session_get"])
   expect(tools).toEqual([
@@ -305,6 +335,17 @@ test("review contracts document default inference, explicit opt-out and director
     for (const text of ["review: true", "loop.review", "sessionFrom: false", 'reviewSessionMode: "fresh"', 'reviewSessionMode: "same-session"', "session.move", "worktree: true", "hyperplan", "team"])
       expect(contract).toContain(text)
     expect(contract).not.toContain('default to "fresh"')
+  }
+})
+
+test("Home Repo contracts resolve existing task worktrees and verify fresh branch bases", () => {
+  for (const contract of [buildIolausFlowSection(), nativeBindings(true)]) {
+    const routing = contract.split("\n\n").find((paragraph) => paragraph.includes("Home Repo"))!
+    expect(routing).toBeDefined()
+    expect(routing).toMatch(/Before writing.*`git -C <ref> worktree list` or task\/plan context rather than assuming its main checkout is the active task branch/)
+    expect(routing).toMatch(/existing task worktree, pass `directory: "<abs-worktree-path>"` \(optionally paired with `reference: "<alias>"`\) and omit `worktree: true`/)
+    expect(routing).toMatch(/Before setting `worktree: true` or using `team`, verify the effective directory's `HEAD` matches the intended base branch/)
+    expect(routing).toContain("`worktree: true` cuts from `HEAD`, not automatically from the default release branch")
   }
 })
 

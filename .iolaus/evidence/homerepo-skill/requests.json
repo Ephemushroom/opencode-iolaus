@@ -1,32 +1,32 @@
 [
   {
     "name": "ambient-sisyphus",
-    "systemSha256": "12c164cbfb004c97dff9f3fce71d00ed2ac4eb51dad1057f8b43e45935ff4d5e",
+    "systemSha256": "68e17d8f18cb65dcdf5fae9203911332f5198469a6fc417bab03a651f52e6c64",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   },
   {
     "name": "ambient-hephaestus",
-    "systemSha256": "546669aa220f96761e66cb7b570d39d9e718aa4e5317f1dc825f8066178a3605",
+    "systemSha256": "61e3137cda49944bdb9875fd7ea51023863a1b367e7b252be399fa304d87ec29",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   },
   {
     "name": "ambient-hephaestus",
-    "systemSha256": "546669aa220f96761e66cb7b570d39d9e718aa4e5317f1dc825f8066178a3605",
+    "systemSha256": "61e3137cda49944bdb9875fd7ea51023863a1b367e7b252be399fa304d87ec29",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   },
   {
     "name": "ambient-hephaestus",
-    "systemSha256": "546669aa220f96761e66cb7b570d39d9e718aa4e5317f1dc825f8066178a3605",
+    "systemSha256": "61e3137cda49944bdb9875fd7ea51023863a1b367e7b252be399fa304d87ec29",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   },
   {
     "name": "explicit-homerepo",
-    "systemSha256": "12c164cbfb004c97dff9f3fce71d00ed2ac4eb51dad1057f8b43e45935ff4d5e",
+    "systemSha256": "68e17d8f18cb65dcdf5fae9203911332f5198469a6fc417bab03a651f52e6c64",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   },
   {
     "name": "explicit-user-override",
-    "systemSha256": "12c164cbfb004c97dff9f3fce71d00ed2ac4eb51dad1057f8b43e45935ff4d5e",
+    "systemSha256": "68e17d8f18cb65dcdf5fae9203911332f5198469a6fc417bab03a651f52e6c64",
     "availableSkills": "<available_skills>\n  <skill>\n    <id>demo-auto</id>\n    <name>demo-auto</name>\n    <description>demo-auto QA description</description>\n  </skill>\n  <skill>\n    <id>opencode</id>\n    <name>OpenCode</name>\n    <description>Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app.</description>\n  </skill>\n  <skill>\n    <id>report</id>\n    <name>Report</name>\n    <description>Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI.</description>\n  </skill>\n</available_skills>"
   }
 ]
