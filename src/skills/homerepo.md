@@ -22,7 +22,7 @@ is it clean on its default release branch (`<prod>`, such as `main`/`master`),
 parked on a feature branch, at detached HEAD, or a dirty working tree?
 Inventory scattered worktrees outside `*-wt/` containers and flag `prunable`
 or stale `detached HEAD` entries. Local `references` resolve directly to their
-configured paths; Iolaus `worktree: true` and `/start-work --worktree` cut new
+configured paths; by default `worktree: true` and `/start-work --worktree` cut new
 branches from that checkout's `HEAD`, not automatically from `origin/<prod>`.
 Dirty changes are not carried into a new worktree. Surface off-baseline or dirty
 main checkouts in Round 1: propose normalizing clean base checkouts or isolating
@@ -99,12 +99,21 @@ roots. Leave globally coupled skills in place and point to them; copying a
 single skill can break its links or shadow the global definition.
 
 **Worktree Governance & Tooling.** When Core/Secondary repos have active `*-wt/`
-worktrees, propose Home Repo `scripts/` and/or a project-local
-`<home>/.agents/skills/` workflow after checking duplicate IDs. Tooling should
+worktrees, prefer Iolaus's native Code Mode `tools.homerepo.status`,
+`tools.homerepo.resolve`, `tools.homerepo.create`, `tools.homerepo.bind`, and
+`tools.homerepo.unbind` when available. Repository identities, bindings and
+creation receipts live in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown
+ledgers. Optional per-repository policy lives in global `IOLAUS_HOME/iolaus.json`
+under `homeRepo.homes[]`; edit it only with explicit user approval. Each home has
+an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
+Repository `path` and `containerDir` may be absolute or relative to `root`.
+Optionally propose Home Repo `scripts/`, a project-local `<home>/.agents/skills/`
+workflow after checking duplicate IDs, or a manual CLI fallback. Tooling should
 audit main-checkout baselines and, after fetching `origin`, create task worktrees
-from `origin/<prod>` instead of local `HEAD`. Track each active task's repo alias,
-absolute worktree path, branch, and intended base in
-`.iolaus/plans/<plan>/spec.md` or a gitignored `.iolaus/worktrees.local.md`.
+from `origin/<prod>` instead of local `HEAD`. Keep human intent in
+`.iolaus/plans/<plan>/spec.md`; bindings alone do not override execution targets.
+Mutations require a permitted non-Flow implementation session: planning sessions,
+unbound/orchestrating Atlas, and scheduled Flow children cannot create or bind.
 Propose only here; apply tooling and worktree changes only after Step 3 approval.
 
 **Frontend & Design Bootstrap.** Only when Core/Secondary includes frontend/UI
@@ -200,22 +209,33 @@ Include these worktree rules in the `AGENTS.md` outline:
 - **Clean-Reference Rule:** keep `references` main checkouts on clean default
   release branches as read-only base anchors. Route implementation into `*-wt/`
   task worktrees rather than editing a shared/dirty main checkout.
-- **Worktree Resolution Order:** resolve the task worktree from plan/local task
-  state and `git -C <ref-path> worktree list` first. If none exists, fetch `origin`
-  and branch from `origin/<prod>` (or an explicitly approved integration line)
-  into `<repo>-wt/<topic>`; preserve active WIP and leave cleanup for approval.
+- **Worktree Resolution Order:** first use `tools.homerepo.status` and
+  `tools.homerepo.resolve` when available to resolve live worktrees and bindings,
+  alongside plan context; otherwise use `git -C <ref-path> worktree list`.
+  If none exists, fetch `origin` and use `tools.homerepo.create` with the intended
+  `baseRef` (or manual CLI fallback) to branch from `origin/<prod>` or an explicitly
+  approved integration line into `<repo>-wt/<topic>`. Use `tools.homerepo.bind`
+  to record the task's checkout in `iolaus.db`; preserve active WIP and leave
+  cleanup for approval. Explicit Flow targets and ticket selectors still govern routing.
 
 Include Iolaus entry points: for an existing task worktree, pass BOTH
 `reference: "<alias>"` and `directory: "<abs-worktree-path>"` on the Flow target,
 omitting `worktree: true`. For a fresh branch with `worktree: true` (including
-`team`), first verify the effective base directory's `HEAD` matches the intended
+`team`), set `baseRef` to the intended local ref, such as `origin/main`, or,
+if omitted, verify the effective base directory's `HEAD` matches the intended
 base branch. Include Prometheus `GLOSSARY.md`/`GLOSSARY-MAP.md`; for `/start-work`,
 document target worktrees and base branches in `.iolaus/plans/<plan>/spec.md`.
-The spec records intent, not a routing override: `/start-work --worktree` cuts
-from each reference checkout's `HEAD`, so verify those bases before launch.
-For external `**Repo:**` deliveries needing isolation, pass `--worktree` (or
+The spec records intent, not a routing override: ticket selectors enforce checkout
+routing. Optional `**Worktree:** branch:<name> | path:<abs>` borrows an existing
+clean linked worktree, never removed on `--ship`. Alternatively, `**Base ref:** <ref>`
+or `--base-ref <ref>` (single-repository plans only) creates a worktree from a
+locally resolved pinned base. Worktree and base selectors are mutually exclusive
+per repository; its other tickets inherit the target. Without a selector,
+`/start-work --worktree` cuts from each reference checkout's `HEAD`, so verify
+those bases before launch. For external `**Repo:**` deliveries needing isolation, pass `--worktree` (or
 `--make-pr`/`--ship`, which imply it); keep these flags and `--parallel` as
-explicit user choices. Reference MCP attachment defaults to
+explicit user choices. `--ship` removes created worktrees only and preserves
+borrowed checkouts. Reference MCP attachment defaults to
 `referenceMcp: "remote-only"` in `~/.iolaus/iolaus.json`; any change to this
 global setting needs separate approval.
 

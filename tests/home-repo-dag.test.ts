@@ -1,12 +1,15 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { Effect, Stream } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { createDagController, type DagControllerOptions } from "../src/dag/controller"
 import { resolveDirectories, type DagReference } from "../src/dag/directory"
-import { fingerprint, graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
+import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
+import { compileFlowInput } from "../src/dag/compile"
+import { flowAmendSchema, flowDefinitionSchema, flowInputSchema, flowNodeSchema } from "../src/dag/flow-schema"
+import { HomeRepoStore } from "../src/state/home-repo-store"
 import { validateDefinition } from "../src/dag/graph"
 import { createHostPromptObserver } from "../src/dag/host-prompts"
 import { promiseController } from "../src/dag/promise"
@@ -42,6 +45,256 @@ function fixture() {
 }
 const node = (id: string, extra: Partial<DagNodeDefinition> = {}): DagNodeDefinition => ({ id, agent: "quick", model: "test/model", prompt: id, dependsOn: [], ...extra })
 const definition = (nodes: DagNodeDefinition[], extra: Partial<DagDefinition> = {}): DagDefinition => ({ name: "Home Repo", nodes, ...extra })
+
+function pinnedFixture() {
+  const f = fixture(), repo = f.repoA, main = git(repo, "rev-parse", "HEAD")
+  git(repo, "update-ref", "refs/remotes/origin/main", main)
+  git(repo, "switch", "-c", "feature/current")
+  git(repo, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "feature only")
+  writeFileSync(join(repo, "file.txt"), "unfinished work")
+  const store = new HomeRepoStore(f.databasePath)
+  cleanup.push(() => store.close())
+  const prompts: string[] = [], sessions = new Map<string, Record<string, unknown>>()
+  const native = createOpenCodeDagRunner({ location: { directory: f.home }, experimental: { generate: { text: () => Effect.succeed({ text: "VERDICT: PASS" }) } }, session: {
+    create: (input: Record<string, unknown>) => { const session = { ...input, id: `ses_${sessions.size}` }; sessions.set(session.id, session); return Effect.succeed(session) },
+    get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessions.get(sessionID)),
+    prompt: ({ text }: { text: string }) => Effect.sync(() => { prompts.push(text) }),
+  } } as never)
+  const runner = { ...native, wait: () => Effect.succeed({ payload: "VERDICT: PASS" }) }
+  return { ...f, repo, main, feature: git(repo, "rev-parse", "HEAD"), store, runner, prompts }
+}
+
+test("baseRef is validated for worktree nodes and team templates; pins are never authorable", () => {
+  const work = node("work", { worktree: true }), pin = { ref: "main", oid: "a".repeat(40), commonDir: "/repo/.git" }
+  for (const extra of [{ baseRef: "origin/main" }, { basePin: pin }]) {
+    for (const kind of ["judge", "gate", "agent"] as const) expect(() => validateDefinition(definition([node("bad", { ...extra, kind })]))).toThrow()
+  }
+  for (const basePin of [{ ...pin, oid: "abc" }, { ...pin, ref: "HEAD~1" }, { ...pin, commonDir: "relative" }])
+    expect(() => validateDefinition(definition([{ ...work, basePin }]))).toThrow()
+  for (const baseRef of ["origin/", "-b", "HEAD^", "refs/tags/latest"]) {
+    expect(() => compileFlowInput({ name: "bad", nodes: [work], baseRef })).toThrow()
+    expect(() => validateDefinition(definition([{ ...work, baseRef }]))).toThrow()
+  }
+  expect(() => compileFlowInput({ name: "bad", nodes: [node("plain")], baseRef: "HEAD" })).toThrow("worktree: true")
+  expect(() => expandTemplate({ template: "ultrawork", task: "work", baseRef: "HEAD" })).toThrow("worktree: true")
+  expect(flowNodeSchema.safeParse({ ...work, basePin: pin }).success).toBe(false)
+  for (const invalid of [{ name: "bad", nodes: [{ ...work, basePin: pin }] }, { name: "bad", nodes: [work], basePin: pin }]) {
+    expect(flowInputSchema.safeParse(invalid).success).toBe(false)
+    expect(flowAmendSchema.safeParse({ ...invalid, run_id: "run" }).success).toBe(false)
+  }
+  expect(flowDefinitionSchema.safeParse(definition([{ ...work, basePin: pin }], { baseRef: "main" })).success).toBe(true)
+  const nodes = [work, node("override", { worktree: true, baseRef: "HEAD" }), node("join", { dependsOn: ["work"] })]
+  const first = fingerprintNodes(definition(nodes, { baseRef: "main" })), second = fingerprintNodes(definition(nodes, { baseRef: "HEAD" }))
+  expect(first.get("work")).not.toBe(second.get("work"))
+  expect(first.get("join")).not.toBe(second.get("join"))
+  expect(first.get("override")).toBe(second.get("override"))
+  expect(nodeFingerprint({ ...work, basePin: pin })).not.toBe(nodeFingerprint({ ...work, basePin: { ...pin, oid: "b".repeat(40) } }))
+})
+
+test("node overrides, inherited bases and team workers start at the pinned OID, preserving a dirty feature checkout", async () => {
+  const f = pinnedFixture(), host = controller(f, { defaultModel: () => "test/model", runner: f.runner })
+  for (const spec of [compileFlowInput({ name: "pins", baseRef: "origin/main", reference: "repo-a", nodes: [node("work", { worktree: true }), node("override", { worktree: true, baseRef: "HEAD" })] }),
+    expandTemplate({ template: "team", task: "test pins", baseRef: "origin/main", reference: "repo-a", gate: false })]) {
+    const run = await host.api.create(spec, "owner"), done = await host.api.wait(run.runID, "owner")
+    expect(done.status).toBe("completed")
+    const view = (await Effect.runPromise(dagView(host.effect, "owner"))).runs.find((item) => item.runID === run.runID)!
+    for (const item of done.nodes) {
+      if (!item.definition.worktree) { expect(item.definition.basePin).toBeUndefined(); continue }
+      const ref = item.definition.id === "override" ? "HEAD" : "origin/main", oid = ref === "HEAD" ? f.feature : f.main
+      expect(item.definition.basePin).toEqual({ ref, oid, commonDir: join(f.repo, ".git") })
+      expect(item.definition.baseRef).toBe(item.definition.id === "override" ? "HEAD" : undefined)
+      expect(item.result?.provenance.execution).toMatchObject({ createdFromRef: ref, createdFromOid: oid })
+      expect(view.nodes.find((entry) => entry.id === item.definition.id)).toMatchObject({ createdFromRef: ref, createdFromOid: oid })
+      expect(git(item.execution!.directory!, "rev-parse", "HEAD")).toBe(oid)
+      expect(f.store.getFlowCreation(run.runID, item.definition.id)).toMatchObject({ baseOid: oid, phase: "created", ownerKind: "flow" })
+      expect(f.prompts.some((text) => text.includes(`created from ${ref} (${oid}) in ${f.repo}`))).toBe(true)
+    }
+  }
+  expect(git(f.repo, "branch", "--show-current")).toBe("feature/current")
+  expect(readFileSync(join(f.repo, "file.txt"), "utf8")).toBe("unfinished work")
+}, 20000)
+
+test("unmaterialized amend retains an unchanged pin but repins a changed base; retry and remove/re-add do not retarget", async () => {
+  const f = pinnedFixture(), host = controller(f, { runner: f.runner })
+  const spec = definition([node("hold", { kind: "gate", agent: undefined, model: undefined }), node("work", { worktree: true, dependsOn: ["hold"] })], { reference: "repo-a", baseRef: "origin/main" })
+  const { runID } = await host.api.create(spec, "owner")
+  git(f.repo, "update-ref", "refs/remotes/origin/main", f.feature)
+  const amend = (graph: DagDefinition) => host.api.amend(runID, "owner", graph)
+  const read = () => host.api.node(runID, "owner", "work")
+  await amend(spec)
+  expect((await read()).definition.basePin?.oid).toBe(f.main)
+  await amend({ ...spec, baseRef: "HEAD" })
+  expect((await read()).definition.basePin?.oid).toBe(f.feature)
+  await amend(spec)
+  expect((await read()).definition.basePin?.oid).toBe(f.feature)
+  git(f.repo, "update-ref", "refs/remotes/origin/main", f.main)
+  await host.api.approve(runID, "owner", "hold")
+  await host.api.wait(runID, "owner")
+  const receipt = f.store.getFlowCreation(runID, "work")!
+  expect(receipt.baseOid).toBe(f.feature)
+  await host.api.retry(runID, "owner", "work")
+  const done = await host.api.wait(runID, "owner")
+  expect(f.store.getFlowCreation(runID, "work")).toEqual(receipt)
+  await expect(amend({ ...spec, baseRef: "HEAD" })).rejects.toThrow("already-materialized")
+  expect((await host.api.snapshot(runID, "owner")).run.generation).toBe(done.generation)
+  await amend(spec)
+  expect(await read()).toMatchObject({ status: "reused" })
+  expect((await read()).execution).toBeUndefined()
+  const savedPath = process.env.PATH
+  process.env.PATH = ""
+  try {
+    const view = await Effect.runPromise(dagView(host.effect, "owner"))
+    expect(view.runs[0].nodes[1]).toMatchObject({ createdFromRef: "origin/main", createdFromOid: f.feature })
+  } finally { process.env.PATH = savedPath }
+  await amend(definition([node("temporary")]))
+  await host.api.wait(runID, "owner")
+  const another = join(f.root, "source-tree")
+  ensureWorktree(f.repo, another, "iolaus/other")
+  for (const extra of [{ baseRef: "HEAD" }, { baseRef: undefined }, { directory: another }, { reference: "repo-b" }])
+    await expect(amend({ ...spec, ...extra })).rejects.toThrow("already-materialized")
+  await amend(spec)
+  expect((await read()).definition.basePin?.oid).toBe(f.feature)
+  await host.api.approve(runID, "owner", "hold")
+  expect((await host.api.wait(runID, "owner")).status).toBe("completed")
+  expect(f.store.getFlowCreation(runID, "work")).toEqual(receipt)
+}, 20000)
+
+test("an explicit reservation fences amend after remove/re-add even without an execution or result", async () => {
+  const f = pinnedFixture(), host = controller(f)
+  const spec = definition([node("hold", { kind: "gate", agent: undefined, model: undefined }), node("work", { worktree: true, dependsOn: ["hold"] })], { reference: "repo-a", baseRef: "origin/main" })
+  const { runID } = await host.api.create(spec, "owner"), branch = `iolaus/${runID.slice(0, 8)}-work`
+  f.store.reserveCreation({ creationID: "interrupted", ownerKey: `${runID}:work`, ownerKind: "flow", branch, targetPath: `${f.repo}-wt/${branch.replace("/", "-")}`,
+    requestedBaseRef: "origin/main", baseOid: f.main, commonDir: join(f.repo, ".git") })
+  await host.api.amend(runID, "owner", definition([node("elsewhere")]))
+  await host.api.wait(runID, "owner")
+  await expect(host.api.amend(runID, "owner", { ...spec, reference: "repo-b", baseRef: "HEAD" })).rejects.toThrow("already-materialized")
+  expect(f.store.getFlowCreation(runID, "work")?.phase).toBe("reserved")
+})
+
+test("amend cannot evade an active reservation for the previous target branch by switching repositories", async () => {
+  const f = pinnedFixture(), host = controller(f)
+  const spec = definition([node("hold", { kind: "gate", agent: undefined, model: undefined }), node("work", { worktree: true, dependsOn: ["hold"] })], { reference: "repo-a", baseRef: "origin/main" })
+  const { runID } = await host.api.create(spec, "owner"), branch = `iolaus/${runID.slice(0, 8)}-work`
+  f.store.reserveCreation({ creationID: "collision", ownerKey: "other-owner", ownerKind: "manual", targetPath: join(f.root, "other"),
+    branch, baseOid: f.main, requestedBaseRef: "origin/main", commonDir: join(f.repo, ".git") })
+  await expect(host.api.amend(runID, "owner", { ...spec, reference: "repo-b", baseRef: "HEAD" })).rejects.toThrow("already-materialized")
+  expect((await host.api.snapshot(runID, "owner")).run.generation).toBe(1)
+})
+
+test("recovery reattaches without replay and loop growth copies the original base to a separately owned fix", async () => {
+  const f = pinnedFixture(), started = Promise.withResolvers<void>()
+  const host = controller(f, { runner: { ...f.runner, wait: () => { started.resolve(); return Effect.never } } })
+  const spec = definition([node("work", { reference: "repo-a", worktree: true, baseRef: "origin/main" }), node("review", { dependsOn: ["work"] })], {
+    loop: { fix: "work", review: "review", maxRounds: 2, executorPrompt: "fix", reviewerPrompt: "review", failIncludes: "FAIL", passIncludes: "PASS" } })
+  const { runID } = await host.api.create(spec, "owner")
+  await started.promise
+  host.api.close()
+  const original = f.store.getFlowCreation(runID, "work")!
+  git(f.repo, "update-ref", "-d", "refs/remotes/origin/main")
+  const attached: string[] = []
+  const resumed = controller(f, { runner: { ...f.runner, reattach: (ref) => { attached.push(ref.nodeID); return Effect.succeed({ payload: "recovered" }) },
+    wait: (ref) => Effect.succeed({ payload: ref.nodeID === "review" ? "FAIL" : "PASS" }) } })
+  const done = await resumed.api.wait(runID, "owner")
+  expect(done.status).toBe("completed")
+  expect(attached).toEqual(["work"])
+  expect(f.store.getFlowCreation(runID, "work")).toEqual(original)
+  const repair = done.nodes.find((item) => item.definition.id === "work1")!
+  expect(repair.definition.basePin).toEqual(done.definition.nodes[0].basePin)
+  expect(repair.result?.provenance.execution?.createdFromOid).toBe(f.main)
+  expect(f.store.getFlowCreation(runID, "work1")).toMatchObject({ ownerKey: `${runID}:work1`, baseOid: f.main, phase: "created" })
+  expect(f.store.getFlowCreation(runID, "work1")?.creationID).not.toBe(original.creationID)
+}, 15000)
+
+test("explicit creation refuses unowned branches, paths and ambiguous reservations without adopting or replaying", () => {
+  const f = pinnedFixture(), commonDir = join(f.repo, ".git"), basePin = { commonDir, ref: "origin/main", oid: f.main }
+  const owner = { store: f.store, ownerKind: "flow" as const, ownerKey: "run:work", basePin }
+  const path = join(f.root, "target"), branch = "iolaus/test"
+  git(f.repo, "branch", branch, f.feature)
+  expect(() => ensureWorktree(f.repo, path, branch, owner)).toThrow("existing-worktree selection")
+  expect(existsSync(path)).toBe(false)
+  const existing = ensureWorktree(f.repo, path, branch)
+  expect(existing.outcome).toBe("attached_legacy")
+  expect(git(path, "rev-parse", "HEAD")).toBe(f.feature)
+  expect(() => ensureWorktree(f.repo, path, branch, owner)).toThrow("existing-worktree selection")
+  expect(() => ensureWorktree(f.repo, path, "iolaus/absent", owner)).toThrow("existing-worktree selection")
+  expect(f.store.getCreationByPath(path)).toBeUndefined()
+  const target = join(f.root, "reserved"), reserved = "iolaus/reserved"
+  const receipt = f.store.reserveCreation({ creationID: "busy", ownerKey: owner.ownerKey, ownerKind: "flow", targetPath: target,
+    branch: reserved, baseOid: f.main, requestedBaseRef: basePin.ref, commonDir })
+  expect(() => ensureWorktree(f.repo, target, reserved, owner)).toThrow("reserved")
+  f.store.markCreationUnresolved(receipt.creationID)
+  expect(() => ensureWorktree(f.repo, join(f.root, "elsewhere"), reserved, owner)).toThrow("unresolved")
+  expect(() => ensureWorktree(f.repo, target, "iolaus/another", owner)).toThrow("unresolved")
+  expect(f.store.getCreationByPath(target)?.phase).toBe("unresolved")
+  expect(existsSync(target)).toBe(false)
+  expect(git(f.repo, "branch", "--list", reserved)).toBe("")
+  const missing = { ...owner, ownerKey: "run:missing", basePin: { ...basePin, oid: "1".repeat(40) } }
+  const bad = join(f.root, "bad")
+  expect(() => ensureWorktree(f.repo, bad, "iolaus/bad", missing)).toThrow("Missing commit")
+  expect(f.store.getCreationByPath(bad)?.phase).toBe("unresolved")
+  expect(() => ensureWorktree(f.repoB, bad, "iolaus/bad", missing)).toThrow("Pinned repository")
+})
+
+test("reuse verifies ownership, checkout identity and ancestry, not equality to a branch tip", () => {
+  const f = pinnedFixture(), target = join(f.root, "target"), branch = "iolaus/owned"
+  const owner = { store: f.store, ownerKind: "flow" as const, ownerKey: "run:work", basePin: { ref: "HEAD", oid: f.feature, commonDir: join(f.repo, ".git") } }
+  const created = ensureWorktree(f.repo, target, branch, owner)
+  expect(created).toMatchObject({ path: target, outcome: "created", baseRef: "HEAD", baseOid: f.feature, branch })
+  git(target, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "own work")
+  expect(ensureWorktree(f.repo, target, branch, owner)).toEqual({ ...created, outcome: "reused" })
+  expect(() => ensureWorktree(f.repo, target, branch, { ...owner, ownerKey: "run:other" })).toThrow("ownership")
+  expect(() => ensureWorktree(f.repo, target, branch, { ...owner, ownerKind: "manual" })).toThrow("ownership")
+  expect(() => ensureWorktree(f.repo, target, branch, { ...owner, basePin: { ...owner.basePin, oid: f.main } })).toThrow("base mismatch")
+  git(target, "switch", "--detach")
+  expect(() => ensureWorktree(f.repo, target, branch, owner)).toThrow("no longer matches")
+  git(target, "switch", "-C", branch, f.main)
+  expect(() => ensureWorktree(f.repo, target, branch, owner)).toThrow("no longer matches")
+  expect(git(target, "rev-parse", "HEAD")).toBe(f.main)
+})
+
+test.each([false, true])("legacy materialization survives removal (session creation fails: %s) without claiming an explicit receipt", async (failCreate) => {
+  const f = pinnedFixture()
+  const failing = createOpenCodeDagRunner({ location: { directory: f.repo }, experimental: { generate: {} }, session: {
+    create: () => Effect.fail(new Error("Host unavailable")),
+  } } as never)
+  const host = controller(f, { runner: failCreate ? failing : f.runner })
+  const spec = definition([node("work", { worktree: true })], { reference: "repo-a" })
+  const { runID } = await host.api.create(spec, "owner")
+  const done = await host.api.wait(runID, "owner")
+  expect(done.status).toBe(failCreate ? "failed" : "completed")
+  if (failCreate) expect(done.nodes[0].execution).toBeUndefined()
+  expect(done.nodes[0].execution?.createdFromRef).toBeUndefined()
+  expect(f.store.getFlowCreation(runID, "work")).toBeUndefined()
+  await host.api.amend(runID, "owner", definition([node("hold", { kind: "gate", agent: undefined, model: undefined })]))
+  await expect(host.api.amend(runID, "owner", { ...spec, baseRef: "HEAD" })).rejects.toThrow("already-materialized")
+})
+
+test("worktree continuation cannot recreate a missing checkout or switch a session in a different directory", async () => {
+  const f = pinnedFixture(), switches: string[] = [], prompts: string[] = []
+  let location = f.repo
+  const native = createOpenCodeDagRunner({ location: { directory: f.repo }, experimental: { generate: {} }, session: {
+    create: () => Effect.succeed({ id: "ses_work" }), wait: () => Effect.void,
+    get: () => Effect.succeed({ agent: "quick", metadata: { iolaus_execution_token: switches.length ? "next" : "first" }, location: { directory: location }, outcome: "failed", model: { providerID: "test", id: "model" } }),
+    switchModel: () => Effect.sync(() => { switches.push("switch") }), update: () => Effect.void,
+    prompt: ({ text }: { text: string }) => Effect.sync(() => { prompts.push(text) }),
+  } } as never)
+  const basePin = { ref: "origin/main", oid: f.main, commonDir: join(f.repo, ".git") }
+  const input = { runID: "test", node: node("work", { worktree: true, baseRef: basePin.ref, basePin }), homeRepoStore: f.store,
+    prompt: "work", attempt: 1, identity: { agent: "quick", model: "test/model", token: "first" } }
+  const from = await Effect.runPromise(native.start(input)), next = { ...input, continueFrom: from, attempt: 2, identity: { ...input.identity, token: "next" } }
+  await expect(Effect.runPromise(native.start({ ...next, continueFrom: { ...from, directory: f.repo } }))).rejects.toThrow("does not match worktree")
+  await expect(Effect.runPromise(native.start(next))).rejects.toThrow("not in its worktree")
+  expect(switches).toEqual([])
+  location = from.directory!
+  const continued = await Effect.runPromise(native.start(next))
+  await Effect.runPromise(native.admit!(continued))
+  expect(continued).toMatchObject({ sessionID: from.sessionID, createdFromRef: basePin.ref, createdFromOid: f.main })
+  expect(prompts.at(-1)).toContain(`reused from origin/main (${f.main})`)
+  git(f.repo, "worktree", "remove", location)
+  await expect(Effect.runPromise(native.start(next))).rejects.toThrow("no longer matches")
+  expect(existsSync(location)).toBe(false)
+  expect(switches).toHaveLength(1)
+})
 function controller(f: ReturnType<typeof fixture>, options: Partial<DagControllerOptions> = {}, reply = (input: DagRunnerStart) => input.node.id) {
   const calls: DagRunnerStart[] = []
   const effect = createDagController({ directory: f.home, databasePath: f.databasePath,

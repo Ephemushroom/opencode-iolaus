@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃
+  ┃  QA_CASE:shared
+  ┃
+
+     + 1 tool
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 316ms · 5000.0 tok/s
+
+     ◈ Instructions updated: api/iolaus.state
+
+     QA_OWNER_shared
+
+     Sisyphus · GPT-5.5 · 42ms · 5000.0 tok/s
+
+
+    ⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaitin...: accept  waiting 5s
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/Programme/Projec...-enIWY9/project:main  15 (0%) · $0.00  ctrl+p commands
+

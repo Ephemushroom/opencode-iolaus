@@ -1,4 +1,5 @@
 import { isAbsolute } from "node:path"
+import { validateBaseRef } from "../homerepo/git"
 import { validateCondition } from "./condition"
 import { DagValidationError } from "./graph-error"
 import { loopProblem, MAX_LOOP_ROUNDS } from "./loop"
@@ -14,6 +15,11 @@ export function isJudge(node: DagNodeDefinition): boolean {
   return node.kind === "judge"
 }
 
+function checkBaseRef(ref: string): void {
+  if (typeof ref !== "string") throw new DagValidationError("baseRef must be a string")
+  try { validateBaseRef(ref) } catch { throw new DagValidationError(`Invalid baseRef: ${ref}`) }
+}
+
 export function validateDefinition(definition: DagDefinition, options?: { readonly maxLoopRounds?: number }): void {
   const maxLoopRounds = options?.maxLoopRounds ?? MAX_LOOP_ROUNDS
   if ("rescue" in definition || "ownerModel" in definition) throw new DagValidationError("Owner-model rescue is a global option, not a flow option")
@@ -27,6 +33,11 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
   if (definition.reference !== undefined && (typeof definition.reference !== "string" || !definition.reference.trim()))
     throw new DagValidationError("DAG reference must be a nonempty alias")
   const nodes = new Map<string, DagNodeDefinition>()
+  if (definition.baseRef !== undefined) {
+    checkBaseRef(definition.baseRef)
+    if (!definition.nodes.some((node) => (node.kind ?? "agent") === "agent" && node.worktree === true))
+      throw new DagValidationError("Flow baseRef requires an agent node with worktree: true")
+  }
   for (const node of definition.nodes) {
     if ("rescue" in node || "ownerModel" in node) throw new DagValidationError("Owner-model rescue is a global option, not a node option")
     if (!node.id.trim()) throw new DagValidationError("DAG node id must be nonempty")
@@ -44,6 +55,15 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
       throw new DagValidationError(`fallbackModels must be "provider/model" strings: ${node.id}`)
     if (node.worktree !== undefined && (typeof node.worktree !== "boolean" || (node.worktree && (node.kind ?? "agent") !== "agent")))
       throw new DagValidationError(`Only agent nodes can run in a worktree: ${node.id}`)
+    if ((node.baseRef !== undefined || node.basePin !== undefined) && node.worktree !== true)
+      throw new DagValidationError(`baseRef and basePin require worktree: true: ${node.id}`)
+    if (node.baseRef !== undefined) checkBaseRef(node.baseRef)
+    if (node.basePin !== undefined) {
+      const pin = node.basePin
+      if (!pin || Object.keys(pin).length !== 3 || typeof pin.ref !== "string" || typeof pin.oid !== "string" || !/^(?:[\da-f]{40}|[\da-f]{64})$/i.test(pin.oid)
+        || typeof pin.commonDir !== "string" || !isAbsolute(pin.commonDir) || /[\x00-\x1f\x7f-\x9f]/.test(pin.commonDir)) throw new DagValidationError(`Invalid basePin: ${node.id}`)
+      checkBaseRef(pin.ref)
+    }
     if ((node.directory !== undefined || node.reference !== undefined) && (node.kind ?? "agent") !== "agent")
       throw new DagValidationError(`Only agent nodes can name a directory or reference: ${node.id}`)
     if (node.directory !== undefined && (typeof node.directory !== "string" || !isAbsolute(node.directory)))

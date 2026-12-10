@@ -4,6 +4,7 @@ import type { DagDefinition, DagNodeDefinition } from "../dag/types"
 import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../dag/verdict"
 import { ticketMarker, type Plan } from "./plan"
 import type { PlanTargets } from "./targets"
+import { validateBaseRef } from "../homerepo/git"
 
 /**
  * Fowler's code smells (Refactoring, ch. 3) as the Standards reviewer's baseline,
@@ -30,6 +31,7 @@ export interface StartWorkArgs {
   readonly plan: string
   readonly worktree: boolean
   readonly worktreePath?: string
+  readonly baseRef?: string
   readonly makePr: boolean
   readonly ship: boolean
   readonly parallel?: boolean
@@ -40,6 +42,7 @@ export interface StartWorkArgs {
 export function parseStartWork(args: string): { readonly ok: true; readonly args: StartWorkArgs } | { readonly ok: false; readonly error: string } {
   const tokens = args.trim().split(/\s+/).filter(Boolean)
   let plan = "", worktree = false, worktreePath: string | undefined, makePr = false, ship = false, parallel = false, light = false, noReview = false
+  let baseRef: string | undefined
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]
     if (token === "--worktree") {
@@ -47,18 +50,23 @@ export function parseStartWork(args: string): { readonly ok: true; readonly args
       // A path is the next token when it looks like one; a bare word is the plan name.
       const next = tokens[i + 1]
       if (next !== undefined && !next.startsWith("--") && /[/~.]/.test(next)) { worktreePath = next; i++ }
+    } else if (token === "--base-ref") {
+      if (baseRef !== undefined) return { ok: false, error: "Duplicate --base-ref" }
+      baseRef = tokens[++i]
+      if (!baseRef || baseRef.startsWith("--")) return { ok: false, error: "--base-ref requires a ref" }
+      try { validateBaseRef(baseRef) } catch (error) { return { ok: false, error: (error as Error).message } }
     } else if (token === "--make-pr") makePr = true
     else if (token === "--ship") ship = true
     else if (token === "--parallel") parallel = true
     else if (token === "--light") light = true
     else if (token === "--no-review") noReview = true
-    else if (token.startsWith("--")) return { ok: false, error: `unknown /start-work option ${token}; expected --worktree [path], --parallel, --light, --no-review, --make-pr or --ship` }
+    else if (token.startsWith("--")) return { ok: false, error: `unknown /start-work option ${token}; expected --worktree [path], --base-ref <ref>, --parallel, --light, --no-review, --make-pr or --ship` }
     else if (!plan) plan = token
     else return { ok: false, error: `unexpected argument "${token}"; name one plan` }
   }
   makePr ||= ship
-  worktree ||= makePr
-  return { ok: true, args: { plan, worktree, ...(worktreePath ? { worktreePath } : {}), makePr, ship, ...(parallel ? { parallel } : {}), ...(light ? { light } : {}), ...(noReview ? { noReview } : {}) } }
+  worktree ||= makePr || Boolean(baseRef)
+  return { ok: true, args: { plan, worktree, ...(worktreePath ? { worktreePath } : {}), ...(baseRef ? { baseRef } : {}), makePr, ship, ...(parallel ? { parallel } : {}), ...(light ? { light } : {}), ...(noReview ? { noReview } : {}) } }
 }
 
 /** Where a worktree run delivers: its directory and branch, the main worktree, and how far to take the PR. */
@@ -68,7 +76,32 @@ export interface Delivery {
   readonly root: string
   readonly pr: boolean
   readonly ship: boolean
+  readonly ownership: "created" | "borrowed"
+  readonly creationID?: string
+  readonly reviewBaseOid?: string
+  readonly prBaseBranch?: string
+  readonly prMergeBaseOid?: string
+  readonly preExistingCommits?: number
+  readonly cleanupEligible: boolean
 }
+
+type LegacyDelivery = Pick<Delivery, "directory" | "branch" | "root" | "pr" | "ship">
+const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
+const shellPath = (value: string) => /^[a-zA-Z0-9/._-]+$/.test(value) ? value : quote(value)
+
+function describeDelivery(delivery: Delivery): string {
+  return [`branch ${quote(delivery.branch)} in ${quote(delivery.directory)}`, ...(delivery.pr || delivery.ship ? [`PR base ${delivery.prBaseBranch ? quote(delivery.prBaseBranch) : "repository default (not determined locally)"}`] : []),
+    ...(delivery.ownership === "borrowed" && delivery.preExistingCommits ? [`${delivery.preExistingCommits} pre-existing topic commit(s)`] : []),
+    delivery.ownership === "borrowed" ? "borrowed checkout will not be removed" : delivery.ship ? "created worktree removed after merge" : "created worktree retained"].join(", ")
+}
+
+function reviewCommands(directory: string, base?: string, delivery?: Delivery): string {
+  const git = `git -C ${quote(directory)}`
+  const delta = `${git} diff ${delivery?.reviewBaseOid ?? base ?? "HEAD"}; ${git} status`
+  return delivery?.ownership === "borrowed" && delivery.prMergeBaseOid ? `plan delta: ${delta}; full proposed PR: ${git} diff ${delivery.prMergeBaseOid}. Inspect both diffs before deciding the verdict. Do not blame pre-existing topic commits as plan defects unless the PR fails standards/spec` : delta
+}
+
+const removeCommand = (delivery: Delivery) => `git -C ${shellPath(delivery.root)} worktree remove ${shellPath(delivery.directory)}`
 
 /**
  * Compiles an approved plan into a DAG: one Atlas node per ticket, each in its own
@@ -76,15 +109,15 @@ export interface Delivery {
  * a Spec review side by side, one fix pass when either fails, and an accept gate.
  * Tickets sharing a repository run one at a time; independent repositories may run in parallel.
  */
-export function compilePlan(plan: Plan, base?: string, delivery?: Delivery, targets?: PlanTargets, options: Pick<StartWorkArgs, "light" | "noReview"> = {}): DagDefinition {
+export function compilePlan(plan: Plan, base?: string, input?: Delivery | LegacyDelivery, targets?: PlanTargets, options: Pick<StartWorkArgs, "light" | "noReview"> = {}): DagDefinition {
+  const delivery: Delivery | undefined = input && ("ownership" in input ? input : { ...input, ownership: "created", cleanupEligible: true })
   const reviewTarget = targets?.repositories.length === 1 ? targets.repositories[0] : undefined
   const location = (target: NonNullable<typeof reviewTarget> | undefined) => target ? { directory: target.directory, ...(target.reference ? { reference: target.reference } : {}) } : {}
   const planPath = (path: string, directory = reviewTarget?.directory ?? targets?.planRoot) => targets && directory !== targets.planRoot ? join(targets.planRoot, path) : path
   const spec = planPath(plan.spec)
-  const repositories = targets?.repositories.map((target) => `${target.label}: ${target.directory} (base ${target.base ?? "HEAD"}${target.delivery ? `, branch ${target.delivery.branch}` : ""})`).join("\n")
-  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-  const diff = targets ? targets.repositories.map((target) => `git -C ${quote(target.directory)} diff ${target.base ?? "HEAD"}; git -C ${quote(target.directory)} status`).join("\n")
-    : base ? `git diff ${base}` : "git diff HEAD (and git status for new files)"
+  const repositories = targets?.repositories.map((target) => `${target.label}: ${target.delivery ? describeDelivery(target.delivery) : `${target.directory}${target.branch ? ` on branch ${quote(target.branch)}` : ""}`} (base ${target.base ?? "HEAD"})`).join("\n")
+  const diff = targets ? targets.repositories.map((target) => reviewCommands(target.directory, target.base, target.delivery)).join("\n")
+    : delivery?.reviewBaseOid ? reviewCommands(delivery.directory, base, delivery) : base ? `git diff ${base}` : "git diff HEAD (and git status for new files)"
   const edges = new Map(plan.tickets.map((ticket) => [ticket.id, [...ticket.blockedBy]]))
   if (targets?.parallel) {
     const remaining = [...plan.tickets].sort((left, right) => Number(left.id) - Number(right.id))
@@ -127,22 +160,24 @@ Report the files you changed and, for every acceptance criterion in the ticket, 
   const failed = { any: reviewIDs.map((node) => reviewVerdictCondition(node, "fail")) }
   const reports = [...reviewIDs, ...(reviewed ? ["fix"] : [])]
   const deliveries = targets ? targets.repositories.flatMap((target) => target.delivery ? [{ delivery: target.delivery, target }] : []) : delivery ? [{ delivery, target: undefined }] : []
+  const cleanup = deliveries.filter(({ delivery }) => delivery.ship && delivery.cleanupEligible)
+  const coordinatedCleanup = deliveries.filter(({ delivery }) => delivery.ship).length > 1 && cleanup.length > 0
   const deliveryID = (kind: string, target: typeof reviewTarget) => targets && targets.repositories.length > 1 ? `${kind}-${target!.id}` : kind
   const pr: DagNodeDefinition[] = deliveries.flatMap(({ delivery, target }) => delivery.pr ? [{ id: deliveryID("pr", target), title: target ? `Open the pull request: ${target.label}` : "Open the pull request", agent: "atlas", ...location(target), dependsOn: ["accept"], inputs: [...all, ...reports].map((node) => ({ node })), maxAttempts: 2, prompt: `${ticketMarker(plan.slug, deliveryID("pr", target))}
-The work on plan "${plan.slug}" was accepted. Deliver it as a pull request from branch ${delivery.branch} in this worktree (${delivery.directory}):
-1. Commit every change of the plan's work on ${delivery.branch} (split into a few meaningful commits in the repository's commit style when that helps a reviewer). Do not commit .iolaus/ unless it is already tracked.
-2. Push the branch: git push -u origin ${delivery.branch}.
-3. Open the PR with gh pr create against the repository's default branch. Use this show-me evidence-first PR body:
+The work on plan "${plan.slug}" was accepted. Deliver it as a pull request from branch ${quote(delivery.branch)} in this worktree (${quote(delivery.directory)}):
+1. Commit only the plan's changes on ${quote(delivery.branch)}.${delivery.ownership === "borrowed" ? " Preserve existing commits on the borrowed branch; do not rewrite its history." : ""} Do not commit .iolaus/ unless it is already tracked.
+2. Push the branch: git push -u origin ${quote(delivery.branch)}.
+3. Open the PR with gh pr create${delivery.prBaseBranch ? ` --base ${quote(delivery.prBaseBranch)}` : ""} --head ${quote(delivery.branch)}${delivery.prBaseBranch ? "" : " against the repository's default branch"}. Use this show-me evidence-first PR body:
 - Summary / What changed & why: a concise problem-to-solution summary grounded in ${planPath(plan.spec, target?.directory)}.
 - Show me (Verification & Evidence): concrete commands, actual test/check outputs and observable proof from ticket reports and reviews in <iolaus-dag-inputs>. Never fabricate evidence; state what was not verified.
 - Review & Risk: Standards/Spec outcomes, follow-ups and trade-offs, merge risk and a rollback note.
 ${targets ? `This is a coordinated change for plan "${plan.slug}". Deliver only this repository's changes; cross-link sibling branches/context when helpful:\n${repositories}\n` : ""}Report the PR URL on its own line as "PR: <url>".` }] : [])
   const ship: DagNodeDefinition[] = deliveries.flatMap(({ delivery, target }) => delivery.ship ? [{ id: deliveryID("ship", target), title: target ? `Ship the pull request: ${target.label}` : "Ship the pull request", agent: "atlas", ...location(target), dependsOn: [deliveryID("pr", target)], inputs: [{ node: deliveryID("pr", target) }], maxAttempts: 2, prompt: `${ticketMarker(plan.slug, deliveryID("ship", target))}
 The PR for plan "${plan.slug}" is open (its URL is in <iolaus-dag-inputs>). Take it to merged:
-1. Watch its checks with gh pr checks --watch. When a check fails, read its log, fix the cause on ${delivery.branch} within the plan's scope (${planPath(plan.spec, target?.directory)}), push, and watch again. Address review comments the same way.
+1. Watch its checks with gh pr checks --watch. When a check fails, read its log, fix the cause on ${quote(delivery.branch)} within the plan's scope (${planPath(plan.spec, target?.directory)}), push, and watch again. Address review comments the same way.
 2. When every required check passes and the PR is mergeable, merge it with a merge commit (gh pr merge --merge).
-3. Then remove this worktree from the main worktree: git -C ${targets ? quote(delivery.root) : delivery.root} worktree remove ${targets ? quote(delivery.directory) : delivery.directory} (no --force; if it refuses, report what is left there instead).
-Report the merge commit and whether the worktree was removed.` }] : [])
+3. ${!delivery.cleanupEligible ? `Do NOT remove ${delivery.directory}; it is a borrowed worktree.` : coordinatedCleanup ? "Leave this checkout in place for the cleanup step after all repositories finish shipping." : `Then remove this worktree from the main worktree: ${removeCommand(delivery)} (no --force; if it refuses, report what is left there instead).`}
+Report the merge commit and checkout disposition.` }] : [])
   return {
     name: `start-work: ${plan.slug}`,
     maxParallel: targets?.parallel ? targets.repositories.length : 1,
@@ -161,9 +196,10 @@ ${REVIEW_BOUNDARY}
 ${VERDICT}` }]),
       ...(reviewed ? [{ id: "fix", title: "Fix the review findings", agent: "atlas", ...location(reviewTarget), dependsOn: reviewIDs, inputs: [...(tickets.length === 1 ? all : []), ...reviewIDs].map((node) => ({ node })), ...(tickets.length === 1 ? { sessionFrom: all[0] } : {}), when: failed, maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "review")}
 The reviews of plan "${plan.slug}" are in <iolaus-dag-inputs>. Fix every finding marked as blocking, within the plan's scope (${spec}), then re-run the affected tests and the full suite. Report each finding with what you changed and the evidence.${targets ? `\nApply fixes only in the exact target directories/worktrees, using absolute paths or git -C:\n${repositories}` : ""}` }] : []),
-      { id: "accept", title: "Accept the plan's work", kind: "gate", dependsOn: reviewed ? reports : all, inputs: (reviewed ? reports : all).map((node) => ({ node })), prompt: `Plan "${plan.slug}" is implemented (${plan.tickets.length} tickets${delivery ? ` on branch ${delivery.branch} in ${delivery.directory}` : ""}) ${reviewSummary}. ${ship.length ? "Approve to open the PR and merge it once CI passes" : pr.length ? "Approve to open the PR" : "Approve to accept the work"} or reject to stop.${targets ? `\nRepositories:\n${repositories}` : ""}` },
+      { id: "accept", title: "Accept the plan's work", kind: "gate", dependsOn: reviewed ? reports : all, inputs: (reviewed ? reports : all).map((node) => ({ node })), prompt: `Plan "${plan.slug}" is implemented (${plan.tickets.length} tickets${delivery ? `; ${describeDelivery(delivery)}` : ""}) ${reviewSummary}. ${ship.length ? "Approve to open the PR and merge it once CI passes" : pr.length ? "Approve to open the PR" : "Approve to accept the work"} or reject to stop.${targets ? `\nRepositories:\n${repositories}` : ""}` },
       ...pr,
       ...ship,
+      ...(coordinatedCleanup ? [{ id: "cleanup", title: "Remove merged delivery worktrees", agent: "atlas", dependsOn: ship.map((node) => node.id), inputs: [{ node: "*" }], prompt: `${ticketMarker(plan.slug, "cleanup")}\nVerify that every shipping report confirms its merge. Only then run these commands in one shell call from the Home Repo; do not force removal, and report any refusals. Do not touch any other checkout.\n${cleanup.map(({ delivery }) => removeCommand(delivery)).join("\n")}` }] : []),
     ],
   }
 }

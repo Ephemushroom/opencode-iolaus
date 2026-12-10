@@ -1,0 +1,26 @@
+{
+  "verdict": "PASS",
+  "surface": "direct module driver with real Git and SQLite",
+  "bun": "1.4.5",
+  "git": "git version 2.54.0 (Apple Git-157)",
+  "checks": [
+    "configured production used instead of dirty feature HEAD",
+    "reservation -> verified worktree -> binding -> live enumeration",
+    "negative: active path collision, integration-only base, existing target",
+    "empty live references clear aliases and preserve bindings"
+  ],
+  "isolation": "temporary HOME/XDG/IOLAUS_HOME; no user session database; synchronous child processes only",
+  "cleanup": "all QA fixtures removed; database closed",
+  "hostSession": "not run: Wave 1 intentionally has no plugin wiring",
+  "hashes": {
+    "src/homerepo/git.ts": "9a0a69da5fcb503b9342d31f81dd54d84ffcd8d153e5c89c4c88e9370850d561",
+    "src/homerepo/sync.ts": "85de61290d9ee5de1dfcd2712a7f9aebae4137e77901a252ec8c33765109a177",
+    "src/state/home-repo-store.ts": "095bfc9aed3d287c413e50d6652cfd2657f72692d6aec8ef463c5f009a59e3c1",
+    "src/state/database.ts": "3d87e6a9efdd6e024bd5a43c59e8627701b11c2b9d24c1820f6b0d6c7a349833",
+    "src/config/options.ts": "6712e51805ff2dd2f0d865e4cedec5968ec7f1dccf6f153c7b32bf811592c2be",
+    "src/shared/paths.ts": "d82c06ff9f96b33b96d09467fcb27f94bcdeeaa7ba2ff6d287d8d79ce4ff35a2",
+    "dist/index.js": "85d9cba9796bd47a64e6f43ac72b210ea3dee832aad5e8e5359497a0dd2d9cbd",
+    "dist/prompts.js": "784061459a4a96ce467cfc7459acbe79809380ea556975f632abd6cc8800b712",
+    "dist/tui.js": "bf2dd210929a63b800a54c7e062551d40738f64e4eda2746284d93308efbb929"
+  }
+}

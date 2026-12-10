@@ -1,0 +1,18 @@
+[
+  {
+    "name": "template: live session",
+    "verdict": "PASS"
+  },
+  {
+    "name": "host state isolation",
+    "verdict": "PASS"
+  },
+  {
+    "name": "cleanup",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mock protocol",
+    "verdict": "PASS"
+  }
+]

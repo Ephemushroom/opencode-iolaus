@@ -1,0 +1,77 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "checks": [
+    "One real user request: 2 parallel + 10 sequential calls share one request batch; next request isolates old failure/count/time; stable 1..12 definition order",
+    "Native nesting inherits exact observed run and local parent edge",
+    "Mixed root/child/root TUI: deduplicated chronological cards and j/j/k selection; actual working directory; parent/child identities; isolated dependencies hidden; o opens exact nested child",
+    "Two scheduled flows keep distinct observed batches, including nested descendants; scheduled definitions unchanged; no cross-group edges",
+    "Host restart/reload: later-request explicit native followup reopens original node, descendant inherits original batch, no new followup batch",
+    "Scheduled continuation guard still refuses before observation",
+    "Prompt admitted to queue during current execution does not steal its next sequential call; delivered queued user input creates a separate batch",
+    "Seeded isolated legacy unkeyed aggregate retained without reassignment or append",
+    "Real tool hooks expose current assistant in delivered context; persisted user IDs used instead of admission or assistant IDs",
+    "Real TUI labels historical aggregate and Calls/request details, renders 1..12 order; o navigates exact direct child"
+  ],
+  "isolation": [
+    {
+      "pids": [
+        77908,
+        77933
+      ],
+      "databasePaths": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "pids": [
+        79255,
+        79281
+      ],
+      "databasePaths": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "pids": [
+        79892,
+        79917
+      ],
+      "databasePaths": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "pids": [
+        80434,
+        80459
+      ],
+      "databasePaths": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/homerepo-signoff/subagent-batches/sandbox-M1bqzI/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "hostConfigUnchanged": true,
+  "remainingSandboxProcesses": "",
+  "sandboxRemoved": true
+}

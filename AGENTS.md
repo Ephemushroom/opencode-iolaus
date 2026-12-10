@@ -4,7 +4,7 @@ Iolaus is an OpenCode 2 plugin with OMO-derived Agent prompts, explicit modes,
 model-family selection, a local durable DAG runtime, and structural code tools.
 Native OpenCode remains the owner of general tools, permissions, sessions, and
 skill discovery; Iolaus owns native `flow_inspect` / `flow_control`, the Code Mode `flow` namespace and child-session
-runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
+runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-in
 `context7` and `grep_app` remote MCP registrations.
 
 ## Boundaries
@@ -12,6 +12,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
 - `src/config/` owns global configuration, model assignments, plan format and checker configuration;
   `src/host/` owns OpenCode registration and context adapters; `src/state/` owns SQLite and session-state sync;
   `src/skills/` owns opt-in built-in skill bodies and their host registration, not user skill discovery or storage;
+  `src/homerepo/` owns Git inspection/creation (`git.ts`), strict tool schemas (`schema.ts`),
+  Code Mode tools (`tools.ts`), reference synchronization (`sync.ts`) and mutation ancestry guards (`ancestry.ts`).
+  `src/state/home-repo-store.ts` owns Home Repo persistence; `src/dag/base-pins.ts` resolves Flow bases.
   `src/shared/` owns path/record primitives, tracing and keyed locks. Import implementations directly, without pass-through barrels.
   Configuration stays below host/runtime; DAG role and verification policy arrives through injected capabilities, not domain imports.
   Path containment permits in-root `..notes` names; ast-grep, clone and planner policy keep their stricter checks at the caller.
@@ -35,7 +38,14 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Legacy user/project config files and inline plugin options do not override it. Project layer `<project>/.iolaus`
   owns `plans/` and QA `evidence/`, created only when written. Shared SQLite WAL state is
   `IOLAUS_HOME/iolaus.db` (default `~/.iolaus/iolaus.db`), with DAG runs scoped to
-  canonical project directories and session roles/goals global by session ID.
+  canonical project directories and session roles/goals global by session ID. Home Repo state uses additive
+  tables `home_repos`, `home_repositories`, `home_references`, `home_worktree_bindings`,
+  `worktree_creations`, `dag_plan_targets`, `plan_target_claims` and `dag_worktree_sources` in the same database,
+  not local Markdown ledgers. Optional `homeRepo: { enabled?, homes? }` config groups policy in `homeRepo.homes[]`:
+  each home has an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
+  Repository `path` and `containerDir` may be absolute or relative to `root`; defaults are enabled with no homes.
+  Parsing flattens policy into canonical `homeRoot`/`repoRoot` records for runtime consumers.
+  Global policy edits require explicit user approval.
   Legacy per-project DAG/role/goal files and `~/.iolaus/state.db` are ignored,
   not migrated or deleted.
   `provisionHome` creates only the user directory, README and missing global config at setup and never overwrites; every rendered prompt ends with
@@ -67,8 +77,20 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   or absolute `directory`; create/amend/growth resolve and validate targets, retaining
   aliases beside canonical directories. Retries/recovery retain pinned paths. A node's
   `worktree: true` branches from `node.directory ?? definition.directory ?? project`
-  in that repository. Git-source references and unrelated directories are refused.
+  in that repository, using an explicit `baseRef` pin or that checkout's HEAD.
+  Git-source references and unrelated directories are refused.
   Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
+
+- `tools.homerepo.status` / `resolve` inspect live repositories, worktrees and bindings before writes;
+  `create` / `bind` / `unbind` create topic worktrees and manage task/session/valid-plan bindings in `iolaus.db`.
+  Manual bindings do not override Flow directories or ticket selectors. `status` is paginated and checks dirtiness
+  only with `dirtyOnly`; `resolve` fails on stale or ambiguous targets. `create` uses explicit `baseRef`, configured
+  production or the unambiguous origin default, never implicit HEAD; only `fetch: true` fetches.
+  `sync.ts` refreshes local references on startup and `reference.updated`; unavailable registries fail closed.
+  `homeRepo: false` disables synchronization and registration. Reads carry `grep`, mutations `edit`; external
+  paths require explicit `external_directory` allows. Guards refuse mutations from planning sessions,
+  unbound/orchestrating Atlas, scheduled Flow children and their descendants; planning also refuses Flow worktrees.
+  Live QA: `node script/qa-homerepo-tools.mjs <evidence-dir>`, receipts in `.iolaus/evidence/homerepo-tools/`.
 
 - Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
   (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
@@ -353,22 +375,34 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   Home Repo rules above, checked at create/amend/growth. The node directory
   overrides the run directory as the child's base; a node's
   `worktree: true` makes the runner create `<repo>-wt/iolaus-<run8>-<node>` on
-  branch `iolaus/<run8>-<node>` from that base's HEAD, reused by retries.
+  branch `iolaus/<run8>-<node>`. Without `baseRef`, new branches use the effective checkout's HEAD.
+  `src/dag/base-pins.ts` resolves `node.baseRef ?? definition.baseRef` locally at admission without fetching,
+  storing internal `basePin: { ref, commonDir, oid }`; authored input accepts `baseRef`, never `basePin`.
+  Flow defaults (including `team` templates) apply to worktree nodes; retries and grown fixes keep the pin.
+  In explicit-base mode reuse requires a matching `worktree_creations` receipt and live checkout with the pin
+  in its ancestry. `dag_worktree_sources` retains materialized node identity across removal; neither the base ref
+  nor the source directory can then be amended on that ID.
+  Runtime evidence is retained under `.iolaus/evidence/flow-base-ref/`.
   Branches outside `iolaus/<slug>` are refused. `lineage` also finds a run owned
   by another project when that run's `directory` is this project, since the
   worktree's own plugin instance serves those children.
-- `/start-work <plan> [--worktree [path]] [--parallel] [--light] [--no-review] [--make-pr] [--ship]`
+- `/start-work <plan> [--worktree [path]] [--base-ref <ref>] [--parallel] [--light] [--no-review] [--make-pr] [--ship]`
   (`roles/plan.ts`, `targets.ts`, `startwork.ts`): tickets may name one local
   reference with `**Repo:** <alias>`; omission targets the owner directory.
+  Optional `**Worktree:** branch:<name> | path:<abs>` borrows one clean, unlocked linked worktree on a branch.
+  Alternatively, `**Base ref:** <ref>` or single-repository `--base-ref <ref>` creates from a locally resolved
+  pinned base (no fetch); explicit-base creation requires an unused path and branch. Worktree and base selectors
+  are mutually exclusive per repository; its other tickets inherit the target, conflicting selectors fail.
+  `--base-ref` implies `--worktree`; explicit `--worktree <path>` conflicts with a ticket Worktree selector.
   Preflight rejects all unknown/git aliases, multi-repo explicit worktree paths
   and non-git worktree targets before creating worktrees. `--parallel` requires
   two distinct repositories, not aliases, and adds same-repo edges in stable
   topological order (ticket number breaks ties), preserving forward dependencies.
   Default concurrency stays 1. Aliases of one repository share a delivery; without
-  `--worktree`, differing working directories of that repository are refused.
-  Routed plans get one `<repo>-wt/iolaus-<plan>` worktree per repository on
-  `iolaus/<plan>`, based on its first-mentioned target's HEAD. Plans are never copied
-  into external repositories. Legacy plans without Repo retain `<repo>-wt/<plan>`
+  `--worktree` or a shared selector, differing working directories of that repository are refused.
+  When creating, routed/selector-aware plans get one `<repo>-wt/iolaus-<plan>` worktree per repository on
+  `iolaus/<plan>`, based on its first-mentioned target's HEAD unless explicitly pinned. Plans are never copied
+  into external repositories. Legacy plans without Repo or target selectors retain `<repo>-wt/<plan>`
   and their copied plan. Routed runs keep the owner as their default directory;
   targets live on nodes. Verified `lineage` exposes `atlasPlanDirectory` as the
   run directory or owner project, never an existence-based fallback. `tierSource`
@@ -377,6 +411,13 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   cannot be amended. Foreign ticket prompts use absolute Home Repo plan paths;
   foreign children receive exact-directory and descendant external-directory allows for that
   authorized plan only. Edit permissions and Atlas plan revalidation remain unchanged.
+  `prepareStartWork` preflights all repositories before atomically reserving `plan_target_claims`, then
+  materializes targets; failure releases preparing claims and marks partial creations unresolved, without deletion.
+  Run creation saves `dag_plan_targets` manifests and activates claims transactionally. Terminal/interrupted runs
+  release claims, including startup reconciliation; retry reacquires them. `verifyPlanTargets` revalidates ticket
+  selectors, canonical checkout/Git identity, branch and creation receipts at admission, tool use and replies.
+  Borrowed cleanliness and HEAD are rechecked before launch, not during edits. Changed selectors or checkout
+  identity revoke authorization. `spec.md` is human context, not a routing override; manual bindings do not select targets.
   Reviews/fix inspect all targets from Home Repo, or run in the sole target.
   Review prompts enforce a <=400-word blocker-first boundary and fail-fast
   `VERDICT: PASS` on empty `git diff`/`git status`. `--no-review` skips all
@@ -386,9 +427,11 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   After `accept`, `--make-pr` adds one authorized `pr-<repo>` per repository and
   `--ship` adds its `ship-<repo>` (single-target IDs stay `pr`/`ship`). PR tasks use
   a show-me body: summary, actual verification/evidence, review/risk/rollback;
-  ticket reports and both reviews are bound inputs. Live QA:
+  ticket reports and both reviews are bound inputs. Borrowed targets retain their branch/history and are never
+  removed on `--ship`; reviews cover both plan delta and full proposed PR. Only created delivery worktrees are
+  cleanup-eligible; multi-repository shipping defers their removal to `cleanup` after all ships finish. Live QA:
   `node script/qa-start-work-home-repo.mjs`, receipts in timestamped
-  `*-start-work-home-repo/` evidence folders (real host, mocked remote delivery).
+  `*-start-work-home-repo/` folders and `.iolaus/evidence/start-work-targets/` (real host, mocked remote delivery).
 - `team` is a DAG template and mode: split (lead) → `member<n>` worktree nodes
   → `integrate` in its own worktree → judge review → accept gate. The OMO
   `team_*` mode prompt is replaced by `TEAM_DAG_MODE_PROMPT`.
@@ -608,8 +651,9 @@ runner, the `ast_grep` and `gh` Code Mode namespaces, and the built-in
   `review: true`, so its verdict still shows without changing how it runs.
   Stored `includes` conditions keep their original meaning.
   `reviewer`, `executor`, `gate: false`, `iterations`
-  and `maxAttempts` are overrides. All templates accept `reference`/`directory` run defaults,
-  preserved by planning inheritance; team worktrees branch from that target. Templates have no tier exemption: admission
+  and `maxAttempts` are overrides. All templates accept `reference`/`directory` run defaults and `baseRef`,
+  preserved by planning inheritance; team worktrees branch from that target and retain explicit base pins.
+  Templates have no tier exemption: admission
   checks the expanded nodes, overrides included. `ultrawork` fits Sisyphus,
   `goal-review` Hephaestus, `hyperplan` Prometheus; `plan-review` mixes
   Prometheus and Sisyphus, so every Iolaus primary is refused it.

@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃
+  ┃   ‹ All flows                                                                                                                                                            ✕
+     ✓ Home Repo parallel  ━━━━━━ 3/3 · done in 1s
+
+     ┏━ ✓ Done ━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ────────────────╮  ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────────────╮
+     ┃ › a                     ┃ │   b                     │  │ ✓ a · QA_NODE:a                                                                                        →   »  │
+     ┃ QA_NODE:a               ┃ │ QA_NODE:b               │  │  Result    Task                                                                                               │
+     ┃  @repo-a   ⎇ iol...5-a  ┃ │  @repo-b   ⎇ iol...5-b  │  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+     ┃ ◎ quick                 ┃ │ ◎ quick                 │  │  Status    Done · quick · ◎ openai/gpt-5.5                                                                    │
+     ┗━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰─────────────────────────╯  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/   │
+                  └─────────────┬─────────────┘               │            evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a                     │
+                                ▼                             │                                                                                                               │
+                   ╭─ ✓ Done ────────────────╮                │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-  │
+                   │ ↓ join                  │                │ base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a                                              │
+                   │ QA_NODE:join            │                │                                                                                                               │
+                   │ ◎ quick                 │                │                                                                                                               │
+                   ╰─────────────────────────╯                │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+  ┃                                                           ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-enIWY9/project:main
+

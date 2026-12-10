@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 import { PLANS_DIR } from "../config/home"
+import { validateBaseRef, validateBranchName } from "../homerepo/git"
 
 /**
  * A plan is the hand-off from Prometheus to Atlas: `.iolaus/plans/<slug>/spec.md`
@@ -25,12 +26,27 @@ export function ticketMarker(plan: string, ticket: string): string {
   return `<iolaus-plan-ticket plan="${plan}" ticket="${ticket}">`
 }
 
+export type TicketWorktreeSelector = { readonly kind: "branch"; readonly value: string } | { readonly kind: "path"; readonly value: string }
+
+function parseWorktree(selector: string): TicketWorktreeSelector {
+  if (selector.startsWith("branch:")) {
+    const value = selector.slice(7).trim()
+    validateBranchName(value, "select")
+    return { kind: "branch", value }
+  }
+  const value = selector.slice(5).trim()
+  if (selector.startsWith("path:") && isAbsolute(value) && !/[\x00-\x1f\x7f-\x9f*?\[\]{}]/.test(value)) return { kind: "path", value }
+  throw new Error("**Worktree:** requires branch:<exact-local-branch> or path:<absolute-checkout-path> without wildcards or control characters")
+}
+
 export interface PlanTicket {
   readonly id: string
   readonly title: string
   readonly path: string
   readonly blockedBy: readonly string[]
   readonly repo?: string
+  readonly worktree?: TicketWorktreeSelector
+  readonly baseRef?: string
 }
 
 export interface Plan {
@@ -67,11 +83,21 @@ export function loadPlan(directory: string, slug: string): PlanResult {
       errors.push(`${path}: "**Repo:**" must name one non-empty reference alias (letters, digits, ".", "_", "-", at most 64 characters). Split cross-repo work into tickets linked by Blocked by`)
       continue
     }
+    const worktrees = [...text.matchAll(/^\*\*Worktree:\*\*([^\n]*)/gm)]
+    const bases = [...text.matchAll(/^\*\*Base ref:\*\*([^\n]*)/gm)]
+    let worktree: TicketWorktreeSelector | undefined
+    const baseRef = bases[0]?.[1].trim()
+    try {
+      if (worktrees.length > 1 || bases.length > 1) throw new Error("Duplicate **Worktree:** or **Base ref:** line")
+      if (worktrees.length && bases.length) throw new Error("**Worktree:** and **Base ref:** are mutually exclusive")
+      if (worktrees.length) worktree = parseWorktree(worktrees[0][1].trim())
+      if (baseRef !== undefined) validateBaseRef(baseRef)
+    } catch (error) { errors.push(`${path}: ${(error as Error).message}`); continue }
     const line = text.match(/^\*\*Blocked by:\*\*(.*)$/m)?.[1]
     if (line === undefined) { errors.push(`${path}: missing the "**Blocked by:**" line`); continue }
     const numbers = [...new Set(line.match(/\b\d{2,3}\b/g) ?? [])]
     if (!numbers.length && !/\bnone\b/i.test(line)) { errors.push(`${path}: "**Blocked by:**" names no ticket numbers; write None when nothing blocks it`); continue }
-    tickets.push({ id, title: text.match(/^#\s+(.+)$/m)?.[1].trim() ?? file, path, blockedBy: numbers, ...(repo === undefined ? {} : { repo }) })
+    tickets.push({ id, title: text.match(/^#\s+(.+)$/m)?.[1].trim() ?? file, path, blockedBy: numbers, ...(repo === undefined ? {} : { repo }), ...(worktree ? { worktree } : {}), ...(baseRef ? { baseRef } : {}) })
   }
   const byNumber = new Map<number, PlanTicket>()
   for (const ticket of tickets) {

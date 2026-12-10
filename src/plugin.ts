@@ -24,8 +24,11 @@ import { effectTool } from "./host/effect-bridge"
 import { homeContract, provisionHome, resolveHome } from "./config/home"
 import { loadGlobalConfig } from "./config/global-config"
 import { SessionStateStore } from "./state/database"
+import { HomeRepoStore } from "./state/home-repo-store"
+import { registerHomeRepoSync, type HomeRepoSync } from "./homerepo/sync"
+import { createHomeRepoTools, HOMEREPO_NAMESPACE, HOMEREPO_NAMESPACE_DESCRIPTION } from "./homerepo/tools"
 import { readRole, registerRoles } from "./roles/register"
-import { admitAtlasReply } from "./roles/authorization"
+import { admitAtlasReply, verifyPlanTargets } from "./roles/authorization"
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./state/session-state"
@@ -41,7 +44,7 @@ import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 import { PLANNING_MARKER } from "./roles/plan"
-import { applyPlanningNotice, resolvePolicy } from "./roles/guard"
+import { applyPlanningNotice, denial, resolvePolicy } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -75,7 +78,10 @@ export default Plugin.define({
     yield* registerModes(ctx, options)
     yield* registerSkills(ctx)
     yield* registerMcps(ctx, options.mcps)
+    const homeRepoStore = new HomeRepoStore(home.database)
+    yield* Effect.addFinalizer(() => Effect.sync(() => homeRepoStore.close()))
     yield* registerReferenceMcps(ctx, options.referenceMcp)
+    const homeRepoSync = yield* registerHomeRepoSync(ctx, homeRepoStore, options, trace)
     const defaultModel = (agent: string): string | undefined => {
       const lane = agentName(agent) ?? categoryName(agent)
       const assignment = lane ? resolveLane(lane, models) : undefined
@@ -97,6 +103,8 @@ export default Plugin.define({
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
+      homeRepoStore,
+      verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
       runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn)),
       replaceExisting: true,
       rescue: options.rescue,
@@ -116,7 +124,7 @@ export default Plugin.define({
       }),
       trace,
       admitSteer: (owner, node) => admitSteering(ctx, state, owner, node),
-      admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source),
+      admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source, homeRepoStore),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       reuseRoleAllowed: (sourceSessionID, targetNode, run) => Effect.gen(function* () {
         const role = readRole(state, sourceSessionID)
@@ -172,6 +180,8 @@ export default Plugin.define({
           const agent = String(session.agent ?? "")
           const policy = resolvePolicy(agent, readRole(state, sessionID), false)
           if (policy !== "planner" && policy !== "planning") return definition
+          const reason = denial(policy, tool, definition, String(ctx.location.directory))
+          if (reason) return yield* Effect.fail(new DagValidationError(reason))
           trace("iolaus.role.inherited", { sessionID, agent, tool })
           return applyPlanningNotice(definition)
         }),
@@ -179,7 +189,7 @@ export default Plugin.define({
       editor.add(createDagAskTool(controller, ctx.session))
     })
     yield* registerDagQuestionGuard(ctx, controller)
-    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace })
+    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
@@ -190,7 +200,7 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace)
-    yield* registerCapabilities(ctx, options, receipts)
+    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state)
     yield* registerVerification(ctx, options, receipts)
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
@@ -225,8 +235,25 @@ function registerFlowHold(ctx: Context, hold: FlowHold) {
   })
 }
 
-function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore) {
+function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore) {
   return Effect.gen(function* () {
+    if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
+      const tools = createHomeRepoTools(homeRepoStore, {
+        homeDirectory: String(ctx.location.directory), repositories: options.homeRepo.repositories,
+        get listStatus() { return homeRepoSync.listStatus },
+        refreshReferences: () => Effect.runPromise(homeRepoSync.refresh()),
+        sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
+        role: (sessionID) => readRole(state, sessionID),
+        rules: (sessionID, agent) => Effect.runPromise(Effect.all([
+          ctx.agent.get({ agentID: Agent.ID.make(agent) }).pipe(Effect.map((result) => result.data?.permissions ?? [])),
+          ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.map((session) => session.permissions ?? [])),
+        ], { concurrency: 2 }).pipe(Effect.map(([agentRules, sessionRules]) => [...agentRules, ...sessionRules]))),
+      })
+      yield* ctx.tool.transform((editor) => {
+        editor.namespace({ name: HOMEREPO_NAMESPACE, description: HOMEREPO_NAMESPACE_DESCRIPTION })
+        for (const tool of tools) editor.add(effectTool(tool))
+      })
+    }
     const sgPath = options.astGrep ? resolveAstGrepBinary() : undefined
     trace(sgPath ? "iolaus.ast_grep.registered" : "iolaus.ast_grep.unavailable", { enabled: options.astGrep, binary: sgPath ?? null })
     if (sgPath) {

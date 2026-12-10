@@ -1,0 +1,104 @@
+[
+  {
+    "marker": "lifecycle",
+    "outputs": []
+  },
+  {
+    "marker": "lifecycle",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "lifecycle",
+    "outputs": [
+      "{\"verdict\":\"QA_PASS_lifecycle\",\"created\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"57941f4f-c871-43ed-8048-2616d5a2dd79\",\"reference\":\"repo\",\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo-wt/live\",\"branch\":\"task/live\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"afd39bcb506e25ce628051d2cf45cdcd6e5d584c\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo/.git/worktrees/live\"},\"resolved\":{\"ok\":true,\"kind\":\"resolve\",\"reference\":\"repo\",\"commonDir\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo/.git\",\"mainRoot\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo\",\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo-wt/live\",\"branch\":\"task/live\",\"headOid\":\"afd39bcb506e25ce628051d2cf45cdcd6e5d584c\",\"role\":\"linked\",\"dirtyCount\":0,\"observedAt\":1796902834971},\"status\":{\"ok\":true,\"kind\":\"status\",\"items\":[{\"type\":\"binding\",\"homeRoot\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/project\",\"commonDir\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo/.git\",\"scopeKind\":\"task\",\"scopeKey\":\"live\",\"boundPath\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo-wt/live\",\"branch\":\"task/live\",\"worktreeGitDir\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo/.git/worktrees/live\",\"boundBySession\":\"ses_da03eb7fbffeAGylsle1zXSnqg\",\"boundAt\":1796902834348,\"stale\":false}],\"nextCursor\":\"1\",\"observedAt\":1796902835615},\"mismatch\":{\"ok\":false,\"kind\":\"unbind\",\"error\":{\"code\":\"BINDING_MISMATCH\",\"message\":\"Stored binding does not match expectedPath and expectedBranch\"}},\"unbound\":{\"ok\":true,\"kind\":\"unbind\",\"removed\":true}}"
+    ]
+  },
+  {
+    "marker": "denied",
+    "outputs": []
+  },
+  {
+    "marker": "denied",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "denied",
+    "outputs": [
+      "QA_PASS_denied"
+    ]
+  },
+  {
+    "marker": "planner",
+    "outputs": []
+  },
+  {
+    "marker": "planner",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "planner",
+    "outputs": [
+      "QA_PASS_planner"
+    ]
+  },
+  {
+    "marker": "flow",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"4d776a12-5cc8-4628-89a6-6f241f8994d7\",\"name\":\"Home Repo child denial\",\"status\":\"running\",\"generation\":1,\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "child",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "child",
+    "outputs": [
+      "QA_PASS_child"
+    ]
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"4d776a12-5cc8-4628-89a6-6f241f8994d7\",\"name\":\"Home Repo child denial\",\"status\":\"running\",\"generation\":1,\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "pinned",
+    "outputs": []
+  },
+  {
+    "marker": "pinned",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "pinned",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"cca74340-7cda-4c64-b0e6-04eaabc17754\",\"name\":\"Pinned Flow worktree\",\"status\":\"running\",\"generation\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "pinnedWorker",
+    "outputs": []
+  },
+  {
+    "marker": "pinned",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"cca74340-7cda-4c64-b0e6-04eaabc17754\",\"name\":\"Pinned Flow worktree\",\"status\":\"running\",\"generation\":1,\"directory\":\"/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-homerepo-tools-qa-k6h6yk/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  }
+]

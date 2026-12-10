@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import http from "node:http"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -16,7 +16,8 @@ mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const project = join(sandbox, "project"), repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b")
 const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
-const treeA = `${repoA}-wt/iolaus-cross-sync`, treeB = `${repoB}-wt/iolaus-cross-sync`
+const selected = process.argv[3] === "--targets"
+const treeA = selected ? join(sandbox, "existing topic") : `${repoA}-wt/iolaus-cross-sync`, treeB = `${repoB}-wt/iolaus-cross-sync`
 const binary = process.env.QA_OPENCODE_BIN ?? process.env.QA_0P3NC0D3_BIN ?? "/opt/homebrew/bin/opencode"
 const trace = join(evidence, "trace.ndjson")
 const results = [], requests = [], mockErrors = [], processes = [], overlap = []
@@ -47,6 +48,7 @@ function reply(body) {
   const first = firstOf(body), outputs = outputsOf(body)
   const ticket = first.match(/<iolaus-plan-ticket plan="cross-sync" ticket="(\d+)"/)?.[1]
   const pr = first.match(/<iolaus-plan-ticket plan="cross-sync" ticket="(pr-[^"]+)"/)?.[1]
+  const ship = first.match(/<iolaus-plan-ticket plan="cross-sync" ticket="(ship-[^"]+)"/)?.[1]
   if (ticket) {
     const spec = join(project, ".iolaus/plans/cross-sync/spec.md")
     const file = join(project, `.iolaus/plans/cross-sync/tickets/${ticket}-${ticket === "01" ? "api" : ticket === "02" ? "web" : "wire"}.md`)
@@ -74,12 +76,28 @@ function reply(body) {
       : { call: { name: "shell", args: { command: `git -C '${treeA}' diff HEAD && git -C '${treeA}' status --short && git -C '${treeB}' diff HEAD && git -C '${treeB}' status --short` } } }
   }
   if (pr) {
+    if (selected && pr === "pr-repo-a") for (const text of ["git push -u origin 'feat/existing'", "gh pr create --base 'main'"]) assert.ok(first.includes(text))
     for (const contract of ["show-me", "Summary / What changed & why", "Show me (Verification & Evidence)", "Review & Risk", "Never fabricate evidence", "gh pr create", "PR: <url>", "cross-link"]) assert.ok(first.includes(contract), `PR task omitted ${contract}`)
     const context = `${body.instructions ?? ""}${JSON.stringify(body.input ?? [])}`
     for (const marker of ["TICKET_01_DONE", "TICKET_02_DONE", "TICKET_03_DONE", "VERDICT: PASS", "provenance"]) assert.ok(context.includes(marker), `PR input omitted ${marker}`)
     if (!outputs.length) return { call: { name: "shell", args: { command: "pwd" } } }
     assert.ok(outputs.at(-1).includes(pr.endsWith("repo-a") ? treeA : treeB))
     return { text: `QA simulated PR delivery only; no commit, push or remote API call.\nPR: https://example.invalid/${pr}` }
+  }
+  if (selected && ship) {
+    const borrowed = ship === "ship-repo-a", repository = borrowed ? repoA : repoB, branch = borrowed ? "feat/existing" : "iolaus/cross-sync"
+    assert.ok(first.includes(borrowed ? `Do NOT remove ${treeA}; it is a borrowed worktree.` : "after all repositories finish shipping"))
+    assert.ok(!first.includes("worktree remove"))
+    const local = `git -c user.name=QA -c user.email=qa@example.test -c commit.gpgsign=false`
+    if (!outputs.length) return { call: { name: "shell", args: { command: `git add -- file.txt && ${local} commit -qm 'sandbox plan changes' && ${local} -C '${repository}' merge -q --no-ff --no-edit '${branch}'` } } }
+    assert.equal(git(repository, "rev-parse", "HEAD^2"), git(repository, "rev-parse", branch))
+    return { text: `Confirmed sandbox-only merge ${git(repository, "rev-parse", "HEAD")}; no remote accessed.` }
+  }
+  if (selected && first.includes('ticket="cleanup"')) {
+    assert.ok(!first.includes(treeA) && first.includes(treeB))
+    if (!outputs.length) return { call: { name: "shell", args: { command: `git -C '${repoB}' worktree remove '${treeB}'` } } }
+    assert.ok(!existsSync(treeB) && existsSync(treeA))
+    return { text: "Removed the created checkout; borrowed checkout retained." }
   }
   if (first.includes("QA_UNBOUND")) return outputs.length ? { text: "UNBOUND_DENIED" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: forbidden.txt\n+must not exist\n*** End Patch" } } }
   return { text: first.includes("/start-work did not start") ? "START_REJECTED" : "OWNER_AVAILABLE" }
@@ -149,7 +167,8 @@ try {
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
     plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
     permissions: [{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: "*", effect: "deny" }],
-    provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } },
+    policies: [{ action: "provider.use", resource: "*", effect: "deny" }, { action: "provider.use", resource: "openai", effect: "allow" }],
+    providers: { openai: { package: "@opencode/ai/providers/openai/responses", settings: { apiKey: "mock", baseURL: `http://127.0.0.1:${port}/v1` }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } },
   }))
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: trace,
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"), OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
@@ -161,7 +180,9 @@ try {
   const address = await until(() => log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0], "server address")
   const password = await until(() => log.match(/server password (\S+)/)?.[1], "server password")
   const api = async (method, path, body) => {
-    const response = await fetch(`${address}${path}`, { method, signal: AbortSignal.timeout(60000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    const url = new URL(path, address)
+    url.searchParams.set("location[directory]", project)
+    const response = await fetch(url, { method, signal: AbortSignal.timeout(60000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
     const text = await response.text()
     assert.ok(response.ok, `${method} ${path}: ${response.status} ${text.slice(0, 500)}`)
     return text ? JSON.parse(text) : undefined
@@ -185,8 +206,15 @@ try {
   assert.equal(existsSync(join(project, "forbidden.txt")), false)
   assert.ok(requests.some((item) => item.session === unbound && item.outputs.some((output) => output.includes("[iolaus atlas-unbound]"))))
   results.push({ name: "unbound Atlas still cannot edit", verdict: "PASS" })
+  if (selected) {
+    for (const directory of [repoA, repoB]) git(directory, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(repoA, "worktree", "add", "-qb", "feat/existing", treeA)
+    git(treeA, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "pre-existing topic commit")
+    appendFileSync(join(project, ".iolaus/plans/cross-sync/tickets/01-api.md"), "**Worktree:** branch:feat/existing\n")
+    appendFileSync(join(project, ".iolaus/plans/cross-sync/tickets/02-web.md"), "**Base ref:** origin/main\n")
+  }
   const owner = await create()
-  await prompt(owner, "/start-work cross-sync --worktree --parallel --make-pr")
+  await prompt(owner, `/start-work cross-sync --worktree --parallel ${selected ? "--ship" : "--make-pr"}`)
   const run = await until(async () => { const run = (await rpc(owner)).runs[0]; return run && ["paused", "failed", "completed"].includes(run.status) ? run : undefined }, "accept gate")
   assert.equal(run.status, "paused", JSON.stringify(run.nodes))
   assert.equal(run.nodes.find((node) => node.id === "accept").status, "waiting_approval")
@@ -199,7 +227,7 @@ try {
     assert.equal(session.agent, "atlas")
     assert.equal(session.location.directory, target)
     assert.equal(child.directory, target)
-    assert.equal(git(target, "branch", "--show-current"), "iolaus/cross-sync")
+    assert.equal(git(target, "branch", "--show-current"), selected && target === treeA ? "feat/existing" : "iolaus/cross-sync")
     assert.equal(existsSync(join(target, ".iolaus")), false)
     assert.match(child.result, /TICKET_\d+_DONE/)
   }
@@ -213,7 +241,7 @@ try {
   assert.ok(events.findIndex((event) => event.event === "iolaus.dag.node.completed" && event.nodeID === "t01") < events.findIndex((event) => event.event === "iolaus.dag.node.ready" && event.nodeID === "t03"))
   assert.ok(run.nodes.filter((node) => node.id.startsWith("pr-")).every((node) => node.status === "pending"))
   results.push({ name: "concurrent cross-repo edits, serialized repo-a wiring, readable Home Repo plan, reviews and accept gate", verdict: "PASS", runID: run.runID, overlap, locations: [treeA, treeB].map((path) => path.replace(sandbox, "<sandbox>")) })
-  await api("POST", `/api/rpc/iolaus-dag/action?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner, runID: run.runID, generation: run.generation, action: "approve", nodeID: "accept", note: "QA approves simulated delivery; no remote side effects" } })
+  await api("POST", `/api/rpc/iolaus-dag/action?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: owner, runID: run.runID, generation: run.generation, action: "approve", nodeID: "accept", note: "QA approves simulated PRs and sandbox-only delivery; no remote side effects" } })
   const done = await until(async () => { const run = (await rpc(owner)).runs[0]; return ["completed", "failed"].includes(run.status) ? run : undefined }, "per-repository PR nodes")
   assert.equal(done.status, "completed", JSON.stringify(done.nodes))
   for (const [id, target] of [["pr-repo-a", treeA], ["pr-repo-b", treeB]]) {
@@ -224,6 +252,17 @@ try {
   }
   writeFileSync(join(evidence, "flow.json"), JSON.stringify(done, null, 2))
   results.push({ name: "accept approval launches per-repo PR nodes with show-me tasks and real ticket/review inputs", verdict: "PASS", delivery: "mocked, no commit/push/GitHub request" })
+  if (selected) {
+    const rows = (query) => JSON.parse(execFileSync("sqlite3", ["-readonly", "-json", join(iolaus, "iolaus.db"), query], { encoding: "utf8" }))
+    const targets = rows("SELECT target_json FROM dag_plan_targets").map((row) => JSON.parse(row.target_json))
+    assert.equal(targets.length, 2)
+    assert.ok(targets.some((target) => target.branch === "feat/existing" && !target.cleanupEligible && target.preExistingCommits === 1 && target.prMergeBaseOid === git(repoA, "rev-parse", "origin/main")))
+    assert.ok(targets.some((target) => target.ownership === "created" && target.creationID && target.reviewBaseOid === git(repoB, "rev-parse", "origin/main")))
+    assert.ok(existsSync(treeA) && !existsSync(treeB))
+    assert.deepEqual(rows("SELECT status, count(*) AS n FROM plan_target_claims GROUP BY status"), [{ status: "released", n: 2 }])
+    results.push({ name: "borrowed branch and pinned creation persisted atomically with run, terminal claims released", verdict: "PASS", build: createHash("sha256").update(readFileSync(join(root, "dist/index.js"))).digest("hex") })
+    results.push({ name: "both sandbox branches merged locally; only the created checkout removed", verdict: "PASS" })
+  }
   assert.deepEqual(mockErrors, [])
 } catch (error) { failure = String(error?.stack ?? error) }
 finally {

@@ -1,0 +1,366 @@
+[
+  {
+    "name": "owner turn ends, new turn is interactive, interruption leaves child running",
+    "verdict": "PASS"
+  },
+  {
+    "name": "request id cannot change text",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "request_id already identifies a different steering request"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "same agent/model, one supplement, stale idle/result fenced from downstream",
+    "verdict": "PASS"
+  },
+  {
+    "name": "completion notice wakes the owner",
+    "verdict": "PASS"
+  },
+  {
+    "name": "settled target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires an active flow; this flow is completed"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "gate notice wakes the owner once across reload and leaves the gate human-controlled",
+    "verdict": "PASS",
+    "noticeID": "msg_bfabae05b78943f990dd59c7aa899ac0"
+  },
+  {
+    "name": "gate target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires a session-backed agent node, not a gate or judge"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "pending initial target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires an active running node; pending is pending"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "gate rejection blocks the transitive tail, settles the flow, and wakes the owner",
+    "verdict": "PASS"
+  },
+  {
+    "name": "foreign owner",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Iolaus DAG run belongs to another session"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "sibling child cannot steer foreign flow",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Iolaus DAG run belongs to another session"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "planning owner",
+    "verdict": "PASS",
+    "receipt": {
+      "error": {
+        "type": "tool.execution",
+        "message": "[iolaus planner] Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+      },
+      "content": []
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "inherited planning role survives switch to worker",
+    "verdict": "PASS",
+    "receipt": {
+      "error": {
+        "type": "tool.execution",
+        "message": "[iolaus planning] Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+      },
+      "content": []
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "observed native target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering observed native subagent runs is not supported"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "judge target",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires a session-backed agent node, not a gate or judge"
+    },
+    "supplementalHostMessages": 1
+  },
+  {
+    "name": "authorization refusals precede supplemental host/provider admission",
+    "verdict": "PASS"
+  },
+  {
+    "name": "lost Flow acknowledgement reconciles real host id after reload without replay",
+    "verdict": "PASS",
+    "faultInjection": "sandbox-only steering receipt reset to reserved",
+    "messageID": "msg_f8530ac2a33e4db0afc4c596aa745d50"
+  },
+  {
+    "name": "RPC cancellation queues exactly one notice without an owner wake, including across reload",
+    "verdict": "PASS"
+  },
+  {
+    "name": "steered execution cannot retry",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "steered execution cannot resume",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "cancel/admission race and reload cannot publish late result or retry supplement",
+    "verdict": "PASS"
+  },
+  {
+    "name": "Atlas-containing flow",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering Atlas or authorized-plan flows is not supported"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "authorized-plan owner",
+    "verdict": "PASS",
+    "receipt": {
+      "error": {
+        "type": "tool.execution",
+        "message": "[iolaus atlas-orchestrator] This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
+      },
+      "content": []
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "authorized plan survives owner agent switch",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering Atlas or authorized-plan flows is not supported"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "unsteered retry allocates a fresh child and execution token",
+    "verdict": "PASS",
+    "before": {
+      "attempt": 1,
+      "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/project",
+      "identity": {
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "token": "86ff43e5afd0c60b66ebba9ed6cfc3fd862486eaf65835402ce733875b52df04"
+      },
+      "nodeID": "implement",
+      "sessionID": "ses_da066e3fcffeMv1a93dWYuYUFs",
+      "turnMessageID": "msg_86ff43e5afd0c60b66ebba9ed6cfc3fd862486eaf65835402ce733875b52df04"
+    },
+    "after": {
+      "attempt": 2,
+      "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/project",
+      "identity": {
+        "agent": "visual-engineering",
+        "model": "openai/gpt-5.5",
+        "token": "4bba1911e42423d13a92c5e92a984f3db214b675fa01e44e018d7382ae930581"
+      },
+      "nodeID": "implement",
+      "sessionID": "ses_da066df75ffeH9uqUYShoN432c",
+      "turnMessageID": "msg_4bba1911e42423d13a92c5e92a984f3db214b675fa01e44e018d7382ae930581"
+    }
+  },
+  {
+    "name": "lost notification acknowledgement reconciles stable host id and never approves gate",
+    "verdict": "PASS",
+    "messageID": "msg_bd0b3d9847be43788123f83ee958e6cc",
+    "faultInjection": "sandbox-only notice state reset to reserved"
+  },
+  {
+    "name": "direct-child API typing does not change identity; screenshot trigger not reproduced",
+    "verdict": "PASS"
+  },
+  {
+    "name": "explicit child agent drift fails closed before supplemental admission and is not silently repaired",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Execution identity drift for implement: agent expected visual-engineering, got sisyphus. The session was not changed."
+    }
+  },
+  {
+    "name": "running child before initial host admission",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering is unavailable before initial prompt admission or for legacy unpinned executions"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "pre-initial refusal does not enter host context",
+    "verdict": "PASS",
+    "sessionID": "ses_da066d04affeB2YyiLiEA3L1gN",
+    "faultInjection": "pause before initial prompt on sandbox plugin copy"
+  },
+  {
+    "name": "starting execution",
+    "verdict": "PASS",
+    "receipt": {
+      "error": "Steering requires an active running node; starting-pause is starting"
+    },
+    "supplementalHostMessages": 3
+  },
+  {
+    "name": "cancel/retry fences late-created attempt before prompting",
+    "verdict": "PASS",
+    "lateID": "ses_da066cb2cffeWHDj31P1pDJwcW",
+    "faultInjection": "pause after native child creation but before runner ref publication"
+  },
+  {
+    "name": "accepted supplement while old result captured at idle fences downstream",
+    "verdict": "PASS",
+    "faultInjection": "pause after real host context capture before returning old result"
+  },
+  {
+    "name": "concurrent RPC cancellation serializes behind owner-mediated host admission",
+    "verdict": "PASS",
+    "receipt": {
+      "createdAt": 1796900209708,
+      "execution": {
+        "attempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/project",
+        "identity": {
+          "agent": "visual-engineering",
+          "model": "openai/gpt-5.5",
+          "token": "96715bd9b2b4eac6ad1c4d51e4a834976c0f4dd74d3e3fe4c816e6e1e79508b4"
+        },
+        "nodeID": "cancel-pause",
+        "sessionID": "ses_da066be07ffeBDL292vSfa6wfd",
+        "turnMessageID": "msg_96715bd9b2b4eac6ad1c4d51e4a834976c0f4dd74d3e3fe4c816e6e1e79508b4"
+      },
+      "generation": 1,
+      "messageID": "msg_d05eecb8e1a54341b37cb819906f4f24",
+      "nodeID": "cancel-pause",
+      "requestID": "concurrent-request",
+      "revision": 1,
+      "runID": "fc3ebbd1-40f1-407f-8ceb-185eecedc1ae",
+      "state": "admitted",
+      "text": "QA_SUPPLEMENT Fontsource",
+      "receipt": {
+        "messageID": "msg_d05eecb8e1a54341b37cb819906f4f24"
+      }
+    },
+    "faultInjection": "pause immediately before native synthetic admission on sandbox plugin copy"
+  },
+  {
+    "name": "owner-before: owner tool interruption preserves admission and result tracking in the same controller",
+    "verdict": "PASS",
+    "runID": "78c14a80-0a6e-4b6f-a4e8-3a4b0e8930d6",
+    "request": {
+      "createdAt": 1796900210587,
+      "execution": {
+        "attempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/project",
+        "identity": {
+          "agent": "visual-engineering",
+          "model": "openai/gpt-5.5",
+          "token": "b25bba30486bc7beda20407bdeee5174a2c6c24ddd61a1f938d51f50434397c0"
+        },
+        "nodeID": "owner-before",
+        "sessionID": "ses_da066ba9affetwtIKzyJvln0Hv",
+        "turnMessageID": "msg_b25bba30486bc7beda20407bdeee5174a2c6c24ddd61a1f938d51f50434397c0"
+      },
+      "generation": 1,
+      "messageID": "msg_b24bfe22e5f547959c9ffe7ebd294adb",
+      "nodeID": "owner-before",
+      "receipt": {
+        "messageID": "msg_b24bfe22e5f547959c9ffe7ebd294adb"
+      },
+      "requestID": "owner-before",
+      "revision": 1,
+      "runID": "78c14a80-0a6e-4b6f-a4e8-3a4b0e8930d6",
+      "state": "delivered",
+      "text": "QA_SUPPLEMENT Fontsource"
+    },
+    "faultInjection": "pause before native synthetic admission"
+  },
+  {
+    "name": "owner-after: owner tool interruption preserves admission and result tracking in the same controller",
+    "verdict": "PASS",
+    "runID": "70c3ffe3-4b4b-4ce7-b7f2-8f3c31570ed3",
+    "request": {
+      "createdAt": 1796900211443,
+      "execution": {
+        "attempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/project",
+        "identity": {
+          "agent": "visual-engineering",
+          "model": "openai/gpt-5.5",
+          "token": "b8a2c1577a97be3f97ef1b35236a2d5226b1879a94b7b8ea472cfdceb5adf385"
+        },
+        "nodeID": "owner-after",
+        "sessionID": "ses_da066b745ffeXEceC2fvUJnw1K",
+        "turnMessageID": "msg_b8a2c1577a97be3f97ef1b35236a2d5226b1879a94b7b8ea472cfdceb5adf385"
+      },
+      "generation": 1,
+      "messageID": "msg_b4494ff93e544dd8b703334cb93bf72d",
+      "nodeID": "owner-after",
+      "receipt": {
+        "messageID": "msg_b4494ff93e544dd8b703334cb93bf72d"
+      },
+      "requestID": "owner-after",
+      "revision": 1,
+      "runID": "70c3ffe3-4b4b-4ce7-b7f2-8f3c31570ed3",
+      "state": "delivered",
+      "text": "QA_SUPPLEMENT Fontsource"
+    },
+    "faultInjection": "pause after native synthetic admission before returning receipt"
+  },
+  {
+    "name": "isolated live host only opened sandbox databases",
+    "verdict": "PASS",
+    "databasePaths": [
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/data/opencode/opencode.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/data/opencode/opencode.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-RFhtUb/home/.iolaus/iolaus.db-wal"
+    ]
+  }
+]

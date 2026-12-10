@@ -73,12 +73,13 @@ Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行�
 - **Hephaestus**：适用于任意模型的自主目标循环代理。每次顶层请求都会在 `iolaus.db` 中创建或更新当前激活的目标；当会话即将进入空闲时自动续跑（最多 `50` 次续跑，连续 `3` 轮未调用工具则自动暂停）。其自身发起的活跃子代理、图像、Code Mode 及视频任务会在循环决策前先完成执行。内置 `get_goal`、`create_goal` 和 `update_goal`（`complete` / `paused` / `active`）。
 - **Prometheus**：只读规划代理，负责 `/hyperplan`。仅允许写入 `.iolaus/plans/`、`CONTEXT.md`、`CONTEXT-MAP.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。其余写入、Shell 命令、已应用的 codemod 修改以及非规划类 Flow 模板均会被拦截；其派生的子会话同样继承只读规划约束。计划遵循 `.iolaus/plans/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
 - **Atlas**：计划执行代理，负责 `/start-work <plan>`。在未授权的 `/start-work` 运行外保持只读。运行时会校验计划合法性，按 `Blocked by` 顺序为每个工单创建独立的全新 Atlas 会话，并行执行 Momus 的 Standards 与 Spec 审查；若审查失败则运行单次 `fix` 修复（单工单计划会复用原工单会话），最终停在 `accept` 人工关卡。支持的参数：
-  - `--worktree [path]` — 在分支 `iolaus/<plan>` 对应的隔离 Git worktree 中执行。
+  - `--worktree [path]` — 在分支 `iolaus/<plan>` 上创建隔离 Git worktree，除非工单已选择现有 worktree。显式路径仅适用于单仓库计划，且与工单的 `**Worktree:**` 选择器冲突。
+  - `--base-ref <ref>` — 从本地解析并锁定的基线提交创建 worktree（隐含 `--worktree`，仅限单仓库计划）；多仓库计划使用各工单的 `**Base ref:** <ref>`。
   - `--parallel` — 跨不同目标仓库并行执行，同时保持同一仓库内工单串行。
   - `--light` — 单工单计划跳过独立审阅；多工单计划将 Standards 与 Spec 合并为单个 `review` 节点。
   - `--no-review` — 工单完成后直接进入 `accept` 关卡。
   - `--make-pr` — 隐含 `--worktree`；在 `accept` 通过后提交、推送并通过 `gh pr create` 创建附带验证证据的 PR。
-  - `--ship` — 隐含 `--make-pr`；持续监听 `gh pr checks`、修复分支上的 CI 失败项、以 merge commit 方式合并 PR 并清理 worktree。
+  - `--ship` — 隐含 `--make-pr`；持续监听 `gh pr checks`、修复分支上的 CI 失败项、以 merge commit 方式合并 PR，仅清理创建的 worktree，保留借用的检出目录。
 
 ### 委派层级
 
@@ -183,13 +184,51 @@ await tools.flow.start({
 
 在单一 Home Repo 工作区内协调多个本地仓库的工作：
 
-- **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录，不会自动定位当前任务分支。在节点上设置 `worktree: true` 会基于实际生效检出目录的 `HEAD` 创建分支 `iolaus/<run8>-<node>`；`/start-work --worktree` 同样从各目标检出目录的 `HEAD` 切出分支。请先核实预期基线分支：两者都不会自动选择 `origin/<prod>`。
+- **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录。
+- **新建 Flow worktree**：在代理节点设置 `worktree: true, baseRef: "origin/main"`，也可以在含 worktree 节点的 Flow 或 `team` 模板设置默认 `baseRef`，由节点按需覆盖。Flow 在接收定义时将本地引用解析为固定提交，不执行 fetch，也不切换源检出目录。重试和后续修复轮次沿用该提交。显式指定基线时，不会接管缺少匹配创建记录的已有分支或目录；已创建 worktree 的节点即使移除后重新添加，也不能用原 ID 更换基线或源目录。省略 `baseRef` 时新分支仍从有效检出目录的 `HEAD` 切出，不会自动采用生产分支。
 - **跨仓库 `/start-work` 计划**：在 `.iolaus/plans/<slug>/tickets/NN-<name>.md` 的工单中添加 `**Repo:** <alias>`（省略则指向 Home Repo）。权威计划文件始终保留在 Home Repo 中，绝不会复制到外部仓库。
   - `--parallel` 并发执行不同仓库，同时按依赖顺序串行执行同一仓库内的工单。
-  - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree。
-  - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各个仓库创建并管理 PR。
+  - 可选的 `**Worktree:** branch:<name> | path:<abs>` 借用该仓库中一个干净、未锁定且处于分支上的现有 linked worktree；拒绝 detached、缺失、prunable 或有歧义的目标。`--ship` 绝不删除借用的检出目录。
+  - 或者使用 `**Base ref:** <ref>`，从本地解析并锁定的提交创建 worktree。`--base-ref <ref>` 是仅适用于单仓库计划的命令级基线。同一仓库内 worktree 与基线选择器互斥，其他工单继承该目标，冲突配置会被拒绝。
+  - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree，除非借用已选择的检出目录。未指定基线时从有效检出目录的 `HEAD` 创建；显式基线要求分支和路径尚未占用，且不会自动 fetch。
+  - 创建前先预检所有目标，在 `iolaus.db` 中认领，并在执行期间依据持久化目标清单重新校验。工单选择器强制约束路由；`.iolaus/plans/<plan>/spec.md` 保留人类上下文，不覆盖检出目标。
+  - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各仓库创建并管理 PR。交付保留借用的 worktree，仅移除创建的交付 worktree；多仓库清理等待所有交付步骤完成。
 - **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
 - **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 即可盘点并初始化/审计 Home Repo（含可选的前端/设计与 PostgreSQL/DBA 基线检查）。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
+
+内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供 `status`、`resolve`、`create`、`bind`、`unbind`。仓库身份、本地引用、任务绑定及创建凭证持久化至 `IOLAUS_HOME/iolaus.db`，替代临时本地 Markdown 台账。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
+
+- `status` 返回仓库、worktree、绑定记录组成的有界 `items` 页，后续页通过 `nextCursor` 获取，翻页时保持过滤条件不变。各页是实时观察而非冻结快照；仅 `dirtyOnly: true` 检查脏文件计数，绑定记录始终包含 `stale`。
+- `resolve` 按分支、绝对检出路径或绑定选择器解析目标；缺失、有歧义或陈旧的目标会失败，不会悄悄改选其他目录。
+- `create` 要求主题分支（如 `task/fix`），依次使用显式 `baseRef`、配置的 `origin/<prodBranch>` 或无歧义的 origin 默认分支，不隐式采用当前 `HEAD`。仅 `fetch: true` 会先获取 origin。可选 `slug` 指定 `containerDir` 下的目录名；否则由分支转小写、斜杠替换为连字符并截取至 64 字符。预留及未确认的创建记录保留在 `iolaus.db`。
+- `bind` 对同一检出目录幂等，改绑需要 `replace: true`；`unbind` 必须提供匹配的 `expectedPath` 和 `expectedBranch`。
+- 会话目录之外的读取需要显式 `external_directory` 权限，变更还需检出目录的 `edit` 权限。规划会话、未绑定或协调态 Atlas、受调度 Flow 子节点及其后代不能变更 worktree 或绑定；规划会话也不能编排 `worktree: true` 节点。
+
+可在全局 `IOLAUS_HOME/iolaus.json` 配置可选仓库策略，通过 `homeRepo.homes[]` 按 Home Repo 分组：
+
+```json
+{
+  "homeRepo": {
+    "enabled": true,
+    "homes": [
+      {
+        "root": "/abs/home-repo",
+        "repositories": [
+          {
+            "path": "../service",
+            "prodBranch": "main",
+            "integrationBranch": "origin/dev",
+            "containerDir": "../service-wt",
+            "guardIntegrationAncestry": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`、`integrationBranch`、`containerDir`、`guardIntegrationAncestry` 均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
 
 ## 6. 内置代码工具与编辑后校验
 
@@ -207,7 +246,7 @@ await tools.flow.start({
 | 路径 | 用途 |
 | --- | --- |
 | `$IOLAUS_HOME/iolaus.json` *（默认 `~/.iolaus/iolaus.json`）* | 全局配置（功能开关、模型分配、校验规则）。缺失时自动初始化为 `{}`，绝不覆盖现有文件，启用严格 Schema 校验。 |
-| `$IOLAUS_HOME/iolaus.db` *（默认 `~/.iolaus/iolaus.db`）* | 共享 SQLite WAL 存储，用于持久化 DAG 运行、会话角色、Hephaestus 目标与验证凭证。 |
+| `$IOLAUS_HOME/iolaus.db` *（默认 `~/.iolaus/iolaus.db`）* | 共享 SQLite WAL 存储，用于持久化 DAG 运行、会话角色、Hephaestus 目标、验证凭证，以及 Home Repo 身份、绑定、创建凭证、计划目标/认领和 Flow worktree 来源。 |
 | `<project>/.iolaus/plans/` | 由 Prometheus 编写并由 `/start-work` 执行的权威计划目录（仅在写入时创建）。 |
 | `<project>/.iolaus/evidence/` | 隔离环境 QA 验收凭证与证据产物目录（仅在写入时创建）。 |
 
@@ -226,6 +265,7 @@ await tools.flow.start({
 | `gh` | `boolean` | `true` | 当 `gh` 已认证登录时，为 `librarian` 注册只读 `gh` Code Mode 工具。 |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
+| `homeRepo` | `false \| { enabled?, homes? }` | `{ enabled: true, homes: [] }` | Home Repo 同步/工具及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |

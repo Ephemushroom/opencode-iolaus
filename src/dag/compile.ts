@@ -29,6 +29,7 @@ export function compileFlowInput(raw: unknown): DagDefinition {
   }
   const { name, maxParallel, directory, reference } = input
   let definition: DagDefinition = { name, nodes,
+    ...(input.baseRef !== undefined ? { baseRef: input.baseRef } : {}),
     ...(maxParallel !== undefined ? { maxParallel } : {}),
     ...(directory !== undefined ? { directory } : {}),
     ...(reference !== undefined ? { reference } : {}),

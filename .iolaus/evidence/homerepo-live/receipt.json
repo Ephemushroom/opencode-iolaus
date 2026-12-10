@@ -1,0 +1,654 @@
+{
+  "binary": "/opt/homebrew/bin/opencode",
+  "hostVersion": "2.5.1",
+  "sdkPin": "2.4.3",
+  "results": [
+    {
+      "name": "host version",
+      "verdict": "PASS"
+    },
+    {
+      "name": "run help",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "agent: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "disabled: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mode: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "dag: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "fanin: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "fanin-serial: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "route: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "template: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: revise prompt lacks plan and review inputs"
+    },
+    {
+      "name": "template-unavailable: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ultrawork-dag: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ultrawork-gateless: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "lanes: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "momus: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "astgrep-explore: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "astgrep-rewrite: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "astgrep-deny: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mcps-librarian: live session",
+      "verdict": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: context7 query-docs missing from runtime catalog: Error: Monthly quota exceeded. Create a free API key at https://context7.com/dashboard for more requests.\n    at <program>:1:180\n\nFailed call: context7.resolve-library-id({\"libraryName\":\"react\",\"query\":\"useEffect cleanup\"})\nOther calls completed: 1. A failed script doesn't undo them."
+    },
+    {
+      "name": "mcps-off: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "gh-librarian: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "gh-explore: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "gh-off: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "explore-shell: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "looker-read-only: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "verify-edit: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "verify-off: live session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "host state isolation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "name": "mock protocol",
+      "verdict": "PASS"
+    }
+  ],
+  "before": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2",
+      "/Users/Bryan/.omo/opencode2.json": "f4261a0547834d4462b630684aaa1a2c9a0b2683c219229e411b42fc0138a51a",
+      "/Users/Bryan/.omo/omo.jsonc": "032263b264491d356e21bcd78a9db6deb19d58babc105102716b918f2a178e66"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "after": {
+    "files": {
+      "/Users/Bryan/.config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent",
+      "/Users/Bryan/.local/share/opencode/auth.json": "26ad853c32af5fd92442c34552efea22df03177d9e4d2b8454e5c3b8274e8bc2",
+      "/Users/Bryan/.omo/opencode2.json": "f4261a0547834d4462b630684aaa1a2c9a0b2683c219229e411b42fc0138a51a",
+      "/Users/Bryan/.omo/omo.jsonc": "032263b264491d356e21bcd78a9db6deb19d58babc105102716b918f2a178e66"
+    },
+    "sandboxSessions": {
+      "session": "0",
+      "session_v2": "0"
+    }
+  },
+  "processes": [
+    {
+      "name": "version",
+      "args": [
+        "--version"
+      ],
+      "pid": 54710,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "help",
+      "args": [
+        "run",
+        "--help"
+      ],
+      "pid": 54712,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "native",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Read fixture.txt and report the result."
+      ],
+      "pid": 54713,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "agent",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "sisyphus",
+        "--model",
+        "openai/gpt-5.5",
+        "Read fixture.txt and report the result."
+      ],
+      "pid": 54718,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "disabled",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Read fixture.txt and report the result."
+      ],
+      "pid": 54724,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "mode",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "/ultrawork Read fixture.txt and report the result."
+      ],
+      "pid": 54728,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "dag",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54734,
+      "code": 1,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "fanin",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54744,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "fanin-serial",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54761,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "route",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54776,
+      "code": 1,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "template",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54787,
+      "code": 1,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "template-unavailable",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54804,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "ultrawork-dag",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "/ultrawork IOLAUS_ULTRAWORK_TASK"
+      ],
+      "pid": 54809,
+      "code": 1,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "ultrawork-gateless",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "/ultrawork IOLAUS_ULTRAWORK_TASK"
+      ],
+      "pid": 54820,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "lanes",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54835,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "momus",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Run an Iolaus DAG and report the completed node result."
+      ],
+      "pid": 54848,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "astgrep-explore",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "explore",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54862,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "astgrep-rewrite",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "build",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54870,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "astgrep-deny",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "prometheus",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54878,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "mcps-librarian",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "librarian",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54885,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "mcps-off",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "librarian",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54898,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "gh-librarian",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "librarian",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 54904,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "gh-explore",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "explore",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 55261,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "gh-off",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "librarian",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 55272,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "explore-shell",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "explore",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 55277,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "looker-read-only",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "multimodal-looker",
+        "--model",
+        "openai/gpt-5.5",
+        "Read fixture.txt and report the result."
+      ],
+      "pid": 55290,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "verify-edit",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "sisyphus",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 55296,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    },
+    {
+      "name": "verify-off",
+      "args": [
+        "run",
+        "--standalone",
+        "--auto",
+        "--print-logs",
+        "--agent",
+        "sisyphus",
+        "--model",
+        "openai/gpt-5.5",
+        "Return IOLAUS_QA_DONE."
+      ],
+      "pid": 55304,
+      "code": 0,
+      "signal": null,
+      "closed": true
+    }
+  ],
+  "sandboxRemoved": true,
+  "mockClosed": true,
+  "requestCount": 136,
+  "omitted": "No user credentials or inherited environment dumps. Local mock only."
+}

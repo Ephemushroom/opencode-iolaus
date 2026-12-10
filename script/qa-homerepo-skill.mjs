@@ -145,9 +145,12 @@ try {
     const request = agent === "sisyphus" ? normal : await prompt(builtin.api, `ambient-${agent}`, agent)
     const available = request.instructions.match(/<available_skills>[\s\S]*?<\/available_skills>/)?.[0]
     assert.ok(available?.includes("demo-auto"))
-    const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "")
+    for (const id of ["homerepo", "demo-manual"]) assert.ok(!available?.includes(id), `${id} leaked into ${agent} <available_skills>`)
+    const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "").replace(/^- homerepo \(\d+ tools,[^)]*\).*$/gm, "").replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")
     assert.ok(rendered.includes("demo-auto"))
-    for (const id of ["homerepo", "demo-manual"]) assert.ok(!request.instructions.includes(id), `${id} leaked into ${agent}`)
+    for (const id of ["homerepo", "demo-manual"]) assert.ok(!rendered.includes(id), `${id} leaked into ${agent}`)
+    assert.ok(!request.instructions.includes(homerepo.description))
+    assert.ok(!request.instructions.includes(homerepo.content))
     checks.push({ name: `${agent} ambient filtering`, verdict: "PASS", session: request.session, automaticInHostAndAgent: true, manualAbsent: true })
   }
   const explicit = await prompt(builtin.api, "explicit-homerepo", "sisyphus", [{ id: "homerepo" }])

@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 +
+
+  ┃
+
+   ‹ All flows                                                              ✕
+  ✓ Home Repo parallel  ━━━━━━ 3/3 · done in 1s
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ✓ a · QA_NODE:a                                          →   »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Done · quick · ◎ openai/gpt-5.5                               │
+  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-   │
+  │            wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/  │
+  │            qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a       │
+  │  Worktree   ⎇ iolaus/9bedf555-a                                          │
+  │  Flow      Next: join                                                    │
+  │                                                                          │
+  │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db- │
+  │ and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-       │
+  │ enIWY9/repo-a-wt/iolaus-9bedf555-a                                       │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task ·...sp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qa-home-re…/sandbox-enIWY9/project:main  15 (0%) · $0.00  ctrl+p commands
+

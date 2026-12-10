@@ -64,7 +64,7 @@ export function controllerRegistry(directory: string, path = resolveDagDatabaseP
         ? `Execution directory drift for ${identity.nodeID}; expected ${expected}, got ${identity.directory}. Stop this turn.` : undefined
       return { run, node, ownerProject, directoryDrift }
     },
-    lineage(store: Pick<DagStore, "getRun" | "ownerProject">, runID: string, nodeID: string, sessionID: string): DagLineage | undefined {
+    lineage(store: Pick<DagStore, "getRun" | "ownerProject" | "planTargets">, runID: string, nodeID: string, sessionID: string): DagLineage | undefined {
       const foreign = store.getRun(runID) ? undefined : store.getRun(runID, true)
       const candidate = foreign?.nodes.find((node) => node.definition.id === nodeID)
       const directory = candidate?.execution?.directory ?? candidate?.result?.provenance.execution?.directory ?? candidate?.definition.directory ?? foreign?.definition.directory
@@ -72,7 +72,9 @@ export function controllerRegistry(directory: string, path = resolveDagDatabaseP
       if (!run || run.definition.observed) return undefined
       const node = run.nodes.find((candidate) => candidate.definition.id === nodeID)
       if (node?.execution?.sessionID !== sessionID && node?.result?.provenance.execution?.sessionID !== sessionID) return undefined
-      return run.authorizedPlan ? { ...run, atlasPlanDirectory: run.definition.directory ?? store.ownerProject(runID) } : run
+      if (!run.authorizedPlan) return run
+      const authorizedTargets = store.planTargets(runID)
+      return { ...run, atlasPlanDirectory: run.definition.directory ?? store.ownerProject(runID), atlasNodeID: nodeID, ...(authorizedTargets.length ? { authorizedTargets } : {}) }
     },
   }
 }

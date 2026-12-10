@@ -10,6 +10,33 @@ export type JsonValue = JsonPrimitive | JsonValue[] | { readonly [key: string]: 
  * fan-in kind: a join is an ordinary agent node binding `inputs: [{node: "*"}]`.
  */
 export type DagNodeKind = "agent" | "judge" | "gate"
+export interface DagBasePin {
+  readonly ref: string
+  readonly oid: string
+  readonly commonDir: string
+}
+export type PlanTargetManifest = {
+  readonly commonDir: string
+  readonly directory: string
+  readonly workingDirectory?: string
+  readonly branch?: string
+  readonly worktreeGitDir?: string
+  readonly ownership: "created" | "borrowed" | "current"
+  readonly claimID?: string
+  readonly creationID?: string
+  readonly reviewBaseOid?: string
+  readonly baseRef?: string
+  readonly prBaseBranch?: string
+  readonly prMergeBaseOid?: string
+  readonly preExistingCommits?: number
+  readonly cleanupEligible: boolean
+  readonly ticketIDs: readonly string[]
+  readonly selectors: Readonly<Record<string, { readonly repo?: string; readonly worktree?: { readonly kind: "path" | "branch"; readonly value: string }; readonly baseRef?: string }>>
+}
+export interface DagPlanTargets {
+  readonly manifests: readonly PlanTargetManifest[]
+  readonly claimIDs: readonly string[]
+}
 export type DagRunStatus = "running" | "paused" | "completed" | "failed" | "cancelled" | "interrupted"
 export type DagNodeStatus =
   | "pending"
@@ -98,9 +125,11 @@ export interface DagNodeDefinition {
   readonly fallbackModels?: readonly string[]
   /**
    * Run the child in its own git worktree on a fresh branch
-   * (`iolaus/<run>-<node>`) cut from the node's effective directory at HEAD. Agent nodes only.
+   * (`iolaus/<run>-<node>`) cut from the pinned base or the effective directory's HEAD. Agent nodes only.
    */
   readonly worktree?: boolean
+  readonly baseRef?: string
+  readonly basePin?: DagBasePin
   readonly directory?: string
   readonly reference?: string
   /**
@@ -139,6 +168,7 @@ export interface DagLoop {
 
 export interface DagDefinition {
   readonly name: string
+  readonly baseRef?: string
   /**
    * An observed run records native subagent calls instead of scheduling them:
    * nodes are ordered by time and nested by parent, have no data-dependency
@@ -194,6 +224,8 @@ export interface SessionReusedFrom {
 
 export interface DagExecutionRef {
   readonly nodeID: string
+  readonly createdFromRef?: string
+  readonly createdFromOid?: string
   readonly attempt: number
   readonly sessionID: string
   readonly identity?: DagExecutionIdentity

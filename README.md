@@ -73,12 +73,13 @@ Bare `heavy` / `light` only apply immediately after the mode prefix when followe
 - **Hephaestus**: Autonomous goal loop on any model. Every top-level request sets or updates the active goal in `iolaus.db`, resuming automatically when the session would go idle (up to `50` continuations, pausing after `3` consecutive tool-less turns). Active owned subagents, image, Code Mode, and video jobs finish before the loop decides. Uses `get_goal`, `create_goal`, and `update_goal` (`complete` / `paused` / `active`).
 - **Prometheus**: Read-only planner owning `/hyperplan`. May write only under `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, and `docs/adr/`. All other writes, shell commands, applied codemods, and non-planning Flow templates are blocked, and spawned children inherit read-only planning constraints. Plans follow `.iolaus/plans/<slug>/spec.md` plus `tickets/NN-<name>.md` with `**Blocked by:** None` or ticket IDs.
 - **Atlas**: Plan executor owning `/start-work <plan>`. Read-only outside an authorized `/start-work` run. Validates the plan, spawns one fresh Atlas session per ticket in `Blocked by` order, runs Momus Standards and Spec reviews in parallel, applies a single `fix` pass on failure (reusing the ticket's session on single-ticket plans), and pauses at an `accept` gate. Flags:
-  - `--worktree [path]` — runs in an isolated Git worktree on branch `iolaus/<plan>`.
+  - `--worktree [path]` — creates an isolated Git worktree on branch `iolaus/<plan>`, unless a ticket selects an existing worktree. An explicit path is single-repository only and conflicts with a ticket's `**Worktree:**` selector.
+  - `--base-ref <ref>` — creates from a locally resolved pinned base (implies `--worktree`, single-repository plans only); use per-ticket `**Base ref:** <ref>` for multiple repositories.
   - `--parallel` — executes distinct target repositories concurrently while serializing tickets within each repository.
   - `--light` — skips independent review on single-ticket plans or merges Standards and Spec into one `review` node on multi-ticket plans.
   - `--no-review` — sends finished tickets directly to the `accept` gate.
   - `--make-pr` — implies `--worktree`; commits, pushes, and opens a verification-backed PR via `gh pr create` after `accept`.
-  - `--ship` — implies `--make-pr`; watches `gh pr checks`, fixes CI failures on the branch, merges via merge commit, and removes the worktree.
+  - `--ship` — implies `--make-pr`; watches `gh pr checks`, fixes CI failures on the branch, merges via merge commit, and removes created worktrees while preserving borrowed checkouts.
 
 ### Delegation Hierarchy
 
@@ -183,13 +184,51 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 
 Coordinate work across multiple local repositories from a single Home Repo workspace:
 
-- **Flow Target Routing**: Pass `reference: "<alias>"` or an absolute `directory` on a Flow definition, template, or individual agent node (must match the project repository, a registered local reference, or one of their Git worktrees; Git-source references are rejected for execution). To target an existing task worktree, pass both `reference: "<alias>"` and `directory: "<abs-worktree-path>"`, without `worktree: true`; an alias alone resolves to its configured checkout, not automatically to the active task branch. Setting `worktree: true` on a node branches `iolaus/<run8>-<node>` from the effective checkout's `HEAD`; `/start-work --worktree` likewise branches from each target checkout's `HEAD`. Verify the intended base branch first: neither automatically selects `origin/<prod>`.
+- **Flow Target Routing**: Pass `reference: "<alias>"` or an absolute `directory` on a Flow definition, template, or individual agent node (must match the project repository, a registered local reference, or one of their Git worktrees; Git-source references are rejected for execution). To target an existing task worktree, pass both `reference: "<alias>"` and `directory: "<abs-worktree-path>"`, without `worktree: true`; an alias alone resolves to its configured checkout.
+- **New Flow Worktrees**: Set `worktree: true, baseRef: "origin/main"` on an agent node, or set `baseRef` once on a Flow or `team` template with worktree nodes. A node's `baseRef` overrides the default. Each ref is resolved locally at admission, without fetching or switching the source checkout. Retries and loop fixes use the pinned commit, even if the ref moves. Explicit-base mode never adopts a pre-existing branch or directory without its matching creation receipt. Once materialized, a node's source cannot be amended, even by removing and re-adding its ID. Without `baseRef`, new branches still start from the effective checkout's `HEAD`, not automatically from production.
 - **Cross-Repo `/start-work` Plans**: Add `**Repo:** <alias>` to a ticket in `.iolaus/plans/<slug>/tickets/NN-<name>.md` (omit to target the Home Repo). The plan remains authoritative in the Home Repo and is never copied into external repositories.
   - `--parallel` runs distinct repositories concurrently while serializing same-repo tickets in dependency order.
-  - `--worktree` creates one `<repo>-wt/iolaus-<plan>` worktree per repository on `iolaus/<plan>`.
-  - `--make-pr` / `--ship` open and manage one PR per repository after the `accept` gate passes.
+  - Optional `**Worktree:** branch:<name> | path:<abs>` borrows one existing clean, unlocked linked worktree on a branch. It must belong to the selected repository; detached, missing, prunable and ambiguous targets are refused. Borrowed checkouts are never removed on `--ship`.
+  - Alternatively, `**Base ref:** <ref>` creates a worktree from a locally resolved pinned commit. `--base-ref <ref>` supplies the command-level base for single-repository plans only. Worktree and base selectors are mutually exclusive per repository; other tickets in that repository inherit the target, and conflicts are rejected.
+  - `--worktree` creates one `<repo>-wt/iolaus-<plan>` worktree per repository on `iolaus/<plan>` unless borrowing a selected checkout. Without an explicit base, creation uses the effective checkout's `HEAD`; explicit bases require an unused branch and path and do not fetch.
+  - All targets are preflighted before creation, claimed in `iolaus.db`, and revalidated against the persisted target manifest during execution. Ticket selectors enforce routing; `.iolaus/plans/<plan>/spec.md` records human context, not a checkout override.
+  - `--make-pr` / `--ship` open and manage one PR per repository after the `accept` gate passes. Shipping preserves borrowed worktrees and removes only created delivery worktrees; multi-repository cleanup waits for all shipping steps.
 - **Reference MCPs & Structural Search**: Attaching a registered local reference automatically loads its `mcp.servers` from `opencode.json` / `opencode.jsonc` according to `referenceMcp` (`"remote-only"` default, `"all"` to allow local commands, or `false`). `ast_grep` tools also accept `reference: "<alias>"` (read-only/dry-run on Git references).
 - **Opt-In `@homerepo` Skill**: Attach `@homerepo` manually in a prompt to inventory and bootstrap/audit a Home Repo (including optional frontend/design and PostgreSQL/DBA baselines). Because `autoinvoke` is `false`, it adds zero ambient prompt overhead when unused.
+
+The built-in `tools.homerepo` Code Mode namespace provides `status`, `resolve`, `create`, `bind`, and `unbind` when enabled and the host reference registry is available. Repository identities, local references, task bindings and creation receipts persist in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown ledgers. Before writing to a reference, prefer `tools.homerepo.status` / `tools.homerepo.resolve`, or inspect `git -C <ref> worktree list` and plan context. Select a repository with `{ reference: "alias" }` or `{ self: true }`. Bindings use `{ task: "slug" }`, `{ session: true }`, or `{ plan: "slug" }` scopes; a plan binding requires a valid Home Repo plan. Manual bindings do not override explicit Flow targets or `/start-work` ticket selectors.
+
+- `status` returns a bounded `items` page of repository, worktree, and binding records, with `nextCursor` when more remain. Keep filters unchanged while paging; pages are live observations, not a frozen snapshot. Dirty counts are inspected only with `dirtyOnly: true`. Binding records always include `stale`.
+- `resolve` accepts a branch, absolute checkout path, or binding selector. Missing, ambiguous, and stale targets fail rather than silently selecting another checkout.
+- `create` requires a topic branch such as `task/fix`. Its base is an explicit `baseRef`, configured `origin/<prodBranch>`, or an unambiguous origin default, never an implicit current checkout HEAD. `fetch: true` fetches origin first; otherwise there is no fetch. A supplied `slug` names the directory under `containerDir`; otherwise the branch is lowercased, slashes become hyphens, and the name is capped at 64 characters. Reservations and unresolved creations remain in `iolaus.db`.
+- `bind` is idempotent for the same checkout and requires `replace: true` for a different binding. `unbind` requires matching `expectedPath` and `expectedBranch`.
+- Reads require explicit `external_directory` permission outside the session directory; mutations also require `edit` on the checkout. Planning sessions, unbound/orchestrating Atlas, and scheduled Flow children or their descendants cannot mutate worktrees or bindings. Planning sessions also cannot author `worktree: true` Flow nodes.
+
+Configure optional repository policy in global `IOLAUS_HOME/iolaus.json`, grouped by Home Repo in `homeRepo.homes[]`:
+
+```json
+{
+  "homeRepo": {
+    "enabled": true,
+    "homes": [
+      {
+        "root": "/abs/home-repo",
+        "repositories": [
+          {
+            "path": "../service",
+            "prodBranch": "main",
+            "integrationBranch": "origin/dev",
+            "containerDir": "../service-wt",
+            "guardIntegrationAncestry": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Each home requires an absolute `root`; `repositories` is optional and defaults to `[]`. Each repository requires `path`; `prodBranch`, `integrationBranch`, `containerDir` and `guardIntegrationAncestry` are optional. Repository `path` and `containerDir` may be absolute or relative to the canonical `root`, not the current working directory. Paths are values, never JSON keys, and are canonicalized; duplicate home roots or duplicate repository paths within a home are rejected, including symlink aliases. Edit global policy only with explicit user approval. The ancestry guard requires the selected base to be an ancestor of production. Set `homeRepo: false` (or `{ enabled: false }`) to disable synchronization and tool registration; this does not change the legacy Flow HEAD default.
 
 ## 6. Built-in Code Tools & Post-Edit Verification
 
@@ -207,7 +246,7 @@ Coordinate work across multiple local repositories from a single Home Repo works
 | Path | Purpose |
 | --- | --- |
 | `$IOLAUS_HOME/iolaus.json` *(default `~/.iolaus/iolaus.json`)* | Global configuration (features, models, verification). Provisioned as `{}` if missing; never overwritten; strict schema validation. |
-| `$IOLAUS_HOME/iolaus.db` *(default `~/.iolaus/iolaus.db`)* | Shared SQLite WAL store for DAG runs, session roles, Hephaestus goals, and verification receipts. |
+| `$IOLAUS_HOME/iolaus.db` *(default `~/.iolaus/iolaus.db`)* | Shared SQLite WAL store for DAG runs, session roles, Hephaestus goals, verification receipts, and Home Repo identities, bindings, creation receipts, plan targets/claims and Flow worktree sources. |
 | `<project>/.iolaus/plans/` | Authoritative plans written by Prometheus and executed by `/start-work` (created only when written). |
 | `<project>/.iolaus/evidence/` | Isolated QA receipts and evidence artifacts (created only when written). |
 
@@ -226,6 +265,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | `gh` | `boolean` | `true` | Register read-only `gh` Code Mode tools for `librarian` when `gh` is authenticated. |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
+| `homeRepo` | `false \| { enabled?, homes? }` | `{ enabled: true, homes: [] }` | Home Repo synchronization/tools and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | Post-edit verification (`timeoutMs` default `120000`; `commentPattern: null` disables comment check). |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | Maximum concurrent nodes per DAG run (run `maxParallel` can lower but not exceed it). |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | Allow one final same-session continuation on the owner session's model after chain/retry exhaustion. |

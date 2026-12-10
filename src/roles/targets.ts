@@ -1,11 +1,16 @@
+import { randomUUID } from "node:crypto"
+import { lstatSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { resolve } from "node:path"
-import { canonicalProject } from "../shared/paths"
-import type { DagReference } from "../dag/directory"
-import type { DagDefinition } from "../dag/types"
-import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from "../dag/worktree"
-import type { Plan } from "./plan"
 import { PLANS_DIR } from "../config/home"
+import type { HomeRepoRepositoryConfig } from "../config/options"
+import type { DagReference } from "../dag/directory"
+import type { DagBasePin, DagDefinition, DagPlanTargets, PlanTargetManifest } from "../dag/types"
+import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from "../dag/worktree"
+import { inspectRepository, inspectWorktreeAt, isAncestor, listWorktrees, localBranchExists, proposedPrHistory, resolveBaseRef, validateBranchName, type RepositoryInfo } from "../homerepo/git"
+import { canonicalProject, canonicalTargetPath } from "../shared/paths"
+import type { HomeRepoStore } from "../state/home-repo-store"
+import type { Plan, PlanTicket } from "./plan"
 import { compilePlan, gitHead, type Delivery, type StartWorkArgs } from "./startwork"
 
 export interface PlanRepository {
@@ -15,6 +20,7 @@ export interface PlanRepository {
   readonly reference?: string
   readonly directory: string
   readonly base?: string
+  readonly branch?: string
   readonly delivery?: Delivery
 }
 
@@ -25,50 +31,178 @@ export interface PlanTargets {
   readonly tickets: ReadonlyMap<string, PlanRepository>
 }
 
-export function prepareStartWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[] = []): { readonly definition: DagDefinition; readonly deliveries: readonly Delivery[] } {
-  const routed = plan.tickets.some((ticket) => ticket.repo !== undefined)
-  const errors = [...new Set(plan.tickets.flatMap((ticket) => {
-    if (!ticket.repo) return []
+interface PreparationOptions {
+  readonly store?: HomeRepoStore
+  readonly repositories?: readonly HomeRepoRepositoryConfig[]
+  readonly claimID?: string
+  readonly now?: () => number
+}
+
+interface Group {
+  identity: string
+  directory: string
+  info?: RepositoryInfo
+  tickets: PlanTicket[]
+  directories: Set<string>
+}
+
+function groupTickets(plan: Plan, owner: string, references: readonly DagReference[]): Group[] {
+  const errors = new Set<string>(), groups = new Map<string, Group>(), observed = new Map<string, RepositoryInfo | undefined>()
+  for (const ticket of plan.tickets) {
     const reference = references.find((entry) => entry.name === ticket.repo)
-    return !reference ? [`Unknown repo alias: ${ticket.repo}`] : reference.source.type !== "local" ? [`Repo alias ${ticket.repo} is a git reference; /start-work requires local references`] : []
-  }))]
-  if (errors.length) throw new Error(errors.join("\n"))
-  const owner = canonicalProject(directory)
-  const sources = plan.tickets.map((ticket) => {
-    const path = ticket.repo ? references.find((entry) => entry.name === ticket.repo)!.path : directory
-    const canonical = canonicalProject(path)
-    const root = repositoryRoot(canonical)
-    return { ticket, directory: canonical, root, identity: root ?? canonical }
+    if (ticket.repo && !reference) { errors.add(`Unknown repo alias: ${ticket.repo}`); continue }
+    if (reference && reference.source.type !== "local") { errors.add(`Repo alias ${ticket.repo} is a git reference; /start-work requires local references`); continue }
+    const directory = canonicalProject(reference?.path ?? owner)
+    if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) { errors.add(`Missing target directory: ${directory}`); continue }
+    if (!observed.has(directory)) observed.set(directory, inspectRepository(directory))
+    const info = observed.get(directory), identity = info?.commonDir ?? repositoryRoot(directory) ?? directory
+    const group = groups.get(identity) ?? { identity, directory, info, tickets: [], directories: new Set<string>() }
+    group.tickets.push(ticket); group.directories.add(directory); groups.set(identity, group)
+  }
+  if (errors.size) throw new Error([...errors].join("\n"))
+  return [...groups.values()]
+}
+
+function selectBorrowed(group: Group) {
+  const trees = listWorktrees(group.directory)
+  const selected = group.tickets.flatMap(({ id, worktree }) => {
+    if (!worktree) return []
+    const matches = trees.filter((tree) => worktree.kind === "branch" ? tree.branch === worktree.value : tree.canonicalPath === canonicalTargetPath(worktree.value))
+    const tree = matches[0]
+    if (matches.length !== 1 || !tree.accessible || !tree.canonicalPath || tree.role !== "linked" || tree.detached || tree.locked || tree.prunable || tree.missing || !tree.branch)
+      throw new Error(`Ticket ${id}: ${worktree.kind}:${worktree.value} must select one live, accessible, unlocked linked worktree on a branch in ${group.directory}`)
+    return [{ id, tree }]
   })
-  const unique = sources.filter((source, index) => sources.findIndex((other) => other.identity === source.identity) === index)
-  if (args.parallel && unique.length < 2) throw new Error("--parallel runs tickets in different repositories concurrently; single-repo /start-work shares one working tree. Use **Repo:** targets in two repositories, or /team for parallel worktrees in one repo")
-  if (args.worktreePath && unique.length > 1) throw new Error("--worktree <path> applies to a single repository; omit the path for multi-repo plans so each repository gets its own default worktree")
-  if (!args.worktree && sources.some((source) => unique.find((target) => target.identity === source.identity)!.directory !== source.directory))
-    throw new Error("Aliases of the same repository target different working directories; use --worktree to share one delivery worktree, or point those aliases at the same directory")
-  if (args.worktree) {
-    const missing = unique.filter((source) => !source.root)
-    if (missing.length) throw new Error(`--worktree needs a git repository for every target: ${missing.map((source) => source.directory).join(", ")}`)
+  const first = selected[0]
+  for (const { id, tree } of selected.slice(1)) if (tree.canonicalPath !== first.tree.canonicalPath || tree.branch !== first.tree.branch || tree.worktreeGitDir !== first.tree.worktreeGitDir)
+    throw new Error(`Tickets ${first.id} and ${id} select different worktrees of the same repository`)
+  const live = inspectWorktreeAt(first.tree.canonicalPath!, true)
+  if (!live || live.role !== "linked" || live.detached || !live.branch || !live.headOid || live.commonDir !== group.identity || live.topLevel !== first.tree.canonicalPath
+    || live.branch !== first.tree.branch || live.worktreeGitDir !== first.tree.worktreeGitDir) throw new Error(`Selected checkout changed: ${first.tree.path}`)
+  if (live.dirtyCount !== 0) throw new Error(`Borrowed worktree must be clean: ${live.topLevel}`)
+  return { ...live, branch: live.branch, headOid: live.headOid }
+}
+
+interface Target {
+  directory: string
+  checkout: string
+  branch?: string
+  basePin?: DagBasePin
+  delivery?: Delivery
+  worktreeGitDir?: string
+}
+
+function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs, targetAware: boolean, config?: HomeRepoRepositoryConfig, store?: HomeRepoStore): Target {
+  const { info, directory, tickets } = group
+  const selected = tickets.some((ticket) => ticket.worktree)
+  const bases = new Set(tickets.flatMap((ticket) => ticket.baseRef ? [ticket.baseRef] : []))
+  if (args.baseRef) bases.add(args.baseRef)
+  if (selected && bases.size) throw new Error(`**Worktree:** and **Base ref:** or --base-ref cannot be combined in ${directory}`)
+  if (bases.size > 1) throw new Error(`Conflicting base refs in ${directory}: ${[...bases].join(", ")}`)
+  const [baseRef] = bases
+  if (!selected && !args.worktree && !baseRef) {
+    if (group.directories.size > 1) throw new Error("Aliases of the same repository target different working directories; use --worktree or select one linked worktree")
+    const checkout = info?.topLevel ?? directory, live = info && inspectWorktreeAt(checkout, false)
+    if (info && !live) throw new Error(`Cannot inspect checkout identity at ${checkout}`)
+    return { directory, checkout, branch: live?.branch, worktreeGitDir: live?.worktreeGitDir }
+  }
+  if (!info) throw new Error(`--worktree needs a git repository for every target: ${directory}`)
+  const pr = args.makePr || args.ship, prod = config?.prodBranch ?? info.detectedDefaultBranch ?? (info.originCandidates.length === 1 ? info.originCandidates[0].slice(7) : undefined)
+  const prBaseBranch = pr ? prod : undefined
+  if (prBaseBranch) resolveBaseRef(directory, `refs/remotes/origin/${prBaseBranch}`)
+  const delivery = { root: info.mainRoot, pr, ship: args.ship, ...(prBaseBranch ? { prBaseBranch } : {}) }
+  if (selected) {
+    const live = selectBorrowed(group)
+    if (pr && ["main", "master", "dev", "develop", prod, config?.integrationBranch?.replace(/^origin\//, "")].includes(live.branch)) throw new Error(`Cannot deliver from protected branch ${live.branch}`)
+    if (pr && !prBaseBranch) throw new Error(`Cannot determine PR base branch for borrowed worktree ${live.topLevel}`)
+    return { directory: live.topLevel, checkout: live.topLevel, branch: live.branch, worktreeGitDir: live.worktreeGitDir,
+      delivery: { ...delivery, directory: live.topLevel, branch: live.branch, ownership: "borrowed", cleanupEligible: false, reviewBaseOid: live.headOid,
+        ...(prBaseBranch ? proposedPrHistory(directory, live.headOid, prBaseBranch) : {}) } }
   }
   const branch = `iolaus/${plan.slug}`
-  const used = new Set<string>()
-  const repositories: PlanRepository[] = unique.map((source) => {
-    const label = source.ticket.repo ?? "home"
-    const stem = label.toLowerCase().replace(/[^a-z0-9-]/g, "-")
-    let id = stem
-    for (let suffix = 2; used.has(id); suffix++) id = `${stem}-${suffix}`
-    used.add(id)
-    let effective = source.directory
-    let delivery: Delivery | undefined
-    if (args.worktree) {
-      effective = args.worktreePath ? resolve(directory, args.worktreePath.replace(/^~(?=\/|$)/, homedir())) : defaultWorktreePath(source.root!, routed ? `iolaus-${plan.slug}` : plan.slug)
-      ensureWorktree(source.directory, effective, branch)
-      if (source.directory === owner) copyInto(directory, effective, `${PLANS_DIR}/${plan.slug}`)
-      delivery = { directory: effective, branch, root: source.root!, pr: args.makePr, ship: args.ship }
+  validateBranchName(branch, "create")
+  const path = args.worktreePath ? resolve(owner, args.worktreePath.replace(/^~(?=\/|$)/, homedir())) : defaultWorktreePath(info.mainRoot, targetAware ? `iolaus-${plan.slug}` : plan.slug)
+  const effective = canonicalTargetPath(path), exists = lstatSync(path, { throwIfNoEntry: false }), hasBranch = localBranchExists(directory, branch)
+  const basePin = baseRef ? { ref: baseRef, oid: resolveBaseRef(directory, baseRef), commonDir: info.commonDir } : undefined
+  if (basePin) {
+    if (exists || hasBranch) throw new Error(`Explicit base ref requires an absent worktree path and branch: ${effective}, ${branch}`)
+    if (store?.getCreationByPath(effective) || store?.getCreationByBranch(info.commonDir, branch)) throw new Error(`An existing creation receipt reserves ${effective} or ${branch}`)
+    if (config?.guardIntegrationAncestry && (!prod || !isAncestor(directory, basePin.oid, resolveBaseRef(directory, `refs/remotes/origin/${prod}`)))) throw new Error(`Base ${baseRef} is not a verified ancestor of production`)
+  } else if (exists) {
+    const live = inspectWorktreeAt(effective, false)
+    if (!live || live.role !== "linked" || live.commonDir !== info.commonDir || live.branch !== branch) throw new Error(`${effective} is not a linked worktree on ${branch} in ${directory}`)
+  } else if (hasBranch) {
+    if (listWorktrees(directory).some((tree) => tree.branch === branch)) throw new Error(`Branch ${branch} already checked out elsewhere`)
+  } else if (!info.hasCommits) throw new Error(`No HEAD commit in ${directory}`)
+  if (pr && branch === prBaseBranch) throw new Error(`PR head and base both name ${branch}`)
+  return { directory: effective, checkout: effective, branch, basePin, delivery: { ...delivery, directory: effective, branch, ownership: "created", cleanupEligible: true } }
+}
+
+export function prepareStartWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[] = [], options: PreparationOptions = {}): DagPlanTargets & {
+  readonly definition: DagDefinition; readonly deliveries: readonly Delivery[]; readonly releaseClaims: () => void
+} {
+  const owner = canonicalProject(directory), groups = groupTickets(plan, owner, references)
+  const targetAware = Boolean(args.baseRef) || plan.tickets.some((ticket) => ticket.repo !== undefined || ticket.worktree !== undefined || ticket.baseRef !== undefined)
+  if (args.parallel && groups.length < 2) throw new Error("--parallel runs tickets in different repositories concurrently; single-repo /start-work shares one working tree. Use **Repo:** targets in two repositories, or /team for parallel worktrees in one repo")
+  if (args.worktreePath && groups.length > 1) throw new Error("--worktree <path> applies to a single repository; omit the path for multi-repo plans")
+  if (args.worktreePath && plan.tickets.some((ticket) => ticket.worktree)) throw new Error("--worktree <path> conflicts with **Worktree:**")
+  if (args.baseRef && groups.length > 1) throw new Error("--base-ref applies to a single repository")
+  const configs = new Map<string, HomeRepoRepositoryConfig>()
+  for (const config of options.repositories ?? []) if (canonicalProject(config.homeRoot) === owner) {
+    const common = inspectRepository(config.repoRoot)?.commonDir
+    if (!common) throw new Error(`Cannot identify configured repository ${config.repoRoot}`)
+    if (configs.has(common)) throw new Error(`Multiple configurations identify ${common}`)
+    configs.set(common, config)
+  }
+  const batchID = options.claimID ?? randomUUID()
+  const targets = groups.map((group, index) => ({ group, target: preflight(group, plan, owner, args, targetAware, configs.get(group.identity), options.store), claimID: index ? `${batchID}:${index}` : batchID }))
+  if (new Set(targets.map(({ target }) => target.checkout)).size !== targets.length) throw new Error("Multiple repositories target the same checkout path")
+  const { store } = options, now = options.now ?? Date.now
+  const claims = targets.map(({ group, target, claimID }) => ({ claimID, homeRoot: owner, plan: plan.slug, commonDir: group.identity, targetPath: target.checkout }))
+  try { store?.reservePlanClaims(claims, now()) } catch (error) {
+    if ((error as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") throw new Error(`A checkout is already claimed by another plan: ${claims.map((claim) => claim.targetPath).join(", ")}`, { cause: error })
+    throw error
+  }
+  const claimIDs = store ? claims.map((claim) => claim.claimID) : []
+  const releaseClaims = () => store?.releasePreparingClaims(claimIDs, now())
+  try {
+    if (store) for (const { group, target } of targets) {
+      if (target.delivery?.ownership !== "borrowed") continue
+      const claimed = selectBorrowed(group)
+      if (claimed.topLevel !== target.directory || claimed.branch !== target.branch || claimed.worktreeGitDir !== target.worktreeGitDir || claimed.headOid !== target.delivery.reviewBaseOid)
+        throw new Error(`Borrowed checkout changed before reservation: ${target.directory}`)
     }
-    return { identity: source.identity, id, label, ...(source.ticket.repo ? { reference: source.ticket.repo } : {}), directory: canonicalProject(effective), base: gitHead(effective), ...(delivery ? { delivery } : {}) }
-  })
-  const deliveries = repositories.flatMap((target) => target.delivery ? [target.delivery] : [])
-  if (!routed) return { definition: compilePlan(plan, repositories[0].base, deliveries[0], undefined, args), deliveries }
-  const tickets = new Map(sources.map((source) => [source.ticket.id, repositories.find((target) => target.identity === source.identity)!]))
-  return { definition: compilePlan(plan, undefined, undefined, { planRoot: owner, parallel: args.parallel ?? false, repositories, tickets }, args), deliveries }
+    const manifests: PlanTargetManifest[] = [], repositories: PlanRepository[] = [], tickets = new Map<string, PlanRepository>()
+    for (const { group, target, claimID } of targets) {
+      let { delivery, worktreeGitDir } = target
+      if (delivery?.ownership === "created") {
+        const ensured = ensureWorktree(group.directory, target.directory, delivery.branch, target.basePin ? { basePin: target.basePin, store, ownerKind: "plan", ownerKey: claimID } : undefined)
+        const live = inspectWorktreeAt(target.directory, false)
+        if (!live || live.role !== "linked" || live.commonDir !== group.identity || live.topLevel !== target.directory || live.branch !== delivery.branch || !live.headOid
+          || live.worktreeGitDir !== ensured.worktreeGitDir || (target.basePin && live.headOid !== target.basePin.oid)) throw new Error(`Created worktree changed: ${target.directory}`)
+        worktreeGitDir = live.worktreeGitDir
+        if (!targetAware && group.directory === owner) copyInto(owner, target.directory, `${PLANS_DIR}/${plan.slug}`)
+        delivery = { ...delivery, branch: live.branch, reviewBaseOid: live.headOid, ...(ensured.creationID ? { creationID: ensured.creationID } : {}) }
+      }
+      const reference = group.tickets[0].repo, label = reference ?? "home", stem = label.toLowerCase().replace(/[^a-z0-9-]/g, "-")
+      let id = stem
+      for (let suffix = 2; repositories.some((entry) => entry.id === id); suffix++) id = `${stem}-${suffix}`
+      const base = delivery?.reviewBaseOid ?? gitHead(target.directory)
+      const repository = { identity: group.identity, id, label, reference, directory: target.directory, base, branch: target.branch, delivery }
+      repositories.push(repository)
+      for (const ticket of group.tickets) tickets.set(ticket.id, repository)
+      manifests.push({ commonDir: group.identity, directory: target.checkout, ...(target.branch ? { branch: target.branch } : {}), ...(worktreeGitDir ? { worktreeGitDir } : {}),
+        ...(store ? { claimID } : {}),
+        ...(target.directory !== target.checkout ? { workingDirectory: target.directory } : {}),
+        ownership: delivery?.ownership ?? "current", cleanupEligible: delivery?.cleanupEligible ?? false, ...(base ? { reviewBaseOid: base } : {}),
+        ...(target.basePin ? { baseRef: target.basePin.ref } : {}), ...(delivery?.creationID ? { creationID: delivery.creationID } : {}),
+        ...(delivery?.prBaseBranch ? { prBaseBranch: delivery.prBaseBranch } : {}), ...(delivery?.prMergeBaseOid ? { prMergeBaseOid: delivery.prMergeBaseOid, preExistingCommits: delivery.preExistingCommits! } : {}),
+        ticketIDs: group.tickets.map(({ id }) => id), selectors: Object.fromEntries(group.tickets.flatMap(({ id, repo, worktree, baseRef }) => repo || worktree || baseRef
+          ? [[id, { ...(repo ? { repo } : {}), ...(worktree ? { worktree } : {}), ...(baseRef ? { baseRef } : {}) }]] : [])) })
+    }
+    const deliveries = repositories.flatMap((target) => target.delivery ? [target.delivery] : [])
+    const definition = targetAware ? compilePlan(plan, undefined, undefined, { planRoot: owner, parallel: args.parallel ?? false, repositories, tickets }, args)
+      : compilePlan(plan, repositories[0].base, deliveries[0], undefined, args)
+    return { definition, deliveries, manifests, claimIDs, releaseClaims }
+  } catch (error) { releaseClaims(); throw error }
 }

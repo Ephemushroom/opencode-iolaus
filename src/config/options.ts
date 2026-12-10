@@ -1,8 +1,24 @@
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, type AgentName, type CategoryName, type ModeName } from "../prompts/catalog"
+import { isAbsolute, resolve } from "node:path"
+import { canonicalTargetPath } from "../shared/paths"
 
 export const MCP_NAMES = ["context7", "grep_app"] as const
 export type McpName = (typeof MCP_NAMES)[number]
 export type ClaimReceiptMode = "off" | "shadow" | "nudge"
+
+export interface HomeRepoRepositoryConfig {
+  homeRoot: string
+  repoRoot: string
+  prodBranch?: string
+  integrationBranch?: string
+  containerDir?: string
+  guardIntegrationAncestry?: boolean
+}
+
+export interface HomeRepoConfig {
+  enabled: boolean
+  repositories: readonly HomeRepoRepositoryConfig[]
+}
 
 export interface Options {
   enabled: boolean
@@ -22,6 +38,7 @@ export interface Options {
   defaultConcurrency: number
   rescue: { ownerModel: boolean }
   claimReceipt: { mode: ClaimReceiptMode; maxNudges: number }
+  homeRepo: HomeRepoConfig
 }
 
 function selection<T extends string>(value: unknown, allowed: readonly T[], name: string): T[] {
@@ -33,7 +50,7 @@ function selection<T extends string>(value: unknown, allowed: readonly T[], name
 }
 
 export function parseOptions(input: Record<string, unknown>): Options {
-  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue", "claimReceipt"].includes(key))
+  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue", "claimReceipt", "homeRepo"].includes(key))
   if (unknown.length) throw new TypeError(`Unknown Iolaus options: ${unknown.join(", ")}`)
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") {
     throw new TypeError("Iolaus enabled must be a boolean")
@@ -81,7 +98,54 @@ export function parseOptions(input: Record<string, unknown>): Options {
     defaultConcurrency: ((background as { defaultConcurrency?: number } | undefined)?.defaultConcurrency) ?? 5,
     rescue: { ownerModel: typeof rescue === "object" && rescue !== null && "ownerModel" in rescue && rescue.ownerModel === true },
     claimReceipt,
+    homeRepo: parseHomeRepo(input.homeRepo),
   }
+}
+
+function parseHomeRepo(value: unknown): HomeRepoConfig {
+  if (value === undefined) return { enabled: true, repositories: [] }
+  if (value === false) return { enabled: false, repositories: [] }
+  const object = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("Iolaus homeRepo must contain objects")
+    if (Object.keys(input).some((key) => !keys.includes(key))) throw new TypeError("Unknown Iolaus homeRepo option")
+    return input as Record<string, unknown>
+  }
+  const config = object(value, ["enabled", "homes"])
+  if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new TypeError("Iolaus homeRepo.enabled must be a boolean")
+  if (config.homes !== undefined && !Array.isArray(config.homes)) throw new TypeError("Iolaus homeRepo.homes must be an array")
+  const path = (input: unknown, name: string, homeRoot?: string): string => {
+    if (typeof input !== "string" || !input.trim() || (homeRoot === undefined && !isAbsolute(input)) || /[\x00-\x1f\x7f-\x9f]/.test(input)) throw new TypeError(`Iolaus homeRepo.${name} must be ${homeRoot === undefined ? "an absolute" : "a nonempty"} path without control characters`)
+    return canonicalTargetPath(homeRoot === undefined ? input : resolve(homeRoot, input))
+  }
+  const branch = (input: unknown, name: string): string | undefined => {
+    if (input === undefined) return undefined
+    if (typeof input !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(input) || input.includes("..") || input.includes("//") || /[./]$|\.lock$/.test(input) || input.startsWith("refs/")
+      || input.split("/").some((part) => part.startsWith(".") || part.endsWith(".lock"))
+      || (input.startsWith("origin/") && (name === "prodBranch" || !/^[A-Za-z0-9]/.test(input.slice(7))))) {
+      throw new TypeError(`Iolaus homeRepo.${name} must be a short branch name${name === "integrationBranch" ? " or origin/<branch>" : ""}`)
+    }
+    return input
+  }
+  const seenHomes = new Set<string>()
+  const repositories = (config.homes as unknown[] | undefined ?? []).flatMap((entry): HomeRepoRepositoryConfig[] => {
+    const home = object(entry, ["root", "repositories"])
+    const homeRoot = path(home.root, "root")
+    if (seenHomes.has(homeRoot)) throw new TypeError("Duplicate Iolaus homeRepo home root")
+    seenHomes.add(homeRoot)
+    if (home.repositories !== undefined && !Array.isArray(home.repositories)) throw new TypeError("Iolaus homeRepo.homes[].repositories must be an array")
+    const seenRepositories = new Set<string>()
+    return (home.repositories as unknown[] | undefined ?? []).map((entry): HomeRepoRepositoryConfig => {
+      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry"])
+      const repoRoot = path(repo.path, "path", homeRoot)
+      if (seenRepositories.has(repoRoot)) throw new TypeError("Duplicate Iolaus homeRepo repository")
+      seenRepositories.add(repoRoot)
+      if (repo.guardIntegrationAncestry !== undefined && typeof repo.guardIntegrationAncestry !== "boolean") throw new TypeError("Iolaus homeRepo.guardIntegrationAncestry must be a boolean")
+      return { homeRoot, repoRoot, prodBranch: branch(repo.prodBranch, "prodBranch"), integrationBranch: branch(repo.integrationBranch, "integrationBranch"),
+        ...(repo.containerDir === undefined ? {} : { containerDir: path(repo.containerDir, "containerDir", homeRoot) }),
+        ...(repo.guardIntegrationAncestry === undefined ? {} : { guardIntegrationAncestry: repo.guardIntegrationAncestry as boolean }) }
+    })
+  })
+  return { enabled: config.enabled !== false, repositories }
 }
 
 function parseClaimReceipt(value: unknown): Options["claimReceipt"] {

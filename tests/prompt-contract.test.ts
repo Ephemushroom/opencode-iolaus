@@ -19,6 +19,8 @@ import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from ".
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
 import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/dynamic-agent-tool-categorization"
 import { homerepoSkill } from "../src/skills"
+import { PLAN_FORMAT } from "../src/config/plan-format"
+import { ROLE_CONTRACTS } from "../src/roles/contract"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -163,18 +165,30 @@ test("homerepo audits checkout baselines and plans task-owned worktree routing b
   expect(inventory).toMatch(/Round 1: propose normalizing clean base checkouts or isolating\s+active WIP, without silently moving\/deleting worktrees or discarding changes/)
   const tooling = content.split("**Worktree Governance & Tooling.**")[1].split("**Frontend & Design Bootstrap.**")[0]
   expect(tooling).toMatch(/When Core\/Secondary repos have active `\*-wt\/`/)
-  for (const target of ["`scripts/`", "`<home>/.agents/skills/`", "checking duplicate IDs", ".iolaus/plans/<plan>/spec.md", "gitignored `.iolaus/worktrees.local.md`"]) expect(tooling).toContain(target)
+  for (const target of ["`scripts/`", "`<home>/.agents/skills/`", "checking duplicate IDs", ".iolaus/plans/<plan>/spec.md", "IOLAUS_HOME/iolaus.db", "IOLAUS_HOME/iolaus.json", "homeRepo.homes[]", "manual CLI fallback"]) expect(tooling).toContain(target)
+  for (const name of ["status", "resolve", "create", "bind", "unbind"]) expect(tooling).toContain(`tools.homerepo.${name}`)
+  expect(tooling).toMatch(/edit it only with explicit user approval/)
+  expect(tooling).toMatch(/replacing ad-hoc local Markdown\s+ledgers/)
+  expect(tooling).not.toContain(".iolaus/worktrees.local.md")
+  expect(tooling).toMatch(/bindings alone do not override execution targets/)
   expect(tooling).toMatch(/audit main-checkout baselines.*after fetching `origin`, create task worktrees\s+from `origin\/<prod>` instead of local `HEAD`/)
   expect(tooling).toContain("only after Step 3 approval")
   const proposal = content.split("## Step 3:")[1].split("## Step 4:")[0]
   expect(proposal).toMatch(/Clean-Reference Rule.*keep `references` main checkouts on clean default\s+release branches as read-only base anchors/)
   expect(proposal).toMatch(/Route implementation into `\*-wt\/`\s+task worktrees rather than editing a shared\/dirty main checkout/)
-  expect(proposal).toMatch(/Worktree Resolution Order.*resolve the task worktree from plan\/local task\s+state and `git -C <ref-path> worktree list` first/)
-  expect(proposal).toMatch(/fetch `origin`\s+and branch from `origin\/<prod>` \(or an explicitly approved integration line\)\s+into `<repo>-wt\/<topic>`/)
+  const resolution = proposal.split("**Worktree Resolution Order:**")[1].split("Include Iolaus entry points:")[0]
+  for (const name of ["status", "resolve", "create", "bind"]) expect(resolution).toContain(`tools.homerepo.${name}`)
+  for (const option of ["git -C <ref-path> worktree list", "fetch `origin`", "origin/<prod>", "<repo>-wt/<topic>", "baseRef", "iolaus.db"]) expect(resolution).toContain(option)
+  expect(resolution).toMatch(/preserve active WIP and leave\s+cleanup for approval/)
   expect(proposal).toMatch(/pass BOTH\s+`reference: "<alias>"` and `directory: "<abs-worktree-path>"`.*\s+omitting `worktree: true`/)
   expect(proposal).toMatch(/verify the effective base directory's `HEAD` matches the intended\s+base branch/)
   expect(proposal).toMatch(/document target worktrees and base branches in `\.iolaus\/plans\/<plan>\/spec.md`/)
   expect(proposal).toContain("The spec records intent, not a routing override")
+  expect(proposal).toMatch(/ticket selectors enforce checkout\s+routing/)
+  for (const option of ["baseRef", "team", "**Worktree:** branch:<name> | path:<abs>", "**Base ref:** <ref>", "--base-ref <ref>"]) expect(proposal).toContain(option)
+  expect(proposal).toMatch(/clean linked worktree, never removed on `--ship`/)
+  expect(proposal).toContain("single-repository plans only")
+  expect(proposal).toMatch(/Worktree and base selectors are mutually exclusive\s+per repository/)
   expect(proposal).toMatch(/external `\*\*Repo:\*\*` deliveries needing isolation, pass `--worktree` \(or\s+`--make-pr`\/`--ship`, which imply it\)/)
   const apply = content.split("## Step 4:")[1]
   expect(apply).toContain("Alongside `git status`, report baseline/worktree audit findings")
@@ -346,7 +360,29 @@ test("Home Repo contracts resolve existing task worktrees and verify fresh branc
     expect(routing).toMatch(/existing task worktree, pass `directory: "<abs-worktree-path>"` \(optionally paired with `reference: "<alias>"`\) and omit `worktree: true`/)
     expect(routing).toMatch(/Before setting `worktree: true` or using `team`, verify the effective directory's `HEAD` matches the intended base branch/)
     expect(routing).toContain("`worktree: true` cuts from `HEAD`, not automatically from the default release branch")
+    for (const option of ["tools.homerepo.resolve", "tools.homerepo.status", "tools.homerepo.create", "tools.homerepo.bind", "iolaus.db", "baseRef"]) expect(routing).toContain(option)
+    expect(routing).toContain("when `tools.homerepo` is available in Code Mode")
+    expect(routing).toContain("permitted non-Flow implementation session")
+    expect(routing).toContain("bindings do not override Flow targets")
+    expectNoAbsentTools(routing, "Home Repo routing")
   }
+})
+
+test("Atlas and plan contracts distinguish borrowed targets from pinned-base creation", () => {
+  for (const contract of [ROLE_CONTRACTS.atlas!, PLAN_FORMAT]) {
+    for (const option of ["**Repo:**", "**Worktree:**", "branch:<", "path:<", "**Base ref:** <ref>", "--base-ref <ref>", "--ship"]) expect(contract).toContain(option)
+    expect(contract).toMatch(/existing clean linked worktree/)
+    expect(contract).toMatch(/never removed on --ship/)
+    expect(contract).toContain("locally resolved pinned base")
+    expect(contract).toContain("single-repository plan")
+    expect(contract).toContain("mutually exclusive per repository")
+    expect(contract).toMatch(/(?:its other tickets|other tickets in that repository) inherit the target/)
+    expect(contract).toMatch(/[Tt]icket selectors enforce checkout routing/)
+    expectNoAbsentTools(contract, "plan target contract")
+  }
+  expect(ROLE_CONTRACTS.atlas).toContain("--make-pr implies --worktree")
+  expect(ROLE_CONTRACTS.atlas).toContain("--ship implies --make-pr")
+  expect(ROLE_CONTRACTS.atlas).toContain("removes only created worktrees, preserving borrowed checkouts")
 })
 
 test("ultrawork directives consume only leading options and preserve task text", () => {

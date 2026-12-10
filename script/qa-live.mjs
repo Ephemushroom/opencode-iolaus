@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
        call = undefined
        text = /this is the revised plan/i.test(messageText) ? "Looks right.\nVERDICT: PASS" : "Step 2 has no verification.\nVERDICT: FAIL"
      } else if (active.template && (messageText.includes("Write the work plan") || /the reviewer rejected the plan/i.test(messageText))) {
-       call = undefined; text = messageText.includes("rejected") ? "IOLAUS_PLAN_V2" : "IOLAUS_PLAN_V1"
+       call = undefined; text = /the reviewer rejected the plan/i.test(messageText) ? "IOLAUS_PLAN_V2" : "IOLAUS_PLAN_V1"
      } else if (active.template && messageText.includes("Execute the approved plan")) {
        call = undefined; text = "IOLAUS_EXECUTED"
      } else if (childNode) {
