@@ -8,9 +8,10 @@ import type { DialogActions } from "./dialog-actions"
 import { IconButton, iconButtonPixelSupport } from "./icon-button"
 import type { DetailLayout } from "./layout"
 import { ModelIcon } from "./model-icon"
+import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
-  calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, displayNodeName, nodeDetailLocation,
-  nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelations,
+  calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
+  nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, parseQuestionOptions, questionPhaseLabel, resultLabel,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
@@ -142,13 +143,13 @@ export function NodeDetails(props: {
           return <>
             <box flexDirection="column" flexShrink={0}>
               <box flexDirection="row" width="100%" justifyContent="space-between">
-                <box flexDirection="row" flexShrink={1}>
+                <box flexDirection="row" flexShrink={1} minWidth={0}>
                   <Show when={layout().mode === "page"}>
                     <text flexShrink={0} fg={theme().text.action.primary.base} onMouseUp={(event) => { if (event.button === 0) props.onClose() }}>‹ Graph</text>
                     <text flexShrink={0} fg={theme().text.muted}>{"  "}</text>
                   </Show>
                   <text flexShrink={0} fg={nodeStatusColor(node(), theme(), context.themeMode)} attributes={1}>{`${nodeLiveGlyph(node(), frame())} `}</text>
-                  <text flexShrink={1} wrapMode="none" truncate fg={theme().text.base} attributes={1}>{displayNodeName(node(), run().observed).heading}</text>
+                  <InlineMarkdownText flexShrink={1} minWidth={0} fg={theme().text.base} bold theme={theme()} mode={context.themeMode} parts={nodeDisplayParts(node(), run().observed).heading} />
                 </box>
                 <box flexDirection="row" flexShrink={0} marginLeft={1} gap={pixelButtons().supported ? 0 : 1}>
                   <Show when={hasSession()}><IconButton kind="open" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().collapseHover} onPress={() => void open()} /></Show>
@@ -258,9 +259,9 @@ export function NodeDetails(props: {
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Receipt</text>
                   <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
                 </box>}</Show>
-                <Show when={nodeRelations(node(), run(), { narrow: layout().mode === "page" })}>{(label) => <box flexDirection="row">
+                <Show when={nodeRelationsParts(node(), run(), { narrow: layout().mode === "page" })}>{(parts) => <box flexDirection="row">
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{run().observed ? "Calls" : "Flow"}</text>
-                  <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>
+                  <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} fg={theme().text.base} theme={metaTheme()} mode={context.themeMode} parts={parts()} />
                 </box>}</Show>
               </box>
               <Show when={node().question}>{(question) => {

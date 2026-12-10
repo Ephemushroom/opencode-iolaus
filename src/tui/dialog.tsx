@@ -12,9 +12,10 @@ import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
 import { measureCellWidth } from "./measure"
 import { RunHeader, measureRunHeader } from "./run-header"
+import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   calibratedTheme, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
-  resolveDetailTab, runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DetailTab,
+  resolveDetailTab, runDialogAlertColor, runDoingSummaryParts, showRunDoingSummary, type DetailTab,
 } from "./view"
 
 export function DagDialog(props: {
@@ -178,7 +179,7 @@ export function DagDialog(props: {
       <Show when={run()}>{(value) => {
         return <>
         <Show when={showRunDoingSummary(value())}><box flexDirection="row" width="100%">
-          <text flexShrink={1} wrapMode="none" truncate fg={runDialogAlertColor(value(), theme(), context.themeMode)}>{runDoingSummary(value())}</text>
+          <InlineMarkdownText flexShrink={1} fg={runDialogAlertColor(value(), theme(), context.themeMode)} semantic theme={theme()} mode={context.themeMode} parts={runDoingSummaryParts(value())} />
         </box></Show>
         <box flexDirection="row" width="100%" height={bodyHeight()} flexShrink={0} marginTop={1} gap={layout().mode === "split" ? SPLIT_GAP : 0}>
           <FlowGraph context={context} theme={theme} run={value} current={current} selected={selected}

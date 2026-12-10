@@ -5,9 +5,10 @@ import { measureCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
 import { pixelCapsuleCols } from "./capsule-raster"
+import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, isActiveRun,
-  runDisplayTitle, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
+  runDisplayTitle, runDisplayTitleParts, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
   runStatusColor, runStatusGlyph, type DagTheme, type DagViewRun, type RunListFilter,
 } from "./view"
 
@@ -75,7 +76,7 @@ export function RunListRow(props: {
       <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={kindIcon()} text={kindText()}
         width={badgeWidth(kindText(), kindIcon(), kindTextWidth())} fallbackWidth={kindTextWidth()} rounded={props.rounded} surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, kind())} />
       <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={1}>
-        <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={props.selected ? 1 : 0} fg={runLabelColor(props.run, rowTheme(), props.context.themeMode)}>{runDisplayTitle(props.run)}</text>
+        <InlineMarkdownText flexShrink={1} minWidth={0} bold={props.selected} fg={runLabelColor(props.run, rowTheme(), props.context.themeMode)} semantic={runLabelColor(props.run, rowTheme(), props.context.themeMode) !== rowTheme().text.base} theme={rowTheme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} />
         <Show when={suffix()}><text flexShrink={0} fg={rowTheme().text.faint ?? rowTheme().text.muted}>{suffix()}</text></Show>
       </box>
       <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={progress().icon} text={progress().text} width={badgeWidth(progress().text, progress().icon, progressTextWidth())} fallbackWidth={progressTextWidth()} rounded={props.rounded}

@@ -3,6 +3,7 @@ import { RGBA } from "@opentui/core"
 import { createTerminalCapabilities } from "@opentui/core/testing"
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { inlineMarkdownPlainText, inlinePartsText, parseInlineMarkdown } from "../src/tui/inline-markdown.ts"
 import {
   activityLine,
   borderTitle,
@@ -20,6 +21,11 @@ import {
   dialogLayers,
   dialogNodes,
   displayNodeName,
+  nodeDisplayParts,
+  nodeRelationsParts,
+  runDisplayTitleParts,
+  runActivityParts,
+  runDoingSummaryParts,
   formatDisplayPath,
   elapsed,
   filterRuns,
@@ -115,6 +121,66 @@ const run: DagViewRun = { runID: "r1", name: "plan-review: task", generation: 2,
   node("plan", "completed"), node("review", "completed", ["plan"], { kind: "judge" }), node("revise", "skipped", ["review"]),
   node("approve", "waiting_approval", ["review", "rereview"], { kind: "gate", prompt: "Approve?" }), node("execute", "pending", ["approve"]),
 ] }
+
+test("inline titles parse formatting, nesting, escapes, code runs and links without block syntax", () => {
+  expect(parseInlineMarkdown("plain **bold** *italic* ***both*** ~~old~~")).toEqual([
+    { text: "plain " }, { text: "bold", bold: true }, { text: " " }, { text: "italic", italic: true },
+    { text: " " }, { text: "both", bold: true, italic: true }, { text: " " }, { text: "old", strike: true },
+  ])
+  expect(parseInlineMarkdown("__bold__ _italic_ ___both___")).toEqual(parseInlineMarkdown("**bold** *italic* ***both***"))
+  expect(parseInlineMarkdown("**bold *italic* `code`**")).toEqual([
+    { text: "bold ", bold: true }, { text: "italic", bold: true, italic: true }, { text: " ", bold: true }, { text: "code", bold: true, code: true },
+  ])
+  expect(parseInlineMarkdown("*a **b***")).toEqual([{ text: "a ", italic: true }, { text: "b", italic: true, bold: true }])
+  expect(parseInlineMarkdown("~~**gone**~~")).toEqual([{ text: "gone", strike: true, bold: true }])
+  expect(parseInlineMarkdown("`` `x` **literal** ``")).toEqual([{ text: "`x` **literal**", code: true }])
+  expect(parseInlineMarkdown("`   `")).toEqual([{ text: "   ", code: true }])
+  expect(parseInlineMarkdown("` a  `")).toEqual([{ text: "a ", code: true }])
+  expect(inlineMarkdownPlainText("`a``b` ``c`d``")).toBe("a``b c`d")
+  expect(inlineMarkdownPlainText("before\r\nafter\nend")).toBe("before after end")
+  for (const punctuation of "\\`*_~[]()#-+.!{}<>:;=/?@|^&%$\"'") expect(inlineMarkdownPlainText(`\\${punctuation}`)).toBe(punctuation)
+  expect(parseInlineMarkdown('[**label** `code`](https://example.test/a(b) "title")')).toEqual([
+    { text: "label", bold: true, link: "https://example.test/a(b)" }, { text: " ", link: "https://example.test/a(b)" }, { text: "code", code: true, link: "https://example.test/a(b)" },
+  ])
+  expect(inlineMarkdownPlainText('[a [b]](<https://example.test/a(b)> "title")')).toBe("a [b]")
+  expect(parseInlineMarkdown("[outer [inner](url)](target)")).toEqual([{ text: "outer [inner](url)", link: "target" }])
+  for (const text of ["# Heading", "1. item", "- item", "> quote", "---", "2 * 3 * 4", "**unclosed", "`unclosed", "``unclosed`", "[label]", "[label]()", "[label](url", "[label](url no-title)", "~~ spaced ~~"]) {
+    expect(parseInlineMarkdown(text)).toEqual([{ text }])
+  }
+})
+
+test("inline underscores preserve ASCII and Unicode identifiers at every delimiter width", () => {
+  for (const text of ["model_api_selection", "zoombo_home", "api_v1_test", "a__b__c", "a___b___c", "中文_测试_标题", "é_foo_bar", "𝔘_foo_bar", "_foo_bar", "a_b_", "__foo__bar", "___foo___bar"]) {
+    expect(inlineMarkdownPlainText(text)).toBe(text)
+  }
+  expect(inlineMarkdownPlainText("(_name_) [_value_] ___ok___")).toBe("(name) [value] ok")
+  expect(inlineMarkdownPlainText("a **b** c")).toBe("a b c")
+})
+
+test("title parts retain literal IDs and structural prefixes without changing legacy helper shapes", () => {
+  const titled = node("step_*_1", "waiting_approval", [], { title: "**Approve** `model_api_selection`" })
+  const current = { ...run, name: "**Release** `v1`", nodes: [titled] }
+  const parts = nodeDisplayParts(titled)
+  expect(parts.primary).toEqual([{ text: "step_*_1" }])
+  expect(inlinePartsText(parts.heading, true)).toBe("step_*_1 · Approve model_api_selection")
+  expect(inlinePartsText(parts.heading)).toBe(displayNodeName(titled).heading)
+  expect(inlinePartsText(runDisplayTitleParts(current), true)).toBe("Release v1")
+  expect(inlinePartsText(runActivityParts(current), true)).toBe("awaiting approval: Approve model_api_selection")
+  expect(inlinePartsText(runDoingSummaryParts(current), true)).toBe("Awaiting approval: step_*_1 · Approve model_api_selection")
+  for (const status of ["paused", "running", "failed", "completed", "cancelled"]) {
+    const value = { ...current, status }
+    expect(inlinePartsText(runDoingSummaryParts(value))).toBe(runDoingSummary(value))
+    expect(inlinePartsText(runActivityParts(value))).toBe(runActivity(value))
+  }
+  const parent = node("1-parent", "completed", [], { title: "**Parent**" })
+  const child = node("2-child", "running", [parent.id], { title: "`Child`" })
+  const calls = { ...current, observed: true, nodes: [parent, child] }
+  expect(inlinePartsText(nodeDisplayParts(parent, true).heading, true)).toBe("#1 Parent")
+  expect(inlinePartsText(nodeRelationsParts(child, calls, { narrow: true })!, true)).toBe("Parent: #1 Parent")
+  expect(inlinePartsText(nodeRelationsParts(child, calls, { narrow: true })!)).toBe(nodeRelations(child, calls, { narrow: true })!)
+  expect(inlinePartsText(runDisplayTitleParts(calls), true)).toBe("Parent (+1)")
+  expect(inlinePartsText(runActivityParts({ ...current, nodes: [{ ...titled, title: undefined }] }), true)).toBe("awaiting approval: step_*_1")
+})
 
 test("Calls deduplicate only IDs derived from their title, including truncated and non-ASCII slugs", () => {
   for (const [id, title] of [["1-explore-foo", "Explore foo"], ["2-subagent", "检查目录"], ["3-abcdefghijklmnopqrstuvwxyz012345", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]]) {

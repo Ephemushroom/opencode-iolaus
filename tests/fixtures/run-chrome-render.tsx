@@ -9,8 +9,9 @@ import { ComposerLine } from "../../src/tui/composer-line"
 import { RunHeader, measureRunHeader } from "../../src/tui/run-header"
 import { Progress } from "../../src/tui/progress"
 import { AllFlowsBack } from "../../src/tui/list-chrome"
+import { InlineMarkdownText } from "../../src/tui/inline-markdown.tsx"
 import { capsuleVerticalBounds } from "../../src/tui/capsule-raster"
-import { runDialogAlertColor, runDoingSummary, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+import { runDialogAlertColor, runDoingSummaryParts, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
 const setup = await createTestRenderer({ width: 180, height: 12 })
@@ -41,7 +42,7 @@ try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
     <box flexDirection="row" justifyContent="space-between"><AllFlowsBack context={context} theme={theme()} onBack={() => {}} /><text>✕</text></box>
     <RunHeader run={run()} context={context} theme={theme()} now={31000} layout={layout()} />
-    <Show when={showRunDoingSummary(run())}><text fg={runDialogAlertColor(run(), theme(), mode())}>{runDoingSummary(run())}</text></Show>
+    <Show when={showRunDoingSummary(run())}><InlineMarkdownText theme={theme()} mode={mode()} semantic fg={runDialogAlertColor(run(), theme(), mode())} parts={runDoingSummaryParts(run())} /></Show>
     <text>BODY</text>
     <ComposerLine run={run()} context={context} theme={theme()} now={31000} width={width()} onOpen={() => {}} />
     <Progress run={run()} context={context} theme={theme()} />
@@ -160,6 +161,18 @@ try {
   assert.deepEqual(activity.fg.toInts(), glyph.fg.toInts())
   assert.notDeepEqual(activity.fg.toInts(), theme().text.muted.toInts())
   const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
+  setRun({ ...live, name: "**Migration** `api_v1_test`", nodes: [{ ...live.nodes[0], title: "Migration api_v1_test" }] })
+  await setup.flush()
+  const markdownLines = setup.captureCharFrame().split("\n")
+  assert.match(markdownLines[1], /Migration api_v1_test {2}━━━━━━/)
+  assert.equal(markdownLines[3].match(/Migration api_v1_test/g)?.length, 1, "composer deduplicates visible text rather than syntax")
+  assert.doesNotMatch(markdownLines[1] + markdownLines[3], /\*\*|`/)
+  assert.deepEqual(layout(), measureRunHeader({ ...run(), name: "Migration api_v1_test" }, width(), 31000, (text) => measureEditText(text, { widthMethod: renderer.widthMethod })))
+  setRun({ ...live, status: "paused", nodes: [{ ...agent, id: "step_*_1", title: "**Approve** `api_v1_test`", status: "waiting_approval", kind: "gate" }] })
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Awaiting approval: step_\*_1 · Approve api_v1_test/)
+  assert.match(setup.captureCharFrame(), /awaiting approval: Approve api_v1_test/)
+  assert.doesNotMatch(setup.captureCharFrame(), /\*\*|`/)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const observed of [false, true]) for (const nextWidth of [150, 40]) {
     renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
