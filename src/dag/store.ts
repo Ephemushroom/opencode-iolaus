@@ -1,9 +1,10 @@
 import type { Database } from "bun:sqlite"
 import { randomUUID } from "node:crypto"
 import { databasePath, openDatabase } from "../state/database"
+import { HomeRepoStore } from "../state/home-repo-store"
 import { canonicalProject } from "../shared/paths"
 import { canonicalJson } from "./canonical-json"
-import type { DagAction, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
+import type { DagAction, DagBasePin, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagPlanTargets, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
 import { noticeFor } from "./notices"
 
 type RunRow = { run_id: string; owner_session_id: string; name: string; definition_json: string; fingerprint: string; generation: number; status: DagRunRecord["status"]; created_at: number; updated_at: number }
@@ -19,6 +20,9 @@ type NodeRow = { run_id: string; node_id: string; node_json: string; fingerprint
 const OPEN = new Set<DagRunRecord["status"]>(["running", "paused"])
 const BASE_REVISION = Symbol("dag.baseRevision")
 type PersistedRun = DagRunRecord & { [BASE_REVISION]?: number }
+export function sameRunRevision(left: PersistedRun, right: PersistedRun): boolean {
+  return left[BASE_REVISION] === right[BASE_REVISION]
+}
 export class DagWriteConflict extends Error {}
 export type QuestionMutation = { readonly next: DagQuestion; readonly previous?: DagQuestion }
 type QuestionRow = {
@@ -55,6 +59,7 @@ export class DagStore {
   readonly path: string
   readonly project: string
   private readonly db: Database
+  private readonly home: HomeRepoStore
   /**
    * What this connection knows the database holds for each open run: one stamp per stored row, and the same
    * stamp on the record object that was read from or written to it. A record carrying its row's current stamp is
@@ -70,15 +75,29 @@ export class DagStore {
     this.path = path
     this.project = canonicalProject(project)
     this.db = openDatabase(path)
+    this.home = new HomeRepoStore(path, this.db)
   }
 
   close(): void { this.db.close() }
 
-  createRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], notices = false): readonly DagEvent[] {
+  planTargets(runID: string): readonly PlanTargetManifest[] {
+    return this.home.getPlanTargets(runID).map((row) => row.target as PlanTargetManifest)
+  }
+
+  reconcileClaims(): void { this.home.reconcileClaims() }
+
+  createRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], notices = false, planTargets?: DagPlanTargets): readonly DagEvent[] {
     const committed = this.transaction(() => {
       this.db.run("INSERT INTO dag_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [run.runID, this.project, run.ownerSessionID, run.name, canonicalJson(run.definition), run.fingerprint, run.generation, run.status, run.createdAt, run.updatedAt])
       if (run.authorizedPlan && run.authorizedAtlasNodes) this.db.run("INSERT INTO dag_authorizations VALUES (?, ?, ?)", [run.runID, run.authorizedPlan, canonicalJson(run.authorizedAtlasNodes)])
-      for (const node of run.nodes) this.writeNode(run.runID, node)
+      if (run.authorizedPlan && planTargets?.manifests.length) {
+        this.home.savePlanTargets(run.runID, planTargets.manifests.map((target) => ({ commonDir: target.commonDir, target })))
+        if (planTargets.claimIDs.length || planTargets.manifests.some((target) => target.claimID)) {
+          if (planTargets.manifests.some((target, index) => target.claimID !== planTargets.claimIDs[index])) throw new Error("Plan claim does not match the manifest")
+          this.home.activatePlanClaims(planTargets.claimIDs, run.runID, run.createdAt, { homeRoot: this.project, plan: run.authorizedPlan, targets: planTargets.manifests })
+        }
+      }
+      for (const node of run.nodes) this.writeNode(run.runID, node, run.definition.directory ?? this.project)
       return this.writeEvents(run, events, notices)
     })
     ;(run as PersistedRun)[BASE_REVISION] = 0
@@ -98,6 +117,10 @@ export class DagStore {
       const base = (run as PersistedRun)[BASE_REVISION]
       const changed = base === undefined ? 0 : this.db.run("UPDATE dag_run_revisions SET revision = revision + 1 WHERE run_id = ? AND revision = ?", [run.runID, base]).changes
       if (changed !== 1) throw new DagWriteConflict("Stale DAG run: read the current run before saving")
+      if (run.authorizedPlan) {
+        if (OPEN.has(run.status)) this.home.reacquireRunClaims(run.runID, run.updatedAt)
+        else this.home.releaseClaimsByRun(run.runID, run.updatedAt)
+      }
       const known = this.rows.get(run.runID)
       fresh = known?.definition === undefined || this.stamps.get(run.definition) !== known.definition
       if (fresh) {
@@ -112,7 +135,7 @@ export class DagStore {
       for (const node of run.nodes) {
         const stamp = this.stamps.get(node)
         if (stamp !== undefined && stamp === known?.nodes.get(node.definition.id)) continue
-        this.writeNode(run.runID, node)
+        this.writeNode(run.runID, node, run.definition.directory ?? project)
         written.push(node)
       }
       for (const request of steering) this.saveSteering(request)
@@ -224,7 +247,7 @@ export class DagStore {
   }
 
   listRuns(ownerSessionID?: string, options: ListRunsOptions = {}): readonly DagRunRecord[] {
-    const conditions = ["project = ?", ...(ownerSessionID === undefined ? [] : ["owner_session_id = ?"]), ...(options.open ? ["status NOT IN ('completed', 'failed', 'cancelled')"] : [])]
+    const conditions = ["project = ?", ...(ownerSessionID === undefined ? [] : ["owner_session_id = ?"]), ...(options.open ? ["status IN ('running', 'paused')"] : [])]
     const params: Array<string | number> = [this.project, ...(ownerSessionID === undefined ? [] : [ownerSessionID])]
     if (options.cursor) {
       conditions.push("(updated_at, run_id) < (?, ?)")
@@ -340,7 +363,23 @@ export class DagStore {
     return this.db.query("SELECT 1 FROM dag_runs WHERE run_id = ? AND project = ?").get(runID, this.project) !== null
   }
 
-  private writeNode(runID: string, node: DagNodeRecord): void {
+  worktreeSources(runID: string) {
+    const rows = this.db.query<{ node_id: string; directory: string; pin_json: string | null; materialized: number }, [string]>(
+      "SELECT node_id, directory, pin_json, materialized FROM dag_worktree_sources WHERE run_id = ?").all(runID)
+    return new Map(rows.map((row) => [row.node_id, { directory: row.directory, pin: row.pin_json ? parse<DagBasePin>(row.pin_json) : undefined, materialized: Boolean(row.materialized) }]))
+  }
+
+  markWorktreeMaterialized(runID: string, nodeID: string, directory: string, pin?: DagBasePin): void {
+    const updated = this.db.run(`UPDATE dag_worktree_sources SET materialized = 1
+      WHERE run_id = ? AND node_id = ? AND directory = ? AND pin_json IS ?`, [runID, nodeID, directory, pin ? canonicalJson(pin) : null])
+    if (!updated.changes) throw new Error(`Worktree source changed during creation: ${nodeID}`)
+  }
+
+  private writeNode(runID: string, node: DagNodeRecord, runDirectory: string): void {
+    if (node.definition.worktree) this.db.run(`INSERT INTO dag_worktree_sources VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(run_id,node_id) DO UPDATE SET directory=excluded.directory, pin_json=excluded.pin_json, materialized=excluded.materialized
+      WHERE dag_worktree_sources.materialized = 0`, [runID, node.definition.id, node.definition.directory ?? runDirectory,
+      node.definition.basePin ? canonicalJson(node.definition.basePin) : null, Number(Boolean(node.execution?.directory || node.result))])
     if (node.recovery) this.db.run("INSERT INTO dag_node_recovery VALUES (?, ?, ?) ON CONFLICT(run_id, node_id) DO UPDATE SET value_json = excluded.value_json", [runID, node.definition.id, canonicalJson(node.recovery)])
     if (node.runtime) this.db.run("INSERT INTO dag_node_runtime VALUES (?, ?, ?) ON CONFLICT(run_id, node_id) DO UPDATE SET value_json = excluded.value_json", [runID, node.definition.id, canonicalJson(node.runtime)])
     else this.db.run("DELETE FROM dag_node_runtime WHERE run_id = ? AND node_id = ?", [runID, node.definition.id])

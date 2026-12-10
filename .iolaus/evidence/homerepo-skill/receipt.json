@@ -10,26 +10,26 @@
       "id": "homerepo",
       "path": "skill://homerepo/SKILL.md",
       "autoinvoke": false,
-      "contentSha256": "8a31aa943e80bf6d5d248d6244d0b1f52ee0bcb84f101f7aecec97625c1347c4"
+      "contentSha256": "b723d92329a2e856c51ef153b7278e81a45f900194cbd5c6c3a0f6e353f9cefe"
     },
     {
       "name": "sisyphus ambient filtering",
       "verdict": "PASS",
-      "session": "ses_da14f49a4ffeLU2apV36pU0UOe",
+      "session": "ses_da03ed1edffe96t9dTu7jsYAL2",
       "automaticInHostAndAgent": true,
       "manualAbsent": true
     },
     {
       "name": "hephaestus ambient filtering",
       "verdict": "PASS",
-      "session": "ses_da14f47e6ffeOVVHvm1IlR1ObL",
+      "session": "ses_da03ed00dffe7F37l0o9xJFNed",
       "automaticInHostAndAgent": true,
       "manualAbsent": true
     },
     {
       "name": "explicit skill attachment",
       "verdict": "PASS",
-      "session": "ses_da14f4771ffepjMBRMy6K94roJ",
+      "session": "ses_da03ecf9fffecaKHpr5N3hipVh",
       "completeBodyDelivered": true
     },
     {
@@ -47,7 +47,7 @@
     {
       "name": "user override precedence and invocation",
       "verdict": "PASS",
-      "session": "ses_da14f466bffeWLgwg44nb41zs0"
+      "session": "ses_da03ece9effePGcR9YxXYqa8fu"
     },
     {
       "name": "registration traces",
@@ -91,7 +91,7 @@
     "sandboxRemoved": true,
     "hostConfigUnchanged": true
   },
-  "pluginSha256": "1399fc75f31e34f0daff5f592ae8d4c80bc2b8fc7cc246255f59d2b972c7276c",
+  "pluginSha256": "dfa0e0e10d2a48f2c9511dd47af38681ea5193be1f7fa5d20c74c7659875212b",
   "limitations": [
     "Local mock provider verifies host-delivered skill content and visibility, not external model compliance with the interactive workflow."
   ]

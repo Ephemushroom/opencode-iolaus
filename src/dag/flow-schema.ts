@@ -1,10 +1,12 @@
 import { z } from "zod"
+import { baseRef, absPath } from "../homerepo/schema"
 import { DagValidationError } from "./errors"
 import { MAX_LOOP_ROUNDS } from "./loop"
 import { DAG_TEMPLATE_NAMES } from "./templates"
 import type { DagCondition } from "./types"
 
 const text = z.string().min(1).regex(/\S/, "Must not be blank")
+const baseRefSchema = baseRef.describe("Local Git base ref (e.g. origin/main) to pin for new worktree nodes. A node overrides the Flow default; no fetch is performed.")
 const positive = z.number().int().min(1)
 const strings = z.array(text)
 const condition: z.ZodType<DagCondition> = z.lazy(() => z.union([
@@ -28,6 +30,7 @@ export const flowNodeSchema = z.strictObject({
   when: condition.optional(),
   maxAttempts: positive.optional(),
   worktree: z.boolean().optional(),
+  baseRef: baseRefSchema.optional(),
   reference: text.optional(),
   directory: text.optional(),
   review: z.literal(true).optional(),
@@ -53,6 +56,7 @@ const review = z.strictObject({
 })
 
 export const flowInputSchema = z.strictObject({
+  baseRef: baseRefSchema.optional(),
   name: text.describe("Concise, human-readable flow title shown in the flow list and header (in the user's language)."),
   stages: z.array(z.union([flowNodeSchema, z.array(flowNodeSchema).min(1)])).min(1).optional()
     .describe("Sequential stages; an array within a stage runs in parallel. Implicit edges bind the preceding stage's results, except on gates."),
@@ -68,6 +72,7 @@ export const flowInputSchema = z.strictObject({
 })
 
 export const flowTemplateSchema = z.strictObject({
+  baseRef: baseRefSchema.optional(),
   template: z.enum(DAG_TEMPLATE_NAMES), task: text,
   name: text.optional().describe("Optional human-readable flow title shown in the flow list and header (in the user's language)."),
   reviewer: text.optional(), executor: text.optional(), lead: text.optional(),
@@ -91,7 +96,9 @@ export const flowControlSchema = z.strictObject({
 })
 
 export const flowDefinitionSchema = z.strictObject({
+  baseRef: baseRefSchema.optional(),
   name: text, nodes: z.array(z.strictObject({
+    basePin: z.strictObject({ ref: baseRefSchema, oid: z.string().regex(/^(?:[\da-f]{40}|[\da-f]{64})$/i), commonDir: absPath }).optional(),
     ...flowNodeSchema.omit({ after: true, inputs: true }).shape,
     dependsOn: strings, inputs: bindings.optional(), fallbackModels: strings.optional(), modelFromLane: z.literal(true).optional(),
   })),

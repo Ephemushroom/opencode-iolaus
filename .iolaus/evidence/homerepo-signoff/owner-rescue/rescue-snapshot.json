@@ -1,0 +1,272 @@
+{
+  "run": {
+    "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+    "ownerSessionID": "ses_da066b267ffeWr2VacQSFu10DS",
+    "name": "rescue",
+    "definition": {
+      "name": "rescue",
+      "nodes": [
+        {
+          "agent": "deep-low",
+          "dependsOn": [],
+          "fallbackModels": [
+            "openai/gpt-b"
+          ],
+          "id": "work",
+          "model": "openai/gpt-a",
+          "modelFromLane": true,
+          "prompt": "QA_CHILD:rescue finish the task",
+          "title": "rescue"
+        }
+      ]
+    },
+    "fingerprint": "e369760156eae9eb16c8019ab1280f1e8dc898a68c652b2c2d51617487b7171d",
+    "generation": 1,
+    "status": "completed",
+    "createdAt": 1796900212449,
+    "updatedAt": 1796900213122,
+    "nodes": [
+      {
+        "definition": {
+          "agent": "deep-low",
+          "dependsOn": [],
+          "id": "work",
+          "model": "openai/gpt-owner",
+          "modelFromLane": true,
+          "prompt": "QA_CHILD:rescue finish the task",
+          "title": "rescue"
+        },
+        "fingerprint": "d9c73d3e6fe876d5d77a83376da9be9d6b053e556b7263aaa1484cb6f8cce357",
+        "status": "completed",
+        "attempt": 3,
+        "runtime": {
+          "identity": {
+            "agent": "deep-low",
+            "laneOnly": true,
+            "model": "openai/gpt-owner",
+            "token": "c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+          },
+          "initial": "admitted",
+          "inputRevision": 0,
+          "receiptWatermark": 0,
+          "turnMessageID": "msg_c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+        },
+        "recovery": {
+          "failedModels": [
+            "openai/gpt-a",
+            "openai/gpt-b"
+          ],
+          "rescue": {
+            "decidedAt": 1796900213017,
+            "decisionID": "f853e1be-7cc4-4e41-a023-169153cf1c40",
+            "from": "openai/gpt-b",
+            "model": "openai/gpt-owner",
+            "preRescueDefinition": {
+              "agent": "deep-low",
+              "dependsOn": [],
+              "id": "work",
+              "model": "openai/gpt-b",
+              "modelFromLane": true,
+              "prompt": "QA_CHILD:rescue finish the task",
+              "title": "rescue"
+            },
+            "settled": true
+          }
+        },
+        "result": {
+          "attempt": 3,
+          "createdAt": 1796900213122,
+          "generation": 1,
+          "inputRevision": 0,
+          "nodeID": "work",
+          "payload": {
+            "text": "RESCUED_DONE step=true"
+          },
+          "provenance": {
+            "agent": "deep-low",
+            "execution": {
+              "attempt": 3,
+              "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-zO68WD/project",
+              "identity": {
+                "agent": "deep-low",
+                "laneOnly": true,
+                "model": "openai/gpt-owner",
+                "token": "c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+              },
+              "nodeID": "work",
+              "sessionID": "ses_da066b102ffeBZlpP1zt4v78xf",
+              "turnMessageID": "msg_c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+            },
+            "model": "openai/gpt-owner",
+            "parentNodeIDs": [],
+            "rescue": {
+              "decisionID": "f853e1be-7cc4-4e41-a023-169153cf1c40",
+              "from": "openai/gpt-b",
+              "model": "openai/gpt-owner"
+            }
+          },
+          "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+          "status": "completed"
+        },
+        "execution": {
+          "attempt": 3,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-zO68WD/project",
+          "identity": {
+            "agent": "deep-low",
+            "laneOnly": true,
+            "model": "openai/gpt-owner",
+            "token": "c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+          },
+          "nodeID": "work",
+          "sessionID": "ses_da066b102ffeBZlpP1zt4v78xf",
+          "turnMessageID": "msg_c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad"
+        },
+        "createdAt": 1796900212449,
+        "updatedAt": 1796900213122
+      }
+    ]
+  },
+  "events": [
+    {
+      "eventID": "5803f08c-4866-4dab-ae61-fe77a235d77e",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 1,
+      "type": "run.started",
+      "generation": 1,
+      "createdAt": 1796900212449
+    },
+    {
+      "eventID": "0950543e-4e35-4ea3-bfdc-cfece5252dd8",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 2,
+      "type": "node.ready",
+      "generation": 1,
+      "createdAt": 1796900212452,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "b1070aaa-19a7-4014-9c9d-e53237adaed7",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 3,
+      "type": "node.started",
+      "generation": 1,
+      "createdAt": 1796900212486,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "637faf32-4a6b-4ab4-97a0-680f12debe04",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 4,
+      "type": "node.fallback",
+      "generation": 1,
+      "createdAt": 1796900212594,
+      "nodeID": "work",
+      "payload": {
+        "continued": true,
+        "from": "openai/gpt-a",
+        "message": "Iolaus DAG child session failed",
+        "to": "openai/gpt-b"
+      }
+    },
+    {
+      "eventID": "ce4bf177-3a5c-4be3-b91c-e9390d9f5417",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 5,
+      "type": "node.ready",
+      "generation": 1,
+      "createdAt": 1796900212594,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "dd494bba-3aad-45e0-80b9-e61b8acd1891",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 6,
+      "type": "node.started",
+      "generation": 1,
+      "createdAt": 1796900212597,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "7092c200-5c8a-4cbb-b5ea-c3cb9736b053",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 7,
+      "type": "node.rescued",
+      "generation": 1,
+      "createdAt": 1796900213017,
+      "nodeID": "work",
+      "payload": {
+        "continued": true,
+        "decisionID": "f853e1be-7cc4-4e41-a023-169153cf1c40",
+        "from": "openai/gpt-b",
+        "message": "Iolaus DAG child session failed",
+        "to": "openai/gpt-owner"
+      }
+    },
+    {
+      "eventID": "ae0288ee-be7b-4332-889f-e3652886fb6e",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 8,
+      "type": "node.ready",
+      "generation": 1,
+      "createdAt": 1796900213018,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "c3bea6f8-d0ad-4412-808d-d57d4ba4599e",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 9,
+      "type": "node.started",
+      "generation": 1,
+      "createdAt": 1796900213021,
+      "nodeID": "work"
+    },
+    {
+      "eventID": "07bd04f3-150b-434f-9ca7-4b6b1668d8a5",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 10,
+      "type": "node.completed",
+      "generation": 1,
+      "createdAt": 1796900213122,
+      "nodeID": "work",
+      "payload": {
+        "text": "RESCUED_DONE step=true"
+      }
+    },
+    {
+      "eventID": "7784a8af-0947-4281-a59e-9ea6bb388e93",
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "sequence": 11,
+      "type": "run.completed",
+      "generation": 1,
+      "createdAt": 1796900213122
+    }
+  ],
+  "steering": [],
+  "notices": [
+    {
+      "eventID": "7092c200-5c8a-4cbb-b5ea-c3cb9736b053",
+      "messageID": "msg_7092c2005c8a4cbbb5eac3cb9736b053",
+      "ownerSessionID": "ses_da066b267ffeWr2VacQSFu10DS",
+      "receipt": {
+        "messageID": "msg_7092c2005c8a4cbbb5eac3cb9736b053"
+      },
+      "resume": false,
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "state": "admitted",
+      "text": "Iolaus Flow notice 7092c200-5c8a-4cbb-b5ea-c3cb9736b053: \"rescue\" (f46bb8ad-add3-444d-82f8-7166f3de571b). Node work continues on the owner model for its one rescue. Informational only."
+    },
+    {
+      "eventID": "7784a8af-0947-4281-a59e-9ea6bb388e93",
+      "messageID": "msg_7784a8af09474281a59e9ea6bb388e93",
+      "ownerSessionID": "ses_da066b267ffeWr2VacQSFu10DS",
+      "receipt": {
+        "messageID": "msg_7784a8af09474281a59e9ea6bb388e93"
+      },
+      "resume": true,
+      "runID": "f46bb8ad-add3-444d-82f8-7166f3de571b",
+      "state": "admitted",
+      "text": "Iolaus Flow notice 7784a8af-0947-4281-a59e-9ea6bb388e93: \"rescue\" (f46bb8ad-add3-444d-82f8-7166f3de571b). The run completed. Use flow_inspect with run_id and optional node_id, and report committed outcomes and any remaining blocker to the user. Do not automatically retry."
+    }
+  ],
+  "questions": []
+}

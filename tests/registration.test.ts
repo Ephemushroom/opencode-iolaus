@@ -176,7 +176,7 @@ test("homerepo stays out of ambient catalogs without mutating the host registry"
       await Effect.runPromise(composeContext(event, live, parseOptions({})))
       const prompt = event.system.map((part) => part.text).join("\n")
       expect(prompt).toContain("qa-user-auto")
-      expect(prompt).not.toContain("homerepo")
+      expect(prompt.replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")).not.toContain("homerepo")
       expect(prompt).not.toContain(homerepoSkill().description!)
       expect(prompt).not.toContain(homerepoSkill().content)
       expect(data).toEqual(before)

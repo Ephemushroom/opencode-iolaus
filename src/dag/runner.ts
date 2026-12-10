@@ -4,7 +4,8 @@ import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { DagRunnerError } from "./errors"
 import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagResolvedInput, DagSteerRequest, DagTurnIdentity, JsonValue, SessionReuseFallback } from "./types"
-import { ensureWorktree, nodeWorktree } from "./worktree"
+import { ensureWorktree, nodeWorktree, type EnsuredWorktree } from "./worktree"
+import type { HomeRepoStore } from "../state/home-repo-store"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
 import { canonicalProject } from "../shared/paths"
@@ -16,6 +17,8 @@ export interface DagExecutionResult {
 }
 
 export interface DagRunnerStart {
+  readonly homeRepoStore?: HomeRepoStore
+  readonly onWorktreeEnsured?: () => void
   readonly runID?: string
   readonly runName?: string
   readonly ownerSessionID?: string
@@ -185,6 +188,13 @@ export function assistantText(messages: readonly unknown[]): string {
 /** The prompt with its inputs inline: what a child without an instruction entry is told. */
 export function composePrompt(input: Pick<DagRunnerStart, "prompt" | "inputs">): string {
   return input.inputs ? `${input.prompt}\n\n${input.inputs}` : input.prompt
+}
+
+function worktreePrompt(tree: EnsuredWorktree, base: string): string {
+  const source = tree.baseRef ? `${tree.outcome} from ${tree.baseRef} (${tree.baseOid}) in ${base}`
+    : tree.outcome === "created" ? `cut from ${base} at its HEAD (uncommitted changes there are not here)`
+    : `${tree.outcome === "attached_legacy" ? "attached existing branch" : "reused existing branch"} ${tree.branch} in ${tree.path}; creation base unknown`
+  return `<iolaus-worktree branch="${tree.branch}" path="${tree.path}">\nYou work in your own git worktree ${tree.path} on branch ${tree.branch}, ${source}. Commit your work to ${tree.branch}; do not touch other worktrees or branches.\n</iolaus-worktree>\n\n`
 }
 
 /** The session instruction entry carrying a child's inputs; the host renders it as `<context key="iolaus.dag.inputs">`. */
@@ -402,11 +412,13 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
    * Continues an earlier execution's session on the node's model: wait for it to stop, check it is still that
    * execution, switch the model, re-stamp the execution token and queue a continue prompt for `admit`.
    */
-  const resume = (input: DagRunnerStart, from: DagExecutionRef) => Effect.gen(function* () {
+  const resume = (input: DagRunnerStart, from: DagExecutionRef, prefix: string) => Effect.gen(function* () {
     const sessionID = from.sessionID as never
     const nodeID = input.node.id
     yield* ctx.session.wait({ sessionID }).pipe(Effect.mapError(runnerError(nodeID)))
     const session = yield* ctx.session.get({ sessionID }).pipe(Effect.mapError(runnerError(nodeID)))
+    if (input.node.worktree && (!from.directory || canonicalProject(session.location.directory) !== canonicalProject(from.directory)))
+      return yield* new DagRunnerError({ message: `Continuation session ${from.sessionID} is not in its worktree`, nodeID, nonRetryable: true })
     if (session.agent !== input.node.agent || (from.identity && session.metadata?.iolaus_execution_token !== from.identity.token))
       return yield* new DagRunnerError({ message: `Continuation session ${from.sessionID} changed agent or execution; nothing was continued`, nodeID, nonRetryable: true })
     if (session.outcome !== "failed" && session.outcome !== "succeeded")
@@ -415,7 +427,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     yield* switchModel!({ sessionID, model: Model.Ref.parse(input.node.model!) }).pipe(Effect.mapError(runnerError(nodeID, true)))
     yield* update!({ sessionID, metadata: { ...session.metadata, ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}), iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity!.token } as never }).pipe(Effect.mapError(runnerError(nodeID)))
     // The session keeps its inputs entry; only the continue prompt is new.
-    pendingPrompts.set(from.sessionID, { text: continuationPrompt(previous, input.node.model!) })
+    pendingPrompts.set(from.sessionID, { text: prefix + continuationPrompt(previous, input.node.model!) })
     return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory,
       ...(from.reusedFrom ? { reusedFrom: from.reusedFrom } : {}), ...(from.reuseFallback ? { reuseFallback: from.reuseFallback } : {}) }
   })
@@ -471,23 +483,30 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         return { nodeID: input.node.id, attempt: input.attempt, sessionID: key, ...(input.identity ? { identity: input.identity } : {}) }
       }
       if (input.node.agent === undefined) return yield* new DagRunnerError({ message: `Iolaus DAG node ${input.node.id} has no execution target`, nodeID: input.node.id })
-      if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity) return yield* resume(input, input.continueFrom)
-      let directory = input.node.directory ?? input.directory ?? ctx.location.directory
+      const base = input.node.directory ?? input.directory ?? ctx.location.directory
+      const tree = input.node.worktree ? yield* Effect.try({ try: () => {
+        const runID = input.runID ?? "run"
+        const target = nodeWorktree(base, runID, input.node.id)
+        if (input.continueFrom && (!input.continueFrom.directory || canonicalProject(input.continueFrom.directory) !== canonicalProject(target.path)))
+          throw new Error(`Continuation directory does not match worktree: ${target.path}`)
+        const ensured = ensureWorktree(base, target.path, target.branch, { store: input.homeRepoStore, basePin: input.node.basePin,
+          ownerKind: "flow", ownerKey: `${runID}:${input.node.id}`, existingOnly: Boolean(input.continueFrom) })
+        input.onWorktreeEnsured?.()
+        return ensured
+      }, catch: (cause) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), nodeID: input.node.id,
+        nonRetryable: Boolean(input.node.basePin || input.continueFrom) }) }) : undefined
+      const directory = tree?.path ?? base, prefix = tree ? worktreePrompt(tree, base) : ""
+      const provenance = tree?.baseRef ? { createdFromRef: tree.baseRef, createdFromOid: tree.baseOid } : {}
+      if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity)
+        return { ...yield* resume(input, input.continueFrom, prefix), ...provenance }
       let reuseFallback: SessionReuseFallback | undefined
       if (input.reuseSession) {
-        const target = input.node.worktree ? nodeWorktree(directory, input.runID ?? "run", input.node.id).path : directory
-        const reused = yield* startReuse(input, input.reuseSession, target)
-        if (typeof reused !== "string") return reused
+        const reused = yield* startReuse({ ...input, prompt: prefix + input.prompt }, input.reuseSession, directory)
+        if (typeof reused !== "string") return { ...reused, ...provenance }
         reuseFallback = reused
       }
       const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
-      let prompt = entry ? input.prompt : composePrompt(input)
-      if (input.node.worktree) {
-        const base = directory
-        const tree = yield* Effect.try({ try: () => { const tree = nodeWorktree(base, input.runID ?? "run", input.node.id); ensureWorktree(base, tree.path, tree.branch); return tree }, catch: runnerError(input.node.id) })
-        directory = tree.path
-        prompt = `<iolaus-worktree branch="${tree.branch}" path="${tree.path}">\nYou work in your own git worktree ${tree.path} on branch ${tree.branch}, cut from ${base} at its HEAD (uncommitted changes there are not here). Commit your work to ${tree.branch}; do not touch other worktrees or branches.\n</iolaus-worktree>\n\n${prompt}`
-      }
+      const prompt = prefix + (entry ? input.prompt : composePrompt(input))
       const session = yield* ctx.session.create({
         title: formatFlowSessionTitle(input.node, input.runName),
         agent: Agent.ID.make(input.node.agent),
@@ -497,7 +516,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}), ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })
-      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: session.location?.directory ?? directory, ...(input.identity ? { identity: input.identity } : {}), ...(reuseFallback ? { reuseFallback } : {}) }
+      return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: tree?.path ?? session.location?.directory ?? directory,
+        ...provenance, ...(input.identity ? { identity: input.identity } : {}), ...(reuseFallback ? { reuseFallback } : {}) }
     }),
     wait: (ref, requests) => Effect.gen(function* () {
       if (ref.sessionID.startsWith(JUDGE_REF)) {

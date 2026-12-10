@@ -1,0 +1,273 @@
+import { execFileSync } from "node:child_process"
+import { lstatSync, mkdirSync, statSync } from "node:fs"
+import { dirname, resolve } from "node:path"
+import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
+
+export interface RepositoryInfo {
+  commonDir: string
+  mainRoot: string
+  topLevel: string
+  worktreeGitDir: string
+  detectedDefaultBranch?: string
+  originCandidates: readonly string[]
+  hasCommits: boolean
+}
+
+export interface WorktreeInfo {
+  path: string
+  canonicalPath?: string
+  role: "main" | "linked"
+  branch?: string
+  headOid?: string
+  detached: boolean
+  locked?: string | true
+  prunable?: string | true
+  accessible: boolean
+  missing: boolean
+  worktreeGitDir?: string
+  outsideContainer: boolean
+  dirtyCount?: number
+  mergedInProd?: boolean
+}
+
+export interface LiveWorktree {
+  commonDir: string
+  mainRoot: string
+  topLevel: string
+  worktreeGitDir: string
+  role: "main" | "linked"
+  branch?: string
+  headOid?: string
+  detached: boolean
+  dirtyCount?: number
+}
+
+export interface CreateBaseOptions {
+  baseRef?: string
+  prodBranch?: string
+  integrationBranch?: string
+  guardIntegrationAncestry?: boolean
+}
+
+export interface CreateBase {
+  requestedBaseRef: string
+  baseOid: string
+  source: "explicit" | "configured_prod" | "origin_head" | "unique_origin_default"
+  integrationAncestor: boolean
+}
+
+function git(directory: string, args: readonly string[], timeout = 10000): string {
+  return execFileSync("git", [...args], { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout, maxBuffer: 16 * 1024 * 1024 })
+}
+
+function scalar(directory: string, args: readonly string[]): string {
+  return git(directory, args).replace(/\n$/, "")
+}
+
+function optional(directory: string, args: readonly string[]): string | undefined {
+  try { return scalar(directory, args) } catch { return undefined }
+}
+
+export function validateBranchName(branch: string, mode: "select" | "create"): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(branch) || branch.includes("..") || branch.includes("@{") || branch.includes("//")
+    || /[./]$|\.lock$/.test(branch) || branch.startsWith("refs/") || branch.split("/").some((part) => part.startsWith(".") || part.endsWith(".lock"))) {
+    throw new TypeError(`Invalid branch name: ${branch}`)
+  }
+  if (mode === "create" && (!branch.includes("/") || ["main", "master", "dev", "develop", "prod", "production", "HEAD"].includes(branch))) {
+    throw new TypeError(`Creation requires an unprotected topic branch: ${branch}`)
+  }
+}
+
+export function validateBaseRef(ref: string): void {
+  if (ref === "HEAD" || /^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/.test(ref)) return
+  const branch = ref.startsWith("refs/remotes/origin/") ? ref.slice("refs/remotes/origin/".length)
+    : ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length)
+    : ref.startsWith("origin/") ? ref.slice("origin/".length) : ref
+  try { validateBranchName(branch, "select") } catch { throw new TypeError(`Invalid base ref: ${ref}`) }
+}
+
+function exactRef(ref: string): string {
+  validateBaseRef(ref)
+  if (ref === "HEAD" || /^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/.test(ref) || ref.startsWith("refs/")) return ref
+  return ref.startsWith("origin/") ? `refs/remotes/${ref}` : `refs/heads/${ref}`
+}
+
+export function resolveBaseRef(repoDir: string, ref: string): string {
+  const exact = exactRef(ref)
+  try { return scalar(repoDir, ["rev-parse", "--verify", "--end-of-options", `${exact}^{commit}`]) } catch (cause) {
+    throw new Error(`Missing commit for base ref ${ref} (${exact})`, { cause })
+  }
+}
+
+type PorcelainWorktree = { path: string; branch?: string; headOid?: string; detached: boolean; locked?: string | true; prunable?: string | true }
+
+function porcelain(repoDir: string): PorcelainWorktree[] {
+  const entries: PorcelainWorktree[] = []
+  let entry: PorcelainWorktree | undefined
+  for (const field of git(repoDir, ["worktree", "list", "--porcelain", "-z"]).split("\0")) {
+    if (field.startsWith("worktree ")) {
+      entry = { path: field.slice(9), detached: false }
+      entries.push(entry)
+    } else if (entry) {
+      if (field.startsWith("HEAD ") && !/^0+$/.test(field.slice(5))) entry.headOid = field.slice(5)
+      else if (field.startsWith("branch refs/heads/")) entry.branch = field.slice(18)
+      else if (field === "detached") entry.detached = true
+      else if (field === "locked" || field.startsWith("locked ")) entry.locked = field.slice(7) || true
+      else if (field === "prunable" || field.startsWith("prunable ")) entry.prunable = field.slice(9) || true
+    }
+  }
+  return entries
+}
+
+function originDefault(repoDir: string): { ref: string; source: "origin_head" | "unique_origin_default" } {
+  const symbolic = optional(repoDir, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
+  if (symbolic) {
+    if (!symbolic.startsWith("refs/remotes/origin/")) throw new Error("origin/HEAD does not name an origin branch")
+    resolveBaseRef(repoDir, symbolic)
+    return { ref: symbolic, source: "origin_head" }
+  }
+  const candidates = originCandidates(repoDir)
+  if (candidates.length !== 1) throw new Error("No unambiguous origin default; configure prodBranch or supply baseRef")
+  return { ref: `refs/remotes/${candidates[0]}`, source: "unique_origin_default" }
+}
+
+function originCandidates(repoDir: string): string[] {
+  return ["origin/main", "origin/master"].filter((ref) => optional(repoDir, ["rev-parse", "--verify", "--quiet", `${exactRef(ref)}^{commit}`]) !== undefined)
+}
+
+function repositoryPaths(directory: string) {
+  try {
+    const commonDir = realpathStrict(resolve(directory, scalar(directory, ["rev-parse", "--git-common-dir"])))
+    const worktreeGitDir = realpathStrict(scalar(directory, ["rev-parse", "--absolute-git-dir"]))
+    const first = porcelain(directory)[0]
+    if (!commonDir || !worktreeGitDir || !first) return undefined
+    const bare = scalar(directory, ["rev-parse", "--is-bare-repository"]) === "true"
+    const listedMain = canonicalTargetPath(first.path)
+    const topLevel = bare ? listedMain : realpathStrict(scalar(directory, ["rev-parse", "--show-toplevel"]))
+    if (!topLevel) return undefined
+    const mainRoot = commonDir === worktreeGitDir ? topLevel : listedMain
+    return { commonDir, mainRoot, topLevel, worktreeGitDir }
+  } catch { return undefined }
+}
+
+export function inspectRepository(directory: string): RepositoryInfo | undefined {
+  const paths = repositoryPaths(directory)
+  if (!paths) return undefined
+  let detectedDefaultBranch: string | undefined
+  try { detectedDefaultBranch = originDefault(directory).ref.slice("refs/remotes/origin/".length) } catch {}
+  return { ...paths, detectedDefaultBranch, originCandidates: originCandidates(directory), hasCommits: optional(directory, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]) !== undefined }
+}
+
+function dirtyCount(directory: string): number | undefined {
+  try {
+    if (scalar(directory, ["rev-parse", "--is-inside-work-tree"]) !== "true") return undefined
+    const records = git(directory, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]).split("\0")
+    let count = 0
+    for (let index = 0; index < records.length; index++) {
+      const record = records[index]
+      if (!record) continue
+      count++
+      if (record.slice(0, 2).includes("R") || record.slice(0, 2).includes("C")) index++
+    }
+    return count
+  } catch { return undefined }
+}
+
+export function isAncestor(repoDir: string, before: string, after: string): boolean {
+  try { git(repoDir, ["merge-base", "--is-ancestor", before, after]); return true } catch (error) {
+    if ((error as { status?: number }).status === 1) return false
+    throw new Error("Unable to check commit ancestry", { cause: error })
+  }
+}
+
+export function proposedPrHistory(directory: string, headOid: string, prBaseBranch: string) {
+  const base = resolveBaseRef(directory, `refs/remotes/origin/${prBaseBranch}`)
+  const prMergeBaseOid = optional(directory, ["merge-base", headOid, base])
+  if (!prMergeBaseOid) throw new Error(`No merge base with origin/${prBaseBranch}; cannot review unrelated histories`)
+  return { prMergeBaseOid, preExistingCommits: Number(scalar(directory, ["rev-list", "--count", `${prMergeBaseOid}..${headOid}`])) }
+}
+
+export function inspectWorktreeAt(directory: string, includeDirty = true): LiveWorktree | undefined {
+  return inspectCheckout(directory, includeDirty)
+}
+
+function inspectCheckout(directory: string, includeDirty: boolean): LiveWorktree | undefined {
+  const path = realpathStrict(directory)
+  if (!path || optional(path, ["rev-parse", "--is-inside-work-tree"]) !== "true") return undefined
+  const info = repositoryPaths(path)
+  if (!info || path !== info.topLevel) return undefined
+  const branchRef = optional(path, ["symbolic-ref", "--quiet", "HEAD"])
+  const branch = branchRef?.startsWith("refs/heads/") ? branchRef.slice(11) : undefined
+  const headOid = optional(path, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+  return { commonDir: info.commonDir, mainRoot: info.mainRoot, topLevel: info.topLevel, worktreeGitDir: info.worktreeGitDir,
+    role: path === info.mainRoot ? "main" : "linked", branch, headOid, detached: branch === undefined,
+    ...(includeDirty ? { dirtyCount: dirtyCount(path) } : {}) }
+}
+
+export function listWorktrees(repoDir: string, options: { prodRef?: string; containerDir?: string; includeDirty?: boolean; canInspect?: (path: string) => boolean } = {}): WorktreeInfo[] {
+  const repository = inspectRepository(repoDir)
+  if (!repository) throw new Error(`Not a Git repository: ${repoDir}`)
+  const container = options.containerDir === undefined ? undefined : canonicalTargetPath(options.containerDir)
+  const prodOid = options.prodRef === undefined ? undefined : resolveBaseRef(repoDir, options.prodRef)
+  return porcelain(repoDir).map((entry, index) => {
+    const canonicalPath = realpathStrict(entry.path)
+    let missing = false
+    try { statSync(entry.path) } catch (error) { missing = ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "") }
+    const live = canonicalPath === undefined || options.canInspect?.(canonicalPath) === false ? undefined : inspectCheckout(canonicalPath, options.includeDirty === true)
+    const accessible = live !== undefined && live.commonDir === repository.commonDir
+    return { ...entry, canonicalPath, role: index === 0 ? "main" : "linked", accessible, missing,
+      outsideContainer: container !== undefined && !inside(container, canonicalPath ?? resolve(entry.path)),
+      ...(accessible ? { worktreeGitDir: live.worktreeGitDir,
+        ...(options.includeDirty ? { dirtyCount: live.dirtyCount } : {}),
+        ...(prodOid && live.headOid ? { mergedInProd: isAncestor(repoDir, live.headOid, prodOid) } : {}) } : {}) }
+  })
+}
+
+export function resolveCreateBase(repoDir: string, options: CreateBaseOptions = {}): CreateBase {
+  if (options.prodBranch !== undefined) validateBranchName(options.prodBranch, "select")
+  const production = () => options.prodBranch === undefined ? originDefault(repoDir).ref : `refs/remotes/origin/${options.prodBranch}`
+  const selected = options.baseRef !== undefined ? { ref: options.baseRef, source: "explicit" as const }
+    : options.prodBranch !== undefined ? { ref: production(), source: "configured_prod" as const } : originDefault(repoDir)
+  const baseOid = resolveBaseRef(repoDir, selected.ref)
+  let integrationAncestor = false
+  if (options.integrationBranch !== undefined) {
+    const integrationOid = resolveBaseRef(repoDir, options.integrationBranch)
+    integrationAncestor = isAncestor(repoDir, integrationOid, baseOid)
+  }
+  if (options.guardIntegrationAncestry && !isAncestor(repoDir, baseOid, resolveBaseRef(repoDir, production()))) {
+    throw new Error(`Base ${selected.ref} is not an ancestor of production`)
+  }
+  return { requestedBaseRef: selected.ref, baseOid, source: selected.source, integrationAncestor }
+}
+
+export function fetchOrigin(repoDir: string): void {
+  try { git(repoDir, ["fetch", "origin"], 30000) } catch (cause) { throw new Error("git fetch origin failed", { cause }) }
+}
+
+export function localBranchExists(repoDir: string, branch: string): boolean {
+  try { git(repoDir, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]); return true } catch (error) {
+    if ((error as { status?: number }).status === 1) return false
+    throw error
+  }
+}
+
+export function createWorktreeFromOid(repoDir: string, targetPath: string, branch: string, oid: string, expectedCommonDir?: string): { targetPath: string; branch: string; worktreeGitDir: string; headOid: string } {
+  validateBranchName(branch, "create")
+  if (!/^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/.test(oid)) throw new TypeError("Worktree creation requires a full commit OID")
+  const headOid = resolveBaseRef(repoDir, oid)
+  try { lstatSync(targetPath); throw new Error(`Worktree target already exists: ${targetPath}`) } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  }
+  const target = canonicalTargetPath(targetPath)
+  if (localBranchExists(repoDir, branch)) throw new Error(`Branch already exists: ${branch}`)
+  mkdirSync(dirname(target), { recursive: true })
+  git(repoDir, ["worktree", "add", "-b", branch, target, headOid], 30000)
+  const created = inspectWorktreeAt(target, false)
+  const repository = inspectRepository(repoDir)
+  if (!created || !repository || created.commonDir !== repository.commonDir || (expectedCommonDir !== undefined && created.commonDir !== expectedCommonDir)
+    || created.topLevel !== target || created.branch !== branch || created.headOid !== headOid) {
+    throw new Error(`Worktree creation could not be verified: ${target}`)
+  }
+  return { targetPath: target, branch, worktreeGitDir: created.worktreeGitDir, headOid }
+}

@@ -29,6 +29,7 @@ import { buildDynamicHephaestusPrompt } from "../src/prompts/agents/hephaestus/r
 import { SessionStateStore } from "../src/state/database"
 import { readRole, saveRole } from "../src/roles/register"
 import { ALL_LANES } from "./lanes"
+import { HOMEREPO_MUTATION_TOOLS } from "../src/homerepo/schema"
 
 let directory: string | undefined
 afterEach(() => { if (directory) rmSync(directory, { recursive: true, force: true }); directory = undefined })
@@ -142,6 +143,50 @@ test("a planner's subagents and DAG nodes inherit the planning notice; gates and
   expect(nodes.filter((n) => n.kind !== "gate" && n.kind !== "judge").every((n) => n.prompt.includes(PLANNING_MARKER))).toBe(true)
   expect(nodes.find((n) => n.kind === "gate")?.prompt.includes(PLANNING_MARKER)).toBe(false)
   expect(inheritPlanning(FLOW_INSPECT_TOOL, { wait: true, run_id: "r" })).toBe(false)
+})
+
+test("Home Repo mutations are blocked by planning and Atlas policies, including Flow worktree authoring", () => {
+  for (const policy of ["planner", "planning", "atlas-unbound", "atlas-orchestrator"] as const) {
+    for (const tool of HOMEREPO_MUTATION_TOOLS) expect(denial(policy, tool, {}, "/p")).toBeDefined()
+    for (const tool of ["homerepo_status", "homerepo_resolve"]) expect(denial(policy, tool, {}, "/p")).toBeUndefined()
+  }
+  for (const policy of ["planner", "planning"] as const) for (const tool of ["flow_start", "flow_amend"]) {
+    for (const input of [{ nodes: [{ worktree: true }] }, { stages: [[{ worktree: true }]] }]) expect(denial(policy, tool, input, "/p")).toContain("worktree: true")
+    expect(denial(policy, tool, { nodes: [{ worktree: false }] }, "/p")).toBeUndefined()
+  }
+})
+
+test("Home Repo execute.before denies Flow descendants and unknown ancestry even for native agents", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-home-role-hook-"))
+  const state = new SessionStateStore(join(directory, "iolaus.db"))
+  type Hook = (event: unknown) => Effect.Effect<unknown, unknown>
+  const hooks = new Map<string, Hook>()
+  const sessions = new Map<string, { agent: string; parentID?: string; metadata?: Record<string, unknown> }>()
+  const ctx = {
+    session: {
+      get: ({ sessionID }: { sessionID: string }) => sessions.has(sessionID) ? Effect.succeed(sessions.get(sessionID)) : Effect.fail(new Error("unavailable")),
+      hook: () => Effect.void,
+    },
+    tool: { hook: (name: string, hook: Hook) => Effect.sync(() => { hooks.set(name, hook) }) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerRoles(ctx, parseOptions({ agents: [] }), { state, trace: () => {}, directory: () => Effect.succeed(directory!), controller: {} as never, source: () => Effect.die("not used") })
+      const call = (tool: string) => hooks.get("execute.before")!({ sessionID: "owner", agent: "build", tool, input: {} })
+      sessions.set("owner", { agent: "build", parentID: "parent" })
+      for (const metadata of [{ iolaus_dag_node: "work" }, { iolaus_dag_run: "run" }]) {
+        sessions.set("parent", { agent: "quick", metadata })
+        for (const tool of HOMEREPO_MUTATION_TOOLS) expect((yield* Effect.exit(call(tool)))._tag).toBe("Failure")
+      }
+      sessions.delete("parent")
+      expect((yield* Effect.exit(call("homerepo_create")))._tag).toBe("Failure")
+      sessions.set("owner", { agent: "build" })
+      expect((yield* Effect.exit(call("homerepo_create")))._tag).toBe("Success")
+      sessions.set("owner", { agent: "build", metadata: { iolaus_dag_node: "work" } })
+      expect((yield* Effect.exit(call("homerepo_bind")))._tag).toBe("Failure")
+      expect((yield* Effect.exit(call("homerepo_status")))._tag).toBe("Success")
+    })))
+  } finally { state.close() }
 })
 
 test("session interrupt follows planning and Atlas role restrictions", () => {

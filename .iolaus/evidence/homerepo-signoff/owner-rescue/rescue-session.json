@@ -1,0 +1,290 @@
+{
+  "session": {
+    "id": "ses_da066b102ffeBZlpP1zt4v78xf",
+    "projectID": "ad1498b45e4deaf620e022eb4741075cfa704c48",
+    "agent": "deep-low",
+    "model": {
+      "id": "gpt-owner",
+      "providerID": "openai",
+      "variant": "default"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 20,
+      "output": 10,
+      "reasoning": 0,
+      "cache": {
+        "read": 0,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1796900212485,
+      "updated": 1796900213068,
+      "busy": 1796900213023,
+      "idle": 1796900213069
+    },
+    "title": "↳ rescue (work)",
+    "metadata": {
+      "iolaus_dag_node": "work",
+      "iolaus_dag_attempt": 3,
+      "owner_session_id": "ses_da066b267ffeWr2VacQSFu10DS",
+      "iolaus_execution_token": "c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad",
+      "iolaus_dag_run": "f46bb8ad-add3-444d-82f8-7166f3de571b"
+    },
+    "permissions": [
+      {
+        "action": "question",
+        "resource": "*",
+        "effect": "deny"
+      }
+    ],
+    "location": {
+      "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-zO68WD/project"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_ecb97b3a0021cb52605d2b29610b1908637fe4bfad76f9d0307e0376d864ca2e",
+      "time": {
+        "created": 1796900212494
+      },
+      "text": "QA_CHILD:rescue finish the task",
+      "type": "user"
+    },
+    {
+      "id": "msg_25f994f10001h34NBNEnTUdOdX",
+      "time": {
+        "created": 1796900212498,
+        "firstToken": 1796900212503,
+        "streamed": 1796900212504,
+        "completed": 1796900212579
+      },
+      "type": "assistant",
+      "agent": "deep-low",
+      "model": {
+        "id": "gpt-a",
+        "providerID": "openai",
+        "variant": "default"
+      },
+      "content": [
+        {
+          "type": "tool",
+          "id": "qa_3",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "qa_3"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "echo STEP_A >> progress.txt && cat progress.txt",
+              "description": "qa step"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "STEP_A\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1796900212503,
+            "ran": 1796900212504,
+            "completed": 1796900212578
+          }
+        }
+      ],
+      "finish": "tool-calls",
+      "cost": 0,
+      "tokens": {
+        "input": 10,
+        "output": 5,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_25f994f660012Cre8VJKE0Zd2S",
+      "time": {
+        "created": 1796900212585,
+        "completed": 1796900212590
+      },
+      "type": "assistant",
+      "agent": "deep-low",
+      "model": {
+        "id": "gpt-a",
+        "providerID": "openai",
+        "variant": "default"
+      },
+      "content": [],
+      "finish": "error",
+      "error": {
+        "type": "provider.auth",
+        "message": "qa: provider auth failure",
+        "status": 401,
+        "response": {
+          "body": "{\"error\":{\"message\":\"qa: provider auth failure\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}"
+        }
+      }
+    },
+    {
+      "id": "msg_25f994f6f001KXP4BkG5Vec758",
+      "time": {
+        "created": 1796900212591
+      },
+      "type": "idle",
+      "outcome": "failed",
+      "error": {
+        "type": "provider.auth",
+        "message": "qa: provider auth failure",
+        "status": 401,
+        "response": {
+          "body": "{\"error\":{\"message\":\"qa: provider auth failure\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}"
+        }
+      }
+    },
+    {
+      "id": "msg_25f994f74001sCj7iF3wJSjoPX",
+      "time": {
+        "created": 1796900212596
+      },
+      "type": "model-switched",
+      "model": {
+        "id": "gpt-b",
+        "providerID": "openai"
+      },
+      "previous": {
+        "id": "gpt-a",
+        "providerID": "openai",
+        "variant": "default"
+      }
+    },
+    {
+      "id": "msg_084cd65db19451b037ad83dc5b0f02fc8c19d2d45ab7b40f89a668106134f6e7",
+      "time": {
+        "created": 1796900212601
+      },
+      "text": "<iolaus-continuation from=\"openai/gpt-a\" to=\"openai/gpt-b\">\nThe previous model (openai/gpt-a) stopped with a provider failure before finishing. You are openai/gpt-b, continuing in the same session. Everything above is the real history: the task, any supplements and the tool calls that already ran. Their effects are already in the working directory, so inspect the current state and do not repeat completed work. Continue the task from where it stopped and deliver the final result.\n</iolaus-continuation>",
+      "type": "user"
+    },
+    {
+      "id": "msg_25f994f7b001cg7gIYYFEVxeGg",
+      "time": {
+        "created": 1796900212605,
+        "completed": 1796900213012
+      },
+      "type": "assistant",
+      "agent": "deep-low",
+      "model": {
+        "id": "gpt-b",
+        "providerID": "openai",
+        "variant": "default"
+      },
+      "content": [],
+      "finish": "error",
+      "error": {
+        "type": "provider.auth",
+        "message": "qa: provider auth failure",
+        "status": 401,
+        "response": {
+          "body": "{\"error\":{\"message\":\"qa: provider auth failure\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}"
+        }
+      }
+    },
+    {
+      "id": "msg_25f995115001pc3SXGUGuW5W6g",
+      "time": {
+        "created": 1796900213013
+      },
+      "type": "idle",
+      "outcome": "failed",
+      "error": {
+        "type": "provider.auth",
+        "message": "qa: provider auth failure",
+        "status": 401,
+        "response": {
+          "body": "{\"error\":{\"message\":\"qa: provider auth failure\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}"
+        }
+      }
+    },
+    {
+      "id": "msg_25f99511c001kdS6y296X3QwR2",
+      "time": {
+        "created": 1796900213020
+      },
+      "type": "model-switched",
+      "model": {
+        "id": "gpt-owner",
+        "providerID": "openai"
+      },
+      "previous": {
+        "id": "gpt-b",
+        "providerID": "openai",
+        "variant": "default"
+      }
+    },
+    {
+      "id": "msg_c3e721ef5d30e887775c7beaa09e08dfa4cee934fc42ffb655a26108c25d71ad",
+      "time": {
+        "created": 1796900213026
+      },
+      "text": "<iolaus-continuation from=\"openai/gpt-b\" to=\"openai/gpt-owner\">\nThe previous model (openai/gpt-b) stopped with a provider failure before finishing. You are openai/gpt-owner, continuing in the same session. Everything above is the real history: the task, any supplements and the tool calls that already ran. Their effects are already in the working directory, so inspect the current state and do not repeat completed work. Continue the task from where it stopped and deliver the final result.\n</iolaus-continuation>",
+      "type": "user"
+    },
+    {
+      "id": "msg_25f995124001qCYj6BOb3jb4Gg",
+      "time": {
+        "created": 1796900213030,
+        "firstToken": 1796900213066,
+        "streamed": 1796900213067,
+        "completed": 1796900213068
+      },
+      "type": "assistant",
+      "agent": "deep-low",
+      "model": {
+        "id": "gpt-owner",
+        "providerID": "openai",
+        "variant": "default"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "RESCUED_DONE step=true",
+          "native": {
+            "itemId": "qa_6"
+          }
+        }
+      ],
+      "finish": "stop",
+      "cost": 0,
+      "tokens": {
+        "input": 10,
+        "output": 5,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_25f99514d0011PfqeD34CMcUBF",
+      "time": {
+        "created": 1796900213069
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}

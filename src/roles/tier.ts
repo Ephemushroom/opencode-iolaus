@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { PRIMARY_AGENTS, agentName, categoryName, type AgentName } from "../prompts/catalog"
-import type { DagDefinition } from "../dag/types"
+import type { DagDefinition, PlanTargetManifest } from "../dag/types"
 import type { DagLineage } from "../dag/controller"
 import { DagValidationError } from "../dag/errors"
 
@@ -16,6 +16,8 @@ export interface TierSource {
   readonly atlasTicket: boolean
   readonly atlasPlan?: string
   readonly atlasPlanDirectory?: string
+  readonly atlasTargets?: readonly PlanTargetManifest[]
+  readonly atlasNodeID?: string
   readonly native: boolean
 }
 
@@ -56,18 +58,22 @@ export function tierSource(sessionID: string, get: (id: string) => Effect.Effect
     const primaryAllowed = !foreignAncestor && (isTopLevel(session) || (direct !== undefined && String(direct.agent ?? "") === agent))
     let atlasPlan: string | undefined
     let atlasPlanDirectory: string | undefined
+    let atlasTargets: readonly PlanTargetManifest[] | undefined, atlasNodeID: string | undefined
     if (agent === "atlas" && !foreignAncestor) for (const [index, candidate] of [session, ...ancestors].entries()) {
       if (String(candidate.agent ?? "") !== "atlas") continue
       const nodeID = candidate.metadata?.iolaus_dag_node
       const run = links[index]
       if (run?.authorizedPlan && run.nodes.some((node) => node.definition.id === nodeID && node.definition.agent === "atlas")) {
+        if (run.authorizedTargets?.length && !["paused", "running"].includes(run.status)) break
         atlasPlan = run.authorizedPlan
         atlasPlanDirectory = run.atlasPlanDirectory
+        atlasTargets = run.authorizedTargets
+        atlasNodeID = run.atlasNodeID
         break
       }
     }
     const atlasTicket = atlasPlan !== undefined
-    return { agent, primaryAllowed: primaryAllowed || atlasTicket, atlasTicket, ...(atlasPlan ? { atlasPlan, ...(atlasPlanDirectory ? { atlasPlanDirectory } : {}) } : {}), native: !iolaus(agent) && session.metadata?.iolaus_dag_node === undefined && !ancestors.some((ancestor) => iolaus(String(ancestor.agent ?? ""))) }
+    return { agent, primaryAllowed: primaryAllowed || atlasTicket, atlasTicket, ...(atlasTargets ? { atlasTargets } : {}), ...(atlasNodeID ? { atlasNodeID } : {}), ...(atlasPlan ? { atlasPlan, ...(atlasPlanDirectory ? { atlasPlanDirectory } : {}) } : {}), native: !iolaus(agent) && session.metadata?.iolaus_dag_node === undefined && !ancestors.some((ancestor) => iolaus(String(ancestor.agent ?? ""))) }
   })
 }
 

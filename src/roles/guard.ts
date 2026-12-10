@@ -8,6 +8,7 @@ import { compileFlowInput } from "../dag/compile"
 import type { DagDefinition } from "../dag/types"
 import { FLOW_AUTHOR_TOOLS, FLOW_CONTROL_TOOL, FLOW_TEMPLATE_TOOL } from "../dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../host/session-tools"
+import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
 import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 
 /**
@@ -60,7 +61,7 @@ export function plannerWritable(directory: string, path: string): boolean {
 const appliesCodemod = (tool: string, input: unknown) => tool.startsWith("ast_grep") && asRecord(input)?.apply === true
 const startsWork = (tool: string) => FLOW_AUTHOR_TOOLS.has(tool)
 const steersWork = (tool: string, input: unknown) => tool === FLOW_CONTROL_TOOL && asRecord(input)?.action === "steer"
-const changes = (tool: string, input: unknown) => MUTATION_TOOLS.has(tool) || tool === "shell" || tool === "subagent" || tool === SESSION_INTERRUPT_TOOL || appliesCodemod(tool, input)
+const changes = (tool: string, input: unknown) => MUTATION_TOOLS.has(tool) || HOMEREPO_MUTATION_TOOLS.has(tool) || tool === "shell" || tool === "subagent" || tool === SESSION_INTERRUPT_TOOL || appliesCodemod(tool, input)
 
 export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan with Prometheus into .iolaus/plans/<plan>/, then run /start-work <plan>. Until then Atlas may read but not edit, run shell, delegate or start DAG runs."
 export const ATLAS_ORCHESTRATOR = "This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
@@ -73,6 +74,12 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
     case "atlas-orchestrator": return changes(tool, input) || startsWork(tool) || steersWork(tool, input) ? ATLAS_ORCHESTRATOR : undefined
   }
   if (steersWork(tool, input)) return "Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+  if (HOMEREPO_MUTATION_TOOLS.has(tool)) return "Planning sessions cannot create or mutate Home Repo worktrees or bindings. Use homerepo.status or homerepo.resolve."
+  if (startsWork(tool)) {
+    const args = asRecord(input)
+    const nodes = [args?.nodes, args?.stages].flatMap((value) => Array.isArray(value) ? value.flat() : [])
+    if (nodes.some((node) => asRecord(node)?.worktree === true)) return "Planning sessions cannot author worktree: true; worktree creation is an implementation mutation."
+  }
   if (tool === SESSION_INTERRUPT_TOOL) return "Planning sessions cannot interrupt other sessions."
   if (MUTATION_TOOLS.has(tool)) {
     const paths = mutatedPaths(input, directory)

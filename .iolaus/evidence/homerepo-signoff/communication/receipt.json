@@ -1,0 +1,100 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "command": "node script/qa-flow-communication.mjs .iolaus/evidence/homerepo-signoff/communication",
+  "buildHashes": {
+    "index.js": "f6226a0471977ddb7ccaef85dc12422ddaa8c378b09f1862bcf69887770966ad",
+    "prompts.js": "b20a6a03b37fbf4b07c4f5972fcea281e4cfff0a54330b6ad8cdf33d42f46433",
+    "tui.js": "26044ca505e591bf385948af05ec36072e39409a9748e8f7db8fb206ee3a669f"
+  },
+  "checks": [
+    {
+      "name": "owner catalog keeps native question and hides iolaus_ask",
+      "verdict": "PASS"
+    },
+    {
+      "name": "owner stays working while its flow runs; a user message is answered at once and the hold resumes",
+      "verdict": "PASS"
+    },
+    {
+      "name": "idle owner inspects committed completion; reload neither redelivers nor wakes again",
+      "verdict": "PASS"
+    },
+    {
+      "name": "provider failure wakes the idle owner to inspect failure",
+      "verdict": "PASS"
+    },
+    {
+      "name": "cancellation is queued without waking the owner, including across reload",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native gate Form.Info and deterministic ID accepted; invalid answer rejected; reload preserves exactly one form; native approval resumes downstream without an owner tool call",
+      "verdict": "PASS",
+      "formID": "frm_iolaus_gate_54d02b2d42bdfb7ec2d649094362a167"
+    },
+    {
+      "name": "RPC rejection blocks downstream and cancels its pending native form",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native dismissal leaves gate waiting; later explicit RPC approval succeeds",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native rejection blocks downstream without an owner tool call",
+      "verdict": "PASS"
+    },
+    {
+      "name": "scheduled ultrawork child has iolaus_ask but no native question or parent mode",
+      "verdict": "PASS"
+    },
+    {
+      "name": "RPC replies after waiting_input reload; same answer is idempotent, conflict loses, same child context and downstream succeed",
+      "verdict": "PASS"
+    },
+    {
+      "name": "question text wakes owner; its flow_control reply resumes child with prior tool history and unblocks successor",
+      "verdict": "PASS"
+    },
+    {
+      "name": "initial turn compaction evicts the marker; post-compaction ask is verified and parked",
+      "verdict": "PASS"
+    },
+    {
+      "name": "reply compaction evicts the exact reply marker; resumed read and result succeed in the same session",
+      "verdict": "PASS"
+    },
+    {
+      "name": "owner location eviction leaves child first: real read, question, single owner wake, park and same-session reply all succeed",
+      "verdict": "PASS"
+    },
+    {
+      "name": "native shell permission appears in DagView, stays silent, and Allow once resolves it",
+      "verdict": "PASS"
+    },
+    {
+      "name": "an owner moved to another worktree keeps the working hold and is released when its flow settles",
+      "verdict": "PASS"
+    },
+    {
+      "name": "sandbox host opened only sandbox databases; real config unchanged",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-shm",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-shm",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "requestCount": 92,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "errors": []
+}

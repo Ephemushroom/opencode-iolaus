@@ -1,4 +1,5 @@
 import type { SessionStateStore } from "../state/database"
+import type { HomeRepoStore } from "../state/home-repo-store"
 import { Cause, Effect, Exit, Stream, type Scope } from "effect"
 import { Agent, Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
@@ -16,6 +17,8 @@ import { atlasTicketValid } from "./authorization"
 import type { DagReference } from "../dag/directory"
 import { isTopLevel, subagentTargets, tierDenial, type TierSource } from "./tier"
 import { DagValidationError } from "../dag/errors"
+import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
+import { homeRepoMutationAncestry } from "../homerepo/ancestry"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
@@ -25,6 +28,7 @@ export interface RoleHost {
   /** Where plans are read: the session's directory. */
   readonly directory: (sessionID: string) => Effect.Effect<string>
   readonly state: SessionStateStore
+  readonly homeRepoStore?: HomeRepoStore
   readonly trace: Trace
 }
 
@@ -108,11 +112,11 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           if (Exit.isFailure(listed)) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
           references = listed.value.data
         }
-        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
+        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references, { store: host.homeRepoStore, repositories: options.homeRepo.repositories }), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
         if (Exit.isFailure(prepared)) return reject([String((Cause.squash(prepared.cause) as Error)?.message ?? "the plan targets could not be prepared")])
-        const { definition, deliveries } = prepared.value
+        const { definition, deliveries, manifests, claimIDs, releaseClaims } = prepared.value
         for (const delivery of deliveries) trace("iolaus.startwork.worktree", { sessionID, path: delivery.directory, branch: delivery.branch, pr: delivery.pr, ship: delivery.ship })
-        const created = yield* Effect.exit(host.controller.create(definition, sessionID, result.plan.slug))
+        const created = yield* Effect.exit(host.controller.create(definition, sessionID, result.plan.slug, { manifests, claimIDs }).pipe(Effect.ensuring(Effect.sync(releaseClaims))))
         if (Exit.isFailure(created)) {
           const message = Cause.squash(created.cause) instanceof Error ? (Cause.squash(created.cause) as Error).message : "the run could not be created"
           event.prompt.text = `${commandMarker("start-work")}\n/start-work did not start: ${message}. Tell the user; do not implement anything.`
@@ -123,7 +127,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         saveRole(state, sessionID, { role: "orchestrator", plan: result.plan.slug, runID: run.runID })
         trace("iolaus.startwork.started", { sessionID, plan: result.plan.slug, runID: run.runID, tickets: result.plan.tickets.map((t) => t.id) })
         const where = deliveries.length ? ` in ${deliveries.map((delivery) => `the worktree ${delivery.directory} on branch ${delivery.branch}`).join(", ")}` : ""
-        const after = parsed.args.ship ? " After approval Atlas opens each repository's PR, watches CI until it passes, merges it and removes the worktree." : parsed.args.makePr ? " After approval Atlas opens each repository's PR; report its URL." : ""
+        const after = parsed.args.ship ? " After approval Atlas opens each repository's PR, watches CI and merges once checks pass. Only created delivery worktrees are removed after merge; borrowed worktrees are retained." : parsed.args.makePr ? " After approval Atlas opens each repository's PR; report its URL." : ""
         const reviews = parsed.args.noReview || (parsed.args.light && result.plan.tickets.length === 1)
           ? "no independent review (ticket verification and claim receipts), then an accept gate"
           : parsed.args.light ? "one combined Standards and Spec review, a fix pass if it fails, and an accept gate"
@@ -178,6 +182,12 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       yield* runtime.toolCalled(sessionID)
       const agent = String(event.agent)
       const role = readRole(state, sessionID)
+      if (HOMEREPO_MUTATION_TOOLS.has(event.tool)) {
+        yield* Effect.tryPromise({
+          try: () => homeRepoMutationAncestry(sessionID, (id) => Effect.runPromise(ctx.session.get({ sessionID: id as never }))),
+          catch: (error) => new Tool.Error({ message: `[iolaus homerepo] ${error instanceof Error ? error.message : String(error)}` }),
+        })
+      }
       if (event.tool === "subagent") {
         const input = event.input as { agent?: unknown; sessionID?: unknown }
         const targets = yield* subagentTargets(input, (id) => ctx.session.get({ sessionID: id as never }).pipe(
@@ -191,7 +201,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       if (role?.role !== "planning" && !agentName(agent) && !categoryName(agent)) return
       const directory = yield* host.directory(sessionID)
       const source = role?.role === "ticket" ? yield* host.source(sessionID).pipe(Effect.catch(() => Effect.succeed(undefined))) : undefined
-      const policy = resolvePolicy(agent, role, atlasTicketValid(role, source))
+      const policy = resolvePolicy(agent, role, atlasTicketValid(role, source, host.homeRepoStore))
       const reason = denial(policy, event.tool, event.input, directory)
       if (reason) {
         trace("iolaus.role.blocked", { sessionID, agent, policy, tool: event.tool })

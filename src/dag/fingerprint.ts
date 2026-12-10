@@ -20,6 +20,8 @@ function normalizedNode(node: DagNodeDefinition): Record<string, unknown> {
     maxAttempts: node.maxAttempts ?? 1,
     // Added only when set, so fingerprints of nodes without it (and stored Atlas authorizations) are unchanged.
     ...(node.worktree ? { worktree: true } : {}),
+    ...(node.baseRef === undefined ? {} : { baseRef: node.baseRef }),
+    ...(node.basePin === undefined ? {} : { basePin: node.basePin }),
     ...(node.directory === undefined ? {} : { directory: node.directory }),
     ...(node.reference === undefined ? {} : { reference: node.reference }),
   }
@@ -29,6 +31,7 @@ export function normalizedDefinition(definition: DagDefinition): unknown {
   return {
     name: definition.name,
     maxParallel: definition.maxParallel ?? LEGACY_DEFAULT_MAX_PARALLEL,
+    ...(definition.baseRef === undefined ? {} : { baseRef: definition.baseRef }),
     ...(definition.directory === undefined ? {} : { directory: definition.directory }),
     ...(definition.reference === undefined ? {} : { reference: definition.reference }),
     nodes: [...definition.nodes].sort((left, right) => left.id.localeCompare(right.id)).map(normalizedNode),
@@ -43,8 +46,9 @@ export function graphFingerprint(definition: DagDefinition): string {
   return fingerprint(normalizedDefinition(definition))
 }
 
-export function nodeFingerprint(node: DagNodeDefinition, upstream: readonly string[] = []): string {
-  return fingerprint({ node: normalizedNode(node), upstream: [...upstream].sort() })
+export function nodeFingerprint(node: DagNodeDefinition, upstream: readonly string[] = [], inheritedBaseRef?: string): string {
+  return fingerprint({ node: normalizedNode(node), upstream: [...upstream].sort(),
+    ...(node.worktree && node.baseRef === undefined && inheritedBaseRef !== undefined ? { inheritedBaseRef } : {}) })
 }
 
 export function fingerprintNodes(definition: DagDefinition): Map<string, string> {
@@ -54,7 +58,7 @@ export function fingerprintNodes(definition: DagDefinition): Map<string, string>
     const known = fingerprints.get(id)
     if (known !== undefined) return known
     const node = nodes.get(id)!
-    const computed = nodeFingerprint(node, node.dependsOn.map(of))
+    const computed = nodeFingerprint(node, node.dependsOn.map(of), definition.baseRef)
     fingerprints.set(id, computed)
     return computed
   }

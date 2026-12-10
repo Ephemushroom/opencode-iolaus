@@ -98,7 +98,66 @@ export function openDatabase(path: string): Database {
     CREATE INDEX IF NOT EXISTS dag_runs_project_owner ON dag_runs(project, owner_session_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS dag_nodes_status ON dag_nodes(run_id, status);
     CREATE INDEX IF NOT EXISTS dag_events_run ON dag_events(run_id, sequence);
+    CREATE TABLE IF NOT EXISTS home_repos (
+      home_root TEXT PRIMARY KEY, first_seen_at INTEGER NOT NULL, refs_seen_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS home_repositories (
+      home_root TEXT NOT NULL REFERENCES home_repos(home_root) ON DELETE CASCADE,
+      common_dir TEXT NOT NULL, main_root TEXT NOT NULL, detected_default_branch TEXT,
+      configured_prod_branch TEXT, integration_branch TEXT, container_dir TEXT NOT NULL,
+      observed_at INTEGER NOT NULL, PRIMARY KEY (home_root, common_dir)
+    );
+    CREATE TABLE IF NOT EXISTS home_references (
+      home_root TEXT NOT NULL REFERENCES home_repos(home_root) ON DELETE CASCADE,
+      alias TEXT NOT NULL, reference_path TEXT NOT NULL, common_dir TEXT, observed_at INTEGER NOT NULL,
+      PRIMARY KEY (home_root, alias),
+      FOREIGN KEY (home_root, common_dir) REFERENCES home_repositories(home_root, common_dir) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS home_worktree_bindings (
+      home_root TEXT NOT NULL, common_dir TEXT NOT NULL,
+      scope_kind TEXT NOT NULL CHECK (scope_kind IN ('task', 'session', 'plan')),
+      scope_key TEXT NOT NULL, bound_path TEXT NOT NULL, branch TEXT NOT NULL,
+      worktree_git_dir TEXT NOT NULL, bound_by_session TEXT NOT NULL, bound_at INTEGER NOT NULL,
+      PRIMARY KEY (home_root, common_dir, scope_kind, scope_key),
+      FOREIGN KEY (home_root, common_dir) REFERENCES home_repositories(home_root, common_dir) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS home_worktree_bindings_scope ON home_worktree_bindings(home_root, scope_kind, scope_key);
+    CREATE TABLE IF NOT EXISTS worktree_creations (
+      creation_id TEXT PRIMARY KEY, common_dir TEXT NOT NULL, target_path TEXT NOT NULL, branch TEXT NOT NULL,
+      owner_kind TEXT NOT NULL CHECK (owner_kind IN ('manual', 'flow', 'plan')), owner_key TEXT NOT NULL,
+      requested_base_ref TEXT NOT NULL, base_oid TEXT NOT NULL,
+      phase TEXT NOT NULL CHECK (phase IN ('reserved', 'created', 'unresolved', 'retired')),
+      worktree_git_dir TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_branch ON worktree_creations(common_dir, branch) WHERE phase != 'retired';
+    CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_path ON worktree_creations(target_path) WHERE phase != 'retired';
+    CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_flow_owner ON worktree_creations(owner_key) WHERE owner_kind = 'flow' AND phase != 'retired';
+    CREATE TABLE IF NOT EXISTS dag_plan_targets (
+      run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
+      common_dir TEXT NOT NULL, target_json TEXT NOT NULL, PRIMARY KEY (run_id, common_dir)
+    );
+    CREATE TABLE IF NOT EXISTS plan_target_claims (
+      claim_id TEXT PRIMARY KEY, home_root TEXT NOT NULL, common_dir TEXT NOT NULL, target_path TEXT NOT NULL,
+      run_id TEXT REFERENCES dag_runs(run_id) ON DELETE CASCADE, plan TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('preparing', 'active', 'released')),
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS plan_target_claims_active ON plan_target_claims(common_dir, target_path) WHERE status IN ('preparing', 'active');
+    CREATE UNIQUE INDEX IF NOT EXISTS plan_target_claims_path ON plan_target_claims(target_path) WHERE status IN ('preparing', 'active');
+    CREATE INDEX IF NOT EXISTS plan_target_claims_run ON plan_target_claims(run_id);
   `)
+  if (!db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dag_worktree_sources'").get()) {
+    db.transaction(() => db.exec(`
+      CREATE TABLE IF NOT EXISTS dag_worktree_sources (
+        run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE, node_id TEXT NOT NULL,
+        directory TEXT NOT NULL, pin_json TEXT, materialized INTEGER NOT NULL, PRIMARY KEY (run_id, node_id)
+      );
+      INSERT OR IGNORE INTO dag_worktree_sources
+        SELECT n.run_id, n.node_id, COALESCE(json_extract(n.node_json,'$.directory'),json_extract(r.definition_json,'$.directory'),r.project),
+          json_extract(n.node_json,'$.basePin'), 1 FROM dag_nodes n JOIN dag_runs r ON r.run_id = n.run_id
+        WHERE json_extract(n.node_json,'$.worktree') = 1 AND (json_extract(n.execution_json,'$.directory') IS NOT NULL OR n.result_json IS NOT NULL);
+    `)).immediate()
+  }
   return db
 }
 

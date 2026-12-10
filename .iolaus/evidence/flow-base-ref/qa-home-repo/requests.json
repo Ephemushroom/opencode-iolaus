@@ -1,0 +1,315 @@
+[
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "QA_AST",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_AST",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_AST",
+    "call": null,
+    "outputs": [
+      "{\"schemaVersion\":1,\"ok\":true,\"kind\":\"search\",\"workdir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a\",\"matches\":[{\"path\":\"a.ts\",\"language\":\"typescript\",\"text\":\"export const value: number = 1\",\"range\":{\"start\":{\"line\":1,\"column\":0,\"byteOffset\":0},\"end\":{\"line\":1,\"column\":30,\"byteOffset\":30}},\"metavariables\":{\"single\":{\"NAME\":\"value\",\"TYPE\":\"number\",\"VALUE\":\"1\"},\"multi\":{}}}],\"counts\":{\"returnedMatches\":1,\"returnedFiles\":1,\"totalMatches\":1,\"totalFiles\":1,\"atLeastMatches\":1},\"truncation\":{\"truncated\":false,\"reason\":null,\"maxMatches\":50,\"maxPayloadBytes\":4194304,\"salvagedRecords\":0},\"warnings\":[],\"durationMs\":19}"
+    ],
+    "text": "AST_DONE"
+  },
+  {
+    "marker": "QA_CASE:template",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:template",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:template",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"83807dcb-d483-4753-9fec-d0bf68669fcd\",\"name\":\"ultrawork: QA_TEMPLATE\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a\",\"reference\":\"repo-a\",\"nodes\":[{\"id\":\"work\",\"title\":\"Do the work\",\"kind\":\"agent\",\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_template"
+  },
+  {
+    "marker": "QA_TEMPLATE",
+    "call": "shell",
+    "outputs": []
+  },
+  {
+    "marker": "QA_TEMPLATE",
+    "call": null,
+    "outputs": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a\n"
+    ],
+    "text": "TEMPLATE_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a\n"
+  },
+  {
+    "marker": "QA_CASE:template",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"83807dcb-d483-4753-9fec-d0bf68669fcd\",\"name\":\"ultrawork: QA_TEMPLATE\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a\",\"reference\":\"repo-a\",\"nodes\":[{\"id\":\"work\",\"title\":\"Do the work\",\"kind\":\"agent\",\"agent\":\"sisyphus\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_template"
+  },
+  {
+    "marker": "QA_NESTED",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_NESTED",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NESTED",
+    "call": null,
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM packages/sub/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (packages/sub): packages/sub/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ],
+    "text": "NESTED_DONE"
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:unknown",
+    "call": null,
+    "outputs": [
+      "{\"ok\":false,\"error\":\"Unknown reference: unknown\"}"
+    ],
+    "text": "QA_OWNER_unknown"
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:outside",
+    "call": null,
+    "outputs": [
+      "{\"ok\":false,\"error\":\"directory /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/outside is not a worktree of this project's repository or a registered local reference\"}"
+    ],
+    "text": "QA_OWNER_outside"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"9bedf555-1292-4d86-8c66-f36e2d281549\",\"name\":\"Home Repo parallel\",\"status\":\"running\",\"generation\":1,\"nodes\":[{\"id\":\"a\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"b\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"join\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false}],\"counts\":{\"total\":3,\"completed\":0,\"running\":2,\"pending\":1,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_flow"
+  },
+  {
+    "marker": "QA_NODE:a",
+    "call": "shell",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NODE:b",
+    "call": "shell",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NODE:b",
+    "call": null,
+    "outputs": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-b-wt/iolaus-9bedf555-b\n"
+    ],
+    "text": "B_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-b-wt/iolaus-9bedf555-b\n"
+  },
+  {
+    "marker": "QA_NODE:a",
+    "call": null,
+    "outputs": [
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a\n"
+    ],
+    "text": "A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a\n"
+  },
+  {
+    "marker": "QA_NODE:join",
+    "call": null,
+    "outputs": [],
+    "text": "JOIN_DONE"
+  },
+  {
+    "marker": "QA_CASE:flow",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"9bedf555-1292-4d86-8c66-f36e2d281549\",\"name\":\"Home Repo parallel\",\"status\":\"running\",\"generation\":1,\"nodes\":[{\"id\":\"a\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"b\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"join\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false}],\"counts\":{\"total\":3,\"completed\":0,\"running\":2,\"pending\":1,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_flow"
+  },
+  {
+    "marker": "QA_CASE:shared",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:shared",
+    "call": "execute",
+    "outputs": []
+  },
+  {
+    "marker": "QA_NODE:shared1",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "QA_NODE:shared2",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "QA_CASE:shared",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"72c63633-236a-4d9e-b45d-b5acfae629df\",\"name\":\"Shared worktree header\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a\",\"reference\":\"repo-a\",\"nodes\":[{\"id\":\"shared1\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"shared2\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"shared3\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"review\",\"kind\":\"judge\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false},{\"id\":\"accept\",\"kind\":\"gate\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false}],\"counts\":{\"total\":5,\"completed\":0,\"running\":3,\"pending\":2,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_shared"
+  },
+  {
+    "marker": "QA_NODE:shared3",
+    "call": null,
+    "outputs": [],
+    "text": "ATTACH_DONE"
+  },
+  {
+    "marker": "attachment-or-title",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_CASE:shared",
+    "call": null,
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"72c63633-236a-4d9e-b45d-b5acfae629df\",\"name\":\"Shared worktree header\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a-wt/iolaus-9bedf555-a\",\"reference\":\"repo-a\",\"nodes\":[{\"id\":\"shared1\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"shared2\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"shared3\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false},{\"id\":\"review\",\"kind\":\"judge\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false},{\"id\":\"accept\",\"kind\":\"gate\",\"status\":\"pending\",\"attempt\":0,\"hasResult\":false}],\"counts\":{\"total\":5,\"completed\":0,\"running\":3,\"pending\":2,\"failed\":0,\"waiting\":0}}"
+    ],
+    "text": "QA_OWNER_shared"
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_EDIT",
+    "call": null,
+    "outputs": [
+      "[{\"type\":\"input_text\",\"text\":\"Success. Updated the following files:\\nM /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a/a.ts\"},{\"type\":\"input_text\",\"text\":\"\\n\\n[iolaus verify] 1 issue in changed files. Fix before moving on.\\ntsc (/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a): /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-db-and-worktrees/.iolaus/evidence/flow-base-ref/qa-home-repo/sandbox-enIWY9/repo-a/a.ts:1 error TS2322: Type 'string' is not assignable to type 'number'.\"}]"
+    ],
+    "text": "EDIT_DONE"
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_GLOSSARY",
+    "call": null,
+    "outputs": [
+      "Success. Updated the following files:\nA GLOSSARY.md"
+    ],
+    "text": "GLOSSARY_DONE"
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": null,
+    "outputs": [],
+    "text": "VERDICT: PASS"
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": "patch",
+    "outputs": []
+  },
+  {
+    "marker": "QA_SOURCE",
+    "call": null,
+    "outputs": [
+      "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus planner] Planning is read-only outside .iolaus/plans/, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: src/blocked.ts. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.\"},\"content\":[]}"
+    ],
+    "text": "SOURCE_DENIED"
+  }
+]

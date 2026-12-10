@@ -6,7 +6,7 @@ import { clearInferredSessionReuse, isGate, resolveDefaultSessionReuse, validate
 import { growLoop, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
 import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
-import { DagStore, type ListRunsOptions, type QuestionMutation } from "./store"
+import { DagStore, sameRunRevision, type ListRunsOptions, type QuestionMutation } from "./store"
 import { controllerRegistry } from "./registry"
 import { createObservedBatches } from "./observed"
 import { createSteeringController } from "./steering-controller"
@@ -25,14 +25,16 @@ import { buildClaimReceiptNudge, detectPassedClaims, evaluateReceipts, type Rece
 import type { ClaimReceiptMode } from "../config/options"
 import { gitSnapshot } from "./git-snapshot"
 import { nodeWorktree } from "./worktree"
+import { resolveBasePins } from "./base-pins"
+import { HomeRepoStore } from "../state/home-repo-store"
 import { SESSION_MOVE_TOOL } from "../host/session-tools"
-import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagQuestion, DagReply, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue } from "./types"
+import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagPlanTargets, DagQuestion, DagReply, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
 
 export { DagValidationError }
 export { buildInputs, conditionSource, resolveInputs } from "./inputs"
 export { replyText, ESCALATE_LINE } from "./settlement"
 
-export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string }
+export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string; readonly atlasNodeID?: string; readonly authorizedTargets?: readonly PlanTargetManifest[] }
 
 /**
  * Every operation is an Effect. Failures are typed (`DagValidationError`); node
@@ -46,7 +48,7 @@ export interface DagController {
   readonly ask: (input: DagAsk) => Effect.Effect<DagQuestion, DagValidationError>
   readonly guardChildTool: (identity: DagChildIdentity, messageID: string, tool: string, callID: string) => Effect.Effect<void, DagValidationError>
   readonly reply: (runID: string, ownerSessionID: string, nodeID: string, answer: string, answeredBy: "owner" | "user", questionID?: string, generation?: number) => Effect.Effect<DagReply, DagValidationError>
-  readonly create: (definition: DagDefinition, ownerSessionID: string, authorizedPlan?: string) => Effect.Effect<DagRunRecord, DagValidationError>
+  readonly create: (definition: DagDefinition, ownerSessionID: string, authorizedPlan?: string, planTargets?: DagPlanTargets) => Effect.Effect<DagRunRecord, DagValidationError>
   /** Newest first. `open` leaves out finished runs; `limit` bounds how much history is read. */
   readonly list: (ownerSessionID?: string, options?: ListRunsOptions & { readonly includeQuestions?: boolean }) => Effect.Effect<readonly DagRunRecord[]>
   readonly countRuns: (ownerSessionID: string) => Effect.Effect<number>
@@ -78,6 +80,8 @@ export interface DagController {
 export interface DagControllerOptions {
   readonly directory: string
   readonly databasePath?: string
+  readonly homeRepoStore?: HomeRepoStore
+  readonly verifyPlanTargets?: (plan: string, directory: string, targets: readonly PlanTargetManifest[], preparing?: boolean) => boolean
   readonly runner: DagRunner
   readonly receiptStore?: Pick<ReceiptStore, "latestID" | "listAfter">
   readonly claimReceipt?: { readonly mode: ClaimReceiptMode; readonly maxNudges: number }
@@ -160,6 +164,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
   const existing = registry.acquire(options.replaceExisting)
   if (existing) return existing
   const store = new DagStore(databasePath, project)
+  let ownedHomeStore: HomeRepoStore | undefined
+  const homeStore = () => options.homeRepoStore ?? (ownedHomeStore ??= new HomeRepoStore(databasePath))
   const runner = options.runner
   const now = options.now ?? Date.now
   const maxParallel = options.maxParallel ?? 5
@@ -177,11 +183,17 @@ export function createDagController(options: DagControllerOptions): DagControlle
     validateDefinition(resolved, validation)
     return resolved
   }
-  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }) => Effect.gen(function* () {
+  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }, existingRun?: DagRunRecord, growth = false) => Effect.gen(function* () {
     const definition = yield* validated(() => prepareStored(input, validation))
     const routed = [definition, ...definition.nodes].some((target) => target.directory !== undefined || target.reference !== undefined)
     const references = routed && options.resolveReferences ? yield* options.resolveReferences() : []
-    return yield* validated(() => resolveDirectories(definition, project, references, options.directoryAllowed))
+    return yield* validated(() => {
+      const resolved = resolveDirectories(definition, project, references, options.directoryAllowed)
+      if (!existingRun) return resolveBasePins(resolved, project)
+      const sources = store.worktreeSources(existingRun.runID)
+      if (!sources.size && !resolved.nodes.some((node) => node.worktree)) return resolved
+      return resolveBasePins(resolved, project, { run: existingRun, sources, store: homeStore(), growth })
+    })
   })
   /** Per-run critical section. Each run has one permit, so state transitions never interleave. */
   const locked = <A, E>(runID: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> => locks.withLock(runID, task)
@@ -313,7 +325,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const execution = Effect.gen(function* () {
       // Atlas authorization covers the node as planned; a fallback model does not change what the node is.
       const planned = run.definition.nodes.find((candidate) => candidate.id === nodeID) ?? node.definition
-      yield* checkAtlas(run, { ...run.definition, nodes: [planned] }).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID })))
+      yield* checkAtlas(run, { ...run.definition, nodes: [planned] }).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID, nonRetryable: true })))
       if (options.admit) yield* options.admit(run.ownerSessionID, { ...run.definition, nodes: [node.definition] }, run.authorizedPlan).pipe(
         Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID })))
       const continueFrom = node.recovery?.continueFrom
@@ -340,6 +352,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
       })))
       if (handoff) yield* reserveHandoff("reserved")
       const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name, ownerSessionID: run.ownerSessionID,
+        ...(node.definition.worktree ? { onWorktreeEnsured: () => store.markWorktreeMaterialized(runID, nodeID, base, node.definition.basePin) } : {}),
+        ...(node.definition.basePin ? { homeRepoStore: homeStore() } : {}),
         ...(source ? { reuseSession: { fromNodeID: fromNodeID!, ref: source, sourcePlanDirectory: planDirectory, onMutationStarted: () => reserveHandoff("mutated") } } : {}),
         ...(continueFrom ? { continueFrom } : {}), ...(run.definition.directory ? { directory: run.definition.directory } : {}), ...(planDirectory ? { planDirectory } : {}) })
       const ref: DagExecutionRef = { ...started, identity: node.runtime?.identity, turnMessageID: node.runtime?.turnMessageID,
@@ -373,12 +387,15 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const admitted = yield* locked(runID, Effect.gen(function* () {
           const current = store.getRun(runID)
           const live = activeExecution(current, expected)
-          if (!current || live?.status !== "running" || live.runtime?.initial !== "pending") return false
+           if (!current || live?.status !== "running" || live.runtime?.initial !== "pending") return false
           if (options.admit) yield* options.admit(current.ownerSessionID, { ...current.definition, nodes: [live.definition] }, current.authorizedPlan).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID, nonRetryable: true })))
           return activeExecution(store.getRun(runID), expected)?.runtime?.initial === "pending"
         }))
         if (!admitted) return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
-        const admission = yield* Effect.exit(runner.admit?.(ref) ?? Effect.void)
+        const admission = yield* Effect.exit(Effect.gen(function* () {
+          if (run.authorizedPlan) yield* checkAtlas(run, { ...run.definition, nodes: [planned] }).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID, beforePrompt: true, nonRetryable: true })))
+          yield* runner.admit?.(ref) ?? Effect.void
+        }))
         const rejection = Exit.isFailure(admission) ? Cause.squash(admission.cause) : undefined
         const beforePrompt = rejection instanceof DagRunnerError && rejection.beforePrompt === true
         const initial = Exit.isFailure(admission) ? beforePrompt ? "pending" : "unresolved" : "admitted"
@@ -571,7 +588,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const proposal = run && proposeGrowth(run, nodeID)
     if (!run || !proposal) return
     attempted?.(proposal.generation)
-    const definition = yield* prepare(proposal.definition, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) })
+    const definition = yield* prepare(proposal.definition, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }, run, true)
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
     const at = now()
@@ -630,6 +647,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
     if (!run.authorizedPlan) return
     if (definition.directory !== run.definition.directory || definition.reference !== run.definition.reference)
       throw new DagValidationError("The authorized /start-work plan directory cannot be amended")
+    const targets = store.planTargets(run.runID)
+    if (targets.length && !options.verifyPlanTargets?.(run.authorizedPlan, run.definition.directory ?? project, targets)) throw new DagValidationError("The authorized /start-work plan target is no longer valid")
     const planned = new Map(run.definition.nodes.map((node) => [node.id, node]))
     const proposed = new Map([...run.definition.nodes, ...definition.nodes].map((node) => [node.id, node]))
     const chain = (id: string, nodes: ReadonlyMap<string, DagNodeDefinition>) => {
@@ -777,14 +796,16 @@ export function createDagController(options: DagControllerOptions): DagControlle
       return result
     }).pipe(Effect.uninterruptible),
     lineage: (runID, nodeID, sessionID) => Effect.sync(() => registry.lineage(store, runID, nodeID, sessionID)),
-    create: (input, ownerSessionID, authorizedPlan) => Effect.gen(function* () {
+    create: (input, ownerSessionID, authorizedPlan, planTargets) => Effect.gen(function* () {
       const definition = yield* prepare(input)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorizedPlan)
       const createdAt = now()
       const runID = randomUUID()
       const fingerprints = fingerprintNodes(definition)
       const run: DagRunRecord = { runID, ownerSessionID, ...(authorizedPlan ? { authorizedPlan, authorizedAtlasNodes: Object.fromEntries(definition.nodes.filter((node) => node.agent === "atlas").map((node) => [node.id, nodeFingerprint(node)])) } : {}), name: definition.name, definition, fingerprint: graphFingerprint(definition), generation: 1, status: "running", nodes: definition.nodes.map((node) => ({ definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending", attempt: 0, createdAt, updatedAt: createdAt })), createdAt, updatedAt: createdAt }
-      createWithEvents(run, [{ type: "run.started" }])
+      if (authorizedPlan && planTargets?.manifests.length && !options.verifyPlanTargets?.(authorizedPlan, definition.directory ?? project, planTargets.manifests, true))
+        return yield* Effect.fail(new DagValidationError("The authorized /start-work plan target is no longer valid"))
+      yield* validated(() => createWithEvents(run, [{ type: "run.started" }], planTargets))
       yield* schedule(runID)
       return yield* current(runID)
     }),
@@ -938,11 +959,14 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* operating(runID, locked(runID, Effect.gen(function* () {
       const authorized = yield* owned(runID, ownerSessionID)
       yield* schedulable(authorized)
-      const definition = yield* prepare(input)
+      if (activeCount(authorized) > 0) return yield* Effect.fail(new DagValidationError("Cannot amend while live executions exist"))
+      const definition = yield* prepare(input, undefined, authorized)
       yield* checkAtlas(authorized, definition)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorized.authorizedPlan)
       yield* questionWrite(() => {
       const previous = writable(runID, ownerSessionID, authorized.generation)
+      if (!sameRunRevision(previous, authorized) && (definition.nodes.some((node) => node.worktree) || authorized.nodes.some((node) => node.definition.worktree)))
+        throw new DagValidationError("Worktree run changed during amend; inspect it before amending again")
       if (activeCount(previous) > 0) throw new DagValidationError("Cannot amend while live executions exist")
        if (previous.nodes.some((node) => node.runtime?.initial === "unresolved")) throw new DagValidationError("Cannot amend with unresolved initial prompt admission")
        if (previous.nodes.some((node) => node.runtime?.claimNudge?.phase === "unresolved")) throw new DagValidationError("Cannot amend with unresolved claim nudge admission")
@@ -989,11 +1013,13 @@ export function createDagController(options: DagControllerOptions): DagControlle
       Effect.runFork(Scope.close(scope, Exit.void))
       for (const set of waiters.values()) for (const waiter of set) Deferred.doneUnsafe(waiter, Exit.fail(new DagValidationError("Iolaus DAG controller closed")) as never)
       waiters.clear()
+      ownedHomeStore?.close()
       store.close()
     }),
   }
 
   const shared = registry.register(controller)
+  store.reconcileClaims()
   if (options.notifier) Effect.runFork(Effect.forkIn(Effect.andThen(options.recoveryReady ?? Effect.void, commits.recoverNotices), scope))
   // Read now, recovered later: a run created while recovery waits is this controller's own live work, not a stray,
    // and recovery only reattaches the executions already present in this startup snapshot.

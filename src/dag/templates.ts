@@ -1,4 +1,5 @@
 import { DagValidationError } from "./graph-error"
+import { validateDefinition } from "./graph"
 import { MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
@@ -10,6 +11,7 @@ export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "h
 export type DagTemplateName = (typeof DAG_TEMPLATE_NAMES)[number]
 
 export interface DagTemplateInput {
+  readonly baseRef?: string
   readonly template: DagTemplateName
   /** The task, in the user's words. Becomes the planner's / worker's prompt body. */
   readonly task: string
@@ -250,8 +252,11 @@ export function expandTemplate(raw: unknown): DagDefinition {
     const { kind, review, ...rest } = node
     return { ...rest, ...(reviewKind === "agent" ? { review: true, sessionFrom: reviewSessionMode === "same-session" ? source : false } : { kind: "judge" }), prompt: node.prompt + instructions }
   })
-  return { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
+  const definition = { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
+    ...(typed.baseRef !== undefined ? { baseRef: typed.baseRef } : {}),
     ...(typed.reference !== undefined ? { reference: typed.reference } : {}),
     ...(typed.directory !== undefined ? { directory: typed.directory } : {}),
     ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: built.loop.reviewerPrompt.replaceAll("Review it fresh against the same standard; ", "") + instructions } } : {}) }
+  validateDefinition(definition)
+  return definition
 }
