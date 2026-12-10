@@ -25,8 +25,8 @@ export type PromptVendor = "anthropic" | "openai" | "google" | "moonshot" | "xai
  * The prompt idiom a model is addressed in. Vendors without their own tuned
  * body borrow one: GLM, Kimi and DeepSeek currently borrow Anthropic's, so they
  * receive the same Claude-shaped prompt as an Opus or Fable model instead of
- * the generic fallback. Gemini, Grok and unknown carriers keep their retained
- * OMO variants.
+ * the generic fallback. Gemini uses native Iolaus bodies; Grok and unknown
+ * carriers keep their adapted upstream variants.
  */
 export type PromptIdiom = "anthropic" | "openai" | "google" | "xai" | "other";
 

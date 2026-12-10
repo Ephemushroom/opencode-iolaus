@@ -6,6 +6,7 @@ import { buildClaudeOpus48SisyphusPrompt } from "../src/prompts/agents/sisyphus/
 import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
 import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
 import { buildFallbackSisyphusPrompt } from "../src/prompts/agents/sisyphus/dynamic-prompt"
+import { buildGeminiSisyphusPrompt } from "../src/prompts/agents/sisyphus/gemini"
 import { buildGpt54SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-4"
 import { buildGpt55SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-5"
 import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
@@ -48,6 +49,7 @@ const builders = {
   astra: buildGpt6AstraSisyphusPrompt,
   grok: buildGrok4SisyphusPrompt,
   fallback: buildFallbackSisyphusPrompt,
+  gemini: buildGeminiSisyphusPrompt,
 }
 const variants = Object.fromEntries([
   "opus-4-7", "gpt", "gemini", "kimi-k3", "kimi-k2-7", "kimi", "glm", "minimax", "planner", "default",
@@ -64,7 +66,7 @@ for (const [model, builder, atlas, mode, variant] of [
   ["openai/gpt-5.6", "gpt55", "gpt", "gpt", "gpt"],
   ["openai/gpt-6-astra", "astra", "gpt", "gpt", "gpt"],
   ["openai/gpt-6.2-sol", "gpt55", "gpt", "gpt", "gpt"],
-  ["google/gemini-4", "fallback", "gemini", "gemini", "gemini"],
+  ["google/gemini-4", "gemini", "gemini", "gemini", "gemini"],
   ["xai/grok-4-6", "grok", "default", "default", "default"],
   ["xai/gr0k-4-6", "fallback", "default", "default", "default"],
   ["moonshot/kimi-k2.6", "opus5", "anthropic", "default", "kimi"],

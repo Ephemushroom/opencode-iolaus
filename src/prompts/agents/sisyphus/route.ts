@@ -4,6 +4,7 @@ import { buildClaudeOpus48SisyphusPrompt } from "./claude-opus-4-8"
 import { buildClaudeOpus5SisyphusPrompt } from "./claude-opus-5"
 import { buildClaudeOpus55SisyphusPrompt } from "./claude-opus-5-5"
 import { buildFallbackSisyphusPrompt } from "./dynamic-prompt"
+import { buildGeminiSisyphusPrompt } from "./gemini"
 import { buildGpt54SisyphusPrompt } from "./gpt-5-4"
 import { buildGpt55SisyphusPrompt } from "./gpt-5-5"
 import { buildGpt6AstraSisyphusPrompt } from "./gpt-6-astra"
@@ -57,6 +58,7 @@ export function buildSisyphusPromptForModel(
   const lane = resolvePromptLane(model)
   if (lane) return build(LANE_BUILDERS[lane.lane] ?? buildGpt55SisyphusPrompt)
   const idiom = resolvePromptIdiom(model)
+  if (idiom === "google") return build(buildGeminiSisyphusPrompt)
   // Borrowing is only for non-Anthropic vendors. An Anthropic model the table
   // does not name (Sonnet, Haiku) keeps the generic body: the Opus 5 body carries
   // Opus-specific tuning and a self-knowledge block that would name the wrong model.
