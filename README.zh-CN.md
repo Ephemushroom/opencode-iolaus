@@ -4,6 +4,16 @@
 
 Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的主代理（Primary Agent）、显式工作流模式、按模型家族路由的提示词、本地持久化 Flow DAG 运行时以及实时 TUI。上游来源归属与保留模块映射详见 [`NOTICE.md`](./NOTICE.md)（本仓库不分发上游历史源码快照）。
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/flow-graph-details-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/flow-graph-details-light.png" />
+    <img alt="Iolaus Flow 弹窗展示多波次分叉/汇合 DAG 图、置顶 worktree 胶囊标签、LobeHub 模型图标、回退模型链、校验凭证与右侧分栏 Markdown 节点详情" src="./docs/assets/flow-graph-details-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Flow 弹窗：多波次分叉/汇合 DAG 图、置顶的 <code>@core-api</code> 与 <code>⎇ iolaus/settings-validation</code> worktree 胶囊、LobeHub 模型图标、回退模型链、校验凭证及分栏 Markdown 节点详情（Kitty/Sixel 终端渲染原生像素图形，tmux 与纯文本终端自动回退为简洁文本徽章）。</em></sub>
+</p>
+
 ## 1. 快速开始
 
 ### 环境要求
@@ -151,12 +161,60 @@ await tools.flow.start({
 - **零 Token `claimReceipt` 校验**：在 SQLite（`session_receipts`，保留 30 天）中记录文件变更与验证命令，并在代理节点收敛时核查完成声明（默认 `"nudge"` 模式，`maxNudges` 为 `1` 或 `2`；也可设为 `"shadow"` 仅记录未验证声明，或 `"off"` / `false` 关闭）。
 - **实时会话状态（`iolaus.state`）**：将活跃或暂停的目标、会话角色以及未完结的 Flow 运行/节点同步至会话指令条目，并在压缩（compaction）与回退（revert）后保持有效。
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/review-gate-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/review-gate-light.png" />
+    <img alt="Iolaus Flow 动态审阅循环从第 1 轮 VERDICT: FAIL 经修订计划进入第 2 轮增量复审 VERDICT: PASS，并在包含 Approve 与 Reject 操作的人工审批关卡暂停" src="./docs/assets/review-gate-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>动态审阅循环：第 1 轮 <code>VERDICT: FAIL</code> 触发修订计划与第 2 轮增量复审（<code>VERDICT: PASS</code>），随后暂停在带有 <code>Approve</code> / <code>Reject</code> 操作的人工审批关卡。</em></sub>
+</p>
+
 ## 4. Flow TUI 与观察态子代理调用
 
 在 OpenCode 的 `plugins` 列表中启用 `"opencode-iolaus/tui"`，即可开启 Flow 侧边栏、输入框状态栏及交互式弹窗：
 
 - **Flow**：通过 `tools.flow.start`、`tools.flow.template` 或 `/start-work` 创建的受调度 DAG 运行。
 - **Calls**：原生 `subagent` 调用的只读观察批次，按用户请求或经过校验的源 Flow ID 分组。通过 `sessionID` 发起的原生后续追问会以新尝试次数重新打开原节点/批次，且父会话需等待其整个子代理子树全部空闲后才收敛。观察态批次不可被调度、重试、恢复或修改。
+
+### 界面预览
+
+#### All Flows 与观察态调用
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/all-flows-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/all-flows-light.png" />
+    <img alt="All Flows 弹窗展示分段式 All / Flows / Calls 筛选栏、ACTIVE 与 RECENT 分组、原生像素胶囊及去重后的 LobeHub 模型图标" src="./docs/assets/all-flows-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>All Flows 列表：分段式 <code>All</code> / <code>Flows</code> / <code>Calls</code> 筛选栏、<code>ACTIVE</code> / <code>RECENT</code> 分组、原生像素胶囊以及去重后的 LobeHub 模型图标。</em></sub>
+</p>
+
+#### Flow 侧边栏
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/workspace-sidebar-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/workspace-sidebar-light.png" />
+    <img alt="OpenCode 工作区侧边栏展示非阻塞运行中的 Flow 卡片、审阅状态徽章、近期 Flow 与 Calls 历史记录以及 All flows 入口" src="./docs/assets/workspace-sidebar-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Flow 侧边栏：非阻塞活跃 Flow 卡片、审阅状态徽章、近期 Flow/Calls 历史记录以及立体 <code>All flows</code> 入口按钮。</em></sub>
+</p>
+
+#### 输入框状态栏（隐藏侧边栏）
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/workspace-composer-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/workspace-composer-light.png" />
+    <img alt="侧边栏隐藏时显示的单行输入框状态栏，包含原生像素胶囊与圆角引用仓库/worktree 胶囊" src="./docs/assets/workspace-composer-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>输入框状态栏（隐藏侧边栏时显示）：单行状态摘要，包含原生像素胶囊与圆角 Powerline 引用仓库/worktree 胶囊（tmux 与纯文本终端回退为文本徽章）。</em></sub>
+</p>
 
 ### TUI 快捷键与交互速查表
 

@@ -4,6 +4,16 @@ English | [简体中文](./README.zh-CN.md)
 
 Iolaus is an independently maintained OpenCode 2 plugin providing role-enforced primary agents, explicit workflow modes, model-family prompt routing, a local durable Flow DAG runtime, and a live TUI. Upstream attributions and retained module mappings are documented in [`NOTICE.md`](./NOTICE.md) (historical upstream source snapshots are not distributed).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/flow-graph-details-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/flow-graph-details-light.png" />
+    <img alt="Iolaus Flow dialog showing a multi-wave fork/join DAG graph, hoisted worktree capsules, LobeHub model icons, fallback chain, verification receipts, and split Markdown node details" src="./docs/assets/flow-graph-details-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Flow dialog: multi-wave fork/join DAG graph, hoisted <code>@core-api</code> and <code>⎇ iolaus/settings-validation</code> worktree capsules, LobeHub model icons, fallback model chain, verification receipts, and split Markdown node details (native pixel graphics on Kitty/Sixel terminals, with clean text fallbacks in tmux/plain terminals).</em></sub>
+</p>
+
 ## 1. Quick Start
 
 ### Requirements
@@ -151,12 +161,60 @@ await tools.flow.start({
 - **0-Token `claimReceipt` Verification**: Tracks file mutations and verification commands in SQLite (`session_receipts`, 30-day retention) and checks completion claims at agent node settlement (`"nudge"` by default with `maxNudges: 1` or `2`, `"shadow"` to log unverified claims, or `"off"` / `false`).
 - **Live Session State (`iolaus.state`)**: Syncs active/paused goals, session role, and open Flow runs/nodes into a session instruction entry preserved across compaction and revert.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/review-gate-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/review-gate-light.png" />
+    <img alt="Iolaus Flow dynamic review loop progressing from round 1 VERDICT: FAIL through a revised plan and round 2 Delta re-review VERDICT: PASS, paused at a human approval gate with Approve and Reject actions" src="./docs/assets/review-gate-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Dynamic review loop: round 1 <code>VERDICT: FAIL</code> triggers a revised plan and round 2 Delta-only re-review (<code>VERDICT: PASS</code>), then pauses at the human approval gate with <code>Approve</code> / <code>Reject</code> actions.</em></sub>
+</p>
+
 ## 4. Flow TUI & Observed Subagent Calls
 
 Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow sidebar, composer status bar, and interactive dialogs:
 
 - **Flow**: Scheduled DAG runs created via `tools.flow.start`, `tools.flow.template`, or `/start-work`.
 - **Calls**: Read-only observation batches of native `subagent` calls, grouped by user request or verified source flow ID. Native follow-ups (`sessionID`) reopen the original node/batch as a new attempt, and parent sessions settle only after their subagent subtree becomes idle. Observed batches cannot be scheduled, retried, resumed, or amended.
+
+### Visual Tour
+
+#### All Flows & Observed Calls
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/all-flows-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/all-flows-light.png" />
+    <img alt="All Flows dialog with segmented All / Flows / Calls filter tray, ACTIVE and RECENT groups, native pixel capsules, and deduplicated LobeHub model icons" src="./docs/assets/all-flows-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>All Flows list: segmented <code>All</code> / <code>Flows</code> / <code>Calls</code> filter tray, <code>ACTIVE</code> / <code>RECENT</code> groups, native pixel capsules, and deduplicated LobeHub model icons.</em></sub>
+</p>
+
+#### Flow Sidebar
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/workspace-sidebar-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/workspace-sidebar-light.png" />
+    <img alt="OpenCode workspace sidebar showing a nonblocking active Flow card with review badges, recent Flow and Calls history, and the All flows launcher" src="./docs/assets/workspace-sidebar-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Flow sidebar: nonblocking active Flow card, review status badges, recent Flow/Calls history, and the raised <code>All flows</code> launcher.</em></sub>
+</p>
+
+#### Composer Status Bar (Hidden Sidebar)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/workspace-composer-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/workspace-composer-light.png" />
+    <img alt="Single-row Composer status bar shown when the sidebar is hidden, featuring native pixel capsules and rounded reference/worktree capsules" src="./docs/assets/workspace-composer-dark.png" width="100%" />
+  </picture>
+  <br />
+  <sub><em>Composer status bar (hidden sidebar): single-row status summary with native pixel capsules and rounded Powerline reference/worktree capsules (text badges on tmux/plain terminals).</em></sub>
+</p>
 
 ### TUI Keyboard & Interaction Quick Reference
 

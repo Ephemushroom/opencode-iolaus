@@ -1,0 +1,273 @@
+{
+  "command": "bun run script/capture-readme-demos.ts ",
+  "host": "opencode v2.5.1",
+  "ghostty": "Ghostty 1.4.0",
+  "builds": {
+    "index.js": "a05b992f45226316b5ef66ded1ae54b7eeacbc4ee79e41361dc4d62152f4bcb9",
+    "tui.js": "e5022e3afbf05c68cd95142d11aa001f55d8d7f991f3e8d7572fc6a6a7282fb6"
+  },
+  "sandbox": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/opencode/iolaus-readme-demo-fUH2Wo",
+  "captures": [
+    {
+      "scene": "flow-graph-details",
+      "theme": "dark",
+      "file": "docs/assets/flow-graph-details-dark.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 538078,
+      "sha256": "8cccbc084aa464fa1f4f347d0f69f10f347295ed0534cd2992dd2f812d06f62b",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42610
+    },
+    {
+      "scene": "all-flows",
+      "theme": "dark",
+      "file": "docs/assets/all-flows-dark.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 464138,
+      "sha256": "11ae562b84bd20c87db161fa1a48403195f9aceffda5c6dff4b80abec334119f",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42619
+    },
+    {
+      "scene": "workspace-sidebar",
+      "theme": "dark",
+      "file": "docs/assets/workspace-sidebar-dark.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 402699,
+      "sha256": "44cd288be5e93cbb5b82450e7c8ad0a9598af14e39010509621d5f7995168134",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42626
+    },
+    {
+      "scene": "workspace-composer",
+      "theme": "dark",
+      "file": "docs/assets/workspace-composer-dark.png",
+      "width": 2598,
+      "height": 1290,
+      "bytes": 262321,
+      "sha256": "e1f2bea120c3084e1e3bfb2eac536d91afebbfb34205c14f453e98a88d7b997f",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1258;2567t",
+      "dimensions": [
+        34,
+        151,
+        2574,
+        1274
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42633
+    },
+    {
+      "scene": "review-gate",
+      "theme": "dark",
+      "file": "docs/assets/review-gate-dark.png",
+      "width": 2288,
+      "height": 1824,
+      "bytes": 399776,
+      "sha256": "6cf1415ec8d4338d06d938b7543a7cee358a94ea2c9e9638359964eab42d7df0",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1792;2254t",
+      "dimensions": [
+        56,
+        161,
+        2264,
+        1808
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42640
+    },
+    {
+      "scene": "flow-graph-details",
+      "theme": "light",
+      "file": "docs/assets/flow-graph-details-light.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 539486,
+      "sha256": "87bd6721efe3fc6af9a2dc79c8e28cc931fd03b332554cfdb006dc9384d6495b",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42647
+    },
+    {
+      "scene": "all-flows",
+      "theme": "light",
+      "file": "docs/assets/all-flows-light.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 463795,
+      "sha256": "c3179a49ced10f2177e2e8be0bc41f5f8250476c8ac4d17286673f9021c4f579",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42654
+    },
+    {
+      "scene": "workspace-sidebar",
+      "theme": "light",
+      "file": "docs/assets/workspace-sidebar-light.png",
+      "width": 2768,
+      "height": 1698,
+      "bytes": 402180,
+      "sha256": "52582a9471c083307d8d4d725d0a7c7aad274f2bc6ff1463ffa579084a2dbe3e",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1665;2737t",
+      "dimensions": [
+        45,
+        161,
+        2744,
+        1682
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42661
+    },
+    {
+      "scene": "workspace-composer",
+      "theme": "light",
+      "file": "docs/assets/workspace-composer-light.png",
+      "width": 2598,
+      "height": 1290,
+      "bytes": 259962,
+      "sha256": "dff08f37ff27cfe6393b0b2ea983d956c3b52d2c753b59ca200f4452e181e5cd",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1258;2567t",
+      "dimensions": [
+        34,
+        151,
+        2574,
+        1274
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42668
+    },
+    {
+      "scene": "review-gate",
+      "theme": "light",
+      "file": "docs/assets/review-gate-light.png",
+      "width": 2288,
+      "height": 1824,
+      "bytes": 400927,
+      "sha256": "dd6dccb6a9ca8a1dc0e177d1d5e94470932f74a2b96bd8403d54a9cd8a8033e9",
+      "kittyGraphics": true,
+      "pixelSizeReply": "\u001b[4;1792;2254t",
+      "dimensions": [
+        56,
+        161,
+        2264,
+        1808
+      ],
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "windowID": 42675
+    }
+  ],
+  "cleanup": "Owned processes stopped; sandbox removed"
+}
