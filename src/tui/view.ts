@@ -3,6 +3,7 @@ import { homedir } from "node:os"
 import { sep } from "node:path"
 import type { DagView, HostPrompt } from "../dag/rpc"
 import { resolveModelFamily } from "./model-icons"
+import { inlinePartsText, type InlineMarkdownPart } from "./inline-markdown.ts"
 
 export type DagViewRun = DagView["runs"][number]
 export type DagViewNode = DagViewRun["nodes"][number]
@@ -44,6 +45,13 @@ export function runComposerLayout(width: number, titleWidth: number, progressWid
 
 /** The semantic tokens consumed from the host's resolved theme. */
 export interface DagTheme {
+  readonly markdown?: {
+    readonly code?: RGBA
+    readonly strong?: RGBA
+    readonly emphasis?: RGBA
+    readonly link?: RGBA
+    readonly linkText?: RGBA
+  }
   readonly text: {
     readonly base: RGBA
     readonly muted: RGBA
@@ -547,9 +555,14 @@ export function isActiveRun(run: DagViewRun): boolean {
 }
 
 export function observedRunTitle(run: DagViewRun): string {
+  return inlinePartsText(runDisplayTitleParts({ ...run, observed: true }))
+}
+
+export function runDisplayTitleParts(run: DagViewRun): InlineMarkdownPart[] {
+  if (!run.observed) return [{ text: run.name, markdown: true }]
   const title = run.nodes.find((node) => node.title?.trim())?.title?.replace(/\s+/g, " ").trim().replace(/^#\d+\s+/, "")
-  if (title) return `${title}${run.nodes.length > 1 ? ` (+${run.nodes.length - 1})` : ""}`
-  return run.observedBatch ? `${run.observedBatch.kind} ${run.observedBatch.id.slice(-8)}` : "historical aggregate"
+  if (title) return [{ text: title, markdown: true }, { text: run.nodes.length > 1 ? ` (+${run.nodes.length - 1})` : "" }]
+  return [{ text: run.observedBatch ? `${run.observedBatch.kind} ${run.observedBatch.id.slice(-8)}` : "historical aggregate" }]
 }
 
 export function runDisplayTitle(run: DagViewRun): string {
@@ -659,22 +672,27 @@ export function liveGlyph(status: string, frame: number): string {
 
 /** What a run is doing right now, for the one-line status above the composer. */
 export function runActivity(run: DagViewRun): string {
-  const names = (nodes: DagViewNode[]) => nodes.length === 1 ? nodes[0].title?.trim() || nodes[0].id : nodes.map((node) => node.id).join(", ")
+  return inlinePartsText(runActivityParts(run))
+}
+
+export function runActivityParts(run: DagViewRun): InlineMarkdownPart[] {
+  const names = (nodes: DagViewNode[]): InlineMarkdownPart[] => nodes.length === 1 && nodes[0].title?.trim()
+    ? [{ text: nodes[0].title.trim(), markdown: true }] : [{ text: nodes.map((node) => node.id).join(", ") }]
   const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))
   const gates = run.nodes.filter((node) => node.status === "waiting_approval")
   if (questions.length && gates.length) {
-    return `awaiting reply: ${names(questions)} · awaiting approval: ${names(gates)}`
+    return [{ text: "awaiting reply: " }, ...names(questions), { text: " · awaiting approval: " }, ...names(gates)]
   }
-  if (questions.length) return `awaiting reply: ${names(questions)}`
-  if (gates.length) return `awaiting approval: ${names(gates)}`
+  if (questions.length) return [{ text: "awaiting reply: " }, ...names(questions)]
+  if (gates.length) return [{ text: "awaiting approval: " }, ...names(gates)]
   const prompts = run.nodes.filter(hasHostPrompts)
   if (prompts.length) {
     const total = hostPromptCount(run)
-    return `awaiting ${total} host prompt${total === 1 ? "" : "s"}: ${names(prompts)}`
+    return [{ text: `awaiting ${total} host prompt${total === 1 ? "" : "s"}: ` }, ...names(prompts)]
   }
   const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
   if (live.length) return names(live)
-  return "queued"
+  return [{ text: "queued" }]
 }
 
 export function settledCount(run: DagViewRun): number {
@@ -1279,18 +1297,26 @@ export function displayNodeName(
   node: Pick<DagViewNode, "id" | "title"> & Partial<Pick<DagViewNode, "dependsOn">>,
   observed = false,
 ): { readonly primary: string; readonly secondary?: string; readonly heading: string } {
+  const parts = nodeDisplayParts(node, observed)
+  return { primary: inlinePartsText(parts.primary), ...(parts.secondary ? { secondary: inlinePartsText(parts.secondary) } : {}), heading: inlinePartsText(parts.heading) }
+}
+
+export function nodeDisplayParts(
+  node: Pick<DagViewNode, "id" | "title"> & Partial<Pick<DagViewNode, "dependsOn">>,
+  observed = false,
+): { readonly primary: InlineMarkdownPart[]; readonly secondary?: InlineMarkdownPart[]; readonly heading: InlineMarkdownPart[] } {
   const trimmedTitle = node.title?.trim()
   const sameAsID = Boolean(trimmedTitle && trimmedTitle.toLowerCase() === node.id.toLowerCase())
   const match = observed && trimmedTitle ? /^(\d+)-(.+)$/.exec(node.id) : undefined
   const slug = trimmedTitle?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "subagent"
   if (match && match[2] === slug) {
-    const heading = `#${match[1]} ${trimmedTitle}`
+    const heading = [{ text: `#${match[1]} ` }, { text: trimmedTitle!, markdown: true }]
     return { primary: heading, heading }
   }
   return {
-    primary: node.id,
-    secondary: trimmedTitle && !sameAsID ? trimmedTitle : (node.dependsOn?.length ? `← ${node.dependsOn.join(", ")}` : "Start node"),
-    heading: trimmedTitle && !sameAsID ? `${node.id} · ${trimmedTitle}` : node.id,
+    primary: [{ text: node.id }],
+    secondary: trimmedTitle && !sameAsID ? [{ text: trimmedTitle, markdown: true }] : [{ text: node.dependsOn?.length ? `← ${node.dependsOn.join(", ")}` : "Start node" }],
+    heading: trimmedTitle && !sameAsID ? [{ text: `${node.id} · ` }, { text: trimmedTitle, markdown: true }] : [{ text: node.id }],
   }
 }
 
@@ -1317,6 +1343,15 @@ export function nodeDetailMetadata(node: DagViewNode): string {
 }
 
 export function nodeRelations(node: DagViewNode, run: DagViewRun, options?: { narrow?: boolean }): string | undefined {
+  const parts = nodeRelationsParts(node, run, options)
+  return parts ? inlinePartsText(parts) : undefined
+}
+
+function joinInlineParts(groups: readonly (readonly InlineMarkdownPart[])[], separator: string): InlineMarkdownPart[] {
+  return groups.flatMap((parts, index) => [...(index ? [{ text: separator }] : []), ...parts])
+}
+
+export function nodeRelationsParts(node: DagViewNode, run: DagViewRun, options?: { narrow?: boolean }): InlineMarkdownPart[] | undefined {
   const parents = node.dependsOn
   const children = run.nodes.filter((candidate) => candidate.dependsOn.includes(node.id)).map((candidate) => candidate.id)
   if (!parents.length && !children.length) return undefined
@@ -1324,29 +1359,42 @@ export function nodeRelations(node: DagViewNode, run: DagViewRun, options?: { na
   if (!options?.narrow && !complex) return undefined
   const name = (id: string) => {
     const related = run.nodes.find((candidate) => candidate.id === id)
-    return run.observed && related ? displayNodeName(related, true).heading : id
+    return run.observed && related ? nodeDisplayParts(related, true).heading : [{ text: id }]
   }
-  return [
-    parents.length ? `${run.observed ? "Parent" : "After"}: ${parents.map(name).join(", ")}` : "",
-    children.length ? `${run.observed ? "Children" : "Next"}: ${children.map(name).join(", ")}` : "",
-  ].filter(Boolean).join("  ·  ")
+  return joinInlineParts([
+    ...(parents.length ? [[{ text: `${run.observed ? "Parent" : "After"}: ` }, ...joinInlineParts(parents.map(name), ", ")]] : []),
+    ...(children.length ? [[{ text: `${run.observed ? "Children" : "Next"}: ` }, ...joinInlineParts(children.map(name), ", ")]] : []),
+  ], "  ·  ")
 }
 
-/** One-line summary of what the run is doing now, or its outcome once finished. */
-export function runDoingSummary(run: DagViewRun): string {
-  const formatNodeRef = (node: DagViewNode) => displayNodeName(node, run.observed).heading
+export function runDoingSummaryParts(run: DagViewRun): InlineMarkdownPart[] {
+  const names = (nodes: DagViewNode[]) => joinInlineParts(nodes.map((node) => nodeDisplayParts(node, run.observed).heading), ", ")
   if (isActiveRun(run)) {
     const live = run.nodes.filter((node) => node.status === "running" || node.status === "starting")
     const questions = run.nodes.filter((node) => node.status === "waiting_input" || hasPendingQuestion(node))
     const gates = run.nodes.filter((node) => node.status === "waiting_approval")
     const prompts = run.nodes.filter(hasHostPrompts)
-    const parts: string[] = []
-    if (live.length > 0 && !questions.length && !gates.length && !prompts.length) parts.push(`Running: ${live.map(formatNodeRef).join(", ")}`)
-    if (questions.length > 0) parts.push(`Awaiting reply: ${questions.map(formatNodeRef).join(", ")}`)
-    if (gates.length > 0) parts.push(`Awaiting approval: ${gates.map(formatNodeRef).join(", ")}`)
-    if (prompts.length > 0) parts.push(`Awaiting host prompt: ${prompts.map(formatNodeRef).join(", ")}`)
-    return parts.length > 0 ? parts.join(" · ") : (run.status === "paused" ? "Paused" : "Queued")
+    const groups: InlineMarkdownPart[][] = []
+    if (live.length && !questions.length && !gates.length && !prompts.length) groups.push([{ text: "Running: " }, ...names(live)])
+    if (questions.length) groups.push([{ text: "Awaiting reply: " }, ...names(questions)])
+    if (gates.length) groups.push([{ text: "Awaiting approval: " }, ...names(gates)])
+    if (prompts.length) groups.push([{ text: "Awaiting host prompt: " }, ...names(prompts)])
+    if (groups.length) return joinInlineParts(groups, " · ")
   }
+  if (run.status === "failed") {
+    const failed = run.nodes.filter((node) => node.status === "failed" || node.status === "rejected")
+    if (failed.length) return [{ text: "Outcome: failed at " }, ...names(failed)]
+  }
+  return [{ text: runOutcomeSummary(run) }]
+}
+
+/** One-line summary of what the run is doing now, or its outcome once finished. */
+export function runDoingSummary(run: DagViewRun): string {
+  return inlinePartsText(runDoingSummaryParts(run))
+}
+
+function runOutcomeSummary(run: DagViewRun): string {
+  if (isActiveRun(run)) return run.status === "paused" ? "Paused" : "Queued"
   const settled = settledCount(run)
   const total = run.nodes.length
   if (run.status === "completed") {
@@ -1357,9 +1405,8 @@ export function runDoingSummary(run: DagViewRun): string {
     return `Outcome: completed (${settled}/${total} settled)`
   }
   if (run.status === "failed") {
-    const failedNodes = run.nodes.filter((node) => node.status === "failed" || node.status === "rejected")
     // Only a run whose every node settled can have failed on its review; an interrupted or blocked sibling is not loop exhaustion.
-    if (failedNodes.length === 0 && settled === total) {
+    if (settled === total) {
       const review = runReviewSummary(run)
       if (review?.state === "failed") {
         if (review.round !== undefined && review.totalRounds !== undefined) {
@@ -1371,9 +1418,7 @@ export function runDoingSummary(run: DagViewRun): string {
         return `Outcome: failed · ${review.shortLabel} (${settled}/${total} settled)`
       }
     }
-    return failedNodes.length > 0
-      ? `Outcome: failed at ${failedNodes.map(formatNodeRef).join(", ")}`
-      : `Outcome: failed (${settled}/${total} settled)`
+    return `Outcome: failed (${settled}/${total} settled)`
   }
   return `Outcome: ${run.status} (${settled}/${total} settled)`
 }

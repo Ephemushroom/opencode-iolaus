@@ -7,6 +7,7 @@ import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/progress"
 import { DagComposerStatus } from "./tui/composer-line"
 import { AllFlowsEntry } from "./tui/list-chrome"
+import { InlineMarkdownText } from "./tui/inline-markdown.tsx"
 import { openDagDialog, openDagListDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
 import { createSlotPresence, trackSlotPresence, type SlotPresence } from "./tui/presence"
@@ -48,7 +49,7 @@ function RunNodes(props: { readonly run: DagViewRun; readonly frame: number; rea
     const review = () => describeNodeReview(node, props.frame)
     return <box flexDirection="row" onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID, node.id) }}>
       <text flexShrink={0} fg={nodeStatusColor(node, theme(), props.context.themeMode)}>{`${nodeLiveGlyph(node, props.frame)} `}</text>
-      <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={nodeLabelColor(node, theme(), props.context.themeMode)} attributes={active() ? 1 : 0}>{node.title ?? node.id}</text>
+      <InlineMarkdownText flexGrow={1} flexShrink={1} fg={nodeLabelColor(node, theme(), props.context.themeMode)} bold={active()} semantic={nodeLabelColor(node, theme(), props.context.themeMode) !== theme().text.base} theme={theme()} mode={props.context.themeMode} parts={[{ text: node.title ?? node.id, markdown: node.title !== undefined }]} />
       <Show when={review()}>{(info) => <text flexShrink={0} fg={toneColor(info().tone, theme(), props.context.themeMode)}>{` · ${info().badge}`}</text>}</Show>
       <Show when={node.hostPrompts?.length}>{(count) => <text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${count()}]`}</text>}</Show>
       <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
@@ -85,7 +86,7 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
         return <box flexDirection="column" marginTop={1} paddingLeft={1} paddingRight={1}
           border customBorderChars={DASHED_BORDER} borderColor={tone()}
           title={borderTitle(frameGlyph(run), runHeadline(run, now()), inner())} titleColor={tone()}>
-          <text wrapMode="none" truncate fg={theme().text.base} attributes={1} onMouseUp={(event) => { if (event.button === 0) open(run.runID) }}>{runLabel(run)}</text>
+          <InlineMarkdownText fg={theme().text.base} bold theme={theme()} mode={context.themeMode} parts={run.observed ? [{ text: runLabel(run) }] : [{ text: "Flow · " }, { text: run.name, markdown: true }]} onMouseUp={(event) => { if (event.button === 0) open(run.runID) }} />
           <Progress run={run} context={context} theme={theme()} />
           <Show when={review()}>{(summary) => <text wrapMode="none" truncate fg={toneColor(summary().tone, theme(), context.themeMode)}>{summary().label}</text>}</Show>
           <RunNodes run={run} frame={frame()} context={context} theme={theme()} open={open} />
@@ -97,7 +98,7 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
         return <box flexDirection="column" onMouseUp={(event) => { if (event.button === 0) open(run.runID) }}>
           <box flexDirection="row">
             <text flexShrink={0} fg={runStatusColor(run, theme(), context.themeMode)}>{`${runStatusGlyph(run)} `}</text>
-            <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={runLabelColor(run, theme(), context.themeMode)}>{runLabel(run)}</text>
+            <InlineMarkdownText flexGrow={1} flexShrink={1} fg={runLabelColor(run, theme(), context.themeMode)} semantic={runLabelColor(run, theme(), context.themeMode) !== theme().text.base} theme={theme()} mode={context.themeMode} parts={run.observed ? [{ text: runLabel(run) }] : [{ text: "Flow · " }, { text: run.name, markdown: true }]} />
           </box>
           <box flexDirection="row">
             <Show when={review()} fallback={<text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{`  ${settledCount(run)}/${run.nodes.length} · ${runClock(run, now())}`}</text>}>

@@ -41,17 +41,19 @@ const realBefore = await hostState(), databaseBefore = await digest(hostDatabase
 const requests = [], screens = [], checks = []
 const longResult = ["RESULT_START", "", "## RESULT_HEADING", "", "- **RESULT_BOLD** item", "- `RESULT_CODE` inline", "", ...Array.from({ length: 60 }, (_, i) => `RESULT_LINE_${String(i + 1).padStart(2, "0")}`), "RESULT_END"].join("\n")
 const markdownTask = ["RESPONSIVE_FIXTURE_NODE_1", "", "## TASK_HEADING", "", "- **TASK_BOLD** requirement", "- `TASK_CODE` token"].join("\n")
+const inlineTitles = process.env.IOLAUS_QA_INLINE_TITLES === "1"
+const flowTitle = "Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen"
 const definition = {
-  name: "Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen",
+  name: inlineTitles ? flowTitle.replace("Responsive", "**Responsive**") : flowTitle,
   nodes: Array.from({ length: 7 }, (_, i) => ({
-    id: `p${i + 1}`, kind: "judge", agent: "momus", title: i === 6 ? "CARD_LAST_VISIBLE" : `Parallel card ${i + 1}`,
+    id: `p${i + 1}`, kind: "judge", agent: "momus", title: i === 6 ? (inlineTitles ? "**CARD_LAST_VISIBLE**" : "CARD_LAST_VISIBLE") : (inlineTitles ? `Parallel \`card ${i + 1}\`` : `Parallel card ${i + 1}`),
     prompt: i === 0 ? markdownTask : `RESPONSIVE_FIXTURE_NODE_${i + 1}`, model: "openai/gpt-5.5", dependsOn: [],
   })),
 }
 // One card fans out to three judges and back in, for the fork/join connectors and the ↑/↓ markers.
 const forkNode = (id, title, part, dependsOn) => ({ id, kind: "judge", agent: "momus", title, prompt: `FORK_FIXTURE_NODE_${part}`, model: "openai/gpt-5.5", dependsOn })
 const fork = {
-  name: "Fork join",
+  name: inlineTitles ? "**Fork** `join`" : "Fork join",
   nodes: [
     forkNode("split", "Split the work", "split", []),
     ...["a", "b", "c"].map((part) => forkNode(`part-${part}`, `Part ${part}`, part, ["split"])),
@@ -222,8 +224,9 @@ try {
   assert.match(wideGraph, /CARD_LAST_VISIBLE.*┃/, "the selected card's bottom content must be visible")
   assert.match(wideGraph, /7 in parallel/, "graph-only view must show the whole parallel wave")
   assert.match(wideGraph, /[│┃] +p1\b/, "graph-only view must retain its first row")
-  assert.match(wideGraph, dialogHeader(definition.name), "a wide dialog shows the whole flow name and the close icon")
-  assertH2(wideGraph, definition.name, { singleRow: true, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
+  assert.match(wideGraph, dialogHeader(flowTitle), "a wide dialog shows the whole flow name and the close icon")
+  assertH2(wideGraph, flowTitle, { singleRow: true, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
+  if (inlineTitles) assert.doesNotMatch(wideGraph, /\*\*Responsive\*\*|\*\*CARD_LAST_VISIBLE\*\*|`card \d`/, "inline title markers are concealed in the live host")
   assertBreathingRoom(wideGraph, "03-wide-graph-only-last-selected")
   const wideGraphAnsi = readFileSync(join(evidence, "03-wide-graph-only-last-selected.ansi"), "utf8")
   const outerIdle = cellStyle(wideGraphAnsi, "✕")

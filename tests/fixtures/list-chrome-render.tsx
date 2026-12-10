@@ -197,6 +197,12 @@ try {
   setViewRuns([{ ...flow, nodes: [] }])
   await setup.flush()
   assert.match(setup.captureCharFrame(), /No nodes/)
+  setWidth(150)
+  setViewRuns([{ ...flow, name: "**Release** `api_v1_test`" }, { ...calls, nodes: [{ ...worker, title: "*Inspect* `model_api_selection`" }, ...calls.nodes.slice(1)] }])
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Release api_v1_test/)
+  assert.match(setup.captureCharFrame(), /Inspect model_api_selection \(\+2\)/)
+  assert.doesNotMatch(setup.captureCharFrame(), /\*|`/)
   const listenerCounts: number[] = []
   renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true }))
   for (const count of [12, 200, 200, 200, 200, 200]) {

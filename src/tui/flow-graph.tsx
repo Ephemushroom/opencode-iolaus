@@ -6,8 +6,9 @@ import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { adaptiveCardWidth, revealScroll, type DetailLayout } from "./layout"
 import { ModelIcon } from "./model-icon"
 import { resolveModelFamily } from "./model-icons"
+import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
-  borderTitle, cardBorderColor, capsuleColors, connector, dialogLayers, displayNodeName, kindMark,
+  borderTitle, cardBorderColor, capsuleColors, connector, dialogLayers, nodeDisplayParts, kindMark,
   nodeActionHint, nodeCardLocation, nodeCardModelLine, nodeLabelColor, nodeLiveGlyph, nodeStatusColor,
   nodeStatusFallbacks, nodeStatusLabel, rowStart, runSharedWorktree, statusColor,
   type DagTheme, type DagViewNode, type DagViewRun,
@@ -163,11 +164,11 @@ export function FlowGraph(props: {
                 onMouseUp={(event) => { if (event.button === 0) props.onSelect(node.id) }}>
                 <box flexDirection="row">
                   <text flexShrink={0} fg={theme().text.action.primary.base} attributes={1}>{`${relation(node)} `}</text>
-                  <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={chosen() ? theme().text.action.primary.base : nodeLabelColor(node, theme(), context.themeMode)} attributes={chosen() ? 1 : 0}>{displayNodeName(node, run().observed).primary}</text>
+                  <InlineMarkdownText flexGrow={1} flexShrink={1} fg={chosen() ? theme().text.action.primary.base : nodeLabelColor(node, theme(), context.themeMode)} bold={chosen()} semantic={chosen() || nodeLabelColor(node, theme(), context.themeMode) !== theme().text.base} theme={theme()} mode={context.themeMode} parts={nodeDisplayParts(node, run().observed).primary} />
                   <Show when={node.hostPrompts?.length}>{(count) => <text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${count()}]`}</text>}</Show>
                   <Show when={kindMark(node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
                 </box>
-                <Show when={displayNodeName(node, run().observed).secondary}>{(label) => <text wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>
+                <Show when={nodeDisplayParts(node, run().observed).secondary}>{(parts) => <InlineMarkdownText fg={theme().text.muted} semantic theme={theme()} mode={context.themeMode} parts={parts()} />}</Show>
                 <Show when={nodeCardLocation(node, run().directory ?? props.directory(), { omitSharedWorktree: Boolean(shared()) })}>{(location) => <Show when={location().path} fallback={
                   <CapsuleRow width={cardWidth() - 4} rounded={rounded()} labels={[
                     ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),

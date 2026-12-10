@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 173ms · 2500.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃  IOLAUS_TUI_HISTORY_4                                                                                               Context
+  ┃                                                                                                                     15 tokens
+                                                                                                                        0% used
+     ✓ execute                                                                                                          $0.01 spent
+     › flow.start [name=TUI history 4]
+                                                                                                                         Iolaus
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Recent
+     IOLAUS_TUI_QA_DONE                                                                                                  ✓ Calls · request yjsn3Lji
+                                                                                                                           1/1 · done in 0s
+     Build · GPT-5.5 · 151ms · 2000.0 tok/s                                                                              ✓ Flow · TUI history 4
+                                                                                                                           1/1 · done in 0s
+     ◈ Instructions updated: api/iolaus.state                                                                            ✓ Flow · TUI history 3
+                                                                                                                           1/1 · done in 0s
+     IOLAUS_TUI_QA_DONE
+                                                                                                                          ◈ All flows 7          ctrl+x d ›
+     Build · GPT-5.5 · 187ms · 2142.9 tok/s
+
+  ┃
+  ┃  IOLAUS_TUI_CALL_OWNER
+  ┃
+
+     ✓ Quick Subagent — Check TUI call history
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 153ms · 3333.3 tok/s
+
+     ↳ Quick finished · Check TUI call history
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 188ms · 3750.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/flow-tit…/.iolaus/evidence/inline-titles/tui-live/sandbox-xL55mR/project:main  15 (0%) · $0.01  ctrl+p commands    /…/tui-li…/sandbox-xL55mR/project:main
+

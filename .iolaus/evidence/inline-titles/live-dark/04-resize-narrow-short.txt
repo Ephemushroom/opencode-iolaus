@@ -1,0 +1,30 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃
+
+   ‹ All flows                                                              ✕
+  ! Responsive seven parallel cards who... truncate on an eighty-column screen
+  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+  Outcome: completed · review has no verdict (7/7 settled)
+
+  ╭─ Node details ───────────────────────────────────────────────────────────╮
+  │ ‹ Graph  ! p7 · CARD_LAST_VISIBLE                                     »  │
+  │  Result    Task                                                          │
+  │ ──────────────────────────────────────────────────────────────────────── │
+  │  Status    Review: no verdict · judge · momus · ◎ openai/gpt-5.5         │
+  │                                                                          │
+  │ SHORT_RESULT_7                                                           │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ↑/↓ node · t result/task · Bksp graph · PgUp/PgDn scroll · Esc close details
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/live-dark/sandbox-YB2M3G/project:main    15 (0%) · $0.00  ctrl+p commands
+
