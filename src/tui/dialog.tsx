@@ -12,6 +12,8 @@ import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
 import { measureCellWidth } from "./measure"
 import { RunHeader, measureRunHeader } from "./run-header"
+import { pixelCapsuleSupport } from "./pixel-capsule"
+import { pixelCapsuleCols } from "./capsule-raster"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   calibratedTheme, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
@@ -26,6 +28,8 @@ export function DagDialog(props: {
   readonly onBack?: () => void
 }) {
   const context = usePlugin()
+  const pixel = pixelCapsuleSupport(context.renderer)
+  const [kindFailed, setKindFailed] = createSignal(false)
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
   const chips = createMemo(() => ({
     error: detailChipColors(theme(), context.themeMode, "error"),
@@ -53,9 +57,13 @@ export function DagDialog(props: {
   const layout = createMemo(() => detailLayout(contentWidth(), detailOpen()))
   const headerLayout = createMemo(() => {
     const value = run()
-    return value ? measureRunHeader(value, contentWidth(), now(), (text) => measureCellWidth(text, context.renderer)) : undefined
+    if (!value) return undefined
+    const textWidth = value.observed ? 9 : 8
+    const kindWidth = pixel().supported && !kindFailed()
+      ? pixelCapsuleCols(value.observed ? "Calls" : "Flow", value.observed ? "↳" : "◈", textWidth, pixel().cellWidth, pixel().cellHeight) : textWidth
+    return measureRunHeader(value, contentWidth(), now(), (text) => measureCellWidth(text, context.renderer), kindWidth)
   })
-  const chromeRows = () => 8 - (headerLayout()?.singleRow ? 1 : 0) + (run() && showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
+  const chromeRows = () => 9 - (headerLayout()?.singleRow ? 1 : 0) + (run() && showRunDoingSummary(run()!) ? 1 : 0) + (state().status === "loading" ? 1 : 0) + (state().status === "error" ? 1 : 0)
   const maxBody = createMemo(() => dialogBodyHeight(height(), chromeRows()))
   const bodyHeight = createMemo(() => detailOpen() ? maxBody() : Math.min(maxBody(), Math.max(6, graphContent())))
   const close = () => context.ui.dialog.clear()
@@ -170,8 +178,9 @@ export function DagDialog(props: {
         </Show>
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>
+      <text height={1} flexShrink={0} wrapMode="none" truncate fg={theme().border?.base ?? theme().text.muted}>{"─".repeat(Math.max(0, contentWidth()))}</text>
       <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>
-        {(value) => <RunHeader run={value()} context={context} theme={theme()} now={now()} layout={headerLayout()!} />}
+        {(value) => <RunHeader run={value()} context={context} theme={theme()} now={now()} layout={headerLayout()!} onKindFallbackChange={setKindFailed} />}
       </Show>
       <Show when={state().status === "loading"}><text fg={theme().text.muted}>Loading flow...</text></Show>
       <Show when={state().status === "error"}><text fg={theme().text.feedback.error.base}>{state().error}</text></Show>

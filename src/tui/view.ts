@@ -17,8 +17,13 @@ export function runLabel(run: DagViewRun): string {
   return `Calls · ${batch.kind} ${batch.id.slice(-8)}`
 }
 
-export function runHeaderTitle(run: DagViewRun): { prefix?: string; title: string } {
-  return run.observed ? { prefix: "Calls · ", title: runLabel(run).slice("Calls · ".length) } : { title: run.name }
+export function runObservedSuffix(run: DagViewRun, width: number): string {
+  return width >= 100 && run.observed && run.observedBatch && !runDisplayTitle(run).includes(run.observedBatch.id.slice(-8))
+    ? ` · ${run.observedBatch.id.slice(-8)}` : ""
+}
+
+export function runHeaderTitle(run: DagViewRun, width = 0): { kind: "calls" | "flow"; parts: InlineMarkdownPart[]; suffix: string } {
+  return { kind: run.observed ? "calls" : "flow", parts: runDisplayTitleParts(run), suffix: runObservedSuffix(run, width) }
 }
 
 export function runDialogHeaderLayout(width: number, titleWidth: number, metadataWidth: number, worktreeWidth = 0) {

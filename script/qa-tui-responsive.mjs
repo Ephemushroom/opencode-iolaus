@@ -60,9 +60,9 @@ const fork = {
     forkNode("join", "Join the parts", "join", ["part-a", "part-b", "part-c"]),
   ],
 }
-const DIALOG = /‹ All flows +✕[^\n]*\n[^\n]*! Responsive seven/
+const DIALOG = /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*! [\uE0B6 ]*◈ Flow[\uE0B4 ]+Responsive seven/
 const LIST = /All \d+ +Flows \d+ +Calls \d+ +✕/
-const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[!✓] ${title}`)
+const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*[!✓] [\uE0B6 ]*(?:◈ Flow|↳ Calls)[\uE0B4 ]+${title}`)
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
@@ -256,14 +256,14 @@ try {
     await resize(width, height)
     const screen = capture(`04-resize-${label}`)
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
-    assert.match(screen, dialogHeader("Responsive seven"), `${label} must retain the dialog header and its close icon`)
-    assertH2(screen, "Responsive seven", { singleRow: width >= 94, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
+    assert.match(screen, dialogHeader("Responsive"), `${label} must retain the dialog header and its close icon`)
+    assertH2(screen, "Responsive", { singleRow: width >= 94, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
     assert.match(screen, /Esc close details/, `${label} must retain a visible close hint`)
     if (width < 98) {
       assert.match(screen, /‹ Graph/, "80-col detail view must switch to full-width page mode with ‹ Graph")
       assert.match(screen, /SHORT_RESULT_7/, "80-col detail page must display the selected node result")
       assert.doesNotMatch(screen, /┃ › p7\b/, "80-col detail page must hide the graph until closed")
-      assert.match(screen, dialogHeader("Responsive seven[^\n]*\\.\\.\\."), "a long flow name truncates without hiding the close hint")
+      assert.match(screen, dialogHeader("Responsive[^\n]*\\.\\.\\."), "a long flow name truncates without hiding the close hint")
       assertBreathingRoom(screen, `04-resize-${label}`)
     } else {
       selectedCard(screen, "p7")

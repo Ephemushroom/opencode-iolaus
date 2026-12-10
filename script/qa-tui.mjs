@@ -262,7 +262,7 @@ const click = (x, y) => {
 const SIDEBAR_HEADER = /\s{4,}Iolaus\s*$/m
 const COMPOSER_STATUS = /◈ Flow +plan-review: IOLAUS_TUI_TASK +[▶⏸?] \d+\/\d+/
 const GATE_STATUS = /⏸ +◈ Flow +plan-review: IOLAUS_TUI_TASK +⏸ \d+\/6 +awaiting [^\n]*waiting \d+(?:s|m(?: \d+s)?)/
-const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] ${name}`)
+const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] [\uE0B6 ]*(?:◈ Flow|↳ Calls)[\uE0B4 ]+${name}`)
 const DIALOG = details("plan-review")
 const LIST = /All \d+ +Flows \d+ +Calls \d+(?: +\d+\/\d+ loaded)? +✕/
 const listBody = (screen) => {
@@ -945,6 +945,20 @@ assert.match(screens.footerList, /✓ +↳ Calls +Check TUI call history/, "list
 for (const name of historyRuns) assert.match(screens.footerList, new RegExp(`✓ +◈ Flow +${name} +1/1 +done`))
 assert.match(screens.footerList, /✓ +◈ Flow +plan-review: IOLAUS_TUI_TASK[^\n]*\n[^\n]*◎ prometheus +◎ momus +◎ sisyphus/)
 assert.doesNotMatch(listBody(screens.footerList), /Review passed|gpt-5\.5|loaded/)
+keys("Enter")
+const callsWide = await waitForScreen("09-calls-header-wide", details("Check TUI call history"))
+const callsHeader = assertH2(callsWide, "Check TUI call history", { singleRow: true }).header
+assert.match(callsHeader, /↳ Calls +Check TUI call history · \S{8} {2}━━━━━━/)
+assertBreathingRoom(callsWide, "09-calls-header-wide")
+tmux("resize-window", "-t", session, "-x", "80", "-y", "30"); await sleep(600)
+const callsNarrow = capture("09-calls-header-narrow")
+const narrowCallsHeader = assertH2(callsNarrow, "Check TUI call history").header
+assert.match(narrowCallsHeader, /↳ Calls +Check TUI call history/)
+assert.doesNotMatch(narrowCallsHeader, /Check TUI call history ·/)
+assertBreathingRoom(callsNarrow, "09-calls-header-narrow")
+tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(600)
+keys("h")
+await waitForScreen("09-list-after-calls-header", /All 7 +Flows 6 +Calls 1/)
 keys("f")
 await waitFor(/iolaus\.tui\.list\.filter[^\n]*"filter":"flows"/, 5000, "Flows filter selected")
 await sleep(300)
