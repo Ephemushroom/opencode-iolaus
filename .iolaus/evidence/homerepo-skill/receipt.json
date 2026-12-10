@@ -1,6 +1,6 @@
 {
   "verdict": "PASS",
-  "version": "opencode v2.4.6",
+  "version": "opencode v2.5.1",
   "binary": "/opt/homebrew/bin/opencode",
   "command": "node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill",
   "checks": [
@@ -10,26 +10,26 @@
       "id": "homerepo",
       "path": "skill://homerepo/SKILL.md",
       "autoinvoke": false,
-      "contentSha256": "5b05a78bcacd6ac4e4cd6581d0573f27eb7f87661a3c0e779fd6df5a082bbf08"
+      "contentSha256": "8a31aa943e80bf6d5d248d6244d0b1f52ee0bcb84f101f7aecec97625c1347c4"
     },
     {
       "name": "sisyphus ambient filtering",
       "verdict": "PASS",
-      "session": "ses_da6d006c8ffem1CIv5s51uako8",
+      "session": "ses_da14f49a4ffeLU2apV36pU0UOe",
       "automaticInHostAndAgent": true,
       "manualAbsent": true
     },
     {
       "name": "hephaestus ambient filtering",
       "verdict": "PASS",
-      "session": "ses_da6d004d5ffevQ9sdN7IZsxws1",
+      "session": "ses_da14f47e6ffeOVVHvm1IlR1ObL",
       "automaticInHostAndAgent": true,
       "manualAbsent": true
     },
     {
       "name": "explicit skill attachment",
       "verdict": "PASS",
-      "session": "ses_da6d0045cffeaZB2qnYn9lDEgL",
+      "session": "ses_da14f4771ffepjMBRMy6K94roJ",
       "completeBodyDelivered": true
     },
     {
@@ -47,7 +47,7 @@
     {
       "name": "user override precedence and invocation",
       "verdict": "PASS",
-      "session": "ses_da6d0035affeU69nS3xB0XiO4f"
+      "session": "ses_da14f466bffeWLgwg44nb41zs0"
     },
     {
       "name": "registration traces",
@@ -91,7 +91,7 @@
     "sandboxRemoved": true,
     "hostConfigUnchanged": true
   },
-  "pluginSha256": "a897ae5f1c5a6df216f94663baa9b058008b44bae89486b2c2fc9983685a3a2b",
+  "pluginSha256": "1399fc75f31e34f0daff5f592ae8d4c80bc2b8fc7cc246255f59d2b972c7276c",
   "limitations": [
     "Local mock provider verifies host-delivered skill content and visibility, not external model compliance with the interactive workflow."
   ]

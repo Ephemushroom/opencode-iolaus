@@ -183,7 +183,7 @@ await tools.flow.start({
 
 在单一 Home Repo 工作区内协调多个本地仓库的工作：
 
-- **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。在节点上设置 `worktree: true` 会基于该节点目标仓库的 `HEAD` 创建分支 `iolaus/<run8>-<node>`。
+- **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录，不会自动定位当前任务分支。在节点上设置 `worktree: true` 会基于实际生效检出目录的 `HEAD` 创建分支 `iolaus/<run8>-<node>`；`/start-work --worktree` 同样从各目标检出目录的 `HEAD` 切出分支。请先核实预期基线分支：两者都不会自动选择 `origin/<prod>`。
 - **跨仓库 `/start-work` 计划**：在 `.iolaus/plans/<slug>/tickets/NN-<name>.md` 的工单中添加 `**Repo:** <alias>`（省略则指向 Home Repo）。权威计划文件始终保留在 Home Repo 中，绝不会复制到外部仓库。
   - `--parallel` 并发执行不同仓库，同时按依赖顺序串行执行同一仓库内的工单。
   - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree。

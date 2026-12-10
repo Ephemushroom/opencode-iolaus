@@ -17,6 +17,16 @@ Record each repo's real path, origin, non-origin remotes, worktree layout,
 and instruction files. Flag misnamed remotes pointing at another repo and
 auth-gated corporate hosts such as Codeup; "clone if missing" is not a
 working onboarding plan without verified access. Redact credentials in remote URLs.
+For each Core candidate, audit the main checkout's branch and cleanliness:
+is it clean on its default release branch (`<prod>`, such as `main`/`master`),
+parked on a feature branch, at detached HEAD, or a dirty working tree?
+Inventory scattered worktrees outside `*-wt/` containers and flag `prunable`
+or stale `detached HEAD` entries. Local `references` resolve directly to their
+configured paths; Iolaus `worktree: true` and `/start-work --worktree` cut new
+branches from that checkout's `HEAD`, not automatically from `origin/<prod>`.
+Dirty changes are not carried into a new worktree. Surface off-baseline or dirty
+main checkouts in Round 1: propose normalizing clean base checkouts or isolating
+active WIP, without silently moving/deleting worktrees or discarding changes.
 Identify frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI).
 Record existing `DESIGN.md`, `PRODUCT.md`, and shared design-system repos
 so later design setup builds on the project's established direction.
@@ -68,9 +78,10 @@ on remote renames or organization migrations, and is cached per Worker
 process until restart. Iolaus stores no cross-session memory itself.
 
 **Round 1 decisions:** target path/name, personal versus team use, and
-Core/Secondary/Excluded membership. Done when every candidate has a verified
-identity and tier, ancestor conflicts are resolved in the proposal, and the
-user has chosen these boundaries. No files have changed.
+Core/Secondary/Excluded membership, plus main-checkout baseline and active WIP
+handling. Done when every candidate has a verified identity and tier, Core
+baseline/worktree findings and ancestor conflicts are resolved in the proposal,
+and the user has chosen these boundaries. No files have changed.
 
 ## Step 2: Reusable Guidance, Frontend Design, and PostgreSQL DBA Capabilities
 
@@ -86,6 +97,15 @@ Before any copy or move, inspect the entire skill for relative sibling links
 (for example `../lark-shared/SKILL.md`) and duplicate IDs across discovery
 roots. Leave globally coupled skills in place and point to them; copying a
 single skill can break its links or shadow the global definition.
+
+**Worktree Governance & Tooling.** When Core/Secondary repos have active `*-wt/`
+worktrees, propose Home Repo `scripts/` and/or a project-local
+`<home>/.agents/skills/` workflow after checking duplicate IDs. Tooling should
+audit main-checkout baselines and, after fetching `origin`, create task worktrees
+from `origin/<prod>` instead of local `HEAD`. Track each active task's repo alias,
+absolute worktree path, branch, and intended base in
+`.iolaus/plans/<plan>/spec.md` or a gitignored `.iolaus/worktrees.local.md`.
+Propose only here; apply tooling and worktree changes only after Step 3 approval.
 
 **Frontend & Design Bootstrap.** Only when Core/Secondary includes frontend/UI
 repos, audit installed frontend/design skills in `~/.agents/skills`,
@@ -175,9 +195,26 @@ protocol alignment, multi-repo PR/release checks, and
 cross-service debugging. Start in an individual repo or feature worktree
 for single-repo features and tests.
 
-Include Iolaus entry points: Flow nodes with `reference: "<alias>"` and
-`worktree: true`; Prometheus `GLOSSARY.md`/`GLOSSARY-MAP.md`; `/start-work`
-Repo aliases with `--parallel`, `--worktree`, `--make-pr`, and `--ship` as
+Include these worktree rules in the `AGENTS.md` outline:
+
+- **Clean-Reference Rule:** keep `references` main checkouts on clean default
+  release branches as read-only base anchors. Route implementation into `*-wt/`
+  task worktrees rather than editing a shared/dirty main checkout.
+- **Worktree Resolution Order:** resolve the task worktree from plan/local task
+  state and `git -C <ref-path> worktree list` first. If none exists, fetch `origin`
+  and branch from `origin/<prod>` (or an explicitly approved integration line)
+  into `<repo>-wt/<topic>`; preserve active WIP and leave cleanup for approval.
+
+Include Iolaus entry points: for an existing task worktree, pass BOTH
+`reference: "<alias>"` and `directory: "<abs-worktree-path>"` on the Flow target,
+omitting `worktree: true`. For a fresh branch with `worktree: true` (including
+`team`), first verify the effective base directory's `HEAD` matches the intended
+base branch. Include Prometheus `GLOSSARY.md`/`GLOSSARY-MAP.md`; for `/start-work`,
+document target worktrees and base branches in `.iolaus/plans/<plan>/spec.md`.
+The spec records intent, not a routing override: `/start-work --worktree` cuts
+from each reference checkout's `HEAD`, so verify those bases before launch.
+For external `**Repo:**` deliveries needing isolation, pass `--worktree` (or
+`--make-pr`/`--ship`, which imply it); keep these flags and `--parallel` as
 explicit user choices. Reference MCP attachment defaults to
 `referenceMcp: "remote-only"` in `~/.iolaus/iolaus.json`; any change to this
 global setting needs separate approval.
@@ -211,5 +248,9 @@ to the Home Repo, and recheck skill links and duplicate IDs. Confirm the
 umbrella parent remains clean of newly introduced guidance/config/skills,
 and inspect `git status` in every touched repo. Report created/changed files,
 validation results, retained-global skills, exclusions, and how to enter
-each workflow. Done when the approved tree and routing resolve on disk and
+each workflow. Alongside `git status`, report baseline/worktree audit findings:
+flag every Core `reference` main checkout still dirty, detached, or off its
+default release branch, plus `prunable`, `detached HEAD`, or out-of-container
+worktrees left for user cleanup. Do not silently move, delete, or prune them.
+Done when the approved tree and routing resolve on disk and
 all checks pass. Leave changes uncommitted; commit or push only when asked.
