@@ -3,7 +3,7 @@
 - **Host:** `opencode v2.5.1` (`/opt/homebrew/bin/opencode`)
 - **Build SHA-256:**
   - `dist/index.js`: `e38c0edfe6c41aa4761474581f7e4c517516aefaa9bcb18b15d73960f9915d91`
-  - `dist/tui.js`: `76c060b42e6d1cc7f9d241757af78f34d9167ec806933a96e4d6d50a6402462a`
+  - `dist/tui.js`: `49b8145b71977ece24fd298336dcdcf3b7819846b208db3478df0207d10aaed3`
   - `dist/prompts.js`: `35e1afb772349a11b3138888161073c2561a26a9e0a678e9c3c08a94b52e35c5`
 - **Verdict:** `PASS` across all 3 live isolated sandbox modes (`absent`, `stub`, `timeout`) + all 6 OpenTUI render fixtures (`render/`).
 

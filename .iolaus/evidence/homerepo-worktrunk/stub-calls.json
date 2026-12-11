@@ -3,7 +3,7 @@
     "args": [
       "--version"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/project",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/project",
     "prompt": "0",
     "color": "1"
   },
@@ -13,7 +13,7 @@
       "copy-ignored",
       "--help"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/project",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/project",
     "prompt": "0",
     "color": "1"
   },
@@ -24,7 +24,7 @@
       "--require-include",
       "--format=json"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/repo-wt/live",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo-wt/live",
     "prompt": "0",
     "color": "1"
   },
@@ -35,7 +35,7 @@
       "--require-include",
       "--format=json"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/repo-wt/iolaus-edcbde06-work",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo-wt/iolaus-5b47b434-work",
     "prompt": "0",
     "color": "1"
   },
@@ -43,7 +43,7 @@
     "args": [
       "--version"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/project",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/project",
     "prompt": "0",
     "color": "1"
   },
@@ -53,7 +53,7 @@
       "copy-ignored",
       "--help"
     ],
-    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/project",
+    "cwd": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/project",
     "prompt": "0",
     "color": "1"
   }

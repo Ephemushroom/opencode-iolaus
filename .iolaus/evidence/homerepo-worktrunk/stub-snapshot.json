@@ -2,14 +2,14 @@
   "total": 1,
   "runs": [
     {
-      "runID": "edcbde06-00fe-4dd2-a1a6-cba53b05e165",
+      "runID": "5b47b434-0184-45e2-b0fa-1b575f9f751a",
       "name": "Worktrunk provenance",
       "generation": 1,
       "status": "completed",
-      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/repo",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo",
       "reference": "repo",
-      "createdAt": 1796974664403,
-      "updatedAt": 1796974665731,
+      "createdAt": 1796976472429,
+      "updatedAt": 1796976473626,
       "nodes": [
         {
           "id": "work",
@@ -21,14 +21,14 @@
           "attempt": 1,
           "dependsOn": [],
           "task": "QA:worker",
-          "sessionID": "ses_d9bf6a256ffedUjrsP83SfTGxq",
+          "sessionID": "ses_d9bdb0c0fffe6uHm3Muu72zooG",
           "result": "{\"text\":\"QA_DONE worker\"}",
           "resultAttempt": 1,
-          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-3OnjCd/repo-wt/iolaus-edcbde06-work",
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo-wt/iolaus-5b47b434-work",
           "worktree": true,
-          "branch": "iolaus/edcbde06-work",
+          "branch": "iolaus/5b47b434-work",
           "createdFromRef": "origin/main",
-          "createdFromOid": "ba0dffca98c7e04547a39c223af5670fef7bd4da",
+          "createdFromOid": "029addb560eb82528a0b063b2f5ddf6c62551fb0",
           "worktreeHydration": {
             "provider": "worktrunk",
             "status": "ok",

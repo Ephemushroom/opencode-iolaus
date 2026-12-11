@@ -2,14 +2,14 @@
   "total": 1,
   "runs": [
     {
-      "runID": "b738ec6d-9848-4cb8-88ae-74d97932ce05",
+      "runID": "aa326760-9845-4838-87d1-195eaddbfbdd",
       "name": "Worktrunk provenance",
       "generation": 1,
       "status": "completed",
-      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo",
       "reference": "repo",
-      "createdAt": 1796974659571,
-      "updatedAt": 1796974660803,
+      "createdAt": 1796976467685,
+      "updatedAt": 1796976468822,
       "nodes": [
         {
           "id": "work",
@@ -21,14 +21,14 @@
           "attempt": 1,
           "dependsOn": [],
           "task": "QA:worker",
-          "sessionID": "ses_d9bf6b576ffevzsztyd5UNBJrv",
+          "sessionID": "ses_d9bdb1e98ffealNJ22Ckz7n9v8",
           "result": "{\"text\":\"QA_DONE worker\"}",
           "resultAttempt": 1,
-          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo-wt/iolaus-b738ec6d-work",
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo-wt/iolaus-aa326760-work",
           "worktree": true,
-          "branch": "iolaus/b738ec6d-work",
+          "branch": "iolaus/aa326760-work",
           "createdFromRef": "origin/main",
-          "createdFromOid": "e53074f799c4825728a3ab7f55f45f259bafa1b0"
+          "createdFromOid": "bd1f6dea6c722d77756831897390f08663f1dcf7"
         }
       ]
     }
