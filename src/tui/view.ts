@@ -266,6 +266,19 @@ export function supportsRoundedCapsules(
 
 export type CapsuleTone = "worktree" | "reference" | "neutral" | "flow" | "calls" | "warning" | "error" | "info"
 
+function calibrateCapsuleFill(base: RGBA, surface: RGBA, mode: ThemeMode, minContrast: number): RGBA {
+  const [red, green, blue] = surface.toInts()
+  const opaque = compositeRgb(base, [red, green, blue])
+  const target = mode === "light" ? BLACK_RGBA : WHITE_RGBA
+  const luminance = relativeLuminance(surface)
+  for (let step = 0; step <= 32; step++) {
+    const fill = mixOpaque(opaque, target, step / 32)
+    const directional = mode === "light" ? relativeLuminance(fill) < luminance : relativeLuminance(fill) > luminance
+    if (directional && contrastRatio(fill, surface) >= minContrast) return fill
+  }
+  return target
+}
+
 export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTone) {
   const light = mode === "light"
   const tint = {
@@ -276,7 +289,7 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
   if (tone === "flow" || tone === "calls" || tone === "warning" || tone === "error" || tone === "info") {
     const colors = tint[tone]
     const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
-    const bg = calibrateColor(RGBA.fromHex(colors[light ? 0 : 1]), surface, mode, 1.08)
+    const bg = calibrateCapsuleFill(RGBA.fromHex(colors[light ? 0 : 1]), surface.background.base, mode, 1.08)
     const filled = { ...surface, background: { base: bg } }
     const kind = tone === "flow" || tone === "calls"
     const fg = kind ? RGBA.fromHex(colors[light ? 2 : 3]) : theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
@@ -289,7 +302,7 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
     : tone === "reference" ? light ? "#5e4e7e" : "#b1a4cc" : light ? "#525252" : "#b6b6b6")
   const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
   const contrast = tone === "neutral" ? 1.10 : 1.08
-  const background = calibrateColor(bg, surface, mode, contrast)
+  const background = calibrateCapsuleFill(bg, surface.background.base, mode, contrast)
   const filled = { ...surface, background: { base: background } }
   return {
     bg: background,
@@ -693,10 +706,11 @@ export function sidebarRecentModelFamilies(run: DagViewRun): string[] {
   }).slice(0, 3)
 }
 
-export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: boolean) {
-  const remaining = Math.max(0, width - kindWidth - 1 - progressWidth)
-  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, remaining - (review ? 19 : 2)) / 2))
-  return { icons, reviewWidth: review ? Math.max(0, remaining - icons * 2 - (icons ? 1 : 0) - 1) : 0 }
+export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: boolean, pixel = false) {
+  const gap = pixel ? 0 : 1
+  const remaining = Math.max(0, width - 2 - kindWidth - gap - progressWidth - 1)
+  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, remaining - (review ? 18 : 1)) / 2))
+  return { icons, reviewWidth: review ? Math.max(0, remaining - icons * 2 - (icons ? 1 : 0)) : 0 }
 }
 
 export function sidebarSurfaceTheme(theme: DagTheme, mode: ThemeMode, base = theme.background?.base): DagTheme {
@@ -705,6 +719,9 @@ export function sidebarSurfaceTheme(theme: DagTheme, mode: ThemeMode, base = the
     base: calibrateColor(theme.text.base, surface, mode),
     muted: calibrateColor(theme.text.muted, surface, mode),
     faint: calibrateColor(theme.text.faint ?? theme.text.muted, surface, mode),
+    feedback: { ...theme.text.feedback, success: { ...theme.text.feedback.success,
+      base: calibrateColor(theme.text.feedback.success.base, { text: theme.text, background: surface.background }, mode),
+    } },
   } }, mode)
 }
 

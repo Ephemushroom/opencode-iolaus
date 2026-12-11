@@ -405,7 +405,8 @@ try {
   await until(() => /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*⏸ [\uE0B6 ]*◈ Flow[\uE0B4 ]+Shared worktree header/.test(pane()) && pane().includes("⎇"), "hoisted shared worktree header")
   const assertSharedHeader = (screen, visible, columns) => {
     assertH2(screen, "Shared worktree header", { singleRow: columns === 180, review: "Review passed", alert: /Awaiting approval: accept/ })
-    const lines = screen.split("\n")
+    const rightEdge = screen.split("\n").find((line) => line.includes("‹ All flows")).indexOf("✕") + 2
+    const lines = screen.split("\n").map((line) => line.slice(0, rightEdge))
     const status = lines.find((line) => line.includes("waiting approval"))
     assert.ok(status?.includes("4/5"), "status and progress remain intact")
     assert.equal(status.includes("⎇"), visible, "header capsule visibility follows remaining space")
@@ -414,12 +415,12 @@ try {
     assert.equal((screen.match(/⎇/g) ?? []).length, visible ? 1 : 0, "shared cards have no duplicate branch capsules")
     const cardLines = lines.filter((line) => /[│┃]/.test(line))
     assert.ok(cardLines.every((line) => !line.includes("⎇") && !line.includes(cardReferences.a)), "shared cards omit both location capsules")
-    assert.ok(lines.every((line) => line.trimEnd().length <= columns), "no horizontal spills")
+    assert.ok(screen.split("\n").every((line) => line.trimEnd().length <= columns), "no horizontal spills")
   }
-  assertSharedHeader(pane(), true, 180)
-  assert.ok(pane().split("\n").find((line) => line.includes("waiting approval")).includes(branch))
   writeFileSync(join(evidence, "tui-shared-header.txt"), pane())
   writeFileSync(join(evidence, "tui-shared-header.ansi"), ansiPane())
+  assertSharedHeader(pane(), true, 180)
+  assert.ok(pane().split("\n").find((line) => line.includes("waiting approval")).includes(branch))
   tmux("resize-window", "-t", "home-repo:1", "-x", "80", "-y", "30")
   await until(() => pane().includes("4/5") && pane().includes("✕") && pane().includes("⎇") && !pane().includes(branch), "narrow shared header fits")
   assertSharedHeader(pane(), true, 80)

@@ -1,0 +1,50 @@
+   SCHEDULER_CHILD_RESULT          ↳ Scheduled QA (work)         +
+     NATIVE_CHILD_RESULT
+                                                                                                                                  SCHEDULER_CHILD_RESULT
+
+      ‹ All flows                                                                                                                                                  ✕
+     ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     ⏸  ◈ Flow  Session Routing QA  ━━━━━━ 2/4 · waiting approval · 28s · Review: no verdict
+     Awaiting approval: gate · Unavailable QA
+
+          ╭─ ✓ Done ─────────────────────────────────╮      ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────╮
+          │   work                                   │      │ · future · Future QA                                                                               »  │
+  ┃       │ Scheduled QA                             │      │ ───────────────────────────────────────────────────────────────────────────────────────────────────── │ ╮
+  ┃       │ ◎ quick                                  │      │  Status    Pending · quick · ◎ openai/gpt-5.5                                                         │ │
+  ┃       ╰──────────────────────────────────────────╯      │  Dir       /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/      │ │
+  ┃                            │                            │            project                                                                                    │ │
+  ┃                            ▼                            │                                                                                                       │ │
+          ╭─ ! Review: no verdict ───────────────────╮      │ Task                                                                                                  │ │
+          │   judge                                ⚖ │      │ Future task                                                                                           │ │
+          │ Judge QA                                 │      │                                                                                                       │ │
+          │ ◎ momus                                  │      │                                                                                                       │ │
+          ╰──────────────────────────────────────────╯      │                                                                                                       │ ╯
+                               │                            │                                                                                                       │
+                               ▼                            │                                                                                                       │ ─
+          ╭─ ⏸ Waiting approval ─────────────────────╮      │                                                                                                       │ s
+          │ ↑ gate                                 ◇ │      │                                                                                                       │
+          │ Unavailable QA                           │      │                                                                                                       │
+          │ human · gate                         a/r │      │                                                                                                       │ s
+          ╰──────────────────────────────────────────╯      │                                                                                                       │
+                               │                            │                                                                                                       │
+                               ▼                            │                                                                                                       │
+          ┏━ · Pending ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓      │                                                                                                       │
+  ┃       ┃ › future                                 ┃      │                                                                                                       │
+  ┃       ┃ Future QA                                ┃      │                                                                                                       │
+  ┃       ┃ ◎ quick                                  ┃      │                                                                                                       │
+  ┃       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛      │                                                                                                       │
+  ┃                                                         │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+                                                            │                                                                                                       │
+  ┃                                                         ╰───────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · c cancel · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/pr…/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/project  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-session-fixes-OWn9x1/project
+

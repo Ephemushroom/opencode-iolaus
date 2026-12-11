@@ -5,6 +5,8 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { inlineMarkdownPlainText, inlinePartsText, parseInlineMarkdown } from "../src/tui/inline-markdown.ts"
 import { nodeWorktreeBaseLabel, nodeWorktreeHydrationSummary } from "../src/tui/view"
+import { rasterizeCapsule } from "../src/tui/capsule-raster"
+import { measureCapsuleInk } from "./fixtures/capsule-measure"
 import {
   activityLine,
   borderTitle,
@@ -191,14 +193,16 @@ test("sidebar node cap preserves priority and model families are bounded and ded
   expect(sidebarVisibleNodes({ ...many, observed: true }).nodes[0].id).toBe("work-0")
 })
 
-test("sidebar width budgets and raised surfaces preserve space and AA contrast", () => {
-  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [true, false]) {
-    const layout = sidebarRecentLayout(width, kind, progress, 9, review)
+test("sidebar width budgets include title indent, pixel/plain pill gaps and text separation", () => {
+  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [true, false]) for (const pixel of [true, false]) {
+    const layout = sidebarRecentLayout(width, kind, progress, 9, review, pixel)
     expect(layout.icons).toBeGreaterThanOrEqual(0)
     expect(layout.icons).toBeLessThanOrEqual(3)
     expect(layout.reviewWidth).toBeGreaterThanOrEqual(0)
-    if (layout.icons) expect(kind + 1 + progress + layout.icons * 2 + 1).toBeLessThanOrEqual(width)
+    if (layout.icons || layout.reviewWidth) expect(2 + kind + (pixel ? 0 : 1) + progress + 1 + layout.reviewWidth + layout.icons * 2 + (layout.icons ? 1 : 0)).toBeLessThanOrEqual(width)
   }
+  expect(sidebarRecentLayout(34, 6, 4, 2, true, true)).toEqual({ icons: 1, reviewWidth: 18 })
+  expect(sidebarRecentLayout(34, 9, 5, 2, true)).toEqual({ icons: 0, reviewWidth: 16 })
   for (const mode of ["light", "dark"] as const) {
     const surface = sidebarSurfaceTheme(theme, mode, RGBA.fromHex(mode === "light" ? "#dddddd" : "#444444"))
     for (const foreground of [surface.text.base, surface.text.muted, surface.text.faint!]) expect(contrastRatio(foreground, surface.background!.base)).toBeGreaterThanOrEqual(4.5)
@@ -348,15 +352,43 @@ test("P1 progress is semantic and terminal runs ignore stale pending prompts", (
   expect(runListClock({ ...live, status: "completed" }, 999000, true)).toBe("10s")
 })
 
-test("kind and progress capsules meet AA on both selected and ordinary surfaces", () => {
-  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#282436", "#e8ecea"]) {
+test("capsules keep directional fill polarity and AA text on panel and hover surfaces", () => {
+  for (const mode of ["light", "dark"] as const) for (const surface of mode === "light" ? ["#ffffff", "#f2f2f2", "#efeff0", "#dededf", "#e8ecea"] : ["#121212", "#232329", "#282436", "#444444"]) {
     const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
-    for (const tone of ["flow", "calls", "warning", "error", "info"] as const) {
+    for (const tone of ["flow", "calls", "warning", "error", "info", "worktree", "reference", "neutral"] as const) {
       const colors = capsuleColors(palette, mode, tone)
-      expect(contrastRatio(colors.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
+      expect(contrastRatio(colors.bg, palette.background.base)).toBeGreaterThanOrEqual(tone === "neutral" ? 1.10 : 1.08)
+      expect(mode === "light" ? relativeLuminance(colors.bg) < relativeLuminance(palette.background.base) : relativeLuminance(colors.bg) > relativeLuminance(palette.background.base)).toBe(true)
       expect(contrastRatio(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5)
       if (colors.iconFg) expect(contrastRatio(colors.iconFg, colors.bg)).toBeGreaterThanOrEqual(4.5)
     }
+  }
+})
+
+test("pixel capsule alignment preserves ink centering and breathing margins", () => {
+  for (const height of [24, 44, 48]) for (const width of [120, 240]) {
+    const bounds = (align: "left" | "center" | "right") => measureCapsuleInk(rasterizeCapsule("Flow", "◈", width, height, [0, 0, 0], [64, 64, 64], [255, 255, 255], [255, 255, 255], align), width, height)
+    const left = bounds("left"), center = bounds("center"), right = bounds("right")
+    expect(left.pillMinX).toBe(Math.max(1, Math.round(height * 0.04)))
+    expect(width - left.pillMaxX - 1).toBeGreaterThanOrEqual(Math.round(height * 0.14))
+    expect(center.pillMinX + center.pillMaxX).toBe(width - 1)
+    expect(Math.abs(width - right.pillMaxX - 1 - Math.max(1, height * 0.06))).toBeLessThanOrEqual(1)
+    expect(left.pillMinX).toBeLessThan(center.pillMinX)
+    expect(right.pillMaxX).toBeGreaterThan(center.pillMaxX)
+    for (const measured of [left, center, right]) expect(Math.abs(measured.leftPad - measured.rightPad)).toBeLessThanOrEqual(2)
+  }
+})
+
+test("sidebar success stays green without jumping to the host's darkest palette step", () => {
+  const source = { ...theme, text: { ...theme.text, feedback: { ...theme.text.feedback, success: { base: RGBA.fromHex("#4ba94b") } } },
+    decrease: () => RGBA.fromHex("#1b2e1b"), increase: () => RGBA.fromHex("#ffffff") }
+  for (const background of ["#f2f2f2", "#dfdfdf"]) {
+    const palette = sidebarSurfaceTheme(source, "light", RGBA.fromHex(background))
+    const success = palette.text.feedback.success.base
+    const [red, green, blue] = success.toInts()
+    expect(green - Math.max(red, blue)).toBeGreaterThan(40)
+    expect(green).toBeGreaterThan(90)
+    expect(contrastRatio(success, palette.background!.base)).toBeGreaterThanOrEqual(4.5)
   }
 })
 
@@ -656,7 +688,7 @@ test("shared worktrees hoist only matching locations across two or more agents",
 
 test("A1-lite capsules have neutral fills and text, slate-blue icons and AA contrast", () => {
   const chroma = (color: RGBA) => { const channels = color.toInts().slice(0, 3); return Math.max(...channels) - Math.min(...channels) }
-  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#735a82", "#24242c", "#ecece8", "#272430", "#efebf5"]) {
+  for (const mode of ["light", "dark"] as const) for (const surface of mode === "light" ? ["#ffffff", "#efeff0", "#735a82", "#ecece8", "#efebf5"] : ["#121212", "#232329", "#735a82", "#24242c", "#272430"]) {
     const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
     const worktree = capsuleColors(palette, mode, "worktree")
     const reference = capsuleColors(palette, mode, "reference")

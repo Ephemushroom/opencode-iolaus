@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+
+     ◈ Instructions updated: api/iolaus.state                                                                           IOLAUS_TUI_QA_DONE
+
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]                                         Context
+                                                                                                                        15 tokens
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]                                         0% used
+                                                                                                                        $0.00 spent
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+                                                                                                                        ▼ Iolaus                            1
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+                                                                                                                        RECENT ──────────────────────────────
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]                                         ✓ plan-review: IOLAUS_TUI_TASK    40s
+                                                                                                                           ◈ Flow   6/6  review passed 2/3 ◎
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+                                                                                                                         ◈ All flows 1            ctrl+x d ›
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+
+     ✓ flow_inspect [run_id=d18d0adf-5754-45d9-a08c-790006314737, verbose=true]
+
+     ◈ Instructions updated: api/iolaus.state
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 42.6s · 1632.7 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 42.7s · 1700.0 tok/s
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 42.7s · 1764.7 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-…/.iolaus/evidence/tui-sidebar-v2/qa-tui-dark/sandbox-n2wEYN/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-tui…/sandbox-n2wEYN/project:main
+
