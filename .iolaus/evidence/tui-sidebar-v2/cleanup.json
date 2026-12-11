@@ -1,0 +1,19 @@
+{
+  "finalLiveReceipts": [
+    "qa-home-repo",
+    "qa-tui-responsive",
+    "qa-flow-session-fixes",
+    "qa-tui",
+    "qa-tui-dark"
+  ],
+  "allVerdicts": "PASS",
+  "sandboxRootsChecked": [
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/qa-tui-dark/sandbox-n2wEYN",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/qa-tui-responsive/sandbox-qDIA7z",
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/qa-tui/sandbox-1mUp3f",
+    "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1"
+  ],
+  "strayQaProcesses": [],
+  "baselineArchiveRemoved": true,
+  "hostConfigPreserved": true
+}

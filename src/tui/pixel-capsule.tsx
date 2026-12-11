@@ -1,7 +1,7 @@
 import { NativeImage, type CliRenderer, type ResourceContext, type RGBA } from "@opentui/core"
 import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { Capsule } from "./capsule"
-import { capsuleCanvas, rasterizeCapsule } from "./capsule-raster"
+import { capsuleCanvas, rasterizeCapsule, type CapsuleAlign } from "./capsule-raster"
 import { modelIconBackdrop } from "./model-icon"
 import { supportsPixelModelIcons } from "./model-icons"
 import type { ThemeMode } from "./view"
@@ -44,15 +44,15 @@ export function pixelCapsuleSupport(renderer: CliRenderer) {
 type RGB = readonly [number, number, number]
 const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
 
-export function acquireCapsuleImage(renderer: CliRenderer, text: string, icon: string | undefined, cols: number, width: number, height: number, surface: RGB, bg: RGB, fg: RGB, iconFg: RGB = fg) {
+export function acquireCapsuleImage(renderer: CliRenderer, text: string, icon: string | undefined, cols: number, width: number, height: number, surface: RGB, bg: RGB, fg: RGB, iconFg: RGB = fg, align: CapsuleAlign = "center") {
   const owner = renderer.nativeScene?.resourceContext
   if (!owner) throw new Error("Capsule images require a native scene")
   let cache = images.get(owner)
   if (!cache) images.set(owner, cache = new Map())
-  const key = [text, icon ?? "", cols, width, height, ...surface, ...bg, ...fg, ...iconFg].join(":")
+  const key = [text, icon ?? "", cols, width, height, align, ...surface, ...bg, ...fg, ...iconFg].join(":")
   let entry = cache.get(key)
   if (!entry) {
-    entry = { image: NativeImage.fromRgba(rasterizeCapsule(text, icon, width, height, surface, bg, fg, iconFg), width, height, width * 4, { owner }), users: 0 }
+    entry = { image: NativeImage.fromRgba(rasterizeCapsule(text, icon, width, height, surface, bg, fg, iconFg, align), width, height, width * 4, { owner }), users: 0 }
     cache.set(key, entry)
   }
   entry.users++
@@ -72,6 +72,7 @@ export function PixelCapsule(props: {
   readonly renderer: CliRenderer; readonly mode: ThemeMode; readonly text: string; readonly icon?: string
   readonly width: number; readonly fallbackWidth?: number; readonly rounded: boolean; readonly surface?: RGBA; readonly bg: RGBA; readonly fg: RGBA; readonly iconFg?: RGBA
   readonly onFallbackChange?: (fallback: boolean) => void
+  readonly align?: CapsuleAlign
 }) {
   const pixel = pixelCapsuleSupport(props.renderer)
   const [failed, setFailed] = createSignal<NativeImage>()
@@ -81,7 +82,7 @@ export function PixelCapsule(props: {
     const { width, height } = capsuleCanvas(props.width, state.cellWidth, state.cellHeight)
     try {
       const lease = acquireCapsuleImage(props.renderer, props.text, props.icon, props.width, width, height,
-        modelIconBackdrop(props.surface, props.mode), modelIconBackdrop(props.bg, props.mode), modelIconBackdrop(props.fg, props.mode), modelIconBackdrop(props.iconFg ?? props.fg, props.mode))
+        modelIconBackdrop(props.surface, props.mode), modelIconBackdrop(props.bg, props.mode), modelIconBackdrop(props.fg, props.mode), modelIconBackdrop(props.iconFg ?? props.fg, props.mode), props.align)
       onCleanup(lease.release)
       return lease.image
     } catch {

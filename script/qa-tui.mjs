@@ -327,6 +327,31 @@ let questionReply = false
 let optionalFormReply
 let pagedHistory
 let sidebarEntry
+const sidebarV2 = []
+function assertSidebarAlignment(screen) {
+  const lines = screen.split("\n")
+  const context = lines.find((line) => /\bContext\b/.test(line))
+  const header = lines.find((line) => line.includes("▼ Iolaus"))
+  assert.ok(context && header, "host Context and Iolaus headers are visible")
+  const column = context.indexOf("Context")
+  assert.equal(header.indexOf("▼ Iolaus"), column, "Iolaus is exactly flush with host Context")
+  const recent = lines.findIndex((line) => line.includes("RECENT"))
+  if (recent >= 0) {
+    assert.match(lines[recent].slice(column), /^RECENT ─+\s*$/)
+    assert.equal(lines[recent].indexOf("RECENT"), column)
+    assert.match(lines[recent + 1].slice(column), /^✓ /, "first Recent card immediately follows its one-line heading")
+  }
+  return column
+}
+function assertSidebarGreen(ansi, label) {
+  const style = cellStyle(ansi, label)
+  const [red, green, blue] = style.fg.split(",").map(Number)
+  assert.ok(green > red && green > blue, `${label} retains green chromaticity: ${style.fg}`)
+  assert.ok(green - Math.max(red, blue) >= 30 && green >= 90, `${label} is genuinely green rather than near-black: ${style.fg}`)
+  const ratio = contrast(style.fg, style.bg)
+  assert.ok(ratio >= 4.5, `${label} meets AA: ${ratio}`)
+  return { label, ...style, contrast: ratio }
+}
 tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
   version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
@@ -726,6 +751,21 @@ try {
   // A child has no directly owned DAG. Returning to the owner must restore its view without a new DAG event.
   keys("M-Up"); await sleep(1200)
   screens.returned = capture("06-returned-owner")
+  const recentMode = mode === "light" ? "dark" : "light"
+  const recentAnsi = readFileSync(join(evidence, "06-returned-owner.ansi"), "utf8")
+  const recentColumn = assertSidebarAlignment(screens.returned)
+  const recentPanel = cellStyle(recentAnsi, "Iolaus").bg
+  assert.equal(cellStyle(recentAnsi, "✓ plan-re").bg, recentPanel, "Recent idle matches the sidebar panel exactly")
+  const recentGreen = ["✓ plan-re", "review passed"].map((label) => assertSidebarGreen(recentAnsi, label))
+  const completedRow = screens.returned.split("\n").findIndex((line) => line.includes("✓ plan-re"))
+  keys("-l", `\x1b[<35;${recentColumn + 3};${completedRow + 1}M`)
+  await sleep(250); capture("06-recent-hover")
+  const recentHoverAnsi = readFileSync(join(evidence, "06-recent-hover.ansi"), "utf8")
+  const recentHoverBg = cellStyle(recentHoverAnsi, "✓ plan-re").bg
+  assert.ok(contrast(recentHoverBg, recentPanel) >= 1.05)
+  const hoverGreen = ["✓ plan-re", "review passed"].map((label) => assertSidebarGreen(recentHoverAnsi, label))
+  sidebarV2.push({ mode: recentMode, state: "recent", column: recentColumn, panel: recentPanel, idle: recentPanel, hover: recentHoverBg, hoverContrast: contrast(recentHoverBg, recentPanel), green: recentGreen, hoverGreen })
+  keys("-l", "\x1b[<35;1;1M")
   await sleep(2100)
   screens.returnedLater = capture("06-returned-owner-later")
   keys("-l", "jkoar"); await sleep(300)
@@ -780,7 +820,7 @@ assert.doesNotMatch(strip(screens.running), /Flow · \d+ run/, "redundant sideba
 assert.match(strip(screens.running), /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ◎ Write the plan/, "running plan node carries a spinner, model icon and title")
 assert.match(strip(screens.running), /╭─+╮/, "running card uses a calm rounded border")
 assert.doesNotMatch(strip(screens.running), /╌|╎/, "dashed active frames are gone")
-assert.match(strip(screens.running), /◈ Flow +▶ \d+\/4 +\d+s/, "raised header carries kind/progress pills and a compact clock")
+assert.match(strip(screens.running), /◈ Flow +▶ \d+\/4 +\d+s/, "panel-backed header carries kind/progress pills and a compact clock")
 const runningAnsi = readFileSync(join(evidence, "02-running.ansi"), "utf8")
 const gateAnsi = readFileSync(join(evidence, "03-gate-waiting.ansi"), "utf8")
 const calmBorder = cellStyle(runningAnsi, "╭─").fg
@@ -788,7 +828,10 @@ assert.notEqual(calmBorder, cellStyle(runningAnsi, "▶ 0/4").fg, "ordinary runn
 assert.notEqual(calmBorder, cellStyle(gateAnsi, "╭─").fg, "approval gives the card an attention border")
 const headerSurface = cellStyle(runningAnsi, "plan-review: IOLAUS_TUI_TASK")
 const bodySurface = cellStyle(runningAnsi, "Write the plan")
-assert.ok(contrast(headerSurface.bg, bodySurface.bg) >= 1.05, "active header is visibly raised above its node body")
+assert.equal(headerSurface.bg, bodySurface.bg, "active header uses the same panel backdrop as its node body")
+assert.equal(headerSurface.bg, cellStyle(runningAnsi, "Iolaus").bg)
+sidebarV2.push({ mode, state: "running", column: assertSidebarAlignment(screens.running), panel: headerSurface.bg, header: headerSurface.bg })
+sidebarV2.push({ mode, state: "waiting", column: assertSidebarAlignment(screens.gate), green: assertSidebarGreen(gateAnsi, "Review passed") })
 assert.ok(contrast(headerSurface.fg, headerSurface.bg) >= 4.5)
 assert.doesNotMatch(strip(screens.running), COMPOSER_STATUS, "redundant composer status must not be rendered")
 assert.doesNotMatch(strip(screens.gate), COMPOSER_STATUS, "waiting gates must not restore the redundant composer status")
@@ -835,7 +878,7 @@ assert.ok(finishedClock(screens.returned), "completed run must show a fixed dura
 assert.equal(finishedClock(screens.returnedLater), finishedClock(screens.returned), "completed run clock kept ticking")
 assert.doesNotMatch(strip(screens.returned), /╌/, "completed run must not keep the running frame")
 assert.doesNotMatch(strip(screens.returned), COMPOSER_STATUS, "composer status must disappear once the run finishes")
-assert.match(strip(screens.returned), /RECENT ─/, "completed run moves to raised Recent cards")
+assert.match(strip(screens.returned), /RECENT ─/, "completed run moves to panel-backed Recent cards")
 assert.match(strip(screens.returned), /review passed 2\/3/, "finished sidebar preview retains the full verdict and round")
 assert.doesNotMatch(strip(screens.returned), /done in|Flow ·/, "recent cards omit redundant labels")
 colors = []
@@ -955,6 +998,8 @@ const footerRow = sidebarLines.findIndex((line) => SHORTCUT.test(line))
 assert.ok(footerRow >= 0)
 const footerIdle = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "All flows")
 const sidebarPanel = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "Iolaus")
+assert.equal(recentIdle.bg, sidebarPanel.bg, "Recent history stays transparent at idle")
+assertSidebarAlignment(sidebarHistory)
 assert.ok(contrast(footerIdle.bg, sidebarPanel.bg) >= 1.05, "ES1 idle bar is raised against the actual sidebar panel")
 keys("-l", `\x1b[<35;${sidebarLines[footerRow].indexOf("All flows") + 1};${footerRow + 1}M`)
 await sleep(250); capture("09-sidebar-entry-hover")
@@ -1149,6 +1194,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   optionalFormReply,
   pagedHistory,
   sidebarEntry,
+  sidebarV2,
   requestCount: requests.length,
   realBefore,
   realAfter,

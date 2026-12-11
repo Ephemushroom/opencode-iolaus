@@ -1,0 +1,170 @@
+[
+  {
+    "attempt": "qa-flow-session-fixes",
+    "verdict": "PASS",
+    "failure": null,
+    "cleanup": [
+      {
+        "mode": "on",
+        "pids": [
+          32720,
+          32828
+        ],
+        "databasePaths": [
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db-shm",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db-shm",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db-wal",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db-wal"
+        ]
+      },
+      {
+        "mode": "off",
+        "pids": [
+          48919,
+          48951
+        ],
+        "databasePaths": [
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db-shm",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db-shm",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/data/opencode/opencode.db-wal",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db",
+          "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-LDq14r/home/.iolaus/iolaus.db-wal"
+        ]
+      }
+    ]
+  },
+  {
+    "attempt": "qa-home-repo",
+    "verdict": "FAIL",
+    "failure": "AssertionError [ERR_ASSERTION]: L2 shared capsules stay at the right edge\n    at assertH2 (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-tui-header.mjs:22:12)\n    at assertSharedHeader (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:407:5)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:419:3",
+    "cleanup": {
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "noLeakedProcesses": true
+    }
+  },
+  {
+    "attempt": "qa-home-repo-diagnostic",
+    "verdict": "FAIL",
+    "failure": "AssertionError [ERR_ASSERTION]: L2 shared capsules stay at the right edge\n    at assertH2 (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-tui-header.mjs:22:12)\n    at assertSharedHeader (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:407:5)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:421:3",
+    "cleanup": {
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "noLeakedProcesses": true
+    }
+  },
+  {
+    "attempt": "qa-home-repo-final",
+    "verdict": "FAIL",
+    "failure": "AssertionError [ERR_ASSERTION]: shared cards omit both location capsules\n    at assertSharedHeader (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:416:12)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:421:3",
+    "cleanup": {
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "noLeakedProcesses": true
+    }
+  },
+  {
+    "attempt": "qa-home-repo-repeat",
+    "verdict": "FAIL",
+    "failure": "AssertionError [ERR_ASSERTION]: L2 shared capsules stay at the right edge\n    at assertH2 (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-tui-header.mjs:22:12)\n    at assertSharedHeader (file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:407:5)\n    at file:///Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/script/qa-home-repo.mjs:419:3",
+    "cleanup": {
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "noLeakedProcesses": true
+    }
+  },
+  {
+    "attempt": "qa-home-repo-verified",
+    "verdict": "PASS",
+    "failure": null,
+    "cleanup": {
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "noLeakedProcesses": true
+    }
+  },
+  {
+    "attempt": "qa-tui",
+    "verdict": "FAIL",
+    "failure": "timed out waiting for approve gate",
+    "cleanup": {
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "tmuxStopped": true,
+      "trackedPIDs": [
+        37738,
+        37866
+      ],
+      "survivors": []
+    }
+  },
+  {
+    "attempt": "qa-tui-dark",
+    "verdict": "FAIL",
+    "failure": "timed out waiting for approve gate",
+    "cleanup": {
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "tmuxStopped": true,
+      "trackedPIDs": [
+        37741,
+        37867
+      ],
+      "survivors": []
+    }
+  },
+  {
+    "attempt": "qa-tui-dark-final",
+    "verdict": "PASS",
+    "failure": null,
+    "cleanup": {
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "tmuxStopped": true,
+      "trackedPIDs": [
+        67576,
+        67690
+      ],
+      "survivors": []
+    }
+  },
+  {
+    "attempt": "qa-tui-light-final",
+    "verdict": "PASS",
+    "failure": null,
+    "cleanup": {
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "tmuxStopped": true,
+      "trackedPIDs": [
+        67577,
+        67691
+      ],
+      "survivors": []
+    }
+  },
+  {
+    "attempt": "qa-tui-responsive",
+    "verdict": "PASS",
+    "failure": null,
+    "cleanup": {
+      "sandboxRemoved": true,
+      "mockClosed": true,
+      "tmuxStopped": true,
+      "trackedPIDs": [
+        37655,
+        37580
+      ],
+      "forcedCleanup": [],
+      "survivors": []
+    }
+  }
+]

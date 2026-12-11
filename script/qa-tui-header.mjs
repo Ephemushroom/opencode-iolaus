@@ -18,7 +18,7 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   }
   if (lines[metadataRow].includes("⎇")) {
     const rightEdge = lines[nav].indexOf("✕") + 2
-    const capsuleEnd = lines[metadataRow].trimEnd().length
+    const capsuleEnd = lines[metadataRow].slice(0, rightEdge).trimEnd().length
     assert.ok(rightEdge - capsuleEnd >= 0 && rightEdge - capsuleEnd <= 3, "L2 shared capsules stay at the right edge")
   }
   const header = lines.slice(titleRow, metadataRow + 1).join("\n")
