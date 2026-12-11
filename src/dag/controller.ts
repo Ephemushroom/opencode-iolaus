@@ -41,6 +41,7 @@ export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string; 
  * execution failures never escape, they become node retry/failure state.
  */
 export interface DagController {
+  planTargets?(runID: string): readonly PlanTargetManifest[]
   readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>
   readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; owned: boolean; directoryDrift?: string } | undefined>
   readonly recordTurnDelivery: (identity: DagChildIdentity, messageID: string, deliveredAt: number) => Effect.Effect<void>
@@ -690,6 +691,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     { runner, interrupt, finish, schedule }, { now, scope, locked, operating, trace })
   const authorizeSteer = steering.authorize
   const controller: DagController = {
+    planTargets: (runID) => closed ? [] : store.planTargets(runID),
     recordTurnDelivery: (identity, messageID, deliveredAt) => Effect.sync(() => {
       const child = activeChild(identity)
       const execution = child && !child.directoryDrift ? child.node.execution : undefined

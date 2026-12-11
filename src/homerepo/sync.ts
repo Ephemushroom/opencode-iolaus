@@ -17,11 +17,18 @@ type SyncHost = {
   event?: Pick<Context["event"], "subscribe">
 }
 
-export function registerHomeRepoSync(ctx: SyncHost, store: HomeRepoStore, options: Options, log: typeof trace = trace): Effect.Effect<HomeRepoSync | undefined, never, Scope.Scope> {
+export function registerHomeRepoSync(
+  ctx: SyncHost,
+  store: HomeRepoStore,
+  options: Options,
+  log: typeof trace = trace,
+  onSynced?: (homeRoot: string, count: number) => Effect.Effect<void, unknown>,
+): Effect.Effect<HomeRepoSync | undefined, never, Scope.Scope> {
   if (!options.homeRepo.enabled || !ctx.reference) return Effect.succeed(undefined)
   const references = ctx.reference
   const emit: typeof trace = (event, data) => { try { log(event, data) } catch {} }
   return Effect.gen(function* () {
+    const scope = yield* Effect.scope
     const mutex = yield* Semaphore.make(1)
     let listStatus: HomeRepoSync["listStatus"] = "unavailable"
     const refresh = () => mutex.withPermit(Effect.gen(function* () {
@@ -31,6 +38,7 @@ export function registerHomeRepoSync(ctx: SyncHost, store: HomeRepoStore, option
         catch: (cause) => new Error("Home Repo synchronization failed", { cause }) })
       listStatus = "ok"
       emit("iolaus.home_repo.synced", { count: refs.length })
+      if (onSynced) yield* Effect.forkIn(onSynced(String(ctx.location.directory), refs.length).pipe(Effect.ignore), scope)
       return refs
     }).pipe(Effect.catchCause((cause) => {
       listStatus = "unavailable"

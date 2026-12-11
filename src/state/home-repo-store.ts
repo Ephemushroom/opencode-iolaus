@@ -164,6 +164,14 @@ export class HomeRepoStore {
       .all(canonicalTargetPath(homeRoot)).map(repository)
   }
 
+  homeSummary(homeRoot: string): { references: number; bindings: number } | undefined {
+    const home = canonicalTargetPath(homeRoot)
+    const summary = this.db.query<{ references: number; bindings: number }, [string, string]>(`SELECT
+      (SELECT COUNT(*) FROM home_references WHERE home_root = ?) AS "references",
+      (SELECT COUNT(*) FROM home_worktree_bindings WHERE home_root = ?) AS bindings`).get(home, home)!
+    return summary.references ? summary : undefined
+  }
+
   getRepository(homeRoot: string, commonDir: string): HomeRepository | undefined {
     const row = this.db.query<RepositoryRow, [string, string]>(`SELECT ${REPOSITORY_COLUMNS} FROM home_repositories WHERE home_root = ? AND common_dir = ?`)
       .get(canonicalTargetPath(homeRoot), canonicalTargetPath(commonDir))
@@ -291,5 +299,15 @@ export class HomeRepoStore {
   reconcileClaims(now = Date.now()): number {
     return this.db.run(`UPDATE plan_target_claims SET status = 'released', updated_at = ? WHERE status != 'released'
       AND run_id IN (SELECT run_id FROM dag_runs WHERE status IN ('completed', 'failed', 'cancelled', 'interrupted'))`, [now]).changes
+  }
+
+  listActiveClaims(commonDirs?: readonly string[]): readonly PlanTargetClaim[] {
+    if (commonDirs?.length === 0) return []
+    const directories = commonDirs?.map(canonicalTargetPath)
+    return this.db.query<Omit<PlanTargetClaim, "runID"> & { runID: string | null }, string[]>(`SELECT
+      claim_id AS claimID, home_root AS homeRoot, common_dir AS commonDir, target_path AS targetPath,
+      run_id AS runID, plan, status, created_at AS createdAt, updated_at AS updatedAt FROM plan_target_claims
+      WHERE status IN ('preparing', 'active') ${directories ? `AND common_dir IN (${directories.map(() => "?").join(",")})` : ""}
+      ORDER BY created_at DESC`).all(...directories ?? []).map((row) => ({ ...row, runID: row.runID ?? undefined }))
   }
 }

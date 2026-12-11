@@ -826,6 +826,16 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   between longer labels; the native renderer matrix in `tests/fixtures/capsule-render.tsx` guards both borders and text.
   Detail Dir stays path-only (with `@repo:` when routed). Wide details omit duplicate worktree rows; narrow pages show
   a neutral Worktree/Branch capsule on the raised metadata surface. Default agent kind, first attempt and empty relationships are hidden.
+  `nodeWorktreeProvenance` renders at most one `Base` / `Target` metadata row in `NodeDetails` when a Flow worktree base ref/OID
+  or authorized `/start-work` borrowed/pinned/PR target exists (omitted on ordinary nodes).
+  `src/tui/homerepo.tsx` and `src/tui/homerepo-view.ts` provide the on-demand Home Repo Worktrees dialog (`<leader>h` /
+  `iolaus.homerepo.show` / `openHomeRepoDialog`) backed by `homeRepo` and `homeRepoUnbind` RPC methods: F2 filter tray
+  (`All`, `Warnings`, `Bound`), non-selectable repo dividers, 2-line worktree and stale-binding rows with bounded non-default
+  semantic tags (never `clean`/`linked`), `r` live refresh, and metadata-only `u` unbinding (never mutating Git or files).
+  `HomeRepoEntry` in `list-chrome.tsx` renders `⎇ Worktrees <n>` in the sidebar only when `state().homeRepo.references > 0`
+  (refreshed live via `homeRepoChanged` RPC events), leaving single-repo workspaces unchanged.
+  `tests/fixtures/homerepo-dialog-render.tsx` and `script/qa-tui-homerepo.mjs` verify dark/light rendering, contrast,
+  overflow, keymaps, unbinding and provenance.
   RPC updates refresh the view and notify waiting gates without
   opening dialogs or stealing input. `script/qa-tui.mjs` and `script/qa-tui-responsive.mjs` drive real TUI typing,
   cursor restoration, mouse/keyboard/palette entry, breathing margins, on-demand split/page details, Markdown rendering, narrow layout and actions.

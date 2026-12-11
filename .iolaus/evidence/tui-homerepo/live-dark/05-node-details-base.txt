@@ -1,0 +1,40 @@
+ • QA_DONE                       +
+                                                                                                             ┃                                               ┃
+  ┃                                                                                                          ┃  Iolaus Home Repo                          x  ┃
+  ┃                                                                                                                                                          ┃
+  ┃   ‹ All flows                                                                                                                                        ✕   ┃
+     ✓ Pinned base QA  ━━━━━━ 1/1 · done in 1s                                                                                                               ┃
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › work                                   ┃     │ ✓ work · Pinned worker                                                                  →   »  │
+        ┃ Pinned worker                            ┃     │  Result    Task                                                                                │
+        ┃  ⎇ iolaus/a027138e-work                  ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-    │
+                                                         │            kSi5Ai/repo-b-wt/iolaus-a027138e-work                                               │
+                                                         │  Base      origin/main (d8382b1)                                                               │
+                                                         │                                                                                                │
+                                                         │ QA_DONE                                                                                        │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-tui-homerepo…/home-repo:main
+

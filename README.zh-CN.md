@@ -164,6 +164,8 @@ await tools.flow.start({
 | 上下文 | 按键 / 操作 | 行为 |
 | --- | --- | --- |
 | 全局 / 侧边栏 | `<leader>d`（或命令面板） | 打开当前活跃或待处理的 Flow 详情，或打开 **All Flows** 列表（`Iolaus Flow: show details` / `Iolaus Flow: all flows`） |
+| 全局 / 侧边栏 | `<leader>h`（或命令面板 / 侧边栏） | 按需打开 **Home Repo Worktrees** 弹窗（`Iolaus Home Repo: worktrees`；仅在存在本地引用仓库时于侧边栏显示 `⎇ Worktrees` 入口） |
+| Home Repo 弹窗 | `j` / `k`（或 `↑` / `↓`）、`f`、`r`、`u` | 选择工作树/过期绑定、循环筛选（`All` / `Warnings` / `Bound`）、刷新实时 Git + DB 状态（`r`），或仅解绑元数据（`u`，不改动 Git 或文件） |
 | 侧边栏 / 输入栏 | 点击运行项或节点 | 打开 Flow 弹窗（点击侧边栏节点会直接展开对应节点详情） |
 | All Flows 列表 | `j` / `k`（或 `↑` / `↓`）、`PgUp` / `PgDn` | 上下选择运行项 / 半页滚动 |
 | All Flows 列表 | `Enter` / `o` | 打开所选运行项 |

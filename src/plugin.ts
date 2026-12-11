@@ -78,10 +78,12 @@ export default Plugin.define({
     yield* registerModes(ctx, options)
     yield* registerSkills(ctx)
     yield* registerMcps(ctx, options.mcps)
+    const rpcReady = yield* Deferred.make<Effect.Success<ReturnType<typeof registerDagRpc>>>()
     const homeRepoStore = new HomeRepoStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => homeRepoStore.close()))
     yield* registerReferenceMcps(ctx, options.referenceMcp)
-    const homeRepoSync = yield* registerHomeRepoSync(ctx, homeRepoStore, options, trace)
+    const homeRepoSync = yield* registerHomeRepoSync(ctx, homeRepoStore, options, trace, (homeRoot) =>
+      Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot }))))
     const defaultModel = (agent: string): string | undefined => {
       const lane = agentName(agent) ?? categoryName(agent)
       const assignment = lane ? resolveLane(lane, models) : undefined
@@ -151,7 +153,6 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.recheck()))
     yield* Effect.addFinalizer(() => controller.close)
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
-    const rpcReady = yield* Deferred.make<Effect.Success<ReturnType<typeof registerDagRpc>>>()
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
     const gateForms = createGateFormBridge(ctx, controller, trace, Deferred.await(recoveryReady))
@@ -202,7 +203,10 @@ export default Plugin.define({
     yield* registerSubagentObserver(ctx, controller, trace)
     yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state)
     yield* registerVerification(ctx, options, receipts)
-    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
+    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, {
+      homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
+      sync: homeRepoSync, repositories: options.homeRepo.repositories,
+    }).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start

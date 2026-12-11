@@ -10,9 +10,9 @@ import type { DetailLayout } from "./layout"
 import { ModelIcon } from "./model-icon"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
-  calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
+  calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
   nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelationsParts,
-  nodeResult, nodeSessionReuseLabel, nodeStatusColor, parseQuestionOptions, questionPhaseLabel, resultLabel,
+  nodeResult, nodeSessionReuseLabel, nodeStatusColor, nodeWorktreeProvenance, parseQuestionOptions, questionPhaseLabel, resultLabel,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
 
@@ -231,6 +231,12 @@ export function NodeDetails(props: {
                 <Show when={location()?.badge}>{(badge) => <box width="100%" flexDirection="row" flexShrink={0}>
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
                   <Capsule text={badge().text} rounded={rounded()} {...detailCapsule()} surface={metaBg()} />
+                </box>}</Show>
+                <Show when={nodeWorktreeProvenance(node())}>{(provenance) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{provenance().label}</text>
+                  <text flexGrow={1} flexShrink={1} fg={provenance().tone === "info"
+                    ? metaTheme().text.feedback.info?.base ?? metaTheme().text.action.primary.base
+                    : calibrateColor(theme().text.base, metaTheme(), context.themeMode)}>{provenance().text}</text>
                 </box>}</Show>
                 <Show when={modelChain().length > 0}>
                   <box flexDirection="row">

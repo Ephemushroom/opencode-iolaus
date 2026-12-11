@@ -4,7 +4,10 @@ import { onResize } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
 import { trace } from "../shared/trace"
-import { createDagListQuery, createDagQuery, dagTarget, emptyDagList, matchesDagEvent, type DagListState, type DagState, type DagTarget } from "./data"
+import {
+  createDagListQuery, createDagQuery, createHomeRepoQuery, dagTarget, emptyDagList, matchesDagEvent,
+  type DagListState, type DagState, type DagTarget, type HomeRepoState,
+} from "./data"
 import { dialogWidth } from "./layout"
 import type { DagViewRun } from "./view"
 
@@ -159,9 +162,16 @@ export function useDagData(props: { readonly sessionID: string; readonly context
       notifier?.onHostPromptChanged(current.sessionID, event.data)
       void refresh()
     })
+    const offHomeRepo = rpc.events.on("homeRepoChanged", (event) => {
+      const current = target()
+      if (event.location?.directory !== current.directory && event.data.homeRoot !== current.directory) return
+      last = Date.now()
+      void refresh()
+    })
     onCleanup(() => {
       offUpdated()
       offPrompt()
+      offHomeRepo()
     })
   })
   return { rpc, target, state, refresh, runs: () => state().runs }
@@ -198,6 +208,21 @@ export function useDagListData(props: { readonly sessionID: string; readonly con
     onCleanup(() => offUpdated())
   })
   return { state, runs: createMemo(() => state().runs), loadOlder: () => query.loadOlder(target()) }
+}
+
+export function useHomeRepoData(props: { readonly sessionID: string; readonly context: Context }) {
+  const { context } = props
+  const rpc = context.client.rpc(IOLAUS_DAG_RPC)
+  const target = createMemo(() => dagTarget(context, props.sessionID))
+  const [state, setState] = createSignal<HomeRepoState>({ status: "loading", refreshing: false })
+  const query = createHomeRepoQuery(
+    (input, options) => rpc.homeRepo(input, options),
+    (next) => setState(next),
+  )
+  const refresh = () => query.refresh(target())
+  createEffect(on(target, () => { void refresh() }))
+  onCleanup(() => query.dispose())
+  return { rpc, target, state, refresh, apply: query.apply }
 }
 
 /**

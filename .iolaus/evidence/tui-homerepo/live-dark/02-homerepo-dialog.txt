@@ -1,0 +1,40 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃  QA_PINNED_FLOW
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Iolaus
+     QA_DONE
+
+       All 5  Warnings 3  Bound 2                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     @repo-a · main · ⚠ main on feat/wip-main · main dirty(1) ─────────────────────────────────────────────────────────────────────────────────────────────
+     › ⚠ feat/wip-main                                                                                                          main   off-prod   dirty(1)
+         /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/repo-a
+       ⎇ task/live                                                                                                                      merged   task:live
+         /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/repo-a-wt/live
+       × iolaus/old-plan                                                                                                             stale   plan:old-plan
+         /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/repo-a-wt/gone · stale binding
+     @repo-b · main · ⚠ main on feat/local-head ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+       ⚠ feat/local-head                                                                                                                   main   off-prod
+         /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/repo-b
+       ⎇ iolaus/a027138e-work                                                                                                                       merged
+         /private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/repo-b-wt/iolaus-a027138e-work
+
+     ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-tui-homerepo…/home-repo:main
+

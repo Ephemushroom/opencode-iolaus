@@ -164,6 +164,8 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 | Context | Key / Action | Behavior |
 | --- | --- | --- |
 | Global / Sidebar | `<leader>d` (or Palette) | Opens active/actionable Flow details, or the **All Flows** list (`Iolaus Flow: show details` / `Iolaus Flow: all flows`) |
+| Global / Sidebar | `<leader>h` (or Palette / Sidebar) | Opens on-demand **Home Repo Worktrees** dialog (`Iolaus Home Repo: worktrees`; sidebar `⎇ Worktrees` appears only when local references exist) |
+| Home Repo dialog | `j` / `k` (or `↑` / `↓`), `f`, `r`, `u` | Select worktree/stale binding, cycle filter (`All` / `Warnings` / `Bound`), refresh live Git + DB state (`r`), or unbind selected metadata (`u`, files untouched) |
 | Sidebar / Composer | Click run or node | Opens Flow dialog (clicking a sidebar node opens directly to its details) |
 | All Flows list | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn` | Navigate runs / jump half-page |
 | All Flows list | `Enter` / `o` | Open selected run |

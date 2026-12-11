@@ -1232,6 +1232,48 @@ export function nodeDetailLocation(
   }
 }
 
+export interface NodeWorktreeProvenance {
+  readonly label: string
+  readonly text: string
+  readonly tone?: "neutral" | "info"
+}
+
+function formatWorktreeBase(ref: string | undefined, oid: string | undefined): string | undefined {
+  const trimmedRef = ref?.trim()
+  const shortOid = oid?.trim() ? oid.trim().slice(0, 7) : undefined
+  if (trimmedRef && shortOid) return `${trimmedRef} (${shortOid})`
+  return trimmedRef || shortOid
+}
+
+export function nodeWorktreeProvenance(
+  node: Pick<DagViewNode, "createdFromRef" | "createdFromOid" | "planTarget">,
+): NodeWorktreeProvenance | undefined {
+  const target = node.planTarget
+  const prBase = target?.prBaseBranch?.trim()
+  if (target?.ownership === "borrowed") {
+    return {
+      label: "Target",
+      text: prBase ? `borrowed · kept on ship · PR → ${prBase}` : "borrowed · kept on ship",
+      tone: "info",
+    }
+  }
+  if (target?.ownership === "created") {
+    const nodeRef = node.createdFromRef?.trim()
+    const targetRef = target.baseRef?.trim()
+    const ref = nodeRef || targetRef
+    const oid = node.createdFromOid?.trim() || (targetRef && (!nodeRef || nodeRef === targetRef) ? target.reviewBaseOid?.trim() : undefined)
+    const base = formatWorktreeBase(ref, oid)
+    if (!base && !prBase) return undefined
+    const text = base && prBase ? `${base} · PR → ${prBase}` : base ?? `created · PR → ${prBase}`
+    return { label: "Base", text, tone: "neutral" }
+  }
+  const base = formatWorktreeBase(node.createdFromRef, node.createdFromOid)
+  if (base && prBase) return { label: "Base", text: `${base} · PR → ${prBase}`, tone: "neutral" }
+  if (base) return { label: "Base", text: base, tone: "neutral" }
+  if (prBase) return { label: "Base", text: `PR → ${prBase}`, tone: "neutral" }
+  return undefined
+}
+
 export function nodeLocationLabel(node: LocationNode, detail = false, defaultDirectory?: string): string | undefined {
   if (detail) return nodeDetailLocation(node, defaultDirectory)?.directory
   const location = nodeCardLocation(node, defaultDirectory)

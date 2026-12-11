@@ -6,9 +6,9 @@ import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { Progress } from "./tui/progress"
 import { DagComposerStatus } from "./tui/composer-line"
-import { AllFlowsEntry } from "./tui/list-chrome"
+import { AllFlowsEntry, HomeRepoEntry } from "./tui/list-chrome"
 import { InlineMarkdownText } from "./tui/inline-markdown.tsx"
-import { openDagDialog, openDagListDialog } from "./tui/dialogs"
+import { openDagDialog, openDagListDialog, openHomeRepoDialog } from "./tui/dialogs"
 import { useDagAttention, useDagData, useNow } from "./tui/hooks"
 import { createSlotPresence, trackSlotPresence, type SlotPresence } from "./tui/presence"
 import {
@@ -72,6 +72,7 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
   const [inner, setInner] = createSignal(35)
   const open = (runID: string, nodeID?: string) => openDagDialog(context, props.sessionID, runID, nodeID)
   const openList = () => openDagListDialog(context, props.sessionID)
+  const openHomeRepo = () => openHomeRepoDialog(context, props.sessionID)
   const frameStatus = (run: DagViewRun) => pendingQuestionCount(run) > 0 ? "waiting_input" : run.status
   const frameGlyph = (run: DagViewRun) => pendingQuestionCount(run) > 0 && run.status === "paused" ? statusGlyph("waiting_input") : liveGlyph(run.status, frame())
   return (
@@ -113,6 +114,9 @@ function DagSidebar(props: { readonly sessionID: string; readonly context: Conte
       <Show when={state().total > 0}>
         <box marginTop={1}><AllFlowsEntry context={context} theme={entryTheme()} total={state().total} onOpen={openList} /></box>
       </Show>
+      <Show when={state().homeRepo && state().homeRepo!.references > 0 ? state().homeRepo : undefined}>{(home) => (
+        <box marginTop={1}><HomeRepoEntry context={context} theme={entryTheme()} references={home().references} onOpen={openHomeRepo} /></box>
+      )}</Show>
     </box>
   )
 }
@@ -149,6 +153,14 @@ function DagLauncher(props: { readonly context: Context }) {
           const route = context.ui.router.current()
           if (route.type !== "session") return
           openDagListDialog(context, route.sessionID)
+        },
+      },
+      { id: "iolaus.homerepo.show", title: "Iolaus Home Repo: worktrees", group: "Iolaus", bind: "<leader>h", palette: true,
+        enabled: () => context.ui.router.current().type === "session",
+        run: () => {
+          const route = context.ui.router.current()
+          if (route.type !== "session") return
+          openHomeRepoDialog(context, route.sessionID)
         },
       },
     ],

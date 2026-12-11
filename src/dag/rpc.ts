@@ -24,6 +24,8 @@ const node = z.object({
   reference: z.string().optional(), directory: z.string().optional(),
   worktree: z.boolean().optional(), branch: z.string().optional(),
   createdFromRef: z.string().optional(), createdFromOid: z.string().optional(),
+  planTarget: z.object({ ownership: z.enum(["created", "borrowed", "current"]), cleanupEligible: z.boolean(),
+    baseRef: z.string().optional(), reviewBaseOid: z.string().optional(), prBaseBranch: z.string().optional() }).optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),
   promptSessions: z.array(z.object({ sessionID: id, directory: z.string() })).optional(),
   sessionReusedFrom: z.object({
@@ -42,6 +44,7 @@ const node = z.object({
 })
 export const DagViewSchema = z.object({
   total: z.number().int().nonnegative(),
+  homeRepo: z.object({ references: z.number().int().nonnegative(), bindings: z.number().int().nonnegative() }).optional(),
   runs: z.array(z.object({
     runID: id, name: z.string(), generation: z.number(), status: z.string(),
     // An observed run records native subagent calls; it cannot be retried, resumed or amended.
@@ -58,11 +61,46 @@ export const DagListViewSchema = DagViewSchema.extend({ nextCursor: cursor.optio
 export type DagListView = z.infer<typeof DagListViewSchema>
 const target = session.extend({ runID: id, generation: z.number().int().positive() })
 
+export const HomeRepoBindingViewSchema = z.object({
+  scopeKind: z.enum(["task", "session", "plan"]), scopeKey: z.string(), boundPath: z.string(), branch: z.string(),
+  worktreeGitDir: z.string(), stale: z.boolean(),
+}).strict()
+export const HomeRepoClaimViewSchema = z.object({
+  plan: z.string(), status: z.enum(["preparing", "active"]), homeRoot: z.string(),
+}).strict()
+export const HomeRepoWorktreeViewSchema = z.object({
+  path: z.string(), role: z.enum(["main", "linked"]), branch: z.string().optional(), headOid: z.string().optional(),
+  detached: z.boolean().optional(), locked: z.union([z.string(), z.literal(true)]).optional(),
+  prunable: z.union([z.string(), z.literal(true)]).optional(), missing: z.boolean().optional(),
+  outsideContainer: z.boolean().optional(), dirtyCount: z.number().int().nonnegative().optional(), mergedInProd: z.boolean().optional(),
+  bindings: z.array(HomeRepoBindingViewSchema), claims: z.array(HomeRepoClaimViewSchema),
+}).strict()
+export const HomeRepoRepoViewSchema = z.object({
+  alias: z.string().optional(), commonDir: z.string(), mainRoot: z.string(), containerDir: z.string(),
+  prodBranch: z.string().optional(), integrationBranch: z.string().optional(), mainBranch: z.string().optional(),
+  mainOffProd: z.boolean().optional(), mainDirtyCount: z.number().int().nonnegative().optional(), error: z.string().optional(),
+  worktrees: z.array(HomeRepoWorktreeViewSchema), staleBindings: z.array(HomeRepoBindingViewSchema),
+}).strict()
+export const HomeRepoViewSchema = z.object({
+  homeRoot: z.string(), isHomeRepo: z.boolean(), syncStatus: z.enum(["ok", "unavailable", "disabled"]), observedAt: z.number(),
+  repositories: z.array(HomeRepoRepoViewSchema),
+}).strict()
+export type HomeRepoView = z.infer<typeof HomeRepoViewSchema>
+export type HomeRepoRepoView = z.infer<typeof HomeRepoRepoViewSchema>
+export type HomeRepoWorktreeView = z.infer<typeof HomeRepoWorktreeViewSchema>
+export type HomeRepoBindingView = z.infer<typeof HomeRepoBindingViewSchema>
+
 export const IOLAUS_DAG_RPC = Rpc.define({
   id: "iolaus-dag",
   methods: {
     snapshot: { input: session.extend({ runID: id.optional() }), output: DagViewSchema },
     list: { input: session.extend({ cursor: cursor.optional() }), output: DagListViewSchema },
+    homeRepo: { input: session.extend({ includeDirty: z.boolean().optional() }).strict(), output: HomeRepoViewSchema },
+    homeRepoUnbind: {
+      input: session.extend({ commonDir: id, scopeKind: z.enum(["task", "session", "plan"]), scopeKey: id, expectedPath: id, expectedBranch: id }).strict(),
+      output: HomeRepoViewSchema,
+      errors: { rejected: z.object({ reason: z.string(), code: z.string().optional() }) },
+    },
     action: {
       input: z.discriminatedUnion("action", [
         target.extend({ action: z.enum(["cancel", "retry", "approve", "reject"]), nodeID: id.optional(), note: z.string().max(4000).optional() }).strict(),
@@ -76,5 +114,6 @@ export const IOLAUS_DAG_RPC = Rpc.define({
   events: {
     updated: { schema: z.object({ sessionID: id, runID: id, sequence: z.number().int(), type: z.string() }) },
     hostPromptChanged: { schema: HostPromptChangedSchema },
+    homeRepoChanged: { schema: z.object({ homeRoot: z.string() }) },
   },
 })

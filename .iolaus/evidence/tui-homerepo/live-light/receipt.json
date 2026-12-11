@@ -1,0 +1,40 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "themeMode": "light",
+  "pluginSha256": "eac144de30518f9a020bef360578d1182b30361f640948e54c04e9ecf59a3292",
+  "tuiSha256": "ac6f00761d663b9b355d8bf58a585a54af03d28b93ef47a7e006012ca0cf976e",
+  "results": [
+    {
+      "name": "Home Repo sidebar renders symmetric Worktrees count without truncation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog renders H3 tray, repo headers, warnings, and clean rows",
+      "verdict": "PASS",
+      "themeMode": "light"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true
+  },
+  "mockErrors": []
+}
