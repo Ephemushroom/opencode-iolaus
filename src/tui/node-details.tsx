@@ -13,6 +13,7 @@ import {
   calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
   nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, parseQuestionOptions, questionPhaseLabel, resultLabel,
+  nodeWorktreeBaseLabel, nodeWorktreeHydrationSummary,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
 
@@ -231,6 +232,14 @@ export function NodeDetails(props: {
                 <Show when={location()?.badge}>{(badge) => <box width="100%" flexDirection="row" flexShrink={0}>
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
                   <Capsule text={badge().text} rounded={rounded()} {...detailCapsule()} surface={metaBg()} />
+                </box>}</Show>
+                <Show when={nodeWorktreeBaseLabel(node())}>{(label) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Base</text>
+                  <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{label()}</text>
+                </box>}</Show>
+                <Show when={nodeWorktreeHydrationSummary(node())}>{(summary) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Hydrate</text>
+                  <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
                 </box>}</Show>
                 <Show when={modelChain().length > 0}>
                   <box flexDirection="row">

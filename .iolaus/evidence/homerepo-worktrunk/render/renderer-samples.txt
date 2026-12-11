@@ -1,0 +1,693 @@
+dark 180
+ ‹ All flows                                                                                                                                                                       ✕
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+⏸  ◈ Flow  Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                           @repo-a   ⎇ iolaus/12345678-a 
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting approval: accept                                                                       @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+dark 170
+ ‹ All flows                                                                                                                                                             ✕          
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────          
+⏸  ◈ Flow  Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                 @repo-a   ⎇ iolaus/12345678-a           
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting approval: accept                                                             @repo-a   ⎇ iolaus/12345678-a  waiting 20s          
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+dark 74
+ ‹ All flows                                                             ✕                                                                                                          
+──────────────────────────────────────────────────────────────────────────                                                                                                          
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict   @...a   ⎇ ...a                                                                                                           
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting...: accept  waiting 20s                                                                                                          
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+dark 66
+ ‹ All flows                                                     ✕                                                                                                                  
+──────────────────────────────────────────────────────────────────                                                                                                                  
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                                                                            
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awai...cept  waiting 20s                                                                                                                  
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+dark 62
+ ‹ All flows                                                 ✕                                                                                                                      
+──────────────────────────────────────────────────────────────                                                                                                                      
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                                                                            
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  aw...pt  waiting 20s                                                                                                                      
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+light 180
+ ‹ All flows                                                                                                                                                                       ✕
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+⏸  ◈ Flow  Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                           @repo-a   ⎇ iolaus/12345678-a 
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting approval: accept                                                                       @repo-a   ⎇ iolaus/12345678-a  waiting 20s
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+light 170
+ ‹ All flows                                                                                                                                                             ✕          
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────          
+⏸  ◈ Flow  Shared worktree header  ━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                 @repo-a   ⎇ iolaus/12345678-a           
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting approval: accept                                                             @repo-a   ⎇ iolaus/12345678-a  waiting 20s          
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+light 74
+ ‹ All flows                                                             ✕                                                                                                          
+──────────────────────────────────────────────────────────────────────────                                                                                                          
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict   @...a   ⎇ ...a                                                                                                           
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awaiting...: accept  waiting 20s                                                                                                          
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+light 66
+ ‹ All flows                                                     ✕                                                                                                                  
+──────────────────────────────────────────────────────────────────                                                                                                                  
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                                                                            
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  awai...cept  waiting 20s                                                                                                                  
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+light 62
+ ‹ All flows                                                 ✕                                                                                                                      
+──────────────────────────────────────────────────────────────                                                                                                                      
+⏸  ◈ Flow  Shared worktree header                                                                                                                                                   
+━━━━━━ 4/5 · waiting approval · 20s · Review: no verdict                                                                                                                            
+Awaiting approval: accept                                                                                                                                                           
+BODY                                                                                                                                                                                
+⏸  ◈ Flow  Shared worktree header  ⏸ 4/5  aw...pt  waiting 20s                                                                                                                      
+━━━━━━━━━━━━ 4/5                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 150 task
+ ‹ All flows                                                                                                                                         ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴  ↳ Calls  Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                              @repo-a   ⎇ iolaus/12345678-a  30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 150 untitled
+ ‹ All flows                                                                                                                                         ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                                                                                 @repo-a   ⎇ iolaus/12345678-a  30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 99 task
+ ‹ All flows                                                                                      ✕                                                                                 
+───────────────────────────────────────────────────────────────────────────────────────────────────                                                                                 
+⠴  ↳ Calls  Migrate PC + Mobile  ━━━━━━ 0/1 · 30s                                                                                                                                   
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                           @repo-a   ⎇ iolaus/12345678-a  30s                                                                                 
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 99 untitled
+ ‹ All flows                                                                                      ✕                                                                                 
+───────────────────────────────────────────────────────────────────────────────────────────────────                                                                                 
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                              @repo-a   ⎇ iolaus/12345678-a  30s                                                                                 
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 80 task
+ ‹ All flows                                                                   ✕                                                                                                    
+────────────────────────────────────────────────────────────────────────────────                                                                                                    
+⠴  ↳ Calls  Migrate PC + Mobile  ━━━━━━ 0/1 · 30s                                                                                                                                   
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                       30s                                                                                                    
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls light 80 untitled
+ ‹ All flows                                                                   ✕                                                                                                    
+────────────────────────────────────────────────────────────────────────────────                                                                                                    
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                                          30s                                                                                                    
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 150 task
+ ‹ All flows                                                                                                                                         ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴  ↳ Calls  Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                              @repo-a   ⎇ iolaus/12345678-a  30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 150 untitled
+ ‹ All flows                                                                                                                                         ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                                                                                 @repo-a   ⎇ iolaus/12345678-a  30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 99 task
+ ‹ All flows                                                                                      ✕                                                                                 
+───────────────────────────────────────────────────────────────────────────────────────────────────                                                                                 
+⠴  ↳ Calls  Migrate PC + Mobile  ━━━━━━ 0/1 · 30s                                                                                                                                   
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                           @repo-a   ⎇ iolaus/12345678-a  30s                                                                                 
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 99 untitled
+ ‹ All flows                                                                                      ✕                                                                                 
+───────────────────────────────────────────────────────────────────────────────────────────────────                                                                                 
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                              @repo-a   ⎇ iolaus/12345678-a  30s                                                                                 
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 80 task
+ ‹ All flows                                                                   ✕                                                                                                    
+────────────────────────────────────────────────────────────────────────────────                                                                                                    
+⠴  ↳ Calls  Migrate PC + Mobile  ━━━━━━ 0/1 · 30s                                                                                                                                   
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                       30s                                                                                                    
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+Calls dark 80 untitled
+ ‹ All flows                                                                   ✕                                                                                                    
+────────────────────────────────────────────────────────────────────────────────                                                                                                    
+⠴  ↳ Calls  request 12345678  ━━━━━━ 0/1 · 30s                                                                                                                                      
+BODY                                                                                                                                                                                
+⠴  ↳ Calls  request 12345678  ▶ 0/1                                          30s                                                                                                    
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+C2 light 180 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                                                          @repo-a ⎇ iolaus/12345678-a 30s
+C2 light 150 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+C2 light 94 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                    @repo-a ⎇ iolaus/12345678-a 30s                                                                                      
+C2 light 88 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1              @repo-a ⎇ iolaus/12345678-a 30s                                                                                            
+C2 light 70 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                            30s                                                                                                              
+C2 light 62 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                    30s                                                                                                                      
+C2 light 40 Calls rounded
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+C2 light 180 Flow rounded
+⠴ ◈ Flow Migration Migration Migration Migration Migration...Migration Migration Migration Migration Migration ▶ 0/1 Migrate PC + Mobile     @repo-a ⎇ iolaus/12345678-a 30s
+C2 light 150 Flow rounded
+⠴ ◈ Flow Migration Migration Migration Migration...Migration Migration Migration Migration ▶ 0/1 Migrate PC + Mobile  @repo-a ⎇ iol...78-a 30s                              
+C2 light 94 Flow rounded
+⠴ ◈ Flow Migration Migration M...n Migration Migration ▶ 0/1 Migrate PC + Mobile       30s                                                                                      
+C2 light 88 Flow rounded
+⠴ ◈ Flow Migration Migration...Migration Migration ▶ 0/1 Migrate PC + Mobile     30s                                                                                            
+C2 light 70 Flow rounded
+⠴ ◈ Flow Migration Mig...ion Migration ▶ 0/1 Migrat... Mobile  30s                                                                                                              
+C2 light 62 Flow rounded
+⠴ ◈ Flow Migration ...n Migration ▶ 0/1 Migra...obile  30s                                                                                                                      
+C2 light 40 Flow rounded
+⠴ ◈ Flow Migrat...gration ▶ 0/1  30s                                                                                                                                            
+C2 dark 180 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                                                          @repo-a ⎇ iolaus/12345678-a 30s
+C2 dark 150 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+C2 dark 94 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                    @repo-a ⎇ iolaus/12345678-a 30s                                                                                      
+C2 dark 88 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1              @repo-a ⎇ iolaus/12345678-a 30s                                                                                            
+C2 dark 70 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                            30s                                                                                                              
+C2 dark 62 Calls rounded
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                    30s                                                                                                                      
+C2 dark 40 Calls rounded
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+C2 dark 180 Flow rounded
+⠴ ◈ Flow Migration Migration Migration Migration Migration...Migration Migration Migration Migration Migration ▶ 0/1 Migrate PC + Mobile     @repo-a ⎇ iolaus/12345678-a 30s
+C2 dark 150 Flow rounded
+⠴ ◈ Flow Migration Migration Migration Migration...Migration Migration Migration Migration ▶ 0/1 Migrate PC + Mobile  @repo-a ⎇ iol...78-a 30s                              
+C2 dark 94 Flow rounded
+⠴ ◈ Flow Migration Migration M...n Migration Migration ▶ 0/1 Migrate PC + Mobile       30s                                                                                      
+C2 dark 88 Flow rounded
+⠴ ◈ Flow Migration Migration...Migration Migration ▶ 0/1 Migrate PC + Mobile     30s                                                                                            
+C2 dark 70 Flow rounded
+⠴ ◈ Flow Migration Mig...ion Migration ▶ 0/1 Migrat... Mobile  30s                                                                                                              
+C2 dark 62 Flow rounded
+⠴ ◈ Flow Migration ...n Migration ▶ 0/1 Migra...obile  30s                                                                                                                      
+C2 dark 40 Flow rounded
+⠴ ◈ Flow Migrat...gration ▶ 0/1  30s                                                                                                                                            
+C2 light 180 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                                                            @repo-a   ⎇ iolaus/12345678-a  30s
+C2 light 150 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                              @repo-a   ⎇ iolaus/12345678-a  30s                              
+C2 light 94 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                      @repo-a   ⎇ iolaus/12345678-a  30s                                                                                      
+C2 light 88 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                @repo-a   ⎇ iolaus/12345678-a  30s                                                                                            
+C2 light 70 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                             30s                                                                                                              
+C2 light 62 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                     30s                                                                                                                      
+C2 light 40 Calls flat
+⠴  ↳ Calls  Migrat...Mobile  ▶ 0/1   30s                                                                                                                                            
+C2 light 180 Flow flat
+⠴  ◈ Flow  Migration Migration Migration Migration Migration...Migration Migration Migration Migration Migration  ▶ 0/1  Migrate PC + Mobile      @repo-a   ⎇ iolaus/12345678-a  30s
+C2 light 150 Flow flat
+⠴  ◈ Flow  Migration Migration Migration Migration...Migration Migration Migration Migration  ▶ 0/1  Migrate PC + Mobile   @repo-a   ⎇ iol...78-a  30s                              
+C2 light 94 Flow flat
+⠴  ◈ Flow  Migration Migration M...n Migration Migration  ▶ 0/1  Migrate PC + Mobile       30s                                                                                      
+C2 light 88 Flow flat
+⠴  ◈ Flow  Migration Migration...Migration Migration  ▶ 0/1  Migrate PC + Mobile     30s                                                                                            
+C2 light 70 Flow flat
+⠴  ◈ Flow  Migration Mig...ion Migration  ▶ 0/1  Migrat... Mobile  30s                                                                                                              
+C2 light 62 Flow flat
+⠴  ◈ Flow  Migration ...n Migration  ▶ 0/1  Migra...obile  30s                                                                                                                      
+C2 light 40 Flow flat
+⠴  ◈ Flow  Migrat...gration  ▶ 0/1   30s                                                                                                                                            
+C2 dark 180 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                                                            @repo-a   ⎇ iolaus/12345678-a  30s
+C2 dark 150 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                                                                              @repo-a   ⎇ iolaus/12345678-a  30s                              
+C2 dark 94 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                      @repo-a   ⎇ iolaus/12345678-a  30s                                                                                      
+C2 dark 88 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                @repo-a   ⎇ iolaus/12345678-a  30s                                                                                            
+C2 dark 70 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                             30s                                                                                                              
+C2 dark 62 Calls flat
+⠴  ↳ Calls  Migrate PC + Mobile  ▶ 0/1                     30s                                                                                                                      
+C2 dark 40 Calls flat
+⠴  ↳ Calls  Migrat...Mobile  ▶ 0/1   30s                                                                                                                                            
+C2 dark 180 Flow flat
+⠴  ◈ Flow  Migration Migration Migration Migration Migration...Migration Migration Migration Migration Migration  ▶ 0/1  Migrate PC + Mobile      @repo-a   ⎇ iolaus/12345678-a  30s
+C2 dark 150 Flow flat
+⠴  ◈ Flow  Migration Migration Migration Migration...Migration Migration Migration Migration  ▶ 0/1  Migrate PC + Mobile   @repo-a   ⎇ iol...78-a  30s                              
+C2 dark 94 Flow flat
+⠴  ◈ Flow  Migration Migration M...n Migration Migration  ▶ 0/1  Migrate PC + Mobile       30s                                                                                      
+C2 dark 88 Flow flat
+⠴  ◈ Flow  Migration Migration...Migration Migration  ▶ 0/1  Migrate PC + Mobile     30s                                                                                            
+C2 dark 70 Flow flat
+⠴  ◈ Flow  Migration Mig...ion Migration  ▶ 0/1  Migrat... Mobile  30s                                                                                                              
+C2 dark 62 Flow flat
+⠴  ◈ Flow  Migration ...n Migration  ▶ 0/1  Migra...obile  30s                                                                                                                      
+C2 dark 40 Flow flat
+⠴  ◈ Flow  Migrat...gration  ▶ 0/1   30s                                                                                                                                            
+title 120
+⠴  ◈ Flow  Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+title 170
+⠴  ◈ Flow  Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+title 120
+⠴  ◈ Flow  数据库迁移  ━━━━━━ 0/1 · 30s                                                                                                                                             
+title 170
+⠴  ◈ Flow  数据库迁移  ━━━━━━ 0/1 · 30s                                                                                                                                             
+title 120
+⠴  ◈ Flow  Migration Migration Migration Migration Migr...tion Migration Migration Migration Migration  ━━━━━━ 0/1 · 30s                                                            
+title 170
+⠴  ◈ Flow  Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration Migration  ━━━━━━ 0/1 · 30s                                
+fallback kitty light 150 Flow
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1 Migrate PC + Mobile                                                                   @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty light 40 Flow
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1         30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty light 150 Calls
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ↳ Calls Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty light 40 Calls
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ↳ Calls Migrate PC + Mobile                                                                                                                                                     
+━━━━━━ 0/1 · 30s                                                                                                                                                                    
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty dark 150 Flow
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1 Migrate PC + Mobile                                                                   @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty dark 40 Flow
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1         30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty dark 150 Calls
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ↳ Calls Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback kitty dark 40 Calls
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ↳ Calls Migrate PC + Mobile                                                                                                                                                     
+━━━━━━ 0/1 · 30s                                                                                                                                                                    
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel light 150 Flow
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1 Migrate PC + Mobile                                                                   @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel light 40 Flow
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1         30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel light 150 Calls
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ↳ Calls Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel light 40 Calls
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ↳ Calls Migrate PC + Mobile                                                                                                                                                     
+━━━━━━ 0/1 · 30s                                                                                                                                                                    
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel dark 150 Flow
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1 Migrate PC + Mobile                                                                   @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel dark 40 Flow
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ◈ Flow Migration  ━━━━━━ 0/1 · 30s                                                                                                                                              
+BODY                                                                                                                                                                                
+⠴ ◈ Flow Migration ▶ 0/1         30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel dark 150 Calls
+‹ All flows                                                                                                                                        ✕                              
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────                              
+⠴ ↳ Calls Migrate PC + Mobile · 12345678  ━━━━━━ 0/1 · 30s                                                                                                                        
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrate PC + Mobile ▶ 0/1                                                                            @repo-a ⎇ iolaus/12345678-a 30s                              
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+
+fallback sixel dark 40 Calls
+‹ All flows                          ✕                                                                                                                                            
+────────────────────────────────────────                                                                                                                                            
+⠴ ↳ Calls Migrate PC + Mobile                                                                                                                                                     
+━━━━━━ 0/1 · 30s                                                                                                                                                                    
+BODY                                                                                                                                                                                
+⠴ ↳ Calls Migrat...Mobile ▶ 0/1  30s                                                                                                                                            
+━━━━━━━━━━━━ 0/1                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    
+                                                                                                                                                                                    

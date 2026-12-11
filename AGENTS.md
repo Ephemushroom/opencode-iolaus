@@ -70,6 +70,17 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   reconciles reference-owned servers, and reloads only changed server maps. `reference.updated`
   removes retired roots and invalidates signatures; traces include `updated` and `removed`.
 
+- Optional Worktrunk acceleration (`src/homerepo/worktrunk.ts`) runs only after fresh native Git creation
+  and receipt settlement, never on reused/borrowed/legacy-attached worktrees. `homeRepo.worktrunk`
+  defaults to `{ mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 }`: `--require-include`
+  copies nothing without `.worktreeinclude`. Modes are `off`, `copy-ignored`, `hooks`; `false` disables.
+  Per-repository `worktrunk: false | <mode>` overrides the mode. Opt-in hooks retain Worktrunk approval
+  (no `--yes`, ignored stdin; post-start runs foreground). Missing/incompatible `wt`, timeouts and hook
+  failures never invalidate Git creation. `IOLAUS_WT_BIN`, PATH and standard prefixes are probed once
+  per plugin setup; traces report availability and hydration. TUI detail metadata shows `Base` for
+  pinned worktrees and `Hydrate` only for work performed or warnings; no-op hydration stays hidden.
+  Live QA: `node script/qa-homerepo-worktrunk.mjs`, receipts in `.iolaus/evidence/homerepo-worktrunk/`.
+
 - Home Repo support: Prometheus and planning children may write root or nested
   `GLOSSARY.md` / `GLOSSARY-MAP.md`. Attaching a registered local reference loads
   its JSON/JSONC MCP servers with `referenceMcp: "remote-only"` by default (`"all"`
