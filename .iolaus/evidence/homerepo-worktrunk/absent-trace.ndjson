@@ -1,0 +1,79 @@
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.1"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/project/.iolaus","created":["/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/home/.iolaus/README.md"]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.home_repo.synced","count":0}
+{"event":"iolaus.worktrunk.unavailable","reason":"not_found","candidate":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/wt.cjs"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.home_repo.synced","count":1}
+{"event":"iolaus.home_repo.synced","count":1}
+{"event":"iolaus.homerepo.hydrated","targetPath":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo-wt/live","provider":"worktrunk","status":"skipped","durationMs":0,"reason":"not_found"}
+{"event":"iolaus.home_repo.synced","count":1}
+{"event":"iolaus.dag.run.started","runID":"b738ec6d-9848-4cb8-88ae-74d97932ce05","generation":1,"sequence":1}
+{"event":"iolaus.dag.node.ready","runID":"b738ec6d-9848-4cb8-88ae-74d97932ce05","generation":1,"nodeID":"work","sequence":2}
+{"event":"iolaus.homerepo.hydrated","targetPath":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo-wt/iolaus-b738ec6d-work","provider":"worktrunk","status":"skipped","durationMs":0,"reason":"not_found"}
+{"event":"iolaus.dag.node.started","runID":"b738ec6d-9848-4cb8-88ae-74d97932ce05","generation":1,"nodeID":"work","sequence":3}
+{"event":"iolaus.flow.hold","sessionID":"ses_d9bf6b91effe0ErcD7T3HrjGMz"}
+{"event":"iolaus.loaded","enabled":true,"host":"2.5.1"}
+{"event":"iolaus.home.ready","user":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/home/.iolaus","project":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo-wt/iolaus-b738ec6d-work/.iolaus","created":[]}
+{"event":"iolaus.models.loaded","source":"iolaus.json"}
+{"event":"iolaus.home_repo.synced","count":0}
+{"event":"iolaus.worktrunk.unavailable","reason":"not_found","candidate":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/wt.cjs"}
+{"event":"iolaus.roles.registered","goal":true,"startWork":true}
+{"event":"iolaus.subagent.observer-registered"}
+{"event":"iolaus.ast_grep.unavailable","enabled":false,"binary":null}
+{"event":"iolaus.gh.unavailable","enabled":false,"binary":null,"version":null,"authenticated":false}
+{"event":"iolaus.verify.registered","enabled":false,"configured":false}
+{"event":"iolaus.agent.hidden","agent":"sisyphus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"hephaestus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"prometheus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"atlas","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"sisyphus-junior","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"oracle","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"librarian","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"explore","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"metis","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"momus","reason":"no configured model"}
+{"event":"iolaus.agent.hidden","agent":"multimodal-looker","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"visual-engineering","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"ultrabrain","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"deep-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"artistry","reason":"no configured model"}
+{"event":"iolaus.agent.model","agent":"quick","name":"Quick","model":"openai/gpt-5.5","variant":null,"source":"config"}
+{"event":"iolaus.category.hidden","category":"unspecified-low","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"unspecified-high","reason":"no configured model"}
+{"event":"iolaus.category.hidden","category":"writing","reason":"no configured model"}
+{"event":"iolaus.skills.registered","registered":["homerepo"],"skipped":[]}
+{"event":"iolaus.home_repo.synced","count":1}
+{"event":"iolaus.home_repo.synced","count":0}
+{"event":"iolaus.agent.rendered","agent":"quick","kind":"category","model":"openai/gpt-5.5","sessionID":"ses_d9bf6b576ffevzsztyd5UNBJrv"}
+{"event":"iolaus.dag.node.completed","runID":"b738ec6d-9848-4cb8-88ae-74d97932ce05","generation":1,"nodeID":"work","sequence":4}
+{"event":"iolaus.flow.released","sessionID":"ses_d9bf6b91effe0ErcD7T3HrjGMz","reason":"settled"}
+{"event":"iolaus.dag.run.completed","runID":"b738ec6d-9848-4cb8-88ae-74d97932ce05","generation":1,"sequence":5}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/project"}
+{"event":"iolaus.flow.hold.shutdown","directory":"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-HNOmI0/repo-wt/iolaus-b738ec6d-work"}

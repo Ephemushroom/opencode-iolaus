@@ -1,0 +1,104 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "binary": "/opt/homebrew/bin/opencode",
+  "command": "node script/qa-homerepo-worktrunk.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk",
+  "checks": [
+    {
+      "mode": "absent",
+      "verdict": "PASS",
+      "checks": [
+        "probe trace",
+        "native manual creation",
+        "hydrate:false",
+        "Flow pinned Git creation",
+        "RPC provenance",
+        "hydration receipt",
+        "created database receipts",
+        "main checkout unchanged",
+        "isolated databases",
+        "isolated project Git root"
+      ],
+      "rows": [
+        "flow|created|e53074f799c4825728a3ab7f55f45f259bafa1b0",
+        "manual|created|e53074f799c4825728a3ab7f55f45f259bafa1b0",
+        "manual|created|e53074f799c4825728a3ab7f55f45f259bafa1b0"
+      ],
+      "runID": "b738ec6d-9848-4cb8-88ae-74d97932ce05"
+    },
+    {
+      "mode": "stub",
+      "verdict": "PASS",
+      "checks": [
+        "probe trace",
+        "native manual creation",
+        "hydrate:false",
+        "Flow pinned Git creation",
+        "RPC provenance",
+        "hydration receipt",
+        "created database receipts",
+        "main checkout unchanged",
+        "isolated databases",
+        "isolated project Git root"
+      ],
+      "rows": [
+        "flow|created|ba0dffca98c7e04547a39c223af5670fef7bd4da",
+        "manual|created|ba0dffca98c7e04547a39c223af5670fef7bd4da",
+        "manual|created|ba0dffca98c7e04547a39c223af5670fef7bd4da"
+      ],
+      "runID": "edcbde06-00fe-4dd2-a1a6-cba53b05e165"
+    },
+    {
+      "mode": "timeout",
+      "verdict": "PASS",
+      "checks": [
+        "probe trace",
+        "native manual creation",
+        "hydrate:false",
+        "Flow pinned Git creation",
+        "RPC provenance",
+        "hydration receipt",
+        "created database receipts",
+        "main checkout unchanged",
+        "isolated databases",
+        "isolated project Git root"
+      ],
+      "rows": [
+        "flow|created|7287a49504141db5bbbcf1dbe8d8fc4797292dd8",
+        "manual|created|7287a49504141db5bbbcf1dbe8d8fc4797292dd8",
+        "manual|created|7287a49504141db5bbbcf1dbe8d8fc4797292dd8"
+      ],
+      "runID": "9715d221-87c1-413c-b823-54024d07cc5c"
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "modes": [
+      {
+        "mode": "absent",
+        "processGone": true,
+        "sandboxRemoved": true
+      },
+      {
+        "mode": "stub",
+        "processGone": true,
+        "sandboxRemoved": true
+      },
+      {
+        "mode": "timeout",
+        "processGone": true,
+        "sandboxRemoved": true
+      }
+    ],
+    "hostConfigUnchanged": true,
+    "mockClosed": true
+  },
+  "buildSha256": {
+    "index.js": "e38c0edfe6c41aa4761474581f7e4c517516aefaa9bcb18b15d73960f9915d91",
+    "tui.js": "76c060b42e6d1cc7f9d241757af78f34d9167ec806933a96e4d6d50a6402462a",
+    "prompts.js": "35e1afb772349a11b3138888161073c2561a26a9e0a678e9c3c08a94b52e35c5"
+  },
+  "limitations": [
+    "Mock provider drives real isolated OpenCode sessions against dist; stub wt invokes macOS cp -c (clone requested, not forced or independently verified), not an installed upstream wt. Reflink counts are stub-reported."
+  ]
+}

@@ -4,6 +4,7 @@ import { createTerminalCapabilities } from "@opentui/core/testing"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { inlineMarkdownPlainText, inlinePartsText, parseInlineMarkdown } from "../src/tui/inline-markdown.ts"
+import { nodeWorktreeBaseLabel, nodeWorktreeHydrationSummary } from "../src/tui/view"
 import {
   activityLine,
   borderTitle,
@@ -127,6 +128,23 @@ const theme = { text: {
 } }
 const node = (id: string, status: string, dependsOn: string[] = [], extra: Partial<DagViewRun["nodes"][number]> = {}) =>
   ({ id, status, kind: "agent", agent: "sisyphus", model: "openai/gpt-5.5", attempt: 1, dependsOn, ...extra })
+
+test("worktree Base and Hydrate metadata remain absent for unrelated and no-op nodes", () => {
+  const plain = node("work", "completed")
+  const oid = "a1b2c3d" + "0".repeat(33)
+  expect(nodeWorktreeBaseLabel(plain)).toBeUndefined()
+  expect(nodeWorktreeBaseLabel({ ...plain, createdFromRef: "main" })).toBeUndefined()
+  expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: "origin/main", createdFromOid: oid })).toBe("origin/main @ a1b2c3d")
+  for (const ref of [undefined, oid, "a1b2c3d"]) expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: ref, createdFromOid: oid })).toBe("a1b2c3d")
+  expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: "main" })).toBe("main")
+  const summary = (extra: NonNullable<typeof plain.worktreeHydration>) => nodeWorktreeHydrationSummary({ ...plain, worktreeHydration: extra })
+  expect(nodeWorktreeHydrationSummary(plain)).toBeUndefined()
+  expect(summary({ provider: "worktrunk", status: "ok", files: 0 })).toBeUndefined()
+  expect(summary({ provider: "worktrunk", status: "ok", files: 42, reflinked: 42 })).toEqual({ text: "worktrunk · 42 files (42 reflinked)", tone: "success" })
+  expect(summary({ provider: "worktrunk", status: "ok", files: 42 })).toEqual({ text: "worktrunk · 42 files", tone: "success" })
+  expect(summary({ provider: "worktrunk", status: "ok", hooks: "ok" })).toEqual({ text: "worktrunk · hooks ok", tone: "success" })
+  for (const status of ["partial", "failed"] as const) expect(summary({ provider: "worktrunk", status, error: "approval needed" })).toEqual({ text: `worktrunk · ${status} (approval needed)`, tone: "warning" })
+})
 
 test("sidebar summaries prioritize intervention and retain the full history count", () => {
   const live: DagViewRun = { runID: "live", name: "Live", generation: 1, createdAt: 1000, updatedAt: 11000, status: "running", nodes: [node("work", "running")] }

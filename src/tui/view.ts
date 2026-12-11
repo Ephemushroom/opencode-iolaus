@@ -10,6 +10,28 @@ export type DagViewNode = DagViewRun["nodes"][number]
 export type DagQuestionSummary = NonNullable<DagViewNode["question"]>
 export type ThemeMode = "light" | "dark"
 
+export function nodeWorktreeBaseLabel(node: DagViewNode): string | undefined {
+  if (!node.worktree) return undefined
+  const ref = node.createdFromRef, oid = node.createdFromOid
+  if (!oid) return ref || undefined
+  if (!ref || (/^[a-f0-9]{4,64}$/i.test(ref) && oid.toLowerCase().startsWith(ref.toLowerCase()))) return oid.slice(0, 7)
+  return `${ref} @ ${oid.slice(0, 7)}`
+}
+
+export function nodeWorktreeHydrationSummary(node: DagViewNode): { text: string; tone: "success" | "warning" | "muted" } | undefined {
+  const hydration = node.worktreeHydration
+  if (!hydration) return undefined
+  const parts: string[] = []
+  if (hydration.files) parts.push(`${hydration.files} ${hydration.files === 1 ? "file" : "files"}${hydration.reflinked ? ` (${hydration.reflinked} reflinked)` : ""}`)
+  if (hydration.hooks) parts.push(`hooks ${hydration.hooks}`)
+  if (hydration.status !== "ok") {
+    if (hydration.error) parts.push(hydration.error)
+    return { text: `worktrunk · ${hydration.status}${parts.length ? ` (${parts.join("; ")})` : ""}`, tone: "warning" }
+  }
+  if (!parts.length) return undefined
+  return { text: `worktrunk · ${parts.join(" · ")}`, tone: "success" }
+}
+
 export function runLabel(run: DagViewRun): string {
   if (!run.observed) return `Flow · ${run.name}`
   const batch = run.observedBatch

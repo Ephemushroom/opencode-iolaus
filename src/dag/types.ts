@@ -222,7 +222,10 @@ export interface SessionReusedFrom {
   readonly movedDirectory?: { readonly from: string; readonly to: string }
 }
 
+export type { WorktreeHydrationSummary } from "../homerepo/worktrunk"
+
 export interface DagExecutionRef {
+  readonly worktreeHydration?: import("../homerepo/worktrunk").WorktreeHydrationSummary
   readonly nodeID: string
   readonly createdFromRef?: string
   readonly createdFromOid?: string

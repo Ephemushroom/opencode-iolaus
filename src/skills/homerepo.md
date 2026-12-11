@@ -107,6 +107,14 @@ ledgers. Optional per-repository policy lives in global `IOLAUS_HOME/iolaus.json
 under `homeRepo.homes[]`; edit it only with explicit user approval. Each home has
 an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
 Repository `path` and `containerDir` may be absolute or relative to `root`.
+Optional `homeRepo.worktrunk` defaults to `copy-ignored` with `--require-include`:
+only `.worktreeinclude`-selected ignored files copy into freshly created worktrees.
+Git and `iolaus.db` remain authoritative; missing `wt` or hydration failures are non-fatal.
+Use `false`/`"off"` to disable, or `"hooks"` to also run approval-respecting startup hooks
+(never auto-approve). Object settings are `{ mode?, requireInclude?, timeoutMs? }`;
+per-repository `worktrunk: false | "off" | "copy-ignored" | "hooks"` overrides the mode.
+`homerepo.create({ ..., hydrate: false })` skips acceleration for one creation.
+Flow details show pinned `Base` and meaningful `Hydrate` metadata, hiding no-op copies.
 Optionally propose Home Repo `scripts/`, a project-local `<home>/.agents/skills/`
 workflow after checking duplicate IDs, or a manual CLI fallback. Tooling should
 audit main-checkout baselines and, after fetching `origin`, create task worktrees
