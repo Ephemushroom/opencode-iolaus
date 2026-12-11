@@ -127,6 +127,20 @@ try {
     setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: false, worktreeHydration: undefined }] }))
     await setup.flush()
     assert.doesNotMatch(setup.captureCharFrame(), /Hydrate|Base|worktrunk/)
+    for (const state of ["removed", "jj-colocated"] as const) {
+      setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, directory: "/checkout", branch: "topic", worktreeState: state }] }))
+      await setup.flush()
+      const frame = setup.captureCharFrame(), label = state === "removed" ? "(removed)" : "jj (colocated)"
+      if (state === "removed") {
+        assert.match(frame, /Dir\s+\/checkout \(removed\)/)
+        if (nextWidth === 70) assert.match(frame, /⎇ topic \(removed\)/)
+        assert.doesNotMatch(frame, /VCS/)
+      } else assert.match(frame, /VCS\s+jj \(colocated\)/)
+      const spans = setup.captureSpans().lines.flatMap((line) => line.spans).filter((span) => span.text.includes(label))
+      assert.ok(spans.length && spans.every((span) => contrastRatio(span.fg, span.bg) >= 4.5))
+      samples.push(`${nextMode} ${state} ${nextWidth}\n${frame}`)
+    }
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktreeState: undefined }] }))
   }
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/inline-title-renderer-samples.txt`, samples.join("\n")) }

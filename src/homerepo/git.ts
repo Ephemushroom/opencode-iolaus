@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, statSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { existsSync, lstatSync, mkdirSync, statSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
 
 export interface RepositoryInfo {
+  readonly colocatedJj: boolean
   commonDir: string
   mainRoot: string
   topLevel: string
@@ -31,6 +32,7 @@ export interface WorktreeInfo {
 }
 
 export interface LiveWorktree {
+  readonly colocatedJj: boolean
   commonDir: string
   mainRoot: string
   topLevel: string
@@ -58,7 +60,7 @@ export interface CreateBase {
 
 function git(directory: string, args: readonly string[], timeout = 10000): string {
   return execFileSync("git", [...args], { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout, maxBuffer: 16 * 1024 * 1024 })
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024 })
 }
 
 function scalar(directory: string, args: readonly string[]): string {
@@ -69,12 +71,14 @@ function optional(directory: string, args: readonly string[]): string | undefine
   try { return scalar(directory, args) } catch { return undefined }
 }
 
+export const protectedBranches: ReadonlySet<string> = new Set(["main", "master", "dev", "develop", "prod", "production", "HEAD"])
+
 export function validateBranchName(branch: string, mode: "select" | "create"): void {
   if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(branch) || branch.includes("..") || branch.includes("@{") || branch.includes("//")
     || /[./]$|\.lock$/.test(branch) || branch.startsWith("refs/") || branch.split("/").some((part) => part.startsWith(".") || part.endsWith(".lock"))) {
     throw new TypeError(`Invalid branch name: ${branch}`)
   }
-  if (mode === "create" && (!branch.includes("/") || ["main", "master", "dev", "develop", "prod", "production", "HEAD"].includes(branch))) {
+  if (mode === "create" && (!branch.includes("/") || protectedBranches.has(branch))) {
     throw new TypeError(`Creation requires an unprotected topic branch: ${branch}`)
   }
 }
@@ -147,7 +151,7 @@ function repositoryPaths(directory: string) {
     const topLevel = bare ? listedMain : realpathStrict(scalar(directory, ["rev-parse", "--show-toplevel"]))
     if (!topLevel) return undefined
     const mainRoot = commonDir === worktreeGitDir ? topLevel : listedMain
-    return { commonDir, mainRoot, topLevel, worktreeGitDir }
+    return { commonDir, mainRoot, topLevel, worktreeGitDir, colocatedJj: existsSync(join(mainRoot, ".jj")) || existsSync(join(topLevel, ".jj")) }
   } catch { return undefined }
 }
 
@@ -200,7 +204,7 @@ function inspectCheckout(directory: string, includeDirty: boolean): LiveWorktree
   const branchRef = optional(path, ["symbolic-ref", "--quiet", "HEAD"])
   const branch = branchRef?.startsWith("refs/heads/") ? branchRef.slice(11) : undefined
   const headOid = optional(path, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
-  return { commonDir: info.commonDir, mainRoot: info.mainRoot, topLevel: info.topLevel, worktreeGitDir: info.worktreeGitDir,
+  return { ...info,
     role: path === info.mainRoot ? "main" : "linked", branch, headOid, detached: branch === undefined,
     ...(includeDirty ? { dirtyCount: dirtyCount(path) } : {}) }
 }
@@ -243,6 +247,52 @@ export function resolveCreateBase(repoDir: string, options: CreateBaseOptions = 
 
 export function fetchOrigin(repoDir: string): void {
   try { git(repoDir, ["fetch", "origin"], 30000) } catch (cause) { throw new Error("git fetch origin failed", { cause }) }
+}
+
+const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
+export function lsRemoteRefs(repoDir: string, remote = "origin", timeout = 10_000): { ok: true; refs: ReadonlyMap<string, string> } | { ok: false; error: string } {
+  try {
+    const refs = new Map<string, string>()
+    for (const line of git(repoDir, ["ls-remote", "--heads", "--tags", "--", remote], timeout).split("\n")) {
+      const [oid, ref] = line.split("\t")
+      if (oidPattern.test(oid) && ref) refs.set(ref, oid)
+    }
+    return { ok: true, refs }
+  } catch { return { ok: false, error: "Unable to list live remote refs" } }
+}
+
+export function isCommitReachableOnRemote(repoDir: string, headOid: string, remoteRefs: ReadonlyMap<string, string>): boolean {
+  if (!oidPattern.test(headOid)) return false
+  const tips = new Set(remoteRefs.values())
+  if (tips.has(headOid)) return true
+  for (const oid of tips) {
+    if (!oidPattern.test(oid)) continue
+    const commit = optional(repoDir, ["rev-parse", "--verify", "--quiet", `${oid}^{commit}`])
+    try { if (commit && isAncestor(repoDir, headOid, commit)) return true } catch {}
+  }
+  return false
+}
+
+export function removeWorktree(repoDir: string, targetPath: string, force = false): void {
+  git(repoDir, ["worktree", "remove", ...(force ? ["--force"] : []), "--", targetPath], 30_000)
+}
+
+export function deleteLocalBranch(repoDir: string, branch: string, force = false): void {
+  validateBranchName(branch, "select")
+  if (protectedBranches.has(branch)) throw new Error(`Protected branch: ${branch}`)
+  git(repoDir, ["branch", force ? "-D" : "-d", "--", branch], 15_000)
+}
+
+export function pruneWorktreeMetadata(repoDir: string): void {
+  git(repoDir, ["worktree", "prune"], 15_000)
+}
+
+export function aheadBehind(repoDir: string, baseRef: string, headRef = "HEAD"): { ahead: number; behind: number } | undefined {
+  try {
+    const counts = scalar(repoDir, ["rev-list", "--left-right", "--count", `${resolveBaseRef(repoDir, baseRef)}...${resolveBaseRef(repoDir, headRef)}`, "--"]).match(/^(\d+)\s+(\d+)$/)
+    return counts ? { ahead: Number(counts[2]), behind: Number(counts[1]) } : undefined
+  } catch { return undefined }
 }
 
 export function localBranchExists(repoDir: string, branch: string): boolean {

@@ -105,6 +105,13 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   unbound/orchestrating Atlas, scheduled Flow children and their descendants; planning also refuses Flow worktrees.
   Live QA: `node script/qa-homerepo-tools.mjs <evidence-dir>`, receipts in `.iolaus/evidence/homerepo-tools/`.
 
+- `tools.homerepo.remove` removes a linked checkout, not necessarily its branch. Safe mode keeps unmerged
+  branches unless a live origin head or tag proves reachability. Preview with `dryRun: true`.
+  `tools.homerepo.prune` previews orphan receipts and stale bindings by default; merged checkout removal
+  requires `includeMerged` and a minimum age (default 24h). Main, locked, caller and claimed checkouts
+  are never removable. Colocated `.jj` disables creation and cleanup. Flow details distinguish removed
+  directories and colocated Jujutsu. QA: `node script/qa-homerepo-cleanup.mjs`.
+
 - Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
   (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,

@@ -28,6 +28,7 @@ const node = z.object({
   sessionID: z.string().optional(), result: z.string().optional(), resultAttempt: z.number().optional(),
   reference: z.string().optional(), directory: z.string().optional(),
   worktree: z.boolean().optional(), branch: z.string().optional(),
+  worktreeState: z.enum(["removed", "jj-colocated"]).optional(),
   createdFromRef: z.string().optional(), createdFromOid: z.string().optional(),
   worktreeHydration: WorktreeHydrationSummarySchema.optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),

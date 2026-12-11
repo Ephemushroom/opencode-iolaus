@@ -2,7 +2,7 @@ import { isAbsolute } from "node:path"
 import { z } from "zod"
 import { validateBaseRef, validateBranchName } from "./git"
 
-export const HOMEREPO_MUTATION_TOOLS: ReadonlySet<string> = new Set(["homerepo_create", "homerepo_bind", "homerepo_unbind"])
+export const HOMEREPO_MUTATION_TOOLS: ReadonlySet<string> = new Set(["homerepo_create", "homerepo_bind", "homerepo_unbind", "homerepo_remove", "homerepo_prune"])
 
 export const alias = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/)
 export const slug = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/)
@@ -30,8 +30,12 @@ export const homerepoResolveSchema = z.strictObject({ repo, selector })
 export const homerepoCreateSchema = z.strictObject({ repo, branch: branchCreate, slug: slug.optional(), baseRef: baseRef.optional(), fetch: z.boolean().optional(), hydrate: z.boolean().optional() })
 export const homerepoBindSchema = z.strictObject({ repo, scope, selector: bindSelector, replace: z.boolean().optional() })
 export const homerepoUnbindSchema = z.strictObject({ repo, scope, expectedPath: absPath, expectedBranch: branchSelect })
+export const homerepoRemoveSchema = z.strictObject({ repo, selector, dryRun: z.boolean().default(false), deleteBranch: z.boolean().default(true),
+  branchPolicy: z.enum(["safe", "merged-only", "force"]).default("safe"), allowUnmanaged: z.boolean().default(false), force: z.boolean().default(false) })
+export const homerepoPruneSchema = z.strictObject({ repo: repo.optional(), dryRun: z.boolean().default(true), includeMerged: z.boolean().default(false),
+  minAgeHours: z.number().min(0).max(8760).default(24), retireOrphanReceipts: z.boolean().default(true), cleanStaleBindings: z.boolean().default(true) })
 
 export function homerepoJsonSchema(schema: z.ZodType) {
-  const { $schema, ...json } = z.toJSONSchema(schema)
+  const { $schema, ...json } = z.toJSONSchema(schema, { io: "input" })
   return json
 }

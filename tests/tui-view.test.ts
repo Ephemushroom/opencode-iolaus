@@ -43,7 +43,7 @@ import {
   nextRunListFilter,
   nodeActionHint,
   nodeCardModelLine,
-  nodeCardLocation,
+  nodeCardLocation, nodeVcsLabel,
   nodeDetailLocation,
   nodeDetailStatusLabel,
   nodeDetailMetadata,
@@ -648,6 +648,17 @@ test("structured locations retain both badges and deduplicate wide detail metada
     expect(nodeCardLocation({ ...tree, kind })).toBeUndefined()
     expect(nodeDetailLocation({ ...tree, kind }, directory, { narrow: true })).toBeUndefined()
   }
+})
+
+test("removed checkouts stay on their own card and jj is a detail-only VCS label", () => {
+  const removed = node("gone", "completed", [], { worktree: true, directory: "/old", branch: "topic", worktreeState: "removed" })
+  expect(nodeCardLocation(removed)?.worktree).toBe("⎇ topic (removed)")
+  expect(nodeCardLocation({ ...removed, branch: undefined })?.worktree).toBe("⎇ removed")
+  expect(nodeDetailLocation(removed, undefined, { narrow: true })).toEqual({ directory: "/old (removed)", badge: { label: "Worktree", text: "⎇ topic (removed)" } })
+  expect(runSharedWorktree({ nodes: [removed, { ...removed, worktreeState: undefined }] })).toBeUndefined()
+  expect(runComposerWorktree({ nodes: [removed] })).toBeUndefined()
+  expect(nodeVcsLabel(removed)).toBeUndefined()
+  expect(nodeVcsLabel({ worktreeState: "jj-colocated" })).toBe("jj (colocated)")
 })
 
 test("rounded capsules require known terminals and exclude multiplexers even with inherited hints", () => {

@@ -172,7 +172,7 @@ export function FlowGraph(props: {
                 <Show when={nodeCardLocation(node, run().directory ?? props.directory(), { omitSharedWorktree: Boolean(shared()) })}>{(location) => <Show when={location().path} fallback={
                   <CapsuleRow width={cardWidth() - 4} rounded={rounded()} labels={[
                     ...(location().reference ? [{ text: location().reference!, ...capsules().reference }] : []),
-                    ...(location().worktree ? [{ icon: "⎇", text: node.branch || "worktree", ...capsules().worktree }] : []),
+                    ...(location().worktree ? [{ icon: "⎇", text: location().worktree!.replace(/^⎇ /, ""), ...capsules().worktree }] : []),
                   ]} />
                 }>{(label) => <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{label()}</text>}</Show>}</Show>
                 <box flexDirection="row">

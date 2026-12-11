@@ -181,6 +181,27 @@ test("plan targets are replaced atomically and cascade with their run", () => {
   expect(store.getPlanTargets("plan-run")).toEqual([])
 })
 
+test("cleanup scopes receipts and bindings, checks cross-repository claims and fences concurrent reservations", () => {
+  const { store, raw, home, common, info, binding, creation, claim, root, run } = fixture()
+  store.ensureRepository(home, info)
+  store.upsertBinding(binding)
+  store.upsertBinding({ ...binding, scopeKind: "session" })
+  store.upsertBinding({ ...binding, scopeKey: "other", boundPath: join(root, "other") })
+  expect(store.deleteBindingsForPath(home, common, binding.boundPath)).toBe(2)
+  expect(store.listBindings(home)).toHaveLength(1)
+  store.reserveCreation(creation, 20)
+  store.reserveCreation({ ...creation, creationID: "earlier", branch: "other", targetPath: root, commonDir: root }, 10)
+  expect(store.listActiveCreations().map((c) => c.creationID)).toEqual(["earlier", creation.creationID])
+  expect(store.listActiveCreations(common)).toHaveLength(1)
+  store.retireCreation(creation.creationID)
+  expect(store.listActiveCreations(common)).toEqual([])
+  raw.exec("PRAGMA busy_timeout = 0")
+  store.withCleanupFence(() => expect(() => raw.exec("BEGIN IMMEDIATE")).toThrow(/lock|busy/i))
+  store.reservePlanClaims([claim]); run("active"); expect(store.hasActivePlanClaim(root, claim.targetPath)).toBe(true)
+  store.activatePlanClaims([claim.claimID], "active"); expect(store.hasActivePlanClaim(common, claim.targetPath)).toBe(true)
+  store.releaseClaimsByRun("active"); expect(store.hasActivePlanClaim(common, claim.targetPath)).toBe(false)
+})
+
 test("plan claim reservations are atomic and cannot be stolen by another home or plan", () => {
   const { store, path, claim, root, raw } = fixture()
   const second = new HomeRepoStore(path)
