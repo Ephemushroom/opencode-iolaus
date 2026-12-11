@@ -1,5 +1,5 @@
 import type { AgentPromptMetadata } from "../../sections/metadata"
-import { isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
+import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
 import { MOMUS_GPT_5_6_PROMPT } from "./momus-gpt-5-6"
 
 /**
@@ -282,26 +282,16 @@ Approve by default. Max 3 issues. Be specific - "Task X needs Y" not "needs more
 Response language: match the language of the plan or the work under review.
 </final_rules>`;
 
-export { MOMUS_DEFAULT_PROMPT as MOMUS_SYSTEM_PROMPT };
-
-
-
 export interface MomusPromptSelection {
   prompt: string;
-  reasoningEffort?: "medium" | "high";
-  textVerbosity?: "high";
 }
 
-/**
- * Selects the model-family Momus prompt variant and the GPT-only reasoning/
- * verbosity extras. Harness-agnostic; the adapter maps these onto its config.
- */
 export function getMomusPromptSelection(model: string): MomusPromptSelection {
-  if (isGpt5_6Model(model) || isGpt6Model(model)) {
-    return { prompt: MOMUS_GPT_5_6_PROMPT, reasoningEffort: "high", textVerbosity: "high" };
+  if (isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model)) {
+    return { prompt: MOMUS_GPT_5_6_PROMPT };
   }
   if (isGptModel(model)) {
-    return { prompt: MOMUS_GPT_PROMPT, reasoningEffort: "medium", textVerbosity: "high" };
+    return { prompt: MOMUS_GPT_PROMPT };
   }
   return { prompt: MOMUS_DEFAULT_PROMPT };
 }
@@ -326,7 +316,7 @@ export const momusPromptMetadata: AgentPromptMetadata = {
     "After Prometheus creates a work plan",
     "Before executing a complex approved plan",
     "To validate plan quality before delegating to executors",
-    "When plan needs rigorous review for ADHD-driven omissions",
+    "When a plan needs rigorous review for overlooked edge cases or omissions",
     "As a DAG review node judging a diff or upstream results, with no plan involved",
   ],
   avoidWhen: [

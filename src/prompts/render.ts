@@ -1,9 +1,8 @@
 import { EXPLORE_PROMPT } from "./agents/specialists/explore"
 import { MULTIMODAL_LOOKER_PROMPT } from "./agents/specialists/multimodal-looker"
 import { buildLibrarianPrompt } from "./agents/specialists/librarian"
-import { buildDynamicHephaestusPrompt, isHephaestusSupportedModel } from "./agents/hephaestus/route"
+import { buildDynamicHephaestusPrompt } from "./agents/hephaestus/route"
 import { buildSisyphusJuniorPrompt } from "./agents/junior/route"
-import { buildAgentIdentitySection } from "./sections/dynamic-agent-core-sections"
 import { getMetisPrompt } from "./agents/specialists/metis"
 import { getMomusPromptSelection } from "./agents/specialists/momus"
 import { getOraclePromptSelection } from "./agents/specialists/oracle"
@@ -17,7 +16,6 @@ import { buildSisyphusPromptForModel } from "./agents/sisyphus/route"
 import { CATEGORY_DESCRIPTIONS, type AgentName, type CategoryName, type ModeName } from "./catalog"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "./native-bindings"
 import { MASS_ULW_MODE_PROMPT, TEAM_DAG_MODE_PROMPT } from "./modes/mode-dag"
-import { buildHephaestusPrompt } from "./agents/hephaestus/gpt"
 
 export interface PromptContext {
   model: string
@@ -32,10 +30,7 @@ export function renderAgent(name: AgentName, context: PromptContext): string {
   switch (name) {
     case "sisyphus": return buildSisyphusPromptForModel(model, agents, tools, skills, categories)
     case "hephaestus":
-      // Any model runs Hephaestus: GPT models get their tuned variant, others the generic GPT body, which names no model.
-      return isHephaestusSupportedModel(model)
-        ? buildDynamicHephaestusPrompt({ model, availableAgents: agents, availableSkills: skills, availableTools: tools, availableCategories: categories })
-        : `${buildAgentIdentitySection("Hephaestus", "Autonomous deep worker for software engineering")}\n${buildHephaestusPrompt(agents, tools, skills, categories)}`
+      return buildDynamicHephaestusPrompt({ model, availableAgents: agents, availableSkills: skills, availableTools: tools, availableCategories: categories })
     case "sisyphus-junior": return buildSisyphusJuniorPrompt(model)
     case "explore": return EXPLORE_PROMPT
     case "librarian": return buildLibrarianPrompt()

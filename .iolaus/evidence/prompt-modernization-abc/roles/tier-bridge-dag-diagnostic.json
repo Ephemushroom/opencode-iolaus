@@ -1,0 +1,42 @@
+{
+  "sessions": [
+    {
+      "id": "ses_d9ce18d9bffesyTL3ROxjY5ifm",
+      "agent": "sisyphus"
+    },
+    {
+      "id": "ses_d9ce18d7cffe4uDiHieWhoAM1t",
+      "agent": "metis",
+      "metadata": {
+        "iolaus_dag_node": "work",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_d9ce18d9bffesyTL3ROxjY5ifm",
+        "iolaus_execution_token": "6fc7df1cd77cd576feee5c3c74b52887be8e498127074274c78196d8ccb89358",
+        "iolaus_dag_run": "1e2fbeed-010d-4a08-b4d8-dcf5ade3fb93"
+      }
+    },
+    {
+      "id": "ses_d9ce18d6affeY3LMiKpnRUNA0V",
+      "agent": "general",
+      "parentID": "ses_d9ce18d7cffe4uDiHieWhoAM1t",
+      "metadata": {
+        "iolaus_dag_node": "work",
+        "iolaus_dag_attempt": 1,
+        "owner_session_id": "ses_d9ce18d9bffesyTL3ROxjY5ifm",
+        "iolaus_execution_token": "6fc7df1cd77cd576feee5c3c74b52887be8e498127074274c78196d8ccb89358",
+        "iolaus_dag_run": "1e2fbeed-010d-4a08-b4d8-dcf5ade3fb93"
+      }
+    }
+  ],
+  "output": "{\"ok\":false,\"error\":\"Agent tier boundary: general cannot delegate to primary sisyphus\"}",
+  "forbiddenModelRequests": 0,
+  "nodeReady": [
+    {
+      "event": "iolaus.dag.node.ready",
+      "runID": "1e2fbeed-010d-4a08-b4d8-dcf5ade3fb93",
+      "generation": 1,
+      "nodeID": "work",
+      "sequence": 2
+    }
+  ]
+}

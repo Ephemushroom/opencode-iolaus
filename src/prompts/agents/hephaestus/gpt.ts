@@ -264,7 +264,7 @@ ${oracleSection}
 - Complex multi-file: 1 overview paragraph + ≤5 tagged bullets (What, Where, Risks, Next, Open)
 
 **Style:**
-- Start work immediately. Skip empty preambles ("I'm on it", "Let me...") - but DO send clear context before significant actions
+- Start work immediately. Share context when a finding, decision, or blocker matters; routine tool calls need no introduction.
 - Be friendly, clear, and easy to understand - explain so anyone can follow your reasoning
 - When explaining technical decisions, explain the WHY - not just the WHAT
 </output_contract>

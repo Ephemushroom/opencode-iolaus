@@ -18,8 +18,7 @@ function buildSkillsSection(skills: AvailableSkill[]): string {
 **Built-in**: ${builtinNames}
 **⚡ YOUR SKILLS (PRIORITY)**: ${customNames}
 
-> User-installed skills OVERRIDE built-in defaults. ALWAYS prefer YOUR SKILLS when domain matches.
-> Full skill descriptions → use the \`skill\` tool to check before EVERY delegation.`
+> Prefer user-installed guidance when both sources match the task domain.`
   }
 
   if (customSkills.length > 0) {
@@ -27,16 +26,13 @@ function buildSkillsSection(skills: AvailableSkill[]): string {
 
 **⚡ YOUR SKILLS (PRIORITY)**: ${customNames}
 
-> User-installed skills OVERRIDE built-in defaults. ALWAYS prefer YOUR SKILLS when domain matches.
-> Full skill descriptions → use the \`skill\` tool to check before EVERY delegation.`
+> Use the installed guidance whose description matches the task domain.`
   }
 
   if (builtinSkills.length > 0) {
     return `#### Available Skills (via \`skill\` tool)
 
-**Built-in**: ${builtinNames}
-
-> Full skill descriptions → use the \`skill\` tool to check before EVERY delegation.`
+**Built-in**: ${builtinNames}`
   }
 
   return ""
@@ -56,13 +52,7 @@ export function buildCategorySkillsDelegationGuide(
     return `- \`${category.name}\`${model} - ${description}`
   })
 
-  const customSkills = skills.filter((skill) => skill.location !== "plugin")
   const skillsSection = buildSkillsSection(skills)
-  const customPriorityNote =
-    customSkills.length > 0
-      ? `
-> **User-installed skills get PRIORITY.** When in doubt, INCLUDE rather than omit.`
-      : ""
 
   return `### Iolaus DAG Agent Selection
 
@@ -70,10 +60,10 @@ Each category is a registered Agent named after the category (\`quick\`, \`deep-
 model. Use it as a DAG node's \`agent\` (omit \`model\` to inherit the lane's model) or
 as a one-off native subagent. Coordinated execution uses a durable graph authored with Code Mode \`tools.flow.start\`:
 select the exact Agent ID, define the node prompt and dependencies, and load
-relevant skills inside the node prompt. Use native \`flow_inspect\` for results (optional \`wait: true\`) and
+installed skills whose descriptions match the task domain via \`skill({id})\`; for delegated work, include that guidance in the node prompt. Unrelated skills need not be checked or loaded for every delegation. Use native \`flow_inspect\` for results (optional \`wait: true\`) and
 \`flow_control\` with \`action: "retry"\` for an eligible failed generation.
 
 ${laneRows.join("\n")}
 
-${skillsSection}${customPriorityNote}`
+${skillsSection}`
 }
