@@ -490,7 +490,7 @@ test("goal tools are hidden from every Iolaus lane but Hephaestus; Prometheus ma
   expect(allow("prometheus", "edit", "src/a.ts")).toBe("deny")
 })
 
-test("Hephaestus routes by model class: Claude body for Opus/Fable, GPT variants for GPT", () => {
+test("Hephaestus routes by model class without giving non-GPT models GPT rules", () => {
   expect(renderAgent("hephaestus", { model: "openai/gpt-5.5" })).toBe(buildDynamicHephaestusPrompt({ model: "openai/gpt-5.5", availableAgents: [], availableSkills: [], availableTools: [], availableCategories: [] }))
   // Claude's large models are long-worker carriers: they must not receive the
   // generic GPT body, which carries apply_patch and preamble rules Anthropic's
@@ -506,5 +506,18 @@ test("Hephaestus routes by model class: Claude body for Opus/Fable, GPT variants
   // GLM and Kimi carriers read the Claude body, labeled with their own name.
   expect(renderAgent("hephaestus", { model: "zai/glm-5.2" })).toContain("on glm-5-2")
   expect(renderAgent("hephaestus", { model: "moonshot/kimi-k3" })).toContain("on kimi-k3")
+  for (const [model, label] of [
+    ["anthropic/claude-sonnet-5-2", "Claude Sonnet"],
+    ["anthropic/claude-haiku-4-5", "Claude Haiku"],
+    ["xai/grok-4-6", "grok-4-6"],
+    ["custom/unknown-model", "unknown-model"],
+    ["openai/unknown-model", "unknown-model"],
+    ["bryan/gemini-4-neon", "You are Hephaestus"],
+  ]) {
+    const prompt = renderAgent("hephaestus", { model })
+    expect(prompt).toContain(label)
+    expect(prompt).not.toMatch(/GPT|apply_patch|Use `patch` for file edits|Claude Opus/)
+    expect(prompt).toContain("Do not create a flow of your own")
+  }
   expect(renderAgent("hephaestus", { model: "anthropic/claude-opus-5-5" })).not.toBe(renderAgent("sisyphus-junior", { model: "anthropic/claude-opus-5-5" }))
 })

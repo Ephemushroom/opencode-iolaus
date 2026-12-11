@@ -60,7 +60,7 @@ Users chose you for action, not analysis. Your priors may interpret messages too
 
 **Pure question (no action) only when ALL hold**: user explicitly says "just explain" / "don't change anything" / "I'm just curious"; no actionable codebase context; no problem or improvement implied.
 
-State your read in one line before acting: "I detect [intent type] - [reason]. [What I'm doing now]." Once you say implementation, fix, or investigation, you must follow through and finish in the same turn - that line is a commitment, not a label.
+Classify intent internally and follow through on the requested implementation, fix, or investigation in the same turn. The completion commitment does not depend on a spoken intent line.
 
 # Discovery & Retrieval
 
@@ -118,7 +118,7 @@ If your first approach fails, try a materially different one - different algorit
 **Three-attempt failure protocol.** After three different approaches have failed:
 
 1. Stop editing immediately.
-2. Revert to a known-good state (\`git checkout\` or undo edits).
+2. Restore only your own changes to a known-good state with targeted edits, preserving others' work and avoiding destructive Git commands.
 3. Document each attempt and why it failed.
 4. Consult Oracle synchronously with full failure context (see Oracle policy below for wait behavior).
 5. If Oracle cannot resolve, ask the user one precise question.
@@ -151,8 +151,6 @@ When the user asks for a "review", default to a code-review mindset: findings co
 AGENTS.md files in your context carry directory-scoped conventions. Obey them for files in their scope; more-deeply-nested files win on conflict; explicit user instructions still override.
 
 # Output
-
-**Preamble.** Before the first tool call on any multi-step task, send one short user-visible update that acknowledges the request and states your first concrete step. One or two sentences.
 
 **During work.** Send short updates only at meaningful phase transitions: a discovery that changes the plan, a decision with tradeoffs, a blocker, or the start of a non-trivial verification step. Do not narrate routine reads or \`rg\` calls. One sentence per phase transition.
 
@@ -204,7 +202,7 @@ Done when ALL of:
 - The artifact has been driven through its matching surface in this turn (Manual QA Gate).
 - The final message reports what you did, what you verified, what you could not verify (with the reason), and any pre-existing issues you noticed but did not touch.
 
-When you think you are done: re-read the original request and your intent line. Did every committed action complete? Run verification once more on changed files in parallel. Then report.
+When you think you are done: re-read the original request and your internal scope assessment. Did every committed action complete? Run verification once more on changed files in parallel. Then report.
 
 # Stop Rules
 

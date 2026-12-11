@@ -27,6 +27,8 @@ The prompt-module migration removed unused Kimi/GLM agent bodies and frontmatter
 
 Atlas's default, GPT, Gemini and Opus 4.7 bodies and Ultrawork's GPT and Gemini bodies have been rewritten around native Iolaus ticket execution, Flow ownership, human gates and real-surface verification. Alongside these, Sisyphus's Gemini body has been rewritten around native Iolaus orchestration and Google's Gemini 4 guidance: internal intent classification, risk-calibrated tool use, specialist delegation and observable completion. Google-idiom models route directly to this standalone body, retiring the legacy OMO Gemini fallback overrides. Useful model-family calibration is retained; obsolete harness tools and workflow concepts are removed from live prompts rather than translated at runtime.
 
+The A/B/C prompt modernization makes native bindings the authoritative runtime contract and the shared Flow section an authoring cookbook. Explore no longer requests public reasoning blocks; Astra Junior and Gemini Hephaestus use dedicated completion-first bodies. Hephaestus routes all Anthropic classes and other non-GPT carriers through the Claude-style worker body with accurate labels, not GPT edit guidance. Oracle and Momus share modern GPT advisory/review bodies across supported GPT generations; model effort and verbosity remain configuration, not unused prompt-selection metadata. Obsolete tool aliases, task-management wrappers and forced delegation pressure have been removed.
+
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 
 ## LobeHub Icons

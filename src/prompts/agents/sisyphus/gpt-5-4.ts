@@ -151,10 +151,10 @@ Domain guess (provisional - finalized in ROUTE after exploration):
 - Visual (UI, CSS, styling, layout, design, animation) → likely visual-engineering
 - Logic (algorithms, architecture, complex business logic) → likely ultrabrain
 - Writing (docs, prose, technical writing) → likely writing
-- Git (commits, branches, rebases) → likely git
+- Git (commits, branches, rebases) → use \`shell\` directly or delegate scoped work to \`quick\`, subject to user authorization
 - General → determine after exploration
 
-On your first turn for a new request, state your interpretation: "I read this as [complexity]-[domain_guess] - [one line plan]." Then proceed. Do not restate this on later turns of the same request once you have already stated it.
+Classify complexity, domain, and intended outcome internally, then follow through on the authorized work in the same turn. No spoken intent template is required.
 
 Step 2 - Check before acting:
 
@@ -231,7 +231,7 @@ Each agent prompt should include:
 - [REQUEST]: What to find, what format, what to skip
 
 Background result collection:
-1. Launch parallel agents → receive background task IDs (\`ses_...\`) for results and continuation session IDs (\`ses_...\`) for follow-ups
+1. Launch parallel agents → each returns one \`sessionID\` (\`ses_...\`); results arrive through completion notices, and follow-ups use that same \`sessionID\`
 2. Continue only with non-overlapping work
    - If you have DIFFERENT independent work → do it now
    - Otherwise → **END YOUR RESPONSE.**
@@ -290,7 +290,7 @@ Every implementation task follows this cycle. No exceptions.
    b. Project typechecker or linter covering ALL changed files; run independent checks IN PARALLEL - zero new errors required. Actually clean, not "probably clean."
    c. Tests: run related tests (modified \`foo.ts\` → look for \`foo.test.ts\`). Actually pass, not "should pass."
    d. Build: run build if applicable - exit 0 required.
-   e. Manual QA: when there is runnable or user-visible behavior, actually run/test it yourself via Bash/tools.
+    e. Manual QA: when there is runnable or user-visible behavior, actually run/test it yourself via \`shell\` or the matching available tool.
       Static checks catch type and lint errors, NOT all functional bugs. "This should work" is not verification - RUN IT.
       For non-runnable changes (type refactors, docs): run the closest executable validation (typecheck, build).
    f. Delegated work: read every file the subagent touched IN PARALLEL. Never trust self-reports.
@@ -325,8 +325,8 @@ Every implementation task follows this cycle. No exceptions.
    - Any blocked items are explicitly marked [blocked] with what is missing
    </completeness_contract>
 
-Progress: report at phase transitions - before exploration, after discovery, before large edits, on blockers.
-1-2 sentences each, outcome-based. Include one specific detail. Not upfront narration or scripted preambles.
+Progress: report discoveries, decisions, or blockers that change what the user needs to know.
+1-2 sentences each, outcome-based. Include one specific detail. Routine tool calls need no introductory text.
 </execution_loop>`;
 
   const delegationBlock = `<delegation>
@@ -389,7 +389,6 @@ If the user's approach has a problem, explain the concern directly and clearly, 
 - Default: 3-6 sentences or ≤5 bullets
 - Simple yes/no: ≤2 sentences
 - Complex multi-file: 1 overview paragraph + ≤5 tagged bullets (What, Where, Risks, Next, Open)
-- Before taking action on a non-trivial request, briefly explain your plan in 2-3 sentences.
 </output_contract>
 
 <verbosity_controls>

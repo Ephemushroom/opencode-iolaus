@@ -1,12 +1,12 @@
 /**
  * Hephaestus model-family prompt routing (pure).
  *
- * Harness-agnostic: selects the GPT prompt variant for the resolved model and
+ * Harness-agnostic: selects the prompt variant for the resolved model and
  * assembles the full system prompt (identity + variant body). The
  * harness-coupled agent-config factory lives in the adapter layer.
  */
 
-import { isGpt5_5Model, isGpt5_6Model, isGpt6Model } from "../../routing/detectors"
+import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
 import { identifyModel, resolvePromptIdiom } from "../../routing/lanes"
 import type { AvailableAgent, AvailableTool, AvailableSkill, AvailableCategory } from "../../sections/dynamic-agent-prompt-builder"
 import { buildAgentIdentitySection } from "../../sections/dynamic-agent-prompt-builder"
@@ -17,70 +17,23 @@ import { buildGpt55HephaestusPrompt as buildGpt55Prompt } from "./gpt-5-5"
 import { buildGpt56HephaestusPrompt as buildGpt56Prompt } from "./gpt-5-6"
 import { buildGpt6AstraHephaestusPrompt as buildGpt6AstraPrompt } from "./gpt-6-astra"
 import { buildClaudeHephaestusPrompt as buildClaudePrompt } from "./claude"
+import { buildGeminiHephaestusPrompt } from "./gemini"
 
-const GPT_5_3_CODEX_RE = /^gpt-5[.-]3-codex(?:$|[.-])/i;
 const GPT_5_4_RE = /^gpt-5[.-]4(?:$|[.-])/i;
-const GPT_5_5_RE = /^gpt-5[.-]5(?:$|[.-])/i;
-const GPT_5_6_RE = /^gpt-5[.-]6(?:$|[.-])/i;
-const GPT_6_RE = /^gpt-6(?:$|[.-])/i;
 const HOSTED_VENDOR_PREFIX_RE = /^(?:[^./]+\.)+(gpt-5[.-].*)$/i;
 
-export type HephaestusPromptSource = "claude" | "gpt-6-astra" | "gpt-5-6" | "gpt-5-5" | "gpt-5-4" | "gpt";
-
-export class UnsupportedHephaestusModelError extends Error {
-  readonly model: string | undefined;
-
-  constructor(model: string | undefined) {
-    super(
-      `Hephaestus runs on Claude Opus/Fable or a GPT model in the Iolaus prompt table; received ${model ?? "no model"}.`,
-    );
-    this.name = "UnsupportedHephaestusModelError";
-    this.model = model;
-  }
-}
+export type HephaestusPromptSource = "claude" | "gemini" | "gpt-6-astra" | "gpt-5-6" | "gpt-5-5" | "gpt-5-4" | "gpt";
 
 function extractModelName(model: string): string {
   const afterProvider = model.includes("/") ? (model.split("/").pop() ?? model) : model;
   return HOSTED_VENDOR_PREFIX_RE.exec(afterProvider)?.[1] ?? afterProvider;
 }
 
-/** Claude's large models are valid Hephaestus carriers; they get the Claude body. */
-function isClaudeHephaestusModel(model: string): boolean {
-  const identity = identifyModel(model)
-  if (identity.vendor === "anthropic") return identity.className === "opus" || identity.className === "fable"
-  // GLM, Kimi and DeepSeek borrow the Anthropic idiom: their retained bodies were
-  // tuned for a harness this one replaced, so they run the Claude body instead.
-  return resolvePromptIdiom(model) === "anthropic"
-}
-
-export function isHephaestusSupportedModel(model: string | undefined): boolean {
-  if (!model) return false;
-  if (isClaudeHephaestusModel(model)) return true;
-  const modelName = extractModelName(model);
-  return (
-    GPT_5_3_CODEX_RE.test(modelName) ||
-    GPT_5_4_RE.test(modelName) ||
-    GPT_5_5_RE.test(modelName) ||
-    GPT_5_6_RE.test(modelName) ||
-    GPT_6_RE.test(modelName)
-  );
-}
-
-function assertHephaestusSupportedModel(model: string | undefined): void {
-  if (!isHephaestusSupportedModel(model)) {
-    throw new UnsupportedHephaestusModelError(model);
-  }
-}
-
 export function getHephaestusPromptSource(
   model?: string,
 ): HephaestusPromptSource {
-  assertHephaestusSupportedModel(model);
-  // Opus and Fable get a Claude-native body: the GPT one carries apply_patch and
-  // preamble rules Anthropic's guidance says to drop.
-  if (model && isClaudeHephaestusModel(model)) {
-    return "claude";
-  }
+  if (model && resolvePromptIdiom(model) === "google") return "gemini";
+  if (!model || identifyModel(model).vendor === "anthropic" || !isGptModel(model)) return "claude";
   // Astra keeps its own prompt: its documented behavior differs from 5.6 in the
   // places this body depends on (when it stops, and how it reads boundaries).
   if (model && identifyModel(model).className === "astra") {
@@ -118,7 +71,10 @@ export function buildDynamicHephaestusPrompt(ctx?: HephaestusContext): string {
   let basePrompt: string;
   switch (source) {
     case "claude":
-      basePrompt = buildClaudePrompt(model ?? "", agents, tools, skills, categories);
+      basePrompt = buildClaudePrompt(model ?? "an unspecified model", agents, tools, skills, categories);
+      break;
+    case "gemini":
+      basePrompt = buildGeminiHephaestusPrompt(agents, tools, skills, categories);
       break;
     case "gpt-6-astra":
       basePrompt = buildGpt6AstraPrompt(model, agents, tools, skills, categories);

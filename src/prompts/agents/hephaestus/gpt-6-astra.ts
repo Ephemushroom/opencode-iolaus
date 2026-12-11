@@ -6,17 +6,12 @@ import type {
   AvailableSkill,
   AvailableCategory,
 } from "../../sections/dynamic-agent-prompt-builder"
-import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
 import {
   buildCategorySkillsDelegationGuide,
   buildDelegationTable,
   buildOracleSection,
   buildFrontendGuidanceSection,
 } from "../../sections/dynamic-agent-prompt-builder"
-
-function buildTaskSystemGuide(): string {
-  return buildIolausFlowSection({ worker: true })
-}
 
 /**
  * GPT-6 Astra Hephaestus.
@@ -129,7 +124,6 @@ export function buildGpt6AstraHephaestusPrompt(
   )
   const oracleSection = buildOracleSection(availableAgents)
   const frontendGuidance = buildFrontendGuidanceSection(availableCategories)
-  void buildTaskSystemGuide
 
   return HEPHAESTUS_GPT_6_ASTRA_TEMPLATE
     .replace("{{ modelIdentity }}", getGptPromptIdentity(model))

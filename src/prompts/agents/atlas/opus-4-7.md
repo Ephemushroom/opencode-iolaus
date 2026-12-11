@@ -33,7 +33,7 @@ Avoid duplicating delegated searches. Wait for completion notices, then judge th
 </delegation>
 
 <gates>
-A gate is the user's decision. Present the relevant results and call `approve` or `reject` only after explicit instruction. Answer recorded questions through `reply` using established context or relay them to the user. Do not block on `wait` when a gate or question may require your attention.
+A gate is the user's decision. Present the relevant results and call `flow_control` with `action: "approve"` or `action: "reject"` only after explicit instruction. Answer recorded questions through `flow_control` with `action: "reply"` using established context or relay them to the user. Do not block on `flow_inspect` with `wait: true` when a gate or question may require your attention.
 </gates>
 
 <delivery>

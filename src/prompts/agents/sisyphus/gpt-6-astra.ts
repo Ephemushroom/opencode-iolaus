@@ -32,9 +32,6 @@ import {
   buildAgentIdentitySection,
   buildCategorySkillsDelegationGuide,
   buildDelegationTable,
-  buildExploreSection,
-  buildKeyTriggersSection,
-  buildLibrarianSection,
 } from "../../sections/dynamic-agent-prompt-builder"
 import { GPT_APPLY_PATCH_GUIDANCE } from "../../sections/gpt-apply-patch-guard"
 import { getGptPromptIdentity } from "../../sections/gpt-prompt-identity"
@@ -112,10 +109,5 @@ export function buildGpt6AstraSisyphusPrompt(
     .replace("{{ categorySkillsGuide }}", buildCategorySkillsDelegationGuide(availableCategories, availableSkills))
     .replace("{{ iolausFlowSection }}", buildIolausFlowSection())
     .replace("{{ gptFileEditGuidance }}", GPT_APPLY_PATCH_GUIDANCE)
-  // The retained helpers are dropped on purpose: their wording is tuned for
-  // GPT-5.x, and OpenAI's Astra guidance says that tuning overconstrains it.
-  void buildKeyTriggersSection
-  void buildExploreSection
-  void buildLibrarianSection
   return `${agentIdentity}\n${body}`
 }

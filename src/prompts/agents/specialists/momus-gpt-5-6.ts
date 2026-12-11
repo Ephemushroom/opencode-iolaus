@@ -1,4 +1,4 @@
-// GPT-5.6 prompt doctrine (references/gpt-5.6.md): shorter outcome-first
+// Modern GPT prompt doctrine: shorter outcome-first
 // prompts beat process-heavy ones; rules are stated once instead of repeated;
 // generic brevity instructions are harmful (the model may substitute a shorter
 // artifact for the requested one), so output rules are expressed as
