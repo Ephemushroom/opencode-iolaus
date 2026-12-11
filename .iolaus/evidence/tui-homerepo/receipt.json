@@ -1,0 +1,40 @@
+{
+  "verdict": "PASS",
+  "date": "2026-12-11",
+  "branch": "iolaus/tui-homerepo",
+  "mergeCommit": "52cd759",
+  "mergeParents": ["40baf28", "fb929ae"],
+  "host": "opencode v2.5.1",
+  "worktrunk": "wt v0.84.0",
+  "buildSha256": {
+    "index.js": "b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b",
+    "tui.js": "4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33",
+    "prompts.js": "21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca"
+  },
+  "checks": [
+    { "command": "bun run typecheck", "verdict": "PASS" },
+    { "command": "bun run check:package", "verdict": "PASS" },
+    { "command": "bun test", "verdict": "PASS", "tests": 1252, "failed": 0, "files": 59, "assertions": 306295, "seconds": 220.77, "log": "full-tests.log" },
+    { "command": "bun test tests/tui-dialog-modules.test.ts", "verdict": "PASS", "fixtures": 7, "evidence": "integrated-render" },
+    { "command": "bun pm pack --dry-run", "verdict": "PASS" },
+    { "command": "bun pm pack; isolated tarball import of dist/prompts.js", "verdict": "PASS", "exports": 15, "temporaryFilesRemoved": true },
+    { "command": "node script/qa-tui-homerepo.mjs .iolaus/evidence/tui-homerepo/integrated-dark", "verdict": "PASS", "receipt": "integrated-dark/receipt.json" },
+    { "command": "IOLAUS_QA_THEME=light node script/qa-tui-homerepo.mjs .iolaus/evidence/tui-homerepo/integrated-light", "verdict": "PASS", "receipt": "integrated-light/receipt.json" },
+    { "command": "node script/qa-tui.mjs .iolaus/evidence/tui-homerepo/integrated-tui", "verdict": "PASS", "receipt": "integrated-tui/receipt.json" },
+    { "command": "node script/qa-home-repo.mjs .iolaus/evidence/tui-homerepo/integrated-home-repo", "verdict": "PASS", "receipt": "integrated-home-repo/receipt.json" },
+    { "command": "node script/qa-tui-responsive.mjs .iolaus/evidence/tui-homerepo/integrated-responsive", "verdict": "PASS", "receipt": "integrated-responsive/receipt.json" },
+    { "command": "git diff --check", "verdict": "PASS" }
+  ],
+  "isolation": {
+    "hostConfigUnchanged": true,
+    "liveSandboxesRemoved": true,
+    "qaProcessesStopped": true,
+    "unrelatedHostSessionsPreserved": true,
+    "note": "General TUI QA observed the active user's host database digest change, with the same unrelated host users before/after and only sandbox DB paths opened by QA."
+  },
+  "recoveredValidationIssues": [
+    "Initial full-suite shell budget expired at 120 seconds; rerun with 600-second budget passed.",
+    "New Git projection test exceeded the 5-second default under concurrent QA; its 30-second budget passed, including an independent 5.32-second run.",
+    "Real pack extraction initially treated Bun's destination directory as a filename; corrected generated tarball path imported successfully and all temporary files were removed."
+  ]
+}

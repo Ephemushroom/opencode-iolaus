@@ -121,3 +121,25 @@ export function AllFlowsEntry(props: { readonly context: Context; readonly theme
     <text flexShrink={0} marginLeft={1} fg={secondary()}>{`${props.context.keymap.shortcuts("iolaus.dag.show").find(Boolean) ?? ""} ›`.trim()}</text>
   </box>
 }
+
+export function HomeRepoEntry(props: {
+  readonly context: Context
+  readonly theme: DagTheme
+  readonly references: number
+  readonly onOpen: () => void
+}) {
+  const [hovered, setHovered] = createSignal(false)
+  const entryTheme = () => ({ ...props.theme, background: props.theme.background ? { base: props.theme.background.base, raised: { base: props.theme.background.base } } : undefined })
+  const colors = () => detailChipColors(entryTheme(), props.context.themeMode, hovered() ? "collapseHover" : "close")
+  const surface = () => ({ ...props.theme, background: { base: colors().bg } })
+  const secondary = () => calibrateColor(props.theme.text.muted, surface(), props.context.themeMode)
+  return <box width="100%" height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1} backgroundColor={colors().bg}
+    onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.onOpen() }}>
+    <box flexDirection="row" flexShrink={1} minWidth={0}>
+      <text flexShrink={0} fg={calibrateColor(capsuleColors(surface(), props.context.themeMode, "worktree").iconFg!, surface(), props.context.themeMode)}>⎇ </text>
+      <text flexShrink={0} fg={calibrateColor(props.theme.text.base, surface(), props.context.themeMode)}>Worktrees </text>
+      <text flexShrink={1} wrapMode="none" truncate fg={secondary()}>{props.references}</text>
+    </box>
+    <text flexShrink={0} marginLeft={1} fg={secondary()}>{`${props.context.keymap.shortcuts("iolaus.homerepo.show").find(Boolean) ?? ""} ›`.trim()}</text>
+  </box>
+}

@@ -222,6 +222,8 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 | Context | Key / Action | Behavior |
 | --- | --- | --- |
 | Global / Sidebar | `<leader>d` (or Palette) | Opens active/actionable Flow details, or the **All Flows** list (`Iolaus Flow: show details` / `Iolaus Flow: all flows`) |
+| Global / Sidebar | `<leader>h` (or Palette / Sidebar) | Opens on-demand **Home Repo Worktrees** dialog (`Iolaus Home Repo: worktrees`; sidebar `⎇ Worktrees` appears only when local references exist) |
+| Home Repo dialog | `j` / `k` (or `↑` / `↓`), `f`, `r`, `u` | Select worktree/stale binding, cycle filter (`All` / `Warnings` / `Bound`), refresh live Git + DB state (`r`), or unbind selected metadata (`u`, files untouched) |
 | Sidebar / Composer | Click run or node | Opens Flow dialog (clicking a sidebar node opens directly to its details) |
 | All Flows list | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn` | Navigate runs / jump half-page |
 | All Flows list | `Enter` / `o` | Open selected run |
@@ -237,6 +239,8 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 | Flow dialog | `PgUp` / `PgDn` | Scroll details (when open) or graph (when closed) |
 | Flow dialog | `Backspace` / `h` | Return from narrow details page to graph, or back to All Flows list |
 | Any dialog | `Esc` | Close details back to graph first; second `Esc` closes dialog and restores input draft/cursor |
+
+The Home Repo entry uses the same raised bar as **All flows**, hides with the sidebar's local collapse toggle, and remains available before the first Flow. Single-repo workspaces gain no extra sidebar elements. The on-demand Worktrees dialog shows only meaningful signals: `set:<task>` (instead of a duplicate task binding), positive production drift (`↑2↓1`), and muted `jj` / `wt` repository indicators. `wt` requires an available Worktrunk binary, an enabled effective mode and `.worktreeinclude`; it is readiness, not a hydration receipt. Repository tags are included in the RPC projection. `Bound` includes active sets even without bindings; `u` only removes bindings, never set membership or files. Flow node details show one `Target` row for plan provenance or one canonical `Base` row, alongside optional `Set`, `VCS` and `Hydrate` metadata.
 
 ## 5. Multi-Repo (Home Repo)
 

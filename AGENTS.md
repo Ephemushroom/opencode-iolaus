@@ -864,6 +864,21 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   between longer labels; the native renderer matrix in `tests/fixtures/capsule-render.tsx` guards both borders and text.
   Detail Dir stays path-only (with `@repo:` when routed). Wide details omit duplicate worktree rows; narrow pages show
   a neutral Worktree/Branch capsule on the raised metadata surface. Default agent kind, first attempt and empty relationships are hidden.
+  `nodeWorktreeProvenance` renders one `Target` row for meaningful `/start-work` plan provenance, otherwise one `Base`
+  via `nodeWorktreeBaseLabel` (`ref @ shortOID`), alongside optional `Set`, `VCS`, `Hydrate` rows; ordinary nodes omit them.
+  `src/tui/homerepo.tsx` and `src/tui/homerepo-view.ts` provide the on-demand Home Repo Worktrees dialog (`<leader>h` /
+  `iolaus.homerepo.show` / `openHomeRepoDialog`) backed by `homeRepo` and `homeRepoUnbind` RPC methods: F2 filter tray
+  (`All`, `Warnings`, `Bound`), non-selectable repo dividers, 2-line worktree and stale-binding rows with bounded non-default
+  semantic tags (never `clean`/`linked`), `r` live refresh, and metadata-only `u` unbinding (never mutating Git or files).
+  `HomeRepoEntry` in `list-chrome.tsx` mounts in `sidebar.tsx` beside ES1 only when `state().homeRepo.references > 0`,
+  even with zero Flows; both raised entries hide on local collapse. Single-repo workspaces remain unchanged.
+  The on-demand `homerepo/view.ts` projects active sets, positive production drift, home-scoped repo tags, colocated `jj`
+  and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
+  Dialog tags show `set:<task>` without duplicate task bindings and compact nonzero `↑/↓` drift; repo headers show muted
+  `jj`/`wt` only when present. Active sets count as Bound. Unbinding remains metadata-only and does not retire set membership.
+  `homeRepoChanged` follows sync, RPC unbind and tool mutations (including partial failures), not dry-run cleanup.
+  `tests/fixtures/homerepo-dialog-render.tsx` and `script/qa-tui-homerepo.mjs` verify dark/light rendering, contrast,
+  overflow, keymaps, unbinding and provenance.
   RPC updates refresh the view and notify waiting gates without
   opening dialogs or stealing input. `script/qa-tui.mjs` and `script/qa-tui-responsive.mjs` drive real TUI typing,
   cursor restoration, mouse/keyboard/palette entry, breathing margins, on-demand split/page details, Markdown rendering, narrow layout and actions.

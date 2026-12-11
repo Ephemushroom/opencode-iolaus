@@ -1,4 +1,4 @@
-import type { DagListCursor, DagListView, DagView } from "../dag/rpc"
+import type { DagListCursor, DagListView, DagView, HomeRepoView } from "../dag/rpc"
 import { mergeRunPages } from "./view"
 
 export interface DagTarget {
@@ -11,6 +11,14 @@ export type DagState = {
   readonly status: "loading" | "ready" | "error"
   readonly runs: DagView["runs"]
   readonly total: number
+  readonly homeRepo?: DagView["homeRepo"]
+  readonly error?: string
+}
+
+export type HomeRepoState = {
+  readonly status: "loading" | "ready" | "error"
+  readonly view?: HomeRepoView
+  readonly refreshing: boolean
   readonly error?: string
 }
 
@@ -60,7 +68,7 @@ export function createDagQuery(
       try {
         const input = target.runID !== undefined ? { sessionID: target.sessionID, runID: target.runID } : { sessionID: target.sessionID }
         const view = await snapshot(input, { location: { directory: target.directory } })
-        if (request === revision) publish({ status: "ready", runs: view.runs, total: view.total })
+        if (request === revision) publish({ status: "ready", runs: view.runs, total: view.total, ...(view.homeRepo ? { homeRepo: view.homeRepo } : {}) })
       } catch (error) {
         if (request === revision) publish({ status: "error", runs: [], total: 0, error: error instanceof Error ? error.message : String(error) })
       }
@@ -88,7 +96,7 @@ export function createDagListQuery(
     { location: { directory: target.directory } },
   )
   const ready = (view: DagListView, runs: DagListView["runs"], pageCount: number): DagListState => ({
-    status: "ready", runs, total: view.total, ...(view.nextCursor ? { nextCursor: view.nextCursor } : {}), pageCount, loadingOlder: false,
+    status: "ready", runs, total: view.total, ...(view.homeRepo ? { homeRepo: view.homeRepo } : {}), ...(view.nextCursor ? { nextCursor: view.nextCursor } : {}), pageCount, loadingOlder: false,
   })
   const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
@@ -150,6 +158,43 @@ export function createDagListQuery(
           void refresh(target)
         }
       }
+    },
+    dispose() { revision += 1 },
+  }
+}
+
+/** Discard replies from superseded on-demand Home Repo requests, keeping last loaded state while refreshing. */
+export function createHomeRepoQuery(
+  load: (input: { sessionID: string; includeDirty?: boolean }, options: { location: { directory: string } }) => Promise<HomeRepoView>,
+  publish: (state: HomeRepoState) => void,
+) {
+  let revision = 0
+  let previous: DagTarget | undefined
+  let state: HomeRepoState = { status: "loading", refreshing: false }
+  const update = (next: HomeRepoState) => { state = next; publish(next) }
+  return {
+    async refresh(target: DagTarget): Promise<void> {
+      const request = ++revision
+      const sameTarget = previous?.sessionID === target.sessionID && previous.directory === target.directory
+      previous = target
+      if (!sameTarget || state.status !== "ready" || !state.view) {
+        update({ status: "loading", refreshing: false })
+      } else {
+        update({ ...state, refreshing: true, error: undefined })
+      }
+      try {
+        const view = await load({ sessionID: target.sessionID }, { location: { directory: target.directory } })
+        if (request === revision) update({ status: "ready", view, refreshing: false })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (request !== revision) return
+        if (state.view) update({ status: "ready", view: state.view, refreshing: false, error: message })
+        else update({ status: "error", refreshing: false, error: message })
+      }
+    },
+    apply(view: HomeRepoView) {
+      revision += 1
+      update({ status: "ready", view, refreshing: false })
     },
     dispose() { revision += 1 },
   }

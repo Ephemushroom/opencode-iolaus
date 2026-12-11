@@ -1,6 +1,8 @@
 import type { Context } from "@opencode/plugin/tui/context"
 import { trace } from "../shared/trace"
 import { DagDialog } from "./dialog"
+import { HomeRepoDialog } from "./homerepo"
+import type { HomeRepoFilter } from "./homerepo-view"
 import { DagListDialog } from "./list"
 import type { RunListFilter } from "./view"
 
@@ -13,6 +15,22 @@ export interface OpenDagListOptions {
 export interface OpenDagDialogOptions {
   readonly listFilter?: RunListFilter
   readonly listPageCount?: number
+}
+
+export interface OpenHomeRepoOptions {
+  readonly filter?: HomeRepoFilter
+  readonly selectedID?: string
+}
+
+export function openHomeRepoDialog(context: Context, sessionID: string, options?: OpenHomeRepoOptions) {
+  trace("iolaus.tui.homerepo.open", { sessionID, filter: options?.filter ?? "all", selectedID: options?.selectedID })
+  context.ui.dialog.show(() => (
+    <HomeRepoDialog
+      sessionID={sessionID}
+      initialFilter={options?.filter}
+      initialSelectedID={options?.selectedID}
+    />
+  ))
 }
 
 export function openDagListDialog(context: Context, sessionID: string, options?: OpenDagListOptions) {

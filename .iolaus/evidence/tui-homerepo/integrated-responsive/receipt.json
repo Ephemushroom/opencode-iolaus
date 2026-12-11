@@ -1,0 +1,331 @@
+{
+  "verdict": "PASS",
+  "binary": "/opt/homebrew/bin/opencode",
+  "version": "opencode v2.5.1",
+  "packageRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo",
+  "mode": "light",
+  "screens": [
+    "01-idle",
+    "02-completed-sidebar",
+    "02-list-pills",
+    "03-wide-graph-only-last-selected",
+    "03-outer-close-hover",
+    "03-wide-short-details-last-selected",
+    "04-resize-medium",
+    "04-resize-narrow",
+    "04-resize-narrow-94",
+    "04-resize-narrow-short",
+    "04-resize-wide-short",
+    "04-resize-restored",
+    "05-long-result-top",
+    "05-close-hovered",
+    "05-close-idle",
+    "05-collapsed-by-icon",
+    "05-close-reopened",
+    "05-inline-code",
+    "05-detail-wheel-scrolled",
+    "05-detail-wheel-settled",
+    "05-long-result-bottom",
+    "05-long-result-page-up",
+    "05-task-markdown-tab",
+    "06-narrow-long-result-bottom",
+    "06-selection-resets-detail-scroll",
+    "06-narrow-escape-to-graph",
+    "07-closed-draft",
+    "08-fork-join",
+    "08-fork-join-part-selected",
+    "08-fork-join-part-details"
+  ],
+  "checks": [
+    "outer close: raised idle and error-tinted hover",
+    "wide graph-only: all seven cards visible with top/bottom breathing room",
+    "wide split: selected card and right detail drawer render side-by-side",
+    "118x45: selected last card survives resize (split mode)",
+    "100x45: selected last card survives resize (split mode)",
+    "94x30: selected last card survives resize (page mode)",
+    "80x30: selected last card survives resize (page mode)",
+    "160x24: selected last card survives resize (split mode)",
+    "160x45: selected last card survives resize (split mode)",
+    "detail polish: inverted tabs, raised metadata, close hover/out and reset on reopen",
+    "long result: Markdown concealed and styled from the host theme",
+    "Scheme A: metadata scrolls away under wheel/PgDn, title and tabs stay pinned without jitter; PgUp restores content",
+    "task tab: t switches Result/Task and renders Task as styled Markdown",
+    "narrow page mode: long result scrolls; changing selection resets details",
+    "two-stage Escape closes details then dialog and disposes bindings without mutations",
+    "fork/join: connectors meet card centres; ↑/↓ mark the selection's neighbours",
+    "isolation: the sandbox TUI opened no database outside the sandbox"
+  ],
+  "requests": [
+    {
+      "node": "owner",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "1",
+      "tools": []
+    },
+    {
+      "node": "2",
+      "tools": []
+    },
+    {
+      "node": "4",
+      "tools": []
+    },
+    {
+      "node": "3",
+      "tools": []
+    },
+    {
+      "node": "5",
+      "tools": []
+    },
+    {
+      "node": "6",
+      "tools": []
+    },
+    {
+      "node": "7",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "fork-split",
+      "tools": []
+    },
+    {
+      "node": "fork-a",
+      "tools": []
+    },
+    {
+      "node": "fork-b",
+      "tools": []
+    },
+    {
+      "node": "fork-c",
+      "tools": []
+    },
+    {
+      "node": "fork-join",
+      "tools": []
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    },
+    {
+      "node": "owner",
+      "tools": [
+        "create_goal",
+        "flow_control",
+        "flow_inspect",
+        "get_goal",
+        "glob",
+        "grep",
+        "patch",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "update_goal",
+        "webfetch",
+        "websearch",
+        "execute"
+      ]
+    }
+  ],
+  "realBefore": {
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  },
+  "realAfter": {
+    ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
+  },
+  "hostUnchanged": true,
+  "realDatabaseDigestChanged": true,
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "tmuxStopped": true,
+    "trackedPIDs": [
+      25147,
+      25067
+    ],
+    "forcedCleanup": [],
+    "survivors": []
+  },
+  "isolation": {
+    "standalone": true,
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/config",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/project",
+    "databases": {
+      "atStart": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-wal"
+      ],
+      "atEnd": [
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    "inheritedEnvironment": [
+      "PATH",
+      "TMPDIR"
+    ]
+  }
+}

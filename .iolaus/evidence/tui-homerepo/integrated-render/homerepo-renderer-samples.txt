@@ -1,0 +1,259 @@
+HOME_REPO_DIALOG dark dialogWidth=150
+   All 5  Warnings 3  Bound 2                                                                                                                      ✕          
+ ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ › ● main                                                                                                                                       main          
+     /repos/api                                                                                                                                               
+   ⎇ task/live                                                                                               merged   set:live   ↑2↓1   claim:deploy          
+     /repos/api-wt/live                                                                                                                                       
+   × iolaus/old-plan                                                                                                           stale   plan:old-plan          
+     /repos/api-wt/gone · stale binding                                                                                                                       
+ @web · main · ⚠ main on feat/tmp · main dirty(2) ───────────────────────────────────────────────────────────────────────────────────────────────────         
+   ⚠ feat/tmp                                                                                                             main   off-prod   dirty(2)          
+     /repos/web                                                                                                                                               
+   ⚠ (detached deadbee)                                                                                                           detached   outside          
+     /repos/outside/det                                                                                                                                       
+                                                                                                                                                              
+ ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close                                                                                         
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+
+
+HOME_REPO_DIALOG dark dialogWidth=70
+   All 5  Warnings 3  Bound 2                                      ✕    
+ ────────────────────────────────────────────────────────────────────   
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────   
+ › ● main                                                       main    
+     /repos/api                                                         
+   ⎇ task/live               merged   set:live   ↑2↓1   claim:deploy    
+     /repos/api-wt/live                                                 
+   × iolaus/old-plan                           stale   plan:old-plan    
+     /repos/api-wt/gone · stale binding                                 
+ @web · main · ⚠ main on feat/tmp · main dirty(2) ───────────────────   
+   ⚠ feat/tmp                             main   off-prod   dirty(2)    
+     /repos/web                                                         
+   ⚠ (detached deadbee)                           detached   outside    
+     /repos/outside/det                                                 
+                                                                        
+ ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close   
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+
+
+HOME_REPO_DIALOG dark dialogWidth=40
+   All 5  Warnings 3  Bound 2        ✕    
+ ──────────────────────────────────────   
+ @api · main · jj · wt · ✓ ────────────   
+ › ● main                         main    
+     /repos/api                           
+   ⎇ task/live    merged   set:live  +2   
+     /repos/api-wt/live                   
+   × iolaus/old-plan          stale  +1   
+     /repos/api-wt/gone · stale binding   
+ @web · main · ⚠ main on...ain dirty(2)   
+   ⚠ feat/tmp       main   off-prod  +1   
+     /repos/web                           
+   ⚠ (detached deadbee)    detached  +1   
+     /repos/outside/det                   
+                                          
+ ↑/↓ j/k sel.../PgDn scroll · Esc close   
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+
+
+HOME_REPO_DIALOG light dialogWidth=150
+   All 5  Warnings 3  Bound 2                                                                                                                      ✕          
+ ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ › ● main                                                                                                                                       main          
+     /repos/api                                                                                                                                               
+   ⎇ task/live                                                                                               merged   set:live   ↑2↓1   claim:deploy          
+     /repos/api-wt/live                                                                                                                                       
+   × iolaus/old-plan                                                                                                           stale   plan:old-plan          
+     /repos/api-wt/gone · stale binding                                                                                                                       
+ @web · main · ⚠ main on feat/tmp · main dirty(2) ───────────────────────────────────────────────────────────────────────────────────────────────────         
+   ⚠ feat/tmp                                                                                                             main   off-prod   dirty(2)          
+     /repos/web                                                                                                                                               
+   ⚠ (detached deadbee)                                                                                                           detached   outside          
+     /repos/outside/det                                                                                                                                       
+                                                                                                                                                              
+ ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close                                                                                         
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+                                                                                                                                                              
+
+
+HOME_REPO_DIALOG light dialogWidth=70
+   All 5  Warnings 3  Bound 2                                      ✕    
+ ────────────────────────────────────────────────────────────────────   
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────   
+ › ● main                                                       main    
+     /repos/api                                                         
+   ⎇ task/live               merged   set:live   ↑2↓1   claim:deploy    
+     /repos/api-wt/live                                                 
+   × iolaus/old-plan                           stale   plan:old-plan    
+     /repos/api-wt/gone · stale binding                                 
+ @web · main · ⚠ main on feat/tmp · main dirty(2) ───────────────────   
+   ⚠ feat/tmp                             main   off-prod   dirty(2)    
+     /repos/web                                                         
+   ⚠ (detached deadbee)                           detached   outside    
+     /repos/outside/det                                                 
+                                                                        
+ ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close   
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+                                                                        
+
+
+HOME_REPO_DIALOG light dialogWidth=40
+   All 5  Warnings 3  Bound 2        ✕    
+ ──────────────────────────────────────   
+ @api · main · jj · wt · ✓ ────────────   
+ › ● main                         main    
+     /repos/api                           
+   ⎇ task/live    merged   set:live  +2   
+     /repos/api-wt/live                   
+   × iolaus/old-plan          stale  +1   
+     /repos/api-wt/gone · stale binding   
+ @web · main · ⚠ main on...ain dirty(2)   
+   ⚠ feat/tmp       main   off-prod  +1   
+     /repos/web                           
+   ⚠ (detached deadbee)    detached  +1   
+     /repos/outside/det                   
+                                          
+ ↑/↓ j/k sel.../PgDn scroll · Esc close   
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+                                          
+
+
+HOME_REPO_ENTRY dark
+ ⎇ Worktrees 3         ctrl+x h ›                                                                                               
+END                                                                                                                             
+                                                                                                                                
+
+HOME_REPO_ENTRY light
+ ⎇ Worktrees 3         ctrl+x h ›                                                                                               
+END                                                                                                                             
+                                                                                                                                
+
+NODE_DETAILS_BORROWED dark
+╭─ Node details ───────────────────────────────────────────────────────────────────────────╮                                    
+│ ✓ t1 · Borrowed ticket                                                                »  │                                    
+│ ──────────────────────────────────────────────────────────────────────────────────────── │                                    
+│  Status    Done · atlas · ◎ openai/gpt-6-astra                                           │                                    
+│  Dir       /repos/api-wt/live                                                            │                                    
+│  Target    borrowed · kept on ship · PR → main                                           │                                    
+│                                                                                          │                                    
+│ No result yet.                                                                           │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    
+
+NODE_DETAILS_BORROWED light
+╭─ Node details ───────────────────────────────────────────────────────────────────────────╮                                    
+│ ✓ t1 · Borrowed ticket                                                                »  │                                    
+│ ──────────────────────────────────────────────────────────────────────────────────────── │                                    
+│  Status    Done · atlas · ◎ openai/gpt-6-astra                                           │                                    
+│  Dir       /repos/api-wt/live                                                            │                                    
+│  Target    borrowed · kept on ship · PR → main                                           │                                    
+│                                                                                          │                                    
+│ No result yet.                                                                           │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    
+│                                                                                          │                                    

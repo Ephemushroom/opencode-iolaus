@@ -1,0 +1,446 @@
+import assert from "node:assert/strict"
+import { mkdirSync, writeFileSync } from "node:fs"
+import type { Context } from "@opencode/plugin/tui/context"
+import { RGBA, measureEditText } from "@opentui/core"
+import { createTestRenderer, MouseButtons } from "@opentui/core/testing"
+import { render } from "@opentui/solid"
+import { Show, createMemo, createSignal } from "solid-js"
+import type { HomeRepoView } from "../../src/dag/rpc"
+import type { DialogActions } from "../../src/tui/dialog-actions"
+import { HomeRepoDialog } from "../../src/tui/homerepo"
+import { detailLayout } from "../../src/tui/layout"
+import { HomeRepoEntry } from "../../src/tui/list-chrome"
+import { NodeDetails } from "../../src/tui/node-details"
+import { contrastRatio, relativeLuminance, type DagViewNode, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+
+for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
+const setup = await createTestRenderer({ width: 160, height: 34 })
+const { renderer } = setup
+const [mode, setMode] = createSignal<ThemeMode>("dark")
+const [width, setWidth] = createSignal(120)
+const [scene, setScene] = createSignal<"dialog" | "entry" | "details">("dialog")
+const [detailNode, setDetailNode] = createSignal<DagViewNode>({
+  id: "work", title: "Worktree task", kind: "agent", agent: "deep-low", model: "openai/gpt-6-astra",
+  status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/work", worktree: true, branch: "iolaus/r1-work",
+  createdFromRef: "origin/main", createdFromOid: "afd39bc1234567890",
+})
+
+const theme = createMemo(() => ({
+  background: {
+    base: RGBA.fromHex(mode() === "dark" ? "#121212" : "#ffffff"),
+    raised: { base: RGBA.fromHex(mode() === "dark" ? "#1c1c20" : "#f0f0f2"), high: RGBA.fromHex(mode() === "dark" ? "#26262c" : "#e5e5e8") },
+  },
+  border: { base: RGBA.fromHex(mode() === "dark" ? "#3a3a42" : "#cccccc") },
+  markdown: Object.fromEntries(["strong", "emphasis", "code", "linkText", "link", "heading", "listItem", "blockQuote"].map((k) => [k, RGBA.fromHex("#888888")])),
+  syntax: Object.fromEntries(["comment", "string", "number", "keyword", "function", "variable", "type", "operator", "punctuation"].map((k) => [k, RGBA.fromHex("#888888")])),
+  text: {
+    base: RGBA.fromHex(mode() === "dark" ? "#eeeeee" : "#202020"),
+    muted: RGBA.fromHex(mode() === "dark" ? "#aaaaaa" : "#666666"),
+    faint: RGBA.fromHex(mode() === "dark" ? "#777777" : "#888888"),
+    action: { primary: { base: RGBA.fromHex("#5588cc") } },
+    feedback: {
+      success: { base: RGBA.fromHex("#339966") },
+      warning: { base: RGBA.fromHex("#bb9922") },
+      error: { base: RGBA.fromHex("#dd4444") },
+      info: { base: RGBA.fromHex("#4499cc") },
+    },
+  },
+}))
+
+const sidebarTheme = () => {
+  const panel = RGBA.fromHex(mode() === "dark" ? "#141414" : "#f2f2f2")
+  return {
+    ...theme(),
+    text: { ...theme().text, muted: RGBA.fromHex(mode() === "dark" ? "#aaaaaa" : "#808080") },
+    background: { base: panel, raised: { base: panel, high: RGBA.fromHex(mode() === "dark" ? "#202020" : "#ffffff") } },
+  }
+}
+
+const initialView: HomeRepoView = {
+  homeRoot: "/repos/home",
+  isHomeRepo: true,
+  syncStatus: "ok",
+  observedAt: 1000,
+  repositories: [
+    {
+      alias: "api",
+      commonDir: "/repos/api/.git",
+      mainRoot: "/repos/api",
+      containerDir: "/repos/api-wt",
+      prodBranch: "main",
+      mainBranch: "main",
+      mainOffProd: false,
+      mainDirtyCount: 0,
+      colocatedJj: true, worktrunkReady: true, tags: ["backend"],
+      worktrees: [
+        { path: "/repos/api", role: "main", branch: "main", headOid: "1111111aaaa", dirtyCount: 0, bindings: [], claims: [] },
+        {
+          path: "/repos/api-wt/live", role: "linked", branch: "task/live", headOid: "2222222bbbb", dirtyCount: 0, mergedInProd: true,
+          worktreeSet: "live", ahead: 2, behind: 1,
+          bindings: [{ scopeKind: "task", scopeKey: "live", boundPath: "/repos/api-wt/live", branch: "task/live", worktreeGitDir: "/repos/api/.git/worktrees/live", stale: false }],
+          claims: [{ plan: "deploy", status: "active", homeRoot: "/repos/home" }],
+        },
+      ],
+      staleBindings: [
+        { scopeKind: "plan", scopeKey: "old-plan", boundPath: "/repos/api-wt/gone", branch: "iolaus/old-plan", worktreeGitDir: "/repos/api/.git/worktrees/gone", stale: true },
+      ],
+    },
+    {
+      alias: "web",
+      commonDir: "/repos/web/.git",
+      mainRoot: "/repos/web",
+      containerDir: "/repos/web-wt",
+      prodBranch: "main",
+      mainBranch: "feat/tmp",
+      mainOffProd: true,
+      mainDirtyCount: 2,
+      worktrees: [
+        { path: "/repos/web", role: "main", branch: "feat/tmp", headOid: "3333333cccc", dirtyCount: 2, bindings: [], claims: [] },
+        { path: "/repos/outside/det", role: "linked", detached: true, headOid: "deadbeef999", outsideContainer: true, dirtyCount: 0, bindings: [], claims: [] },
+      ],
+      staleBindings: [],
+    },
+  ],
+}
+
+let currentView: HomeRepoView = structuredClone(initialView)
+let pendingRefresh: ReturnType<typeof Promise.withResolvers<HomeRepoView>> | undefined
+const unbindCalls: unknown[] = []
+const toasts: { variant: string; title: string; message: string }[] = []
+let closedCount = 0
+let entryClicks = 0
+
+type RegisteredCommand = { id?: string; bind: string; enabled?: () => boolean; run: () => unknown }
+let activeLayer: (() => { enabled?: boolean; commands: RegisteredCommand[] }) | undefined
+
+const context = {
+  renderer,
+  get themeMode() { return mode() },
+  get theme() { return { ...theme(), surface: () => theme() } },
+  location: { directory: "/repos/home" },
+  data: {
+    session: { get: () => ({ location: { directory: "/repos/home" } }) },
+    location: { default: () => ({ directory: "/repos/home" }) },
+  },
+  client: {
+    rpc: () => ({
+      homeRepo: async () => {
+        if (pendingRefresh) return pendingRefresh.promise
+        return currentView
+      },
+      homeRepoUnbind: async (input: { commonDir: string; scopeKind: string; scopeKey: string; expectedPath: string; expectedBranch: string }) => {
+        unbindCalls.push(input)
+        currentView = {
+          ...currentView,
+          repositories: currentView.repositories.map((repo) => repo.commonDir !== input.commonDir ? repo : {
+            ...repo,
+            worktrees: repo.worktrees.map((wt) => ({
+              ...wt,
+              bindings: wt.bindings.filter((b) => !(b.scopeKind === input.scopeKind && b.scopeKey === input.scopeKey)),
+            })),
+            staleBindings: repo.staleBindings.filter((b) => !(b.scopeKind === input.scopeKind && b.scopeKey === input.scopeKey)),
+          }),
+        }
+        return currentView
+      },
+    }),
+  },
+  keymap: {
+    shortcuts: (id: string) => id === "iolaus.homerepo.show" ? ["", "ctrl+x h"] : [],
+    layer: (spec: () => { enabled?: boolean; commands: RegisteredCommand[] }) => { activeLayer = spec },
+  },
+  ui: {
+    router: { current: () => ({ type: "session", sessionID: "ses-1" }) },
+    dialog: {
+      set: () => {},
+      clear: () => { closedCount += 1 },
+      show: () => {},
+      select: async () => undefined,
+    },
+    toast: { show: (item: { variant: string; title: string; message: string }) => { toasts.push(item) } },
+  },
+} as unknown as Context
+
+const detailRun = createMemo<DagViewRun>(() => ({
+  runID: "r1", name: "Provenance run", status: "completed", generation: 1, createdAt: 1, updatedAt: 2,
+  directory: "/repos/home", nodes: [detailNode()],
+}))
+const detailActions = {
+  waiting: () => false, answerable: () => false, hasPendingPrompt: () => false, retryable: () => false, hasSession: () => false,
+  effectiveHostPrompts: () => [],
+} as unknown as DialogActions
+
+function runCommand(idOrBind: string) {
+  const layer = activeLayer?.()
+  assert.ok(layer, "keymap layer should be registered")
+  const cmd = layer.commands.find((c) => c.id === idOrBind || c.bind === idOrBind)
+  assert.ok(cmd, `command ${idOrBind} must exist`)
+  if (cmd.enabled) assert.equal(cmd.enabled(), true, `command ${idOrBind} must be enabled`)
+  return cmd.run()
+}
+
+const samples: string[] = []
+try {
+  await render(() => (
+    <box width={width()} backgroundColor={theme().background.base}>
+      <Show when={scene() === "dialog"}>
+        <HomeRepoDialog sessionID="ses-1" context={context} />
+      </Show>
+      <Show when={scene() === "entry"}>
+        <box backgroundColor={sidebarTheme().background.base} flexDirection="column">
+          <HomeRepoEntry context={context} theme={sidebarTheme()} references={3} onOpen={() => { entryClicks += 1 }} />
+          <text>END</text>
+        </box>
+      </Show>
+      <Show when={scene() === "details"}>
+        <NodeDetails
+          context={context}
+          theme={() => theme() as Context["theme"]}
+          run={detailRun}
+          current={detailNode}
+          selected={() => detailNode().id}
+          layout={() => detailLayout(width(), true)}
+          contentWidth={width}
+          bodyHeight={() => 16}
+          detailOpen={() => true}
+          activeTab={() => undefined}
+          canSwitchTab={() => false}
+          frame={() => 0}
+          directory={() => "/repos/home"}
+          actions={detailActions}
+          onClose={() => {}}
+          onSelectTab={() => {}}
+          ref={() => {}}
+        />
+      </Show>
+    </box>
+  ), renderer)
+
+  // 1. HomeRepoDialog across dark/light themes and wide/medium/narrow terminal widths (exercising useWideDialog + onResize)
+  await setup.flush()
+  await setup.flush()
+  for (const nextMode of ["dark", "light"] as const) {
+    for (const termWidth of [158, 100, 72, 42]) {
+      setMode(nextMode)
+      const expectedWidth = Math.min(termWidth - 2, Math.max(116, termWidth - 8))
+      setWidth(expectedWidth)
+      setup.resize(termWidth, 34)
+      await setup.flush()
+      await setup.flush()
+      const screen = setup.captureCharFrame()
+      const lines = screen.split("\n")
+      assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
+      assert.match(lines[1].trim(), /^─+$/)
+      assert.match(screen, /@api · main/)
+      assert.match(screen, /@api · main · jj · wt/)
+      if (expectedWidth >= 94) {
+        assert.match(screen, /set:live/)
+        assert.match(screen, /↑2↓1/)
+        assert.doesNotMatch(screen, /task:live/)
+        for (const token of ["set:live", "↑2↓1", "jj · wt"]) {
+          const span = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes(token))!
+          assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} meets AA`)
+        }
+      }
+      assert.match(screen, /@web · main/)
+      assert.match(screen, /task\/live/)
+      assert.match(screen, /iolaus\/old-plan/)
+      assert.match(screen, /\(detached deadbee\)/)
+      assert.doesNotMatch(screen, /\bclean\b|\blinked\b/)
+      assert.match(screen, /Esc close/)
+      for (const line of lines) {
+        assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= expectedWidth,
+          `overflow at ${nextMode} width=${expectedWidth}: ${JSON.stringify(line.trimEnd())}`)
+      }
+      // Verify AA contrast on filter tray tabs and visible text spans
+      const spans = setup.captureSpans().lines
+      for (const label of ["All 5", "Warnings 3", "Bound 2"]) {
+        const span = spans[0].spans.find((s) => s.text.includes(label))!
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} filter ${label} meets AA`)
+      }
+      const selectedLine = spans.find((line) => line.spans.some((s) => s.text.includes("›")))!
+      const selectedBg = selectedLine.spans.find((s) => s.text.includes("›"))!.bg
+      assert.notDeepEqual(selectedBg.toInts(), theme().background.base.toInts(), `${nextMode} selected row uses raised backdrop`)
+      for (const span of selectedLine.spans) {
+        if (!span.text.trim()) continue
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} selected span ${JSON.stringify(span.text)} meets AA`)
+      }
+      if (termWidth === 158 || termWidth === 72 || termWidth === 42) {
+        samples.push(`HOME_REPO_DIALOG ${nextMode} dialogWidth=${expectedWidth}\n${screen}`)
+      }
+    }
+  }
+
+  // 2. Interactive keyboard navigation, filtering, refresh, unbind, empty states
+  setMode("dark")
+  setWidth(120)
+  setup.resize(128, 34)
+  await setup.flush()
+  await setup.flush()
+  // Initially first row (main, no binding) is selected -> u unbind disabled
+  assert.equal(activeLayer!().commands.find((c) => c.id === "iolaus.homerepo.unbind")!.enabled!(), false)
+  assert.doesNotMatch(setup.captureCharFrame(), /u unbind/)
+
+  // Navigate down to task/live (bound) -> u unbind enabled
+  runCommand("iolaus.homerepo.down")
+  await setup.flush()
+  assert.equal(activeLayer!().commands.find((c) => c.id === "iolaus.homerepo.unbind")!.enabled!(), true)
+  assert.match(setup.captureCharFrame(), /u unbind/)
+
+  // Navigate down to stale binding (iolaus/old-plan) and unbind it
+  runCommand("iolaus.homerepo.down")
+  await setup.flush()
+  await runCommand("iolaus.homerepo.unbind")
+  await setup.flush()
+  assert.equal(unbindCalls.length, 1)
+  assert.deepEqual(unbindCalls[0], {
+    sessionID: "ses-1",
+    commonDir: "/repos/api/.git",
+    scopeKind: "plan",
+    scopeKey: "old-plan",
+    expectedPath: "/repos/api-wt/gone",
+    expectedBranch: "iolaus/old-plan",
+  })
+  assert.equal(toasts.length, 1)
+  assert.match(toasts[0].message, /Unbound plan:old-plan/)
+  assert.match(setup.captureCharFrame(), /All 4 +Warnings 2 +Bound 1/)
+  assert.doesNotMatch(setup.captureCharFrame(), /iolaus\/old-plan/)
+
+  // Cycle filter: all -> warnings -> bound -> all
+  runCommand("iolaus.homerepo.filter")
+  await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /task\/live/)
+  assert.match(setup.captureCharFrame(), /feat\/tmp/)
+  runCommand("iolaus.homerepo.filter")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /task\/live/)
+  assert.doesNotMatch(setup.captureCharFrame(), /feat\/tmp/)
+  // Unbind the remaining live binding so Bound filter becomes empty
+  await runCommand("iolaus.homerepo.unbind")
+  await setup.flush()
+  // task/live still has active claim -> still Bound; switch to empty-claim view via refresh to check filtered empty state
+  runCommand("iolaus.homerepo.filter")
+  await setup.flush()
+
+  // Manual refresh shows subtle "refreshing…" indicator while in flight
+  pendingRefresh = Promise.withResolvers<HomeRepoView>()
+  const refreshDone = runCommand("iolaus.homerepo.refresh")
+  await setup.flush()
+  assert.match(setup.captureCharFrame().split("\n")[0], /refreshing…/)
+  pendingRefresh.resolve({
+    homeRoot: "/repos/home", isHomeRepo: true, syncStatus: "ok", observedAt: 1500,
+    repositories: [{
+      alias: "cleanrepo", commonDir: "/repos/c/.git", mainRoot: "/repos/c", containerDir: "/repos/c-wt",
+      prodBranch: "main", mainBranch: "main", mainOffProd: false, mainDirtyCount: 0,
+      worktrees: [{ path: "/repos/c", role: "main", branch: "main", dirtyCount: 0, bindings: [], claims: [] }],
+      staleBindings: [],
+    }],
+  })
+  pendingRefresh = undefined
+  await refreshDone
+  await setup.flush()
+  runCommand("iolaus.homerepo.filter") // -> warnings (0 matches)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /No matching worktrees\. Press f to change filter\./)
+
+  // Non-Home-Repo empty state
+  currentView = { homeRoot: "/repos/home", isHomeRepo: false, syncStatus: "ok", observedAt: 2000, repositories: [] }
+  await runCommand("iolaus.homerepo.refresh")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /No local references configured in this workspace\./)
+
+  // Escape closes dialog
+  runCommand("escape")
+  assert.equal(closedCount, 1)
+
+  // 3. HomeRepoEntry sidebar row (dark/light, idle/hover, symmetric with AllFlowsEntry in 34-col sidebar)
+  setScene("entry")
+  setWidth(34)
+  for (const nextMode of ["dark", "light"] as const) {
+    setMode(nextMode)
+    await setup.mockMouse.moveTo(30, 10)
+    await setup.flush()
+    assert.match(setup.captureCharFrame(), /⎇ Worktrees 3 +ctrl\+x h ›/)
+    samples.push(`HOME_REPO_ENTRY ${nextMode}\n${setup.captureCharFrame().split("\n").slice(0, 3).join("\n")}`)
+    const panelBg = sidebarTheme().background.base
+    const idleBg = setup.captureSpans().lines[0].spans.find((s) => s.text.includes("Worktrees"))!.bg
+    for (const state of ["idle", "hover"] as const) {
+      if (state === "hover") { await setup.mockMouse.moveTo(4, 0); await setup.flush() }
+      const rowSpans = setup.captureSpans().lines[0].spans
+      const bg = rowSpans.find((s) => s.text.includes("Worktrees"))!.bg
+      for (const label of ["⎇", "Worktrees", "3", "ctrl+x h ›"]) {
+        const span = rowSpans.find((s) => s.text.includes(label))!
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `HomeRepoEntry ${nextMode} ${state} ${label} meets AA`)
+      }
+      const prev = state === "idle" ? panelBg : idleBg
+      assert.ok(contrastRatio(bg, prev) >= 1.05, `HomeRepoEntry ${nextMode} ${state} lift >= 1.05`)
+      assert.ok(nextMode === "dark" ? relativeLuminance(bg) > relativeLuminance(prev) : relativeLuminance(bg) < relativeLuminance(prev))
+    }
+  }
+  await setup.mockMouse.click(4, 0, MouseButtons.RIGHT)
+  assert.equal(entryClicks, 0)
+  await setup.mockMouse.click(10, 0)
+  assert.equal(entryClicks, 1)
+
+  // 4. NodeDetails Base / Target provenance in dark & light themes
+  setScene("details")
+  setWidth(140)
+  for (const nextMode of ["dark", "light"] as const) {
+    setMode(nextMode)
+    // Flow base
+    setDetailNode({
+      id: "work", title: "Worktree task", kind: "agent", agent: "deep-low", model: "openai/gpt-6-astra",
+      status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/work", worktree: true, branch: "iolaus/r1-work",
+      createdFromRef: "origin/main", createdFromOid: "afd39bc1234567890",
+    })
+    await setup.flush()
+    let screen = setup.captureCharFrame()
+    assert.match(screen, /Base\s+origin\/main @ afd39bc/)
+    assert.equal((screen.match(/\bBase\b/g) ?? []).length, 1)
+    const baseLine = setup.captureSpans().lines.find((l) => l.spans.some((s) => s.text.includes("origin/main")))!
+    const baseSpan = baseLine.spans.find((s) => s.text.includes("origin/main"))!
+    assert.ok(contrastRatio(baseSpan.fg, baseSpan.bg) >= 4.5, `${nextMode} Base provenance meets AA`)
+
+    // Borrowed target
+    setDetailNode({
+      id: "t1", title: "Borrowed ticket", kind: "agent", agent: "atlas", model: "openai/gpt-6-astra",
+      status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/live", worktree: true, branch: "task/live",
+      planTarget: { ownership: "borrowed", cleanupEligible: false, prBaseBranch: "main" },
+    })
+    await setup.flush()
+    screen = setup.captureCharFrame()
+    assert.match(screen, /Target\s+borrowed · kept on ship · PR → main/)
+    const targetLine = setup.captureSpans().lines.find((l) => l.spans.some((s) => s.text.includes("borrowed")))!
+    const targetSpan = targetLine.spans.find((s) => s.text.includes("borrowed"))!
+    assert.ok(contrastRatio(targetSpan.fg, targetSpan.bg) >= 4.5, `${nextMode} Target provenance meets AA`)
+    samples.push(`NODE_DETAILS_BORROWED ${nextMode}\n${screen.split("\n").slice(0, 12).join("\n")}`)
+
+    // Created target with base + PR
+    setDetailNode({
+      id: "t2", title: "Created ticket", kind: "agent", agent: "atlas", model: "openai/gpt-6-astra",
+      status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/plan", worktree: true, branch: "iolaus/plan",
+      planTarget: { ownership: "created", cleanupEligible: true, baseRef: "origin/master", reviewBaseOid: "81b19acdeadbeef", prBaseBranch: "master" },
+    })
+    await setup.flush()
+    screen = setup.captureCharFrame()
+    assert.match(screen, /Target\s+origin\/master @ 81b19ac · PR → master/)
+    assert.doesNotMatch(screen, /\bBase\b/)
+
+    // Plain node omits Base/Target completely
+    setDetailNode({
+      id: "plain", title: "Plain node", kind: "agent", agent: "quick", model: "openai/gpt-6-astra",
+      status: "completed", attempt: 1, dependsOn: [], directory: "/repos/home",
+    })
+    await setup.flush()
+    screen = setup.captureCharFrame()
+    assert.doesNotMatch(screen, /\bBase\b|\bTarget\b/)
+  }
+
+  const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
+  if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/homerepo-renderer-samples.txt`, samples.join("\n\n")) }
+  console.log("HOMEREPO_DIALOG_RENDER_PASS: HomeRepoDialog dark/light 150/94/70/40 zero-overflow & AA contrast; F2 filter/navigation/refresh/unbind/empty; HomeRepoEntry idle/hover/click; NodeDetails Base/Target provenance")
+} finally {
+  await setup.dispose()
+  assert.equal(renderer.listenerCount("capabilities"), 0, "all capability listeners retire on unmount")
+  assert.equal(renderer.listenerCount("frame"), 0, "all frame listeners retire on unmount")
+}

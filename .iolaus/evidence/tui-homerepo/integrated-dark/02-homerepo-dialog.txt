@@ -1,0 +1,40 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃  QA_PINNED_FLOW
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                        ▼ Iolaus                            1
+     QA_DONE
+                                                                                                                                                            ─
+       All 5  Warnings 3  Bound 2                                                                                                                        ✕  s
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     @repo-a · main · jj · wt · ⚠ main on feat/wip-main · main dirty(1) ───────────────────────────────────────────────────────────────────────────────────
+     › ⚠ feat/wip-main                                                                                                     main   off-prod   dirty(1)   ↑1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a
+       ⎇ task/live                                                                                                                       merged   set:live
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt/live
+       × iolaus/old-plan                                                                                                             stale   plan:old-plan
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homere...dence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt/gone · stale binding
+     @repo-b · main · ⚠ main on feat/local-head ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+       ⚠ feat/local-head                                                                                                                   main   off-prod
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b
+       ⎇ iolaus/e24abe23-work                                                                                                                  merged   ↓1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iola...i-homerepo/integrated-dark/sandbox-SpSqpz/repo-b-wt/iolaus-e24abe23-work
+
+     ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/home-repo:main    15 (0%) · $0.00  ctrl+p commands    /…/inte…/sandbox-SpSqpz/home-repo:main
+

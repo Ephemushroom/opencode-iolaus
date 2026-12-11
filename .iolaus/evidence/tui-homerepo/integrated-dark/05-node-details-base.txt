@@ -1,0 +1,40 @@
+ • QA_DONE                       +
+                                                                                                             ┃                                               ┃
+  ┃                                                                                                          ┃  Iolaus Home Repo                          x  ┃
+  ┃                                                                                                                                                          ┃
+  ┃   ‹ All flows                                                                                                                                        ✕   ┃
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  ┃
+     ✓  ◈ Flow  Pinned base QA  ━━━━━━ 1/1 · done in 1s
+
+        ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓     ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › work                                   ┃     │ ✓ work · Pinned worker                                                                  →   »  │ 1
+        ┃ Pinned worker                            ┃     │  Result    Task                                                                                │
+        ┃  ⎇ iolaus/e24abe23-work                  ┃     │ ────────────────────────────────────────────────────────────────────────────────────────────── │ ─
+        ┃ ◎ quick                                  ┃     │  Status    Done · quick · ◎ openai/gpt-5.5                                                     │ s
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛     │  Dir       /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/          │
+                                                         │            evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b-wt/iolaus-e24abe23-     │
+                                                         │            work                                                                                │
+                                                         │  Base      origin/main @ 6315143                                                               │
+                                                         │                                                                                                │
+                                                         │ QA_DONE                                                                                        │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+                                                         │                                                                                                │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/home-repo:main    15 (0%) · $0.00  ctrl+p commands    /…/inte…/sandbox-SpSqpz/home-repo:main
+

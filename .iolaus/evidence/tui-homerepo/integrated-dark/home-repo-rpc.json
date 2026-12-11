@@ -1,0 +1,112 @@
+{
+  "homeRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/home-repo",
+  "isHomeRepo": true,
+  "syncStatus": "ok",
+  "observedAt": 1797001391379,
+  "repositories": [
+    {
+      "alias": "repo-a",
+      "commonDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a/.git",
+      "mainRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a",
+      "containerDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt",
+      "prodBranch": "main",
+      "mainBranch": "feat/wip-main",
+      "mainOffProd": true,
+      "mainDirtyCount": 1,
+      "tags": [
+        "api"
+      ],
+      "colocatedJj": true,
+      "worktrunkReady": true,
+      "worktrees": [
+        {
+          "path": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a",
+          "role": "main",
+          "branch": "feat/wip-main",
+          "headOid": "3025dbf4baeae576646bdac8dfb49210769b9e45",
+          "detached": false,
+          "missing": false,
+          "outsideContainer": true,
+          "dirtyCount": 1,
+          "mergedInProd": false,
+          "ahead": 1,
+          "bindings": [],
+          "claims": []
+        },
+        {
+          "path": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt/live",
+          "role": "linked",
+          "branch": "task/live",
+          "headOid": "99a1899a4dc1a9c367c9f34e94467180ad95c3ad",
+          "detached": false,
+          "missing": false,
+          "outsideContainer": false,
+          "dirtyCount": 0,
+          "mergedInProd": true,
+          "worktreeSet": "live",
+          "bindings": [
+            {
+              "scopeKind": "task",
+              "scopeKey": "live",
+              "boundPath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt/live",
+              "branch": "task/live",
+              "worktreeGitDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a/.git/worktrees/live",
+              "stale": false
+            }
+          ],
+          "claims": []
+        }
+      ],
+      "staleBindings": [
+        {
+          "scopeKind": "plan",
+          "scopeKey": "old-plan",
+          "boundPath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a-wt/gone",
+          "branch": "iolaus/old-plan",
+          "worktreeGitDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-a/.git/worktrees/gone",
+          "stale": true
+        }
+      ]
+    },
+    {
+      "alias": "repo-b",
+      "commonDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b/.git",
+      "mainRoot": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b",
+      "containerDir": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b-wt",
+      "prodBranch": "main",
+      "mainBranch": "feat/local-head",
+      "mainOffProd": true,
+      "mainDirtyCount": 0,
+      "worktrees": [
+        {
+          "path": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b",
+          "role": "main",
+          "branch": "feat/local-head",
+          "headOid": "9cbce2a7c89a19446bd07ccb93dff9e41a99dca8",
+          "detached": false,
+          "missing": false,
+          "outsideContainer": true,
+          "dirtyCount": 0,
+          "mergedInProd": true,
+          "bindings": [],
+          "claims": []
+        },
+        {
+          "path": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/repo-b-wt/iolaus-e24abe23-work",
+          "role": "linked",
+          "branch": "iolaus/e24abe23-work",
+          "headOid": "6315143363615cb368c58c6061ff663a189a41f5",
+          "detached": false,
+          "missing": false,
+          "outsideContainer": false,
+          "dirtyCount": 0,
+          "mergedInProd": true,
+          "behind": 1,
+          "bindings": [],
+          "claims": []
+        }
+      ],
+      "staleBindings": []
+    }
+  ]
+}

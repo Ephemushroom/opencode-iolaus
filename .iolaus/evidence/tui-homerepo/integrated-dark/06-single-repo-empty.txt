@@ -1,0 +1,40 @@
+   New session                   +
+
+                                                                                                                        New session - 2026-12-11T15:03:11.
+                                                                                                                        416Z
+
+                                                                                                                        ▼ Iolaus
+                                                                                                                        No active flows
+
+
+
+
+
+
+
+
+
+
+       All 0  Warnings 0  Bound 0                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+     No local references configured in this workspace.
+
+     ↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll · Esc close
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iola…/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/single-repo:main  shift+tab agents  ctrl+p commands    /…/in…/sandbox-SpSqpz/single-repo:main
+

@@ -1,0 +1,50 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "themeMode": "dark",
+  "pluginSha256": "b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b",
+  "tuiSha256": "4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33",
+  "buildSha256": {
+    "index.js": "b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b",
+    "tui.js": "4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33",
+    "prompts.js": "21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca"
+  },
+  "results": [
+    {
+      "name": "Home Repo sidebar renders symmetric Worktrees count without truncation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog renders H3 tray, repo headers, warnings, and clean rows",
+      "verdict": "PASS",
+      "themeMode": "dark"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Fresh Home Repo shows Worktrees before any Flow exists",
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true,
+    "processesStopped": true
+  },
+  "mockErrors": []
+}

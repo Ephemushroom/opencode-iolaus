@@ -67,6 +67,22 @@ function fixture(worktrunk?: HomeRepoHost["worktrunk"]) {
 const repo = { reference: "repo" }
 const scope = { task: "test" }
 
+test("mutation notifications follow set creation and cleanup, never reads or dry runs", async () => {
+  const f = fixture()
+  const changes: boolean[] = []
+  f.host.onChanged = async () => { changes.push(Boolean(f.store.getActiveWorktreeSet(f.home, "notice"))) }
+  expect((await f.call("create_set", { task: "notice", branch: "task/notice", repos: [{ repo }], hydrate: false })).ok).toBe(true)
+  expect(changes).toEqual([true])
+  expect((await f.call("status", {})).ok).toBe(true)
+  expect((await f.call("remove", { task: "notice", dryRun: true })).ok).toBe(true)
+  expect((await f.call("prune", {})).ok).toBe(true)
+  expect(changes).toEqual([true])
+  expect((await f.call("remove", { task: "notice", deleteBranch: false })).ok).toBe(true)
+  expect(changes).toEqual([true, false])
+  expect((await f.call("prune", { dryRun: false })).ok).toBe(true)
+  expect(changes).toEqual([true, false, false])
+})
+
 function setFixture() {
   const first = fixture(), second = fixture(), third = fixture()
   const names = ["shared", "api", "web"], all = [first, second, third]

@@ -222,6 +222,8 @@ await tools.flow.start({
 | 上下文 | 按键 / 操作 | 行为 |
 | --- | --- | --- |
 | 全局 / 侧边栏 | `<leader>d`（或命令面板） | 打开当前活跃或待处理的 Flow 详情，或打开 **All Flows** 列表（`Iolaus Flow: show details` / `Iolaus Flow: all flows`） |
+| 全局 / 侧边栏 | `<leader>h`（或命令面板 / 侧边栏） | 按需打开 **Home Repo Worktrees** 弹窗（`Iolaus Home Repo: worktrees`；仅在存在本地引用仓库时于侧边栏显示 `⎇ Worktrees` 入口） |
+| Home Repo 弹窗 | `j` / `k`（或 `↑` / `↓`）、`f`、`r`、`u` | 选择工作树/过期绑定、循环筛选（`All` / `Warnings` / `Bound`）、刷新实时 Git + DB 状态（`r`），或仅解绑元数据（`u`，不改动 Git 或文件） |
 | 侧边栏 / 输入栏 | 点击运行项或节点 | 打开 Flow 弹窗（点击侧边栏节点会直接展开对应节点详情） |
 | All Flows 列表 | `j` / `k`（或 `↑` / `↓`）、`PgUp` / `PgDn` | 上下选择运行项 / 半页滚动 |
 | All Flows 列表 | `Enter` / `o` | 打开所选运行项 |
@@ -237,6 +239,8 @@ await tools.flow.start({
 | Flow 弹窗 | `PgUp` / `PgDn` | 滚动详情面板（详情打开时）或滚动流程图（详情关闭时） |
 | Flow 弹窗 | `Backspace` / `h` | 从窄屏详情页返回流程图，或返回 All Flows 列表 |
 | 任意弹窗 | `Esc` | 先关闭详情面板返回流程图；再次按 `Esc` 关闭弹窗并恢复输入草稿与光标位置 |
+
+Home Repo 入口与 **All flows** 使用相同的凸起条样式，随侧边栏局部折叠一起隐藏；即使尚无 Flow 也可使用，单仓工作区不增加任何侧边栏元素。按需打开的 Worktrees 弹窗仅显示有意义的信号：`set:<任务>`（替代重复的任务绑定）、非零生产分支偏移（`↑2↓1`），以及低调的仓库标识 `jj` / `wt`。`wt` 仅在 Worktrunk 二进制可用、有效模式未关闭且存在 `.worktreeinclude` 时显示，表示就绪而非已完成依赖复制。RPC 同时返回配置的仓库标签。`Bound` 包含没有绑定的活跃工作树集合；`u` 只解除绑定，不改变集合成员或文件。Flow 节点详情只显示一条计划来源 `Target` 或规范化的 `Base`，并保留可选的 `Set`、`VCS`、`Hydrate` 元数据。
 
 ## 5. 多仓库协同（Home Repo）
 

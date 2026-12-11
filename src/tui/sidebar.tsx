@@ -3,10 +3,10 @@ import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import { trace } from "../shared/trace"
 import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { pixelCapsuleCols, type CapsuleAlign } from "./capsule-raster"
-import { openDagDialog, openDagListDialog } from "./dialogs"
+import { openDagDialog, openDagListDialog, openHomeRepoDialog } from "./dialogs"
 import { useDagData, useNow } from "./hooks"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
-import { AllFlowsEntry } from "./list-chrome"
+import { AllFlowsEntry, HomeRepoEntry } from "./list-chrome"
 import { measureCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
 import { resolveModelFamily } from "./model-icons"
@@ -134,6 +134,7 @@ function RecentCard(props: CardProps & { readonly marginTop: number }) {
 export function SidebarView(props: SurfaceProps & {
   readonly runs: readonly DagViewRun[]; readonly total: number; readonly now: number; readonly status: string; readonly error?: string
   readonly open: (runID: string, nodeID?: string) => void; readonly openList: () => void
+  readonly homeRepo?: { readonly references: number }; readonly openHomeRepo?: () => void
 }) {
   const [folded, setFolded] = createSignal(false)
   const [hovered, setHovered] = createSignal(false)
@@ -162,6 +163,7 @@ export function SidebarView(props: SurfaceProps & {
       <Show when={groups().finished.length}><text marginTop={1} height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
       <For each={groups().finished}>{(run, index) => <RecentCard marginTop={index() > 0 ? 1 : 0} context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={props.total > 0}><box marginTop={1}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></box></Show>
+      <Show when={(props.homeRepo?.references ?? 0) > 0}><box marginTop={1}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></box></Show>
     </Show>
   </box>
 }
@@ -172,5 +174,6 @@ export function DagSidebar(props: { readonly sessionID: string; readonly context
   const now = useNow(200)
   const theme = createMemo(() => ({ ...props.context.theme, background: { ...props.context.theme.background, base: props.context.theme.background.raised.base } }))
   return <SidebarView context={props.context} theme={theme()} runs={runs()} total={state().total} status={state().status} error={state().error} now={now()}
+    homeRepo={state().homeRepo} openHomeRepo={() => openHomeRepoDialog(props.context, props.sessionID)}
     open={(runID, nodeID) => openDagDialog(props.context, props.sessionID, runID, nodeID)} openList={() => openDagListDialog(props.context, props.sessionID)} />
 }
