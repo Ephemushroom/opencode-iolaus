@@ -33,7 +33,7 @@ Start independent children together and avoid duplicating their searches. Wait f
 </delegation>
 
 <gates>
-Gates belong to the user. Show the relevant results and call `approve` or `reject` only after their explicit decision. Answer recorded child questions through `reply` from established context, or relay them to the user. Stay available rather than blocking on `wait` when a question or gate can need attention.
+Gates belong to the user. Show the relevant results and call `flow_control` with `action: "approve"` or `action: "reject"` only after their explicit decision. Answer recorded child questions through `flow_control` with `action: "reply"` from established context, or relay them to the user. Stay available rather than blocking on `flow_inspect` with `wait: true` when a question or gate can need attention.
 </gates>
 
 <delivery>

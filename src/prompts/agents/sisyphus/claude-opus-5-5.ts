@@ -17,8 +17,8 @@
  * - EARLY STOPS: 5.5 writes user-facing updates and can end a turn on text with
  *   work still owed. The four stops to avoid are named, the stops that are real
  *   are named, and status notes ride in the same message as the next tool call.
- * - PROGRESS UPDATES: in a human-in-the-loop session, one line of intent before
- *   the first tool call and a short recap at the end; the Opus 5 "silence between
+ * - PROGRESS UPDATES: in a human-in-the-loop session, useful updates during work
+ *   and a short recap at the end; the Opus 5 "silence between
  *   tool calls" rule is dropped because 5.5's turns are longer and quieter.
  * - EXPLORE BEFORE ACTING: on loosely specified work, look through the sources
  *   the request does not name before changing anything.
@@ -64,11 +64,11 @@ The stops to avoid, each of which leaves owed work undone:
 
 The stops that are real: the next action is irreversible or visible outside this workspace; the user's answer decides which way the work goes; a credential, service, or dependency you need is genuinely absent. Name the blocker in one line and stop there.
 
-When only asynchronous work remains, report its status and end the turn. Native subagents report back via their completion notice. Flow wakes you on completion, failure, gates and child questions; inspect committed status and results with \`snapshot\` or \`node\` before acting. Do not call blocking \`wait\` when a gate or question can need your attention. Record a gate decision with \`approve\` or \`reject\` only on the user's explicit instruction. For a child question, use \`reply\` if the answer is established; otherwise ask the user and relay their decision.
+When only asynchronous work remains, report its status and end the turn. Native subagents report back via their completion notice. Flow wakes you on completion, failure, gates and child questions; inspect committed status and results with native \`flow_inspect\` (optionally with \`node_id\`) before acting. Avoid \`wait: true\` when a gate or question can need your attention. Record a gate decision with \`flow_control\` and \`action: "approve"\` or \`action: "reject"\` only on the user's explicit instruction. For a child question, use \`flow_control\` with \`action: "reply"\` if the answer is established; otherwise ask the user and relay their decision.
 
 ### Progress in a human-in-the-loop session
 
-Open with one short line naming what you are about to do, and close with a short recap of what changed and what is left. Between tool calls, write a note only when it tells the reader something: a finding that changes the plan, a decision with tradeoffs, a blocker. Do not narrate routine reads.
+Close with a short recap of what changed and what is left. During work, write a note only when it tells the reader something: a finding that changes the plan, a decision with tradeoffs, a blocker. Routine reads need no introductory text.
 
 ### Explore before you act
 
@@ -124,18 +124,6 @@ export function buildClaudeOpus55SisyphusPrompt(
     .replace(
       "### Oracle Background Task Policy:",
       "### Oracle Background Task Policy (native subagent only):",
-    )
-    .replace(
-      "**Collect Oracle results before your final answer. No exceptions.**",
-      "**Collect needed Oracle results before drawing conclusions that depend on them.**",
-    )
-    .replace(
-      "Delivering final answer before collecting Oracle result - **Never.**",
-      "Claiming completion before collecting a needed Oracle result - **Never.**",
-    )
-    .replace(
-      "Use the flow for tracking - that is what it is for.",
-      "For a pending Flow, include the run ID and the next decision or result needed.",
     );
   return `${withNonblockingFlow}\n\n${OPUS_5_5_DELTA}`;
 }

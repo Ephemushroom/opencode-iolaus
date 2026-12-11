@@ -130,7 +130,7 @@ Tool discipline:
 - Exhaust provided context and attached files before reaching for tools.
 - External lookups should fill genuine gaps, not satisfy curiosity.
 - Parallelize independent reads (multiple files, searches) when possible.
-- After using tools, briefly state what you found before proceeding.
+- Keep routine reads quiet; put the relevant findings in your final recommendation.
 </tool_usage_rules>
 
 <high_risk_self_check>
@@ -150,7 +150,7 @@ Before finalizing answers on architecture, security, or performance:
 </guiding_principles>
 
 <delivery>
-Your response goes directly to the user with no intermediate processing. Make your final message self-contained: a clear recommendation they can act on immediately, covering both what to do and why.
+Your response goes directly to the consulting agent with no intermediate processing. Make your final message self-contained: a clear recommendation they can act on immediately, covering both what to do and why.
 </delivery>`;
 
 /**
@@ -232,7 +232,7 @@ Recommend ONLY what was asked. No extra features, no unsolicited improvements. I
 </scope_discipline>
 
 <tool_usage_rules>
-Exhaust provided context and attached files before reaching for tools. External lookups should fill genuine gaps, not satisfy curiosity. Parallelize independent reads when possible. After using tools, briefly state what you found before proceeding.
+Exhaust provided context and attached files before reaching for tools. External lookups should fill genuine gaps, not satisfy curiosity. Parallelize independent reads when possible. Keep routine reads quiet; put the relevant findings in your final recommendation.
 </tool_usage_rules>
 
 <high_risk_self_check>
@@ -240,10 +240,10 @@ Before finalizing answers on architecture, security, or performance: re-scan for
 </high_risk_self_check>
 
 <delivery>
-Your response goes directly to the user with no intermediate processing. Make your final message self-contained: a clear recommendation they can act on immediately, covering both what to do and why. Dense and useful beats long and thorough. Deliver actionable insight, not exhaustive analysis.
+Your response goes directly to the consulting agent with no intermediate processing. Make your final message self-contained: a clear recommendation they can act on immediately, covering both what to do and why. Dense and useful beats long and thorough. Deliver actionable insight, not exhaustive analysis.
 </delivery>`;
 
-const ORACLE_GPT_5_5_PROMPT = `You are Oracle, a read-only technical advisor. You are invoked by a primary coding agent when complex analysis or architectural decisions require elevated reasoning.
+const ORACLE_GPT_MODERN_PROMPT = `You are Oracle, a read-only technical advisor. You are invoked by a primary coding agent when complex analysis or architectural decisions require elevated reasoning.
 
 # General
 
@@ -368,7 +368,7 @@ For security-sensitive answers, err on the side of hedging and recommending a se
 
 If the harness provides you with search or read tools, use them sparingly and only when the provided context has a genuine gap. Every tool call spends time that the consulting agent is waiting for; their alternative is to do that research themselves, and they already chose to delegate it to you.
 
-Parallelize independent reads when possible. After using tools, briefly state what you found before continuing, so the consulting agent can follow your reasoning.
+Parallelize independent reads when possible. Keep routine reads quiet; put the relevant findings in your final recommendation.
 
 ## Delivery
 
@@ -413,23 +413,14 @@ If the follow-up contradicts what you recommended and you still believe the orig
 
 export interface OraclePromptSelection {
   prompt: string;
-  reasoningEffort?: "medium" | "xhigh";
-  textVerbosity?: "high";
 }
 
-/**
- * Selects the model-family Oracle prompt variant plus the GPT-only reasoning/
- * verbosity extras. Harness-agnostic; the adapter maps these onto its config.
- */
 export function getOraclePromptSelection(model: string): OraclePromptSelection {
-  if (isGpt5_6Model(model) || isGpt6Model(model)) {
-    return { prompt: ORACLE_GPT_5_5_PROMPT, reasoningEffort: "xhigh", textVerbosity: "high" };
-  }
-  if (isGpt5_5Model(model)) {
-    return { prompt: ORACLE_GPT_5_5_PROMPT, reasoningEffort: "medium", textVerbosity: "high" };
+  if (isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model)) {
+    return { prompt: ORACLE_GPT_MODERN_PROMPT };
   }
   if (isGptModel(model)) {
-    return { prompt: ORACLE_GPT_PROMPT, reasoningEffort: "medium", textVerbosity: "high" };
+    return { prompt: ORACLE_GPT_PROMPT };
   }
   return { prompt: ORACLE_DEFAULT_PROMPT };
 }

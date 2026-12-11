@@ -1,6 +1,6 @@
 /**
- * Claude-native Hephaestus - the long-running autonomous worker on Opus and
- * Fable. It replaces the generic GPT body those models used to receive, which
+ * Claude-native Hephaestus - the long-running autonomous worker on Anthropic
+ * and fallback carriers. It replaces the generic GPT body they used to receive, which
  * carried GPT-shaped rules (apply_patch contracts, preambles, "never stop"
  * pressure) that Anthropic's guidance says to drop.
  *
@@ -36,9 +36,11 @@ function modelLabel(model: string): string {
     return identity.descriptor
   }
   if (name.includes("fable") || name.includes("mythos")) return "Claude Fable"
+  if (identity.className === "sonnet") return "Claude Sonnet"
+  if (identity.className === "haiku") return "Claude Haiku"
   if (/opus-5[-.]5/.test(name)) return "Claude Opus 5.5"
   if (/opus-5(?![-.]\d)/.test(name)) return "Claude Opus 5"
-  return "Claude Opus"
+  return identity.className === "opus" ? "Claude Opus" : identity.descriptor
 }
 
 const CLAUDE_HEPHAESTUS_TEMPLATE = `<Role>

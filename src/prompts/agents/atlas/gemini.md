@@ -31,7 +31,7 @@ Start independent children together. While they run, work only on non-overlappin
 </delegation>
 
 <gates>
-The user decides every gate. Inspect the run and present its results, then call `approve` or `reject` only on their explicit decision. Use `reply` for recorded child questions when established context suffices; otherwise relay the question. Avoid `wait` when it would block you from handling questions or gates.
+The user decides every gate. Inspect the run and present its results, then call `flow_control` with `action: "approve"` or `action: "reject"` only on their explicit decision. Use `flow_control` with `action: "reply"` for recorded child questions when established context suffices; otherwise relay the question. Avoid `flow_inspect` with `wait: true` when it would block you from handling questions or gates.
 </gates>
 
 <delivery>

@@ -10,13 +10,16 @@ import { agentMarker, categoryMarker } from "../src/host/registration"
 import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
 import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
 import { buildGeminiSisyphusPrompt } from "../src/prompts/agents/sisyphus/gemini"
-import { buildDynamicHephaestusPrompt } from "../src/prompts/agents/hephaestus/route"
-import { buildSisyphusJuniorPrompt } from "../src/prompts/agents/junior/route"
+import { buildGeminiHephaestusPrompt } from "../src/prompts/agents/hephaestus/gemini"
+import { buildDynamicHephaestusPrompt, getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
+import { buildSisyphusJuniorPrompt, getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
+import { buildGpt6AstraSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-6-astra"
+import { buildGpt55SisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-5-5"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
-import { buildDelegationTable } from "../src/prompts/sections/dynamic-agent-core-sections"
+import { buildDelegationTable, buildParallelDelegationSection } from "../src/prompts/sections/dynamic-agent-core-sections"
 import { buildCategorySkillsDelegationGuide } from "../src/prompts/sections/dynamic-agent-category-skills-guide"
 import type { AvailableCategory, AvailableSkill } from "../src/prompts/sections/dynamic-agent-prompt-types"
-import { renderAgent, renderCategory, renderMode } from "../src/prompts/render"
+import { bindNative, renderAgent, renderCategory, renderMode } from "../src/prompts/render"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
 import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
@@ -24,6 +27,10 @@ import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/
 import { homerepoSkill } from "../src/skills"
 import { PLAN_FORMAT } from "../src/config/plan-format"
 import { ROLE_CONTRACTS } from "../src/roles/contract"
+import { MUTATION_TOOLS } from "../src/config/verification"
+import { ORACLE_PROMPT_METADATA } from "../src/prompts/agents/specialists/oracle"
+import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
+import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
 
 /**
  * The failure this guards against: a prompt told the model to call `todowrite`
@@ -49,6 +56,8 @@ const ABSENT = [
   // There is no `plan` agent in the catalog, and goal tools are Hephaestus-only.
   // Commit discipline belongs to the user's authorization, not to a mode prompt.
   /agent:\s*"plan"/, /\bplan agent\b/i, /\bCommit frequently\b/,
+  /\bapply_patch\b/, /\blsp\s+(?:clean|checks)\b/i, /\bcreate todos\b/i, /\bvia Bash\b/, /\bUse Bash\b/,
+  /background task IDs/, /Use the flow for (?:progress )?tracking/, /\btaskId\b/,
 ]
 
 function expectNoAbsentTools(text: string, where: string, goalOwner = false) {
@@ -274,6 +283,86 @@ test("every Sisyphus family receives the flow rule and no dead tool", () => {
   }
 })
 
+test("prompt tool modernization retains mutation compatibility and registered lane IDs", () => {
+  expect(MUTATION_TOOLS.has("apply_patch")).toBe(true)
+  for (const model of ["openai/gpt-5.4", "openai/gpt-5.5"]) {
+    const owner = renderAgent("sisyphus", { model })
+    const worker = renderAgent("sisyphus-junior", { model })
+    expect(owner).not.toMatch(/`(?:deep|git|Read)`|likely git|`final` channel/)
+    expect(owner).toContain("`shell`")
+    expect(worker).not.toMatch(/the flow you started|mode[^\n]*\bdeep,/)
+  }
+})
+
+test("Atlas gates use native Flow operations in every variant", () => {
+  for (const model of ["openai/gpt-5.5", "google/gemini-4", "custom/unknown-model", "anthropic/claude-opus-4-7", "anthropic/claude-opus-5-5"]) {
+    const gates = renderAgent("atlas", { model }).match(/<gates>([\s\S]*?)<\/gates>/)![1]
+    expect(gates).toContain("flow_control")
+    for (const action of ["approve", "reject", "reply"]) expect(gates).toContain(`action: "${action}"`)
+    expect(gates).toContain("flow_inspect")
+    expect(gates).toContain("wait: true")
+    expect(gates).not.toMatch(/`(?:approve|reject|reply|wait)`/)
+  }
+})
+
+test("Claude browser QA selects installed browser skills without assuming Playwright", () => {
+  for (const model of ["anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-fable-5", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5"]) {
+    for (const name of ["agent-browser", "browser-use", "playwright"]) {
+      const prompt = renderAgent("sisyphus", { model, skills: [{ name, description: "Browser QA", location: "user" }] })
+      const browser = prompt.split("**Web / browser / UI work**")[1].split("\n")[0]
+      expect(browser).toContain("skill({id})")
+      expect(browser).not.toContain("load the `playwright` skill")
+    }
+    expect(renderAgent("sisyphus", { model })).toContain("use the available browser automation surface")
+  }
+})
+
+test("Opus 5.5 deltas still replace their Opus 5 anchors", () => {
+  const agents = [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }]
+  const base = buildClaudeOpus5SisyphusPrompt("anthropic/claude-opus-5-5", agents)
+  const prompt = buildClaudeOpus55SisyphusPrompt("anthropic/claude-opus-5-5", agents)
+  for (const [before, after] of [
+    ["**SILENCE BETWEEN TOOL CALLS.**", "**PROGRESS NOTES, NOT NARRATION.**"],
+    ["3. **OVER-DELEGATION**", "3. **PARALLEL WORK**"],
+    ["1. Two or more open parts, one of them consuming another's output", "Creation is nonblocking; report the run ID."],
+    ["Task complete when ALL true:", "Before claiming completion, verify the requested outcome"],
+    ["- Oracle running → END YOUR RESPONSE", "- If a needed Oracle result is pending"],
+    ["### Oracle Background Task Policy:", "### Oracle Background Task Policy (native subagent only):"],
+  ]) {
+    expect(base).toContain(before)
+    expect(prompt).not.toContain(before)
+    expect(prompt).toContain(after)
+  }
+  const delta = prompt.split("<opus_5_5>")[1]
+  expect(delta).toContain("flow_inspect")
+  expect(delta).toContain("node_id")
+  expect(delta).not.toMatch(/`(?:snapshot|node|wait|approve|reject|reply)`/)
+  for (const action of ["approve", "reject", "reply"]) expect(delta).toContain(`action: "${action}"`)
+})
+
+test("planner and librarian prose respect their enforced tool boundaries", () => {
+  const planner = renderAgent("prometheus", { model: "openai/gpt-5.5" })
+  for (const artifact of ["GLOSSARY.md", "GLOSSARY-MAP.md"]) expect(planner).toContain(artifact)
+  expect(planner).toContain("including nested paths")
+  expect(planner).toContain("no shell")
+  expect(planner).not.toContain("no shell commands that change state")
+  const librarian = renderAgent("librarian", { model: "openai/gpt-5.5" })
+  expect(librarian).not.toContain("you have no shell")
+  expect(librarian).toContain("read-only inspection")
+  expect(librarian).toContain("tools.gh.*")
+})
+
+test("Metis research examples provide native subagent descriptions and valid objects", () => {
+  const prompt = renderAgent("metis", { model: "anthropic/claude-opus-5-5" })
+  const analysis = prompt.split("## PHASE 1: INTENT-SPECIFIC ANALYSIS")[1].split("## OUTPUT FORMAT")[0]
+  const calls = [...analysis.matchAll(/subagent\(\{agent: "(?:explore|librarian)"[^\n]+/g)]
+  expect(calls).toHaveLength(6)
+  for (const [call] of calls) {
+    expect(call).toMatch(/description: "[^"]+"/)
+    expect(call).toEndWith("})")
+  }
+})
+
 test("Gemini Sisyphus routes directly to its native body with shared delegation capabilities", () => {
   const agents = [{ name: "momus", description: "Reviewer", metadata: momusPromptMetadata }]
   const categories: AvailableCategory[] = [{ name: "quick", description: "Scoped implementation" }]
@@ -291,10 +380,65 @@ test("Gemini Sisyphus routes directly to its native body with shared delegation 
   }
 })
 
-test("Sisyphus variants do not require the legacy English intent declaration", () => {
-  for (const model of CONTRACT_MODELS) {
-    expect({ model, template: renderAgent("sisyphus", { model }).match(/I detect\s*\[/)?.[0] })
-      .toEqual({ model, template: undefined })
+test("worker, orchestrator and Explore prompts keep intent analysis internal", () => {
+  for (const model of [...CONTRACT_MODELS, "openai/gpt-5", "proxy-codex/gpt-6.2-astra"]) {
+    for (const agent of ["sisyphus", "hephaestus", "sisyphus-junior", "explore"] as const) {
+      const prompt = renderAgent(agent, { model, agents: [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }] })
+      expect({ model, agent, template: prompt.match(/I detect\s*\[|I read this as\s*\[|<analysis>/i)?.[0] })
+        .toEqual({ model, agent, template: undefined })
+      expect(prompt).not.toMatch(/announce[^\n]*before invocation|before the first tool call|State your read in one line before acting/i)
+    }
+  }
+})
+
+test("Gemini Hephaestus receives the native worker body and shared capabilities", () => {
+  const agents = [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }]
+  const categories: AvailableCategory[] = [{ name: "quick", description: "Scoped implementation" }]
+  const skills: AvailableSkill[] = [{ name: "project-verification", description: "Project checks", location: "project" }]
+  const body = buildGeminiHephaestusPrompt(agents, [], skills, categories)
+  for (const model of GEMINI_MODELS) {
+    expect(getHephaestusPromptSource(model)).toBe("gemini")
+    const prompt = renderAgent("hephaestus", { model, agents, categories, skills })
+    expect(prompt).toEndWith(body)
+    expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills))
+    expect(prompt).toContain(buildDelegationTable(agents))
+    expect(prompt).toContain(buildIolausFlowSection({ worker: true }))
+    expectNoAbsentTools(prompt, `Gemini Hephaestus ${model}`)
+    expect(prompt).not.toMatch(/GPT|I detect|before the first tool|<Iolaus_Flow>/)
+  }
+})
+
+test("legacy parallel pressure contributes nothing for any model family", () => {
+  for (const model of [...CONTRACT_MODELS, "custom/unknown-model"]) {
+    expect(buildParallelDelegationSection(model, [{ name: "deep-low", description: "Implementation" }])).toBe("")
+  }
+})
+
+test("Astra Junior routes to its dedicated worker body and preserves inline append contracts", () => {
+  for (const model of ["openai/gpt-6-astra", "openai-codex/gpt-6-astra-fast", "proxy-codex/gpt-6.2-astra"]) {
+    expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-6-astra")
+    expect(buildSisyphusJuniorPrompt(model)).toBe(buildGpt6AstraSisyphusJuniorPrompt(undefined, model))
+    expect(buildSisyphusJuniorPrompt(model)).not.toBe(buildGpt55SisyphusJuniorPrompt(undefined, model))
+    const append = '<Category_Context name="quick">Scoped work</Category_Context>'
+    const prompt = buildSisyphusJuniorPrompt(model, append)
+    expect(prompt).toEndWith(append)
+    expect(prompt).toContain(buildIolausFlowSection({ worker: true }))
+    expect(prompt).toContain("Use `patch` for file edits")
+    expect(prompt).not.toMatch(/tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
+    expect(() => buildSisyphusJuniorPrompt(model, "file://task.md")).toThrow("inline text")
+  }
+  for (const model of ["openai/gpt-6", "proxy-codex/gpt-6.2-sol", "openai/gpt-5.6", "openai/gpt-5.5"]) {
+    expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-5-5")
+    expect(buildSisyphusJuniorPrompt(model)).toBe(buildGpt55SisyphusJuniorPrompt(undefined, model))
+  }
+})
+
+test("Oracle variants deliver their recommendation to the consulting agent without routine tool narration", () => {
+  for (const model of ["anthropic/claude-opus-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-6-astra"]) {
+    const prompt = renderAgent("oracle", { model })
+    expect(prompt).toContain("directly to the consulting agent")
+    expect(prompt).not.toContain("directly to the user")
+    expect(prompt).not.toMatch(/After using tools, briefly state/)
   }
 })
 
@@ -360,7 +504,7 @@ test("routing uses the task ladder and documents review-free and evidence contra
 })
 
 test("owner contracts distinguish waking notices from silent ones and reply from steering", () => {
-  for (const contract of [nativeBindings(true), buildIolausFlowSection()]) {
+  for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
     expect(contract).toMatch(/completion, failure, gates.*child questions.*wake.*owner/i)
     expect(contract).toMatch(/cancellation and owner-model rescue.*(?:without waking|do not wake)/i)
     expect(contract).toContain("waiting_input")
@@ -381,7 +525,7 @@ test("owner contracts distinguish waking notices from silent ones and reply from
 })
 
 test("review contracts document default inference, explicit opt-out and directory handoffs", () => {
-  for (const contract of [nativeBindings(true), buildIolausFlowSection()]) {
+  for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
     for (const text of ["review: true", "loop.review", "sessionFrom: false", 'reviewSessionMode: "fresh"', 'reviewSessionMode: "same-session"', "session.move", "worktree: true", "hyperplan", "team"])
       expect(contract).toContain(text)
     expect(contract).not.toContain('default to "fresh"')
@@ -389,8 +533,8 @@ test("review contracts document default inference, explicit opt-out and director
 })
 
 test("Home Repo contracts resolve existing task worktrees and verify fresh branch bases", () => {
-  for (const contract of [buildIolausFlowSection(), nativeBindings(true)]) {
-    const routing = contract.split("\n\n").find((paragraph) => paragraph.includes("Home Repo"))!
+  for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
+    const routing = contract.split("\n\n").find((paragraph) => paragraph.startsWith("Home Repo flows"))!
     expect(routing).toBeDefined()
     expect(routing).toMatch(/Before writing.*`git -C <ref> worktree list` or task\/plan context rather than assuming its main checkout is the active task branch/)
     expect(routing).toMatch(/existing task worktree, pass `directory: "<abs-worktree-path>"` \(optionally paired with `reference: "<alias>"`\) and omit `worktree: true`/)
@@ -401,6 +545,23 @@ test("Home Repo contracts resolve existing task worktrees and verify fresh branc
     expect(routing).toContain("permitted non-Flow implementation session")
     expect(routing).toContain("bindings do not override Flow targets")
     expectNoAbsentTools(routing, "Home Repo routing")
+  }
+})
+
+test("Flow cookbook stays concise and runtime operations have one authoritative source", () => {
+  const cookbook = buildIolausFlowSection()
+  const native = nativeBindings(true)
+  expect(cookbook.length).toBeLessThan(8_000)
+  expect(cookbook.length + native.length).toBeLessThan(28_598 * 0.75)
+  expect(cookbook).toContain("`iolaus-native-contract`")
+  for (const contract of [cookbook, native]) expect(contract).not.toMatch(/240_000|200K window|480K|120 messages|two completed compactions|legacy unpinned executions/)
+  for (const model of CONTRACT_MODELS) {
+    const composed = bindNative(renderAgent("sisyphus", { model }))
+    for (const marker of ["Gates automatically open a native approval form", "Home Repo flows can route", "Only the global rescue.ownerModel"]) {
+      expect(native).toContain(marker)
+      expect(cookbook).not.toContain(marker)
+      expect(composed.split(marker)).toHaveLength(2)
+    }
   }
 })
 

@@ -107,6 +107,35 @@ test("request model selects prompt while tools, model and other system parts are
   }
 })
 
+test("non-delegating agents receive native bindings without delegation guidance", async () => {
+  const fixture = registry()
+  await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
+  for (const name of AGENT_NAMES) {
+    const event = context(name)
+    await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
+    const binding = event.system[0].text.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)![1]
+    const delegates = evaluate("subagent", "*", fixture.agents.get(name)!.permissions) === "allow"
+    expect({ name, delegates: binding.includes("tools.flow.start") }).toEqual({ name, delegates })
+    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(delegates)
+    if (!delegates) expect(binding).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+  }
+})
+
+test("mode composition binds native and home contracts once for Iolaus and native agents", async () => {
+  const home = "<iolaus-home>Config: /test/iolaus.json; state: /test/iolaus.db</iolaus-home>"
+  for (const agent of ["sisyphus", "build"] as const) {
+    const event = context(agent)
+    event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\nDo the work` }] }]
+    await Effect.runPromise(composeContext(event, catalogs, parseOptions({}), home))
+    const text = event.system.map((part) => part.text).join("\n")
+    expect(text.match(/<iolaus-native-contract>/g)).toHaveLength(1)
+    expect(text.match(/<iolaus-home>/g)).toHaveLength(1)
+    expect(event.system.at(-1)!.text.includes("<iolaus-native-contract>")).toBe(agent === "build")
+    expect(event.system.at(-1)!.text).toContain('<iolaus-mode-dag template="ultrawork">')
+    expect(event.system[1].text).toBe("project guidance")
+  }
+})
+
 test("skill locations distinguish project files, user paths and virtual or packaged skills", () => {
   for (const [path, expected] of [
     ["/test/.agents/skills/layout/SKILL.md", "project"],

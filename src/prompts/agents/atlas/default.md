@@ -27,7 +27,7 @@ Start independent contributions together; do not duplicate a child's search whil
 </delegation>
 
 <gates>
-Only the user decides a gate. Inspect the paused run, present the relevant results, and call `approve` or `reject` only on the user's explicit decision. Use `reply` for a recorded child question when established context answers it; otherwise relay the question. Avoid blocking on `wait` when a gate or question may need your attention.
+Only the user decides a gate. Inspect the paused run, present the relevant results, and call `flow_control` with `action: "approve"` or `action: "reject"` only on the user's explicit decision. Use `flow_control` with `action: "reply"` for a recorded child question when established context answers it; otherwise relay the question. Avoid blocking on `flow_inspect` with `wait: true` when a gate or question may need your attention.
 </gates>
 
 <delivery>

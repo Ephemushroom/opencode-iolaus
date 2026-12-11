@@ -122,13 +122,15 @@ export function composeContext(
     const contract = ROLE_CONTRACTS[name]
     const routing = name === "sisyphus" && !selectedMode && FLOW_INSPECT_TOOL in event.tools &&
       !scheduledChild && session !== undefined && isTopLevel(session)
-    event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation: name !== "sisyphus-junior" && name !== "oracle" }) }
+    const delegation = !["sisyphus-junior", "oracle", "explore", "librarian", "multimodal-looker"].includes(name)
+    event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation }) }
     trace("iolaus.agent.rendered", { agent: name, model, sessionID: event.sessionID })
   }
   if (selectedMode) {
     const removed = dropNativeDefaultPrompt(event.system)
     const instruction = modeDagInstruction(selectedMode, userText)
-    event.system.push({ type: "text", text: bindNative(`${renderMode(selectedMode, model, name)}${instruction ? `\n\n${instruction}` : ""}`, homeText) })
+    const prompt = `${renderMode(selectedMode, model, name)}${instruction ? `\n\n${instruction}` : ""}`
+    event.system.push({ type: "text", text: index === -1 ? bindNative(prompt, homeText) : prompt })
     const directive = selectedMode === "ultrawork" ? parseUltraworkDirective(userText) : undefined
     trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   }
