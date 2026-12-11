@@ -75,6 +75,7 @@ import {
   runDialogHeaderLayout,
   runDialogReviewSummary,
   runHeaderTitle,
+  runObservedSuffix,
   runLabel,
   runDoingSummary,
   runHeadline,
@@ -366,16 +367,27 @@ test("dialog secondary row appears only for intervention, failure or abnormal co
   expect(showRunDoingSummary({ ...single, status: "cancelled", nodes: [node("work", "waiting_input")] })).toBe(false)
 })
 
-test("H2/C3 titles remove only scheduled prefixes, preserving sidebar/list labels", () => {
-  expect(runHeaderTitle(run)).toEqual({ title: run.name })
+test("H2 titles share kind, meaningful task and width-aware batch suffix without changing sidebar labels", () => {
+  expect(runHeaderTitle(run)).toEqual({ kind: "flow", parts: [{ text: run.name, markdown: true }], suffix: "" })
   expect(runLabel(run)).toBe(`Flow · ${run.name}`)
-  for (const observed of [
-    { ...run, observed: true },
-    { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" } as const },
-  ]) {
-    expect(runHeaderTitle(observed)).toEqual({ prefix: "Calls · ", title: runLabel(observed).slice(8) })
-    expect(runLabel(observed)).toMatch(/^Calls · /)
+  const calls: DagViewRun = { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" },
+    nodes: [node("migrate", "running", [], { title: "**Migrate** PC + Mobile" })] }
+  for (const width of [0, 99, 100, 150]) {
+    const suffix = width >= 100 ? " · 12345678" : ""
+    expect(runHeaderTitle(calls, width)).toEqual({ kind: "calls", parts: runDisplayTitleParts(calls), suffix })
+    expect(inlinePartsText(runHeaderTitle(calls, width).parts, true)).toBe("Migrate PC + Mobile")
+    expect(runObservedSuffix(calls, width)).toBe(suffix)
+    const multiple = { ...calls, nodes: [...calls.nodes, node("next", "pending")] }
+    expect(inlinePartsText(runHeaderTitle(multiple, width).parts, true)).toBe("Migrate PC + Mobile (+1)")
+    expect(runHeaderTitle(multiple, width).suffix).toBe(suffix)
+    const untitled = { ...calls, nodes: [node("unknown", "running")] }
+    expect(runHeaderTitle(untitled, width)).toEqual({ kind: "calls", parts: [{ text: "request 12345678" }], suffix: "" })
+    expect(runHeaderTitle({ ...untitled, observedBatch: undefined }, width)).toEqual({ kind: "calls", parts: [{ text: "historical aggregate" }], suffix: "" })
+    expect(runObservedSuffix({ ...calls, observed: false }, width)).toBe("")
   }
+  expect(runObservedSuffix({ ...calls, nodes: [node("named", "running", [], { title: "Inspect 12345678" })] }, 150)).toBe("")
+  expect(runLabel(calls)).toBe("Calls · request 12345678")
+  expect(runLabel({ ...calls, observedBatch: undefined })).toBe("Calls · historical aggregate")
 })
 
 test("dialog and composer clocks retain waiting/terminal wording but not redundant running", () => {

@@ -1,0 +1,45 @@
+   IOLAUS_TUI_QA_DONE              ↳ plan-review: IOLAUS_TUI_TAS +
+     Build · GPT-5.5 · 139ms · 5000.0 tok/s
+                                                                                                                        IOLAUS_TUI_QA_DONE
+  ┃
+  ┃  IOLAUS_TUI_HISTORY_4                                                                                               Context
+  ┃                                                                                                                     15 tokens
+                                                                                                                        0% used
+     ✓ execute                                                                                                          $0.01 spent
+     › flow.start [name=TUI history 4]
+                                                                                                                         Iolaus
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                         Recent
+     IOLAUS_TUI_QA_DONE                                                                                                  ✓ Calls · request Kzbp9CLz
+                                                                                                                           1/1 · done in 0s
+     Build · GPT-5.5 · 105ms · 5000.0 tok/s                                                                              ✓ Flow · TUI history 4
+                                                                                                                           1/1 · done in 0s
+
+      ‹ All flows                                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     ✓  ↳ Calls  Check TUI call history · Kzbp9CLz  ━━━━━━ 1/1 · done in 0s
+
+                                                          ┏━ ✓ Done ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃                                                       ┃ › #1 Check TUI call history              ┃
+  ┃                                                       ┃ ◎ quick                                  ┃
+  ┃                                                       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+
+
+     ↑/↓ select · Enter/click details · o session · Bksp list · PgUp/PgDn scroll · Esc close
+
+     Build · GPT-5.5 · 107ms · 5000.0 tok/s
+
+     ↳ Quick finished · Check TUI call history
+
+     IOLAUS_TUI_QA_DONE
+
+     Build · GPT-5.5 · 140ms · 5000.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/tui-dialog-header-divider/qa-tui/sandbox-zFbVjP/project:main  15 (0%) · $0.01  ctrl+p commands    /…/qa-tui/sandbox-zFbVjP/project:main
+

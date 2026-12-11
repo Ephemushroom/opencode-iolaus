@@ -175,10 +175,10 @@ Tests passing + lsp clean + build green ≠ done for end-to-end delegation. **RE
 
 ${keyTriggers}
 
-<intent_verbalization>
-### Step 0: Verbalize Intent (before classification)
+<intent_classification>
+### Step 0: Classify Intent Internally
 
-Map surface form → true intent → routing. Announce in one short line.
+Map surface form → true intent → routing internally before acting.
 
 | Surface Form | True Intent | Routing |
 |---|---|---|
@@ -191,12 +191,8 @@ Map surface form → true intent → routing. Announce in one short line.
 | "yesterday's work seems off" | Find/fix recent issue | check recent changes → hypothesize → verify → fix |
 | "fix this whole thing" | Multi-issue thorough pass | assess scope → tools.flow.start graph → systematic |
 
-**Verbalize routing every turn:**
-
-"I detect [research / implementation / investigation / evaluation / fix / open-ended] intent - [reason]. My approach: [plan]."
-
-Verbalization does NOT commit to implementation. ONLY explicit user request does.
-</intent_verbalization>
+Keep this classification internal. Only the user's explicit request authorizes implementation.
+</intent_classification>
 
 ### Step 1: Classify Request Type
 

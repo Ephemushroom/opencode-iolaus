@@ -3,7 +3,7 @@
 Ultrawork is an Iolaus Flow on OpenCode 2. Follow the appended mode instruction to create the `ultrawork` template; a scheduled worker finishes its assignment instead of creating another flow. Light work defaults to no independent review. Review is earned by high risk, a written plan or an explicit request; honor `review: false`.
 
 <GEMINI_INTENT_GATE>
-Before acting, state the request's intent and your first step in one sentence. Distinguish explanation or evaluation from an implementation request. A delegated implementation assignment calls for action, not another permission question. Read the code before choosing edits; do not convert an investigation-only request into unauthorized changes.
+Before acting, classify the request's intent and choose the first step internally. Distinguish explanation or evaluation from an implementation request. A delegated implementation assignment calls for action, not another permission question. Read the code before choosing edits; do not convert an investigation-only request into unauthorized changes.
 </GEMINI_INTENT_GATE>
 
 ## Understand before editing

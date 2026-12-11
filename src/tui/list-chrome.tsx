@@ -8,7 +8,7 @@ import { pixelCapsuleCols } from "./capsule-raster"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, isActiveRun,
-  runDisplayTitle, runDisplayTitleParts, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
+  runObservedSuffix, runDisplayTitleParts, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
   runStatusColor, runStatusGlyph, type DagTheme, type DagViewRun, type RunListFilter,
 } from "./view"
 
@@ -66,8 +66,7 @@ export function RunListRow(props: {
     }
     return { entries, hidden: agents().length - entries.length }
   })
-  const suffix = () => props.width >= 100 && props.run.observedBatch && !runDisplayTitle(props.run).includes(props.run.observedBatch.id.slice(-8))
-    ? ` · ${props.run.observedBatch.id.slice(-8)}` : ""
+  const suffix = () => runObservedSuffix(props.run, props.width)
   return <box id={`dag-list-run-${props.run.runID}`} ref={(row) => { if (!props.context.renderer.nativeScene) row.getLayout() }} flexDirection="column" width="100%" height={2} flexShrink={0} backgroundColor={background()}
     onMouseUp={(event) => { if (event.button === 0) { props.onSelect(); props.onOpen() } }}>
     <box flexDirection="row" width="100%" height={1}>

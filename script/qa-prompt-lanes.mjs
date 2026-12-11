@@ -154,13 +154,14 @@ const SCENARIOS = [
   { name: "audit-fable-owner", agent: "sisyphus", model: "proxy-cc/claude-fable-5-2", audit: "owner" },
   { name: "audit-fable-planner", agent: "prometheus", model: "proxy-cc/claude-fable-5-2", audit: "planner" },
   { name: "audit-opus-owner", agent: "sisyphus", model: "proxy-cc/claude-opus-5-5", audit: "owner", opus: true },
+  { name: "audit-neon-owner", agent: "sisyphus", model: "bryan/gemini-4-neon", audit: "owner", gemini: true },
   ...[["hydrogen", "visual-engineering"], ["carbon", "quick"], ["neon", "deep-low"]].flatMap(([model, category]) => [
     { name: `audit-${model}-junior`, agent: "sisyphus-junior", model: `bryan/gemini-4-${model}`, audit: "worker" },
     { name: `audit-${model}-${category}`, agent: category, model: `bryan/gemini-4-${model}`, audit: "worker", category },
   ]),
 ]
 
-const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa/i
+const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|LspDiagnostics|LspGotoDefinition|LspFindReferences|LspSymbols|AstGrepSearch|LINE#ID|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa/i
 const TOOL_EDITS = ["edit", "write", "patch"]
 const DELEGATION_TOOLS = ["subagent", "flow_inspect", "flow_control"]
 
@@ -187,6 +188,13 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       assert.match(body, /\bYou are \*{0,2}Sisyphus\b/i)
       if (scenario.opus) assert.ok(body.includes("<opus_5_5>"), "Opus 5.5 variant missing")
       else assert.ok(!body.match(/\bYou are\b[^\n]*\bClaude[- ](?:Fable|Mythos)[- ]\d/i), "Fable owner hardcodes a model identity")
+      if (scenario.gemini) {
+        assert.doesNotMatch(body, /<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
+        assert.doesNotMatch(body, DEAD_TOOL)
+        for (const surface of ["tools.flow.start", "flow_inspect", "flow_control", "skill({id})", "sessionID"]) {
+          assert.ok(body.includes(surface), `Gemini Sisyphus missing ${surface} contract`)
+        }
+      }
       assert.ok(instructions.includes("<iolaus-delegation-routing>"), "owner delegation routing missing")
       assert.ok(DELEGATION_TOOLS.every((tool) => tools.includes(tool)), "owner delegation surface is incomplete")
       break
