@@ -1,9 +1,8 @@
 import { EXPLORE_PROMPT } from "./agents/specialists/explore"
 import { MULTIMODAL_LOOKER_PROMPT } from "./agents/specialists/multimodal-looker"
 import { buildLibrarianPrompt } from "./agents/specialists/librarian"
-import { buildDynamicHephaestusPrompt, isHephaestusSupportedModel } from "./agents/hephaestus/route"
+import { buildDynamicHephaestusPrompt } from "./agents/hephaestus/route"
 import { buildSisyphusJuniorPrompt } from "./agents/junior/route"
-import { buildAgentIdentitySection } from "./sections/dynamic-agent-core-sections"
 import { getMetisPrompt } from "./agents/specialists/metis"
 import { getMomusPromptSelection } from "./agents/specialists/momus"
 import { getOraclePromptSelection } from "./agents/specialists/oracle"
@@ -17,7 +16,6 @@ import { buildSisyphusPromptForModel } from "./agents/sisyphus/route"
 import { CATEGORY_DESCRIPTIONS, type AgentName, type CategoryName, type ModeName } from "./catalog"
 import { nativeBindings, NATIVE_ROUTING_GATE } from "./native-bindings"
 import { MASS_ULW_MODE_PROMPT, TEAM_DAG_MODE_PROMPT } from "./modes/mode-dag"
-import { buildHephaestusPrompt } from "./agents/hephaestus/gpt"
 
 export interface PromptContext {
   model: string
@@ -32,10 +30,7 @@ export function renderAgent(name: AgentName, context: PromptContext): string {
   switch (name) {
     case "sisyphus": return buildSisyphusPromptForModel(model, agents, tools, skills, categories)
     case "hephaestus":
-      // Any model runs Hephaestus: GPT models get their tuned variant, others the generic GPT body, which names no model.
-      return isHephaestusSupportedModel(model)
-        ? buildDynamicHephaestusPrompt({ model, availableAgents: agents, availableSkills: skills, availableTools: tools, availableCategories: categories })
-        : `${buildAgentIdentitySection("Hephaestus", "Autonomous deep worker for software engineering")}\n${buildHephaestusPrompt(agents, tools, skills, categories)}`
+      return buildDynamicHephaestusPrompt({ model, availableAgents: agents, availableSkills: skills, availableTools: tools, availableCategories: categories })
     case "sisyphus-junior": return buildSisyphusJuniorPrompt(model)
     case "explore": return EXPLORE_PROMPT
     case "librarian": return buildLibrarianPrompt()
@@ -66,6 +61,9 @@ const CATEGORY_CONTRACTS: Partial<Record<CategoryName, string>> = {
 Without a supplied design direction, choose purposeful typography and hierarchy rather than unmotivated Inter/Roboto/Arial stacks, purple-on-white defaults, nested cards or decorative glow/halos. Keep UI motion under 300ms on GPU-composited transform/opacity, not transition: all; skip animation for high-frequency and keyboard actions, gate hover effects with @media (hover: hover), and honor prefers-reduced-motion.
 Inspect advertised skills and call skill({id}) when installed guidance matches motion/interaction craft, mobile-web polish, layout-shift/edge-case UI testing or browser inspection. Use the installed IDs rather than assuming a skill exists.
 Completion means inspecting the rendered result on its target surface, not just passing compilation/typechecks: web desktop and mobile viewports, console errors, overflow, contrast and interactive states, or actual TUI output. Report what you observed and explicitly name any surface you could not render.`,
+  writing: `Anchor before drafting: inspect existing docs, house style, and the underlying code or sources. Write in the requested language while keeping code identifiers, paths, and established technical terms intact. Establish the reader, what they already know vs. need, and one job (a single doc type or one concrete claim); flag missing facts or author input instead of inventing or padding.
+Be direct and verifiable: state concrete mechanisms and explicit cause-and-effect over vague praise or filler. Keep terminology consistent in technical docs, match the requested voice in prose, cut generic passages that could fit anyone else's piece on the topic, and stop when the point or procedure finishes.
+Inspect advertised skills and call skill({id}) when installed guidance matches the task, using installed IDs only. Completion means verifying every named path, symbol, command, link, and claim against the repository or primary sources (plus any configured doc check), leaving code, quoted errors, and frontmatter intact, checking that a reader without your context can follow it, and naming any unverified claim or missing input.`,
 }
 
 export function renderCategory(name: CategoryName, model: string): string {

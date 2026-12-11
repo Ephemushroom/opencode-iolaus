@@ -46,7 +46,7 @@ subagent({agent: "explore", prompt: "..."})  // then repeating the same search y
 \`\`\`
 
 ### Background Result Collection:
-1. Launch parallel agents → receive background task IDs (\`ses_...\`) for results and continuation session IDs (\`ses_...\`) for follow-ups
+1. Launch parallel agents → each returns one \`sessionID\` (\`ses_...\`); results arrive through completion notices, and follow-ups use that same \`sessionID\`
 2. Continue only with non-overlapping work
    - If you have DIFFERENT independent work → do it now
    - Otherwise → **END YOUR RESPONSE.**

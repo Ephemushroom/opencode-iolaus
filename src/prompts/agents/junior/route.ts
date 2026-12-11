@@ -6,18 +6,20 @@
  */
 
 import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel, isGeminiModel } from "../../routing/detectors"
-import { resolvePromptIdiom } from "../../routing/lanes"
+import { identifyModel, resolvePromptIdiom } from "../../routing/lanes"
 
 import { buildDefaultSisyphusJuniorPrompt } from "./default"
 import { buildGptSisyphusJuniorPrompt } from "./gpt"
 import { buildGpt54SisyphusJuniorPrompt } from "./gpt-5-4"
 import { buildGpt55SisyphusJuniorPrompt } from "./gpt-5-5"
+import { buildGpt6AstraSisyphusJuniorPrompt } from "./gpt-6-astra"
 import { buildGeminiSisyphusJuniorPrompt } from "./gemini"
 
 export type SisyphusJuniorPromptSource =
   | "default"
   | "gpt"
   | "gpt-5-5"
+  | "gpt-6-astra"
   | "gpt-5-4"
   | "gemini"
 
@@ -27,6 +29,7 @@ export function getSisyphusJuniorPromptSource(model?: string): SisyphusJuniorPro
   // default body. GPT and Gemini keep their own variants.
   if (model && resolvePromptIdiom(model) === "anthropic") return "default"
   if (model && isGptModel(model)) {
+    if (identifyModel(model).className === "astra") return "gpt-6-astra"
     if (isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model)) return "gpt-5-5"
     const lower = model.toLowerCase()
     if (lower.includes("gpt-5.4") || lower.includes("gpt-5-4")) return "gpt-5-4"
@@ -48,6 +51,8 @@ export function buildSisyphusJuniorPrompt(
   const source = getSisyphusJuniorPromptSource(model)
 
   switch (source) {
+    case "gpt-6-astra":
+      return buildGpt6AstraSisyphusJuniorPrompt(promptAppend, model)
     case "gpt-5-5":
       return buildGpt55SisyphusJuniorPrompt(promptAppend, model)
     case "gpt-5-4":

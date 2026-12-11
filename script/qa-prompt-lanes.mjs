@@ -130,6 +130,10 @@ const SCENARIOS = [
   { name: "gpt-6-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra" },
   { name: "gpt-5-5", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", skillMapping: true },
   { name: "hephaestus-astra", agent: "hephaestus", model: "openai/gpt-6-astra", expectName: "Astra" },
+  ...["6", "6.2"].map((version) => ({
+    name: `junior-${version}-astra`, agent: "sisyphus-junior", model: `openai/gpt-${version}-astra`,
+    expectName: `GPT-${version} Astra`, identity: true, astraJunior: true,
+  })),
   ...["sisyphus", "hephaestus"].flatMap((agent) => ["Astra", "Sol"].map((family) => ({
     name: `${agent}-6-2-${family.toLowerCase()}`, agent,
     model: `openai/gpt-6.2-${family.toLowerCase()}`, expectName: `GPT-6.2 ${family}`, identity: true,
@@ -137,6 +141,9 @@ const SCENARIOS = [
   // Claude's large models are Hephaestus carriers too; they must get the Claude
   // body, not the generic GPT one.
   { name: "hephaestus-opus", agent: "hephaestus", model: "anthropic/claude-opus-5-5", expectName: "Claude Opus 5.5" },
+  { name: "hephaestus-sonnet", agent: "hephaestus", model: "anthropic/claude-sonnet-5-2", expectName: "Claude Sonnet" },
+  { name: "hephaestus-haiku", agent: "hephaestus", model: "anthropic/claude-haiku-4-5", expectName: "Claude Haiku" },
+  { name: "hephaestus-unknown", agent: "hephaestus", model: "openai/unknown-model", expectName: "on unknown-model" },
   // Prometheus renders one model-independent prompt. It is run on two different
   // models so the harness proves that, instead of implying a binding.
   { name: "prometheus-astra", agent: "prometheus", model: "openai/gpt-6-astra", expectName: "Prometheus" },
@@ -147,6 +154,10 @@ const SCENARIOS = [
   { name: "mass-ulw-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra", task: "mass-ulw Migrate every service.", keyword: "mass-ulw" },
   { name: "ulw-gpt", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
   { name: "ulw-gemini", agent: "sisyphus", model: "openai/gemini-4", expectName: "Sisyphus", task: "ulw Fix the failing build.", keyword: "ultrawork" },
+  { name: "ulw-native-build", agent: "build", model: "openai/gpt-5.5", expectName: "tools.flow.template", task: "ulw Fix the failing build.", keyword: "ultrawork" },
+  ...["explore", "librarian", "multimodal-looker"].map((agent) => ({
+    name: `non-delegating-${agent}`, agent, model: "openai/gpt-5.5", expectName: "<iolaus-native-contract>", noDelegation: true,
+  })),
   ...["openai/gpt-5.5", "openai/gemini-4", "openai/unknown-model", "anthropic/claude-opus-4-7", "anthropic/claude-opus-5-5"].map((model) => ({
     name: `atlas-${model.split("/")[1]}`, agent: "atlas", model, expectName: "Atlas",
   })),
@@ -154,13 +165,17 @@ const SCENARIOS = [
   { name: "audit-fable-owner", agent: "sisyphus", model: "proxy-cc/claude-fable-5-2", audit: "owner" },
   { name: "audit-fable-planner", agent: "prometheus", model: "proxy-cc/claude-fable-5-2", audit: "planner" },
   { name: "audit-opus-owner", agent: "sisyphus", model: "proxy-cc/claude-opus-5-5", audit: "owner", opus: true },
+  { name: "audit-neon-owner", agent: "sisyphus", model: "bryan/gemini-4-neon", audit: "owner", gemini: true },
+  { name: "audit-neon-hephaestus", agent: "hephaestus", model: "bryan/gemini-4-neon", audit: "autonomous-worker" },
+  { name: "audit-hydrogen-explore", agent: "explore", model: "bryan/gemini-4-hydrogen", expectName: "codebase search specialist", noDelegation: true },
   ...[["hydrogen", "visual-engineering"], ["carbon", "quick"], ["neon", "deep-low"]].flatMap(([model, category]) => [
     { name: `audit-${model}-junior`, agent: "sisyphus-junior", model: `bryan/gemini-4-${model}`, audit: "worker" },
     { name: `audit-${model}-${category}`, agent: category, model: `bryan/gemini-4-${model}`, audit: "worker", category },
   ]),
+  { name: "audit-hydrogen-writing", agent: "writing", model: "bryan/gemini-4-hydrogen", audit: "worker", category: "writing" },
 ]
 
-const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa/i
+const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|LspDiagnostics|LspGotoDefinition|LspFindReferences|LspSymbols|AstGrepSearch|LINE#ID|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa|\bapply_patch\b|\blsp\s+(?:clean|checks)\b|\bcreate todos\b|\bvia Bash\b|\bUse Bash\b/i
 const TOOL_EDITS = ["edit", "write", "patch"]
 const DELEGATION_TOOLS = ["subagent", "flow_inspect", "flow_control"]
 
@@ -168,7 +183,8 @@ function checkAuditTurn(scenario, { tools, instructions }) {
   const body = instructions.split("<iolaus-native-contract>")[0]
   const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1] ?? ""
   assert.ok(tools.includes("read"), "the agent was not advertised the read tool")
-  assert.ok(!tools.some((tool) => /^(?:lsp_\w+|get_goal|create_goal|update_goal)$/.test(tool)), "unexpected LSP or goal tool advertised")
+  assert.ok(!tools.some((tool) => /^lsp_\w+$/.test(tool)), "unexpected LSP tool advertised")
+  if (scenario.agent !== "hephaestus") assert.ok(!tools.some((tool) => /^(?:get_goal|create_goal|update_goal)$/.test(tool)), "unexpected goal tool advertised")
   switch (scenario.audit) {
     case "adviser":
       assert.match(body, /\bYou are Oracle\b/i)
@@ -187,6 +203,13 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       assert.match(body, /\bYou are \*{0,2}Sisyphus\b/i)
       if (scenario.opus) assert.ok(body.includes("<opus_5_5>"), "Opus 5.5 variant missing")
       else assert.ok(!body.match(/\bYou are\b[^\n]*\bClaude[- ](?:Fable|Mythos)[- ]\d/i), "Fable owner hardcodes a model identity")
+      if (scenario.gemini) {
+        assert.doesNotMatch(body, /<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
+        assert.doesNotMatch(body, DEAD_TOOL)
+        for (const surface of ["tools.flow.start", "flow_inspect", "flow_control", "skill({id})", "sessionID"]) {
+          assert.ok(body.includes(surface), `Gemini Sisyphus missing ${surface} contract`)
+        }
+      }
       assert.ok(instructions.includes("<iolaus-delegation-routing>"), "owner delegation routing missing")
       assert.ok(DELEGATION_TOOLS.every((tool) => tools.includes(tool)), "owner delegation surface is incomplete")
       break
@@ -199,10 +222,23 @@ function checkAuditTurn(scenario, { tools, instructions }) {
         assert.ok(contract?.includes("DESIGN.md") && contract.includes("skill({id})") && contract.includes("prefers-reduced-motion"), "visual-engineering contract missing")
         assert.match(contract, /rendered result.*target surface/)
       }
+      if (category === "writing") {
+        const contract = body.match(/<Category_Context name="writing">([\s\S]*?)<\/Category_Context>/)?.[1]
+        assert.ok(contract?.includes("skill({id})"), "writing contract missing skill({id})")
+        assert.match(contract, /requested language.*code identifiers/)
+        assert.match(contract, /verifying every named path.*repository or primary sources/)
+      }
       assert.ok(!tools.includes("subagent"), "worker was advertised native delegation")
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
        assert.doesNotMatch(body, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
-       assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+        assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+       break
+    case "autonomous-worker":
+      assert.match(body, /\bYou are Hephaestus\b/)
+      assert.ok(body.includes("# Completion") && body.includes("# Verification and recovery"), "Gemini worker body missing")
+      assert.ok(body.includes("Do not create a flow of your own"), "worker completion contract missing")
+      assert.doesNotMatch(body, /GPT|apply_patch|<Iolaus_Flow>|before the first tool/)
+      assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "autonomous worker execution surface incomplete")
       break
   }
 }
@@ -236,7 +272,8 @@ try {
     const [vendor, served] = scenario.model.split("/")
     const anthropic = vendor === "anthropic" || vendor === "proxy-cc"
     const providerPackage = anthropic ? "anthropic" : vendor === "bryan" ? "openai-compatible/responses" : "openai/responses"
-    const models = scenario.category ? { categories: { [scenario.category]: scenario.model } }
+    const models = scenario.agent === "build" ? { agents: { sisyphus: scenario.model } }
+      : scenario.category ? { categories: { [scenario.category]: scenario.model } }
       : { agents: { [scenario.agent]: scenario.model }, categories: { quick: scenario.model } }
     writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, models }))
     writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
@@ -309,10 +346,51 @@ try {
       assert.equal(hit?.[0], undefined, `dead tool reference: ${hit?.[0]}`)
     })
 
+    if (["sisyphus", "hephaestus", "sisyphus-junior", "explore"].includes(scenario.agent)) {
+      await check(`${scenario.name}: intent analysis needs no public template`, () => {
+        const turns = agentTurns()
+        assert.ok(turns.length, "no Iolaus agent turn to check")
+        for (const { instructions } of turns) {
+          const body = instructions.split("<iolaus-native-contract>")[0]
+          assert.doesNotMatch(body, /I detect\s*\[|I read this as\s*\[|<analysis>/i)
+        }
+      })
+    }
+
+    if (scenario.astraJunior) await check(`${scenario.name}: dedicated execution-only completion contract`, () => {
+      for (const { instructions, tools } of agentTurns()) {
+        const body = instructions.split("<iolaus-native-contract>")[0]
+        assert.ok(body.includes("Do not create a flow of your own"))
+        assert.ok(body.includes("Use `patch` for file edits"))
+        assert.ok(tools.includes("patch"))
+        assert.doesNotMatch(body, /tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
+      }
+    })
+
     await check(`${scenario.name}: prompts omit upstream branding`, () => {
       const turns = agentTurns()
       assert.ok(turns.length, "no request carried the Iolaus contract")
       for (const turn of turns) assert.doesNotMatch(turn.instructions, /\bOMO\b|oh[\s_-]*my[\s_-]*open[\s_-]*code/i)
+    })
+
+    await check(`${scenario.name}: native and home bindings appear once`, () => {
+      const turns = agentTurns()
+      assert.ok(turns.length, "no Iolaus agent turn to check")
+      for (const { instructions } of turns) {
+        assert.equal((instructions.match(/<iolaus-native-contract>/g) ?? []).length, 1)
+        assert.equal((instructions.match(/<iolaus-home>/g) ?? []).length, 1)
+      }
+    })
+
+    if (scenario.noDelegation) await check(`${scenario.name}: delegation prose matches denied tools`, () => {
+      const turns = agentTurns()
+      assert.ok(turns.length, "no Iolaus agent turn to check")
+      for (const { instructions, tools } of turns) {
+        const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1]
+        assert.ok(binding, "native binding missing")
+        assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+        assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "non-delegating specialist advertised delegation tools")
+      }
     })
 
     if (scenario.skillMapping) await check(`${scenario.name}: host skill visibility and priority reach the prompt`, () => {

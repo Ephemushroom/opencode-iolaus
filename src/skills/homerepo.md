@@ -107,6 +107,25 @@ ledgers. Optional per-repository policy lives in global `IOLAUS_HOME/iolaus.json
 under `homeRepo.homes[]`; edit it only with explicit user approval. Each home has
 an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
 Repository `path` and `containerDir` may be absolute or relative to `root`.
+For a cross-repo task, `tools.homerepo.create_set({ task, branch, tag, includeDependents: true })`
+selects repositories by configured `tags` and follows reverse `dependsOn` edges (aliases or paths).
+Each member stays under its own `containerDir`. Use the returned `flowTargets` as node targets;
+Flow cards retain each reference and the header/sidebar identify the shared set.
+Audit with `status({ includeHealth: true, tag })`. Preview all members with `remove({ task, dryRun: true })`.
+If creation rolls back, inspect any reported `unresolved` paths before retrying.
+Optional `homeRepo.worktrunk` defaults to `copy-ignored` with `--require-include`:
+only `.worktreeinclude`-selected ignored files copy into freshly created worktrees.
+Git and `iolaus.db` remain authoritative; missing `wt` or hydration failures are non-fatal.
+Use `false`/`"off"` to disable, or `"hooks"` to also run approval-respecting startup hooks
+(never auto-approve). Object settings are `{ mode?, requireInclude?, timeoutMs? }`;
+per-repository `worktrunk: false | "off" | "copy-ignored" | "hooks"` overrides the mode.
+`homerepo.create({ ..., hydrate: false })` skips acceleration for one creation.
+Flow details show pinned `Base` and meaningful `Hydrate` metadata, hiding no-op copies.
+For cleanup approval, preview one checkout with `tools.homerepo.remove({ ..., dryRun: true })`
+or a batch with `tools.homerepo.prune` (preview by default). Report checkout and branch outcomes
+separately: safe removal keeps an unmerged branch unless its tip is reachable on live origin.
+Batch removal of merged worktrees is opt-in with a 24-hour age floor by default. Leave colocated
+`.jj` workspaces to Jujutsu; Git worktree creation and cleanup are disabled there.
 Optionally propose Home Repo `scripts/`, a project-local `<home>/.agents/skills/`
 workflow after checking duplicate IDs, or a manual CLI fallback. Tooling should
 audit main-checkout baselines and, after fetching `origin`, create task worktrees

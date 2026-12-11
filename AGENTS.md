@@ -23,6 +23,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `src/prompts/` owns prompt rendering: `agents/` and `modes/` contain live bodies, `sections/` shared composition,
   and `routing/` model identification, lanes and the public variant resolver. Preserve source attribution in `NOTICE.md`.
   Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
+  `native-bindings.ts` is the complete runtime contract; `sections/iolaus-flow-section.ts` is a concise
+  authoring cookbook, not a second copy of runtime operations. Keep its worker completion branch separate.
   Shorthand Kimi K2/K3 IDs identify as Moonshot and borrow the Anthropic idiom; Metis retains its K2-code variant.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
   pattern hints and search/rewrite/scan executors, without the MCP protocol layer. Its upstream commit
@@ -68,6 +70,17 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   reconciles reference-owned servers, and reloads only changed server maps. `reference.updated`
   removes retired roots and invalidates signatures; traces include `updated` and `removed`.
 
+- Optional Worktrunk acceleration (`src/homerepo/worktrunk.ts`) runs only after fresh native Git creation
+  and receipt settlement, never on reused/borrowed/legacy-attached worktrees. `homeRepo.worktrunk`
+  defaults to `{ mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 }`: `--require-include`
+  copies nothing without `.worktreeinclude`. Modes are `off`, `copy-ignored`, `hooks`; `false` disables.
+  Per-repository `worktrunk: false | <mode>` overrides the mode. Opt-in hooks retain Worktrunk approval
+  (no `--yes`, ignored stdin; post-start runs foreground). Missing/incompatible `wt`, timeouts and hook
+  failures never invalidate Git creation. `IOLAUS_WT_BIN`, PATH and standard prefixes are probed once
+  per plugin setup; traces report availability and hydration. TUI detail metadata shows `Base` for
+  pinned worktrees and `Hydrate` only for work performed or warnings; no-op hydration stays hidden.
+  Live QA: `node script/qa-homerepo-worktrunk.mjs`, receipts in `.iolaus/evidence/homerepo-worktrunk/`.
+
 - Home Repo support: Prometheus and planning children may write root or nested
   `GLOSSARY.md` / `GLOSSARY-MAP.md`. Attaching a registered local reference loads
   its JSON/JSONC MCP servers with `referenceMcp: "remote-only"` by default (`"all"`
@@ -84,13 +97,27 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `tools.homerepo.status` / `resolve` inspect live repositories, worktrees and bindings before writes;
   `create` / `bind` / `unbind` create topic worktrees and manage task/session/valid-plan bindings in `iolaus.db`.
   Manual bindings do not override Flow directories or ticket selectors. `status` is paginated and checks dirtiness
-  only with `dirtyOnly`; `resolve` fails on stale or ambiguous targets. `create` uses explicit `baseRef`, configured
+  only with `dirtyOnly` or `includeHealth`; `resolve` fails on stale or ambiguous targets. `create` uses explicit `baseRef`, configured
   production or the unambiguous origin default, never implicit HEAD; only `fetch: true` fetches.
   `sync.ts` refreshes local references on startup and `reference.updated`; unavailable registries fail closed.
   `homeRepo: false` disables synchronization and registration. Reads carry `grep`, mutations `edit`; external
   paths require explicit `external_directory` allows. Guards refuse mutations from planning sessions,
   unbound/orchestrating Atlas, scheduled Flow children and their descendants; planning also refuses Flow worktrees.
   Live QA: `node script/qa-homerepo-tools.mjs <evidence-dir>`, receipts in `.iolaus/evidence/homerepo-tools/`.
+
+- `tools.homerepo.remove` removes a linked checkout, not necessarily its branch. Safe mode keeps unmerged
+  branches unless a live origin head or tag proves reachability. Preview with `dryRun: true`.
+  `tools.homerepo.prune` previews orphan receipts and stale bindings by default; merged checkout removal
+  requires `includeMerged` and a minimum age (default 24h). Main, locked, caller and claimed checkouts
+  are never removable. Colocated `.jj` disables creation and cleanup. Flow details distinguish removed
+  directories and colocated Jujutsu. QA: `node script/qa-homerepo-cleanup.mjs`.
+
+- `tools.homerepo.create_set` reserves `worktree_sets`, `worktree_set_members` and all creation receipts together.
+  `sets.ts` expands `tags` and reverse `dependsOn` edges within the home, creates each checkout in its repo's container,
+  and activates task bindings together before hydration. Failed creation rolls back verified unchanged members only;
+  inspect `unresolved` receipts. Use returned `flowTargets` without `worktree: true`. `remove({ task })` preflights every
+  member (or task binding) before cleanup. `status({ tag, includeHealth: true })` includes production drift and Worktrunk health.
+  Multi-repo Flow headers and sidebar show `set:<task>` without hiding node references. QA: `node script/qa-homerepo-sets.mjs`.
 
 - Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
   (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
@@ -692,8 +719,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   deletes the goal. Only a paused goal can resume. Failed continuation admission pauses
   the goal without spending a round.
   `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but
-  Hephaestus. Hephaestus renders its GPT variant on GPT models
-  and the generic GPT body elsewhere. `script/qa-roles.mjs` is the live QA.
+  Hephaestus. Hephaestus renders tuned GPT variants on GPT models, a dedicated Markdown worker body
+  on Gemini, and the Claude-style worker body on all Anthropic and other non-GPT carriers with their own
+  model descriptors (including Sonnet/Haiku labels). `script/qa-roles.mjs` is the live QA.
 - `ultrawork` and `hyperplan` are DAG modes (`src/prompts/modes/mode-dag.ts`). The
   session that received `/ultrawork` or `/hyperplan` gets the OMO
   mode prompt plus an `<iolaus-mode-dag>` block telling it to call Code Mode `tools.flow.template` with the
@@ -746,6 +774,15 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
+  `sidebar.tsx` owns v2 transparent Capsule Cards: host-flush alignment, a full-row local collapse toggle with active-count pill or compact
+  running/waiting/history summary, neutral rounded active frames, panel-backed K1/P1/title/clock headers, shared worktree
+  capsules and every non-pending review summary. Only intervention/failure borders carry semantic color. Node bodies
+  show the first four `orderNodes` entries with surface-composited model icons and a clickable `+N more` remainder.
+  A single-line `RECENT` rule leads directly into at most three panel-backed two-line cards with meaningful Calls titles, fixed compact durations, K1/P1 pills,
+  truncatable review summaries and width-budgeted family icons. Hover surfaces and text are contrast-calibrated;
+  only hover lifts Recent cards, while ES1 remains the sole solid raised bar. Pixel K1/P1 pills align left with built-in breathing margins; the active-count pill aligns right.
+  Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and ES1 without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
+  34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
   ES1 is a full-width raised, hoverable sidebar entry: `◈ All flows <total>` with one right-aligned shortcut and chevron.
   ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.
   H3 leads the All flows dialog with the F2 raised segmented tray (`All`, `Flows`, `Calls`, each with loaded counts)
@@ -755,7 +792,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   clocks align separately at the right. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
-  Kind/progress badges in the list and Composer use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
+  Kind/progress badges in the list, sidebar and Composer, and the RunHeader K1 kind badge, use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
   area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel, optically centered vertically with integer pill edges and horizontally by ink bounds. Pixel column budgets follow snug glyph
   metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
   Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
@@ -776,11 +813,12 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   scrolls details when open or the graph when closed). Keep the launcher in the `app` slot so it remains mounted when
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
-  gates-first ordering in the overview. H2 (`run-header.tsx`) combines glyph/title and six-cell progress,
+  gates-first ordering in the overview. The Flow dialog top control bar is followed by a one-row full-width rule.
+  H2 (`run-header.tsx`) combines status glyph, K1 kind capsule, meaningful title and six-cell progress,
   clock and non-pending review in L2: natural-width title and metadata inline left-aligned with a two-cell gap,
   shared worktree capsules right-aligned separately. Narrow headers fall back to a full-width title row and a
-  metadata row with optional right-aligned capsules. Dialog titles omit
-  `Flow ·` but retain muted `Calls ·`; sidebar labels and twelve-cell sidebar progress stay unchanged.
+  metadata row with optional right-aligned capsules. Dialog Calls titles use the first meaningful task,
+  with a muted batch-ID suffix at widths >=100 unless already in the title; the sidebar uses meaningful titles and K1/P1 capsules as well.
   Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
   C2 (`composer-line.tsx`) appears only with active runs and hidden sidebar: status glyph, K1 kind capsule, bold neutral title,
   P1 progress capsule, optional nonduplicate activity and right-aligned clock. Calls use meaningful task titles. Running clocks

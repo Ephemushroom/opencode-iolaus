@@ -1,0 +1,54 @@
+{
+  "callers": {
+    "stored": {
+      "id": "ses_d9ce190e5ffedB7nscqtqQsa8c",
+      "agent": "metis"
+    },
+    "supplied": {
+      "id": "ses_d9ce18fd1ffetCHDw0N5Ta205I",
+      "agent": "metis"
+    }
+  },
+  "calls": {
+    "stored": {
+      "name": "subagent",
+      "args": {
+        "agent": "quick",
+        "sessionID": "ses_d9ce190f3ffeMRtnrglNovb7aC",
+        "description": "mismatched continuation",
+        "prompt": "TIER_FORBIDDEN_WORK"
+      }
+    },
+    "supplied": {
+      "name": "subagent",
+      "args": {
+        "agent": "sisyphus",
+        "sessionID": "ses_d9ce190ebffenCXD010Z4FdIf4",
+        "description": "mismatched continuation",
+        "prompt": "TIER_FORBIDDEN_WORK"
+      }
+    }
+  },
+  "targets": [
+    {
+      "id": "ses_d9ce190f3ffeMRtnrglNovb7aC",
+      "agent": "sisyphus"
+    },
+    {
+      "id": "ses_d9ce190ebffenCXD010Z4FdIf4",
+      "agent": "quick"
+    }
+  ],
+  "outputs": {
+    "stored": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus tier] Agent tier boundary: metis cannot delegate to primary sisyphus\"},\"content\":[]}",
+    "supplied": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"[iolaus tier] Agent tier boundary: metis cannot delegate to primary sisyphus\"},\"content\":[]}"
+  },
+  "targetRequestsBefore": {
+    "ses_d9ce190f3ffeMRtnrglNovb7aC": 0,
+    "ses_d9ce190ebffenCXD010Z4FdIf4": 0
+  },
+  "targetRequestsAfter": {
+    "ses_d9ce190f3ffeMRtnrglNovb7aC": 0,
+    "ses_d9ce190ebffenCXD010Z4FdIf4": 0
+  }
+}

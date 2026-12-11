@@ -1,0 +1,232 @@
+import assert from "node:assert/strict"
+import { mkdirSync, writeFileSync } from "node:fs"
+import type { Context } from "@opencode/plugin/tui/context"
+import { ImageRenderable, RGBA, measureEditText, type Renderable } from "@opentui/core"
+import { createTestRenderer, setRendererCapabilities, MouseButtons } from "@opentui/core/testing"
+import { render } from "@opentui/solid"
+import { createSignal } from "solid-js"
+import { SidebarView } from "../../src/tui/sidebar"
+import { capsuleColors, contrastRatio, relativeLuminance, sidebarCardBorderColor, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+
+for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
+const setup = await createTestRenderer({ width: 60, height: 45 })
+const { renderer } = setup
+const [width, setWidth] = createSignal(38)
+const [mode, setMode] = createSignal<ThemeMode>("dark")
+const theme = () => ({
+  background: { base: RGBA.fromHex(mode() === "dark" ? "#141414" : "#f2f2f2") },
+  border: { base: RGBA.fromHex("#777777") },
+  text: { base: RGBA.fromHex(mode() === "dark" ? "#eeeeee" : "#202020"), muted: RGBA.fromHex("#888888"),
+    action: { primary: { base: RGBA.fromHex("#5588cc") } },
+    feedback: { info: { base: RGBA.fromHex("#2288cc") }, success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } } },
+})
+const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: () => ["ctrl+x d"] } } as Context
+const worker = { kind: "agent", agent: "quick", model: "openai/gpt-6-astra", status: "running", attempt: 1, dependsOn: [], worktree: true, branch: "fix/sidebar", reference: "app" }
+const live: DagViewRun = { runID: "live", name: "**Capsule** cards", status: "running", generation: 1, createdAt: 1000, updatedAt: 11000, reviewRounds: 3,
+  nodes: Array.from({ length: 6 }, (_, index) => ({ ...worker, id: `node-${index}`, title: `Task ${index}`, ...(index === 2 ? { review: { round: 1 }, kind: "judge" } : {}) })) }
+const recent: DagViewRun = { ...live, runID: "recent", observed: true, observedBatch: { kind: "request", id: "msg-12345678" }, status: "completed", updatedAt: 246000, nodes: [
+  { ...worker, id: "done", title: "Inspect API", status: "completed" },
+  { ...worker, id: "review", title: "Review migrations", status: "completed", kind: "judge", model: "anthropic/claude-fable", review: { round: 2, verdict: "pass" } },
+] }
+const [runs, setRuns] = createSignal([live, recent])
+const clicks: unknown[] = []
+let lists = 0
+const samples: string[] = []
+const measurements: unknown[] = []
+const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
+const screen = () => setup.captureCharFrame()
+const row = (text: string) => screen().split("\n").findIndex((line) => line.includes(text))
+try {
+  await render(() => <box width={width()} backgroundColor={theme().background.base}>
+    <SidebarView context={context} theme={theme()} runs={runs()} total={6} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }} />
+  </box>, renderer)
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
+  for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: protocol === "plain" ? "unknown" : "WezTerm" }, multiplexer: protocol === "tmux" ? "tmux" : undefined, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    setMode(nextMode); setWidth(nextWidth)
+    await setup.mockMouse.moveTo(55, 44)
+    await setup.flush()
+    assert.match(screen(), /▼ Iolaus/)
+    assert.match(screen(), /╭─+╮/)
+    assert.doesNotMatch(screen(), /╌|╎|Flow ·|Calls ·|12345678|done in/)
+    assert.match(screen(), /Capsule cards/)
+    assert.match(screen(), /2m 14s/)
+    assert.match(screen(), /⎇ fix\/sidebar/)
+    assert.match(screen(), /@app/)
+    assert.match(screen(), /Reviewing 1\/3/)
+    assert.match(screen(), /\+2 more/)
+    assert.match(screen(), /RECENT ─/)
+    assert.match(screen(), /Inspect API/)
+    assert.match(screen(), /4m 5s/)
+    assert.match(screen(), /rev/)
+    assert.match(screen(), /All flows 6 +ctrl\+x d ›/)
+    const card = renderer.root.findDescendantById("sidebar-recent-recent")!
+    assert.equal(card.height, 2)
+    assert.equal(card.x, 0)
+    assert.equal(renderer.root.findDescendantById("sidebar-header")!.x, 0)
+    assert.equal(renderer.root.findDescendantById("sidebar-active-live")!.x, 0)
+    assert.equal(screen().split("\n")[row("RECENT")].trimEnd(), `RECENT ${"─".repeat(nextWidth - 7)}`)
+    assert.equal(card.y, row("RECENT") + 1)
+    const activeHeader = setup.captureSpans().lines[row("Capsule cards")].spans.find((span) => span.text.includes("Capsule"))!
+    assert.deepEqual(activeHeader.bg.toInts(), theme().background.base.toInts())
+    for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, `${nextWidth}: ${line}`)
+    for (const child of descendants(card)) assert.ok(child.x >= card.x && child.x + child.width <= card.x + card.width, `recent overflow ${child.id}: ${child.x}+${child.width}`)
+    const border = setup.captureSpans().lines[row("╭")].spans.find((span) => span.text.includes("╭"))!
+    assert.deepEqual(border.fg.toInts(), theme().border.base.toInts())
+    const images = descendants(renderer.root).filter((child): child is ImageRenderable => child instanceof ImageRenderable)
+    if (protocol === "plain" || protocol === "tmux") {
+      assert.equal(images.length, 0)
+      assert.match(screen(), /◈ Flow/)
+      assert.match(screen(), /↳ Calls/)
+      assert.match(screen(), /▶ 0\/6/)
+      assert.match(screen(), /2\/2/)
+    } else {
+      assert.ok(images.length >= 9)
+      for (const image of images) {
+        await image.loadPromise
+        assert.equal(image.effectiveProtocol, protocol)
+        assert.equal(image.image!.info().hasAlpha, false)
+        assert.ok(image.x + image.width <= nextWidth)
+      }
+      const recentBg = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!.bg
+      for (const image of descendants(card).filter((child): child is ImageRenderable => child instanceof ImageRenderable)) assert.deepEqual([...image.image!.raw().data.slice(0, 4)], recentBg.toInts())
+      for (const parent of [card, renderer.root.findDescendantById("sidebar-active-live")!]) {
+        const pills = descendants(parent).filter((child): child is ImageRenderable => child instanceof ImageRenderable).slice(0, 2)
+        const bounds = pills.map((image) => {
+          const { data, width, height } = image.image!.raw()
+          const occupied = Array.from({ length: width }, (_, column) => column).filter((column) => {
+            const offset = (Math.floor(height * 0.465) * width + column) * 4
+            return [0, 1, 2].some((channel) => data[offset + channel] !== data[channel])
+          })
+          assert.equal(occupied[0], Math.max(1, Math.round(height * 0.04)))
+          assert.ok(width - occupied.at(-1)! - 1 >= Math.round(height * 0.14))
+          return { left: image.x * 20 + occupied[0], right: image.x * 20 + occupied.at(-1)! }
+        })
+        assert.equal(pills[0].x, parent.x + 2)
+        assert.equal(pills[1].x, pills[0].x + pills[0].width)
+        assert.ok(bounds[1].left - bounds[0].right - 1 >= 8)
+        measurements.push({ protocol, mode: nextMode, width: nextWidth, parent: parent.id, pixelLeftInset: bounds[0].left - pills[0].x * 20, pixelGap: bounds[1].left - bounds[0].right - 1 })
+      }
+      const count = descendants(renderer.root.findDescendantById("sidebar-header")!).find((child): child is ImageRenderable => child instanceof ImageRenderable)!
+      const raw = count.image!.raw()
+      const occupied = Array.from({ length: raw.width }, (_, column) => column).filter((column) => {
+        const offset = (Math.floor(raw.height * 0.465) * raw.width + column) * 4
+        return [0, 1, 2].some((channel) => raw.data[offset + channel] !== raw.data[channel])
+      })
+      assert.equal(count.x + count.width, nextWidth)
+      assert.ok(Math.abs(raw.width - occupied.at(-1)! - 1 - raw.height * 0.06) <= 1)
+    }
+    const idle = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!.bg
+    assert.deepEqual(idle.toInts(), theme().background.base.toInts())
+    const checkGreen = () => {
+      if (nextMode !== "light") return
+      for (const label of ["✓", "rev"]) {
+        const line = setup.captureSpans().lines[card.y + (label === "✓" ? 0 : 1)]
+        const span = line.spans.find((span) => span.text.includes(label))!
+        const [red, green, blue] = span.fg.toInts()
+        assert.ok(green > red && green > blue, `${label}: ${span.fg.toInts()}`)
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
+        measurements.push({ protocol, mode: nextMode, width: nextWidth, label, fg: span.fg.toInts(), bg: span.bg.toInts(), contrast: contrastRatio(span.fg, span.bg) })
+      }
+    }
+    checkGreen()
+    await setup.mockMouse.moveTo(card.x + 2, card.y)
+    await setup.flush()
+    const hovered = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!
+    assert.ok(contrastRatio(hovered.bg, idle) >= 1.05)
+    assert.ok(contrastRatio(hovered.fg, hovered.bg) >= 4.5)
+    checkGreen()
+    for (const surface of [idle, hovered.bg]) for (const tone of ["flow", "calls", "warning", "error", "info", "worktree", "reference", "neutral"] as const) {
+      const fill = capsuleColors({ ...theme(), background: { base: surface } }, nextMode, tone).bg
+      assert.ok(nextMode === "light" ? relativeLuminance(fill) < relativeLuminance(surface) : relativeLuminance(fill) > relativeLuminance(surface))
+    }
+    for (const line of setup.captureSpans().lines.slice(card.y, card.y + 2)) for (const span of line.spans) {
+      if (span.text.trim() && !/[\uE0B6\uE0B4\u2580-\u259f]/.test(span.text)) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${span.text}: ${contrastRatio(span.fg, span.bg)}`)
+    }
+    const entryIdle = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
+    assert.ok(contrastRatio(entryIdle, idle) >= 1.05)
+    await setup.mockMouse.moveTo(4, row("All flows"))
+    await setup.flush()
+    const entryHover = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
+    assert.ok(contrastRatio(entryHover, entryIdle) >= 1.05)
+    measurements.push({ protocol, mode: nextMode, width: nextWidth, recentHoverContrast: contrastRatio(hovered.bg, idle), entryIdleContrast: contrastRatio(entryIdle, idle), entryHoverContrast: contrastRatio(entryHover, entryIdle) })
+    samples.push(`${protocol} ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
+  }
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
+  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 44]) {
+    setWidth(nextWidth); setMode(nextMode); setRuns([{ ...live, nodes: live.nodes.map(n => ({ ...n, reference: n.id, worktreeSet: "rollout" })) }]); await setup.flush()
+    const line = row("set:rollout")
+    assert.ok(line >= 0 && measureEditText(screen().split("\n")[line].trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
+    for (const token of ["set:rollout", "⎇", "fix/sidebar"]) {
+      const span = setup.captureSpans().lines[line].spans.find(s => s.text.includes(token))!
+      const contrast = contrastRatio(span.fg, span.bg); assert.ok(contrast >= 4.5); measurements.push({ nextMode, nextWidth, token, contrast })
+    }
+    samples.push(`set ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
+  }
+  setWidth(44)
+  await setup.flush()
+  setRuns([live, recent, { ...recent, runID: "older", updatedAt: recent.updatedAt - 1000 }])
+  await setup.flush()
+  const firstRecent = renderer.root.findDescendantById("sidebar-recent-recent")!
+  const secondRecent = renderer.root.findDescendantById("sidebar-recent-older")!
+  assert.equal(secondRecent.y, firstRecent.y + firstRecent.height + 1)
+  const pillLine = screen().split("\n")[firstRecent.y + 1]
+  assert.equal(pillLine.indexOf("↳ Calls"), firstRecent.x + 3)
+  assert.match(pillLine, /↳ Calls {3}2\/2 {2}review/)
+  setRuns([live, recent])
+  await setup.flush()
+  await setup.mockMouse.click(4, 0, MouseButtons.RIGHT)
+  assert.match(screen(), /▼ Iolaus/)
+  await setup.mockMouse.click(40, 0)
+  await setup.flush()
+  assert.match(screen(), /▶ Iolaus \(1 running · 6\)/)
+  assert.doesNotMatch(screen(), /RECENT|All flows|Capsule cards/)
+  await setup.mockMouse.click(4, 0)
+  await setup.flush()
+  await setup.mockMouse.click(8, row("Task 0"))
+  assert.deepEqual(clicks.pop(), ["live", "node-0"])
+  await setup.mockMouse.click(6, row("+2 more"))
+  assert.deepEqual(clicks.pop(), ["live"])
+  await setup.mockMouse.click(6, row("Inspect API"))
+  assert.deepEqual(clicks.pop(), ["recent"])
+  await setup.mockMouse.click(6, row("All flows"))
+  assert.equal(lists, 1)
+  for (const status of ["waiting_approval", "waiting_input", "host_prompt"] as const) {
+    const next = { ...live, status: "paused", nodes: [{ ...worker, id: "attention", title: "Attention", kind: status === "waiting_approval" ? "gate" : "agent", status: status === "host_prompt" ? "running" : status,
+      ...(status === "host_prompt" ? { hostPrompts: [{ kind: "form" as const, id: "prompt", sessionID: "child", directory: "/qa", title: "Choose" }] } : {}) }] }
+    setRuns([next, recent])
+    await setup.flush()
+    const border = setup.captureSpans().lines[row("╭")].spans.find((span) => span.text.includes("╭"))!
+    assert.deepEqual(border.fg.toInts(), sidebarCardBorderColor(next, theme(), mode()).toInts())
+    assert.doesNotMatch(screen(), /\[object Object\]/)
+    if (status === "waiting_approval") assert.match(screen(), /⏸ ◇ Attention +a\/r(?! ◇)/)
+    if (status === "host_prompt") assert.match(screen(), /Attention +p prompt/)
+    await setup.mockMouse.click(4, 0)
+    await setup.flush()
+    assert.match(screen(), /▶ Iolaus \(1 waiting · 6\)/)
+    await setup.mockMouse.click(4, 0)
+    await setup.flush()
+  }
+  setRuns([live, { ...recent, nodes: recent.nodes.map((node) => node.review ? { ...node, review: { round: 2, verdict: "fail" } } : node) }])
+  await setup.flush()
+  assert.match(screen(), /review failed 2\/3/)
+  const failedTitle = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!
+  assert.ok(contrastRatio(failedTitle.fg, failedTitle.bg) >= 4.5)
+  for (const nextWidth of [34, 38, 44]) {
+    setWidth(nextWidth)
+    setRuns([{ ...live, name: "数据库迁移".repeat(20), nodes: live.nodes.map((node) => ({ ...node, title: "检查数据库".repeat(20) })) }, recent])
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true }))
+    await setup.flush()
+    for (const image of descendants(renderer.root).filter((child): child is ImageRenderable => child instanceof ImageRenderable)) image.onError?.(new Error("QA image failure"))
+    await setup.flush()
+    assert.match(screen(), /◈ Flow/)
+    assert.match(screen(), /↳ Calls/)
+    assert.match(screen(), /2m 14s/)
+    for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
+  }
+  const evidence = process.env.IOLAUS_QA_SIDEBAR_EVIDENCE
+  if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n")); writeFileSync(`${evidence}/measurements.json`, JSON.stringify(measurements, null, 2)) }
+  console.log("SIDEBAR_RENDER_PASS: 24 dark/light 34/38/44 plain/tmux/Kitty/Sixel cases; collapse, attention, worktree, cap, recent, contrast and navigation")
+} finally {
+  await setup.dispose()
+}

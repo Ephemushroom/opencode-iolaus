@@ -5,7 +5,6 @@ export function buildHardBlocksSection(): string {
     "- Speculate about unread code - **Never**",
     "- Leave code in broken state after failures - **Never**",
     "- Waiting on output you will not read - **Never.** Do not await disposable work. When exposed, use Code Mode `tools.opencode.session.interrupt` only for your own unwanted native background subagent, never Flow children.",
-    "- Delivering final answer before collecting Oracle result - **Never.**",
   ]
 
   return `## Hard Blocks (NEVER violate)
@@ -22,7 +21,6 @@ export function buildAntiPatternsSection(): string {
     "- **Debugging**: Shotgun debugging, random changes",
     "- **Background Children**: Polling a running child - end your response and wait for its completion notice",
     "- **Delegation Duplication**: Delegating exploration to explore/librarian and then manually doing the same search yourself",
-    "- **Oracle**: Delivering answer without collecting Oracle results",
   ]
 
   return `## Anti-Patterns (BLOCKING violations)

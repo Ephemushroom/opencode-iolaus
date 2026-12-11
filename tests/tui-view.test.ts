@@ -4,6 +4,9 @@ import { createTerminalCapabilities } from "@opentui/core/testing"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { inlineMarkdownPlainText, inlinePartsText, parseInlineMarkdown } from "../src/tui/inline-markdown.ts"
+import { nodeWorktreeBaseLabel, nodeWorktreeHydrationSummary } from "../src/tui/view"
+import { rasterizeCapsule } from "../src/tui/capsule-raster"
+import { measureCapsuleInk } from "./fixtures/capsule-measure"
 import {
   activityLine,
   borderTitle,
@@ -40,7 +43,7 @@ import {
   nextRunListFilter,
   nodeActionHint,
   nodeCardModelLine,
-  nodeCardLocation,
+  nodeCardLocation, nodeVcsLabel,
   nodeDetailLocation,
   nodeDetailStatusLabel,
   nodeDetailMetadata,
@@ -75,6 +78,7 @@ import {
   runDialogHeaderLayout,
   runDialogReviewSummary,
   runHeaderTitle,
+  runObservedSuffix,
   runLabel,
   runDoingSummary,
   runHeadline,
@@ -92,12 +96,22 @@ import {
   runModelSummary,
   runReviewSummary,
   runSharedWorktree,
+  runSharedWorktreeSet,
   runStatusColor,
   runStatusGlyph,
   settledCount,
   shortModelId,
   showRunDoingSummary,
   sidebarFooterLabel,
+  sidebarActiveClock,
+  sidebarActiveIndicator,
+  sidebarCardBorderColor,
+  sidebarCollapsedSummary,
+  sidebarRecentLayout,
+  sidebarRecentModelFamilies,
+  sidebarRunStatus,
+  sidebarSurfaceTheme,
+  sidebarVisibleNodes,
   statusColor,
   statusGlyph,
   statusLabel,
@@ -117,6 +131,84 @@ const theme = { text: {
 } }
 const node = (id: string, status: string, dependsOn: string[] = [], extra: Partial<DagViewRun["nodes"][number]> = {}) =>
   ({ id, status, kind: "agent", agent: "sisyphus", model: "openai/gpt-5.5", attempt: 1, dependsOn, ...extra })
+
+test("worktree Base and Hydrate metadata remain absent for unrelated and no-op nodes", () => {
+  const plain = node("work", "completed")
+  const oid = "a1b2c3d" + "0".repeat(33)
+  expect(nodeWorktreeBaseLabel(plain)).toBeUndefined()
+  expect(nodeWorktreeBaseLabel({ ...plain, createdFromRef: "main" })).toBeUndefined()
+  expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: "origin/main", createdFromOid: oid })).toBe("origin/main @ a1b2c3d")
+  for (const ref of [undefined, oid, "a1b2c3d"]) expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: ref, createdFromOid: oid })).toBe("a1b2c3d")
+  expect(nodeWorktreeBaseLabel({ ...plain, worktree: true, createdFromRef: "main" })).toBe("main")
+  const summary = (extra: NonNullable<typeof plain.worktreeHydration>) => nodeWorktreeHydrationSummary({ ...plain, worktreeHydration: extra })
+  expect(nodeWorktreeHydrationSummary(plain)).toBeUndefined()
+  expect(summary({ provider: "worktrunk", status: "ok", files: 0 })).toBeUndefined()
+  expect(summary({ provider: "worktrunk", status: "ok", files: 42, reflinked: 42 })).toEqual({ text: "worktrunk · 42 files (42 reflinked)", tone: "success" })
+  expect(summary({ provider: "worktrunk", status: "ok", files: 42 })).toEqual({ text: "worktrunk · 42 files", tone: "success" })
+  expect(summary({ provider: "worktrunk", status: "ok", hooks: "ok" })).toEqual({ text: "worktrunk · hooks ok", tone: "success" })
+  for (const status of ["partial", "failed"] as const) expect(summary({ provider: "worktrunk", status, error: "approval needed" })).toEqual({ text: `worktrunk · ${status} (approval needed)`, tone: "warning" })
+})
+
+test("sidebar summaries prioritize intervention and retain the full history count", () => {
+  const live: DagViewRun = { runID: "live", name: "Live", generation: 1, createdAt: 1000, updatedAt: 11000, status: "running", nodes: [node("work", "running")] }
+  const waiting = { ...live, runID: "waiting", status: "paused", nodes: [node("approve", "waiting_approval", [], { kind: "gate" })] }
+  expect(sidebarCollapsedSummary([], 0)).toBe("idle")
+  expect(sidebarCollapsedSummary([], 4)).toBe("4")
+  expect(sidebarCollapsedSummary([live], 5)).toBe("1 running · 5")
+  expect(sidebarCollapsedSummary([waiting, live], 6)).toBe("1 waiting · 6")
+  expect(sidebarActiveIndicator([])).toBeUndefined()
+  expect(sidebarActiveIndicator([live, waiting])).toEqual({ text: "2", icon: "⏸", tone: "info" })
+  const question = { ...live, nodes: [node("ask", "waiting_input")] }
+  expect(sidebarActiveIndicator([waiting, question])).toEqual({ text: "2", icon: "?", tone: "info" })
+  expect(sidebarActiveClock(live, 135000)).toBe("2m 14s")
+  expect(sidebarActiveClock(waiting, 79000)).toBe("1m 8s")
+  expect(sidebarActiveClock({ ...live, status: "completed", updatedAt: 246000 }, 999999)).toBe("4m 5s")
+})
+
+test("sidebar borders remain neutral except for explicit intervention and failures", () => {
+  const live: DagViewRun = { runID: "live", name: "Live", generation: 1, createdAt: 1, updatedAt: 1, status: "running", nodes: [] }
+  const palette = { ...theme, background: { base: RGBA.fromHex("#ffffff") }, border: { base: RGBA.fromHex("#aaaaaa") } }
+  expect(sidebarCardBorderColor(live, palette, "light")).toBe(palette.border.base)
+  for (const status of ["waiting_input", "waiting_approval", "failed", "rejected"]) {
+    const next = { ...live, status: status === "failed" || status === "rejected" ? status : "paused", nodes: [node("work", status)] }
+    expect(sidebarCardBorderColor(next, palette, "light").toInts()).toEqual(statusColor(status, palette, "light").toInts())
+  }
+  const prompted = { ...live, nodes: [node("work", "running", [], { hostPrompts: [{ kind: "form", id: "form", sessionID: "session", directory: "/qa", title: "Choose" }] })] }
+  expect(sidebarRunStatus(prompted)).toBe("host_prompt")
+  expect(sidebarCardBorderColor(prompted, palette, "light").toInts()).toEqual(calibratedTheme(palette, "light").text.feedback.warning.base.toInts())
+  expect(sidebarActiveIndicator([prompted])?.icon).toBe("⏸")
+})
+
+test("sidebar node cap preserves priority and model families are bounded and deduplicated", () => {
+  const many: DagViewRun = { runID: "many", name: "Many", status: "running", generation: 1, createdAt: 1, updatedAt: 1, nodes: [
+    ...Array.from({ length: 5 }, (_, index) => node(`work-${index}`, "completed")),
+    node("gate", "waiting_approval", [], { kind: "gate" }),
+    node("claude", "running", [], { model: "anthropic/claude-fable" }),
+    node("gemini", "pending", [], { model: "google/gemini-3" }),
+    node("unknown", "pending", [], { model: "unknown/model" }),
+  ] }
+  expect(sidebarVisibleNodes(many).nodes.map((entry) => entry.id)).toEqual(["gate", "claude", "work-0", "work-1"])
+  expect(sidebarVisibleNodes(many).hidden).toBe(5)
+  expect(sidebarVisibleNodes({ ...many, nodes: [] })).toEqual({ nodes: [], hidden: 0 })
+  expect(sidebarRecentModelFamilies(many)).toEqual(["openai/gpt-5.5", "anthropic/claude-fable", "google/gemini-3"])
+  expect(sidebarVisibleNodes({ ...many, observed: true }).nodes[0].id).toBe("work-0")
+})
+
+test("sidebar width budgets include title indent, pixel/plain pill gaps and text separation", () => {
+  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [true, false]) for (const pixel of [true, false]) {
+    const layout = sidebarRecentLayout(width, kind, progress, 9, review, pixel)
+    expect(layout.icons).toBeGreaterThanOrEqual(0)
+    expect(layout.icons).toBeLessThanOrEqual(3)
+    expect(layout.reviewWidth).toBeGreaterThanOrEqual(0)
+    if (layout.icons || layout.reviewWidth) expect(2 + kind + (pixel ? 0 : 1) + progress + 1 + layout.reviewWidth + layout.icons * 2 + (layout.icons ? 1 : 0)).toBeLessThanOrEqual(width)
+  }
+  expect(sidebarRecentLayout(34, 6, 4, 2, true, true)).toEqual({ icons: 1, reviewWidth: 18 })
+  expect(sidebarRecentLayout(34, 9, 5, 2, true)).toEqual({ icons: 0, reviewWidth: 16 })
+  for (const mode of ["light", "dark"] as const) {
+    const surface = sidebarSurfaceTheme(theme, mode, RGBA.fromHex(mode === "light" ? "#dddddd" : "#444444"))
+    for (const foreground of [surface.text.base, surface.text.muted, surface.text.faint!]) expect(contrastRatio(foreground, surface.background!.base)).toBeGreaterThanOrEqual(4.5)
+  }
+})
 const run: DagViewRun = { runID: "r1", name: "plan-review: task", generation: 2, status: "paused", createdAt: 0, updatedAt: 0, nodes: [
   node("plan", "completed"), node("review", "completed", ["plan"], { kind: "judge" }), node("revise", "skipped", ["review"]),
   node("approve", "waiting_approval", ["review", "rereview"], { kind: "gate", prompt: "Approve?" }), node("execute", "pending", ["approve"]),
@@ -261,15 +353,43 @@ test("P1 progress is semantic and terminal runs ignore stale pending prompts", (
   expect(runListClock({ ...live, status: "completed" }, 999000, true)).toBe("10s")
 })
 
-test("kind and progress capsules meet AA on both selected and ordinary surfaces", () => {
-  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#282436", "#e8ecea"]) {
+test("capsules keep directional fill polarity and AA text on panel and hover surfaces", () => {
+  for (const mode of ["light", "dark"] as const) for (const surface of mode === "light" ? ["#ffffff", "#f2f2f2", "#efeff0", "#dededf", "#e8ecea"] : ["#121212", "#232329", "#282436", "#444444"]) {
     const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
-    for (const tone of ["flow", "calls", "warning", "error", "info"] as const) {
+    for (const tone of ["flow", "calls", "warning", "error", "info", "worktree", "reference", "neutral"] as const) {
       const colors = capsuleColors(palette, mode, tone)
-      expect(contrastRatio(colors.bg, palette.background.base)).toBeGreaterThanOrEqual(1.08)
+      expect(contrastRatio(colors.bg, palette.background.base)).toBeGreaterThanOrEqual(tone === "neutral" ? 1.10 : 1.08)
+      expect(mode === "light" ? relativeLuminance(colors.bg) < relativeLuminance(palette.background.base) : relativeLuminance(colors.bg) > relativeLuminance(palette.background.base)).toBe(true)
       expect(contrastRatio(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5)
       if (colors.iconFg) expect(contrastRatio(colors.iconFg, colors.bg)).toBeGreaterThanOrEqual(4.5)
     }
+  }
+})
+
+test("pixel capsule alignment preserves ink centering and breathing margins", () => {
+  for (const height of [24, 44, 48]) for (const width of [120, 240]) {
+    const bounds = (align: "left" | "center" | "right") => measureCapsuleInk(rasterizeCapsule("Flow", "◈", width, height, [0, 0, 0], [64, 64, 64], [255, 255, 255], [255, 255, 255], align), width, height)
+    const left = bounds("left"), center = bounds("center"), right = bounds("right")
+    expect(left.pillMinX).toBe(Math.max(1, Math.round(height * 0.04)))
+    expect(width - left.pillMaxX - 1).toBeGreaterThanOrEqual(Math.round(height * 0.14))
+    expect(center.pillMinX + center.pillMaxX).toBe(width - 1)
+    expect(Math.abs(width - right.pillMaxX - 1 - Math.max(1, height * 0.06))).toBeLessThanOrEqual(1)
+    expect(left.pillMinX).toBeLessThan(center.pillMinX)
+    expect(right.pillMaxX).toBeGreaterThan(center.pillMaxX)
+    for (const measured of [left, center, right]) expect(Math.abs(measured.leftPad - measured.rightPad)).toBeLessThanOrEqual(2)
+  }
+})
+
+test("sidebar success stays green without jumping to the host's darkest palette step", () => {
+  const source = { ...theme, text: { ...theme.text, feedback: { ...theme.text.feedback, success: { base: RGBA.fromHex("#4ba94b") } } },
+    decrease: () => RGBA.fromHex("#1b2e1b"), increase: () => RGBA.fromHex("#ffffff") }
+  for (const background of ["#f2f2f2", "#dfdfdf"]) {
+    const palette = sidebarSurfaceTheme(source, "light", RGBA.fromHex(background))
+    const success = palette.text.feedback.success.base
+    const [red, green, blue] = success.toInts()
+    expect(green - Math.max(red, blue)).toBeGreaterThan(40)
+    expect(green).toBeGreaterThan(90)
+    expect(contrastRatio(success, palette.background!.base)).toBeGreaterThanOrEqual(4.5)
   }
 })
 
@@ -298,16 +418,27 @@ test("dialog secondary row appears only for intervention, failure or abnormal co
   expect(showRunDoingSummary({ ...single, status: "cancelled", nodes: [node("work", "waiting_input")] })).toBe(false)
 })
 
-test("H2/C3 titles remove only scheduled prefixes, preserving sidebar/list labels", () => {
-  expect(runHeaderTitle(run)).toEqual({ title: run.name })
+test("H2 titles share kind, meaningful task and width-aware batch suffix without changing sidebar labels", () => {
+  expect(runHeaderTitle(run)).toEqual({ kind: "flow", parts: [{ text: run.name, markdown: true }], suffix: "" })
   expect(runLabel(run)).toBe(`Flow · ${run.name}`)
-  for (const observed of [
-    { ...run, observed: true },
-    { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" } as const },
-  ]) {
-    expect(runHeaderTitle(observed)).toEqual({ prefix: "Calls · ", title: runLabel(observed).slice(8) })
-    expect(runLabel(observed)).toMatch(/^Calls · /)
+  const calls: DagViewRun = { ...run, observed: true, observedBatch: { kind: "request", id: "message-12345678" },
+    nodes: [node("migrate", "running", [], { title: "**Migrate** PC + Mobile" })] }
+  for (const width of [0, 99, 100, 150]) {
+    const suffix = width >= 100 ? " · 12345678" : ""
+    expect(runHeaderTitle(calls, width)).toEqual({ kind: "calls", parts: runDisplayTitleParts(calls), suffix })
+    expect(inlinePartsText(runHeaderTitle(calls, width).parts, true)).toBe("Migrate PC + Mobile")
+    expect(runObservedSuffix(calls, width)).toBe(suffix)
+    const multiple = { ...calls, nodes: [...calls.nodes, node("next", "pending")] }
+    expect(inlinePartsText(runHeaderTitle(multiple, width).parts, true)).toBe("Migrate PC + Mobile (+1)")
+    expect(runHeaderTitle(multiple, width).suffix).toBe(suffix)
+    const untitled = { ...calls, nodes: [node("unknown", "running")] }
+    expect(runHeaderTitle(untitled, width)).toEqual({ kind: "calls", parts: [{ text: "request 12345678" }], suffix: "" })
+    expect(runHeaderTitle({ ...untitled, observedBatch: undefined }, width)).toEqual({ kind: "calls", parts: [{ text: "historical aggregate" }], suffix: "" })
+    expect(runObservedSuffix({ ...calls, observed: false }, width)).toBe("")
   }
+  expect(runObservedSuffix({ ...calls, nodes: [node("named", "running", [], { title: "Inspect 12345678" })] }, 150)).toBe("")
+  expect(runLabel(calls)).toBe("Calls · request 12345678")
+  expect(runLabel({ ...calls, observedBatch: undefined })).toBe("Calls · historical aggregate")
 })
 
 test("dialog and composer clocks retain waiting/terminal wording but not redundant running", () => {
@@ -520,6 +651,17 @@ test("structured locations retain both badges and deduplicate wide detail metada
   }
 })
 
+test("removed checkouts stay on their own card and jj is a detail-only VCS label", () => {
+  const removed = node("gone", "completed", [], { worktree: true, directory: "/old", branch: "topic", worktreeState: "removed" })
+  expect(nodeCardLocation(removed)?.worktree).toBe("⎇ topic (removed)")
+  expect(nodeCardLocation({ ...removed, branch: undefined })?.worktree).toBe("⎇ removed")
+  expect(nodeDetailLocation(removed, undefined, { narrow: true })).toEqual({ directory: "/old (removed)", badge: { label: "Worktree", text: "⎇ topic (removed)" } })
+  expect(runSharedWorktree({ nodes: [removed, { ...removed, worktreeState: undefined }] })).toBeUndefined()
+  expect(runComposerWorktree({ nodes: [removed] })).toBeUndefined()
+  expect(nodeVcsLabel(removed)).toBeUndefined()
+  expect(nodeVcsLabel({ worktreeState: "jj-colocated" })).toBe("jj (colocated)")
+})
+
 test("rounded capsules require known terminals and exclude multiplexers even with inherited hints", () => {
   for (const name of ["WezTerm", "kitty", "Ghostty", "iTerm2", "Alacritty", "Warp", "Rio", "Tabby", "Hyper", "vscode"]) {
     expect(supportsRoundedCapsules(createTerminalCapabilities({ terminal: { name } }), {})).toBe(true)
@@ -556,9 +698,21 @@ test("shared worktrees hoist only matching locations across two or more agents",
   expect(runSharedWorktree({ nodes: [{ ...first, branch: "", reference: "" }, { ...second, branch: undefined, reference: undefined }] })).toEqual({ branch: "worktree", reference: undefined })
 })
 
+test("set hoisting requires multiple live member locations and preserves single-repo hoisting", () => {
+  const a = node("a", "running", [], { worktree: true, branch: "fix/x", worktreeSet: "wave", reference: "api", directory: "/api" })
+  const b = { ...a, id: "b", reference: "web", directory: "/web" }
+  const shared = (...nodes: typeof a[]) => runSharedWorktreeSet({ nodes })
+  expect(shared(a, b, node("g", "pending", [], { kind: "gate" }), node("j", "pending", [], { kind: "judge" }))).toEqual({ set: "wave", count: 2, branch: "fix/x" })
+  expect(shared(a, { ...b, branch: "fix/y" })).toEqual({ set: "wave", count: 2 })
+  expect(shared(a, { ...a, directory: "/other" })).toBeUndefined()
+  expect(shared(a)).toBeUndefined()
+  for (const patch of [{ worktreeState: "removed" as const }, { worktree: false }, { worktreeSet: "other" }, { worktreeSet: "" }]) expect(shared(a, { ...b, ...patch })).toBeUndefined()
+  expect(nodeCardLocation(b)).toMatchObject({ reference: "@web" })
+})
+
 test("A1-lite capsules have neutral fills and text, slate-blue icons and AA contrast", () => {
   const chroma = (color: RGBA) => { const channels = color.toInts().slice(0, 3); return Math.max(...channels) - Math.min(...channels) }
-  for (const mode of ["light", "dark"] as const) for (const surface of ["#ffffff", "#efeff0", "#121212", "#232329", "#735a82", "#24242c", "#ecece8", "#272430", "#efebf5"]) {
+  for (const mode of ["light", "dark"] as const) for (const surface of mode === "light" ? ["#ffffff", "#efeff0", "#735a82", "#ecece8", "#efebf5"] : ["#121212", "#232329", "#735a82", "#24242c", "#272430"]) {
     const palette = { ...theme, background: { base: RGBA.fromHex(surface) } }
     const worktree = capsuleColors(palette, mode, "worktree")
     const reference = capsuleColors(palette, mode, "reference")

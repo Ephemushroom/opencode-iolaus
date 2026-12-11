@@ -259,10 +259,10 @@ const click = (x, y) => {
   keys("-l", `\x1b[<0;${x + 1};${y + 1}M`)
   keys("-l", `\x1b[<0;${x + 1};${y + 1}m`)
 }
-const SIDEBAR_HEADER = /\s{4,}Iolaus\s*$/m
+const SIDEBAR_HEADER = /\s{4,}▼ Iolaus\b/m
 const COMPOSER_STATUS = /◈ Flow +plan-review: IOLAUS_TUI_TASK +[▶⏸?] \d+\/\d+/
 const GATE_STATUS = /⏸ +◈ Flow +plan-review: IOLAUS_TUI_TASK +⏸ \d+\/6 +awaiting [^\n]*waiting \d+(?:s|m(?: \d+s)?)/
-const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] ${name}`)
+const details = (name) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⏸✓✗!?×] [\uE0B6 ]*(?:◈ Flow|↳ Calls)[\uE0B4 ]+${name}`)
 const DIALOG = details("plan-review")
 const LIST = /All \d+ +Flows \d+ +Calls \d+(?: +\d+\/\d+ loaded)? +✕/
 const listBody = (screen) => {
@@ -285,7 +285,7 @@ function capturedForeground(ansi, label) {
   let foreground, line = "", cells = []
   for (const part of ansi.split(/(\x1b\[[0-9;]*m|\n)/)) {
     if (part === "\n") {
-      const match = /\bIolaus\s*$/.exec(line)
+      const match = /\bIolaus\b/.exec(line)
       if (match) return cells.slice(match.index, match.index + label.length)
       line = ""
       cells = []
@@ -327,6 +327,31 @@ let questionReply = false
 let optionalFormReply
 let pagedHistory
 let sidebarEntry
+const sidebarV2 = []
+function assertSidebarAlignment(screen) {
+  const lines = screen.split("\n")
+  const context = lines.find((line) => /\bContext\b/.test(line))
+  const header = lines.find((line) => line.includes("▼ Iolaus"))
+  assert.ok(context && header, "host Context and Iolaus headers are visible")
+  const column = context.indexOf("Context")
+  assert.equal(header.indexOf("▼ Iolaus"), column, "Iolaus is exactly flush with host Context")
+  const recent = lines.findIndex((line) => line.includes("RECENT"))
+  if (recent >= 0) {
+    assert.match(lines[recent].slice(column), /^RECENT ─+\s*$/)
+    assert.equal(lines[recent].indexOf("RECENT"), column)
+    assert.match(lines[recent + 1].slice(column), /^✓ /, "first Recent card immediately follows its one-line heading")
+  }
+  return column
+}
+function assertSidebarGreen(ansi, label) {
+  const style = cellStyle(ansi, label)
+  const [red, green, blue] = style.fg.split(",").map(Number)
+  assert.ok(green > red && green > blue, `${label} retains green chromaticity: ${style.fg}`)
+  assert.ok(green - Math.max(red, blue) >= 30 && green >= 90, `${label} is genuinely green rather than near-black: ${style.fg}`)
+  const ratio = contrast(style.fg, style.bg)
+  assert.ok(ratio >= 4.5, `${label} meets AA: ${ratio}`)
+  return { label, ...style, contrast: ratio }
+}
 tmux("resize-window", "-t", session, "-x", "160", "-y", "45")
 try {
   version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
@@ -414,6 +439,20 @@ try {
   await sleep(1200)
   screens.gate = capture("03-gate-waiting")
   assert.doesNotMatch(screens.gate, DIALOG, "a new gate must not open a popup")
+  const headerLines = screens.gate.split("\n")
+  const headerRow = headerLines.findIndex((line) => line.includes("▼ Iolaus"))
+  click(headerLines[headerRow].indexOf("Iolaus"), headerRow)
+  const folded = await waitForScreen("03-sidebar-folded", /▶ Iolaus \(1 waiting · 1\)/)
+  assert.doesNotMatch(folded, /◈ All flows|Review passed 2\/3|\+2 more/)
+  click(headerLines[headerRow].indexOf("Iolaus"), headerRow)
+  await waitForScreen("03-sidebar-expanded", /▼ Iolaus[\s\S]*\+2 more[\s\S]*◈ All flows/)
+  const expandedLines = capture("03-sidebar-expanded").split("\n")
+  const moreRow = expandedLines.findIndex((line) => line.includes("+2 more"))
+  click(expandedLines[moreRow].indexOf("+2 more") + 1, moreRow)
+  const overflowGraph = await waitForScreen("03-sidebar-overflow-graph", DIALOG)
+  assert.match(overflowGraph, /approve/, "overflow opens the full graph with the actionable gate selected")
+  assert.doesNotMatch(overflowGraph, /Node details/, "overflow opens graph-only rather than an arbitrary node")
+  keys("Escape"); await sleep(300)
   // The host hides the sidebar below its width threshold and unmounts sidebar.content with it. While it is gone the
   // composer carries the live status; the moment the sidebar returns the status line leaves again.
   const unmountedBeforeNarrow = traceCount(SIDEBAR_UNMOUNTED)
@@ -569,7 +608,7 @@ try {
   assert.match(strip(screens.manualShown), SIDEBAR_HEADER, "the toggle must show the sidebar again")
   assert.doesNotMatch(strip(screens.manualShown), COMPOSER_STATUS, "composer status must disappear when the sidebar is shown again")
   const gateLines = capture("03-before-click").split("\n")
-  const reviewRow = gateLines.findIndex((line) => line.includes("✗ Review the plan"))
+  const reviewRow = gateLines.findIndex((line) => /✗ .*Review.*r1 fail/.test(line))
   assert.ok(reviewRow >= 0)
   click(gateLines[reviewRow].indexOf("Review the plan") + 1, reviewRow)
   screens.clickedReview = await waitForScreen("03-clicked-first-review", /Review failed \(round 1\) · judge · momus/)
@@ -584,7 +623,7 @@ try {
   assert.match(capture("03-clicked-first-review-result"), /Result +Task/, "t must retain the clean tab bar")
   keys("Escape"); await sleep(200)
   keys("Escape"); await sleep(200)
-  const gateRow = gateLines.findIndex((line) => line.includes("⏸ Approve the plan"))
+  const gateRow = gateLines.findIndex((line) => /⏸ ◇ Approve the plan/.test(line))
   assert.ok(gateRow >= 0)
   click(gateLines[gateRow].indexOf("Approve the plan") + 1, gateRow)
   await sleep(350)
@@ -662,8 +701,8 @@ try {
   await waitForMore(SIDEBAR_MOUNTED, mountedBeforeReturn, 5000, "sidebar remount for the owner session")
   await sleep(1200)
   screens.ownerDuringRun = capture("03-owner-during-run")
-  assert.match(strip(screens.ownerDuringRun), /waiting approval/, "returning to the owner must restore the paused run card")
-  assert.match(strip(screens.ownerDuringRun), /⏸ Approve the plan/, "returning to the owner must restore the waiting gate")
+  assert.match(strip(screens.ownerDuringRun), /◈ Flow +⏸ 4\/6/, "returning to the owner restores the paused progress capsule")
+  assert.match(strip(screens.ownerDuringRun), /⏸ ◇ Approve the plan +a\/r/, "returning to the owner restores the waiting gate and action hint")
   assert.doesNotMatch(strip(screens.ownerDuringRun), COMPOSER_STATUS, "the composer status must stay absent while the owner's sidebar is visible")
   const unmountedBeforeOwnerHide = traceCount(SIDEBAR_UNMOUNTED)
   keys("C-x"); await sleep(150); keys("b")
@@ -712,6 +751,21 @@ try {
   // A child has no directly owned DAG. Returning to the owner must restore its view without a new DAG event.
   keys("M-Up"); await sleep(1200)
   screens.returned = capture("06-returned-owner")
+  const recentMode = mode === "light" ? "dark" : "light"
+  const recentAnsi = readFileSync(join(evidence, "06-returned-owner.ansi"), "utf8")
+  const recentColumn = assertSidebarAlignment(screens.returned)
+  const recentPanel = cellStyle(recentAnsi, "Iolaus").bg
+  assert.equal(cellStyle(recentAnsi, "✓ plan-re").bg, recentPanel, "Recent idle matches the sidebar panel exactly")
+  const recentGreen = ["✓ plan-re", "review passed"].map((label) => assertSidebarGreen(recentAnsi, label))
+  const completedRow = screens.returned.split("\n").findIndex((line) => line.includes("✓ plan-re"))
+  keys("-l", `\x1b[<35;${recentColumn + 3};${completedRow + 1}M`)
+  await sleep(250); capture("06-recent-hover")
+  const recentHoverAnsi = readFileSync(join(evidence, "06-recent-hover.ansi"), "utf8")
+  const recentHoverBg = cellStyle(recentHoverAnsi, "✓ plan-re").bg
+  assert.ok(contrast(recentHoverBg, recentPanel) >= 1.05)
+  const hoverGreen = ["✓ plan-re", "review passed"].map((label) => assertSidebarGreen(recentHoverAnsi, label))
+  sidebarV2.push({ mode: recentMode, state: "recent", column: recentColumn, panel: recentPanel, idle: recentPanel, hover: recentHoverBg, hoverContrast: contrast(recentHoverBg, recentPanel), green: recentGreen, hoverGreen })
+  keys("-l", "\x1b[<35;1;1M")
   await sleep(2100)
   screens.returnedLater = capture("06-returned-owner-later")
   keys("-l", "jkoar"); await sleep(300)
@@ -763,18 +817,33 @@ assert.match(screens.agents, /\bAtlas · GPT-5\.5/, `agent cycle did not show "A
 assert.ok(!/iolaus-(sisyphus|hephaestus|prometheus|atlas)/.test(screens.agents), `primary agents still show the iolaus- prefix: ${screens.agents}`)
 assert.match(strip(screens.running), SIDEBAR_HEADER, "sidebar header missing")
 assert.doesNotMatch(strip(screens.running), /Flow · \d+ run/, "redundant sidebar footer must not be rendered")
-assert.match(strip(screens.running), /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Write the plan/, "running plan node not rendered with the spinner and its title")
-assert.match(strip(screens.running), /╭╌ [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] running · \d+s ╌*╮/, "running run must carry its spinner and live clock in the dashed frame title")
+assert.match(strip(screens.running), /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] ◎ Write the plan/, "running plan node carries a spinner, model icon and title")
+assert.match(strip(screens.running), /╭─+╮/, "running card uses a calm rounded border")
+assert.doesNotMatch(strip(screens.running), /╌|╎/, "dashed active frames are gone")
+assert.match(strip(screens.running), /◈ Flow +▶ \d+\/4 +\d+s/, "panel-backed header carries kind/progress pills and a compact clock")
+const runningAnsi = readFileSync(join(evidence, "02-running.ansi"), "utf8")
+const gateAnsi = readFileSync(join(evidence, "03-gate-waiting.ansi"), "utf8")
+const calmBorder = cellStyle(runningAnsi, "╭─").fg
+assert.notEqual(calmBorder, cellStyle(runningAnsi, "▶ 0/4").fg, "ordinary running border stays neutral instead of taking the amber status tone")
+assert.notEqual(calmBorder, cellStyle(gateAnsi, "╭─").fg, "approval gives the card an attention border")
+const headerSurface = cellStyle(runningAnsi, "plan-review: IOLAUS_TUI_TASK")
+const bodySurface = cellStyle(runningAnsi, "Write the plan")
+assert.equal(headerSurface.bg, bodySurface.bg, "active header uses the same panel backdrop as its node body")
+assert.equal(headerSurface.bg, cellStyle(runningAnsi, "Iolaus").bg)
+sidebarV2.push({ mode, state: "running", column: assertSidebarAlignment(screens.running), panel: headerSurface.bg, header: headerSurface.bg })
+sidebarV2.push({ mode, state: "waiting", column: assertSidebarAlignment(screens.gate), green: assertSidebarGreen(gateAnsi, "Review passed") })
+assert.ok(contrast(headerSurface.fg, headerSurface.bg) >= 4.5)
 assert.doesNotMatch(strip(screens.running), COMPOSER_STATUS, "redundant composer status must not be rendered")
 assert.doesNotMatch(strip(screens.gate), COMPOSER_STATUS, "waiting gates must not restore the redundant composer status")
 assert.match(strip(screens.running), /Write the plan/, "node summary line missing")
 // While the plan runs the graph has its initial four nodes; the FAIL grows it to six before the gate.
-assert.match(strip(screens.running), /━+ \d+\/4/, "progress bar missing")
-assert.match(strip(screens.gate), /⏸ Approve the plan +◇/, "waiting gate not rendered with its title and gate mark")
-assert.match(strip(screens.gate), /✗ Review the plan +· r1 fail ⚖/, "first judge node must retain its title, mark and failed round")
+assert.match(strip(screens.running), /▶ \d+\/4/, "progress capsule missing")
+assert.match(strip(screens.gate), /⏸ ◇ Approve the plan +a\/r(?![^\n]*◇)/, "waiting gate carries its gate icon and action hint without duplicate ◇")
+assert.match(strip(screens.gate), /✗ ◎ Review.*· r1 fail ⚖/, "first judge node retains its title, model, mark and failed round")
 assert.match(strip(screens.dialog).replace(/\s+/g, " "), /Plan for "IOLAUS_TUI_TASK" passed review/, "full gate prompt not rendered in the popup")
-assert.match(strip(screens.gate), /✓ (Fix round 1|Review round 1)/, "grown review round not rendered")
-assert.match(strip(screens.gate), /╭╌ ⏸ waiting approval · \d+(?:s|m(?: \d+s)?) ╌*╮/, "sidebar frame title must report the waiting gate with its clock")
+assert.match(strip(screens.gate), /\+2 more/, "six-node flow caps the sidebar at four visible nodes")
+assert.match(strip(screens.dialogGraph), /Review round 1|review1/, "grown round remains accessible in the graph")
+assert.match(strip(screens.gate), /◈ Flow +⏸ \d+\/6 +\d+(?:s|m(?: \d+s)?)/, "waiting card keeps its compact clock and progress")
 assert.doesNotMatch(strip(screens.gate), /\d+ awaiting approval/, "the sidebar must not repeat the waiting gate on a line of its own")
 assert.doesNotMatch(strip(screens.gate), /gen 1\b/, "the first generation must not be shown")
 assert.match(strip(screens.gate), /Review passed 2\/3/, "sidebar must summarize the latest review")
@@ -803,14 +872,15 @@ assert.match(strip(screens.completed), /✓ execute/, "execute node not shown co
 assert.match(strip(screens.completed), /┃ › execute/, "selecting the next node must scroll its highlighted card into view")
 assert.match(trace, /iolaus\.tui\.open.*"sessionID":"ses_/, "open keybind did not target a child session")
 assert.match(strip(screens.opened), /No active flows/, "child session must not inherit another session's ownership")
-assert.match(strip(screens.returned), /Flow · plan-re.*IOLAUS_TUI_TASK/, "switching back must reload the owner flow without an event")
-const finishedClock = (screen) => strip(screen).match(/done in [0-9hms ]+/)?.[0].trim()
+assert.match(strip(screens.returned), /✓ plan-re/, "switching back reloads the owner flow without an event")
+const finishedClock = (screen) => strip(screen).split("\n").find((line) => /✓ plan-re/.test(line))?.match(/\d+(?:h|m|s)(?: \d+[ms])?\s*$/)?.[0].trim()
 assert.ok(finishedClock(screens.returned), "completed run must show a fixed duration")
 assert.equal(finishedClock(screens.returnedLater), finishedClock(screens.returned), "completed run clock kept ticking")
 assert.doesNotMatch(strip(screens.returned), /╌/, "completed run must not keep the running frame")
 assert.doesNotMatch(strip(screens.returned), COMPOSER_STATUS, "composer status must disappear once the run finishes")
-assert.match(strip(screens.returned), /Recent/, "completed run must move to the history list")
-assert.match(strip(screens.returned), /review passed 2\/3/, "finished sidebar preview must keep the full verdict and round")
+assert.match(strip(screens.returned), /RECENT ─/, "completed run moves to panel-backed Recent cards")
+assert.match(strip(screens.returned), /review passed 2\/3/, "finished sidebar preview retains the full verdict and round")
+assert.doesNotMatch(strip(screens.returned), /done in|Flow ·/, "recent cards omit redundant labels")
 colors = []
 for (const [screen, expectedMode] of [["02-running", mode], ["05-opened-child", mode], ["05-theme-switched", mode === "light" ? "dark" : "light"]]) {
   const label = "Iolaus"
@@ -827,6 +897,10 @@ for (const [screen, expectedMode] of [["02-running", mode], ["05-opened-child", 
   colors.push({ label, mode: expectedMode, rgb: color, luminance })
 }
 assert.notDeepEqual(colors[1].rgb, colors[2].rgb, "live theme switch must update the mounted sidebar")
+for (const name of ["02-running", "05-theme-switched"]) {
+  const style = cellStyle(readFileSync(join(evidence, `${name}.ansi`), "utf8"), "Iolaus")
+  assert.ok(contrast(style.fg, style.bg) >= 4.5, "mounted header meets AA before and after a live theme switch")
+}
 nodeOrder = [...trace.matchAll(/iolaus\.dag\.node\.(?:completed|approved)[^\n]*"nodeID":"([a-z0-9]+)"/g)].map((m) => m[1])
 assert.deepEqual(nodeOrder, ["plan", "review", "plan1", "review1", "approve", "execute"], `unexpected node order ${nodeOrder}`)
 assert.ok(!/iolaus\.agent\.rendered[^\n]*"agent":"momus"/.test(trace), "judge review opened a momus child session")
@@ -909,11 +983,23 @@ const sidebarHistory = await waitForScreen("09-sidebar-history", /◈ All flows 
 const sidebarLines = sidebarHistory.split("\n")
 assert.equal(sidebarLines.filter((line) => /ctrl\+x d/i.test(line)).length, 1, "sidebar must render the shortcut once")
 assert.doesNotMatch(sidebarHistory, /Click for details|\+\d+ older \(details:/, "neither former sidebar hint should appear even when history overflows")
-assert.equal(sidebarLines.filter((line) => /[✓✗] (?:Flow|Calls) ·/.test(line)).length, 3, "only three finished entries belong in the sidebar preview")
+assert.equal(sidebarLines.filter((line) => /(?:◈ Flow|↳ Calls) +\d+\/\d+/.test(line)).length, 3, "only three two-line capsule cards belong in the sidebar preview")
+assert.match(sidebarHistory, /Check TUI call history/)
+assert.doesNotMatch(sidebarHistory, /Calls · request/)
+const recentRow = sidebarLines.findIndex((line) => /✓ Check TUI call history/.test(line))
+assert.match(sidebarLines[recentRow + 1], /↳ Calls +1\/1 +◎/, "Calls card is exactly two rows with pills and its family icon")
+const recentIdle = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "Check TUI call history")
+keys("-l", `\x1b[<35;${sidebarLines[recentRow].indexOf("Check TUI call history") + 1};${recentRow + 1}M`)
+await sleep(250); capture("09-sidebar-recent-hover")
+const recentHover = cellStyle(readFileSync(join(evidence, "09-sidebar-recent-hover.ansi"), "utf8"), "Check TUI call history")
+assert.ok(contrast(recentHover.bg, recentIdle.bg) >= 1.05, "Recent hover is visibly lifted")
+for (const style of [recentIdle, recentHover]) assert.ok(contrast(style.fg, style.bg) >= 4.5, "Recent title meets AA on idle and hover surfaces")
 const footerRow = sidebarLines.findIndex((line) => SHORTCUT.test(line))
 assert.ok(footerRow >= 0)
 const footerIdle = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "All flows")
 const sidebarPanel = cellStyle(readFileSync(join(evidence, "09-sidebar-history.ansi"), "utf8"), "Iolaus")
+assert.equal(recentIdle.bg, sidebarPanel.bg, "Recent history stays transparent at idle")
+assertSidebarAlignment(sidebarHistory)
 assert.ok(contrast(footerIdle.bg, sidebarPanel.bg) >= 1.05, "ES1 idle bar is raised against the actual sidebar panel")
 keys("-l", `\x1b[<35;${sidebarLines[footerRow].indexOf("All flows") + 1};${footerRow + 1}M`)
 await sleep(250); capture("09-sidebar-entry-hover")
@@ -945,6 +1031,20 @@ assert.match(screens.footerList, /✓ +↳ Calls +Check TUI call history/, "list
 for (const name of historyRuns) assert.match(screens.footerList, new RegExp(`✓ +◈ Flow +${name} +1/1 +done`))
 assert.match(screens.footerList, /✓ +◈ Flow +plan-review: IOLAUS_TUI_TASK[^\n]*\n[^\n]*◎ prometheus +◎ momus +◎ sisyphus/)
 assert.doesNotMatch(listBody(screens.footerList), /Review passed|gpt-5\.5|loaded/)
+keys("Enter")
+const callsWide = await waitForScreen("09-calls-header-wide", details("Check TUI call history"))
+const callsHeader = assertH2(callsWide, "Check TUI call history", { singleRow: true }).header
+assert.match(callsHeader, /↳ Calls +Check TUI call history · \S{8} {2}━━━━━━/)
+assertBreathingRoom(callsWide, "09-calls-header-wide")
+tmux("resize-window", "-t", session, "-x", "80", "-y", "30"); await sleep(600)
+const callsNarrow = capture("09-calls-header-narrow")
+const narrowCallsHeader = assertH2(callsNarrow, "Check TUI call history").header
+assert.match(narrowCallsHeader, /↳ Calls +Check TUI call history/)
+assert.doesNotMatch(narrowCallsHeader, /Check TUI call history ·/)
+assertBreathingRoom(callsNarrow, "09-calls-header-narrow")
+tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(600)
+keys("h")
+await waitForScreen("09-list-after-calls-header", /All 7 +Flows 6 +Calls 1/)
 keys("f")
 await waitFor(/iolaus\.tui\.list\.filter[^\n]*"filter":"flows"/, 5000, "Flows filter selected")
 await sleep(300)
@@ -1094,6 +1194,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   optionalFormReply,
   pagedHistory,
   sidebarEntry,
+  sidebarV2,
   requestCount: requests.length,
   realBefore,
   realAfter,

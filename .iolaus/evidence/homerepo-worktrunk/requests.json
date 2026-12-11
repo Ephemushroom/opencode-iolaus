@@ -1,0 +1,122 @@
+[
+  {
+    "marker": "create",
+    "outputs": []
+  },
+  {
+    "marker": "create",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "create",
+    "outputs": [
+      "{\"verdict\":\"QA_PASS_create\",\"created\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"d43aaffe-e0f0-48c0-8ed6-485f1996e8cf\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo-wt/live\",\"branch\":\"task/live\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"bd1f6dea6c722d77756831897390f08663f1dcf7\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo/.git/worktrees/live\",\"hydration\":{\"provider\":\"worktrunk\",\"status\":\"skipped\",\"durationMs\":0,\"reason\":\"not_found\"}},\"skipped\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"ea20f40f-1c5a-409a-8008-eaf7c99cd8da\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo-wt/skipped\",\"branch\":\"task/skipped\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"bd1f6dea6c722d77756831897390f08663f1dcf7\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo/.git/worktrees/skipped\"}}"
+    ]
+  },
+  {
+    "marker": "flow",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"aa326760-9845-4838-87d1-195eaddbfbdd\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "worker",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"aa326760-9845-4838-87d1-195eaddbfbdd\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-absent-KE4WhX/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "create",
+    "outputs": []
+  },
+  {
+    "marker": "create",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "create",
+    "outputs": [
+      "{\"verdict\":\"QA_PASS_create\",\"created\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"c27d64e8-a70b-4b3e-b8c4-7d5f04f9b03d\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo-wt/live\",\"branch\":\"task/live\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"029addb560eb82528a0b063b2f5ddf6c62551fb0\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo/.git/worktrees/live\",\"hydration\":{\"provider\":\"worktrunk\",\"status\":\"ok\",\"durationMs\":37,\"copyIgnored\":{\"outcome\":\"copied\",\"files\":1,\"bytes\":12,\"reflinked\":1,\"written\":0}}},\"skipped\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"6fd58b1a-eeec-43f5-b8ec-8554e48407e6\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo-wt/skipped\",\"branch\":\"task/skipped\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"029addb560eb82528a0b063b2f5ddf6c62551fb0\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo/.git/worktrees/skipped\"}}"
+    ]
+  },
+  {
+    "marker": "flow",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"5b47b434-0184-45e2-b0fa-1b575f9f751a\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "worker",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"5b47b434-0184-45e2-b0fa-1b575f9f751a\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-stub-YPSHrO/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "create",
+    "outputs": []
+  },
+  {
+    "marker": "create",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "create",
+    "outputs": [
+      "{\"verdict\":\"QA_PASS_create\",\"created\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"97103307-367e-4b0d-9577-1352f35a2e14\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo-wt/live\",\"branch\":\"task/live\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"8269e6e07e535fce90ede6d66891a5b9776df608\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo/.git/worktrees/live\",\"hydration\":{\"provider\":\"worktrunk\",\"status\":\"failed\",\"durationMs\":1006,\"copyIgnored\":{\"outcome\":\"failed\",\"error\":\"spawnSync /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/wt.cjs ETIMEDOUT\"}}},\"skipped\":{\"ok\":true,\"kind\":\"create\",\"creationID\":\"69c7edc0-ad86-470d-b5b7-684fc007dae0\",\"reference\":\"repo\",\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo-wt/skipped\",\"branch\":\"task/skipped\",\"baseRef\":\"refs/remotes/origin/main\",\"baseOid\":\"8269e6e07e535fce90ede6d66891a5b9776df608\",\"baseSource\":\"configured_prod\",\"integrationAncestor\":false,\"worktreeGitDir\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo/.git/worktrees/skipped\"}}"
+    ]
+  },
+  {
+    "marker": "flow",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [],
+    "call": "execute"
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"aa96a94d-7676-4ebc-84e9-0b1309aca30a\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  },
+  {
+    "marker": "worker",
+    "outputs": []
+  },
+  {
+    "marker": "flow",
+    "outputs": [
+      "{\"ok\":true,\"runID\":\"aa96a94d-7676-4ebc-84e9-0b1309aca30a\",\"name\":\"Worktrunk provenance\",\"status\":\"running\",\"generation\":1,\"directory\":\"/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo\",\"reference\":\"repo\",\"nodes\":[{\"id\":\"work\",\"kind\":\"agent\",\"agent\":\"quick\",\"model\":\"openai/gpt-5.5\",\"status\":\"starting\",\"attempt\":1,\"hasResult\":false}],\"counts\":{\"total\":1,\"completed\":0,\"running\":1,\"pending\":0,\"failed\":0,\"waiting\":0}}"
+    ]
+  }
+]

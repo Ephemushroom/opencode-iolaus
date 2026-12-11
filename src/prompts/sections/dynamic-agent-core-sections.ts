@@ -1,4 +1,3 @@
-import { identifyModel } from "../routing/lanes"
 import type { AvailableAgent, AvailableCategory, AvailableSkill } from "./dynamic-agent-prompt-types"
 import type { AvailableTool } from "./dynamic-agent-prompt-types"
 import { getToolsPromptDisplay } from "./dynamic-agent-tool-categorization"
@@ -34,8 +33,7 @@ export function buildKeyTriggersSection(
 
   return `### Key Triggers (check BEFORE classification):
 
-${keyTriggers.join("\n")}
-- **"Look into" + "create PR"** → Not just research. Full implementation cycle expected.`
+${keyTriggers.join("\n")}`
 }
 
 export function buildToolSelectionTable(
@@ -66,7 +64,6 @@ export function buildToolSelectionTable(
   }
 
   rows.push("")
-  rows.push("**Default flow**: explore/librarian (background) + tools → oracle (if required)")
 
   return rows.join("\n")
 }
@@ -83,8 +80,6 @@ export function buildExploreSection(agents: AvailableAgent[]): string {
   return `### Explore Agent = Contextual Grep
 
 Use it as a **peer tool**, not a fallback. Fire liberally for discovery, not for files you already know.
-
-**Delegation Trust Rule:** Once you fire an explore agent for a search, do **not** manually perform that same search yourself. Use direct tools only for non-overlapping work or when you intentionally skipped delegation.
 
 **Use Direct Tools when:**
 ${avoidWhen.map((entry) => `- ${entry}`).join("\n")}
@@ -149,24 +144,12 @@ ${useWhen.map((entry) => `- ${entry}`).join("\n")}
 
 ${avoidWhen.map((entry) => `- ${entry}`).join("\n")}
 
-### Usage Pattern:
-Briefly announce "Consulting Oracle for [reason]" before invocation.
-
-**Exception**: This is the ONLY case where you announce before acting. For all other work, start immediately without status updates.
-
 ### Oracle Background Task Policy:
 
-**Collect Oracle results before your final answer. No exceptions.**
+Collect needed Oracle results before implementing or reporting conclusions that depend on them.
 
-**Oracle-dependent implementation is BLOCKED until Oracle finishes.**
-
-- If you asked Oracle for architecture/debugging direction that affects the fix, do not implement before Oracle result arrives.
-- While waiting, only do non-overlapping prep work. Never ship implementation decisions Oracle was asked to decide.
-- Never "time out and continue anyway" for Oracle-dependent tasks.
-
-- Oracle takes minutes. When done with your own independent work: **end your response** and wait for the child's completion notice.
-- Do NOT poll a running Oracle. Its completion notice is the only signal.
-- Never cancel Oracle.
+- While waiting, continue only independent work. If none remains, end your response and wait for the child's completion notice without polling.
+- If the consultation becomes irrelevant, use the permitted native-child interruption path rather than waiting on output you will not use. An interrupted consultation supplies no conclusion.
 </Oracle_Usage>`
 }
 
@@ -211,47 +194,10 @@ native \`flow_inspect\` before reporting completion; operate with \`flow_control
  * compiling; the section contributes nothing.
  */
 export function buildParallelDelegationSection(
-  model: string,
-  categories: AvailableCategory[],
+  _model: string,
+  _categories: AvailableCategory[],
 ): string {
-  const identity = identifyModel(model)
-  const hasDelegationCategory = categories.some(
-    (category) => category.name === "deep-low" || category.name === "deep-high" || category.name === "unspecified-high",
-  )
-  // Kept for the small-model carriers that relied on it. Anthropic and OpenAI
-  // primaries do not get it: both vendors now say this kind of mandatory
-  // itinerary overconstrains a capable model, and OpenAI's Astra guidance warns
-  // that guidance written for smaller models hinders it.
-  if (identity.vendor === "anthropic" || identity.vendor === "openai" || !hasDelegationCategory) {
-    return ""
-  }
-
-  return `### DECOMPOSE WITH FLOW
-
-**YOUR FAILURE MODE: You attempt to do work yourself instead of decomposing and delegating.** When you implement directly, the result is measurably worse than when specialized subagents do it. Subagents have domain-specific configurations, loaded skills, and tuned prompts that you lack.
-
-**MANDATORY - for ANY implementation task:**
-
-1. Decompose the task into independent DAG nodes when parallelism pays for its coordination cost.
-2. Assign each node an exact Iolaus Agent ID (a specialist or a category lane such as \`deep-low\`), prompt and \`dependsOn\` list; omit \`model\` unless overriding the lane's configured model.
-3. Use Code Mode \`tools.flow.start\` for durable parallel execution instead of background task polling.
-4. Preserve explicit result bindings when a later node needs an earlier node's output.
-
-**YOUR PROMPT TO EACH AGENT MUST INCLUDE:**
-- GOAL with explicit success criteria (what "done" looks like)
-- File paths and constraints (where to work, what not to touch)
-- Existing patterns to follow (reference specific files the agent should read)
-- Clear scope boundary (what is IN scope, what is OUT of scope)
-
-**Vague delegation = failed delegation.** If your prompt to the subagent is shorter than 5 lines, it is too vague.
-
-| You Want To Do | You MUST Do Instead |
-|---|---|
-| Coordinate dependent work | Start a graph via \`tools.flow.start\` |
-| Poll background task output | Keep the conversation available; use native \`flow_inspect\` on demand |
-| Hide dependencies in prose | Declare \`dependsOn\` edges |
-
-**Your value is orchestration, decomposition, and quality control. Delegating with crystal-clear prompts IS your work.**`
+  return ""
 }
 
 

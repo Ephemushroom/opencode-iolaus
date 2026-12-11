@@ -11,7 +11,7 @@ export type HomeRepoViewOptions = {
   homeRoot: string
   enabled: boolean
   store?: HomeRepoStore
-  sync?: HomeRepoSync
+  sync?: Pick<HomeRepoSync, "refresh" | "listStatus">
   repositories?: readonly HomeRepoRepositoryConfig[]
   includeDirty?: boolean
 }

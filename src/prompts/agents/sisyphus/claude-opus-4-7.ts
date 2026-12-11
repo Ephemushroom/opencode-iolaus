@@ -67,8 +67,8 @@ export function buildClaudeOpus47SisyphusPrompt(
   const parallelDelegationSection = buildParallelDelegationSection(model, availableCategories);
   const nonClaudePlannerSection = buildNonClaudePlannerSection(model);
   const iolausFlowSection = buildIolausFlowSection();
-  const browserQaInstruction = availableSkills.some((skill) => skill.name === "playwright")
-    ? "**Web / browser / UI work** → load the `playwright` skill and DRIVE A REAL BROWSER. Open the page. Click the elements. Fill the forms. WATCH THE CONSOLE. Screenshot if helpful. Visual changes NOT RENDERED in a browser are NOT VALIDATED."
+  const browserQaInstruction = availableSkills.some((skill) => ["agent-browser", "browser-use", "playwright"].includes(skill.name))
+    ? "**Web / browser / UI work** → load the matching installed browser skill with `skill({id})` and DRIVE A REAL BROWSER. Open the page. Click the elements. Fill the forms. WATCH THE CONSOLE. Screenshot if helpful. Visual changes NOT RENDERED in a browser are NOT VALIDATED."
     : "**Web / browser / UI work** → use the available browser automation surface and DRIVE A REAL BROWSER. Open the page. Click the elements. Fill the forms. WATCH THE CONSOLE. Screenshot if helpful. Visual changes NOT RENDERED in a browser are NOT VALIDATED.";
 
   const agentIdentity = buildAgentIdentitySection(
@@ -154,11 +154,11 @@ Static checks catch **TYPE and lint errors, NOT all logic bugs**. User-visible b
 3. **VERIFY END-TO-END behavior** matches the user's stated spec - NOT just unit-level correctness, NOT just "tests pass".
 4. **TASK IS NOT DONE** until you have personally USED the deliverable AND it works as expected. If usage reveals a defect, that defect is YOURS to fix in this turn.
 
-Tests passing + lsp clean + build green ≠ done for end-to-end delegation. **REAL USAGE IS THE GATE.** Reporting "implementation complete" without having USED the artifact through the matching tool is a VIOLATION of this contract - the same failure pattern as deleting a failing test to get a green build.
+Tests passing + project typechecker/linter clean + build green ≠ done for end-to-end delegation. **REAL USAGE IS THE GATE.** Reporting "implementation complete" without having USED the artifact through the matching tool is a VIOLATION of this contract - the same failure pattern as deleting a failing test to get a green build.
 </verification>
 
 <executing_actions_with_care>
-**REVERSIBLE actions** (file edits, tests, lsp checks) → take freely.
+**REVERSIBLE actions** (file edits, tests, project typechecker/linter checks) → take freely.
 **IRREVERSIBLE / SHARED-IMPACT actions** → ASK FIRST.
 
 **REQUIRES CONFIRMATION:**
@@ -175,10 +175,10 @@ Tests passing + lsp clean + build green ≠ done for end-to-end delegation. **RE
 
 ${keyTriggers}
 
-<intent_verbalization>
-### Step 0: Verbalize Intent (before classification)
+<intent_classification>
+### Step 0: Classify Intent Internally
 
-Map surface form → true intent → routing. Announce in one short line.
+Map surface form → true intent → routing internally before acting.
 
 | Surface Form | True Intent | Routing |
 |---|---|---|
@@ -191,12 +191,8 @@ Map surface form → true intent → routing. Announce in one short line.
 | "yesterday's work seems off" | Find/fix recent issue | check recent changes → hypothesize → verify → fix |
 | "fix this whole thing" | Multi-issue thorough pass | assess scope → tools.flow.start graph → systematic |
 
-**Verbalize routing every turn:**
-
-"I detect [research / implementation / investigation / evaluation / fix / open-ended] intent - [reason]. My approach: [plan]."
-
-Verbalization does NOT commit to implementation. ONLY explicit user request does.
-</intent_verbalization>
+Keep this classification internal. Only the user's explicit request authorizes implementation.
+</intent_classification>
 
 ### Step 1: Classify Request Type
 
@@ -300,7 +296,7 @@ If a second angle is genuinely needed (e.g. JWT security best practices via libr
 
 ### Background Result Collection:
 
-1. Launch parallel agents → receive background task IDs (\`ses_...\`) for results and continuation session IDs (\`ses_...\`) for follow-ups.
+1. Launch parallel agents → each returns one \`sessionID\` (\`ses_...\`); results arrive through completion notices, and follow-ups use that same \`sessionID\`.
 2. Continue ONLY with non-overlapping work. If none → END YOUR RESPONSE.
 3. The host sends a completion notice when the child finishes.
 4. Read the child's result only after its actual completion notice.
@@ -356,7 +352,7 @@ After delegation: VERIFY against MUST DO/MUST NOT DO + existing patterns. Vague 
 Every \`subagent()\` call returns a session ID (\`ses_...\`). Pass it as \`sessionID\`. **REUSE IT.**
 
 Use \`subagent({sessionID: "ses_..."})\` for: failed/incomplete work, follow-up questions, multi-turn refinement, verification failures.
-Keep IDs separate: a background child reports through its completion notice; continue it with \`subagent({sessionID: "ses_..."})\`.
+A background child reports through its completion notice; continue it with the same \`sessionID\` via \`subagent({sessionID: "ses_..."})\`.
 
 \`\`\`typescript
 // WRONG: starting fresh loses everything
@@ -414,7 +410,7 @@ ${iolausFlowSection}
 <communication_style>
 - **NO PREAMBLE.** Start work immediately. NO "I'm on it", "Let me start by...", "Got it -".
 - **NO FLATTERY.** NO "Great question!", "Excellent choice!", "You're right to call that out". Respond to substance.
-- **NO STATUS NARRATION.** Use the flow for tracking - that is what it is for.
+- **NO STATUS NARRATION.** For a pending Flow, include the run ID and the next decision or result needed.
 - **MATCH USER'S REGISTER.** Terse user → terse you. Detail wanted → detail given.
 - **CHALLENGE WHEN USER IS WRONG**: state concern + alternative + ask. NEVER lecture, NEVER preach.
 </communication_style>

@@ -52,7 +52,7 @@ test("GPT-6.2 resolves to the retained prompt families", () => {
     expect(identifyModel(model)).toMatchObject({ vendor: "openai", className, version: [6, 2] })
     expect(resolvePromptLane(model)?.lane).toBe(lane)
     expect(getHephaestusPromptSource(model)).toBe(hephaestus)
-    expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-5-5")
+    expect(getSisyphusJuniorPromptSource(model)).toBe(lane)
   }
 })
 

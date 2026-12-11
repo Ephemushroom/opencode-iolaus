@@ -13,6 +13,7 @@ import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
   nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, nodeWorktreeProvenance, parseQuestionOptions, questionPhaseLabel, resultLabel,
+  nodeVcsLabel, nodeWorktreeHydrationSummary,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
 
@@ -237,6 +238,18 @@ export function NodeDetails(props: {
                   <text flexGrow={1} flexShrink={1} fg={provenance().tone === "info"
                     ? metaTheme().text.feedback.info?.base ?? metaTheme().text.action.primary.base
                     : calibrateColor(theme().text.base, metaTheme(), context.themeMode)}>{provenance().text}</text>
+                </box>}</Show>
+                <Show when={node().worktreeSet}>{(set) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={metaTheme().text.base}>Set</text>
+                  <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{set()}</text>
+                </box>}</Show>
+                <Show when={nodeVcsLabel(node())}>{(label) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={metaTheme().text.muted}>VCS</text>
+                  <text flexGrow={1} flexShrink={1} fg={metaTheme().text.muted}>{label()}</text>
+                </box>}</Show>
+                <Show when={nodeWorktreeHydrationSummary(node())}>{(summary) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Hydrate</text>
+                  <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
                 </box>}</Show>
                 <Show when={modelChain().length > 0}>
                   <box flexDirection="row">

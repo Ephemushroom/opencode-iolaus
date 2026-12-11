@@ -1,0 +1,45 @@
+   RESPONSIVE_QA_READY           +
+
+  ┃                                                                                                                     RESPONSIVE_QA_READY
+  ┃
+  ┃   ‹ All flows                                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     !  ◈ Flow  Responsive seven parallel cards whose long flow name must truncate on an eighty-column screen  ━━━━━━ 7/7 · done in 0s · Review: no verdict
+     Outcome: completed · review has no verdict (7/7 settled)
+
+        ┏━ ! Review: no verdict ━━━━━━━━━━━━━━━━━━━┓   █ ╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮
+        ┃ › p1                                   ⚖ ┃   █ │ ! p1 · Parallel card 1                                                                      »  │
+        ┃ Parallel card 1                          ┃   █ │  Result    Task                                                                                │
+        ┃ ◎ momus                                  ┃   █ │ ────────────────────────────────────────────────────────────────────────────────────────────── │
+        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   █ │ RESULT_LINE_37                                                                                 │
+                                                       █ │ RESULT_LINE_38                                                                                 │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │ RESULT_LINE_39                                                                                 │
+        │   p2                                   ⚖ │   █ │ RESULT_LINE_40                                                                                 │
+        │ Parallel card 2                          │   █ │ RESULT_LINE_41                                                                                 │
+        │ ◎ momus                                  │   █ │ RESULT_LINE_42                                                                                 │
+        ╰──────────────────────────────────────────╯   █ │ RESULT_LINE_43                                                                                 │
+                                                       █ │ RESULT_LINE_44                                                                                 │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │ RESULT_LINE_45                                                                                 │
+        │   p3                                   ⚖ │   █ │ RESULT_LINE_46                                                                                 │
+        │ Parallel card 3                          │   █ │ RESULT_LINE_47                                                                                 │
+        │ ◎ momus                                  │   █ │ RESULT_LINE_48                                                                                 │
+        ╰──────────────────────────────────────────╯   █ │ RESULT_LINE_49                                                                                 │
+                                                       █ │ RESULT_LINE_50                                                                                 │
+        ╭─ ! Review: no verdict ───────────────────╮   █ │ RESULT_LINE_51                                                                                 │
+        │   p4                                   ⚖ │   █ │ RESULT_LINE_52                                                                                 │
+        │ Parallel card 4                          │   █ │ RESULT_LINE_53                                                                               ▄ │
+        │ ◎ momus                                  │     │ RESULT_LINE_54                                                                               █ │
+        ╰──────────────────────────────────────────╯     │ RESULT_LINE_55                                                                               █ │
+                                                         │ RESULT_LINE_56                                                                               █ │
+        ╭─ ! Review: no verdict ───────────────────╮     │ RESULT_LINE_57                                                                               █ │
+        │   p5                                   ⚖ │     │ RESULT_LINE_58                                                                               █ │
+        │ Parallel card 5                          │     │ RESULT_LINE_59                                                                               █ │
+        │ ◎ momus                                  │     │ RESULT_LINE_60                                                                               █ │
+        ╰──────────────────────────────────────────╯     │ RESULT_END                                                                                   █ │
+  ┃                                                      ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-dialog-header-divider/qa-tui-responsive-dark/sandbox-1UCCXy/project:main   15 (0%) · $0.00  ctrl+p commands    /…/qa-tui…/sandbox-1UCCXy/project:main
+

@@ -18,7 +18,7 @@ import type {
   AvailableSkill,
   AvailableTool,
 } from "../../sections/dynamic-agent-prompt-builder"
-import { buildTaskManagementSection } from "../../sections/task-management"
+import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
 
 export interface SisyphusDynamicPromptSections {
   readonly agentIdentity: string;
@@ -61,7 +61,7 @@ export function buildSisyphusDynamicPromptSections(
     nonClaudePlannerSection: buildNonClaudePlannerSection(model),
     oracleSection: buildOracleSection(availableAgents),
     parallelDelegationSection: buildParallelDelegationSection(model, availableCategories),
-    taskManagementSection: buildTaskManagementSection(),
+    taskManagementSection: buildIolausFlowSection(),
     toolSelection: buildToolSelectionTable(availableAgents, availableTools, availableSkills),
   };
 }

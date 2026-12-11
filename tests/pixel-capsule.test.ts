@@ -137,7 +137,12 @@ test("capsule cache shares owner-scoped leases and retires every key variant at 
     const first = acquire(setup.renderer, ...base), shared = acquire(setup.renderer, ...base)
     expect(first.image.info()).toMatchObject({ width: 140, height: 44, hasAlpha: false })
     expect(shared.image).toBe(first.image)
+    const centered = acquire(setup.renderer, ...base, "center")
+    expect(centered.image).toBe(first.image)
+    centered.release()
     const variants = [
+      acquire(setup.renderer, ...base, "left"),
+      acquire(setup.renderer, ...base, "right"),
       acquire(other.renderer, ...base),
       acquire(setup.renderer, "0/4", "▶", 7, 140, 44, base[5], base[6], base[7], base[8]),
       acquire(setup.renderer, "0/3", "⏸", 7, 140, 44, base[5], base[6], base[7], base[8]),

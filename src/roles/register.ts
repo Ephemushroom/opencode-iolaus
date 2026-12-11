@@ -19,10 +19,12 @@ import { isTopLevel, subagentTargets, tierDenial, type TierSource } from "./tier
 import { DagValidationError } from "../dag/errors"
 import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
 import { homeRepoMutationAncestry } from "../homerepo/ancestry"
+import type { WorktreeHydrator } from "../homerepo/worktrunk"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
 export interface RoleHost {
+  readonly hydrateWorktree?: WorktreeHydrator
   readonly controller: DagController
   readonly source: (sessionID: string) => Effect.Effect<TierSource, DagValidationError>
   /** Where plans are read: the session's directory. */
@@ -112,10 +114,11 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           if (Exit.isFailure(listed)) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
           references = listed.value.data
         }
-        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references, { store: host.homeRepoStore, repositories: options.homeRepo.repositories }), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
+        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references, { store: host.homeRepoStore, repositories: options.homeRepo.repositories, hydrateWorktree: host.hydrateWorktree }), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
         if (Exit.isFailure(prepared)) return reject([String((Cause.squash(prepared.cause) as Error)?.message ?? "the plan targets could not be prepared")])
         const { definition, deliveries, manifests, claimIDs, releaseClaims } = prepared.value
-        for (const delivery of deliveries) trace("iolaus.startwork.worktree", { sessionID, path: delivery.directory, branch: delivery.branch, pr: delivery.pr, ship: delivery.ship })
+        for (const delivery of deliveries) trace("iolaus.startwork.worktree", { sessionID, path: delivery.directory, branch: delivery.branch, pr: delivery.pr, ship: delivery.ship,
+          ...(prepared.value.hydrations.has(delivery.directory) ? { hydration: prepared.value.hydrations.get(delivery.directory) } : {}) })
         const created = yield* Effect.exit(host.controller.create(definition, sessionID, result.plan.slug, { manifests, claimIDs }).pipe(Effect.ensuring(Effect.sync(releaseClaims))))
         if (Exit.isFailure(created)) {
           const message = Cause.squash(created.cause) instanceof Error ? (Cause.squash(created.cause) as Error).message : "the run could not be created"

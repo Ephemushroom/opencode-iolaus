@@ -10,6 +10,28 @@ export type DagViewNode = DagViewRun["nodes"][number]
 export type DagQuestionSummary = NonNullable<DagViewNode["question"]>
 export type ThemeMode = "light" | "dark"
 
+export function nodeWorktreeBaseLabel(node: DagViewNode): string | undefined {
+  if (!node.worktree) return undefined
+  const ref = node.createdFromRef, oid = node.createdFromOid
+  if (!oid) return ref || undefined
+  if (!ref || (/^[a-f0-9]{4,64}$/i.test(ref) && oid.toLowerCase().startsWith(ref.toLowerCase()))) return oid.slice(0, 7)
+  return `${ref} @ ${oid.slice(0, 7)}`
+}
+
+export function nodeWorktreeHydrationSummary(node: DagViewNode): { text: string; tone: "success" | "warning" | "muted" } | undefined {
+  const hydration = node.worktreeHydration
+  if (!hydration) return undefined
+  const parts: string[] = []
+  if (hydration.files) parts.push(`${hydration.files} ${hydration.files === 1 ? "file" : "files"}${hydration.reflinked ? ` (${hydration.reflinked} reflinked)` : ""}`)
+  if (hydration.hooks) parts.push(`hooks ${hydration.hooks}`)
+  if (hydration.status !== "ok") {
+    if (hydration.error) parts.push(hydration.error)
+    return { text: `worktrunk · ${hydration.status}${parts.length ? ` (${parts.join("; ")})` : ""}`, tone: "warning" }
+  }
+  if (!parts.length) return undefined
+  return { text: `worktrunk · ${parts.join(" · ")}`, tone: "success" }
+}
+
 export function runLabel(run: DagViewRun): string {
   if (!run.observed) return `Flow · ${run.name}`
   const batch = run.observedBatch
@@ -17,8 +39,13 @@ export function runLabel(run: DagViewRun): string {
   return `Calls · ${batch.kind} ${batch.id.slice(-8)}`
 }
 
-export function runHeaderTitle(run: DagViewRun): { prefix?: string; title: string } {
-  return run.observed ? { prefix: "Calls · ", title: runLabel(run).slice("Calls · ".length) } : { title: run.name }
+export function runObservedSuffix(run: DagViewRun, width: number): string {
+  return width >= 100 && run.observed && run.observedBatch && !runDisplayTitle(run).includes(run.observedBatch.id.slice(-8))
+    ? ` · ${run.observedBatch.id.slice(-8)}` : ""
+}
+
+export function runHeaderTitle(run: DagViewRun, width = 0): { kind: "calls" | "flow"; parts: InlineMarkdownPart[]; suffix: string } {
+  return { kind: run.observed ? "calls" : "flow", parts: runDisplayTitleParts(run), suffix: runObservedSuffix(run, width) }
 }
 
 export function runDialogHeaderLayout(width: number, titleWidth: number, metadataWidth: number, worktreeWidth = 0) {
@@ -239,6 +266,19 @@ export function supportsRoundedCapsules(
 
 export type CapsuleTone = "worktree" | "reference" | "neutral" | "flow" | "calls" | "warning" | "error" | "info"
 
+function calibrateCapsuleFill(base: RGBA, surface: RGBA, mode: ThemeMode, minContrast: number): RGBA {
+  const [red, green, blue] = surface.toInts()
+  const opaque = compositeRgb(base, [red, green, blue])
+  const target = mode === "light" ? BLACK_RGBA : WHITE_RGBA
+  const luminance = relativeLuminance(surface)
+  for (let step = 0; step <= 32; step++) {
+    const fill = mixOpaque(opaque, target, step / 32)
+    const directional = mode === "light" ? relativeLuminance(fill) < luminance : relativeLuminance(fill) > luminance
+    if (directional && contrastRatio(fill, surface) >= minContrast) return fill
+  }
+  return target
+}
+
 export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTone) {
   const light = mode === "light"
   const tint = {
@@ -249,7 +289,7 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
   if (tone === "flow" || tone === "calls" || tone === "warning" || tone === "error" || tone === "info") {
     const colors = tint[tone]
     const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
-    const bg = calibrateColor(RGBA.fromHex(colors[light ? 0 : 1]), surface, mode, 1.08)
+    const bg = calibrateCapsuleFill(RGBA.fromHex(colors[light ? 0 : 1]), surface.background.base, mode, 1.08)
     const filled = { ...surface, background: { base: bg } }
     const kind = tone === "flow" || tone === "calls"
     const fg = kind ? RGBA.fromHex(colors[light ? 2 : 3]) : theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
@@ -262,7 +302,7 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
     : tone === "reference" ? light ? "#5e4e7e" : "#b1a4cc" : light ? "#525252" : "#b6b6b6")
   const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
   const contrast = tone === "neutral" ? 1.10 : 1.08
-  const background = calibrateColor(bg, surface, mode, contrast)
+  const background = calibrateCapsuleFill(bg, surface.background.base, mode, contrast)
   const filled = { ...surface, background: { base: background } }
   return {
     bg: background,
@@ -615,6 +655,74 @@ export function partitionRuns(runs: readonly DagViewRun[], history = 3): { reado
   const active = runs.filter(isActiveRun)
   const done = runs.filter((run) => !isActiveRun(run))
   return { active, finished: done.slice(0, history), hidden: Math.max(0, done.length - history) }
+}
+
+export const SIDEBAR_MAX_VISIBLE_NODES = 4
+
+export function sidebarRunStatus(run: DagViewRun): string {
+  if (run.status === "failed" || run.status === "rejected") return "failed"
+  if (pendingQuestionCount(run)) return "waiting_input"
+  if (pendingGateCount(run)) return "waiting_approval"
+  if (hostPromptCount(run)) return "host_prompt"
+  return run.status
+}
+
+export function sidebarActiveIndicator(runs: readonly DagViewRun[]) {
+  const active = runs.filter(isActiveRun)
+  const priority = ["failed", "waiting_input", "waiting_approval", "host_prompt", "paused", "running"]
+  const first = active.toSorted((left, right) => priority.indexOf(sidebarRunStatus(left)) - priority.indexOf(sidebarRunStatus(right)))[0]
+  return first ? { ...runProgressDisplay(first), text: String(active.length) } : undefined
+}
+
+export function sidebarCollapsedSummary(runs: readonly DagViewRun[], total: number): string {
+  const active = runs.filter(isActiveRun)
+  const waiting = active.filter((run) => hasActionableRun(run)).length
+  return waiting ? `${waiting} waiting · ${total}` : active.length ? `${active.length} running · ${total}` : total ? String(total) : "idle"
+}
+
+export function sidebarCardBorderColor(run: DagViewRun, theme: DagTheme, mode: ThemeMode): RGBA {
+  const status = sidebarRunStatus(run)
+  if (status === "host_prompt") return calibratedTheme(theme, mode).text.feedback.warning.base
+  if (["failed", "waiting_input", "waiting_approval"].includes(status)) return statusColor(status, theme, mode)
+  return theme.border?.base ?? theme.text.muted
+}
+
+export function sidebarVisibleNodes(run: DagViewRun) {
+  const ordered = orderNodes(run)
+  return { nodes: ordered.slice(0, SIDEBAR_MAX_VISIBLE_NODES), hidden: Math.max(0, ordered.length - SIDEBAR_MAX_VISIBLE_NODES) }
+}
+
+export function sidebarActiveClock(run: DagViewRun, now: number): string {
+  return runListClock(run, now, true)
+}
+
+export function sidebarRecentModelFamilies(run: DagViewRun): string[] {
+  const seen = new Set<string>()
+  return run.nodes.flatMap((node) => {
+    const family = node.kind === "gate" ? undefined : resolveModelFamily(node.model)
+    if (!family || seen.has(family)) return []
+    seen.add(family)
+    return [node.model]
+  }).slice(0, 3)
+}
+
+export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: boolean, pixel = false) {
+  const gap = pixel ? 0 : 1
+  const remaining = Math.max(0, width - 2 - kindWidth - gap - progressWidth - 1)
+  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, remaining - (review ? 18 : 1)) / 2))
+  return { icons, reviewWidth: review ? Math.max(0, remaining - icons * 2 - (icons ? 1 : 0)) : 0 }
+}
+
+export function sidebarSurfaceTheme(theme: DagTheme, mode: ThemeMode, base = theme.background?.base): DagTheme {
+  const surface = { ...theme, background: base ? { base } : undefined }
+  return calibratedTheme({ ...surface, text: { ...theme.text,
+    base: calibrateColor(theme.text.base, surface, mode),
+    muted: calibrateColor(theme.text.muted, surface, mode),
+    faint: calibrateColor(theme.text.faint ?? theme.text.muted, surface, mode),
+    feedback: { ...theme.text.feedback, success: { ...theme.text.feedback.success,
+      base: calibrateColor(theme.text.feedback.success.base, { text: theme.text, background: surface.background }, mode),
+    } },
+  } }, mode)
 }
 
 /** A live clock only while the run is active; a finished run shows its fixed duration. */
@@ -1183,14 +1291,26 @@ export function formatDisplayPath(path: string): string {
   return path === home ? "~" : path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path
 }
 
-type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>
+type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch" | "worktreeState"> & Partial<Pick<DagViewNode, "kind">>
+
+export function nodeVcsLabel(node: Pick<DagViewNode, "worktreeState">): string | undefined {
+  return node.worktreeState === "jj-colocated" ? "jj (colocated)" : undefined
+}
 
 export function runSharedWorktree(run: Pick<DagViewRun, "nodes">) {
   const agents = run.nodes.filter((node) => node.kind !== "gate" && node.kind !== "judge")
   const first = agents[0]
-  if (agents.length < 2 || !agents.every((node) => node.worktree === true &&
+  if (agents.length < 2 || !agents.every((node) => node.worktree === true && node.worktreeState !== "removed" &&
     (node.reference ?? "") === (first.reference ?? "") && (node.branch ?? "") === (first.branch ?? ""))) return undefined
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch || "worktree" }
+}
+
+export function runSharedWorktreeSet(run: Pick<DagViewRun, "nodes">) {
+  if (runSharedWorktree(run)) return undefined
+  const agents = run.nodes.filter(n => n.kind === "agent"), first = agents[0]
+  if (agents.length < 2 || !first.worktreeSet?.trim() || !agents.every(n => n.worktree && n.worktreeState !== "removed" && n.worktreeSet === first.worktreeSet)) return undefined
+  if (new Set(agents.map(n => n.reference).filter(Boolean)).size < 2 && new Set(agents.map(n => n.directory).filter(Boolean)).size < 2) return undefined
+  return { set: first.worktreeSet, count: agents.length, ...(first.branch && agents.every(n => n.branch === first.branch) ? { branch: first.branch } : {}) }
 }
 
 export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {
@@ -1200,7 +1320,7 @@ export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {
   const active = agents.filter((node) => node.status === "running" || node.status === "starting" || isActionableNode(node))
   const candidates = active.length ? active : agents.length === 1 ? agents : []
   const first = candidates[0]
-  if (!first || !candidates.every((node) => node.worktree === true && Boolean(node.branch) &&
+  if (!first || !candidates.every((node) => node.worktree === true && node.worktreeState !== "removed" && Boolean(node.branch) &&
     (node.reference ?? "") === (first.reference ?? "") && node.branch === first.branch)) return undefined
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch! }
 }
@@ -1210,7 +1330,7 @@ export function nodeCardLocation(node: LocationNode, defaultDirectory?: string, 
   if (options?.omitSharedWorktree && node.worktree) return undefined
   if (node.reference || node.worktree) return {
     reference: node.reference ? `@${node.reference}` : undefined,
-    worktree: node.worktree ? `⎇ ${node.branch || "worktree"}` : undefined,
+    worktree: node.worktree ? `⎇ ${node.worktreeState === "removed" ? (node.branch ? `${node.branch} (removed)` : "removed") : node.branch || "worktree"}` : undefined,
   }
   return node.directory && node.directory !== defaultDirectory ? { path: formatDisplayPath(node.directory) } : undefined
 }
@@ -1222,12 +1342,13 @@ export function nodeDetailLocation(
 ) {
   if (node.kind === "gate" || node.kind === "judge") return undefined
   const directory = node.directory ?? defaultDirectory
+  const suffix = node.worktreeState === "removed" ? " (removed)" : ""
   return {
-    directory: directory ? `${node.reference ? `@${node.reference}: ` : ""}${formatDisplayPath(directory)}`
+    directory: directory ? `${node.reference ? `@${node.reference}: ` : ""}${formatDisplayPath(directory)}${suffix}`
       : node.reference ? `@${node.reference}` : undefined,
     badge: options?.narrow && (node.worktree || node.branch) ? {
       label: node.worktree ? "Worktree" : "Branch",
-      text: `⎇ ${node.branch || "worktree"}`,
+      text: `⎇ ${node.branch || "worktree"}${suffix}`,
     } : undefined,
   }
 }

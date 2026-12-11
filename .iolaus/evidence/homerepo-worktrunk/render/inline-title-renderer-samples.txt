@@ -1,0 +1,335 @@
+dark wide
+step_*_1 · plain bold italic old code docs #2                                                                                                                   
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ step_*_1 · Build model_api_selection                                                      »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+light wide
+step_*_1 · plain bold italic old code docs #2                                                                                                                   
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ step_*_1 · Build model_api_selection                                                      »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+width 70
+step_*_1 · plain bold italic old code docs #2                                                                                                                   
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────╮                                                                                          
+│ ‹ Graph  ⠋ step_*_1 · Build model_api_selection                 »  │                                                                                          
+│ ────────────────────────────────────────────────────────────────── │                                                                                          
+│  Status    Running · quick                                         │                                                                                          
+│  Dir       /project                                                │                                                                                          
+│  Calls     Parent: #1 Parent                                       │                                                                                          
+│                                                                    │                                                                                          
+│ No result yet.                                                     │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+╰────────────────────────────────────────────────────────────────────╯                                                                                          
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+width 40
+step_*_1 · plain b...c old code docs #2                                                                                                                         
+SEPARATOR                                                                                                                                                       
+╭─ Node details ───────────────────────╮                                                                                                                        
+│ ‹ Graph  ⠋ step_*_1 ...selection  »  │                                                                                                                        
+│ ──────────────────────────────────── │                                                                                                                        
+│  Status    Running · quick           │                                                                                                                        
+│  Dir       /project                  │                                                                                                                        
+│  Calls     Parent: #1 Parent         │                                                                                                                        
+│                                      │                                                                                                                        
+│ No result yet.                       │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+│                                      │                                                                                                                        
+╰──────────────────────────────────────╯                                                                                                                        
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+width 24
+step_*_1 ·...de docs #2                                                                                                                                         
+SEPARATOR                                                                                                                                                       
+╭─ Node details ───────╮                                                                                                                                        
+│ ‹ Graph  ⠋ s...n  »  │                                                                                                                                        
+│ ──────────────────── │                                                                                                                                        
+│  Status    Running   │                                                                                                                                        
+│            · quick   │                                                                                                                                        
+│  Dir       /project  │                                                                                                                                        
+│  Calls     Pa...ent  │                                                                                                                                        
+│                      │                                                                                                                                        
+│ No result yet.       │                                                                                                                                        
+│                      │                                                                                                                                        
+│                      │                                                                                                                                        
+│                      │                                                                                                                                        
+│                      │                                                                                                                                        
+│                      │                                                                                                                                        
+│                      │                                                                                                                                        
+╰──────────────────────╯                                                                                                                                        
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+width 150
+step_*_1 · plain bold italic old code docs #2                                                                                                                   
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ step_*_1 · Build model_api_selection                                                      »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+dark hydration 70
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────╮                                                                                          
+│ ‹ Graph  ⠋ #2 Next                                              »  │                                                                                          
+│ ────────────────────────────────────────────────────────────────── │                                                                                          
+│  Status    Running · quick                                         │                                                                                          
+│  Dir       /project                                                │                                                                                          
+│  Worktree  ⎇ worktree                                            │                                                                                          
+│  Base      origin/main @ a1b2c3d                                   │                                                                                          
+│  Hydrate   worktrunk · 42 files (42 reflinked)                     │                                                                                          
+│  Calls     Parent: #1 Parent                                       │                                                                                          
+│                                                                    │                                                                                          
+│ No result yet.                                                     │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+╰────────────────────────────────────────────────────────────────────╯                                                                                          
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+dark warning 70
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────╮                                                                                          
+│ ‹ Graph  ⠋ #2 Next                                              »  │                                                                                          
+│ ────────────────────────────────────────────────────────────────── │                                                                                          
+│  Status    Running · quick                                         │                                                                                          
+│  Dir       /project                                                │                                                                                          
+│  Worktree  ⎇ worktree                                            │                                                                                          
+│  Base      origin/main @ a1b2c3d                                   │                                                                                          
+│  Hydrate   worktrunk · partial (approval needed)                   │                                                                                          
+│  Calls     Parent: #1 Parent                                       │                                                                                          
+│                                                                    │                                                                                          
+│ No result yet.                                                     │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+╰────────────────────────────────────────────────────────────────────╯                                                                                          
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+dark hydration 150
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ #2 Next                                                                                   »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│  Base      origin/main @ a1b2c3d                                                               │                                                              
+│  Hydrate   worktrunk · 42 files (42 reflinked)                                                 │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+dark warning 150
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ #2 Next                                                                                   »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│  Base      origin/main @ a1b2c3d                                                               │                                                              
+│  Hydrate   worktrunk · partial (approval needed)                                               │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+light hydration 70
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────╮                                                                                          
+│ ‹ Graph  ⠋ #2 Next                                              »  │                                                                                          
+│ ────────────────────────────────────────────────────────────────── │                                                                                          
+│  Status    Running · quick                                         │                                                                                          
+│  Dir       /project                                                │                                                                                          
+│  Worktree  ⎇ worktree                                            │                                                                                          
+│  Base      origin/main @ a1b2c3d                                   │                                                                                          
+│  Hydrate   worktrunk · 42 files (42 reflinked)                     │                                                                                          
+│  Calls     Parent: #1 Parent                                       │                                                                                          
+│                                                                    │                                                                                          
+│ No result yet.                                                     │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+╰────────────────────────────────────────────────────────────────────╯                                                                                          
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+light warning 70
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────╮                                                                                          
+│ ‹ Graph  ⠋ #2 Next                                              »  │                                                                                          
+│ ────────────────────────────────────────────────────────────────── │                                                                                          
+│  Status    Running · quick                                         │                                                                                          
+│  Dir       /project                                                │                                                                                          
+│  Worktree  ⎇ worktree                                            │                                                                                          
+│  Base      origin/main @ a1b2c3d                                   │                                                                                          
+│  Hydrate   worktrunk · partial (approval needed)                   │                                                                                          
+│  Calls     Parent: #1 Parent                                       │                                                                                          
+│                                                                    │                                                                                          
+│ No result yet.                                                     │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+│                                                                    │                                                                                          
+╰────────────────────────────────────────────────────────────────────╯                                                                                          
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+light hydration 150
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ #2 Next                                                                                   »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│  Base      origin/main @ a1b2c3d                                                               │                                                              
+│  Hydrate   worktrunk · 42 files (42 reflinked)                                                 │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+
+light warning 150
+step_*_1 ·  #2                                                                                                                                                  
+SEPARATOR                                                                                                                                                       
+╭─ Node details ─────────────────────────────────────────────────────────────────────────────────╮                                                              
+│ ⠋ #2 Next                                                                                   »  │                                                              
+│ ────────────────────────────────────────────────────────────────────────────────────────────── │                                                              
+│  Status    Running · quick                                                                     │                                                              
+│  Dir       /project                                                                            │                                                              
+│  Base      origin/main @ a1b2c3d                                                               │                                                              
+│  Hydrate   worktrunk · partial (approval needed)                                               │                                                              
+│                                                                                                │                                                              
+│ No result yet.                                                                                 │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+│                                                                                                │                                                              
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                
+                                                                                                                                                                

@@ -12,7 +12,6 @@ export interface AgentPromptMetadata {
   triggers: DelegationTrigger[]
   useWhen?: string[]
   avoidWhen?: string[]
-  dedicatedSection?: string
   promptAlias?: string
   keyTrigger?: string
 }

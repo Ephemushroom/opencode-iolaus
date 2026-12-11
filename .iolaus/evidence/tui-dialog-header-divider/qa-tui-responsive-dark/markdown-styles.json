@@ -1,0 +1,26 @@
+{
+  "body": {
+    "fg": "255,255,255",
+    "bg": "20,20,20",
+    "bold": false,
+    "strikethrough": false
+  },
+  "heading": {
+    "fg": "157,124,216",
+    "bg": "20,20,20",
+    "bold": true,
+    "strikethrough": false
+  },
+  "bold": {
+    "fg": "245,167,66",
+    "bg": "20,20,20",
+    "bold": true,
+    "strikethrough": false
+  },
+  "code": {
+    "fg": "127,216,143",
+    "bg": "20,20,20",
+    "bold": false,
+    "strikethrough": false
+  }
+}

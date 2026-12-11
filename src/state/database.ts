@@ -132,6 +132,17 @@ export function openDatabase(path: string): Database {
     CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_branch ON worktree_creations(common_dir, branch) WHERE phase != 'retired';
     CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_path ON worktree_creations(target_path) WHERE phase != 'retired';
     CREATE UNIQUE INDEX IF NOT EXISTS worktree_creations_active_flow_owner ON worktree_creations(owner_key) WHERE owner_kind = 'flow' AND phase != 'retired';
+    CREATE TABLE IF NOT EXISTS worktree_sets (
+      set_id TEXT PRIMARY KEY, home_root TEXT NOT NULL REFERENCES home_repos(home_root) ON DELETE CASCADE,
+      task_key TEXT NOT NULL, branch TEXT NOT NULL, created_by_session TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('preparing','active','rolled_back','removed')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS worktree_sets_active_task ON worktree_sets(home_root,task_key) WHERE status IN ('preparing','active');
+    CREATE TABLE IF NOT EXISTS worktree_set_members (
+      set_id TEXT NOT NULL REFERENCES worktree_sets(set_id) ON DELETE CASCADE,
+      creation_id TEXT NOT NULL REFERENCES worktree_creations(creation_id), common_dir TEXT NOT NULL, PRIMARY KEY(set_id,common_dir)
+    );
+    CREATE INDEX IF NOT EXISTS worktree_set_members_creation ON worktree_set_members(creation_id);
     CREATE TABLE IF NOT EXISTS dag_plan_targets (
       run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       common_dir TEXT NOT NULL, target_json TEXT NOT NULL, PRIMARY KEY (run_id, common_dir)

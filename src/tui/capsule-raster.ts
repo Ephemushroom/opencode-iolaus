@@ -2,6 +2,7 @@ import { inflateSync } from "node:zlib"
 import { CAPSULE_GLYPHS } from "./capsule-glyphs.generated"
 
 type RGB = readonly [number, number, number]
+export type CapsuleAlign = "center" | "left" | "right"
 type GlyphKey = keyof typeof CAPSULE_GLYPHS.glyphs
 const masks = new Map<GlyphKey, Uint8Array>()
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
@@ -105,17 +106,20 @@ export function pixelCapsuleCols(text: string, icon: string | undefined, textCol
   }
 }
 
-export function rasterizeCapsule(text: string, icon: string | undefined, width: number, height: number, surface: RGB, bg: RGB, fg: RGB, iconFg: RGB = fg) {
+export function rasterizeCapsule(text: string, icon: string | undefined, width: number, height: number, surface: RGB, bg: RGB, fg: RGB, iconFg: RGB = fg, align: CapsuleAlign = "center") {
   const { keys, pillHeight, textMinX, textInkWidth, top, bottom, capHeight, naturalScale, naturalWidth, iconAspect } = capsuleMetrics(text, icon, height)
   const { centerY } = capsuleVerticalBounds(height)
   const inset = Math.min(width * 0.05, Math.max(1, height * 0.06))
-  const pillWidth = Math.min(width - inset * 2, Math.max(pillHeight, Math.round(naturalWidth + pillHeight * 0.96)))
+  const leftInset = Math.max(1, Math.round(height * 0.04))
+  const rightInset = Math.max(leftInset, Math.round(height * 0.14))
+  const pillWidth = Math.min(width - (align === "left" ? leftInset + rightInset : inset * 2), Math.max(pillHeight, Math.round(naturalWidth + pillHeight * 0.96)))
+  const centerX = align === "left" ? leftInset + pillWidth / 2 : align === "right" ? width - inset - pillWidth / 2 : width / 2
   const padding = Math.min(pillHeight * 0.35, pillWidth * 0.12)
   const fit = Math.min(1, Math.max(0.01, pillWidth - padding * 2) / naturalWidth)
   const scale = naturalScale * fit, iconSize = capHeight * fit, gap = iconSize * 0.30
   const iconInkWidth = iconSize * iconAspect
   const contentWidth = textInkWidth * scale + (icon ? iconInkWidth + gap : 0)
-  const contentLeft = (width - contentWidth) / 2
+  const contentLeft = centerX - contentWidth / 2
   const baseline = centerY - (top + bottom) * scale / 2
   const pixels = new Uint8Array(width * height * 4)
   const blend = (column: number, row: number, color: RGB, alpha: number) => {
@@ -125,7 +129,7 @@ export function rasterizeCapsule(text: string, icon: string | undefined, width: 
   for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
     const offset = (row * width + column) * 4
     pixels.set([...surface, 255], offset)
-    const alpha = clamp(0.5 - roundedBox(column + 0.5 - width / 2, row + 0.5 - centerY, pillWidth / 2, pillHeight / 2, Math.min(pillHeight, pillWidth) / 2))
+    const alpha = clamp(0.5 - roundedBox(column + 0.5 - centerX, row + 0.5 - centerY, pillWidth / 2, pillHeight / 2, Math.min(pillHeight, pillWidth) / 2))
     blend(column, row, bg, alpha)
   }
   const drawGlyph = (key: GlyphKey, left: number, baseline: number, scale: number, color: RGB) => {

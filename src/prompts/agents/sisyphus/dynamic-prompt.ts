@@ -5,7 +5,6 @@ import type {
   AvailableTool,
 } from "../../sections/dynamic-agent-prompt-builder"
 import { buildSisyphusDynamicPromptContent } from "./dynamic-prompt-builder"
-import { applyGeminiFallbackOverrides } from "./gemini-fallback-overrides"
 
 export function buildDynamicSisyphusPrompt(
   model: string,
@@ -24,8 +23,5 @@ export function buildFallbackSisyphusPrompt(
   skills: AvailableSkill[],
   categories: AvailableCategory[],
 ): string {
-  return applyGeminiFallbackOverrides(
-    model,
-    buildDynamicSisyphusPrompt(model, agents, tools, skills, categories),
-  );
+  return buildDynamicSisyphusPrompt(model, agents, tools, skills, categories);
 }

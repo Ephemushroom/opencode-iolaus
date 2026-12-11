@@ -27,6 +27,9 @@ import { SessionStateStore } from "./state/database"
 import { HomeRepoStore } from "./state/home-repo-store"
 import { registerHomeRepoSync, type HomeRepoSync } from "./homerepo/sync"
 import { createHomeRepoTools, HOMEREPO_NAMESPACE, HOMEREPO_NAMESPACE_DESCRIPTION } from "./homerepo/tools"
+import { hydrateWorktree, resolveWorktrunkBinary, type WorktrunkBinary } from "./homerepo/worktrunk"
+import { inspectRepository } from "./homerepo/git"
+import { canonicalTargetPath } from "./shared/paths"
 import { readRole, registerRoles } from "./roles/register"
 import { admitAtlasReply, verifyPlanTargets } from "./roles/authorization"
 import { registerSubagentObserver } from "./dag/observe"
@@ -84,6 +87,19 @@ export default Plugin.define({
     yield* registerReferenceMcps(ctx, options.referenceMcp)
     const homeRepoSync = yield* registerHomeRepoSync(ctx, homeRepoStore, options, trace, (homeRoot) =>
       Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot }))))
+    const homeRoot = canonicalTargetPath(String(ctx.location.directory))
+    const homeRepositories = options.homeRepo.repositories.filter((repo) => canonicalTargetPath(repo.homeRoot) === homeRoot)
+    const worktrunkNeeded = options.homeRepo.enabled && (options.homeRepo.worktrunk.mode !== "off" || homeRepositories.some((repo) => repo.worktrunk && repo.worktrunk !== "off"))
+    const wt = worktrunkNeeded ? resolveWorktrunkBinary() : { reason: "disabled" as const }
+    trace(wt.binary ? "iolaus.worktrunk.registered" : "iolaus.worktrunk.unavailable", { ...wt })
+    const hydrateWorktreeFor = (targetPath: string, mainRoot: string) => {
+      if (!options.homeRepo.enabled) return undefined
+      const commonDir = inspectRepository(mainRoot)?.commonDir
+      if (!commonDir) return undefined
+      const matches = homeRepositories.filter((repo) => inspectRepository(repo.repoRoot)?.commonDir === commonDir)
+      if (matches.length > 1) return undefined
+      return hydrateWorktree({ binary: wt.binary, config: options.homeRepo.worktrunk, repoConfig: matches[0], targetPath, trace })
+    }
     const defaultModel = (agent: string): string | undefined => {
       const lane = agentName(agent) ?? categoryName(agent)
       const assignment = lane ? resolveLane(lane, models) : undefined
@@ -107,7 +123,7 @@ export default Plugin.define({
       databasePath: home.database,
       homeRepoStore,
       verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
-      runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn)),
+      runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor }),
       replaceExisting: true,
       rescue: options.rescue,
       receiptStore: receipts,
@@ -190,7 +206,7 @@ export default Plugin.define({
       editor.add(createDagAskTool(controller, ctx.session))
     })
     yield* registerDagQuestionGuard(ctx, controller)
-    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore })
+    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, hydrateWorktree: hydrateWorktreeFor })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
@@ -201,7 +217,7 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace)
-    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state)
+    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary)
     yield* registerVerification(ctx, options, receipts)
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, {
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
@@ -239,13 +255,15 @@ function registerFlowHold(ctx: Context, hold: FlowHold) {
   })
 }
 
-function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore) {
+function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, wt?: WorktrunkBinary) {
   return Effect.gen(function* () {
     if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
       const tools = createHomeRepoTools(homeRepoStore, {
         homeDirectory: String(ctx.location.directory), repositories: options.homeRepo.repositories,
+        worktrunk: { binary: wt, config: options.homeRepo.worktrunk, trace },
         get listStatus() { return homeRepoSync.listStatus },
         refreshReferences: () => Effect.runPromise(homeRepoSync.refresh()),
+        readReferences: () => Effect.runPromise(homeRepoSync.read()),
         sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
         role: (sessionID) => readRole(state, sessionID),
         rules: (sessionID, agent) => Effect.runPromise(Effect.all([

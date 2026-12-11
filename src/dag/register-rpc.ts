@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { Effect } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
@@ -10,6 +11,7 @@ import { gitWorktreeMeta } from "./worktree"
 import { normalizedModel } from "./rescue"
 import { buildHomeRepoView, unbindHomeRepoBinding, type HomeRepoViewOptions } from "../homerepo/view"
 import { canonicalTargetPath } from "../shared/paths"
+import type { HomeRepoStore } from "../state/home-repo-store"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
@@ -21,6 +23,7 @@ const LIST_LIMIT = 200
 type RunView = DagView["runs"][number]
 type NodeView = RunView["nodes"][number]
 type HostProjection = Pick<HostPromptObserver, "project">
+type SetLookup = Pick<HomeRepoStore, "findActiveSetForPath">
 
 /** A reply's text is cut on its own, so a long reply still arrives as JSON and renders as Markdown; other payloads are cut as JSON. */
 export function resultExcerpt(payload: JsonValue): string {
@@ -75,18 +78,22 @@ function projectPlanTarget(run: DagRunRecord, node: DagNodeRecord, targets: read
     ...(target.prBaseBranch !== undefined ? { prBaseBranch: target.prBaseBranch } : {}) }
 }
 
-function nodeOverview(run: DagRunRecord, node: DagNodeRecord, targets: readonly PlanTargetManifest[] = []): NodeView {
+function nodeOverview(run: DagRunRecord, node: DagNodeRecord, targets: readonly PlanTargetManifest[] = [], sets?: SetLookup): NodeView {
   const { id, kind = "agent", agent = "", model = "", dependsOn, fallbackModels, prompt } = node.definition
   const title = kind === "gate" ? node.definition.title : nodeSummary(node.definition.title, prompt)
   const failedModels = node.recovery?.failedModels
   const review = classifyReview(node, run.definition)
   const createdFromRef = node.execution?.createdFromRef ?? node.result?.provenance.execution?.createdFromRef
   const createdFromOid = node.execution?.createdFromOid ?? node.result?.provenance.execution?.createdFromOid
+  const hydration = node.execution?.worktreeHydration ?? node.result?.provenance.execution?.worktreeHydration
   const directory = kind === "agent" ? node.execution?.directory ?? node.result?.provenance.execution?.directory ?? node.definition.directory : undefined
   const base = directory ?? run.definition.directory
-  const meta = kind === "agent" && base ? gitWorktreeMeta(base) : undefined
-  const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree)
   const planTarget = projectPlanTarget(run, node, targets)
+  const removed = directory && !existsSync(directory) && (node.definition.worktree || createdFromOid || hydration)
+  const meta = kind === "agent" && base && !removed ? gitWorktreeMeta(base) : undefined
+  const worktreeState = removed ? "removed" : meta?.colocatedJj ? "jj-colocated" : undefined
+  const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree || removed)
+  const worktreeSet = directory && !removed && existsSync(directory) ? sets?.findActiveSetForPath(directory)?.taskKey : undefined
   return {
     id, status: viewNodeStatus(run.status, node.status), attempt: node.attempt,
     ...(title ? { title } : {}),
@@ -94,8 +101,13 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord, targets: readonly 
     ...(node.definition.reference === undefined ? {} : { reference: node.definition.reference }),
     ...(directory ? { directory } : {}),
     ...(worktree ? { worktree: true } : {}),
+    ...(worktreeState ? { worktreeState } : {}),
+    ...(worktreeSet === undefined ? {} : { worktreeSet }),
     ...(createdFromRef ? { createdFromRef } : {}), ...(createdFromOid ? { createdFromOid } : {}),
     ...(planTarget ? { planTarget } : {}),
+    ...(hydration ? { worktreeHydration: { provider: hydration.provider, status: hydration.status,
+      ...(hydration.files === undefined ? {} : { files: hydration.files }), ...(hydration.reflinked === undefined ? {} : { reflinked: hydration.reflinked }),
+      ...(hydration.hooks === undefined ? {} : { hooks: hydration.hooks }), ...(hydration.error === undefined ? {} : { error: hydration.error }) } } : {}),
     ...(meta?.branch && (!node.definition.worktree || meta.worktree) ? { branch: meta.branch } : {}),
     ...(fallbackModels?.length ? { fallbackModels: [...fallbackModels] } : {}),
     ...(failedModels?.length ? { failedModels: [...failedModels] } : {}),
@@ -141,7 +153,7 @@ function projectReceipt(node: DagNodeRecord): NodeView["receipt"] {
   }
 }
 
-function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection, targets: readonly PlanTargetManifest[] = []): Effect.Effect<NodeView> {
+function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection, targets: readonly PlanTargetManifest[] = [], sets?: SetLookup): Effect.Effect<NodeView> {
   return Effect.gen(function* () {
     const { kind, prompt } = node.definition
     const question = node.question
@@ -153,7 +165,7 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
     const rescued = node.result?.provenance.rescue || (node.recovery?.rescue && normalizedModel(node.definition.model ?? "") === node.recovery.rescue.model)
     const receipt = projectReceipt(node)
     return {
-      ...nodeOverview(run, node, targets),
+      ...nodeOverview(run, node, targets, sets),
       ...(kind === "gate" ? { prompt } : prompt ? { task: prompt.length > TASK_LIMIT ? `${prompt.slice(0, TASK_LIMIT - 1)}…` : prompt } : {}),
       ...(node.error !== undefined ? { error: node.error } : {}),
       ...(node.result ? { result: resultExcerpt(node.result.payload) } : {}),
@@ -176,7 +188,7 @@ export function dagView(controller: DagController, sessionID: string, host?: Hos
     const total = yield* controller.countRuns(sessionID)
     const runs = yield* Effect.forEach(older ? [...recent, older] : recent, (run) => {
       const targets = run.authorizedPlan ? controller.planTargets?.(run.runID) ?? [] : []
-      return Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, host, targets)), (nodes) => runView(run, nodes))
+      return Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, host, targets, homeRepo?.enabled ? homeRepo.store : undefined)), (nodes) => runView(run, nodes))
     })
     const summary = homeRepo?.enabled ? homeRepo.store?.homeSummary(homeRepo.homeRoot) : undefined
     return { runs, total, ...(summary ? { homeRepo: summary } : {}) }
@@ -192,7 +204,7 @@ export function dagListView(controller: DagController, sessionID: string, cursor
     return {
       runs: records.slice(0, LIST_LIMIT).map((run) => {
         const targets = run.authorizedPlan ? controller.planTargets?.(run.runID) ?? [] : []
-        return runView(run, run.nodes.map((node) => nodeOverview(run, node, targets)))
+        return runView(run, run.nodes.map((node) => nodeOverview(run, node, targets, homeRepo?.enabled ? homeRepo.store : undefined)))
       }),
       total,
       ...(summary ? { homeRepo: summary } : {}),
