@@ -240,6 +240,22 @@ test("visual-engineering delivers the same lane contract across model families w
   expect(new Set(contracts).size).toBe(1)
 })
 
+test("writing delivers the same lane contract across model families without dead tools or orchestration", () => {
+  const contracts = ["google/gemini-4-hydrogen", "anthropic/claude-opus-5-5", "openai/gpt-6-astra"].map((model) => {
+    const body = renderCategory("writing", model)
+    expectNoAbsentTools(body, `writing ${model}`)
+    const contract = body.match(/<Category_Context name="writing">([\s\S]*?)<\/Category_Context>/)?.[1]
+    expect(contract).toBeDefined()
+    expect(contract).toContain("skill({id})")
+    expect(contract).toMatch(/requested language.*code identifiers/)
+    expect(contract).toMatch(/verifying every named path.*repository or primary sources/)
+    expect(contract).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
+    if (model.startsWith("google/")) expect(body).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
+    return contract
+  })
+  expect(new Set(contracts).size).toBe(1)
+})
+
 test("the flow section describes a capability, not a progress ledger", () => {
   const section = buildIolausFlowSection()
   expectNoAbsentTools(section, "flow section")
