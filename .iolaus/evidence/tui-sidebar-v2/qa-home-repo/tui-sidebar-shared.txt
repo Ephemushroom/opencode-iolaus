@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃  QA_CASE:shared
+  ┃                                                                                                                                         Context
+                                                                                                                                            15 tokens
+     + 1 tool                                                                                                                               0% used
+                                                                                                                                            $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                                            ▼ Iolaus                         ⏸ 1
+     QA_OWNER_shared
+                                                                                                                                            ╭───────────────────────────────────╮
+     Sisyphus · GPT-5.5 · 341ms · 3333.3 tok/s                                                                                              │  ◈ Flow   ⏸ 4/5                6s │
+                                                                                                                                            │ Shared worktree header            │
+     ◈ Instructions updated: api/iolaus.state                                                                                               │  ⎇ iolaus/7e88a3d3-a   @repo-a    │
+                                                                                                                                            │ Review passed                     │
+     QA_OWNER_shared                                                                                                                        │───────────────────────────────────│
+                                                                                                                                            │ ⏸ ◇ accept                    a/r │
+     Sisyphus · GPT-5.5 · 28ms · 2500.0 tok/s                                                                                               │ ✓ ◎ QA_NODE:shared1               │
+                                                                                                                                            │ ✓ ◎ QA_NODE:shared2               │
+                                                                                                                                            │ ✓ ◎ QA_NODE:shared3               │
+                                                                                                                                            │ +1 more                           │
+                                                                                                                                            ╰───────────────────────────────────╯
+
+                                                                                                                                             ◈ All flows 1            ctrl+x d ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/opencode…/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/qa-home-repo/sandbox-h71Z8r/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-h71Z8r/project:main
+

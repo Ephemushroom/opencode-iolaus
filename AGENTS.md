@@ -746,13 +746,14 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
-  `sidebar.tsx` owns Scheme C Capsule Cards: a full-row local collapse toggle with active-count pill or compact
-  running/waiting/history summary, neutral rounded active frames, raised K1/P1/title/clock headers, shared worktree
+  `sidebar.tsx` owns v2 transparent Capsule Cards: host-flush alignment, a full-row local collapse toggle with active-count pill or compact
+  running/waiting/history summary, neutral rounded active frames, panel-backed K1/P1/title/clock headers, shared worktree
   capsules and every non-pending review summary. Only intervention/failure borders carry semantic color. Node bodies
   show the first four `orderNodes` entries with surface-composited model icons and a clickable `+N more` remainder.
-  Recent shows at most three raised two-line cards with meaningful Calls titles, fixed compact durations, K1/P1 pills,
+  A single-line `RECENT` rule leads directly into at most three panel-backed two-line cards with meaningful Calls titles, fixed compact durations, K1/P1 pills,
   truncatable review summaries and width-budgeted family icons. Hover surfaces and text are contrast-calibrated;
-  collapse hides cards and ES1 without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
+  only hover lifts Recent cards, while ES1 remains the sole solid raised bar. Pixel K1/P1 pills align left with built-in breathing margins; the active-count pill aligns right.
+  Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and ES1 without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
   ES1 is a full-width raised, hoverable sidebar entry: `◈ All flows <total>` with one right-aligned shortcut and chevron.
   ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.

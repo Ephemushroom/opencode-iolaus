@@ -1,0 +1,45 @@
+ • VERDICT: PASS                 +
+
+  ┃                                                                                                                                         VERDICT: PASS
+  ┃
+  ┃   ‹ All flows                                                                                                                                                            ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     ✓  ◈ Flow  Home Repo parallel  ━━━━━━ 3/3 · done in 1s
+
+     ┏━ ✓ Done ━━━━━━━━━━━━━━━━┓ ╭─ ✓ Done ────────────────╮  ╭─ Node details ────────────────────────────────────────────────────────────────────────────────────────────────╮
+     ┃ › a                     ┃ │   b                     │  │ ✓ a · QA_NODE:a                                                                                        →   »  │ 1
+     ┃ QA_NODE:a               ┃ │ QA_NODE:b               │  │  Result    Task                                                                                               │
+     ┃  @repo-a   ⎇ iol...3-a  ┃ │  @repo-b   ⎇ iol...3-b  │  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────── │ ─
+     ┃ ◎ quick                 ┃ │ ◎ quick                 │  │  Status    Done · quick · ◎ openai/gpt-5.5                                                                    │ s
+     ┗━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰─────────────────────────╯  │  Dir       @repo-a: /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/.iolaus/evidence/     │
+                  └─────────────┬─────────────┘               │            tui-sidebar-v2/qa-home-repo/sandbox-h71Z8r/repo-a-wt/iolaus-7e88a3d3-a                             │
+                                ▼                             │                                                                                                               │
+                   ╭─ ✓ Done ────────────────╮                │ A_DONE /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/   │
+                   │ ↓ join                  │                │ qa-home-repo/sandbox-h71Z8r/repo-a-wt/iolaus-7e88a3d3-a                                                       │
+                   │ QA_NODE:join            │                │                                                                                                               │
+                   │ ◎ quick                 │                │                                                                                                               │
+                   ╰─────────────────────────╯                │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+                                                              │                                                                                                               │
+  ┃                                                           ╰───────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  ┃
+  ┃  ↑/↓ node · t result/task · Enter/o session · Bksp list · PgUp/PgDn scroll · Esc close details
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/opencode…/tui-sidebar-v2/.iolaus/evidence/tui-sidebar-v2/qa-home-repo/sandbox-h71Z8r/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-h71Z8r/project:main
+

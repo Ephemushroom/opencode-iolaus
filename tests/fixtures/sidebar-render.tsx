@@ -6,7 +6,7 @@ import { createTestRenderer, setRendererCapabilities, MouseButtons } from "@open
 import { render } from "@opentui/solid"
 import { createSignal } from "solid-js"
 import { SidebarView } from "../../src/tui/sidebar"
-import { contrastRatio, sidebarCardBorderColor, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+import { capsuleColors, contrastRatio, relativeLuminance, sidebarCardBorderColor, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
 const setup = await createTestRenderer({ width: 60, height: 45 })
@@ -32,6 +32,7 @@ const [runs, setRuns] = createSignal([live, recent])
 const clicks: unknown[] = []
 let lists = 0
 const samples: string[] = []
+const measurements: unknown[] = []
 const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
 const screen = () => setup.captureCharFrame()
 const row = (text: string) => screen().split("\n").findIndex((line) => line.includes(text))
@@ -61,6 +62,13 @@ try {
     assert.match(screen(), /All flows 6 +ctrl\+x d ›/)
     const card = renderer.root.findDescendantById("sidebar-recent-recent")!
     assert.equal(card.height, 2)
+    assert.equal(card.x, 0)
+    assert.equal(renderer.root.findDescendantById("sidebar-header")!.x, 0)
+    assert.equal(renderer.root.findDescendantById("sidebar-active-live")!.x, 0)
+    assert.equal(screen().split("\n")[row("RECENT")].trimEnd(), `RECENT ${"─".repeat(nextWidth - 7)}`)
+    assert.equal(card.y, row("RECENT") + 1)
+    const activeHeader = setup.captureSpans().lines[row("Capsule cards")].spans.find((span) => span.text.includes("Capsule"))!
+    assert.deepEqual(activeHeader.bg.toInts(), theme().background.base.toInts())
     for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, `${nextWidth}: ${line}`)
     for (const child of descendants(card)) assert.ok(child.x >= card.x && child.x + child.width <= card.x + card.width, `recent overflow ${child.id}: ${child.x}+${child.width}`)
     const border = setup.captureSpans().lines[row("╭")].spans.find((span) => span.text.includes("╭"))!
@@ -82,20 +90,80 @@ try {
       }
       const recentBg = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!.bg
       for (const image of descendants(card).filter((child): child is ImageRenderable => child instanceof ImageRenderable)) assert.deepEqual([...image.image!.raw().data.slice(0, 4)], recentBg.toInts())
+      for (const parent of [card, renderer.root.findDescendantById("sidebar-active-live")!]) {
+        const pills = descendants(parent).filter((child): child is ImageRenderable => child instanceof ImageRenderable).slice(0, 2)
+        const bounds = pills.map((image) => {
+          const { data, width, height } = image.image!.raw()
+          const occupied = Array.from({ length: width }, (_, column) => column).filter((column) => {
+            const offset = (Math.floor(height * 0.465) * width + column) * 4
+            return [0, 1, 2].some((channel) => data[offset + channel] !== data[channel])
+          })
+          assert.equal(occupied[0], Math.max(1, Math.round(height * 0.04)))
+          assert.ok(width - occupied.at(-1)! - 1 >= Math.round(height * 0.14))
+          return { left: image.x * 20 + occupied[0], right: image.x * 20 + occupied.at(-1)! }
+        })
+        assert.equal(pills[0].x, parent.x + 2)
+        assert.equal(pills[1].x, pills[0].x + pills[0].width)
+        assert.ok(bounds[1].left - bounds[0].right - 1 >= 8)
+        measurements.push({ protocol, mode: nextMode, width: nextWidth, parent: parent.id, pixelLeftInset: bounds[0].left - pills[0].x * 20, pixelGap: bounds[1].left - bounds[0].right - 1 })
+      }
+      const count = descendants(renderer.root.findDescendantById("sidebar-header")!).find((child): child is ImageRenderable => child instanceof ImageRenderable)!
+      const raw = count.image!.raw()
+      const occupied = Array.from({ length: raw.width }, (_, column) => column).filter((column) => {
+        const offset = (Math.floor(raw.height * 0.465) * raw.width + column) * 4
+        return [0, 1, 2].some((channel) => raw.data[offset + channel] !== raw.data[channel])
+      })
+      assert.equal(count.x + count.width, nextWidth)
+      assert.ok(Math.abs(raw.width - occupied.at(-1)! - 1 - raw.height * 0.06) <= 1)
     }
     const idle = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!.bg
+    assert.deepEqual(idle.toInts(), theme().background.base.toInts())
+    const checkGreen = () => {
+      if (nextMode !== "light") return
+      for (const label of ["✓", "rev"]) {
+        const line = setup.captureSpans().lines[card.y + (label === "✓" ? 0 : 1)]
+        const span = line.spans.find((span) => span.text.includes(label))!
+        const [red, green, blue] = span.fg.toInts()
+        assert.ok(green > red && green > blue, `${label}: ${span.fg.toInts()}`)
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
+        measurements.push({ protocol, mode: nextMode, width: nextWidth, label, fg: span.fg.toInts(), bg: span.bg.toInts(), contrast: contrastRatio(span.fg, span.bg) })
+      }
+    }
+    checkGreen()
     await setup.mockMouse.moveTo(card.x + 2, card.y)
     await setup.flush()
     const hovered = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!
     assert.ok(contrastRatio(hovered.bg, idle) >= 1.05)
     assert.ok(contrastRatio(hovered.fg, hovered.bg) >= 4.5)
+    checkGreen()
+    for (const surface of [idle, hovered.bg]) for (const tone of ["flow", "calls", "warning", "error", "info", "worktree", "reference", "neutral"] as const) {
+      const fill = capsuleColors({ ...theme(), background: { base: surface } }, nextMode, tone).bg
+      assert.ok(nextMode === "light" ? relativeLuminance(fill) < relativeLuminance(surface) : relativeLuminance(fill) > relativeLuminance(surface))
+    }
     for (const line of setup.captureSpans().lines.slice(card.y, card.y + 2)) for (const span of line.spans) {
       if (span.text.trim() && !/[\uE0B6\uE0B4\u2580-\u259f]/.test(span.text)) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${span.text}: ${contrastRatio(span.fg, span.bg)}`)
     }
+    const entryIdle = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
+    assert.ok(contrastRatio(entryIdle, idle) >= 1.05)
+    await setup.mockMouse.moveTo(4, row("All flows"))
+    await setup.flush()
+    const entryHover = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
+    assert.ok(contrastRatio(entryHover, entryIdle) >= 1.05)
+    measurements.push({ protocol, mode: nextMode, width: nextWidth, recentHoverContrast: contrastRatio(hovered.bg, idle), entryIdleContrast: contrastRatio(entryIdle, idle), entryHoverContrast: contrastRatio(entryHover, entryIdle) })
     samples.push(`${protocol} ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
   }
   renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
   setWidth(44)
+  await setup.flush()
+  setRuns([live, recent, { ...recent, runID: "older", updatedAt: recent.updatedAt - 1000 }])
+  await setup.flush()
+  const firstRecent = renderer.root.findDescendantById("sidebar-recent-recent")!
+  const secondRecent = renderer.root.findDescendantById("sidebar-recent-older")!
+  assert.equal(secondRecent.y, firstRecent.y + firstRecent.height + 1)
+  const pillLine = screen().split("\n")[firstRecent.y + 1]
+  assert.equal(pillLine.indexOf("↳ Calls"), firstRecent.x + 3)
+  assert.match(pillLine, /↳ Calls {3}2\/2 {2}review/)
+  setRuns([live, recent])
   await setup.flush()
   await setup.mockMouse.click(4, 0, MouseButtons.RIGHT)
   assert.match(screen(), /▼ Iolaus/)
@@ -147,7 +215,7 @@ try {
     for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
   }
   const evidence = process.env.IOLAUS_QA_SIDEBAR_EVIDENCE
-  if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n")) }
+  if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n")); writeFileSync(`${evidence}/measurements.json`, JSON.stringify(measurements, null, 2)) }
   console.log("SIDEBAR_RENDER_PASS: 24 dark/light 34/38/44 plain/tmux/Kitty/Sixel cases; collapse, attention, worktree, cap, recent, contrast and navigation")
 } finally {
   await setup.dispose()

@@ -1,0 +1,65 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "checks": [
+    "Flow continuation refused before any observed node creation",
+    "Native followup succeeded and reopened only its existing observed node; repeated Flow misuse left it untouched",
+    "Failed attempt A ses_d9ccc44beffemw1DoTRaTsTvgE refused after explicit retry B ses_d9ccc4257ffepzo8oIecGrEEVH, with no observed-state changes and no unverified ownership claim",
+    "on-Native-Enter navigated exact session ses_d9ccc4c43ffeULhgrcO3ear1DV",
+    "on-Native-o navigated exact session ses_d9ccc4c43ffeULhgrcO3ear1DV",
+    "on-Scheduled-Enter navigated exact session ses_d9ccc519effeLike0hrDdZgwBt",
+    "on-Scheduled-o navigated exact session ses_d9ccc519effeLike0hrDdZgwBt",
+    "on-Unavailable QA has no session action and stays in details",
+    "on-Judge QA has no session action and stays in details",
+    "on-Future QA has no session action and stays in details",
+    "on-Running-native-Enter navigated exact active child ses_d9ccbdabaffdyzSi4p1VpRTnN7 while its node remained running",
+    "on-Running-native-o navigated exact active child ses_d9ccbdabaffdyzSi4p1VpRTnN7 while its node remained running",
+    "off-Native-Enter navigated exact session ses_d9ccc4c43ffeULhgrcO3ear1DV",
+    "off-Native-o navigated exact session ses_d9ccc4c43ffeULhgrcO3ear1DV",
+    "off-Scheduled-Enter navigated exact session ses_d9ccc519effeLike0hrDdZgwBt",
+    "off-Scheduled-o navigated exact session ses_d9ccc519effeLike0hrDdZgwBt",
+    "off-Unavailable QA has no session action and stays in details",
+    "off-Judge QA has no session action and stays in details",
+    "off-Future QA has no session action and stays in details",
+    "off-Running-native-Enter navigated exact active child ses_d9ccb50d9ffe4PsjtDEfppfH6R while its node remained running",
+    "off-Running-native-o navigated exact active child ses_d9ccb50d9ffe4PsjtDEfppfH6R while its node remained running"
+  ],
+  "owner": "ses_d9ccc5244ffeAHtmC8K8e3wd8M",
+  "native": "ses_d9ccc4c43ffeULhgrcO3ear1DV",
+  "scheduled": "ses_d9ccc519effeLike0hrDdZgwBt",
+  "isolation": [
+    {
+      "mode": "on",
+      "pids": [
+        19770,
+        19848
+      ],
+      "databasePaths": [
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "mode": "off",
+      "pids": [
+        43792,
+        43824
+      ],
+      "databasePaths": [
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/data/opencode/opencode.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-session-fixes-OWn9x1/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "hostConfigUnchanged": true,
+  "remainingSandboxProcesses": "",
+  "sandboxRemoved": true
+}

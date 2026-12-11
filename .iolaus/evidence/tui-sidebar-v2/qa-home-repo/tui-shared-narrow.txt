@@ -1,0 +1,30 @@
+ • VERDICT: PASS                 • VERDICT: PASS                 +
+
+  ┃                                     VERDICT: PASS
+
+   ‹ All flows                                                              ✕
+  ────────────────────────────────────────────────────────────────────────────
+  ⏸  ◈ Flow  Shared worktree header
+  ━━━━━━ 4/5 · waiting approval · 6s · Review passed   @repo-a   ⎇ iol...d3-a
+  Awaiting approval: accept
+
+                                      │
+                                      ▼
+                          ╭─ ✓ Review passed ──────╮
+                          │ ↑ review             ⚖ │
+                          │ QA_SHARED_REVIEW       │
+                          │ ◎ quick                │
+                          ╰────────────────────────╯                         ▄
+                                      │                                      █
+                                      ▼                                      █
+                          ┏━ ⏸ Waiting approval ━━━┓                         █
+                          ┃ › accept             ◇ ┃                         █
+                          ┃ ← review               ┃                         █
+                          ┃ human · gate       a/r ┃                         █
+                          ┗━━━━━━━━━━━━━━━━━━━━━━━━┛                         █
+
+  ↑/↓ select · Enter/click detai... · Bksp list · PgUp/PgDn scroll · Esc close
+
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/qa-home-re…/sandbox-h71Z8r/projec  /…/qa-hom…/sandbox-h71Z8r/project:main
+
