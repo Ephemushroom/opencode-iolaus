@@ -107,6 +107,12 @@ ledgers. Optional per-repository policy lives in global `IOLAUS_HOME/iolaus.json
 under `homeRepo.homes[]`; edit it only with explicit user approval. Each home has
 an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
 Repository `path` and `containerDir` may be absolute or relative to `root`.
+For a cross-repo task, `tools.homerepo.create_set({ task, branch, tag, includeDependents: true })`
+selects repositories by configured `tags` and follows reverse `dependsOn` edges (aliases or paths).
+Each member stays under its own `containerDir`. Use the returned `flowTargets` as node targets;
+Flow cards retain each reference and the header/sidebar identify the shared set.
+Audit with `status({ includeHealth: true, tag })`. Preview all members with `remove({ task, dryRun: true })`.
+If creation rolls back, inspect any reported `unresolved` paths before retrying.
 Optional `homeRepo.worktrunk` defaults to `copy-ignored` with `--require-include`:
 only `.worktreeinclude`-selected ignored files copy into freshly created worktrees.
 Git and `iolaus.db` remain authoritative; missing `wt` or hydration failures are non-fatal.

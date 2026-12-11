@@ -153,6 +153,16 @@ try {
     samples.push(`${protocol} ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
   }
   renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
+  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 44]) {
+    setWidth(nextWidth); setMode(nextMode); setRuns([{ ...live, nodes: live.nodes.map(n => ({ ...n, reference: n.id, worktreeSet: "rollout" })) }]); await setup.flush()
+    const line = row("set:rollout")
+    assert.ok(line >= 0 && measureEditText(screen().split("\n")[line].trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
+    for (const token of ["set:rollout", "⎇", "fix/sidebar"]) {
+      const span = setup.captureSpans().lines[line].spans.find(s => s.text.includes(token))!
+      const contrast = contrastRatio(span.fg, span.bg); assert.ok(contrast >= 4.5); measurements.push({ nextMode, nextWidth, token, contrast })
+    }
+    samples.push(`set ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
+  }
   setWidth(44)
   await setup.flush()
   setRuns([live, recent, { ...recent, runID: "older", updatedAt: recent.updatedAt - 1000 }])

@@ -37,11 +37,12 @@ function branchDecision({ repository, current }: Checkout, input: Remove): strin
   return headOid && isCommitReachableOnRemote(mainRoot, headOid, remote.refs) ? "deleted_pushed" : "kept_unpushed"
 }
 
-function guard(store: HomeRepoStore, { current, match, repository }: Checkout, input: Remove, caller: string) {
+export function guardRemoval(store: HomeRepoStore, { current, match, repository }: Checkout, input: Remove, caller: string) {
   const { topLevel: path, commonDir } = current
   if (current.colocatedJj) fail("JJ_COLOCATED_UNSUPPORTED", "Cleanup is disabled for colocated Jujutsu repositories")
   if (current.role === "main" || match.role === "main") fail("MAIN_WORKTREE_FORBIDDEN", "Cannot remove the main checkout")
   if (store.hasActivePlanClaim(commonDir, path)) fail("ACTIVE_PLAN_CLAIM", "A preparing or active plan claims this checkout")
+  if (store.isPreparingSetPath(path)) fail("SET_PREPARING", "A worktree set is preparing this checkout")
   if (inside(path, caller)) fail("ACTIVE_SESSION_DIRECTORY", "The session is inside this checkout")
   if (match.locked) fail("LOCKED_WORKTREE", "The checkout is locked")
   const receipt = store.getCreationByPath(path)
@@ -54,7 +55,7 @@ function guard(store: HomeRepoStore, { current, match, repository }: Checkout, i
 export function removeCheckout(store: HomeRepoStore, initial: Checkout, input: Remove, caller: string, reread: () => Checkout, worktrunk?: Hooks) {
   const { current, repository, reference } = initial, { mainRoot, commonDir, homeRoot } = repository
   const { topLevel: directory, branch } = current
-  const creation = guard(store, initial, input, caller)
+  const creation = guardRemoval(store, initial, input, caller)
   let branchAction = branchDecision(initial, input)
   const preview = { reference, commonDir, directory, branch, branchAction, removedBindings: 0 }
   if (input.dryRun) return { ...preview, removed: false, dryRun: true }
@@ -63,7 +64,7 @@ export function removeCheckout(store: HomeRepoStore, initial: Checkout, input: R
   // A hook can change origin as well as HEAD. Do network I/O outside the SQLite writer fence.
   if (preRemove && branchAction === "deleted_pushed") branchAction = branchDecision(initial, input)
   const result = store.withCleanupFence(() => {
-    const fresh = reread(), receipt = guard(store, fresh, input, caller)
+    const fresh = reread(), receipt = guardRemoval(store, fresh, input, caller)
     if (fresh.current.topLevel !== directory || fresh.current.worktreeGitDir !== current.worktreeGitDir || fresh.current.branch !== branch ||
       fresh.current.headOid !== current.headOid || receipt?.creationID !== creation?.creationID) fail("WORKTREE_CHANGED", "Checkout changed before removal; inspect again")
     if (branchAction === "deleted_merged" && branchDecision(fresh, { ...input, branchPolicy: "merged-only" }) !== branchAction) fail("WORKTREE_CHANGED", "Production changed before removal")
@@ -106,7 +107,7 @@ export function pruneRepository(store: HomeRepoStore, selected: Selected, input:
   const orphans: { creationID: string; directory: string; retired: boolean }[] = [], staleBindings: { scopeKind: string; scopeKey: string; directory: string; removed: boolean }[] = []
   const merged: ReturnType<typeof removeCheckout>[] = [], skipped: { directory?: string; reason: string }[] = []
   const local = <T>(fn: () => T) => dryRun ? fn() : store.withCleanupFence(fn)
-  const unclaimed = (path: string) => !inside(path, caller) && !store.hasActivePlanClaim(commonDir, path)
+  const unclaimed = (path: string) => !inside(path, caller) && !store.hasActivePlanClaim(commonDir, path) && !store.isPreparingSetPath(path)
   let metadata: "none" | "planned" | "pruned" | "skipped" = "none"
   local(() => {
     if (existsSync(join(mainRoot, ".jj"))) fail("JJ_COLOCATED_UNSUPPORTED", "Cleanup is disabled for colocated Jujutsu repositories")

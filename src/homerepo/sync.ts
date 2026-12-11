@@ -8,6 +8,7 @@ import { inspectRepository } from "./git"
 
 export interface HomeRepoSync {
   readonly listStatus: "ok" | "unavailable"
+  read(): Effect.Effect<readonly DagReference[], Error>
   refresh(): Effect.Effect<readonly DagReference[], Error>
 }
 
@@ -24,9 +25,12 @@ export function registerHomeRepoSync(ctx: SyncHost, store: HomeRepoStore, option
   return Effect.gen(function* () {
     const mutex = yield* Semaphore.make(1)
     let listStatus: HomeRepoSync["listStatus"] = "unavailable"
-    const refresh = () => mutex.withPermit(Effect.gen(function* () {
+    const read = () => Effect.gen(function* () {
       const result = yield* references.list().pipe(Effect.mapError((cause) => new Error("Live references unavailable", { cause })))
-      const refs: readonly DagReference[] = result.data.map((entry) => ({ name: entry.name, path: String(entry.path), source: { type: entry.source.type } }))
+      return result.data.map((entry) => ({ name: entry.name, path: String(entry.path), source: { type: entry.source.type } }))
+    })
+    const refresh = () => mutex.withPermit(Effect.gen(function* () {
+      const refs = yield* read()
       yield* Effect.try({ try: () => store.syncReferences(String(ctx.location.directory), refs, options.homeRepo.repositories, inspectRepository),
         catch: (cause) => new Error("Home Repo synchronization failed", { cause }) })
       listStatus = "ok"
@@ -42,6 +46,6 @@ export function registerHomeRepoSync(ctx: SyncHost, store: HomeRepoStore, option
       Effect.catchCause(() => Effect.sync(() => { listStatus = "unavailable"; emit("iolaus.home_repo.unavailable") })),
     ))
     yield* safely()
-    return { get listStatus() { return listStatus }, refresh }
+    return { get listStatus() { return listStatus }, read, refresh }
   })
 }

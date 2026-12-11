@@ -62,7 +62,7 @@ export function resolveWorktrunkBinary(options: { env?: NodeJS.ProcessEnv; direc
   return incompatible ?? { reason: "not_found", ...(env.IOLAUS_WT_BIN ? { candidate: env.IOLAUS_WT_BIN } : {}) }
 }
 
-export function resolveEffectiveWorktrunkMode(config: HomeRepoWorktrunkConfig, repoConfig?: Pick<HomeRepoRepositoryConfig, "worktrunk">): WorktrunkMode {
+export function resolveEffectiveWorktrunkMode(config: Pick<HomeRepoWorktrunkConfig, "mode">, repoConfig?: Pick<HomeRepoRepositoryConfig, "worktrunk">): WorktrunkMode {
   return repoConfig?.worktrunk === false ? "off" : repoConfig?.worktrunk ?? config.mode
 }
 

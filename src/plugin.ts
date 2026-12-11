@@ -218,7 +218,7 @@ export default Plugin.define({
     yield* registerSubagentObserver(ctx, controller, trace)
     yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary)
     yield* registerVerification(ctx, options, receipts)
-    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts).pipe(Effect.orDie)
+    const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, options.homeRepo.enabled ? homeRepoStore : undefined).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start
@@ -259,6 +259,7 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
         worktrunk: { binary: wt, config: options.homeRepo.worktrunk, trace },
         get listStatus() { return homeRepoSync.listStatus },
         refreshReferences: () => Effect.runPromise(homeRepoSync.refresh()),
+        readReferences: () => Effect.runPromise(homeRepoSync.read()),
         sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
         role: (sessionID) => readRole(state, sessionID),
         rules: (sessionID, agent) => Effect.runPromise(Effect.all([

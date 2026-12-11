@@ -9,6 +9,7 @@ import { DagValidationError } from "./errors"
 import { classifyReview } from "./loop"
 import { gitWorktreeMeta } from "./worktree"
 import { normalizedModel } from "./rescue"
+import type { HomeRepoStore } from "../state/home-repo-store"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
@@ -20,6 +21,7 @@ const LIST_LIMIT = 200
 type RunView = DagView["runs"][number]
 type NodeView = RunView["nodes"][number]
 type HostProjection = Pick<HostPromptObserver, "project">
+type SetLookup = Pick<HomeRepoStore, "findActiveSetForPath">
 
 /** A reply's text is cut on its own, so a long reply still arrives as JSON and renders as Markdown; other payloads are cut as JSON. */
 export function resultExcerpt(payload: JsonValue): string {
@@ -60,7 +62,7 @@ export function nodeSummary(title: string | undefined, prompt: string): string |
   return first && first.length > 160 ? `${first.slice(0, 159)}…` : first
 }
 
-function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
+function nodeOverview(run: DagRunRecord, node: DagNodeRecord, sets?: SetLookup): NodeView {
   const { id, kind = "agent", agent = "", model = "", dependsOn, fallbackModels, prompt } = node.definition
   const title = kind === "gate" ? node.definition.title : nodeSummary(node.definition.title, prompt)
   const failedModels = node.recovery?.failedModels
@@ -74,6 +76,7 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
   const meta = kind === "agent" && base && !removed ? gitWorktreeMeta(base) : undefined
   const worktreeState = removed ? "removed" : meta?.colocatedJj ? "jj-colocated" : undefined
   const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree || removed)
+  const worktreeSet = directory && !removed && existsSync(directory) ? sets?.findActiveSetForPath(directory)?.taskKey : undefined
   return {
     id, status: viewNodeStatus(run.status, node.status), attempt: node.attempt,
     ...(title ? { title } : {}),
@@ -82,6 +85,7 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
     ...(directory ? { directory } : {}),
     ...(worktree ? { worktree: true } : {}),
     ...(worktreeState ? { worktreeState } : {}),
+    ...(worktreeSet === undefined ? {} : { worktreeSet }),
     ...(createdFromRef ? { createdFromRef } : {}), ...(createdFromOid ? { createdFromOid } : {}),
     ...(hydration ? { worktreeHydration: { provider: hydration.provider, status: hydration.status,
       ...(hydration.files === undefined ? {} : { files: hydration.files }), ...(hydration.reflinked === undefined ? {} : { reflinked: hydration.reflinked }),
@@ -131,7 +135,7 @@ function projectReceipt(node: DagNodeRecord): NodeView["receipt"] {
   }
 }
 
-function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection): Effect.Effect<NodeView> {
+function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection, sets?: SetLookup): Effect.Effect<NodeView> {
   return Effect.gen(function* () {
     const { kind, prompt } = node.definition
     const question = node.question
@@ -143,7 +147,7 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
     const rescued = node.result?.provenance.rescue || (node.recovery?.rescue && normalizedModel(node.definition.model ?? "") === node.recovery.rescue.model)
     const receipt = projectReceipt(node)
     return {
-      ...nodeOverview(run, node),
+      ...nodeOverview(run, node, sets),
       ...(kind === "gate" ? { prompt } : prompt ? { task: prompt.length > TASK_LIMIT ? `${prompt.slice(0, TASK_LIMIT - 1)}…` : prompt } : {}),
       ...(node.error !== undefined ? { error: node.error } : {}),
       ...(node.result ? { result: resultExcerpt(node.result.payload) } : {}),
@@ -159,34 +163,34 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
   })
 }
 
-export function dagView(controller: DagController, sessionID: string, host?: HostProjection, runID?: string): Effect.Effect<DagView> {
+export function dagView(controller: DagController, sessionID: string, host?: HostProjection, runID?: string, sets?: SetLookup): Effect.Effect<DagView> {
   return Effect.gen(function* () {
     const recent = yield* controller.list(sessionID, { limit: SNAPSHOT_LIMIT })
     const older = runID && !recent.some((run) => run.runID === runID) ? yield* controller.viewRun(runID, sessionID) : undefined
     const total = yield* controller.countRuns(sessionID)
     const runs = yield* Effect.forEach(older ? [...recent, older] : recent, (run) =>
-      Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, host)), (nodes) => runView(run, nodes)))
+      Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, host, sets)), (nodes) => runView(run, nodes)))
     return { runs, total }
   })
 }
 
-export function dagListView(controller: DagController, sessionID: string, cursor?: DagListCursor): Effect.Effect<DagListView> {
+export function dagListView(controller: DagController, sessionID: string, cursor?: DagListCursor, sets?: SetLookup): Effect.Effect<DagListView> {
   return Effect.gen(function* () {
     const records = yield* controller.list(sessionID, { limit: LIST_LIMIT + 1, includeQuestions: false, cursor })
     const total = yield* controller.countRuns(sessionID)
     const last = records.length > LIST_LIMIT ? records[LIST_LIMIT - 1] : undefined
     return {
-      runs: records.slice(0, LIST_LIMIT).map((run) => runView(run, run.nodes.map((node) => nodeOverview(run, node)))),
+      runs: records.slice(0, LIST_LIMIT).map((run) => runView(run, run.nodes.map((node) => nodeOverview(run, node, sets)))),
       total,
       ...(last ? { more: true, nextCursor: { updatedAt: last.updatedAt, runID: last.runID } } : {}),
     }
   })
 }
 
-export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagController, host?: HostPromptObserver) {
+export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagController, host?: HostPromptObserver, sets?: SetLookup) {
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
-    snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID),
-    list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor),
+    snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, sets),
+    list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, sets),
     action: (input, call) => {
       const nodeID = input.nodeID
       const act: Effect.Effect<unknown, Error> = input.action === "reply" ? controller.reply(input.runID, input.sessionID, input.nodeID, input.answer, "user", input.questionID, input.generation)
@@ -196,7 +200,7 @@ export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagControl
         : input.action === "reject" ? (nodeID ? controller.reject(input.runID, input.sessionID, nodeID, input.note, input.generation) : Effect.fail(new Error("nodeID is required for gate decisions")))
         : controller.retry(input.runID, input.sessionID, nodeID, input.generation)
       return act.pipe(
-        Effect.flatMap(() => dagView(controller, input.sessionID, host)),
+        Effect.flatMap(() => dagView(controller, input.sessionID, host, undefined, sets)),
         Effect.catch((error) => {
           const reason = error.message
           const code = /^([a-z_]+):/.exec(reason)?.[1] ?? "invalid_action"

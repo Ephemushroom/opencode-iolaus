@@ -16,7 +16,7 @@ import {
   capsuleColors, describeNodeReview, detailMetaBackdrop, isActionableNode, kindMark,
   nodeActionHint, nodeLabelColor, nodeLiveGlyph, nodeStatusColor, partitionRuns, runComposerWorktree,
   runDialogReviewSummary, runDisplayTitleParts, runLabelColor, runListClock, runProgressDisplay,
-  runStatusColor, runStatusGlyph, sidebarActiveClock, sidebarActiveIndicator, sidebarCardBorderColor,
+  runSharedWorktreeSet, runStatusColor, runStatusGlyph, sidebarActiveClock, sidebarActiveIndicator, sidebarCardBorderColor,
   sidebarCollapsedSummary, sidebarRecentLayout, sidebarRecentModelFamilies, sidebarSurfaceTheme,
   sidebarVisibleNodes, toneColor, type CapsuleTone, type DagTheme, type DagViewNode, type DagViewRun,
 } from "./view"
@@ -68,6 +68,7 @@ function ActiveCard(props: CardProps) {
   const headerTheme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
   const pixel = pixelCapsuleSupport(props.context.renderer)
   const location = createMemo(() => runComposerWorktree(props.run))
+  const set = createMemo(() => runSharedWorktreeSet(props.run))
   const review = createMemo(() => runDialogReviewSummary(props.run))
   const visible = createMemo(() => sidebarVisibleNodes(props.run))
   const rounded = roundedCapsuleSupport(props.context.renderer)
@@ -80,7 +81,11 @@ function ActiveCard(props: CardProps) {
         <text marginLeft={pixel().supported ? 1 : 0} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate textAlign="right" fg={runStatusColor(props.run, headerTheme(), props.context.themeMode)}>{sidebarActiveClock(props.run, props.now)}</text>
       </box>
       <InlineMarkdownText height={1} fg={headerTheme().text.base} bold theme={headerTheme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }} />
-      <Show when={location()}>{(shared) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
+      <Show when={set()}>{(s) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
+        { text: `set:${s().set}`, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "reference") },
+        ...(s().branch ? [{ icon: "⎇", text: s().branch!, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "worktree") }] : []),
+      ]} />}</Show>
+      <Show when={!set() && location()}>{(shared) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
         { icon: "⎇", text: shared().branch, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "worktree") },
         ...(shared().reference && innerWidth() >= 24 ? [{ text: shared().reference!, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "reference") }] : []),
       ]} />}</Show>

@@ -97,7 +97,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `tools.homerepo.status` / `resolve` inspect live repositories, worktrees and bindings before writes;
   `create` / `bind` / `unbind` create topic worktrees and manage task/session/valid-plan bindings in `iolaus.db`.
   Manual bindings do not override Flow directories or ticket selectors. `status` is paginated and checks dirtiness
-  only with `dirtyOnly`; `resolve` fails on stale or ambiguous targets. `create` uses explicit `baseRef`, configured
+  only with `dirtyOnly` or `includeHealth`; `resolve` fails on stale or ambiguous targets. `create` uses explicit `baseRef`, configured
   production or the unambiguous origin default, never implicit HEAD; only `fetch: true` fetches.
   `sync.ts` refreshes local references on startup and `reference.updated`; unavailable registries fail closed.
   `homeRepo: false` disables synchronization and registration. Reads carry `grep`, mutations `edit`; external
@@ -111,6 +111,13 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   requires `includeMerged` and a minimum age (default 24h). Main, locked, caller and claimed checkouts
   are never removable. Colocated `.jj` disables creation and cleanup. Flow details distinguish removed
   directories and colocated Jujutsu. QA: `node script/qa-homerepo-cleanup.mjs`.
+
+- `tools.homerepo.create_set` reserves `worktree_sets`, `worktree_set_members` and all creation receipts together.
+  `sets.ts` expands `tags` and reverse `dependsOn` edges within the home, creates each checkout in its repo's container,
+  and activates task bindings together before hydration. Failed creation rolls back verified unchanged members only;
+  inspect `unresolved` receipts. Use returned `flowTargets` without `worktree: true`. `remove({ task })` preflights every
+  member (or task binding) before cleanup. `status({ tag, includeHealth: true })` includes production drift and Worktrunk health.
+  Multi-repo Flow headers and sidebar show `set:<task>` without hiding node references. QA: `node script/qa-homerepo-sets.mjs`.
 
 - Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
   (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is

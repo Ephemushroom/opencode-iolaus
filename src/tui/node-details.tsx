@@ -233,6 +233,10 @@ export function NodeDetails(props: {
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
                   <Capsule text={badge().text} rounded={rounded()} {...detailCapsule()} surface={metaBg()} />
                 </box>}</Show>
+                <Show when={node().worktreeSet}>{(set) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={metaTheme().text.base}>Set</text>
+                  <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{set()}</text>
+                </box>}</Show>
                 <Show when={nodeWorktreeBaseLabel(node())}>{(label) => <box flexDirection="row">
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Base</text>
                   <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{label()}</text>

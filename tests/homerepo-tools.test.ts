@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ToolContext } from "@opencode/plugin/promise/tool"
 import type { PermissionRule } from "../src/ast-grep/permissions"
 import { createHomeRepoTools, type HomeRepoHost } from "../src/homerepo/tools"
 import { inspectRepository, inspectWorktreeAt } from "../src/homerepo/git"
-import { homerepoCreateSchema, homerepoPruneSchema, homerepoRemoveSchema, homerepoResolveSchema, homerepoStatusSchema } from "../src/homerepo/schema"
+import { homerepoCreateSchema, homerepoCreateSetSchema, homerepoPruneSchema, homerepoRemoveSchema, homerepoResolveSchema, homerepoStatusSchema } from "../src/homerepo/schema"
 import { HomeRepoStore } from "../src/state/home-repo-store"
 import type { HomeRepoSession } from "../src/homerepo/ancestry"
 import type { RoleRecord } from "../src/roles/guard"
@@ -46,6 +46,7 @@ function fixture(worktrunk?: HomeRepoHost["worktrunk"]) {
     worktrunk,
     homeDirectory: home, repositories: [{ homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "dev" }], listStatus: "ok",
     refreshReferences: async () => { refreshes++; store.syncReferences(home, refs, host.repositories, inspectRepository) },
+    readReferences: async () => refs,
     sessionInfo: async (id) => { const session = sessions.get(id); if (!session) throw new Error("lookup failed"); return session },
     rules: async () => rules, role: (id) => roles.get(id),
   }
@@ -65,6 +66,107 @@ function fixture(worktrunk?: HomeRepoHost["worktrunk"]) {
 }
 const repo = { reference: "repo" }
 const scope = { task: "test" }
+
+function setFixture() {
+  const first = fixture(), second = fixture(), third = fixture()
+  const names = ["shared", "api", "web"], all = [first, second, third]
+  first.refs(all.map((f, i) => ({ name: names[i], path: f.main, source: { type: "local" } })))
+  Object.assign(first.host, { repositories: all.map((f, i) => ({ ...f.host.repositories[0], homeRoot: first.home, tags: i ? ["stack"] : ["stack", "seed"], dependsOn: [["web"], [first.common], ["api"]][i] })) })
+  const request = { task: "feature", branch: "task/all", tag: "seed", includeDependents: true }
+  return { ...first, all, names, second, request }
+}
+
+test("set schemas require selection, bound cardinality and exclusive removal forms", () => {
+  const input = { task: "set", branch: "task/set" }
+  for (const invalid of [{}, { tag: "a,b" }, { repos: [] }, { tag: "a", foo: true }, { repos: [{ repo, slug: "../x" }] }, { repos: Array(17).fill({ repo }) }]) expect(homerepoCreateSetSchema.safeParse({ ...input, ...invalid }).success).toBe(false)
+  expect(homerepoCreateSetSchema.parse({ ...input, tag: "a" })).toMatchObject({ bind: true, replaceBindings: false, hydrate: true, fetch: false, includeDependents: false })
+  for (const invalid of [{ task: "a", repo }, { task: "a", selector: { branch: "main" } }, { task: "a", repo, selector: { path: "/repo" } }]) expect(homerepoRemoveSchema.safeParse(invalid).success).toBe(false)
+})
+
+test("set selection follows reverse transitive dependencies once, applies overrides and bounds status visibility", async () => {
+  const { names, all, store, home, call, request, rules } = setFixture()
+  const made = await call("create_set", { ...request, repos: [{ repo: { reference: "shared" }, slug: "custom", branch: "fix/core", baseRef: "dev" }] })
+  expect(made).toMatchObject({ ok: true, flowTargets: all.map((f, i) => ({ directory: join(f.container, i ? "feature" : "custom"), reference: names[i] })) })
+  expect(store.getActiveWorktreeSet(home, "feature")?.members.map(m => m.branch)).toEqual(["fix/core", "task/all", "task/all"])
+  expect(store.listBindings(home)).toHaveLength(3)
+  expect((await call("create_set", request)).error?.code).toBe("SET_EXISTS")
+  const { items } = await call("status", { tag: "seed", includeHealth: true })
+  expect((items as Item[]).filter(i => i.type === "repository")).toMatchObject([{ reference: "shared", tags: ["stack", "seed"], dependsOn: ["web"], baseline: { prodBranch: "main", currentBranch: "dev", onProdBranch: false, detached: false, dirtyCount: 0, ahead: 1, behind: 0 } }])
+  expect((items as Item[]).filter(i => i.type === "worktree").every(i => i.mergedInProd === false && i.ahead === 1)).toBe(true)
+  expect((items as Item[]).some(i => i.type === "worktree_set")).toBe(true)
+  expect((await call("status", { tag: "missing" })).items).toEqual([])
+  rules([{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: all[1].main, effect: "deny" }])
+  expect(JSON.stringify((await call("status", { query: "feature" })).items)).not.toContain(all[1].common)
+  rules([{ action: "*", resource: "*", effect: "allow" }])
+  const opts = { task: request.task }, last = join(all[2].container, "feature", "dirty")
+  writeFileSync(last, "keep")
+  expect((await call("remove", opts)).error?.code).toBe("DIRTY_WORKTREE")
+  expect(store.listActiveCreations()).toHaveLength(3)
+  expect(existsSync(join(all[0].container, "custom"))).toBe(true)
+  rmSync(last)
+  expect(await call("remove", { ...opts, dryRun: true })).toMatchObject({ setID: made.setID, removed: false, items: all.map(() => ({ removed: false })) })
+  expect(await call("remove", { ...opts, deleteBranch: false })).toMatchObject({ setID: made.setID, removed: true, items: all.map(() => ({ branchAction: "kept_requested" })) })
+  expect(store.listBindings(home)).toEqual([]); expect(store.listActiveCreations()).toEqual([])
+  expect((await call("remove", opts)).error?.code).toBe("NOT_FOUND")
+}, 60000)
+
+test("set preflight checks later claims, metadata permissions, bindings, jj, branches and bases before any reservation or Git creation", async () => {
+  const { call, all, request, store, home, rules } = setFixture(), last = all[2], path = join(last.container, "feature")
+  const check = async (input: object, code: string) => {
+    expect((await call("create_set", input)).error?.code).toBe(code)
+    expect(store.hasOpenSetTask(home, "feature")).toBe(false); expect(store.listActiveCreations()).toEqual([])
+    expect(existsSync(all[0].container)).toBe(false)
+  }
+  await check({ ...request, tag: "no-match" }, "NOT_FOUND")
+  await check({ ...request, repos: Array(2).fill({ repo: { reference: "api" } }) }, "DUPLICATE_REPOSITORY")
+  store.reservePlanClaims([{ claimID: "claimed", plan: "plan", targetPath: path, homeRoot: home, commonDir: last.common }]); await check(request, "ACTIVE_PLAN_CLAIM"); store.releaseClaimsByClaim("claimed")
+  for (const resource of [last.main, last.common, path]) {
+    rules([{ action: "*", resource: "*", effect: "allow" }, { action: "edit", resource, effect: "deny" }]); await check(request, "PERMISSION_DENIED")
+  }
+  rules([{ action: "*", resource: "*", effect: "allow" }]); await check({ ...request, baseRef: "absent" }, "OPERATION_FAILED")
+  mkdirSync(join(last.main, ".jj")); await check(request, "JJ_COLOCATED_UNSUPPORTED"); rmSync(join(last.main, ".jj"), { recursive: true })
+  git(last.main, "branch", request.branch); await check(request, "BRANCH_EXISTS"); git(last.main, "branch", "-d", request.branch)
+  expect(store.listRepositories(home)).toEqual([])
+  const old = await call("bind", { repo: { reference: "web" }, scope: { task: "feature" }, selector: { branch: "dev" } }); expect(old.ok).toBe(true)
+  await check(request, "BINDING_EXISTS")
+  expect(await call("create_set", { ...request, replaceBindings: true, hydrate: false })).toMatchObject({ ok: true })
+  expect(store.listBindings(home).every(b => b.branch === request.branch)).toBe(true)
+}, 60000)
+
+test("mid-set failure rolls back verified work, preserving ambiguous checkouts and independently changed members", async () => {
+  const { call, all, second, request, store, home } = setFixture()
+  git(second.main, "branch", "task") // refs/heads/task prevents Git from creating refs/heads/task/all.
+  const failed = await call("create_set", request)
+  expect(failed.error).toMatchObject({ code: "SET_CREATE_FAILED", details: { failed: join(second.container, "feature"), rolledBack: [join(all[0].container, "feature")], unresolved: [] } })
+  expect(store.listActiveCreations()).toEqual([]); expect(store.listActiveWorktreeSets(home)).toEqual([])
+  for (const f of all) { expect(existsSync(join(f.container, "feature"))).toBe(false); expect(git(f.main, "branch", "--list", request.branch)).toBe("") }
+  git(second.main, "branch", "-d", "task")
+  const hook = join(second.common, "hooks/post-checkout")
+  writeFileSync(hook, `#!/bin/sh\ntouch '${join(all[0].container, "feature/dirty")}'\nexit 1\n`); chmodSync(hook, 0o755)
+  expect((await call("create_set", request)).error).toMatchObject({ code: "SET_CREATE_FAILED", details: { rolledBack: [], unresolved: [join(all[0].container, "feature"), join(second.container, "feature")] } })
+  expect(store.listActiveCreations().map(c => c.phase)).toEqual(["unresolved", "unresolved"]); expect(store.listBindings(home)).toEqual([])
+}, 60000)
+
+test("activation failure rolls back every materialized member but not a concurrent binding", async () => {
+  const { call, store, common, main, home, all, request } = setFixture()
+  const activate = store.activateWorktreeSet.bind(store)
+  store.activateWorktreeSet = (...args) => {
+    store.upsertBinding({ homeRoot: home, commonDir: common, scopeKind: "task", scopeKey: request.task, boundPath: main, branch: "dev", worktreeGitDir: common, boundBySession: "other", boundAt: 1 })
+    return activate(...args)
+  }
+  expect((await call("create_set", request)).error).toMatchObject({ code: "SET_CREATE_FAILED", details: { failed: "activation", rolledBack: all.map(f => join(f.container, request.task)).reverse(), unresolved: [] } })
+  expect(store.listBindings(home)).toMatchObject([{ boundPath: main, boundBySession: "other" }]); expect(store.listActiveCreations()).toEqual([])
+  expect(store.hasOpenSetTask(home, request.task)).toBe(false)
+}, 30000)
+
+test("task cleanup falls back to bindings and a set can opt out of binding entirely", async () => {
+  const { call, store, home } = fixture(), selector = { branch: "task/fallback" }
+  await call("create", { repo, ...selector }); await call("bind", { repo, scope, selector })
+  expect(await call("remove", { task: scope.task })).toMatchObject({ ok: true, removed: true, items: [{ removedBindings: 1 }] })
+  expect(await call("create_set", { task: scope.task, branch: "task/unbound", bind: false, repos: [{ repo }] })).toMatchObject({ ok: true })
+  expect(store.listBindings(home)).toEqual([])
+  expect(await call("remove", { task: scope.task })).toMatchObject({ ok: true, removed: true, items: [{ removedBindings: 0 }] })
+}, 30000)
 
 test("create hydration is optional and failures preserve the authoritative creation receipt", async () => {
   let calls = 0
