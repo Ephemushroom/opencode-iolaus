@@ -98,6 +98,15 @@ import {
   shortModelId,
   showRunDoingSummary,
   sidebarFooterLabel,
+  sidebarActiveClock,
+  sidebarActiveIndicator,
+  sidebarCardBorderColor,
+  sidebarCollapsedSummary,
+  sidebarRecentLayout,
+  sidebarRecentModelFamilies,
+  sidebarRunStatus,
+  sidebarSurfaceTheme,
+  sidebarVisibleNodes,
   statusColor,
   statusGlyph,
   statusLabel,
@@ -117,6 +126,65 @@ const theme = { text: {
 } }
 const node = (id: string, status: string, dependsOn: string[] = [], extra: Partial<DagViewRun["nodes"][number]> = {}) =>
   ({ id, status, kind: "agent", agent: "sisyphus", model: "openai/gpt-5.5", attempt: 1, dependsOn, ...extra })
+
+test("sidebar summaries prioritize intervention and retain the full history count", () => {
+  const live: DagViewRun = { runID: "live", name: "Live", generation: 1, createdAt: 1000, updatedAt: 11000, status: "running", nodes: [node("work", "running")] }
+  const waiting = { ...live, runID: "waiting", status: "paused", nodes: [node("approve", "waiting_approval", [], { kind: "gate" })] }
+  expect(sidebarCollapsedSummary([], 0)).toBe("idle")
+  expect(sidebarCollapsedSummary([], 4)).toBe("4")
+  expect(sidebarCollapsedSummary([live], 5)).toBe("1 running · 5")
+  expect(sidebarCollapsedSummary([waiting, live], 6)).toBe("1 waiting · 6")
+  expect(sidebarActiveIndicator([])).toBeUndefined()
+  expect(sidebarActiveIndicator([live, waiting])).toEqual({ text: "2", icon: "⏸", tone: "info" })
+  const question = { ...live, nodes: [node("ask", "waiting_input")] }
+  expect(sidebarActiveIndicator([waiting, question])).toEqual({ text: "2", icon: "?", tone: "info" })
+  expect(sidebarActiveClock(live, 135000)).toBe("2m 14s")
+  expect(sidebarActiveClock(waiting, 79000)).toBe("1m 8s")
+  expect(sidebarActiveClock({ ...live, status: "completed", updatedAt: 246000 }, 999999)).toBe("4m 5s")
+})
+
+test("sidebar borders remain neutral except for explicit intervention and failures", () => {
+  const live: DagViewRun = { runID: "live", name: "Live", generation: 1, createdAt: 1, updatedAt: 1, status: "running", nodes: [] }
+  const palette = { ...theme, background: { base: RGBA.fromHex("#ffffff") }, border: { base: RGBA.fromHex("#aaaaaa") } }
+  expect(sidebarCardBorderColor(live, palette, "light")).toBe(palette.border.base)
+  for (const status of ["waiting_input", "waiting_approval", "failed", "rejected"]) {
+    const next = { ...live, status: status === "failed" || status === "rejected" ? status : "paused", nodes: [node("work", status)] }
+    expect(sidebarCardBorderColor(next, palette, "light").toInts()).toEqual(statusColor(status, palette, "light").toInts())
+  }
+  const prompted = { ...live, nodes: [node("work", "running", [], { hostPrompts: [{ kind: "form", id: "form", sessionID: "session", directory: "/qa", title: "Choose" }] })] }
+  expect(sidebarRunStatus(prompted)).toBe("host_prompt")
+  expect(sidebarCardBorderColor(prompted, palette, "light").toInts()).toEqual(calibratedTheme(palette, "light").text.feedback.warning.base.toInts())
+  expect(sidebarActiveIndicator([prompted])?.icon).toBe("⏸")
+})
+
+test("sidebar node cap preserves priority and model families are bounded and deduplicated", () => {
+  const many: DagViewRun = { runID: "many", name: "Many", status: "running", generation: 1, createdAt: 1, updatedAt: 1, nodes: [
+    ...Array.from({ length: 5 }, (_, index) => node(`work-${index}`, "completed")),
+    node("gate", "waiting_approval", [], { kind: "gate" }),
+    node("claude", "running", [], { model: "anthropic/claude-fable" }),
+    node("gemini", "pending", [], { model: "google/gemini-3" }),
+    node("unknown", "pending", [], { model: "unknown/model" }),
+  ] }
+  expect(sidebarVisibleNodes(many).nodes.map((entry) => entry.id)).toEqual(["gate", "claude", "work-0", "work-1"])
+  expect(sidebarVisibleNodes(many).hidden).toBe(5)
+  expect(sidebarVisibleNodes({ ...many, nodes: [] })).toEqual({ nodes: [], hidden: 0 })
+  expect(sidebarRecentModelFamilies(many)).toEqual(["openai/gpt-5.5", "anthropic/claude-fable", "google/gemini-3"])
+  expect(sidebarVisibleNodes({ ...many, observed: true }).nodes[0].id).toBe("work-0")
+})
+
+test("sidebar width budgets and raised surfaces preserve space and AA contrast", () => {
+  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [true, false]) {
+    const layout = sidebarRecentLayout(width, kind, progress, 9, review)
+    expect(layout.icons).toBeGreaterThanOrEqual(0)
+    expect(layout.icons).toBeLessThanOrEqual(3)
+    expect(layout.reviewWidth).toBeGreaterThanOrEqual(0)
+    if (layout.icons) expect(kind + 1 + progress + layout.icons * 2 + 1).toBeLessThanOrEqual(width)
+  }
+  for (const mode of ["light", "dark"] as const) {
+    const surface = sidebarSurfaceTheme(theme, mode, RGBA.fromHex(mode === "light" ? "#dddddd" : "#444444"))
+    for (const foreground of [surface.text.base, surface.text.muted, surface.text.faint!]) expect(contrastRatio(foreground, surface.background!.base)).toBeGreaterThanOrEqual(4.5)
+  }
+})
 const run: DagViewRun = { runID: "r1", name: "plan-review: task", generation: 2, status: "paused", createdAt: 0, updatedAt: 0, nodes: [
   node("plan", "completed"), node("review", "completed", ["plan"], { kind: "judge" }), node("revise", "skipped", ["review"]),
   node("approve", "waiting_approval", ["review", "rereview"], { kind: "gate", prompt: "Approve?" }), node("execute", "pending", ["approve"]),

@@ -106,9 +106,10 @@ const returnOwner = async (owner) => {
   await sleep(700)
 }
 const selectNode = async (label, name) => {
-  // An observed batch is listed by its source, not by a node title.
-  const sidebarLabel = label === "Native QA" ? `Calls · request ${nativeBatch.slice(-8)}` : label
+  const sidebarLabel = label
   const text = screen(`${name}-before`).split("\n")
+  assert.match(text.join("\n"), /▼ Iolaus/)
+  assert.doesNotMatch(text.join("\n"), /Calls · request|╌|╎/)
   const row = text.findIndex((line) => line.lastIndexOf(sidebarLabel) > 125)
   assert.ok(row >= 0, `missing sidebar node ${label}`)
   click(text[row].lastIndexOf(sidebarLabel) + 2, row)
