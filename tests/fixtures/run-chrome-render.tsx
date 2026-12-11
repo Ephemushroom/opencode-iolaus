@@ -12,7 +12,7 @@ import { AllFlowsBack } from "../../src/tui/list-chrome"
 import { InlineMarkdownText } from "../../src/tui/inline-markdown.tsx"
 import { capsuleVerticalBounds, pixelCapsuleCols } from "../../src/tui/capsule-raster"
 import { pixelCapsuleSupport } from "../../src/tui/pixel-capsule"
-import { runDialogAlertColor, runDoingSummaryParts, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+import { contrastRatio, runDialogAlertColor, runDoingSummaryParts, showRunDoingSummary, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
 const setup = await createTestRenderer({ width: 180, height: 13 })
@@ -97,6 +97,17 @@ try {
     assert.doesNotMatch(screen, /Flow ·|Calls ·|running ·|ctrl\+x d|quick · gpt/)
     for (const line of lines) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, JSON.stringify({ nextWidth, line }))
     samples.push(`${nextMode} ${nextWidth}\n${screen}`)
+  }
+  for (const nextMode of ["light", "dark"] as const) for (const mixed of [false, true]) {
+    setWidth(170); setMode(nextMode); setRun({ ...shared, nodes: ["web", "api"].map((reference, i) => ({ ...agent, reference, id: reference, worktreeSet: "rollout", branch: mixed && i ? "fix/override" : "fix/abc" })) })
+    await setup.flush()
+    const header = setup.captureCharFrame().split("\n")[2]
+    assert.ok(header.includes("set:rollout") && header.includes("⎇ fix/abc") === !mixed && measure(header.trimEnd()) <= width())
+    for (const token of ["set:rollout", ...(mixed ? [] : ["⎇", "fix/abc"])]) {
+      const span = setup.captureSpans().lines[2].spans.find(s => s.text.includes(token))!
+      assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
+    }
+    samples.push(`set ${nextMode} ${mixed ? "mixed" : "shared"} branches\n${header}`)
   }
   const live = { ...shared, name: "Migration", status: "running", nodes: [{ ...agent, id: "migrate", title: "Migrate PC + Mobile", status: "running" }] }
   setRun(live)

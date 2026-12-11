@@ -44,7 +44,7 @@ test("opening an existing database adds Home Repo tables without changing stored
   expect(raw.query("SELECT * FROM dag_runs").all()).toEqual(before)
   expect(raw.query("SELECT value_json FROM session_state").get()).toEqual({ value_json: '{"goal":"keep"}' })
   const tables = raw.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name)
-  for (const table of ["home_repos", "home_repositories", "home_references", "home_worktree_bindings", "worktree_creations", "dag_plan_targets", "plan_target_claims"]) expect(tables).toContain(table)
+  for (const table of ["home_repos", "home_repositories", "home_references", "home_worktree_bindings", "worktree_creations", "worktree_sets", "worktree_set_members", "dag_plan_targets", "plan_target_claims"]) expect(tables).toContain(table)
   expect(reopened.query("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 })
 })
 
@@ -181,6 +181,33 @@ test("plan targets are replaced atomically and cascade with their run", () => {
   expect(store.getPlanTargets("plan-run")).toEqual([])
 })
 
+test("set reservation, activation and path lookup fence conflicts and keep history", () => {
+  const { store, home, raw, creation, binding, info, claim } = fixture()
+  const set = { homeRoot: home, taskKey: binding.scopeKey, branch: binding.branch, setID: "set", createdBySession: "owner" }
+  const member = { ...creation, repository: info }
+  expect(() => store.reserveWorktreeSet(set, [member, member])).toThrow()
+  expect(raw.query("SELECT * FROM worktree_sets").all()).toEqual([])
+  expect(store.listActiveCreations()).toEqual([])
+  store.reservePlanClaims([claim]); expect(() => store.reserveWorktreeSet(set, [member])).toThrow("claims"); store.releaseClaimsByClaim(claim.claimID)
+  store.reserveWorktreeSet(set, [member], 10)
+  expect(() => store.reservePlanClaims([{ ...claim, claimID: "late" }])).toThrow("preparing")
+  expect(store.findActiveSetForPath(binding.boundPath)).toBeUndefined()
+  expect(store.hasOpenSetTask(home, binding.scopeKey)).toBe(true)
+  expect(() => store.reserveWorktreeSet({ ...set, setID: "duplicate" }, [member])).toThrow("UNIQUE")
+  expect(() => store.activateWorktreeSet(set.setID, [binding])).toThrow("reservation changed")
+  store.markCreationCreated(creation.creationID, binding.worktreeGitDir)
+  expect(() => store.activateWorktreeSet(set.setID, [binding, { ...binding, commonDir: home }])).toThrow("FOREIGN KEY")
+  expect(store.findBinding(binding)).toBeUndefined()
+  store.activateWorktreeSet(set.setID, [binding], 20)
+  expect(store.listActiveWorktreeSets(home)).toEqual([store.getActiveWorktreeSet(home, binding.scopeKey)!])
+  expect(store.getActiveWorktreeSet(home, binding.scopeKey)).toMatchObject({ ...set, status: "active", createdAt: 10, updatedAt: 20, members: [{ creationID: creation.creationID, phase: "created" }] })
+  expect(store.findActiveSetForPath(binding.boundPath)).toEqual({ setID: "set", taskKey: binding.scopeKey, branch: binding.branch })
+  store.retireCreation(creation.creationID); expect(store.findActiveSetForPath(binding.boundPath)).toBeUndefined()
+  store.markWorktreeSetStatus(set.setID, "removed"); expect(store.listActiveWorktreeSets(home)).toEqual([])
+  store.reserveWorktreeSet({ ...set, setID: "new" }, [{ ...member, creationID: "new-receipt" }]); store.markWorktreeSetStatus("new", "rolled_back")
+  expect(raw.query("SELECT status FROM worktree_sets ORDER BY rowid").all()).toEqual([{ status: "removed" }, { status: "rolled_back" }])
+})
+
 test("cleanup scopes receipts and bindings, checks cross-repository claims and fences concurrent reservations", () => {
   const { store, raw, home, common, info, binding, creation, claim, root, run } = fixture()
   store.ensureRepository(home, info)
@@ -256,8 +283,8 @@ test("homeRepo homes normalize relative and absolute paths into repository polic
   expect(parseOptions({ homeRepo: { homes: [{ root: homeAlias, repositories: [repo] }] } }).homeRepo).toEqual({ enabled: true, repositories: [expected], worktrunk })
   expect(parseOptions({ homeRepo: { enabled: false, homes: [{ root: home, repositories: [{ ...repo, path: join(alias, "repo"), containerDir: join(alias, "future", "tasks") }] }] } }).homeRepo).toEqual({ enabled: false, repositories: [expected], worktrunk: off })
   expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [{ path: main }] }, { root, repositories: [{ path: "repo", guardIntegrationAncestry: false }] }] } }).homeRepo.repositories).toEqual([
-    { homeRoot: home, repoRoot: main, prodBranch: undefined, integrationBranch: undefined },
-    { homeRoot: root, repoRoot: main, prodBranch: undefined, integrationBranch: undefined, guardIntegrationAncestry: false },
+    { homeRoot: home, repoRoot: main },
+    { homeRoot: root, repoRoot: main, guardIntegrationAncestry: false },
   ])
 })
 

@@ -8,19 +8,26 @@ import { inlinePartsText } from "./inline-markdown.ts"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   capsuleColors, progressBar, runDialogClock, runDialogHeaderLayout, runDialogReviewSummary,
-  runHeaderTitle, runLabelColor, runSharedWorktree, runStatusColor, runStatusGlyph, settledCount,
+  runHeaderTitle, runLabelColor, runSharedWorktree, runSharedWorktreeSet, runStatusColor, runStatusGlyph, settledCount,
   toneColor, type DagTheme, type DagViewRun,
 } from "./view"
+
+function headerLocation(run: DagViewRun) {
+  const shared = runSharedWorktree(run)
+  if (shared) return shared
+  const set = runSharedWorktreeSet(run)
+  return set && { reference: `set:${set.set}`, branch: set.branch }
+}
 
 export function measureRunHeader(run: DagViewRun, width: number, now: number, measure: (text: string) => number, kindWidth = run.observed ? 9 : 8) {
   const title = runHeaderTitle(run, width)
   const review = runDialogReviewSummary(run)
   const bar = progressBar(settledCount(run), run.nodes.length, 6)
   const progress = `${bar.done}${bar.rest} ${bar.count}${run.generation > 1 ? ` · gen ${run.generation}` : ""}`
-  const shared = runSharedWorktree(run)
+  const shared = headerLocation(run)
   const layout = runDialogHeaderLayout(width, measure(`${runStatusGlyph(run)} `) + kindWidth + 1 + measure(inlinePartsText(title.parts, true) + title.suffix),
     measure(`${progress} · ${runDialogClock(run, now)}${review ? ` · ${review.label}` : ""}`),
-    shared ? measure(`${shared.reference ? `${shared.reference}   ` : ""}⎇ ${shared.branch}`) + 2 : 0)
+    shared ? [shared.reference, shared.branch && `⎇ ${shared.branch}`].filter((s): s is string => !!s).reduce((w, s, i) => w + measure(s) + 2 + (i ? 1 : 0), 0) : 0)
   return { ...layout, suffix: title.suffix }
 }
 
@@ -41,7 +48,7 @@ export function RunHeader(props: {
   const kindWidth = () => pixel().supported
     ? pixelCapsuleCols(kindText(), kindIcon(), kindTextWidth(), pixel().cellWidth, pixel().cellHeight) : kindTextWidth()
   const review = createMemo(() => runDialogReviewSummary(props.run))
-  const shared = createMemo(() => runSharedWorktree(props.run))
+  const shared = createMemo(() => headerLocation(props.run))
   const Title = () => <box flexDirection="row" width={props.layout.titleWidth} height={1} flexShrink={0} minWidth={0}>
     <text flexShrink={0} fg={runStatusColor(props.run, props.theme, props.context.themeMode)}>{`${runStatusGlyph(props.run, Math.floor(props.now / 200))} `}</text>
     <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={kindIcon()} text={kindText()} width={kindWidth()} fallbackWidth={kindTextWidth()} onFallbackChange={props.onKindFallbackChange} rounded={rounded()}
@@ -60,7 +67,7 @@ export function RunHeader(props: {
     <box marginLeft={2} flexShrink={0}>
       <CapsuleRow width={props.layout.capsuleWidth} rounded={rounded()} labels={[
         ...(location().reference ? [{ text: location().reference!, ...capsuleColors(props.theme, props.context.themeMode, "reference") }] : []),
-        { icon: "⎇", text: location().branch, ...capsuleColors(props.theme, props.context.themeMode, "worktree") },
+        ...(location().branch ? [{ icon: "⎇", text: location().branch!, ...capsuleColors(props.theme, props.context.themeMode, "worktree") }] : []),
       ]} />
     </box>
   </Show>}</Show>

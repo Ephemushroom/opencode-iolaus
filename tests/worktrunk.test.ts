@@ -8,6 +8,14 @@ const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
 const defaults = { mode: "copy-ignored" as const, requireInclude: true, timeoutMs: 60_000 }
 const counts = { outcome: "copied", files: 42, bytes: 2048, reflinked: 42, written: 0 }
+test("repository tags and dependency selectors are strict bounded lists", () => {
+  const parse = (fields: object) => parseOptions({ homeRepo: { homes: [{ root: process.cwd(), repositories: [{ path: ".", ...fields }] }] } }).homeRepo.repositories[0]
+  expect(Object.keys(parse({})).sort()).toEqual(["homeRoot", "repoRoot"])
+  const tags = ["Core", "api.v1", "svc_2-1"], dependsOn = ["shared", "../my repo", "/repos/shared"]
+  expect(parse({ tags, dependsOn })).toMatchObject({ tags, dependsOn })
+  for (const invalid of ["tag", null, [""], [" a"], ["a\n"], ["x,y"], ["a", "a"], ["é"], ["a".repeat(33)], Array.from({ length: 17 }, (_, i) => String(i))]) expect(() => parse({ tags: invalid })).toThrow()
+  for (const invalid of [null, [""], [" "], [12], ["x\x7f"], ["x", "x"], Array.from({ length: 33 }, (_, i) => String(i))]) expect(() => parse({ dependsOn: invalid })).toThrow()
+})
 function fixture(body = `console.log(${JSON.stringify(JSON.stringify(counts))})`) {
   const parent = join(process.cwd(), ".iolaus/evidence")
   mkdirSync(parent, { recursive: true })

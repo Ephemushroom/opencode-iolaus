@@ -62,6 +62,14 @@ export interface WorktreeCreation {
   updatedAt: number
 }
 
+type NewCreation = Omit<WorktreeCreation, "phase" | "worktreeGitDir" | "createdAt" | "updatedAt">
+export interface ActiveSetMatch { setID: string; taskKey: string; branch: string }
+export type WorktreeSetMember = WorktreeCreation & { setID: string }
+export interface WorktreeSet extends ActiveSetMatch {
+  homeRoot: string; createdBySession: string; status: "preparing" | "active" | "rolled_back" | "removed"
+  createdAt: number; updatedAt: number; members: readonly WorktreeSetMember[]
+}
+
 export type HomeJsonValue = null | boolean | number | string | readonly HomeJsonValue[] | { readonly [key: string]: HomeJsonValue }
 export interface HomePlanTarget { commonDir: string; target: HomeJsonValue }
 
@@ -110,6 +118,7 @@ export class HomeRepoStore {
       alias: ref.name, path: canonicalTargetPath(ref.path), info: inspectFn(ref.path),
     }))
     const configurations = new Map<string, HomeRepoRepositoryConfig>()
+    const configuredInfos: RepositoryObservation[] = []
     for (const config of configRepos) {
       if (canonicalTargetPath(config.homeRoot) !== home) continue
       const info = inspectFn(config.repoRoot)
@@ -117,11 +126,13 @@ export class HomeRepoStore {
       const common = canonicalTargetPath(info.commonDir)
       if (configurations.has(common)) throw new Error(`Multiple configurations for repository ${common}`)
       configurations.set(common, config)
+      if (config.tags || config.dependsOn) configuredInfos.push(info)
     }
     this.db.transaction(() => {
-      if (!observations.length && !this.db.query("SELECT 1 FROM home_repos WHERE home_root = ?").get(home)) return
+      if (!observations.length && !configuredInfos.length && !this.db.query("SELECT 1 FROM home_repos WHERE home_root = ?").get(home)) return
       this.writeHome(home, now)
       this.db.run("DELETE FROM home_references WHERE home_root = ?", [home])
+      for (const info of configuredInfos) this.writeRepository(home, info, configurations.get(canonicalTargetPath(info.commonDir)), now)
       for (const observation of observations) {
         const common = observation.info ? canonicalTargetPath(observation.info.commonDir) : undefined
         if (observation.info) this.writeRepository(home, observation.info, configurations.get(common!), now)
@@ -215,7 +226,7 @@ export class HomeRepoStore {
   /** Serialize the final claim check and local cleanup with reservePlanClaims across host processes. */
   withCleanupFence<T>(operation: () => T): T { return this.db.transaction(operation).immediate() }
 
-  reserveCreation(creation: Omit<WorktreeCreation, "phase" | "worktreeGitDir" | "createdAt" | "updatedAt">, now = Date.now()): WorktreeCreation {
+  reserveCreation(creation: NewCreation, now = Date.now()): WorktreeCreation {
     const record: WorktreeCreation = { ...creation, commonDir: canonicalTargetPath(creation.commonDir), targetPath: canonicalTargetPath(creation.targetPath), phase: "reserved", createdAt: now, updatedAt: now }
     this.db.run("INSERT INTO worktree_creations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [record.creationID, record.commonDir, record.targetPath, record.branch, record.ownerKind, record.ownerKey, record.requestedBaseRef, record.baseOid, record.phase, null, now, now])
@@ -242,6 +253,65 @@ export class HomeRepoStore {
   getCreationByBranch(commonDir: string, branch: string): WorktreeCreation | undefined {
     return this.readCreation("common_dir = ? AND branch = ?", [canonicalTargetPath(commonDir), branch])
   }
+
+  hasOpenSetTask(homeRoot: string, taskKey: string): boolean {
+    return !!this.db.query("SELECT 1 FROM worktree_sets WHERE home_root=? AND task_key=? AND status IN ('preparing','active')").get(canonicalTargetPath(homeRoot), taskKey)
+  }
+
+  reserveWorktreeSet(set: Omit<WorktreeSet, "members" | "status" | "createdAt" | "updatedAt">,
+    creations: readonly (NewCreation & { repository?: RepositoryObservation; config?: HomeRepoRepositoryConfig })[], now = Date.now()): void {
+    const home = canonicalTargetPath(set.homeRoot)
+    this.db.transaction(() => {
+      this.writeHome(home, now)
+      this.db.run("INSERT INTO worktree_sets VALUES (?,?,?,?,?,'preparing',?,?)", [set.setID, home, set.taskKey, set.branch, set.createdBySession, now, now])
+      for (const { repository, config, ...creation } of creations) {
+        if (this.hasActivePlanClaim(creation.commonDir, creation.targetPath)) throw new Error("A plan claims the requested worktree")
+        if (repository) this.writeRepository(home, repository, config, now)
+        const member = this.reserveCreation(creation, now)
+        this.db.run("INSERT INTO worktree_set_members VALUES (?,?,?)", [set.setID, member.creationID, member.commonDir])
+      }
+    }).immediate()
+  }
+
+  activateWorktreeSet(setID: string, bindings: readonly WorktreeBinding[], now = Date.now(), replaceBindings = true): void {
+    this.db.transaction(() => {
+      if (this.db.run("UPDATE worktree_sets SET status='active', updated_at=? WHERE set_id=? AND status='preparing'", [now, setID]).changes !== 1) throw new Error("Set is not preparing")
+      for (const member of this.setMembers(setID)) {
+        if (member.phase !== "created" || this.hasActivePlanClaim(member.commonDir, member.targetPath)) throw new Error("Set member reservation changed")
+      }
+      for (const binding of bindings) {
+        if (!replaceBindings && this.findBinding(binding)) throw new Error("Task binding already exists")
+        this.upsertBinding(binding)
+      }
+    }).immediate()
+  }
+
+  markWorktreeSetStatus(setID: string, status: "rolled_back" | "removed", now = Date.now()): void {
+    if (this.db.run("UPDATE worktree_sets SET status=?, updated_at=? WHERE set_id=? AND status=?", [status, now, setID, status === "removed" ? "active" : "preparing"]).changes !== 1) throw new Error("Set status changed")
+  }
+
+  private setMembers(setID: string): WorktreeSetMember[] {
+    return this.db.query<Omit<WorktreeCreation, "worktreeGitDir"> & { worktreeGitDir: string | null }, [string]>(`SELECT ${CREATION_COLUMNS} FROM worktree_creations
+      WHERE creation_id IN (SELECT creation_id FROM worktree_set_members WHERE set_id=?) ORDER BY rowid`).all(setID)
+      .map(row => ({ ...row, setID, worktreeGitDir: row.worktreeGitDir ?? undefined }))
+  }
+
+  private activeSets(homeRoot: string, taskKey?: string): WorktreeSet[] {
+    return this.db.query<Omit<WorktreeSet, "members">, string[]>(`SELECT set_id AS setID, home_root AS homeRoot, task_key AS taskKey, branch,
+      created_by_session AS createdBySession, status, created_at AS createdAt, updated_at AS updatedAt FROM worktree_sets
+      WHERE home_root=? AND status='active' ${taskKey === undefined ? '' : 'AND task_key=?'} ORDER BY task_key`)
+      .all(canonicalTargetPath(homeRoot), ...(taskKey === undefined ? [] : [taskKey])).map(row => ({ ...row, members: this.setMembers(row.setID) }))
+  }
+  getActiveWorktreeSet(homeRoot: string, taskKey: string): WorktreeSet | undefined { return this.activeSets(homeRoot, taskKey)[0] }
+  listActiveWorktreeSets(homeRoot: string): readonly WorktreeSet[] { return this.activeSets(homeRoot) }
+
+  private setForPath(targetPath: string, status: "active" | "preparing"): ActiveSetMatch | undefined {
+    return this.db.query<ActiveSetMatch, [string, string]>(`SELECT s.set_id AS setID,s.task_key AS taskKey,s.branch FROM worktree_creations c
+      JOIN worktree_set_members m ON m.creation_id=c.creation_id JOIN worktree_sets s ON s.set_id=m.set_id
+      WHERE c.target_path=? AND c.phase!='retired' AND s.status=?`).get(canonicalTargetPath(targetPath), status) ?? undefined
+  }
+  findActiveSetForPath(targetPath: string) { return this.setForPath(targetPath, "active") }
+  isPreparingSetPath(targetPath: string) { return !!this.setForPath(targetPath, "preparing") }
 
   getFlowCreation(runID: string, nodeID: string): WorktreeCreation | undefined {
     return this.readCreation("owner_kind = 'flow' AND owner_key = ?", [`${runID}:${nodeID}`])
@@ -270,8 +340,11 @@ export class HomeRepoStore {
     const records: PlanTargetClaim[] = claims.map((claim) => ({ ...claim, homeRoot: canonicalTargetPath(claim.homeRoot), commonDir: canonicalTargetPath(claim.commonDir),
       targetPath: canonicalTargetPath(claim.targetPath), status: "preparing", createdAt: now, updatedAt: now }))
     this.db.transaction(() => {
-      for (const record of records) this.db.run("INSERT INTO plan_target_claims VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [record.claimID, record.homeRoot, record.commonDir, record.targetPath, null, record.plan, record.status, now, now])
+      for (const record of records) {
+        if (this.isPreparingSetPath(record.targetPath)) throw new Error("A worktree set is preparing this checkout")
+        this.db.run("INSERT INTO plan_target_claims VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [record.claimID, record.homeRoot, record.commonDir, record.targetPath, null, record.plan, record.status, now, now])
+      }
     }).immediate()
     return records
   }
@@ -302,7 +375,11 @@ export class HomeRepoStore {
   }
 
   reacquireRunClaims(runID: string, now = Date.now()): void {
-    this.db.run("UPDATE plan_target_claims SET status = 'active', updated_at = ? WHERE run_id = ? AND status = 'released'", [now, runID])
+    this.db.transaction(() => {
+      const released = this.db.query<{ path: string }, [string]>("SELECT target_path AS path FROM plan_target_claims WHERE run_id=? AND status='released'").all(runID)
+      if (released.some(c => this.isPreparingSetPath(c.path))) throw new Error("A worktree set is preparing this checkout")
+      this.db.run("UPDATE plan_target_claims SET status = 'active', updated_at = ? WHERE run_id = ? AND status = 'released'", [now, runID])
+    }).immediate()
   }
 
   releaseClaimsByRun(runID: string, now = Date.now()): number {

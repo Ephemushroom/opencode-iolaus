@@ -110,9 +110,12 @@ try {
   assert.equal(setup.captureCharFrame().split("\n")[0].trim(), "step_*_1 ·  #2")
   for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [70, 150]) {
     setMode(nextMode); setWidth(nextWidth)
-    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, createdFromRef: "origin/main", createdFromOid: "a1b2c3d" + "0".repeat(33),
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, worktreeSet: "release-train", createdFromRef: "origin/main", createdFromOid: "a1b2c3d" + "0".repeat(33),
       worktreeHydration: { provider: "worktrunk", status: "ok", files: 42, reflinked: 42 } }] }))
     await setup.flush()
+    assert.match(setup.captureCharFrame(), /Set\s+release-train/)
+    const setSpans = setup.captureSpans().lines.flatMap(line => line.spans).filter(s => /Set|release-train/.test(s.text))
+    assert.ok(setSpans.length && setSpans.every(s => contrastRatio(s.fg, s.bg) >= 4.5))
     assert.match(setup.captureCharFrame(), /Base\s+origin\/main @ a1b2c3d/)
     assert.match(setup.captureCharFrame(), /Hydrate\s+worktrunk · 42 files \(42 reflinked\)/)
     const hydrateSpan = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes("worktrunk"))!
@@ -124,9 +127,9 @@ try {
     const warningSpan = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes("worktrunk"))!
     assert.ok(contrastRatio(warningSpan.fg, warningSpan.bg) >= 4.5)
     samples.push(`${nextMode} warning ${nextWidth}\n${setup.captureCharFrame()}`)
-    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: false, worktreeHydration: undefined }] }))
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: false, worktreeSet: undefined, worktreeHydration: undefined }] }))
     await setup.flush()
-    assert.doesNotMatch(setup.captureCharFrame(), /Hydrate|Base|worktrunk/)
+    assert.doesNotMatch(setup.captureCharFrame(), /Hydrate|Base|worktrunk|release-train|\bSet\b/)
     for (const state of ["removed", "jj-colocated"] as const) {
       setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, directory: "/checkout", branch: "topic", worktreeState: state }] }))
       await setup.flush()

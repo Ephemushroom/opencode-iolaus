@@ -1,0 +1,572 @@
+plain dark 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  ⎇ fix/sidebar   @app          │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+   ↳ Calls   2/2  review...sed 2/3
+
+ ◈ All flows 6         ctrl+x d ›
+plain dark 38
+▼ Iolaus                          ▶ 1
+
+╭────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6             2m 14s │
+│ Capsule cards                      │
+│  ⎇ fix/sidebar   @app              │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ◎ Task 0                         │
+│ ⠴ ◎ Task 1                         │
+│ ⠴ ◎ Task 2        · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+   ↳ Calls   2/2  review passed 2/3 ◎
+
+ ◈ All flows 6             ctrl+x d ›
+plain dark 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  ⎇ fix/sidebar   @app                    │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+   ↳ Calls   2/2  review passed 2/3     ◎ ✳
+
+ ◈ All flows 6                   ctrl+x d ›
+plain light 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  ⎇ fix/sidebar   @app          │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+   ↳ Calls   2/2  review...sed 2/3
+
+ ◈ All flows 6         ctrl+x d ›
+plain light 38
+▼ Iolaus                          ▶ 1
+
+╭────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6             2m 14s │
+│ Capsule cards                      │
+│  ⎇ fix/sidebar   @app              │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ◎ Task 0                         │
+│ ⠴ ◎ Task 1                         │
+│ ⠴ ◎ Task 2        · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+   ↳ Calls   2/2  review passed 2/3 ◎
+
+ ◈ All flows 6             ctrl+x d ›
+plain light 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  ⎇ fix/sidebar   @app                    │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+   ↳ Calls   2/2  review passed 2/3     ◎ ✳
+
+ ◈ All flows 6                   ctrl+x d ›
+tmux dark 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  ⎇ fix/sidebar   @app          │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+   ↳ Calls   2/2  review...sed 2/3
+
+ ◈ All flows 6         ctrl+x d ›
+tmux dark 38
+▼ Iolaus                          ▶ 1
+
+╭────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6             2m 14s │
+│ Capsule cards                      │
+│  ⎇ fix/sidebar   @app              │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ◎ Task 0                         │
+│ ⠴ ◎ Task 1                         │
+│ ⠴ ◎ Task 2        · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+   ↳ Calls   2/2  review passed 2/3 ◎
+
+ ◈ All flows 6             ctrl+x d ›
+tmux dark 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  ⎇ fix/sidebar   @app                    │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+   ↳ Calls   2/2  review passed 2/3     ◎ ✳
+
+ ◈ All flows 6                   ctrl+x d ›
+tmux light 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  ⎇ fix/sidebar   @app          │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+   ↳ Calls   2/2  review...sed 2/3
+
+ ◈ All flows 6         ctrl+x d ›
+tmux light 38
+▼ Iolaus                          ▶ 1
+
+╭────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6             2m 14s │
+│ Capsule cards                      │
+│  ⎇ fix/sidebar   @app              │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ◎ Task 0                         │
+│ ⠴ ◎ Task 1                         │
+│ ⠴ ◎ Task 2        · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+   ↳ Calls   2/2  review passed 2/3 ◎
+
+ ◈ All flows 6             ctrl+x d ›
+tmux light 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  ⎇ fix/sidebar   @app                    │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+   ↳ Calls   2/2  review passed 2/3     ◎ ✳
+
+ ◈ All flows 6                   ctrl+x d ›
+kitty dark 34
+▼ Iolaus                       ▛▜▜
+
+╭────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜             2m 14s │
+│ Capsule cards                  │
+│ ⎇ fix/sidebar @app         │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ▛▛Task 0                     │
+│ ⠴ ▛▛Task 1                     │
+│ ⠴ ▛▛Task 2    · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3  ▛▛
+
+ ◈ All flows 6         ctrl+x d ›
+kitty dark 38
+▼ Iolaus                           ▛▜▜
+
+╭────────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜                 2m 14s │
+│ Capsule cards                      │
+│ ⎇ fix/sidebar @app             │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ▛▛Task 0                         │
+│ ⠴ ▛▛Task 1                         │
+│ ⠴ ▛▛Task 2        · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3    ▛▛▛▜
+
+ ◈ All flows 6             ctrl+x d ›
+kitty dark 44
+▼ Iolaus                                 ▛▜▜
+
+╭──────────────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜                       2m 14s │
+│ Capsule cards                            │
+│ ⎇ fix/sidebar @app                   │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ▛▛Task 0                               │
+│ ⠴ ▛▛Task 1                               │
+│ ⠴ ▛▛Task 2              · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3          ▛▛▛▜
+
+ ◈ All flows 6                   ctrl+x d ›
+kitty light 34
+▼ Iolaus                       ▗▖▖
+
+╭────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖             2m 14s │
+│ Capsule cards                  │
+│ ⎇ fix/sidebar @app         │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ▗▗Task 0                     │
+│ ⠴ ▗▗Task 1                     │
+│ ⠴ ▗▗Task 2    · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3  ▗▗
+
+ ◈ All flows 6         ctrl+x d ›
+kitty light 38
+▼ Iolaus                           ▗▖▖
+
+╭────────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖                 2m 14s │
+│ Capsule cards                      │
+│ ⎇ fix/sidebar @app             │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ▗▗Task 0                         │
+│ ⠴ ▗▗Task 1                         │
+│ ⠴ ▗▗Task 2        · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3    ▗▗▗▖
+
+ ◈ All flows 6             ctrl+x d ›
+kitty light 44
+▼ Iolaus                                 ▗▖▖
+
+╭──────────────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖                       2m 14s │
+│ Capsule cards                            │
+│ ⎇ fix/sidebar @app                   │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ▗▗Task 0                               │
+│ ⠴ ▗▗Task 1                               │
+│ ⠴ ▗▗Task 2              · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3          ▗▗▗▖
+
+ ◈ All flows 6                   ctrl+x d ›
+sixel dark 34
+▼ Iolaus                       ▛▜▜
+
+╭────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜             2m 14s │
+│ Capsule cards                  │
+│ ⎇ fix/sidebar @app         │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ▛▛Task 0                     │
+│ ⠴ ▛▛Task 1                     │
+│ ⠴ ▛▛Task 2    · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3  ▛▛
+
+ ◈ All flows 6         ctrl+x d ›
+sixel dark 38
+▼ Iolaus                           ▛▜▜
+
+╭────────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜                 2m 14s │
+│ Capsule cards                      │
+│ ⎇ fix/sidebar @app             │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ▛▛Task 0                         │
+│ ⠴ ▛▛Task 1                         │
+│ ⠴ ▛▛Task 2        · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3    ▛▛▛▜
+
+ ◈ All flows 6             ctrl+x d ›
+sixel dark 44
+▼ Iolaus                                 ▛▜▜
+
+╭──────────────────────────────────────────╮
+│ ▛▜▜▜▜▜▛▜▛▛▜                       2m 14s │
+│ Capsule cards                            │
+│ ⎇ fix/sidebar @app                   │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ▛▛Task 0                               │
+│ ⠴ ▛▛Task 1                               │
+│ ⠴ ▛▛Task 2              · r1 reviewing ⚖ │
+│ ⠴ ▛▛Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+  ▛▜▛▛▜█▛▜▛▀ review passed 2/3          ▛▛▛▜
+
+ ◈ All flows 6                   ctrl+x d ›
+sixel light 34
+▼ Iolaus                       ▗▖▖
+
+╭────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖             2m 14s │
+│ Capsule cards                  │
+│ ⎇ fix/sidebar @app         │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ▗▗Task 0                     │
+│ ⠴ ▗▗Task 1                     │
+│ ⠴ ▗▗Task 2    · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+RECENT ───────────────────────────
+✓ Inspect API (+1)           4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3  ▗▗
+
+ ◈ All flows 6         ctrl+x d ›
+sixel light 38
+▼ Iolaus                           ▗▖▖
+
+╭────────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖                 2m 14s │
+│ Capsule cards                      │
+│ ⎇ fix/sidebar @app             │
+│ Reviewing 1/3                      │
+│────────────────────────────────────│
+│ ⠴ ▗▗Task 0                         │
+│ ⠴ ▗▗Task 1                         │
+│ ⠴ ▗▗Task 2        · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                         │
+│ +2 more                            │
+╰────────────────────────────────────╯
+
+RECENT ───────────────────────────────
+✓ Inspect API (+1)               4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3    ▗▗▗▖
+
+ ◈ All flows 6             ctrl+x d ›
+sixel light 44
+▼ Iolaus                                 ▗▖▖
+
+╭──────────────────────────────────────────╮
+│ ▗▖▖▖▖▖▗▖▗▗▖                       2m 14s │
+│ Capsule cards                            │
+│ ⎇ fix/sidebar @app                   │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ▗▗Task 0                               │
+│ ⠴ ▗▗Task 1                               │
+│ ⠴ ▗▗Task 2              · r1 reviewing ⚖ │
+│ ⠴ ▗▗Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+RECENT ─────────────────────────────────────
+✓ Inspect API (+1)                     4m 5s
+  ▗▖▗▗▖█▗▖▗▄ review passed 2/3          ▗▗▗▖
+
+ ◈ All flows 6                   ctrl+x d ›
+set dark 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  set:rollout   ⎇ fix/sidebar   │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+ ◈ All flows 6         ctrl+x d ›
+set dark 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  set:rollout   ⎇ fix/sidebar             │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+ ◈ All flows 6                   ctrl+x d ›
+set light 34
+▼ Iolaus                      ▶ 1
+
+╭────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6         2m 14s │
+│ Capsule cards                  │
+│  set:rollout   ⎇ fix/sidebar   │
+│ Reviewing 1/3                  │
+│────────────────────────────────│
+│ ⠴ ◎ Task 0                     │
+│ ⠴ ◎ Task 1                     │
+│ ⠴ ◎ Task 2    · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                     │
+│ +2 more                        │
+╰────────────────────────────────╯
+
+ ◈ All flows 6         ctrl+x d ›
+set light 44
+▼ Iolaus                                ▶ 1
+
+╭──────────────────────────────────────────╮
+│  ◈ Flow   ▶ 0/6                   2m 14s │
+│ Capsule cards                            │
+│  set:rollout   ⎇ fix/sidebar             │
+│ Reviewing 1/3                            │
+│──────────────────────────────────────────│
+│ ⠴ ◎ Task 0                               │
+│ ⠴ ◎ Task 1                               │
+│ ⠴ ◎ Task 2              · r1 reviewing ⚖ │
+│ ⠴ ◎ Task 3                               │
+│ +2 more                                  │
+╰──────────────────────────────────────────╯
+
+ ◈ All flows 6                   ctrl+x d ›

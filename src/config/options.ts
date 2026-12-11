@@ -7,6 +7,7 @@ export type McpName = (typeof MCP_NAMES)[number]
 export type ClaimReceiptMode = "off" | "shadow" | "nudge"
 export type WorktrunkMode = "off" | "copy-ignored" | "hooks"
 export type HomeRepoWorktrunkConfig = { mode: WorktrunkMode; requireInclude: boolean; timeoutMs: number }
+export const HOME_REPO_TAG = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/
 
 export interface HomeRepoRepositoryConfig {
   homeRoot: string
@@ -16,6 +17,8 @@ export interface HomeRepoRepositoryConfig {
   containerDir?: string
   guardIntegrationAncestry?: boolean
   worktrunk?: false | WorktrunkMode
+  tags?: readonly string[]
+  dependsOn?: readonly string[]
 }
 
 export interface HomeRepoConfig {
@@ -149,6 +152,12 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     return input
   }
   const seenHomes = new Set<string>()
+  const strings = (input: unknown, name: string, limit: number, valid: (s: string) => boolean): string[] => {
+    if (!Array.isArray(input) || input.length > limit || new Set(input).size !== input.length || !Array.from(input).every(s => typeof s === "string" && valid(s))) {
+      throw new TypeError(`Invalid Iolaus homeRepo.${name}: expected at most ${limit} unique valid strings`)
+    }
+    return [...input]
+  }
   const repositories = (config.homes as unknown[] | undefined ?? []).flatMap((entry): HomeRepoRepositoryConfig[] => {
     const home = object(entry, ["root", "repositories"])
     const homeRoot = path(home.root, "root")
@@ -157,13 +166,17 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     if (home.repositories !== undefined && !Array.isArray(home.repositories)) throw new TypeError("Iolaus homeRepo.homes[].repositories must be an array")
     const seenRepositories = new Set<string>()
     return (home.repositories as unknown[] | undefined ?? []).map((entry): HomeRepoRepositoryConfig => {
-      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry", "worktrunk"])
+      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry", "worktrunk", "tags", "dependsOn"])
       const repoRoot = path(repo.path, "path", homeRoot)
       if (seenRepositories.has(repoRoot)) throw new TypeError("Duplicate Iolaus homeRepo repository")
       seenRepositories.add(repoRoot)
       if (repo.guardIntegrationAncestry !== undefined && typeof repo.guardIntegrationAncestry !== "boolean") throw new TypeError("Iolaus homeRepo.guardIntegrationAncestry must be a boolean")
       if (repo.worktrunk !== undefined && repo.worktrunk !== false && !worktrunkMode(repo.worktrunk)) throw new TypeError("Iolaus homeRepo repository worktrunk must be false or a mode")
-      return { homeRoot, repoRoot, prodBranch: branch(repo.prodBranch, "prodBranch"), integrationBranch: branch(repo.integrationBranch, "integrationBranch"),
+      return { homeRoot, repoRoot,
+        ...(repo.prodBranch === undefined ? {} : { prodBranch: branch(repo.prodBranch, "prodBranch") }),
+        ...(repo.integrationBranch === undefined ? {} : { integrationBranch: branch(repo.integrationBranch, "integrationBranch") }),
+        ...(repo.tags === undefined ? {} : { tags: strings(repo.tags, "tags", 16, s => HOME_REPO_TAG.test(s)) }),
+        ...(repo.dependsOn === undefined ? {} : { dependsOn: strings(repo.dependsOn, "dependsOn", 32, s => !!s.trim() && !/[\x00-\x1f\x7f-\x9f]/.test(s)) }),
         ...(repo.containerDir === undefined ? {} : { containerDir: path(repo.containerDir, "containerDir", homeRoot) }),
         ...(repo.worktrunk === undefined ? {} : { worktrunk: repo.worktrunk as false | WorktrunkMode }),
         ...(repo.guardIntegrationAncestry === undefined ? {} : { guardIntegrationAncestry: repo.guardIntegrationAncestry as boolean }) }
