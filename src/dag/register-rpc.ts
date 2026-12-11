@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { Effect } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
@@ -69,8 +70,10 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
   const hydration = node.execution?.worktreeHydration ?? node.result?.provenance.execution?.worktreeHydration
   const directory = kind === "agent" ? node.execution?.directory ?? node.result?.provenance.execution?.directory ?? node.definition.directory : undefined
   const base = directory ?? run.definition.directory
-  const meta = kind === "agent" && base ? gitWorktreeMeta(base) : undefined
-  const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree)
+  const removed = directory && !existsSync(directory) && (node.definition.worktree || createdFromOid || hydration)
+  const meta = kind === "agent" && base && !removed ? gitWorktreeMeta(base) : undefined
+  const worktreeState = removed ? "removed" : meta?.colocatedJj ? "jj-colocated" : undefined
+  const worktree = kind === "agent" && (node.definition.worktree || meta?.worktree || removed)
   return {
     id, status: viewNodeStatus(run.status, node.status), attempt: node.attempt,
     ...(title ? { title } : {}),
@@ -78,6 +81,7 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
     ...(node.definition.reference === undefined ? {} : { reference: node.definition.reference }),
     ...(directory ? { directory } : {}),
     ...(worktree ? { worktree: true } : {}),
+    ...(worktreeState ? { worktreeState } : {}),
     ...(createdFromRef ? { createdFromRef } : {}), ...(createdFromOid ? { createdFromOid } : {}),
     ...(hydration ? { worktreeHydration: { provider: hydration.provider, status: hydration.status,
       ...(hydration.files === undefined ? {} : { files: hydration.files }), ...(hydration.reflinked === undefined ? {} : { reflinked: hydration.reflinked }),

@@ -7,7 +7,7 @@ import type { ToolContext } from "@opencode/plugin/promise/tool"
 import type { PermissionRule } from "../src/ast-grep/permissions"
 import { createHomeRepoTools, type HomeRepoHost } from "../src/homerepo/tools"
 import { inspectRepository, inspectWorktreeAt } from "../src/homerepo/git"
-import { homerepoCreateSchema, homerepoResolveSchema, homerepoStatusSchema } from "../src/homerepo/schema"
+import { homerepoCreateSchema, homerepoPruneSchema, homerepoRemoveSchema, homerepoResolveSchema, homerepoStatusSchema } from "../src/homerepo/schema"
 import { HomeRepoStore } from "../src/state/home-repo-store"
 import type { HomeRepoSession } from "../src/homerepo/ancestry"
 import type { RoleRecord } from "../src/roles/guard"
@@ -92,6 +92,10 @@ test("strict schemas reject extra selectors, invalid paths, branches, bases and 
   expect(homerepoResolveSchema.safeParse({ repo, selector: { branch: "main", path: "/repo" } }).success).toBe(false)
   expect(homerepoStatusSchema.safeParse({ limit: 201 }).success).toBe(false)
   expect(homerepoStatusSchema.safeParse({ cursor: "a".repeat(513) }).success).toBe(false)
+  expect(homerepoPruneSchema.parse({})).toEqual({ dryRun: true, includeMerged: false, minAgeHours: 24, retireOrphanReceipts: true, cleanStaleBindings: true })
+  expect(homerepoRemoveSchema.parse({ repo, selector: { branch: "dev" } })).toMatchObject({ dryRun: false, branchPolicy: "safe", deleteBranch: true, allowUnmanaged: false, force: false })
+  for (const input of [{ minAgeHours: -1 }, { minAgeHours: 8761 }, { force: true }, { dryRun: "false" }]) expect(homerepoPruneSchema.safeParse(input).success).toBe(false)
+  expect(homerepoRemoveSchema.safeParse({ repo, selector: { branch: "dev" }, branchPolicy: "all" }).success).toBe(false)
 })
 
 test("status bounds combined pages, filters query and dirty checkouts, and marks stale bindings", async () => {
@@ -281,6 +285,8 @@ test("in-process mutation gates reject restrictive roles, Flow ancestors, cycles
     sessions.set("parent", { ...initial, metadata })
     expect((await call("bind", { repo, scope, selector: { branch: "dev" } })).error?.code).toBe("IDENTITY_DENIED")
     expect((await call("unbind", { repo, scope, expectedPath: home, expectedBranch: "dev" })).error?.code).toBe("IDENTITY_DENIED")
+    expect((await call("prune", {})).error?.code).toBe("IDENTITY_DENIED")
+    expect((await call("remove", { repo, selector: { branch: "dev" }, dryRun: true })).error?.code).toBe("IDENTITY_DENIED")
   }
   sessions.delete("parent")
   expect((await call("create", { repo, branch: "task/new" })).error?.code).toBe("IDENTITY_DENIED")
@@ -363,3 +369,108 @@ test("in-root edit checks are session-relative and metadata denial precedes dirt
   rules([{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: common, effect: "deny" }])
   expect((await call("resolve", { repo: { self: true }, selector: { path } })).error?.code).toBe("PERMISSION_DENIED")
 }, 30000)
+
+test("remove previews live remote proof, distrusts stale tracking refs, retires only on apply", async () => {
+  const { call, store, main, root, common, prod } = fixture()
+  const remote = join(root, "origin.git")
+  git(root, "init", "--bare", remote); git(main, "remote", "add", "origin", remote)
+  const branch = "task/remove", selector = { branch }, request = { repo, selector }
+  const created = await call("create", { repo, branch, baseRef: "dev" }), directory = String(created.directory)
+  expect((await call("bind", { repo, scope, selector })).ok).toBe(true)
+  git(main, "update-ref", `refs/remotes/origin/${branch}`, git(directory, "rev-parse", "HEAD"))
+  const preview = (options = {}) => call("remove", { ...request, dryRun: true, ...options })
+  expect(await preview()).toMatchObject({ removed: false, branchAction: "kept_unpushed" })
+  expect(await preview({ branchPolicy: "merged-only" })).toMatchObject({ branchAction: "kept_unmerged" })
+  expect(await preview({ deleteBranch: false })).toMatchObject({ branchAction: "kept_requested" })
+  expect(await preview({ branchPolicy: "force", force: true })).toMatchObject({ branchAction: "deleted_forced" })
+  expect((await preview({ branchPolicy: "force" })).error?.code).toBe("INVALID_ARGUMENT")
+  git(main, "remote", "set-url", "origin", join(root, "missing"))
+  expect(await preview()).toMatchObject({ branchAction: "kept_remote_unreachable" })
+  git(main, "remote", "set-url", "origin", remote); git(main, "push", "origin", `${branch}:published`)
+  expect(await preview()).toMatchObject({ branchAction: "deleted_pushed" })
+  expect(store.getCreationByPath(directory)?.phase).toBe("created")
+  expect(await call("remove", { repo, selector: { binding: scope } })).toMatchObject({ ok: true, removed: true, branchAction: "deleted_pushed", removedBindings: 1, retiredCreationID: created.creationID })
+  expect(store.getCreationByBranch(common, branch)).toBeUndefined()
+  expect(() => git(main, "rev-parse", "--verify", `refs/heads/${branch}`)).toThrow()
+  expect(git(main, "rev-parse", "origin/main")).toBe(prod)
+}, 60000)
+
+test("remove guards main, claimed, caller, locked, unmanaged, dirty, .jj and all four edit resources", async () => {
+  const { call, sessions, main, home, store, common, worktree, rules } = fixture()
+  const unmanaged = worktree("borrowed"), opts = { repo, force: true, allowUnmanaged: true }
+  const remove = (path: string, extra = {}) => call("remove", { ...opts, selector: { path }, ...extra })
+  expect((await remove(main)).error?.code).toBe("MAIN_WORKTREE_FORBIDDEN")
+  expect((await remove(unmanaged, { allowUnmanaged: false })).error?.code).toBe("UNMANAGED_WORKTREE")
+  const made = await call("create", { repo, branch: "task/guards" }), path = String(made.directory)
+  for (const resource of [path, main, common, String(made.worktreeGitDir)]) {
+    rules([{ action: "*", resource: "*", effect: "allow" }, { action: "edit", resource, effect: "deny" }])
+    expect((await remove(path)).error?.code).toBe("PERMISSION_DENIED")
+  }
+  rules([{ action: "*", resource: "*", effect: "allow" }])
+  store.reservePlanClaims([{ claimID: "plan", homeRoot: home, commonDir: common, targetPath: path, plan: "example" }]); expect((await remove(path)).error?.code).toBe("ACTIVE_PLAN_CLAIM")
+  store.releaseClaimsByClaim("plan")
+  mkdirSync(join(path, "sub")); sessions.set("owner", { agent: "build", location: { directory: join(path, "sub") } }); expect((await remove(path)).error?.code).toBe("ACTIVE_SESSION_DIRECTORY")
+  sessions.set("owner", { agent: "build", location: { directory: home } }); git(main, "worktree", "lock", path); expect((await remove(path)).error?.code).toBe("LOCKED_WORKTREE")
+  git(main, "worktree", "unlock", path); writeFileSync(join(path, "dirty"), "work"); expect((await remove(path, { force: false })).error?.code).toBe("DIRTY_WORKTREE")
+  mkdirSync(join(path, ".jj")); expect((await remove(path)).error?.code).toBe("JJ_COLOCATED_UNSUPPORTED")
+  mkdirSync(join(main, ".jj")); expect((await call("create", { repo, branch: "task/jj" })).error?.code).toBe("JJ_COLOCATED_UNSUPPORTED")
+  expect((await call("status", { repo })).items).toContainEqual(expect.objectContaining({ type: "repository", vcs: "jj-colocated" }))
+  expect(await call("prune", { dryRun: false, includeMerged: true, minAgeHours: 0 })).toMatchObject({ repositories: [], skipped: [{ commonDir: common, reason: "jj_colocated" }] })
+}, 60000)
+
+test("remove hooks cannot transfer a verified decision to a different tip; branch failure is partial success", async () => {
+  const { call, root, host, store, main } = fixture(), script = join(root, "wt"), branch = "task/hook", selector = { branch }
+  const made = await call("create", { repo, branch }), path = String(made.directory)
+  Object.assign(host, { worktrunk: { config: { mode: "hooks", requireInclude: true, timeoutMs: 1000 }, binary: { path: script } } })
+  writeFileSync(script, '#!/bin/sh\n[ "$*" = "hook pre-remove" ] && git -c user.name=qa -c user.email=qa@example.test commit --allow-empty -qm newer\n'); chmodSync(script, 0o755)
+  expect((await call("remove", { repo, selector })).error?.code).toBe("WORKTREE_CHANGED")
+  expect(store.getCreationByPath(path)?.phase).toBe("created")
+  writeFileSync(script, `#!/bin/sh\nprintf '%s:%s\\n' "$PWD" "$*" >> '${root}/calls'\nexit 1\n`)
+  git(main, "worktree", "add", "--force", join(root, "duplicate"), branch)
+  expect(await call("remove", { repo, selector: { path }, branchPolicy: "force", force: true })).toMatchObject({ removed: true, branchAction: "delete_failed", branchError: expect.any(String), hooks: { preRemove: { ok: false }, postRemove: { ok: false } } })
+  expect(readFileSync(join(root, "calls"), "utf8").split("\n").filter(Boolean)).toEqual([`${path}:hook pre-remove`, `${main}:hook post-remove --foreground`])
+  expect(store.getCreationByPath(path)).toBeUndefined()
+}, 30000)
+
+test("unmanaged opt-in does not override protected branch policy or invent a branch for detached HEAD", async () => {
+  const { main, host, prod, call, worktree } = fixture()
+  const release = worktree("release", "release/stable"), integration = worktree("integration", "integration/line")
+  git(main, "update-ref", "refs/remotes/origin/release/stable", prod)
+  Object.assign(host, { repositories: [{ ...host.repositories[0], prodBranch: "release/stable", integrationBranch: "origin/integration/line" }] })
+  for (const path of [release, integration]) {
+    expect(await call("remove", { repo, selector: { path }, allowUnmanaged: true, branchPolicy: "force", force: true })).toMatchObject({ ok: true, removed: true, branchAction: "kept_protected" })
+  }
+  expect(git(main, "rev-parse", "refs/heads/release/stable")).toBe(prod)
+  expect(git(main, "rev-parse", "refs/heads/integration/line")).toBe(prod)
+  const path = worktree("detached", "unused", true)
+  expect(await call("remove", { repo, selector: { path }, allowUnmanaged: true })).toMatchObject({ ok: true, removed: true, branchAction: "none" })
+}, 30000)
+
+test("prune previews, enforces age, protects claimed metadata and clears orphan and merged bindings", async () => {
+  const { call, main, store, common, home } = fixture()
+  const create = async (slug: string) => String((await call("create", { repo, branch: `task/${slug}` })).directory)
+  const live = await create("live"), missing = await create("missing"), claimed = await create("claimed")
+  for (const [task, path] of [["live", live], ["missing", missing]]) expect((await call("bind", { repo, scope: { task }, selector: { path } })).ok).toBe(true)
+  store.reservePlanClaims([{ claimID: "protect", commonDir: common, homeRoot: home, targetPath: claimed, plan: "plan" }])
+  rmSync(missing, { recursive: true }); rmSync(claimed, { recursive: true })
+  expect(await call("prune", { repo, dryRun: false, retireOrphanReceipts: false, cleanStaleBindings: false })).toMatchObject({ repositories: [{ merged: [], metadata: "none", orphans: [], staleBindings: [] }] })
+  expect(await call("prune", { repo, includeMerged: true })).toMatchObject({ dryRun: true, repositories: [{ merged: [], metadata: "skipped", orphans: [{ directory: missing, retired: false }], staleBindings: [{ directory: missing, removed: false }] }] })
+  expect(store.listActiveCreations(common)).toHaveLength(3)
+  expect(await call("prune", { repo, dryRun: false, includeMerged: true, minAgeHours: 0 })).toMatchObject({ repositories: [{ metadata: "skipped", merged: [{ directory: live, branchAction: "deleted_merged", removedBindings: 1 }], orphans: [{ retired: true }], staleBindings: [{ removed: true }] }] })
+  expect(store.listBindings(home)).toEqual([])
+  expect(store.listActiveCreations(common).map((c) => c.targetPath)).toEqual([claimed])
+  expect(git(main, "worktree", "list")).toContain(claimed)
+  store.releaseClaimsByClaim("protect")
+  expect(await call("prune", { repo, dryRun: false })).toMatchObject({ repositories: [{ metadata: "pruned", orphans: [{ directory: claimed, retired: true }] }] })
+  expect(git(main, "worktree", "list")).not.toContain(claimed)
+}, 60000)
+
+test("batch prune skips a jj repository but processes independent Git worktrees", async () => {
+  const { call, main, refs } = fixture(), other = fixture()
+  refs([{ name: "repo", path: main, source: { type: "local" } }, { name: "jj", path: other.main, source: { type: "local" } }])
+  const created = await call("create", { repo, branch: "task/merged" })
+  mkdirSync(join(other.main, ".jj"))
+  expect(await call("prune", { includeMerged: true, minAgeHours: 0 })).toMatchObject({ dryRun: true,
+    repositories: [{ reference: "repo", merged: [{ directory: created.directory, removed: false, branchAction: "deleted_merged" }] }],
+    skipped: [{ commonDir: other.common, reference: "jj", reason: "jj_colocated" }] })
+})

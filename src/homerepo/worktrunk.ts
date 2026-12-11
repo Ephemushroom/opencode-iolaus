@@ -71,6 +71,21 @@ function compactError(error: unknown): string {
   return String(failure?.stderr || failure?.message || error).replace(/\x1b\[[0-9;]*m/g, "").replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 500)
 }
 
+export function runWorktrunkRemoveHook(input: { binary?: WorktrunkBinary; config: HomeRepoWorktrunkConfig; repoConfig?: Pick<HomeRepoRepositoryConfig, "worktrunk">;
+  phase: "pre-remove" | "post-remove"; cwd: string; trace?: Trace }): { ok: boolean; skipped?: boolean; error?: string } {
+  if (resolveEffectiveWorktrunkMode(input.config, input.repoConfig) !== "hooks") return { ok: true, skipped: true }
+  let result: { ok: boolean; error?: string }
+  try {
+    if (!input.binary) throw new Error("Worktrunk unavailable")
+    execFileSync(input.binary.path, ["hook", input.phase, ...(input.phase === "post-remove" ? ["--foreground"] : [])], { cwd: input.cwd,
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1" },
+      timeout: input.config.timeoutMs, killSignal: "SIGKILL", maxBuffer: 4 * 1024 * 1024 })
+    result = { ok: true }
+  } catch (error) { result = { ok: false, error: compactError(error) } }
+  try { input.trace?.("iolaus.homerepo.remove-hook", { phase: input.phase, cwd: input.cwd, ...result }) } catch {}
+  return result
+}
+
 function copyResult(stdout: string): NonNullable<WorktreeHydrationResult["copyIgnored"]> {
   const value: unknown = JSON.parse(stdout)
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid worktrunk JSON result")

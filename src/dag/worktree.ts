@@ -11,7 +11,7 @@ import type { WorktreeHydrationResult, WorktreeHydrator } from "../homerepo/work
 /** Iolaus-made branches: `iolaus/<slug>`, no traversal, no leading dash. */
 const BRANCH = /^iolaus\/[a-z0-9][a-z0-9._-]{0,80}$/
 
-export function gitWorktreeMeta(directory: string): { readonly worktree: boolean; readonly branch?: string } | undefined {
+export function gitWorktreeMeta(directory: string): { readonly worktree: boolean; readonly branch?: string; readonly colocatedJj?: true } | undefined {
   try {
     let current = resolve(directory)
     while (true) {
@@ -22,7 +22,7 @@ export function gitWorktreeMeta(directory: string): { readonly worktree: boolean
         if (linked && !target) return undefined
         const gitdir = target ? resolve(current, target) : marker
         const branch = /^ref: refs\/heads\/(.+)$/m.exec(readFileSync(join(gitdir, "HEAD"), "utf8"))?.[1]?.trim()
-        return { worktree: linked && existsSync(join(gitdir, "commondir")), ...(branch ? { branch } : {}) }
+        return { worktree: linked && existsSync(join(gitdir, "commondir")), ...(branch ? { branch } : {}), ...(existsSync(join(current, ".jj")) ? { colocatedJj: true } : {}) }
       }
       const parent = dirname(current)
       if (parent === current) return undefined

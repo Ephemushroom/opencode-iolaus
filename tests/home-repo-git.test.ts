@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { canonicalProject, canonicalTargetPath, inside, realpathStrict } from "../src/shared/paths"
 import { createWorktreeFromOid, fetchOrigin, inspectRepository, inspectWorktreeAt, listWorktrees, resolveBaseRef, resolveCreateBase, validateBaseRef, validateBranchName } from "../src/homerepo/git"
+import { aheadBehind, deleteLocalBranch, isCommitReachableOnRemote, lsRemoteRefs, pruneWorktreeMetadata, removeWorktree } from "../src/homerepo/git"
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
@@ -240,4 +241,48 @@ test("main checkout identity does not assume the common directory is named .git"
   git(root, "init", "--separate-git-dir", metadata, "-b", "main", repo)
   expect(inspectRepository(repo)).toMatchObject({ commonDir: metadata, mainRoot: repo, topLevel: repo, worktreeGitDir: metadata, hasCommits: false })
   expect(inspectWorktreeAt(repo)).toMatchObject({ role: "main", branch: "main", detached: false })
+})
+
+test("live heads and peeled tags prove reachability without modifying local tracking refs", () => {
+  const { repo, root, main, integration } = fixture()
+  git(root, "init", "--bare", "remote.git")
+  git(repo, "remote", "add", "origin", join(root, "remote.git"))
+  git(repo, "tag", "-a", "published", integration, "-m", "published")
+  git(repo, "push", "origin", "refs/tags/published")
+  const before = git(repo, "show-ref"), observed = lsRemoteRefs(repo)
+  expect(observed.ok).toBe(true)
+  if (!observed.ok) throw new Error(observed.error)
+  expect(observed.refs.get("refs/tags/published^{}")).toBe(integration)
+  expect(observed.refs.get("refs/tags/published")).toBe(git(repo, "rev-parse", "refs/tags/published"))
+  for (const commit of [main, integration]) expect(isCommitReachableOnRemote(repo, commit, observed.refs)).toBe(true)
+  expect(isCommitReachableOnRemote(repo, main, new Map([["refs/heads/other", "f".repeat(40)]]))).toBe(false)
+  expect(isCommitReachableOnRemote(repo, main, new Map())).toBe(false)
+  expect(lsRemoteRefs(repo, join(root, "absent")).ok).toBe(false)
+  expect(git(repo, "show-ref")).toBe(before)
+  expect(aheadBehind(repo, "main")).toEqual({ ahead: 1, behind: 0 })
+  expect(aheadBehind(repo, "HEAD", "main")).toEqual({ ahead: 0, behind: 1 })
+  expect(aheadBehind(repo, "missing")).toBeUndefined()
+})
+
+test("both checkout roots detect .jj; removal and branch deletion are independent", () => {
+  const { repo, container, main } = fixture(), path = join(container, "test")
+  createWorktreeFromOid(repo, path, "task/test", main)
+  expect(inspectRepository(path)?.colocatedJj).toBe(false)
+  for (const dir of [path, repo]) {
+    mkdirSync(join(dir, ".jj"))
+    expect(inspectRepository(path)?.colocatedJj).toBe(true)
+    expect(inspectWorktreeAt(path)?.colocatedJj).toBe(true)
+    rmSync(join(dir, ".jj"), { recursive: true })
+  }
+  writeFileSync(join(path, "untracked"), "work")
+  expect(() => removeWorktree(repo, path)).toThrow()
+  removeWorktree(repo, path, true)
+  expect(resolveBaseRef(repo, "task/test")).toBe(main)
+  for (const branch of ["main", "master", "dev", "develop", "prod", "production", "HEAD", "--help"]) expect(() => deleteLocalBranch(repo, branch, true)).toThrow()
+  deleteLocalBranch(repo, "task/test")
+  expect(() => resolveBaseRef(repo, "task/test")).toThrow()
+  git(repo, "worktree", "add", "--detach", path, main)
+  rmSync(path, { recursive: true })
+  pruneWorktreeMetadata(repo)
+  expect(listWorktrees(repo)).toHaveLength(1)
 })

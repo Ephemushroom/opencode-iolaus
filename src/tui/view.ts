@@ -1291,12 +1291,16 @@ export function formatDisplayPath(path: string): string {
   return path === home ? "~" : path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path
 }
 
-type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch"> & Partial<Pick<DagViewNode, "kind">>
+type LocationNode = Pick<DagViewNode, "reference" | "directory" | "worktree" | "branch" | "worktreeState"> & Partial<Pick<DagViewNode, "kind">>
+
+export function nodeVcsLabel(node: Pick<DagViewNode, "worktreeState">): string | undefined {
+  return node.worktreeState === "jj-colocated" ? "jj (colocated)" : undefined
+}
 
 export function runSharedWorktree(run: Pick<DagViewRun, "nodes">) {
   const agents = run.nodes.filter((node) => node.kind !== "gate" && node.kind !== "judge")
   const first = agents[0]
-  if (agents.length < 2 || !agents.every((node) => node.worktree === true &&
+  if (agents.length < 2 || !agents.every((node) => node.worktree === true && node.worktreeState !== "removed" &&
     (node.reference ?? "") === (first.reference ?? "") && (node.branch ?? "") === (first.branch ?? ""))) return undefined
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch || "worktree" }
 }
@@ -1308,7 +1312,7 @@ export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {
   const active = agents.filter((node) => node.status === "running" || node.status === "starting" || isActionableNode(node))
   const candidates = active.length ? active : agents.length === 1 ? agents : []
   const first = candidates[0]
-  if (!first || !candidates.every((node) => node.worktree === true && Boolean(node.branch) &&
+  if (!first || !candidates.every((node) => node.worktree === true && node.worktreeState !== "removed" && Boolean(node.branch) &&
     (node.reference ?? "") === (first.reference ?? "") && node.branch === first.branch)) return undefined
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch! }
 }
@@ -1318,7 +1322,7 @@ export function nodeCardLocation(node: LocationNode, defaultDirectory?: string, 
   if (options?.omitSharedWorktree && node.worktree) return undefined
   if (node.reference || node.worktree) return {
     reference: node.reference ? `@${node.reference}` : undefined,
-    worktree: node.worktree ? `⎇ ${node.branch || "worktree"}` : undefined,
+    worktree: node.worktree ? `⎇ ${node.worktreeState === "removed" ? (node.branch ? `${node.branch} (removed)` : "removed") : node.branch || "worktree"}` : undefined,
   }
   return node.directory && node.directory !== defaultDirectory ? { path: formatDisplayPath(node.directory) } : undefined
 }
@@ -1330,12 +1334,13 @@ export function nodeDetailLocation(
 ) {
   if (node.kind === "gate" || node.kind === "judge") return undefined
   const directory = node.directory ?? defaultDirectory
+  const suffix = node.worktreeState === "removed" ? " (removed)" : ""
   return {
-    directory: directory ? `${node.reference ? `@${node.reference}: ` : ""}${formatDisplayPath(directory)}`
+    directory: directory ? `${node.reference ? `@${node.reference}: ` : ""}${formatDisplayPath(directory)}${suffix}`
       : node.reference ? `@${node.reference}` : undefined,
     badge: options?.narrow && (node.worktree || node.branch) ? {
       label: node.worktree ? "Worktree" : "Branch",
-      text: `⎇ ${node.branch || "worktree"}`,
+      text: `⎇ ${node.branch || "worktree"}${suffix}`,
     } : undefined,
   }
 }

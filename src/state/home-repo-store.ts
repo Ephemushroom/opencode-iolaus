@@ -194,6 +194,27 @@ export class HomeRepoStore {
     [...scopeValues(binding), canonicalTargetPath(binding.boundPath), binding.branch, canonicalTargetPath(binding.worktreeGitDir), binding.boundBySession, binding.boundAt]).changes === 1
   }
 
+  deleteBindingsForPath(homeRoot: string, commonDir: string, boundPath: string): number {
+    return this.db.run("DELETE FROM home_worktree_bindings WHERE home_root = ? AND common_dir = ? AND bound_path = ?",
+      [canonicalTargetPath(homeRoot), canonicalTargetPath(commonDir), canonicalTargetPath(boundPath)]).changes
+  }
+
+  listActiveCreations(commonDir?: string): readonly WorktreeCreation[] {
+    const path = commonDir === undefined ? null : canonicalTargetPath(commonDir)
+    return this.db.query<Omit<WorktreeCreation, "worktreeGitDir"> & { worktreeGitDir: string | null }, (string | null)[]>(
+      `SELECT ${CREATION_COLUMNS} FROM worktree_creations WHERE phase != 'retired' AND (? IS NULL OR common_dir = ?) ORDER BY created_at ASC`,
+    ).all(path, path).map((row) => ({ ...row, worktreeGitDir: row.worktreeGitDir ?? undefined }))
+  }
+
+  hasActivePlanClaim(commonDir: string, targetPath: string): boolean {
+    const path = canonicalTargetPath(targetPath)
+    return !!this.db.query("SELECT 1 FROM plan_target_claims WHERE status IN ('preparing','active') AND ((common_dir = ? AND target_path = ?) OR target_path = ?) LIMIT 1")
+      .get(canonicalTargetPath(commonDir), path, path)
+  }
+
+  /** Serialize the final claim check and local cleanup with reservePlanClaims across host processes. */
+  withCleanupFence<T>(operation: () => T): T { return this.db.transaction(operation).immediate() }
+
   reserveCreation(creation: Omit<WorktreeCreation, "phase" | "worktreeGitDir" | "createdAt" | "updatedAt">, now = Date.now()): WorktreeCreation {
     const record: WorktreeCreation = { ...creation, commonDir: canonicalTargetPath(creation.commonDir), targetPath: canonicalTargetPath(creation.targetPath), phase: "reserved", createdAt: now, updatedAt: now }
     this.db.run("INSERT INTO worktree_creations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
