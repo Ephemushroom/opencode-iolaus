@@ -3,6 +3,11 @@ import { z } from "zod"
 
 const id = z.string().min(1).max(256)
 const session = z.object({ sessionID: id }).strict()
+export const WorktreeHydrationSummarySchema = z.object({
+  provider: z.literal("worktrunk"), status: z.enum(["ok", "partial", "failed"]),
+  files: z.number().int().nonnegative().optional(), reflinked: z.number().int().nonnegative().optional(),
+  hooks: z.enum(["ok", "partial", "failed"]).optional(), error: z.string().optional(),
+}).strict()
 export const HostPromptSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("permission"), id, sessionID: id, directory: z.string(), action: z.string(), resources: z.array(z.string()), message: z.string().optional() }),
   z.object({ kind: z.literal("form"), id, sessionID: id, directory: z.string(), title: z.string() }),
@@ -24,6 +29,7 @@ const node = z.object({
   reference: z.string().optional(), directory: z.string().optional(),
   worktree: z.boolean().optional(), branch: z.string().optional(),
   createdFromRef: z.string().optional(), createdFromOid: z.string().optional(),
+  worktreeHydration: WorktreeHydrationSummarySchema.optional(),
   question: DagQuestionSummarySchema.optional(), hostPrompts: z.array(HostPromptSchema).optional(),
   promptSessions: z.array(z.object({ sessionID: id, directory: z.string() })).optional(),
   sessionReusedFrom: z.object({

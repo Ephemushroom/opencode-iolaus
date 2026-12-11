@@ -108,6 +108,26 @@ try {
   setText("")
   await setup.flush()
   assert.equal(setup.captureCharFrame().split("\n")[0].trim(), "step_*_1 ·  #2")
+  for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [70, 150]) {
+    setMode(nextMode); setWidth(nextWidth)
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, createdFromRef: "origin/main", createdFromOid: "a1b2c3d" + "0".repeat(33),
+      worktreeHydration: { provider: "worktrunk", status: "ok", files: 42, reflinked: 42 } }] }))
+    await setup.flush()
+    assert.match(setup.captureCharFrame(), /Base\s+origin\/main @ a1b2c3d/)
+    assert.match(setup.captureCharFrame(), /Hydrate\s+worktrunk · 42 files \(42 reflinked\)/)
+    const hydrateSpan = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes("worktrunk"))!
+    assert.ok(contrastRatio(hydrateSpan.fg, hydrateSpan.bg) >= 4.5)
+    samples.push(`${nextMode} hydration ${nextWidth}\n${setup.captureCharFrame()}`)
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktreeHydration: { provider: "worktrunk", status: "partial", error: "approval needed" } }] }))
+    await setup.flush()
+    assert.match(setup.captureCharFrame(), /worktrunk · partial \(approval needed\)/)
+    const warningSpan = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes("worktrunk"))!
+    assert.ok(contrastRatio(warningSpan.fg, warningSpan.bg) >= 4.5)
+    samples.push(`${nextMode} warning ${nextWidth}\n${setup.captureCharFrame()}`)
+    setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: false, worktreeHydration: undefined }] }))
+    await setup.flush()
+    assert.doesNotMatch(setup.captureCharFrame(), /Hydrate|Base|worktrunk/)
+  }
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/inline-title-renderer-samples.txt`, samples.join("\n")) }
   console.log("NODE_DETAILS_RENDER_PASS: reactive titles/theme/mode/width, base attributes, semantic colors, AA, OSC8 chunks, literal IDs, relations, narrow truncation, malformed input")

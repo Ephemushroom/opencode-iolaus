@@ -2,7 +2,8 @@ import { join, relative } from "node:path"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import type { z } from "zod"
 import { blockedResources, type PermissionRule } from "../ast-grep/permissions"
-import type { HomeRepoRepositoryConfig } from "../config/options"
+import type { HomeRepoRepositoryConfig, HomeRepoWorktrunkConfig } from "../config/options"
+import { hydrateWorktree, type WorktrunkBinary } from "./worktrunk"
 import { resolvePolicy, type RoleRecord } from "../roles/guard"
 import { loadPlan } from "../roles/plan"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
@@ -16,6 +17,7 @@ export const HOMEREPO_NAMESPACE = "homerepo"
 export const HOMEREPO_NAMESPACE_DESCRIPTION = "Inspect, resolve, create, and bind task worktrees across the Home Repo and registered local references, backed by iolaus.db."
 
 export interface HomeRepoHost {
+  readonly worktrunk?: { readonly binary?: WorktrunkBinary; readonly config: HomeRepoWorktrunkConfig; readonly trace?: (event: string, data?: Record<string, unknown>) => void }
   readonly homeDirectory: string
   readonly repositories: readonly HomeRepoRepositoryConfig[]
   readonly listStatus: "ok" | "unavailable"
@@ -225,7 +227,8 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
       }
       if (store.getCreationByBranch(repository.commonDir, input.branch) || store.getCreationByPath(directory)) fail("CREATION_EXISTS", "Branch or target path already has an active creation reservation")
       if (input.fetch) fetchOrigin(repository.mainRoot)
-      const base = resolveCreateBase(repository.mainRoot, { ...configFor(repository.commonDir, call), baseRef: input.baseRef })
+      const repoConfig = configFor(repository.commonDir, call)
+      const base = resolveCreateBase(repository.mainRoot, { ...repoConfig, baseRef: input.baseRef })
       const creationID = crypto.randomUUID()
       store.reserveCreation({ creationID, commonDir: repository.commonDir, targetPath: directory, branch: input.branch,
         ownerKind: "manual", ownerKey: call.sessionID, requestedBaseRef: base.requestedBaseRef, baseOid: base.baseOid })
@@ -235,8 +238,9 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         if (!actual || actual !== directory) fail("WORKTREE_CHANGED", "Created path no longer matches the reserved target")
         requirePermission(call, [actual, repository.mainRoot, repository.commonDir, created.worktreeGitDir], true)
         if (!store.markCreationCreated(creationID, created.worktreeGitDir)) fail("CREATION_CHANGED", "Creation reservation changed")
+        const hydration = input.hydrate !== false && host.worktrunk ? hydrateWorktree({ ...host.worktrunk, repoConfig, targetPath: actual }) : undefined
         return { creationID, reference, directory: actual, branch: input.branch, baseRef: base.requestedBaseRef, baseOid: base.baseOid,
-          baseSource: base.source, integrationAncestor: base.integrationAncestor, worktreeGitDir: created.worktreeGitDir }
+          baseSource: base.source, integrationAncestor: base.integrationAncestor, worktreeGitDir: created.worktreeGitDir, ...(hydration ? { hydration } : {}) }
       } catch (error) {
         store.markCreationUnresolved(creationID)
         fail("CREATION_UNRESOLVED", error instanceof Error ? error.message : String(error), { creationID, directory })

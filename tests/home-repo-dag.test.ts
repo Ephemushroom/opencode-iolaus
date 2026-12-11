@@ -21,6 +21,7 @@ import { ensureWorktree, gitWorktreeMeta, sameRepository } from "../src/dag/work
 import type { DagDefinition, DagNodeDefinition } from "../src/dag/types"
 import { formatDisplayPath, nodeCardLocation, nodeDetailLocation, nodeLocationLabel } from "../src/tui/view"
 import { expandTemplate } from "../src/dag/templates"
+import type { WorktreeHydrator } from "../src/homerepo/worktrunk"
 
 const cleanup: (() => void)[] = []
 afterEach(() => { while (cleanup.length) cleanup.pop()!() })
@@ -46,7 +47,7 @@ function fixture() {
 const node = (id: string, extra: Partial<DagNodeDefinition> = {}): DagNodeDefinition => ({ id, agent: "quick", model: "test/model", prompt: id, dependsOn: [], ...extra })
 const definition = (nodes: DagNodeDefinition[], extra: Partial<DagDefinition> = {}): DagDefinition => ({ name: "Home Repo", nodes, ...extra })
 
-function pinnedFixture() {
+function pinnedFixture(hydrateWorktree?: WorktreeHydrator) {
   const f = fixture(), repo = f.repoA, main = git(repo, "rev-parse", "HEAD")
   git(repo, "update-ref", "refs/remotes/origin/main", main)
   git(repo, "switch", "-c", "feature/current")
@@ -59,10 +60,43 @@ function pinnedFixture() {
     create: (input: Record<string, unknown>) => { const session = { ...input, id: `ses_${sessions.size}` }; sessions.set(session.id, session); return Effect.succeed(session) },
     get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessions.get(sessionID)),
     prompt: ({ text }: { text: string }) => Effect.sync(() => { prompts.push(text) }),
-  } } as never)
+  } } as never, undefined, { hydrateWorktree })
   const runner = { ...native, wait: () => Effect.succeed({ payload: "VERDICT: PASS" }) }
   return { ...f, repo, main, feature: git(repo, "rev-parse", "HEAD"), store, runner, prompts }
 }
+
+test("Flow hydration is projected through execution and cached result RPC provenance", async () => {
+  let calls = 0
+  const f = pinnedFixture(() => { calls++; return { provider: "worktrunk", status: "ok", durationMs: 1, copyIgnored: { outcome: "copied", files: 2, reflinked: 2 } } })
+  const host = controller(f, { runner: f.runner })
+  const spec = definition([node("work", { worktree: true })], { reference: "repo-a", baseRef: "origin/main" })
+  const { runID } = await host.api.create(spec, "owner")
+  await host.api.wait(runID, "owner")
+  const summary = { provider: "worktrunk" as const, status: "ok" as const, files: 2, reflinked: 2 }
+  for (const cached of [false, true]) {
+    if (cached) await host.api.amend(runID, "owner", spec)
+    const view = await Effect.runPromise(dagView(host.effect, "owner"))
+    expect(DagViewSchema.safeParse(view).success).toBe(true)
+    expect(view.runs[0].nodes[0].worktreeHydration).toEqual(summary)
+    expect(JSON.stringify(view)).not.toContain('"hooks"')
+  }
+  await host.api.retry(runID, "owner", "work")
+  await host.api.wait(runID, "owner")
+  expect(calls).toBe(1)
+})
+
+test("ensureWorktree hydrates only fresh creations and isolates callback exceptions from receipts", () => {
+  const f = pinnedFixture(), path = join(f.root, "hydrated")
+  let calls = 0
+  const hydrate: WorktreeHydrator = (target, root) => { expect(target).toBe(path); expect(root).toBe(f.repo); calls++; throw new Error("optional failure") }
+  const options = { hydrate, store: f.store, basePin: { ref: "origin/main", oid: f.main, commonDir: join(f.repo, ".git") }, ownerKind: "flow" as const, ownerKey: "run:work" }
+  expect(ensureWorktree(f.repo, path, "iolaus/hydrated", options).outcome).toBe("created")
+  expect(f.store.getCreationByPath(path)?.phase).toBe("created")
+  expect(ensureWorktree(f.repo, path, "iolaus/hydrated", options).outcome).toBe("reused")
+  git(f.repo, "branch", "iolaus/legacy", f.main)
+  expect(ensureWorktree(f.repo, join(f.root, "legacy"), "iolaus/legacy", { hydrate }).outcome).toBe("attached_legacy")
+  expect(calls).toBe(1)
+})
 
 test("baseRef is validated for worktree nodes and team templates; pins are never authorable", () => {
   const work = node("work", { worktree: true }), pin = { ref: "main", oid: "a".repeat(40), commonDir: "/repo/.git" }

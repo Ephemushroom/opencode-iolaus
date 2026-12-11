@@ -27,7 +27,7 @@ export const homerepoStatusSchema = z.strictObject({
   limit: z.number().int().min(1).max(200).optional(), cursor: z.string().min(1).max(512).optional(),
 })
 export const homerepoResolveSchema = z.strictObject({ repo, selector })
-export const homerepoCreateSchema = z.strictObject({ repo, branch: branchCreate, slug: slug.optional(), baseRef: baseRef.optional(), fetch: z.boolean().optional() })
+export const homerepoCreateSchema = z.strictObject({ repo, branch: branchCreate, slug: slug.optional(), baseRef: baseRef.optional(), fetch: z.boolean().optional(), hydrate: z.boolean().optional() })
 export const homerepoBindSchema = z.strictObject({ repo, scope, selector: bindSelector, replace: z.boolean().optional() })
 export const homerepoUnbindSchema = z.strictObject({ repo, scope, expectedPath: absPath, expectedBranch: branchSelect })
 

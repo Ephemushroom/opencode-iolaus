@@ -6,6 +6,7 @@ import { canonicalProject, canonicalTargetPath } from "../shared/paths"
 import { createWorktreeFromOid, inspectRepository, inspectWorktreeAt, isAncestor, localBranchExists } from "../homerepo/git"
 import type { HomeRepoStore, WorktreeCreation } from "../state/home-repo-store"
 import type { DagBasePin } from "./types"
+import type { WorktreeHydrationResult, WorktreeHydrator } from "../homerepo/worktrunk"
 
 /** Iolaus-made branches: `iolaus/<slug>`, no traversal, no leading dash. */
 const BRANCH = /^iolaus\/[a-z0-9][a-z0-9._-]{0,80}$/
@@ -84,9 +85,11 @@ export interface EnsuredWorktree {
   creationID?: string
   baseRef?: string
   baseOid?: string
+  hydration?: WorktreeHydrationResult
 }
 
-interface WorktreeOptions {
+export interface WorktreeOptions {
+  hydrate?: WorktreeHydrator
   basePin?: DagBasePin
   store?: HomeRepoStore
   ownerKind?: WorktreeCreation["ownerKind"]
@@ -129,6 +132,18 @@ function ensurePinned(base: string, path: string, branch: string, pin: DagBasePi
 }
 
 export function ensureWorktree(base: string, path: string, branch: string, options: WorktreeOptions = {}): EnsuredWorktree {
+  const tree = ensureGitWorktree(base, path, branch, options)
+  if (tree.outcome === "created" && options.hydrate) {
+    try {
+      const root = repositoryRoot(base)
+      const hydration = root ? options.hydrate(tree.path, root) : undefined
+      if (hydration) tree.hydration = hydration
+    } catch {}
+  }
+  return tree
+}
+
+function ensureGitWorktree(base: string, path: string, branch: string, options: WorktreeOptions): EnsuredWorktree {
   if (!BRANCH.test(branch)) throw new Error(`Refusing worktree branch "${branch}": Iolaus branches are iolaus/<lowercase slug>`)
   if (options.basePin) return ensurePinned(base, path, branch, options.basePin, options)
   let outcome: EnsuredWorktree["outcome"] = "reused"

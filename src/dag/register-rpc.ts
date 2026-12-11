@@ -66,6 +66,7 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
   const review = classifyReview(node, run.definition)
   const createdFromRef = node.execution?.createdFromRef ?? node.result?.provenance.execution?.createdFromRef
   const createdFromOid = node.execution?.createdFromOid ?? node.result?.provenance.execution?.createdFromOid
+  const hydration = node.execution?.worktreeHydration ?? node.result?.provenance.execution?.worktreeHydration
   const directory = kind === "agent" ? node.execution?.directory ?? node.result?.provenance.execution?.directory ?? node.definition.directory : undefined
   const base = directory ?? run.definition.directory
   const meta = kind === "agent" && base ? gitWorktreeMeta(base) : undefined
@@ -78,6 +79,9 @@ function nodeOverview(run: DagRunRecord, node: DagNodeRecord): NodeView {
     ...(directory ? { directory } : {}),
     ...(worktree ? { worktree: true } : {}),
     ...(createdFromRef ? { createdFromRef } : {}), ...(createdFromOid ? { createdFromOid } : {}),
+    ...(hydration ? { worktreeHydration: { provider: hydration.provider, status: hydration.status,
+      ...(hydration.files === undefined ? {} : { files: hydration.files }), ...(hydration.reflinked === undefined ? {} : { reflinked: hydration.reflinked }),
+      ...(hydration.hooks === undefined ? {} : { hooks: hydration.hooks }), ...(hydration.error === undefined ? {} : { error: hydration.error }) } } : {}),
     ...(meta?.branch && (!node.definition.worktree || meta.worktree) ? { branch: meta.branch } : {}),
     ...(fallbackModels?.length ? { fallbackModels: [...fallbackModels] } : {}),
     ...(failedModels?.length ? { failedModels: [...failedModels] } : {}),

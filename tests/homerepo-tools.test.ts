@@ -17,7 +17,7 @@ afterEach(() => { for (const close of cleanup.splice(0).reverse()) close() })
 const git = (directory: string, ...args: string[]) => execFileSync("git", args, { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } }).trim()
 
-function fixture() {
+function fixture(worktrunk?: HomeRepoHost["worktrunk"]) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-homerepo-tools-")))
   cleanup.push(() => rmSync(root, { recursive: true, force: true }))
   const home = join(root, "home"), main = join(root, "repo"), container = join(root, "repo-wt")
@@ -43,6 +43,7 @@ function fixture() {
   let refs = [{ name: "repo", path: main, source: { type: "local" as const } }]
   let refreshes = 0
   const host: HomeRepoHost = {
+    worktrunk,
     homeDirectory: home, repositories: [{ homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "dev" }], listStatus: "ok",
     refreshReferences: async () => { refreshes++; store.syncReferences(home, refs, host.repositories, inspectRepository) },
     sessionInfo: async (id) => { const session = sessions.get(id); if (!session) throw new Error("lookup failed"); return session },
@@ -64,6 +65,24 @@ function fixture() {
 }
 const repo = { reference: "repo" }
 const scope = { task: "test" }
+
+test("create hydration is optional and failures preserve the authoritative creation receipt", async () => {
+  let calls = 0
+  const { call, store } = fixture({ binary: { path: "/nonexistent/iolaus-wt", version: "1.0.0", supportsCopyIgnoredJson: true },
+    config: { mode: "copy-ignored", requireInclude: true, timeoutMs: 1000 }, trace: () => { calls++; throw new Error("trace unavailable") } })
+  const created = await call("create", { repo, branch: "task/hydrated" })
+  expect(created.ok).toBe(true)
+  expect(created.hydration).toMatchObject({ status: "failed" })
+  expect(store.getCreationByPath(String(created.directory))?.phase).toBe("created")
+  expect(inspectWorktreeAt(String(created.directory))?.branch).toBe("task/hydrated")
+  expect(calls).toBe(1)
+  expect((await call("create", { repo, branch: "task/hydrated" })).ok).toBe(false)
+  const skipped = await call("create", { repo, branch: "task/skipped", hydrate: false })
+  expect(skipped.ok).toBe(true)
+  expect("hydration" in skipped).toBe(false)
+  expect(calls).toBe(1)
+  expect(homerepoCreateSchema.safeParse({ repo, branch: "task/bad", hydrate: "false" }).success).toBe(false)
+})
 type Item = { type: string; branch?: string; stale?: boolean; dirtyCount?: number; path?: string; missing?: boolean; [key: string]: unknown }
 
 test("strict schemas reject extra selectors, invalid paths, branches, bases and limits", () => {

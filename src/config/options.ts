@@ -5,6 +5,8 @@ import { canonicalTargetPath } from "../shared/paths"
 export const MCP_NAMES = ["context7", "grep_app"] as const
 export type McpName = (typeof MCP_NAMES)[number]
 export type ClaimReceiptMode = "off" | "shadow" | "nudge"
+export type WorktrunkMode = "off" | "copy-ignored" | "hooks"
+export type HomeRepoWorktrunkConfig = { mode: WorktrunkMode; requireInclude: boolean; timeoutMs: number }
 
 export interface HomeRepoRepositoryConfig {
   homeRoot: string
@@ -13,11 +15,13 @@ export interface HomeRepoRepositoryConfig {
   integrationBranch?: string
   containerDir?: string
   guardIntegrationAncestry?: boolean
+  worktrunk?: false | WorktrunkMode
 }
 
 export interface HomeRepoConfig {
   enabled: boolean
   repositories: readonly HomeRepoRepositoryConfig[]
+  worktrunk: HomeRepoWorktrunkConfig
 }
 
 export interface Options {
@@ -102,15 +106,33 @@ export function parseOptions(input: Record<string, unknown>): Options {
   }
 }
 
+function worktrunkMode(value: unknown): value is WorktrunkMode {
+  return value === "off" || value === "copy-ignored" || value === "hooks"
+}
+
+function parseWorktrunk(value: unknown): HomeRepoWorktrunkConfig {
+  const defaults: HomeRepoWorktrunkConfig = { mode: "copy-ignored", requireInclude: true, timeoutMs: 60_000 }
+  if (value === undefined) return defaults
+  if (value === false || worktrunkMode(value)) return { ...defaults, mode: value === false ? "off" : value }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("Iolaus homeRepo.worktrunk must be false, a mode or an object")
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((key) => !["mode", "requireInclude", "timeoutMs"].includes(key))) throw new TypeError("Unknown Iolaus homeRepo.worktrunk option")
+  if (record.mode !== undefined && !worktrunkMode(record.mode)) throw new TypeError("Invalid Iolaus homeRepo.worktrunk.mode")
+  if (record.requireInclude !== undefined && typeof record.requireInclude !== "boolean") throw new TypeError("Iolaus homeRepo.worktrunk.requireInclude must be a boolean")
+  if (record.timeoutMs !== undefined && (!Number.isInteger(record.timeoutMs) || (record.timeoutMs as number) < 1_000 || (record.timeoutMs as number) > 300_000)) throw new TypeError("Iolaus homeRepo.worktrunk.timeoutMs must be an integer from 1000 to 300000")
+  return { mode: record.mode as WorktrunkMode | undefined ?? defaults.mode, requireInclude: record.requireInclude as boolean | undefined ?? defaults.requireInclude,
+    timeoutMs: record.timeoutMs as number | undefined ?? defaults.timeoutMs }
+}
+
 function parseHomeRepo(value: unknown): HomeRepoConfig {
-  if (value === undefined) return { enabled: true, repositories: [] }
-  if (value === false) return { enabled: false, repositories: [] }
+  if (value === undefined) return { enabled: true, repositories: [], worktrunk: parseWorktrunk(undefined) }
+  if (value === false) return { enabled: false, repositories: [], worktrunk: parseWorktrunk(false) }
   const object = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
     if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("Iolaus homeRepo must contain objects")
     if (Object.keys(input).some((key) => !keys.includes(key))) throw new TypeError("Unknown Iolaus homeRepo option")
     return input as Record<string, unknown>
   }
-  const config = object(value, ["enabled", "homes"])
+  const config = object(value, ["enabled", "homes", "worktrunk"])
   if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new TypeError("Iolaus homeRepo.enabled must be a boolean")
   if (config.homes !== undefined && !Array.isArray(config.homes)) throw new TypeError("Iolaus homeRepo.homes must be an array")
   const path = (input: unknown, name: string, homeRoot?: string): string => {
@@ -135,17 +157,20 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     if (home.repositories !== undefined && !Array.isArray(home.repositories)) throw new TypeError("Iolaus homeRepo.homes[].repositories must be an array")
     const seenRepositories = new Set<string>()
     return (home.repositories as unknown[] | undefined ?? []).map((entry): HomeRepoRepositoryConfig => {
-      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry"])
+      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry", "worktrunk"])
       const repoRoot = path(repo.path, "path", homeRoot)
       if (seenRepositories.has(repoRoot)) throw new TypeError("Duplicate Iolaus homeRepo repository")
       seenRepositories.add(repoRoot)
       if (repo.guardIntegrationAncestry !== undefined && typeof repo.guardIntegrationAncestry !== "boolean") throw new TypeError("Iolaus homeRepo.guardIntegrationAncestry must be a boolean")
+      if (repo.worktrunk !== undefined && repo.worktrunk !== false && !worktrunkMode(repo.worktrunk)) throw new TypeError("Iolaus homeRepo repository worktrunk must be false or a mode")
       return { homeRoot, repoRoot, prodBranch: branch(repo.prodBranch, "prodBranch"), integrationBranch: branch(repo.integrationBranch, "integrationBranch"),
         ...(repo.containerDir === undefined ? {} : { containerDir: path(repo.containerDir, "containerDir", homeRoot) }),
+        ...(repo.worktrunk === undefined ? {} : { worktrunk: repo.worktrunk as false | WorktrunkMode }),
         ...(repo.guardIntegrationAncestry === undefined ? {} : { guardIntegrationAncestry: repo.guardIntegrationAncestry as boolean }) }
     })
   })
-  return { enabled: config.enabled !== false, repositories }
+  const worktrunk = parseWorktrunk(config.worktrunk)
+  return { enabled: config.enabled !== false, repositories, worktrunk: config.enabled === false ? { ...worktrunk, mode: "off" } : worktrunk }
 }
 
 function parseClaimReceipt(value: unknown): Options["claimReceipt"] {

@@ -6,6 +6,7 @@ import { DagRunnerError } from "./errors"
 import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagResolvedInput, DagSteerRequest, DagTurnIdentity, JsonValue, SessionReuseFallback } from "./types"
 import { ensureWorktree, nodeWorktree, type EnsuredWorktree } from "./worktree"
 import type { HomeRepoStore } from "../state/home-repo-store"
+import { summarizeHydration, type WorktreeHydrator } from "../homerepo/worktrunk"
 import { continuationPrompt, normalizedModel } from "./rescue"
 import { createQuiescence } from "./quiesce"
 import { canonicalProject } from "../shared/paths"
@@ -258,7 +259,7 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
  * model, and judge nodes as one `generate.text` call. A judge has no session,
  * so its ref encodes the reply and `wait` returns it without a host round trip.
  */
-export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined): DagRunner {
+export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined, options: { hydrateWorktree?: WorktreeHydrator } = {}): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
   const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean }>()
@@ -429,6 +430,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     // The session keeps its inputs entry; only the continue prompt is new.
     pendingPrompts.set(from.sessionID, { text: prefix + continuationPrompt(previous, input.node.model!) })
     return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory,
+      ...(from.worktreeHydration ? { worktreeHydration: from.worktreeHydration } : {}),
       ...(from.reusedFrom ? { reusedFrom: from.reusedFrom } : {}), ...(from.reuseFallback ? { reuseFallback: from.reuseFallback } : {}) }
   })
   return {
@@ -490,13 +492,15 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         if (input.continueFrom && (!input.continueFrom.directory || canonicalProject(input.continueFrom.directory) !== canonicalProject(target.path)))
           throw new Error(`Continuation directory does not match worktree: ${target.path}`)
         const ensured = ensureWorktree(base, target.path, target.branch, { store: input.homeRepoStore, basePin: input.node.basePin,
-          ownerKind: "flow", ownerKey: `${runID}:${input.node.id}`, existingOnly: Boolean(input.continueFrom) })
+          ownerKind: "flow", ownerKey: `${runID}:${input.node.id}`, existingOnly: Boolean(input.continueFrom), hydrate: options.hydrateWorktree })
         input.onWorktreeEnsured?.()
         return ensured
       }, catch: (cause) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), nodeID: input.node.id,
         nonRetryable: Boolean(input.node.basePin || input.continueFrom) }) }) : undefined
       const directory = tree?.path ?? base, prefix = tree ? worktreePrompt(tree, base) : ""
-      const provenance = tree?.baseRef ? { createdFromRef: tree.baseRef, createdFromOid: tree.baseOid } : {}
+      const worktreeHydration = summarizeHydration(tree?.hydration)
+      const provenance = { ...(tree?.baseRef ? { createdFromRef: tree.baseRef } : {}), ...(tree?.baseOid ? { createdFromOid: tree.baseOid } : {}),
+        ...(worktreeHydration ? { worktreeHydration } : {}) }
       if (input.continueFrom && switchModel && update && input.node.model !== undefined && input.identity)
         return { ...yield* resume(input, input.continueFrom, prefix), ...provenance }
       let reuseFallback: SessionReuseFallback | undefined

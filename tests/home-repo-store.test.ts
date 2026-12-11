@@ -224,15 +224,16 @@ test("homeRepo homes normalize relative and absolute paths into repository polic
   symlinkSync(home, homeAlias)
   const repo = { path: "../repo", prodBranch: "main", integrationBranch: "origin/dev", containerDir: "../future/tasks", guardIntegrationAncestry: true }
   const expected = { homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "origin/dev", containerDir: join(root, "future", "tasks"), guardIntegrationAncestry: true }
-  expect(parseOptions({}).homeRepo).toEqual({ enabled: true, repositories: [] })
-  expect(parseOptions({ homeRepo: false }).homeRepo).toEqual({ enabled: false, repositories: [] })
-  expect(parseOptions({ homeRepo: {} }).homeRepo).toEqual({ enabled: true, repositories: [] })
-  expect(parseOptions({ homeRepo: { enabled: false } }).homeRepo).toEqual({ enabled: false, repositories: [] })
-  expect(parseOptions({ homeRepo: { homes: [] } }).homeRepo).toEqual({ enabled: true, repositories: [] })
-  expect(parseOptions({ homeRepo: { homes: [{ root: home }] } }).homeRepo).toEqual({ enabled: true, repositories: [] })
-  expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [] }] } }).homeRepo).toEqual({ enabled: true, repositories: [] })
-  expect(parseOptions({ homeRepo: { homes: [{ root: homeAlias, repositories: [repo] }] } }).homeRepo).toEqual({ enabled: true, repositories: [expected] })
-  expect(parseOptions({ homeRepo: { enabled: false, homes: [{ root: home, repositories: [{ ...repo, path: join(alias, "repo"), containerDir: join(alias, "future", "tasks") }] }] } }).homeRepo).toEqual({ enabled: false, repositories: [expected] })
+  const worktrunk = { mode: "copy-ignored" as const, requireInclude: true, timeoutMs: 60_000 }, off = { ...worktrunk, mode: "off" as const }
+  expect(parseOptions({}).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
+  expect(parseOptions({ homeRepo: false }).homeRepo).toEqual({ enabled: false, repositories: [], worktrunk: off })
+  expect(parseOptions({ homeRepo: {} }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
+  expect(parseOptions({ homeRepo: { enabled: false } }).homeRepo).toEqual({ enabled: false, repositories: [], worktrunk: off })
+  expect(parseOptions({ homeRepo: { homes: [] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
+  expect(parseOptions({ homeRepo: { homes: [{ root: home }] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
+  expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [] }] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
+  expect(parseOptions({ homeRepo: { homes: [{ root: homeAlias, repositories: [repo] }] } }).homeRepo).toEqual({ enabled: true, repositories: [expected], worktrunk })
+  expect(parseOptions({ homeRepo: { enabled: false, homes: [{ root: home, repositories: [{ ...repo, path: join(alias, "repo"), containerDir: join(alias, "future", "tasks") }] }] } }).homeRepo).toEqual({ enabled: false, repositories: [expected], worktrunk: off })
   expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [{ path: main }] }, { root, repositories: [{ path: "repo", guardIntegrationAncestry: false }] }] } }).homeRepo.repositories).toEqual([
     { homeRoot: home, repoRoot: main, prodBranch: undefined, integrationBranch: undefined },
     { homeRoot: root, repoRoot: main, prodBranch: undefined, integrationBranch: undefined, guardIntegrationAncestry: false },
@@ -281,7 +282,7 @@ test("loadGlobalConfig validates and round-trips nested homeRepo policy", () => 
   const config = { homeRepo: { enabled: true, homes: [{ root: home, repositories: [{ path: "../repo", prodBranch: "main", integrationBranch: "dev", containerDir: "../repo-wt", guardIntegrationAncestry: true }] }] } }
   writeFileSync(join(home, "iolaus.json"), JSON.stringify(config))
   expect(loadGlobalConfig(home)).toEqual(config)
-  expect(parseOptions(loadGlobalConfig(home)).homeRepo).toEqual({ enabled: true, repositories: [
+  expect(parseOptions(loadGlobalConfig(home)).homeRepo).toEqual({ enabled: true, worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60_000 }, repositories: [
     { homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "dev", containerDir: join(root, "repo-wt"), guardIntegrationAncestry: true },
   ] })
 })

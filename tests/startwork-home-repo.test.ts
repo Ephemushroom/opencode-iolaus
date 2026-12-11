@@ -45,6 +45,23 @@ function fixture() {
   return { root, home, repoA, repoB, references, databasePath: join(root, "state.db") }
 }
 type Fixture = ReturnType<typeof fixture>
+
+test("start-work hydrates new checkouts only and returns nonfatal hydration for tracing", () => {
+  const f = fixture()
+  writePlan(f.home, [ticketText("repo-a")])
+  let calls = 0
+  const hydrateWorktree = (target: string, main: string) => {
+    calls++; expect(main).toBe(f.repoA); expect(git(target, "branch", "--show-current")).toBe("iolaus/cross-sync")
+    return { provider: "worktrunk" as const, status: "partial" as const, durationMs: 1, hooks: { preStart: { ok: false, error: "approval needed" } } }
+  }
+  const run = () => prepareStartWork(plan(f.home), f.home, args("--worktree"), f.references, { hydrateWorktree })
+  const first = run()
+  expect(first.hydrations.get(first.deliveries[0].directory)?.status).toBe("partial")
+  expect(run().hydrations.size).toBe(0)
+  writePlan(f.home, [`${ticketText("repo-a")}**Worktree:** branch:iolaus/cross-sync\n`])
+  expect(prepareStartWork(plan(f.home), f.home, args(), f.references, { hydrateWorktree }).hydrations.size).toBe(0)
+  expect(calls).toBe(1)
+})
 const ticketText = (repo?: string, blocked = "None") => `# Slice\n**Blocked by:** ${blocked}\n${repo === undefined ? "" : `**Repo:** ${repo}\n`}- [ ] works\n`
 function writePlan(directory: string, tickets: readonly string[], slug = "cross-sync"): void {
   const path = join(directory, ".iolaus/plans", slug)

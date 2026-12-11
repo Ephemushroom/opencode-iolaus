@@ -1,0 +1,41 @@
+{
+  "total": 1,
+  "runs": [
+    {
+      "runID": "aa96a94d-7676-4ebc-84e9-0b1309aca30a",
+      "name": "Worktrunk provenance",
+      "generation": 1,
+      "status": "completed",
+      "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo",
+      "reference": "repo",
+      "createdAt": 1796976477904,
+      "updatedAt": 1796976480136,
+      "nodes": [
+        {
+          "id": "work",
+          "title": "QA:worker",
+          "status": "completed",
+          "kind": "agent",
+          "agent": "quick",
+          "model": "openai/gpt-5.5",
+          "attempt": 1,
+          "dependsOn": [],
+          "task": "QA:worker",
+          "sessionID": "ses_d9bdaf2bcffefyBkK0ZoV6OZNt",
+          "result": "{\"text\":\"QA_DONE worker\"}",
+          "resultAttempt": 1,
+          "directory": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/repo-wt/iolaus-aa96a94d-work",
+          "worktree": true,
+          "branch": "iolaus/aa96a94d-work",
+          "createdFromRef": "origin/main",
+          "createdFromOid": "8269e6e07e535fce90ede6d66891a5b9776df608",
+          "worktreeHydration": {
+            "provider": "worktrunk",
+            "status": "failed",
+            "error": "spawnSync /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/homerepo-worktrunk/.iolaus/evidence/homerepo-worktrunk/sandbox-timeout-XtgJTQ/wt.cjs ETIMEDOUT"
+          }
+        }
+      ]
+    }
+  ]
+}

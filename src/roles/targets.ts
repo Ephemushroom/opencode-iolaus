@@ -10,6 +10,7 @@ import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from ".
 import { inspectRepository, inspectWorktreeAt, isAncestor, listWorktrees, localBranchExists, proposedPrHistory, resolveBaseRef, validateBranchName, type RepositoryInfo } from "../homerepo/git"
 import { canonicalProject, canonicalTargetPath } from "../shared/paths"
 import type { HomeRepoStore } from "../state/home-repo-store"
+import type { WorktreeHydrationResult, WorktreeHydrator } from "../homerepo/worktrunk"
 import type { Plan, PlanTicket } from "./plan"
 import { compilePlan, gitHead, type Delivery, type StartWorkArgs } from "./startwork"
 
@@ -31,7 +32,8 @@ export interface PlanTargets {
   readonly tickets: ReadonlyMap<string, PlanRepository>
 }
 
-interface PreparationOptions {
+export interface PreparationOptions {
+  readonly hydrateWorktree?: WorktreeHydrator
   readonly store?: HomeRepoStore
   readonly repositories?: readonly HomeRepoRepositoryConfig[]
   readonly claimID?: string
@@ -140,6 +142,7 @@ function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs,
 
 export function prepareStartWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[] = [], options: PreparationOptions = {}): DagPlanTargets & {
   readonly definition: DagDefinition; readonly deliveries: readonly Delivery[]; readonly releaseClaims: () => void
+  readonly hydrations: ReadonlyMap<string, WorktreeHydrationResult>
 } {
   const owner = canonicalProject(directory), groups = groupTickets(plan, owner, references)
   const targetAware = Boolean(args.baseRef) || plan.tickets.some((ticket) => ticket.repo !== undefined || ticket.worktree !== undefined || ticket.baseRef !== undefined)
@@ -173,10 +176,13 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
         throw new Error(`Borrowed checkout changed before reservation: ${target.directory}`)
     }
     const manifests: PlanTargetManifest[] = [], repositories: PlanRepository[] = [], tickets = new Map<string, PlanRepository>()
+    const hydrations = new Map<string, WorktreeHydrationResult>()
     for (const { group, target, claimID } of targets) {
       let { delivery, worktreeGitDir } = target
       if (delivery?.ownership === "created") {
-        const ensured = ensureWorktree(group.directory, target.directory, delivery.branch, target.basePin ? { basePin: target.basePin, store, ownerKind: "plan", ownerKey: claimID } : undefined)
+        const ensured = ensureWorktree(group.directory, target.directory, delivery.branch, { hydrate: options.hydrateWorktree,
+          ...(target.basePin ? { basePin: target.basePin, store, ownerKind: "plan" as const, ownerKey: claimID } : {}) })
+        if (ensured.hydration) hydrations.set(target.directory, ensured.hydration)
         const live = inspectWorktreeAt(target.directory, false)
         if (!live || live.role !== "linked" || live.commonDir !== group.identity || live.topLevel !== target.directory || live.branch !== delivery.branch || !live.headOid
           || live.worktreeGitDir !== ensured.worktreeGitDir || (target.basePin && live.headOid !== target.basePin.oid)) throw new Error(`Created worktree changed: ${target.directory}`)
@@ -203,6 +209,6 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
     const deliveries = repositories.flatMap((target) => target.delivery ? [target.delivery] : [])
     const definition = targetAware ? compilePlan(plan, undefined, undefined, { planRoot: owner, parallel: args.parallel ?? false, repositories, tickets }, args)
       : compilePlan(plan, repositories[0].base, deliveries[0], undefined, args)
-    return { definition, deliveries, manifests, claimIDs, releaseClaims }
+    return { definition, deliveries, manifests, claimIDs, releaseClaims, hydrations }
   } catch (error) { releaseClaims(); throw error }
 }
