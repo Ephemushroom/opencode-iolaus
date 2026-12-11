@@ -10,13 +10,13 @@
                                                                                                                                              ▼ Iolaus                       ⏸ 1
      QA_OWNER_shared
                                                                                                                                              ╭─────────────────────────────────╮
-     Sisyphus · GPT-5.5 · 340ms · 5000.0 tok/s                                                                                               │  ◈ Flow   ⏸ 4/5              6s │
+     Sisyphus · GPT-5.5 · 374ms · 5000.0 tok/s                                                                                               │  ◈ Flow   ⏸ 4/5              6s │
                                                                                                                                              │ Shared worktree header          │
-     ◈ Instructions updated: api/iolaus.state                                                                                                │  ⎇ iolaus/e2debe2e-a   @repo-a  │
+     ◈ Instructions updated: api/iolaus.state                                                                                                │  ⎇ iolaus/93656e61-a   @repo-a  │
                                                                                                                                              │ Review passed                   │
      QA_OWNER_shared                                                                                                                         │─────────────────────────────────│
                                                                                                                                              │ ⏸ ◇ accept                  a/r │
-     Sisyphus · GPT-5.5 · 22ms · 5000.0 tok/s                                                                                                │ ✓ ◎ QA_NODE:shared1             │
+     Sisyphus · GPT-5.5 · 27ms · 5000.0 tok/s                                                                                                │ ✓ ◎ QA_NODE:shared1             │
                                                                                                                                              │ ✓ ◎ QA_NODE:shared2             │
                                                                                                                                              │ ✓ ◎ QA_NODE:shared3             │
                                                                                                                                              │ +1 more                         │
@@ -41,5 +41,5 @@
   ┃
   ┃  Sisyphus · GPT-5.5 OpenAI
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/tui-sidebar-redes…/.iolaus/evidence/tui-sidebar-redesign/qa-home-repo/sandbox-bLmNjZ/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-bLmNjZ/project:main
+  /…/tui-sidebar-redes…/.iolaus/evidence/tui-sidebar-redesign/qa-home-repo/sandbox-Xl14Qo/project:main  15 (0%) · $0.00  ctrl+p commands    /…/qa-hom…/sandbox-Xl14Qo/project:main
 

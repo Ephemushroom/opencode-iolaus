@@ -1,36 +1,35 @@
 # Scheme C Sidebar Verification
 
-Verdict: **PASS**. Implemented and exercised in the `tui-sidebar-redesign` worktree.
-Host: **OpenCode v2.5.1**, macOS arm64. Bun: **1.4.5**. No commit or push performed.
+Verdict: **PASS**. Implemented and re-verified after merging latest `dev` (`cc5e891`) in the `tui-sidebar-redesign` worktree.
+Host: **OpenCode v2.5.1**, macOS arm64. Bun: **1.4.5**.
 
 ## Final Build
 
-SHA-256 of the artifacts used by the final live QA runs:
+SHA-256 of the post-merge artifacts used by the final live QA runs:
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `dist/index.js` | `dfa0e0e10d2a48f2c9511dd47af38681ea5193be1f7fa5d20c74c7659875212b` |
-| `dist/prompts.js` | `b20a6a03b37fbf4b07c4f5972fcea281e4cfff0a54330b6ad8cdf33d42f46433` |
-| `dist/tui.js` | `f47bc4b6e725d4fbba4204cdf7f8ecb946306a1ca27b84a5949041bff72f72be` |
+| `dist/index.js` | `7e937220ee1f5b75d2d025347d10d535575a676a3dd157c67698c5a9b051ac00` |
+| `dist/prompts.js` | `5de464fa74a1a6aae24751f13936b9d0a99934953b1023d8b19e7dc9e05f71ae` |
+| `dist/tui.js` | `b764e7560461e09b0d5ecdb8603bc0b6bedd7bb52ca85e640b22b4ce44b063b5` |
 
 ## Commands And Verdicts
 
-All commands ran from the worktree root and exited zero.
+All commands ran from the worktree root after merging `dev` and exited zero.
 
 | Command | Result | Receipt |
 | --- | --- | --- |
 | `bun install --frozen-lockfile` | PASS, first task command; 299 packages installed | Tool execution |
-| `bun run typecheck` | PASS | [typecheck.log](typecheck.log) |
-| `bun run check:package` | PASS, build and export/singleton integrity | [package.log](package.log) |
-| `bun test` | **1174 pass, 0 fail**, 282391 expectations across 56 files | [tests.log](tests.log) |
-| `bun test tests/tui-view.test.ts tests/tui-dialog-modules.test.ts` | **71 pass, 0 fail**, 4128 expectations | Tool execution |
-| `bun pm pack --dry-run` | PASS, 8 packaged files | [pack.log](pack.log) |
+| `bun run typecheck` | PASS | Tool execution |
+| `bun run check:package` | PASS, build and export/singleton integrity | Tool execution |
+| `bun test` | **1180 pass, 0 fail**, 295342 expectations across 56 files | Tool execution |
+| `bun pm pack --dry-run` | PASS, 8 packaged files (2.35 MB unpacked) | Tool execution |
 | `node script/qa-tui.mjs .iolaus/evidence/tui-sidebar-redesign/qa-tui` | PASS | [receipt](qa-tui/receipt.json) |
 | `node script/qa-tui-responsive.mjs .iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive` | PASS, 17 recorded checks | [receipt](qa-tui-responsive/receipt.json) |
 | `node script/qa-flow-session-fixes.mjs .iolaus/evidence/tui-sidebar-redesign/qa-flow-session-fixes` | PASS, 21 checks | [receipt](qa-flow-session-fixes/receipt.json) |
 | `node script/qa-home-repo.mjs .iolaus/evidence/tui-sidebar-redesign/qa-home-repo` | PASS, 14 checks | [receipt](qa-home-repo/receipt.json) |
 | `IOLAUS_QA_SIDEBAR_EVIDENCE=.iolaus/evidence/tui-sidebar-redesign/renderer bun --preload @opentui/solid/preload tests/fixtures/sidebar-render.tsx` | PASS, 24 theme/width/protocol combinations plus interaction/error cases | [samples](renderer/renderer-samples.txt) |
-| `node --check` on the three edited QA scripts; `git diff --check` | PASS | Tool execution |
+| `git diff --check` | PASS | Tool execution |
 
 ## Visual And Interaction Evidence
 

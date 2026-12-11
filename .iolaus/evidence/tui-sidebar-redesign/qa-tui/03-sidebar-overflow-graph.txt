@@ -1,15 +1,15 @@
- ⠇ IOLAUS_TUI_QA_DONE            +
+ ⠸ IOLAUS_TUI_QA_DONE            +
                                                                                                                                   ┃                          ┃
   ┃                                                                                                                     IOLAUS_TUI┃  Copied to clipboard  x  ┃
   ┃                                                                                                                                                          ┃
   ┃   ‹ All flows                                                                                                                                        ✕
-     ⏸ plan-review: IOLAUS_TUI_TASK  ━━━━━━ 4/6 · gen 2 · waiting approval · 2s · Review passed 2/3
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     ⏸  ◈ Flow  plan-review: IOLAUS_TUI_TASK  ━━━━━━ 4/6 · gen 2 · waiting approval · 2s · Review passed 2/3
      Awaiting approval: approve · Approve the plan
 
-                                                         │ Write the plan                           │
-                                                         │ ◎ prometheus                             │                                                     ▄
-                                                         ╰──────────────────────────────────────────╯                                                     █
-                                                                              │                                                                           █
+                                                         │ ◎ prometheus                             │
+                                                         ╰──────────────────────────────────────────╯
+                                                                              │                                                                           ▄
                                                                               ▼                                                                           █
                                                          ╭─ ✗ Review failed #1 ─────────────────────╮                                                     █
                                                          │   review                               ⚖ │                                                     █
@@ -31,7 +31,7 @@
                                                          │ ◎ momus                                  │                                                     █
                                                          ╰──────────────────────────────────────────╯                                                     █
                                                                               │                                                                           █
-                                                                              ▼                                                                           ▀
+                                                                              ▼                                                                           █
                                                          ┏━ ⏸ Waiting approval ━━━━━━━━━━━━━━━━━━━━━┓
                                                          ┃ › approve                              ◇ ┃
                                                          ┃ Approve the plan                         ┃
@@ -41,5 +41,5 @@
   ┃  ↑/↓ select · Enter/click details · a approve · r reject · c cancel · Bksp list · PgUp/PgDn scroll · Esc close
   ┃
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-   ⬝⬝⬝⬝■■■■ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qa-tui/sandbox-IwXR6s/project:main
+   ■⬝⬝⬝⬝⬝⬝⬝ esc interrupt                                                           15 (0%) · $0.00  ctrl+p commands    /…/qa-tui/sandbox-z7gYY4/project:main
 

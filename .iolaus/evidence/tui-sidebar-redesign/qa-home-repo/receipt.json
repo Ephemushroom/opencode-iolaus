@@ -37,10 +37,10 @@
     {
       "name": "parallel reference worktrees and downstream fan-in",
       "verdict": "PASS",
-      "runID": "e2debe2e-de37-4d2e-89c1-16dba63b08c9",
+      "runID": "93656e61-2eaa-4507-9045-38632ff83a09",
       "locations": {
-        "a": "<sandbox>/repo-a-wt/iolaus-e2debe2e-a",
-        "b": "<sandbox>/repo-b-wt/iolaus-e2debe2e-b"
+        "a": "<sandbox>/repo-a-wt/iolaus-93656e61-a",
+        "b": "<sandbox>/repo-b-wt/iolaus-93656e61-b"
       }
     },
     {
@@ -69,12 +69,12 @@
       "name": "shared-worktree hoisted header, deduplicated cards and narrow fallback",
       "verdict": "PASS",
       "themeMode": "dark",
-      "runID": "ebf9a3ec-1c1f-4e85-ab22-28ec1f10c71b"
+      "runID": "97e88fea-bc14-4dd6-8ed0-6703af8e533b"
     }
   ],
   "processes": [
     {
-      "pid": 82722,
+      "pid": 24978,
       "closed": true,
       "groupGone": true
     }

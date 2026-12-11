@@ -86,15 +86,15 @@
       "tools": []
     },
     {
+      "node": "3",
+      "tools": []
+    },
+    {
       "node": "2",
       "tools": []
     },
     {
       "node": "4",
-      "tools": []
-    },
-    {
-      "node": "3",
       "tools": []
     },
     {
@@ -294,33 +294,33 @@
     "mockClosed": true,
     "tmuxStopped": true,
     "trackedPIDs": [
-      71204,
-      71129
+      12793,
+      12718
     ],
     "forcedCleanup": [],
     "survivors": []
   },
   "isolation": {
     "standalone": true,
-    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home",
-    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/config",
-    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/project",
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/config",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/project",
     "databases": {
       "atStart": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db-wal"
       ],
       "atEnd": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-x8qw8L/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-sidebar-redesign/.iolaus/evidence/tui-sidebar-redesign/qa-tui-responsive/sandbox-u0I0ka/home/.iolaus/iolaus.db-wal"
       ]
     },
     "inheritedEnvironment": [
