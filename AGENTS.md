@@ -746,6 +746,14 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
+  `sidebar.tsx` owns Scheme C Capsule Cards: a full-row local collapse toggle with active-count pill or compact
+  running/waiting/history summary, neutral rounded active frames, raised K1/P1/title/clock headers, shared worktree
+  capsules and every non-pending review summary. Only intervention/failure borders carry semantic color. Node bodies
+  show the first four `orderNodes` entries with surface-composited model icons and a clickable `+N more` remainder.
+  Recent shows at most three raised two-line cards with meaningful Calls titles, fixed compact durations, K1/P1 pills,
+  truncatable review summaries and width-budgeted family icons. Hover surfaces and text are contrast-calibrated;
+  collapse hides cards and ES1 without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
+  34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
   ES1 is a full-width raised, hoverable sidebar entry: `◈ All flows <total>` with one right-aligned shortcut and chevron.
   ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.
   H3 leads the All flows dialog with the F2 raised segmented tray (`All`, `Flows`, `Calls`, each with loaded counts)
@@ -755,7 +763,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   clocks align separately at the right. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
-  Kind/progress badges in the list and Composer, and the RunHeader K1 kind badge, use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
+  Kind/progress badges in the list, sidebar and Composer, and the RunHeader K1 kind badge, use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
   area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel, optically centered vertically with integer pill edges and horizontally by ink bounds. Pixel column budgets follow snug glyph
   metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
   Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
@@ -781,7 +789,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   clock and non-pending review in L2: natural-width title and metadata inline left-aligned with a two-cell gap,
   shared worktree capsules right-aligned separately. Narrow headers fall back to a full-width title row and a
   metadata row with optional right-aligned capsules. Dialog Calls titles use the first meaningful task,
-  with a muted batch-ID suffix at widths >=100 unless already in the title; sidebar labels and twelve-cell sidebar progress stay unchanged.
+  with a muted batch-ID suffix at widths >=100 unless already in the title; the sidebar uses meaningful titles and K1/P1 capsules as well.
   Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
   C2 (`composer-line.tsx`) appears only with active runs and hidden sidebar: status glyph, K1 kind capsule, bold neutral title,
   P1 progress capsule, optional nonduplicate activity and right-aligned clock. Calls use meaningful task titles. Running clocks

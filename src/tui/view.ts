@@ -622,6 +622,70 @@ export function partitionRuns(runs: readonly DagViewRun[], history = 3): { reado
   return { active, finished: done.slice(0, history), hidden: Math.max(0, done.length - history) }
 }
 
+export const SIDEBAR_MAX_VISIBLE_NODES = 4
+
+export function sidebarRunStatus(run: DagViewRun): string {
+  if (run.status === "failed" || run.status === "rejected") return "failed"
+  if (pendingQuestionCount(run)) return "waiting_input"
+  if (pendingGateCount(run)) return "waiting_approval"
+  if (hostPromptCount(run)) return "host_prompt"
+  return run.status
+}
+
+export function sidebarActiveIndicator(runs: readonly DagViewRun[]) {
+  const active = runs.filter(isActiveRun)
+  const priority = ["failed", "waiting_input", "waiting_approval", "host_prompt", "paused", "running"]
+  const first = active.toSorted((left, right) => priority.indexOf(sidebarRunStatus(left)) - priority.indexOf(sidebarRunStatus(right)))[0]
+  return first ? { ...runProgressDisplay(first), text: String(active.length) } : undefined
+}
+
+export function sidebarCollapsedSummary(runs: readonly DagViewRun[], total: number): string {
+  const active = runs.filter(isActiveRun)
+  const waiting = active.filter((run) => hasActionableRun(run)).length
+  return waiting ? `${waiting} waiting · ${total}` : active.length ? `${active.length} running · ${total}` : total ? String(total) : "idle"
+}
+
+export function sidebarCardBorderColor(run: DagViewRun, theme: DagTheme, mode: ThemeMode): RGBA {
+  const status = sidebarRunStatus(run)
+  if (status === "host_prompt") return calibratedTheme(theme, mode).text.feedback.warning.base
+  if (["failed", "waiting_input", "waiting_approval"].includes(status)) return statusColor(status, theme, mode)
+  return theme.border?.base ?? theme.text.muted
+}
+
+export function sidebarVisibleNodes(run: DagViewRun) {
+  const ordered = orderNodes(run)
+  return { nodes: ordered.slice(0, SIDEBAR_MAX_VISIBLE_NODES), hidden: Math.max(0, ordered.length - SIDEBAR_MAX_VISIBLE_NODES) }
+}
+
+export function sidebarActiveClock(run: DagViewRun, now: number): string {
+  return runListClock(run, now, true)
+}
+
+export function sidebarRecentModelFamilies(run: DagViewRun): string[] {
+  const seen = new Set<string>()
+  return run.nodes.flatMap((node) => {
+    const family = node.kind === "gate" ? undefined : resolveModelFamily(node.model)
+    if (!family || seen.has(family)) return []
+    seen.add(family)
+    return [node.model]
+  }).slice(0, 3)
+}
+
+export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: boolean) {
+  const remaining = Math.max(0, width - kindWidth - 1 - progressWidth)
+  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, remaining - (review ? 19 : 2)) / 2))
+  return { icons, reviewWidth: review ? Math.max(0, remaining - icons * 2 - (icons ? 1 : 0) - 1) : 0 }
+}
+
+export function sidebarSurfaceTheme(theme: DagTheme, mode: ThemeMode, base = theme.background?.base): DagTheme {
+  const surface = { ...theme, background: base ? { base } : undefined }
+  return calibratedTheme({ ...surface, text: { ...theme.text,
+    base: calibrateColor(theme.text.base, surface, mode),
+    muted: calibrateColor(theme.text.muted, surface, mode),
+    faint: calibrateColor(theme.text.faint ?? theme.text.muted, surface, mode),
+  } }, mode)
+}
+
 /** A live clock only while the run is active; a finished run shows its fixed duration. */
 export function runClock(run: DagViewRun, now: number): string {
   if (run.status === "running") return `running ${elapsed(run.createdAt, now) || "0s"}`
