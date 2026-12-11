@@ -1,0 +1,1258 @@
+[
+  {
+    "name": "opus-5-5: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-5-5: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "opus-4-8-gateway: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-6-astra: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: host skill visibility and priority reach the prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "gpt-5-5: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-astra: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: dedicated execution-only completion contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: dedicated execution-only completion contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "junior-6.2-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-astra: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "sisyphus-6-2-sol: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-astra: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-6-2-sol: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-opus: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-sonnet: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-haiku: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "hephaestus-unknown: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-astra: planner doctrine is real content",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus-opus: planner doctrine is real content",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-opus: keyword \"ultrawork\" injects the flow mandate",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mass-ulw-astra: keyword \"mass-ulw\" injects the flow mandate",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gpt: keyword \"ultrawork\" injects the flow mandate",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: ordinary owner gets delegation routing, explicit mode keeps its template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: carries the flow rule",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-gemini: keyword \"ultrawork\" injects the flow mandate",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "ulw-native-build: keyword \"ultrawork\" injects the flow mandate",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-explore: delegation prose matches denied tools",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-librarian: delegation prose matches denied tools",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "non-delegating-multimodal-looker: delegation prose matches denied tools",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gpt-5.5: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gpt-5.5: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gpt-5.5: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gpt-5.5: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gpt-5.5: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gemini-4: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gemini-4: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gemini-4: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gemini-4: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-gemini-4: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-unknown-model: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-unknown-model: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-unknown-model: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-unknown-model: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-unknown-model: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-4-7: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-4-7: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-4-7: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-4-7: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-4-7: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-5-5: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-5-5: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-5-5: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-5-5: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "atlas-claude-opus-5-5: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: adviser identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-astra-oracle: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: owner identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-owner: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: planner identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-fable-planner: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: owner identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-opus-owner: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: owner identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-owner: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: autonomous-worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-hephaestus: worker contract, not orchestration",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: names the model it runs on",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-explore: delegation prose matches denied tools",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-junior: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-visual-engineering: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-junior: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-carbon-quick: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: intent analysis needs no public template",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-junior: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-neon-deep-low: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: real session renders a prompt",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: actual agent turn uses the configured model and mock wire",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: worker identity and tool contract",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: carries no tool this harness does not register",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: prompts omit upstream branding",
+    "verdict": "PASS"
+  },
+  {
+    "name": "audit-hydrogen-writing: native and home bindings appear once",
+    "verdict": "PASS"
+  },
+  {
+    "name": "prometheus: the planner prompt is identical on every model",
+    "verdict": "PASS"
+  },
+  {
+    "name": "host state untouched",
+    "verdict": "PASS"
+  },
+  {
+    "name": "mock protocol",
+    "verdict": "PASS"
+  }
+]

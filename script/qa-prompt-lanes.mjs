@@ -172,6 +172,7 @@ const SCENARIOS = [
     { name: `audit-${model}-junior`, agent: "sisyphus-junior", model: `bryan/gemini-4-${model}`, audit: "worker" },
     { name: `audit-${model}-${category}`, agent: category, model: `bryan/gemini-4-${model}`, audit: "worker", category },
   ]),
+  { name: "audit-hydrogen-writing", agent: "writing", model: "bryan/gemini-4-hydrogen", audit: "worker", category: "writing" },
 ]
 
 const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|LspDiagnostics|LspGotoDefinition|LspFindReferences|LspSymbols|AstGrepSearch|LINE#ID|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa|\bapply_patch\b|\blsp\s+(?:clean|checks)\b|\bcreate todos\b|\bvia Bash\b|\bUse Bash\b/i
@@ -220,6 +221,12 @@ function checkAuditTurn(scenario, { tools, instructions }) {
         const contract = body.match(/<Category_Context name="visual-engineering">([\s\S]*?)<\/Category_Context>/)?.[1]
         assert.ok(contract?.includes("DESIGN.md") && contract.includes("skill({id})") && contract.includes("prefers-reduced-motion"), "visual-engineering contract missing")
         assert.match(contract, /rendered result.*target surface/)
+      }
+      if (category === "writing") {
+        const contract = body.match(/<Category_Context name="writing">([\s\S]*?)<\/Category_Context>/)?.[1]
+        assert.ok(contract?.includes("skill({id})"), "writing contract missing skill({id})")
+        assert.match(contract, /requested language.*code identifiers/)
+        assert.match(contract, /verifying every named path.*repository or primary sources/)
       }
       assert.ok(!tools.includes("subagent"), "worker was advertised native delegation")
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
