@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import http from "node:http"
-import { homedir, tmpdir } from "node:os"
+import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { cellStyle, contrast } from "./qa-tui-controls.mjs"
@@ -17,7 +17,7 @@ mkdirSync(evidence, { recursive: true })
 const themeMode = process.env.IOLAUS_QA_THEME ?? "dark"
 assert.ok(themeMode === "light" || themeMode === "dark")
 
-const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-tui-homerepo-qa-")))
+const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const project = join(sandbox, "home-repo"), single = join(sandbox, "single-repo")
 const repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b")
 const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
@@ -97,6 +97,7 @@ try {
   const oidB = initRepo(repoB, "repo-b")
   // Make repo-a main off-prod and dirty, plus add a linked worktree and a stale binding
   git(repoA, "switch", "-c", "feat/wip-main")
+  git(repoA, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "ahead")
   writeFileSync(join(repoA, "README.md"), "dirty main\n")
   const wtLive = join(sandbox, "repo-a-wt/live")
   git(repoA, "worktree", "add", "-b", "task/live", wtLive, oidA)
@@ -106,6 +107,9 @@ try {
   writeFileSync(join(repoB, "extra.txt"), "ahead\n")
   git(repoB, "add", ".")
   git(repoB, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "-qm", "ahead")
+  mkdirSync(join(repoA, ".jj"))
+  writeFileSync(join(repoA, ".worktreeinclude"), "node_modules\n")
+  writeFileSync(join(repoA, ".git/info/exclude"), ".jj/\n.worktreeinclude\n")
 
   writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { "repo-a": { path: repoA }, "repo-b": { path: repoB } } }))
 
@@ -119,7 +123,7 @@ try {
   writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({
     mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false, referenceMcp: false,
-    homeRepo: { homes: [{ root: project, repositories: [{ path: repoA, prodBranch: "main" }, { path: repoB, prodBranch: "main" }] }] },
+    homeRepo: { homes: [{ root: project, repositories: [{ path: repoA, prodBranch: "main", tags: ["api"] }, { path: repoB, prodBranch: "main" }] }] },
     models: { agents: { sisyphus: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } },
   }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
@@ -165,6 +169,7 @@ try {
   const workNode = run.nodes.find((n) => n.id === "work")
   assert.equal(workNode.createdFromRef, "origin/main")
   assert.equal(workNode.createdFromOid, oidB)
+  git(repoB, "update-ref", "refs/remotes/origin/main", git(repoB, "rev-parse", "HEAD"))
 
   // Seed one live binding and one stale binding in sandbox iolaus.db for repo-a
   const dbPath = join(iolaus, "iolaus.db")
@@ -172,11 +177,19 @@ try {
   const sql = `
     INSERT OR REPLACE INTO home_worktree_bindings VALUES ('${project}', '${commonA}', 'task', 'live', '${wtLive}', 'task/live', '${wtLiveGitDir}', '${owner}', 1000);
     INSERT OR REPLACE INTO home_worktree_bindings VALUES ('${project}', '${commonA}', 'plan', 'old-plan', '${join(sandbox, "repo-a-wt/gone")}', 'iolaus/old-plan', '${join(commonA, "worktrees/gone")}', '${owner}', 1001);
+    INSERT INTO worktree_sets VALUES ('qa-set', '${project}', 'live', 'task/live', '${owner}', 'active', 1000, 1000);
+    INSERT INTO worktree_creations VALUES ('qa-creation', '${commonA}', '${wtLive}', 'task/live', 'manual', 'live', 'origin/main', '${oidA}', 'created', '${wtLiveGitDir}', 1000, 1000);
+    INSERT INTO worktree_set_members VALUES ('qa-set', 'qa-creation', '${commonA}');
   `
   execFileSync("sqlite3", [dbPath, sql])
+  const homeView = (await api("POST", "/api/rpc/iolaus-dag/homeRepo", { input: { sessionID: owner } })).output
+  assert.deepEqual(homeView.repositories.find(repo => repo.alias === "repo-a").tags, ["api"])
+  assert.equal(homeView.repositories.find(repo => repo.alias === "repo-a").worktrunkReady, true, "real Worktrunk binary is available")
+  writeFileSync(join(evidence, "home-repo-rpc.json"), JSON.stringify(homeView, null, 2))
 
   // Also create a single-repo session to verify zero Worktrees clutter in non-Home-Repo workspaces
   const singleOwner = (await api("POST", "/api/session", { agent: "sisyphus", location: { directory: single } })).data.id
+  const freshOwner = (await api("POST", "/api/session", { agent: "sisyphus", location: { directory: project } })).data.id
 
   // Stop background serve before standalone TUI takes over
   try { process.kill(-server.pid, "SIGTERM") } catch {}
@@ -195,6 +208,9 @@ try {
   await until(() => pane().includes("Pinned base QA") && /⎇ Worktrees 2 +ctrl\+x h ›/.test(pane()), "Home Repo sidebar entry")
   trackTui()
   writeFileSync(join(evidence, "01-sidebar.txt"), pane())
+  const sidebar = pane().split("\n")
+  assert.equal(sidebar.find(line => line.includes("All flows")).indexOf("◈"), sidebar.find(line => line.includes("Worktrees 2")).indexOf("⎇"))
+  assert.match(pane(), /▼ Iolaus/)
   results.push({ name: "Home Repo sidebar renders symmetric Worktrees count without truncation", verdict: "PASS" })
 
   // 2. Open HomeRepoDialog via <leader>h (C-x h)
@@ -206,7 +222,11 @@ try {
   writeFileSync(join(evidence, "02-homerepo-dialog.txt"), dialogText)
   writeFileSync(join(evidence, "02-homerepo-dialog.ansi"), dialogAnsi)
   assert.doesNotMatch(dialogText, /\bclean\b|\blinked\b|\boutside\b/, "No noisy default tags or false main-outside warnings")
-  assert.match(dialogText, /@repo-a · main · ⚠ main on feat\/wip-main · main dirty\(1\)/)
+  assert.match(dialogText, /@repo-a · main · jj · wt · ⚠ main on feat\/wip-main · main dirty\(1\)/)
+  assert.match(dialogText, /set:live/)
+  assert.match(dialogText, /↑1/)
+  assert.match(dialogText, /↓1/)
+  assert.doesNotMatch(dialogText, /task:live|↑0|↓0|no-wt/)
   assert.match(dialogText, /task\/live/)
   assert.match(dialogText, /stale/)
   const activeTabStyle = cellStyle(dialogAnsi, "All ")
@@ -242,10 +262,11 @@ try {
   keys("Enter")
   await until(() => pane().includes("Pinned base QA") && pane().includes("Pinned worker"), "Flow dialog opened")
   keys("Enter")
-  await until(() => pane().includes("Node details") && pane().includes(`origin/main (${oidB.slice(0, 7)})`), "NodeDetails Base provenance row")
+  await until(() => pane().includes("Node details") && pane().includes(`origin/main @ ${oidB.slice(0, 7)}`), "NodeDetails Base provenance row")
   writeFileSync(join(evidence, "05-node-details-base.txt"), pane())
   writeFileSync(join(evidence, "05-node-details-base.ansi"), ansiPane())
-  assert.match(pane(), new RegExp(`Base +origin/main \\(${oidB.slice(0, 7)}\\)`))
+  assert.match(pane(), new RegExp(`Base +origin/main @ ${oidB.slice(0, 7)}`))
+  assert.equal((pane().match(/\bBase\b/g) ?? []).length, 1)
   keys("Escape")
   await delay(100)
   keys("Escape")
@@ -265,6 +286,15 @@ try {
   writeFileSync(join(evidence, "06-single-repo-empty.txt"), pane())
   keys("Escape")
   results.push({ name: "Single-repo workspace hides sidebar entry and shows calm empty dialog", verdict: "PASS" })
+
+  tmux("new-window", "-t", "hr", "-n", "fresh", "-c", project, `${JSON.stringify(binary)} --standalone --session ${freshOwner}`)
+  tuiTarget = "hr:2.0"
+  tuiProcesses.add(Number(tmux("display-message", "-p", "-t", tuiTarget, "#{pane_pid}").trim()))
+  await until(() => pane().includes("No active flows") && pane().includes("Worktrees 2"), "fresh Home Repo entry without flows")
+  trackTui()
+  assert.doesNotMatch(pane(), /All flows/)
+  writeFileSync(join(evidence, "07-fresh-sidebar.txt"), pane())
+  results.push({ name: "Fresh Home Repo shows Worktrees before any Flow exists", verdict: "PASS" })
 
   assert.deepEqual(mockErrors, [])
 } catch (error) {
@@ -293,6 +323,7 @@ const cleanup = {
   sandboxRemoved: !existsSync(sandbox),
   mockClosed: !mock.listening,
   hostConfigUnchanged: Object.keys(before).every((k) => before[k] === after[k]),
+  processesStopped: [...tuiProcesses, ...processes.map(p => p.pid)].every(pid => { try { process.kill(pid, 0); return false } catch { return true } }),
 }
 if (!Object.values(cleanup).every(Boolean)) failure ??= "cleanup or isolation check failed"
 const receipt = {
@@ -302,6 +333,7 @@ const receipt = {
   themeMode,
   pluginSha256: hash(join(root, "dist/index.js")),
   tuiSha256: hash(join(root, "dist/tui.js")),
+  buildSha256: Object.fromEntries(["index.js", "tui.js", "prompts.js"].map(file => [file, hash(join(root, "dist", file))])),
   results,
   cleanup,
   mockErrors,

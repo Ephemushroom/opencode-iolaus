@@ -35,8 +35,8 @@
       "luminance": 1
     }
   ],
-  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/trace.ndjson",
-  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/tmux.log",
+  "tracePath": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/trace.ndjson",
+  "tmuxLog": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/tmux.log",
   "nativeTuiLoaded": true,
   "screens": [
     "idle",
@@ -177,9 +177,9 @@
       },
       "hover": {
         "◈": {
-          "fg": "177,159,220",
+          "fg": "191,176,226",
           "bg": "61,61,61",
-          "contrast": 4.583939701414287
+          "contrast": 5.443332527105309
         },
         "All flows": {
           "fg": "255,255,255",
@@ -204,17 +204,84 @@
       }
     }
   },
+  "sidebarV2": [
+    {
+      "mode": "dark",
+      "state": "recent",
+      "column": 120,
+      "panel": "20,20,20",
+      "idle": "20,20,20",
+      "hover": "35,35,41",
+      "hoverContrast": 1.1789517346192375,
+      "green": [
+        {
+          "label": "✓ plan-re",
+          "fg": "158,231,122",
+          "bg": "20,20,20",
+          "bold": false,
+          "strikethrough": false,
+          "contrast": 12.426626810725484
+        },
+        {
+          "label": "review passed",
+          "fg": "158,231,122",
+          "bg": "20,20,20",
+          "bold": false,
+          "strikethrough": false,
+          "contrast": 12.426626810725484
+        }
+      ],
+      "hoverGreen": [
+        {
+          "label": "✓ plan-re",
+          "fg": "158,231,122",
+          "bg": "35,35,41",
+          "bold": false,
+          "strikethrough": false,
+          "contrast": 10.54040334801227
+        },
+        {
+          "label": "review passed",
+          "fg": "158,231,122",
+          "bg": "35,35,41",
+          "bold": false,
+          "strikethrough": false,
+          "contrast": 10.54040334801227
+        }
+      ]
+    },
+    {
+      "mode": "light",
+      "state": "running",
+      "column": 120,
+      "panel": "242,242,242",
+      "header": "242,242,242"
+    },
+    {
+      "mode": "light",
+      "state": "waiting",
+      "column": 120,
+      "green": {
+        "label": "Review passed",
+        "fg": "52,125,52",
+        "bg": "242,242,242",
+        "bold": false,
+        "strikethrough": false,
+        "contrast": 4.543050219059552
+      }
+    }
+  ],
   "requestCount": 50,
   "realBefore": {
     "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
-    "database": "31f1143e51bb21e8fe5da64aeadc6215a6f597b514b42783b0e5bccdb0bb22f2"
+    "database": "f8d72be3d45faddbea76c9d09295eba6950eac59b2a098d2624920c10f46ef91"
   },
   "realAfter": {
     "config": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
-    "database": "31f1143e51bb21e8fe5da64aeadc6215a6f597b514b42783b0e5bccdb0bb22f2"
+    "database": "daccfa578694adeb5d5067b24147fe1a2f03053a58925d8256b1054d23932d4d"
   },
   "hostUnchanged": true,
-  "realDatabaseDigestChanged": false,
+  "realDatabaseDigestChanged": true,
   "hostDatabaseUsers": {
     "before": [
       20440,
@@ -231,25 +298,22 @@
   },
   "isolation": {
     "standalone": true,
-    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home",
-    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/config",
-    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data",
-    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/project",
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/config",
+    "data": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/project",
     "databasePaths": [
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db-wal",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db-wal"
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db-wal"
     ],
     "databasePathsAtEnd": [
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/data/opencode/opencode.db-wal",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db-shm",
-      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui/sandbox-NuX4Cp/home/.iolaus/iolaus.db-wal"
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/data/opencode/opencode.db-wal",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/home/.iolaus/iolaus.db",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/home/.iolaus/iolaus.db-shm",
+      "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-tui/sandbox-yNSglH/home/.iolaus/iolaus.db-wal"
     ]
   },
   "cleanup": {
@@ -257,8 +321,8 @@
     "mockClosed": true,
     "tmuxStopped": true,
     "trackedPIDs": [
-      48053,
-      48105
+      81202,
+      81273
     ],
     "survivors": []
   },

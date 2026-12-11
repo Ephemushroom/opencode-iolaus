@@ -71,10 +71,12 @@ const initialView: HomeRepoView = {
       mainBranch: "main",
       mainOffProd: false,
       mainDirtyCount: 0,
+      colocatedJj: true, worktrunkReady: true, tags: ["backend"],
       worktrees: [
         { path: "/repos/api", role: "main", branch: "main", headOid: "1111111aaaa", dirtyCount: 0, bindings: [], claims: [] },
         {
           path: "/repos/api-wt/live", role: "linked", branch: "task/live", headOid: "2222222bbbb", dirtyCount: 0, mergedInProd: true,
+          worktreeSet: "live", ahead: 2, behind: 1,
           bindings: [{ scopeKind: "task", scopeKey: "live", boundPath: "/repos/api-wt/live", branch: "task/live", worktreeGitDir: "/repos/api/.git/worktrees/live", stale: false }],
           claims: [{ plan: "deploy", status: "active", homeRoot: "/repos/home" }],
         },
@@ -230,6 +232,16 @@ try {
       assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
       assert.match(lines[1].trim(), /^─+$/)
       assert.match(screen, /@api · main/)
+      assert.match(screen, /@api · main · jj · wt/)
+      if (expectedWidth >= 94) {
+        assert.match(screen, /set:live/)
+        assert.match(screen, /↑2↓1/)
+        assert.doesNotMatch(screen, /task:live/)
+        for (const token of ["set:live", "↑2↓1", "jj · wt"]) {
+          const span = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes(token))!
+          assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} meets AA`)
+        }
+      }
       assert.match(screen, /@web · main/)
       assert.match(screen, /task\/live/)
       assert.match(screen, /iolaus\/old-plan/)
@@ -383,7 +395,8 @@ try {
     })
     await setup.flush()
     let screen = setup.captureCharFrame()
-    assert.match(screen, /Base\s+origin\/main \(afd39bc\)/)
+    assert.match(screen, /Base\s+origin\/main @ afd39bc/)
+    assert.equal((screen.match(/\bBase\b/g) ?? []).length, 1)
     const baseLine = setup.captureSpans().lines.find((l) => l.spans.some((s) => s.text.includes("origin/main")))!
     const baseSpan = baseLine.spans.find((s) => s.text.includes("origin/main"))!
     assert.ok(contrastRatio(baseSpan.fg, baseSpan.bg) >= 4.5, `${nextMode} Base provenance meets AA`)
@@ -410,7 +423,8 @@ try {
     })
     await setup.flush()
     screen = setup.captureCharFrame()
-    assert.match(screen, /Base\s+origin\/master \(81b19ac\) · PR → master/)
+    assert.match(screen, /Target\s+origin\/master @ 81b19ac · PR → master/)
+    assert.doesNotMatch(screen, /\bBase\b/)
 
     // Plain node omits Base/Target completely
     setDetailNode({

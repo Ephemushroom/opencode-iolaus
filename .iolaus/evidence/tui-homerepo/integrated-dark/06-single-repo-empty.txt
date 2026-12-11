@@ -1,10 +1,10 @@
    New session                   +
 
-                                                                                                                        New session - 2026-12-10T14:50:59.
-                                                                                                                        691Z
+                                                                                                                        New session - 2026-12-11T15:03:11.
+                                                                                                                        416Z
 
-                                                                                                                         Iolaus
-                                                                                                                         No active flows
+                                                                                                                        ▼ Iolaus
+                                                                                                                        No active flows
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Sisyphus · GPT-5.5 OpenAI
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/qc1d9pgd1hq599hhhw_z2l2w00…/T/iolaus-tui-homerepo-qa-kSi5Ai/single-repo:main  shift+tab agents  ctrl+p commands    /…/iolaus-tui-homere…/single-repo:main
+  /…/.iola…/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/single-repo:main  shift+tab agents  ctrl+p commands    /…/in…/sandbox-SpSqpz/single-repo:main
 

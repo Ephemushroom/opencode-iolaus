@@ -7,16 +7,16 @@
      + 1 tool                                                                                                           0% used
                                                                                                                         $0.00 spent
      ◈ Instructions updated: api/iolaus.state
-                                                                                                                         Iolaus
+                                                                                                                        ▼ Iolaus                            1
      QA_DONE
-                                                                                                                         Recent
-     Sisyphus · GPT-5.5 · 580ms · 2500.0 tok/s                                                                           ✓ Flow · Pinned base QA
-                                                                                                                           1/1 · done in 1s
+                                                                                                                        RECENT ──────────────────────────────
+     Sisyphus · GPT-5.5 · 951ms · 2000.0 tok/s                                                                          ✓ Pinned base QA                   1s
+                                                                                                                           ◈ Flow   1/1                    ◎
      ◈ Instructions updated: api/iolaus.state
-                                                                                                                          ◈ All flows 1          ctrl+x d ›
+                                                                                                                         ◈ All flows 1            ctrl+x d ›
      QA_DONE
-                                                                                                                          ⎇ Worktrees 2          ctrl+x h ›
-     Sisyphus · GPT-5.5 · 18ms · 5000.0 tok/s
+                                                                                                                         ⎇ Worktrees 2            ctrl+x h ›
+     Sisyphus · GPT-5.5 · 22ms · 5000.0 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Sisyphus · GPT-5.5 OpenAI
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-tui-homerepo-qa-kSi5Ai/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/iolaus-tui-homerepo…/home-repo:main
+  /…/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/home-repo:main    15 (0%) · $0.00  ctrl+p commands    /…/inte…/sandbox-SpSqpz/home-repo:main
 

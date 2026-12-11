@@ -1,0 +1,40 @@
+ • QA_DONE                         New session                   +
+
+                                                                                                                        New session - 2026-12-11T15:03:11.
+                                                                                                                        443Z
+
+                                                                                                                        ▼ Iolaus
+                                                                                                                        No active flows
+
+                                                                                                                         ⎇ Worktrees 2            ctrl+x h ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/.iolaus/evidence/tui-homerepo/integrated-dark/sandbox-SpSqpz/home-repo:main   shift+tab agents  ctrl+p commands    /…/inte…/sandbox-SpSqpz/home-repo:main
+

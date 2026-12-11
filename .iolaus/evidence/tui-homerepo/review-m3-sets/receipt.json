@@ -1,0 +1,84 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "command": "node script/qa-homerepo-sets.mjs",
+  "checks": [
+    {
+      "name": "rollback",
+      "session": "ses_d9a519d93ffedoNXwF7d5xBU9x",
+      "verdict": "PASS"
+    },
+    {
+      "name": "createAndRoute",
+      "session": "ses_d9a519306ffeZvDXwdoHfYld74",
+      "verdict": "PASS"
+    },
+    {
+      "name": "snapshot",
+      "runID": "b1924b0d-d4f1-4987-ba9f-cfd21882155c",
+      "members": [
+        {
+          "reference": "shared",
+          "directory": "shared-wt/release",
+          "worktreeSet": "release",
+          "branch": "task/release"
+        },
+        {
+          "reference": "api",
+          "directory": "api-wt/release",
+          "worktreeSet": "release",
+          "branch": "task/release"
+        },
+        {
+          "reference": "web",
+          "directory": "web-wt/release",
+          "worktreeSet": "release",
+          "branch": "task/release"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "name": "health",
+      "session": "ses_d9a5182f5ffe89uYbJ4d5TWhEq",
+      "verdict": "PASS"
+    },
+    {
+      "name": "preview",
+      "session": "ses_d9a517a67ffe61DtJle7AcoUuM",
+      "verdict": "PASS"
+    },
+    {
+      "name": "remove",
+      "session": "ses_d9a516f9fffeQQ20F85tnU16my",
+      "verdict": "PASS"
+    },
+    {
+      "name": "isolated databases",
+      "files": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "buildSha256": {
+    "index.js": "b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b",
+    "tui.js": "4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33",
+    "prompts.js": "21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca"
+  },
+  "simulated": [
+    "model responses",
+    "wt executable"
+  ]
+}

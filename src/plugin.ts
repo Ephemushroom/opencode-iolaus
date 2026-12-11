@@ -217,11 +217,13 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace)
-    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary)
+    const homeRepoChanged = () => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot })), Effect.ignore)
+    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary, homeRepoChanged)
     yield* registerVerification(ctx, options, receipts)
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, {
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
       sync: homeRepoSync, repositories: options.homeRepo.repositories,
+      worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
     }).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
@@ -255,7 +257,7 @@ function registerFlowHold(ctx: Context, hold: FlowHold) {
   })
 }
 
-function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, wt?: WorktrunkBinary) {
+function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, wt?: WorktrunkBinary, homeRepoChanged?: () => Effect.Effect<void>) {
   return Effect.gen(function* () {
     if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
       const tools = createHomeRepoTools(homeRepoStore, {
@@ -264,6 +266,7 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
         get listStatus() { return homeRepoSync.listStatus },
         refreshReferences: () => Effect.runPromise(homeRepoSync.refresh()),
         readReferences: () => Effect.runPromise(homeRepoSync.read()),
+        onChanged: homeRepoChanged && (() => Effect.runPromise(homeRepoChanged())),
         sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
         role: (sessionID) => readRole(state, sessionID),
         rules: (sessionID, agent) => Effect.runPromise(Effect.all([

@@ -1,44 +1,34 @@
-# Home Repo TUI Support (Option B) QA Evidence
+# Home Repo TUI Support (Option B) — Integrated QA Evidence
 
-- **Host**: `opencode v2.5.1`
-- **Branch / Worktree**: `iolaus/tui-homerepo` (`/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo`)
-- **Final Build Hashes (SHA-256)**:
-  - `dist/index.js`: `eac144de30518f9a020bef360578d1182b30361f640948e54c04e9ecf59a3292`
-  - `dist/prompts.js`: `b20a6a03b37fbf4b07c4f5972fcea281e4cfff0a54330b6ad8cdf33d42f46433`
-  - `dist/tui.js`: `ac6f00761d663b9b355d8bf58a585a54af03d28b93ef47a7e006012ca0cf976e`
+Merge commit `52cd759` joins Scheme B (`40baf28`) with `dev` (`fb929ae`: `tui-sidebar-v2`, prompt modernization, and M1–M3 Home Repo PRs #64/#65/#66).
 
-## Commands & Verdicts
+## Build Hashes (SHA-256)
 
-| Check | Command | Verdict |
+| File | SHA-256 |
+| --- | --- |
+| `dist/index.js` | `b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b` |
+| `dist/tui.js` | `4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33` |
+| `dist/prompts.js` | `21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca` |
+
+- **Host:** `opencode v2.5.1`
+- **Worktrunk:** real upstream `wt v0.84.0` (`/opt/homebrew/bin/wt`)
+- **Verdict:** `PASS` across all unit, renderer, and isolated live sandbox QA checks.
+
+## Verification Matrix
+
+| Check | Verdict | Receipt / Artifact |
 | --- | --- | --- |
-| Typecheck | `bun run typecheck` | PASS |
-| Build & Package Contract | `bun run check:package` | PASS |
-| Full Unit & Integration Suite | `bun test` | PASS (1186 pass, 0 fail across 58 files) |
-| Pack Dry-Run & Isolated Unpack | `bun pm pack --dry-run` + external tarball import of `dist/prompts.js` | PASS (15 exports, tarball & temp dir removed) |
-| Native OpenTUI Render Fixture | `IOLAUS_QA_CHROME_EVIDENCE=.iolaus/evidence/tui-homerepo bun --preload @opentui/solid/preload tests/fixtures/homerepo-dialog-render.tsx` | PASS (dark/light 150/94/70/40 zero-overflow, AA contrast, F2 filters, HomeRepoEntry, NodeDetails provenance) |
-| Live TUI Home Repo QA (Dark) | `IOLAUS_QA_THEME=dark node script/qa-tui-homerepo.mjs .iolaus/evidence/tui-homerepo/live-dark` | PASS (6/6 checks) |
-| Live TUI Home Repo QA (Light) | `IOLAUS_QA_THEME=light node script/qa-tui-homerepo.mjs .iolaus/evidence/tui-homerepo/live-light` | PASS (6/6 checks) |
-| Live TUI Regression | `node script/qa-tui.mjs .iolaus/evidence/tui-homerepo/qa-tui` | PASS |
-| Live TUI Responsive Regression | `node script/qa-tui-responsive.mjs .iolaus/evidence/tui-homerepo/qa-tui-responsive` | PASS (17/17 checks) |
-| Live Home Repo Integration Regression | `node script/qa-home-repo.mjs .iolaus/evidence/tui-homerepo/qa-home-repo` | PASS (14/14 checks) |
-| Diff Hygiene | `git diff --check` | PASS |
-
-## Key Positive & Negative Assertions
-
-- Home Repo sidebar renders `⎇ Worktrees <n>` symmetrically with `◈ All flows <n>` with zero truncation in a 34-column sidebar, refreshed immediately via `homeRepoChanged` RPC events when local references finish loading.
-- Single-repo workspaces omit the sidebar `Worktrees` entry completely and show a calm empty state (`No local references configured in this workspace.`) on `<leader>h`.
-- `HomeRepoDialog` (`<leader>h` / palette `Iolaus Home Repo: worktrees`) displays the H3 segmented tray (`All`, `Warnings`, `Bound`), AA-contrast active tab, repo dividers with main-checkout warning summaries, non-default semantic tags only (no `clean`/`linked`, no false `outside` warning on main checkouts), live filter cycling (`f`), live Git refresh (`r`), and metadata-only unbinding (`u`, worktree files untouched on disk).
-- `NodeDetails` renders a single compact `Base` row (`origin/main (<short-oid>)`) for pinned Flow worktrees and `Target` provenance for authorized `/start-work` borrowed/pinned/PR nodes, omitted on ordinary nodes.
+| `bun run typecheck` | PASS | `receipt.json` |
+| `bun run check:package` | PASS | `receipt.json` |
+| `bun test` | PASS (1,252 pass, 0 fail, 59 files) | `full-tests.log` |
+| `bun test tests/tui-dialog-modules.test.ts` | PASS (7/7 OpenTUI fixtures, AA ≥ 4.5, zero overflow) | `integrated-render/homerepo-renderer-samples.txt` |
+| `bun pm pack --dry-run` + isolated tarball import | PASS (8 files, 15 `dist/prompts.js` exports) | `receipt.json` |
+| `script/qa-tui-homerepo.mjs` (Dark & Light) | PASS (7/7 each: sidebar-v2 entry, 0-Flow Home Repo entry, single-repo omission, `set:live`, `jj`, real `wt`, `↑/↓`, filters, metadata-only `u` unbind, unified `Base`) | `integrated-dark/`, `integrated-light/receipt.json` |
+| `script/qa-tui.mjs` & `script/qa-tui-responsive.mjs` | PASS (17/17 responsive) | `integrated-tui/receipt.json`, `integrated-responsive/receipt.json` |
+| `script/qa-home-repo.mjs` | PASS (14/14) | `integrated-home-repo/receipt.json` |
+| M1–M3 live regression (`qa-homerepo-worktrunk`, `qa-homerepo-cleanup`, `qa-homerepo-sets`) | PASS (3/3, 12/12, 7/7) | `review-m1-worktrunk/receipt.json`, `review-m2-cleanup/receipt.json`, `review-m3-sets/receipt.json` |
+| `git diff --check` | PASS | — |
 
 ## Isolation & Cleanup
 
-- All live sessions ran in isolated temporary `HOME` / `XDG_*` / `IOLAUS_HOME` sandboxes.
-- Host `~/.iolaus/iolaus.json`, `~/.config/opencode/opencode.json`, and `~/.config/opencode/cli.json` hashes were verified unchanged before and after every live run.
-- All QA tmux servers, mock HTTP servers, sandbox directories, and child processes were stopped and removed (`survivors: []`, `sandboxRemoved: true`).
-
-## Retained Artifacts
-
-- `live-dark/receipt.json`, `live-dark/01-sidebar.txt`, `live-dark/02-homerepo-dialog.txt`, `live-dark/05-node-details-base.txt`, `live-dark/06-single-repo-empty.txt`
-- `live-light/receipt.json`
-- `homerepo-renderer-samples.txt`
-- `qa-tui-receipt.json`, `qa-tui-responsive-receipt.json`, `qa-home-repo-receipt.json`
+- Every live QA run used isolated temporary `HOME`, `XDG_*`, and `IOLAUS_HOME` sandboxes; host config hashes were verified unchanged and all QA processes/sandboxes were cleanly removed.

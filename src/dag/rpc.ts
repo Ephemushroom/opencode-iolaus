@@ -80,12 +80,14 @@ export const HomeRepoWorktreeViewSchema = z.object({
   detached: z.boolean().optional(), locked: z.union([z.string(), z.literal(true)]).optional(),
   prunable: z.union([z.string(), z.literal(true)]).optional(), missing: z.boolean().optional(),
   outsideContainer: z.boolean().optional(), dirtyCount: z.number().int().nonnegative().optional(), mergedInProd: z.boolean().optional(),
+  worktreeSet: z.string().optional(), ahead: z.number().int().positive().optional(), behind: z.number().int().positive().optional(),
   bindings: z.array(HomeRepoBindingViewSchema), claims: z.array(HomeRepoClaimViewSchema),
 }).strict()
 export const HomeRepoRepoViewSchema = z.object({
   alias: z.string().optional(), commonDir: z.string(), mainRoot: z.string(), containerDir: z.string(),
   prodBranch: z.string().optional(), integrationBranch: z.string().optional(), mainBranch: z.string().optional(),
   mainOffProd: z.boolean().optional(), mainDirtyCount: z.number().int().nonnegative().optional(), error: z.string().optional(),
+  tags: z.array(z.string()).optional(), colocatedJj: z.literal(true).optional(), worktrunkReady: z.literal(true).optional(),
   worktrees: z.array(HomeRepoWorktreeViewSchema), staleBindings: z.array(HomeRepoBindingViewSchema),
 }).strict()
 export const HomeRepoViewSchema = z.object({

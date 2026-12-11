@@ -20,7 +20,7 @@ const theme = () => ({
     action: { primary: { base: RGBA.fromHex("#5588cc") } },
     feedback: { info: { base: RGBA.fromHex("#2288cc") }, success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } } },
 })
-const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: () => ["ctrl+x d"] } } as Context
+const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: (id: string) => [id === "iolaus.homerepo.show" ? "ctrl+x h" : "ctrl+x d"] } } as Context
 const worker = { kind: "agent", agent: "quick", model: "openai/gpt-6-astra", status: "running", attempt: 1, dependsOn: [], worktree: true, branch: "fix/sidebar", reference: "app" }
 const live: DagViewRun = { runID: "live", name: "**Capsule** cards", status: "running", generation: 1, createdAt: 1000, updatedAt: 11000, reviewRounds: 3,
   nodes: Array.from({ length: 6 }, (_, index) => ({ ...worker, id: `node-${index}`, title: `Task ${index}`, ...(index === 2 ? { review: { round: 1 }, kind: "judge" } : {}) })) }
@@ -29,8 +29,11 @@ const recent: DagViewRun = { ...live, runID: "recent", observed: true, observedB
   { ...worker, id: "review", title: "Review migrations", status: "completed", kind: "judge", model: "anthropic/claude-fable", review: { round: 2, verdict: "pass" } },
 ] }
 const [runs, setRuns] = createSignal([live, recent])
+const [total, setTotal] = createSignal(6)
+const [homeRepo, setHomeRepo] = createSignal<{ references: number }>()
 const clicks: unknown[] = []
 let lists = 0
+let homes = 0
 const samples: string[] = []
 const measurements: unknown[] = []
 const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap((child) => [child, ...descendants(child)])
@@ -38,7 +41,7 @@ const screen = () => setup.captureCharFrame()
 const row = (text: string) => screen().split("\n").findIndex((line) => line.includes(text))
 try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
-    <SidebarView context={context} theme={theme()} runs={runs()} total={6} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }} />
+    <SidebarView context={context} theme={theme()} runs={runs()} total={total()} homeRepo={homeRepo()} openHomeRepo={() => { homes++ }} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }} />
   </box>, renderer)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
@@ -60,6 +63,7 @@ try {
     assert.match(screen(), /4m 5s/)
     assert.match(screen(), /rev/)
     assert.match(screen(), /All flows 6 +ctrl\+x d ›/)
+    assert.doesNotMatch(screen(), /Worktrees/)
     const card = renderer.root.findDescendantById("sidebar-recent-recent")!
     assert.equal(card.height, 2)
     assert.equal(card.x, 0)
@@ -224,6 +228,34 @@ try {
     assert.match(screen(), /2m 14s/)
     for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
   }
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
+  setWidth(34); setRuns([]); setTotal(0); setHomeRepo({ references: 2 })
+  for (const nextMode of ["dark", "light"] as const) {
+    setMode(nextMode)
+    await setup.mockMouse.moveTo(55, 44)
+    await setup.flush()
+    assert.match(screen(), /⎇ Worktrees 2 +ctrl\+x h ›/)
+    assert.doesNotMatch(screen(), /All flows/)
+    const homeLine = setup.captureSpans().lines[row("Worktrees")]
+    for (const span of homeLine.spans) if (span.text.trim()) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
+    await setup.mockMouse.click(6, row("Worktrees"))
+    await setup.mockMouse.click(4, 0)
+    await setup.flush()
+    assert.doesNotMatch(screen(), /Worktrees|All flows/)
+    await setup.mockMouse.click(4, 0)
+    await setup.flush()
+    assert.match(screen(), /Worktrees 2/)
+    setTotal(6)
+    await setup.flush()
+    const allLine = setup.captureSpans().lines[row("All flows")].spans.find(s => s.text.includes("All flows"))!
+    const homeSpan = setup.captureSpans().lines[row("Worktrees")].spans.find(s => s.text.includes("Worktrees"))!
+    assert.deepEqual(homeSpan.bg.toInts(), allLine.bg.toInts())
+    assert.equal(screen().split("\n")[row("All flows")].indexOf("◈"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
+    setTotal(0)
+  }
+  assert.equal(homes, 2)
+  setHomeRepo({ references: 0 }); await setup.flush()
+  assert.doesNotMatch(screen(), /Worktrees/)
   const evidence = process.env.IOLAUS_QA_SIDEBAR_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n")); writeFileSync(`${evidence}/measurements.json`, JSON.stringify(measurements, null, 2)) }
   console.log("SIDEBAR_RENDER_PASS: 24 dark/light 34/38/44 plain/tmux/Kitty/Sixel cases; collapse, attention, worktree, cap, recent, contrast and navigation")

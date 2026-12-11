@@ -238,3 +238,44 @@ test("Home Repo unbind requires exact scope, canonical path and branch and never
   expect(IOLAUS_DAG_RPC.methods.homeRepoUnbind.input.safeParse({ sessionID: "owner", ...input }).success).toBe(true)
   expect(IOLAUS_DAG_RPC.methods.homeRepoUnbind.input.safeParse({ sessionID: "owner", ...input, homeRoot: root }).success).toBe(false)
 })
+
+test("on-demand view projects sets, drift, home-scoped tags, jj and effective Worktrunk readiness without zero defaults", async () => {
+  const f = gitFixture()
+  const binding = seedBinding(f, "rollout", f.linked)
+  f.store.reserveWorktreeSet({ setID: "set", homeRoot: f.homeRoot, taskKey: "rollout", branch: binding.branch, createdBySession: "owner" }, [{
+    creationID: "creation", commonDir: f.commonDir, targetPath: f.linked, branch: binding.branch,
+    ownerKind: "manual", ownerKey: "rollout", requestedBaseRef: "origin/main", baseOid: f.baseOid,
+  }])
+  f.store.markCreationCreated("creation", binding.worktreeGitDir)
+  f.store.activateWorktreeSet("set", [binding])
+  mkdirSync(join(f.mainRoot, ".jj"))
+  writeFileSync(join(f.mainRoot, ".worktreeinclude"), "node_modules\n")
+  const worktrunk = { binary: { path: "/unused/wt", version: "0.84.0", supportsCopyIgnoredJson: true },
+    config: { mode: "copy-ignored" as const, requireInclude: true, timeoutMs: 60000 } }
+  const options = { ...f.options, worktrunk, repositories: [{ ...f.config, tags: ["api"] }, { ...f.config, homeRoot: f.root, tags: ["wrong-home"] }] }
+  const view = await Effect.runPromise(buildHomeRepoView(options))
+  expect(HomeRepoViewSchema.parse(view)).toStrictEqual(view)
+  expect(JSON.parse(JSON.stringify(view))).toStrictEqual(view)
+  expect(view.repositories[0]).toMatchObject({ tags: ["api"], colocatedJj: true, worktrunkReady: true })
+  expect(view.repositories[0].worktrees.find(wt => wt.path === f.mainRoot)).toMatchObject({ ahead: 1 })
+  const linked = view.repositories[0].worktrees.find(wt => wt.path === f.linked)!
+  expect(linked.worktreeSet).toBe("rollout")
+  expect(linked).not.toHaveProperty("ahead")
+  expect(linked).not.toHaveProperty("behind")
+  git(f.mainRoot, "update-ref", "refs/remotes/origin/main", git(f.mainRoot, "rev-parse", "HEAD"))
+  const behind = await Effect.runPromise(buildHomeRepoView(options))
+  expect(behind.repositories[0].worktrees.find(wt => wt.path === f.linked)).toMatchObject({ behind: 1 })
+  for (const override of [
+    { worktrunk: { config: worktrunk.config } },
+    { worktrunk: { ...worktrunk, config: { ...worktrunk.config, mode: "off" as const } } },
+    { repositories: [{ ...f.config, worktrunk: false as const }] },
+  ]) expect((await Effect.runPromise(buildHomeRepoView({ ...options, ...override }))).repositories[0]).not.toHaveProperty("worktrunkReady")
+  expect((await Effect.runPromise(buildHomeRepoView({ ...options,
+    worktrunk: { ...worktrunk, config: { ...worktrunk.config, mode: "off" } },
+    repositories: [{ ...f.config, worktrunk: "copy-ignored" }],
+  }))).repositories[0].worktrunkReady).toBe(true)
+  rmSync(join(f.mainRoot, ".jj"), { recursive: true })
+  rmSync(join(f.mainRoot, ".worktreeinclude"))
+  const plain = (await Effect.runPromise(buildHomeRepoView({ ...f.options, worktrunk }))).repositories[0]
+  for (const field of ["tags", "colocatedJj", "worktrunkReady"]) expect(plain).not.toHaveProperty(field)
+}, 30000)

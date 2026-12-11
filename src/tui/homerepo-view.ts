@@ -79,7 +79,7 @@ export function hasRepoWarning(repo: HomeRepoRepoView): boolean {
 }
 
 export function isWorktreeBound(wt: HomeRepoWorktreeView): boolean {
-  return wt.bindings.length > 0 || wt.claims.length > 0
+  return wt.bindings.length > 0 || wt.claims.length > 0 || Boolean(wt.worktreeSet)
 }
 
 /** Non-default semantic tags for a worktree row; never emits noisy defaults like 'clean' or 'linked'. */
@@ -97,7 +97,11 @@ export function worktreeTags(
   if (wt.role === "linked" && wt.outsideContainer) tags.push({ label: "outside", tone: "warning" })
   if ((wt.dirtyCount ?? 0) > 0) tags.push({ label: `dirty(${wt.dirtyCount})`, tone: "warning" })
   if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" })
+  if (wt.worktreeSet) tags.push({ label: `set:${wt.worktreeSet}`, tone: "reference" })
+  const drift = `${(wt.ahead ?? 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind ?? 0) > 0 ? `↓${wt.behind}` : ""}`
+  if (drift) tags.push({ label: drift, tone: "muted" })
   for (const binding of wt.bindings) {
+    if (!binding.stale && binding.scopeKind === "task" && binding.scopeKey === wt.worktreeSet) continue
     tags.push(binding.stale
       ? { label: "stale", tone: "error" }
       : { label: bindingScopeLabel(binding), tone: "reference" })
@@ -121,7 +125,8 @@ export function repoHeader(repo: HomeRepoRepoView): {
   readonly statusTone: "muted" | "warning" | "error"
 } {
   const name = repo.alias ? `@${repo.alias}` : basename(repo.mainRoot)
-  const label = repo.prodBranch ? `${name} · ${repo.prodBranch}` : name
+  const label = [repo.prodBranch ? `${name} · ${repo.prodBranch}` : name,
+    ...(repo.colocatedJj ? ["jj"] : []), ...(repo.worktrunkReady ? ["wt"] : [])].join(" · ")
   if (repo.error) {
     const compact = repo.error.replace(/\s+/g, " ").trim()
     return { label, statusText: `✗ ${compact}`, statusTone: "error" }

@@ -86,15 +86,15 @@
       "tools": []
     },
     {
-      "node": "3",
-      "tools": []
-    },
-    {
       "node": "2",
       "tools": []
     },
     {
       "node": "4",
+      "tools": []
+    },
+    {
+      "node": "3",
       "tools": []
     },
     {
@@ -288,39 +288,39 @@
     ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d"
   },
   "hostUnchanged": true,
-  "realDatabaseDigestChanged": false,
+  "realDatabaseDigestChanged": true,
   "cleanup": {
     "sandboxRemoved": true,
     "mockClosed": true,
     "tmuxStopped": true,
     "trackedPIDs": [
-      65820,
-      65738
+      25147,
+      25067
     ],
     "forcedCleanup": [],
     "survivors": []
   },
   "isolation": {
     "standalone": true,
-    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home",
-    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/config",
-    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/project",
+    "home": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home",
+    "config": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/config",
+    "project": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/project",
     "databases": {
       "atStart": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-wal"
       ],
       "atEnd": [
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/data/opencode/opencode.db-wal",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db-shm",
-        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/qa-tui-responsive/sandbox-1IAlO5/home/.iolaus/iolaus.db-wal"
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/data/opencode/opencode.db-wal",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-shm",
+        "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-homerepo/.iolaus/evidence/tui-homerepo/integrated-responsive/sandbox-FZ5eJO/home/.iolaus/iolaus.db-wal"
       ]
     },
     "inheritedEnvironment": [

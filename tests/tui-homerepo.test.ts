@@ -79,12 +79,13 @@ describe("nodeWorktreeProvenance", () => {
 
   test("formats Flow worktree base ref and 7-char OID", () => {
     expect(nodeWorktreeProvenance({
+      worktree: true,
       createdFromRef: "origin/main",
       createdFromOid: "afd39bc1234567890",
-    })).toEqual({ label: "Base", text: "origin/main (afd39bc)", tone: "neutral" })
-    expect(nodeWorktreeProvenance({ createdFromRef: "origin/main" }))
+    })).toEqual({ label: "Base", text: "origin/main @ afd39bc", tone: "neutral" })
+    expect(nodeWorktreeProvenance({ worktree: true, createdFromRef: "origin/main" }))
       .toEqual({ label: "Base", text: "origin/main", tone: "neutral" })
-    expect(nodeWorktreeProvenance({ createdFromOid: "afd39bc1234567890" }))
+    expect(nodeWorktreeProvenance({ worktree: true, createdFromOid: "afd39bc1234567890" }))
       .toEqual({ label: "Base", text: "afd39bc", tone: "neutral" })
   })
 
@@ -106,26 +107,38 @@ describe("nodeWorktreeProvenance", () => {
         reviewBaseOid: "81b19acdeadbeef12345",
         prBaseBranch: "master",
       },
-    })).toEqual({ label: "Base", text: "origin/master (81b19ac) · PR → master", tone: "neutral" })
+    })).toEqual({ label: "Target", text: "origin/master @ 81b19ac · PR → master", tone: "neutral" })
 
     expect(nodeWorktreeProvenance({
       createdFromRef: "origin/dev",
       createdFromOid: "1234567890abcdef",
       planTarget: { ownership: "created", cleanupEligible: true, baseRef: "origin/dev", prBaseBranch: "dev" },
-    })).toEqual({ label: "Base", text: "origin/dev (1234567) · PR → dev", tone: "neutral" })
+    })).toEqual({ label: "Target", text: "origin/dev @ 1234567 · PR → dev", tone: "neutral" })
 
     expect(nodeWorktreeProvenance({
       planTarget: { ownership: "created", cleanupEligible: true, prBaseBranch: "main" },
-    })).toEqual({ label: "Base", text: "created · PR → main", tone: "neutral" })
+    })).toEqual({ label: "Target", text: "created · PR → main", tone: "neutral" })
 
     expect(nodeWorktreeProvenance({
       createdFromRef: "origin/release",
       planTarget: { ownership: "created", cleanupEligible: true, baseRef: "origin/main", reviewBaseOid: "81b19acdeadbeef" },
-    })).toEqual({ label: "Base", text: "origin/release", tone: "neutral" })
+    })).toEqual({ label: "Target", text: "origin/release", tone: "neutral" })
   })
 })
 
 describe("Home Repo filter, tags, grouping and selection", () => {
+  test("sets are bound without bindings, suppress only duplicate task tags, and show positive drift", () => {
+    expect(isWorktreeBound(wt({ worktreeSet: "rollout" }))).toBe(true)
+    const tags = worktreeTags(wt({ worktreeSet: "rollout", ahead: 2, behind: 1, bindings: [
+      binding({ scopeKey: "rollout" }), binding({ scopeKey: "other" }), binding({ scopeKind: "plan", scopeKey: "rollout" }),
+      binding({ scopeKind: "session" }), binding({ scopeKey: "rollout", stale: true }),
+    ] }))
+    expect(tags.map(t => t.label)).toEqual(["set:rollout", "↑2↓1", "task:other", "plan:rollout", "session", "stale"])
+    expect(worktreeTags(wt({ ahead: 0, behind: 0 }))).toEqual([])
+    expect(worktreeTags(wt({ ahead: 2 }))).toEqual([{ label: "↑2", tone: "muted" }])
+    expect(worktreeTags(wt({ behind: 1 }))).toEqual([{ label: "↓1", tone: "muted" }])
+    expect(repoHeader(repo({ colocatedJj: true, worktrunkReady: true }))).toEqual({ label: "@web · main · jj · wt", statusText: "✓", statusTone: "muted" })
+  })
   test("nextHomeRepoFilter cycles all -> warnings -> bound -> all", () => {
     expect(nextHomeRepoFilter("all")).toBe("warnings")
     expect(nextHomeRepoFilter("warnings")).toBe("bound")

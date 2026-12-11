@@ -37,10 +37,10 @@
     {
       "name": "parallel reference worktrees and downstream fan-in",
       "verdict": "PASS",
-      "runID": "68388e4f-ec21-4e99-b2da-b42cdb88bdc4",
+      "runID": "a5f94fba-ee17-4ea0-8f7e-993bdc4e9ee5",
       "locations": {
-        "a": "<sandbox>/repo-a-wt/iolaus-68388e4f-a",
-        "b": "<sandbox>/repo-b-wt/iolaus-68388e4f-b"
+        "a": "<sandbox>/repo-a-wt/iolaus-a5f94fba-a",
+        "b": "<sandbox>/repo-b-wt/iolaus-a5f94fba-b"
       }
     },
     {
@@ -69,12 +69,12 @@
       "name": "shared-worktree hoisted header, deduplicated cards and narrow fallback",
       "verdict": "PASS",
       "themeMode": "dark",
-      "runID": "7b22d85a-aea3-4ba5-8bc2-ef753a89e8cb"
+      "runID": "05a1b216-be1d-41c5-a598-b3aef15ff17c"
     }
   ],
   "processes": [
     {
-      "pid": 70476,
+      "pid": 79353,
       "closed": true,
       "groupGone": true
     }
@@ -87,7 +87,7 @@
   },
   "before": {
     "files": {
-      ".iolaus/iolaus.json": "2b960d1a624af7b11aad70c1d07ccb1a3ad0e05d6d4094c1b4dd2b039b008080",
+      ".iolaus/iolaus.json": "4856e058d55bf0ad361fe8f3d0148f34b4d0a538961d95bb67c47ededda178a4",
       ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
       ".config/opencode/opencode.jsonc": "absent"
     },
@@ -98,7 +98,7 @@
   },
   "after": {
     "files": {
-      ".iolaus/iolaus.json": "2b960d1a624af7b11aad70c1d07ccb1a3ad0e05d6d4094c1b4dd2b039b008080",
+      ".iolaus/iolaus.json": "4856e058d55bf0ad361fe8f3d0148f34b4d0a538961d95bb67c47ededda178a4",
       ".config/opencode/opencode.json": "5b4acad87ef80b829133f208b6410ee8824c6f54ddaec9b26171ab1560231786",
       ".config/opencode/opencode.jsonc": "absent"
     },

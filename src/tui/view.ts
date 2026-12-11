@@ -10,7 +10,7 @@ export type DagViewNode = DagViewRun["nodes"][number]
 export type DagQuestionSummary = NonNullable<DagViewNode["question"]>
 export type ThemeMode = "light" | "dark"
 
-export function nodeWorktreeBaseLabel(node: DagViewNode): string | undefined {
+export function nodeWorktreeBaseLabel(node: Pick<DagViewNode, "worktree" | "createdFromRef" | "createdFromOid">): string | undefined {
   if (!node.worktree) return undefined
   const ref = node.createdFromRef, oid = node.createdFromOid
   if (!oid) return ref || undefined
@@ -1359,15 +1359,8 @@ export interface NodeWorktreeProvenance {
   readonly tone?: "neutral" | "info"
 }
 
-function formatWorktreeBase(ref: string | undefined, oid: string | undefined): string | undefined {
-  const trimmedRef = ref?.trim()
-  const shortOid = oid?.trim() ? oid.trim().slice(0, 7) : undefined
-  if (trimmedRef && shortOid) return `${trimmedRef} (${shortOid})`
-  return trimmedRef || shortOid
-}
-
 export function nodeWorktreeProvenance(
-  node: Pick<DagViewNode, "createdFromRef" | "createdFromOid" | "planTarget">,
+  node: Pick<DagViewNode, "worktree" | "createdFromRef" | "createdFromOid" | "planTarget">,
 ): NodeWorktreeProvenance | undefined {
   const target = node.planTarget
   const prBase = target?.prBaseBranch?.trim()
@@ -1383,15 +1376,14 @@ export function nodeWorktreeProvenance(
     const targetRef = target.baseRef?.trim()
     const ref = nodeRef || targetRef
     const oid = node.createdFromOid?.trim() || (targetRef && (!nodeRef || nodeRef === targetRef) ? target.reviewBaseOid?.trim() : undefined)
-    const base = formatWorktreeBase(ref, oid)
+    const base = nodeWorktreeBaseLabel({ worktree: true, createdFromRef: ref, createdFromOid: oid })
     if (!base && !prBase) return undefined
     const text = base && prBase ? `${base} · PR → ${prBase}` : base ?? `created · PR → ${prBase}`
-    return { label: "Base", text, tone: "neutral" }
+    return { label: "Target", text, tone: "neutral" }
   }
-  const base = formatWorktreeBase(node.createdFromRef, node.createdFromOid)
-  if (base && prBase) return { label: "Base", text: `${base} · PR → ${prBase}`, tone: "neutral" }
+  const base = nodeWorktreeBaseLabel(node)
+  if (target) return prBase ? { label: "Target", text: `PR → ${prBase}`, tone: "neutral" } : undefined
   if (base) return { label: "Base", text: base, tone: "neutral" }
-  if (prBase) return { label: "Base", text: `PR → ${prBase}`, tone: "neutral" }
   return undefined
 }
 

@@ -228,7 +228,7 @@ export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagControl
         const reason = cause instanceof Error ? cause.message : String(cause)
         return call.error("rejected", reason, { reason, code: /^([a-z_]+):/.exec(reason)?.[1] ?? "invalid_action" })
       },
-    }).pipe(Effect.flatMap(() => buildHomeRepoView(home))),
+    }).pipe(Effect.tap(() => home.onChanged?.() ?? Effect.void), Effect.flatMap(() => buildHomeRepoView(home))),
     action: (input, call) => {
       const nodeID = input.nodeID
       const act: Effect.Effect<unknown, Error> = input.action === "reply" ? controller.reply(input.runID, input.sessionID, input.nodeID, input.answer, "user", input.questionID, input.generation)

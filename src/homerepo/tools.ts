@@ -26,6 +26,7 @@ export interface HomeRepoHost {
   readonly listStatus: "ok" | "unavailable"
   refreshReferences(): Promise<unknown>
   readReferences(): Promise<readonly ReferenceObservation[]>
+  onChanged?(): Promise<void>
   sessionInfo(sessionID: string): Promise<HomeRepoSession>
   rules(sessionID: string, agent: string): Promise<readonly PermissionRule[]>
   role(sessionID: string): RoleRecord | undefined
@@ -171,7 +172,13 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         }
         if (!session.agent || session.agent !== String(context.agent) || !session.location?.directory) fail("IDENTITY_DENIED", "Caller agent or directory is unavailable or changed")
         const call: Call = { sessionID, directory: canonicalTargetPath(session.location.directory), rules: await host.rules(sessionID, session.agent) }
-        const result = await run(parsed.data, call)
+        let result: unknown
+        try { result = await run(parsed.data, call) }
+        finally {
+          if (HOMEREPO_MUTATION_TOOLS.has(`homerepo_${name}`) && !(parsed.data as { dryRun?: boolean }).dryRun) {
+            try { await host.onChanged?.() } catch {}
+          }
+        }
         return { output: JSON.parse(JSON.stringify({ ok: true, kind: name, ...result as object })) }
       } catch (error) {
         return { output: { ok: false, kind: name, error: { code: error instanceof HomeRepoError ? error.code : "OPERATION_FAILED",

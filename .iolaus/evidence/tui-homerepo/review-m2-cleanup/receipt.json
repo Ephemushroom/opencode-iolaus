@@ -1,0 +1,89 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "command": "node script/qa-homerepo-cleanup.mjs",
+  "checks": [
+    {
+      "name": "create",
+      "session": "ses_d9a51236effe0GEmJ9WxP3ErCD",
+      "verdict": "PASS"
+    },
+    {
+      "name": "previewUnpushed",
+      "session": "ses_d9a510391ffeN14lHPUqJL6MAI",
+      "verdict": "PASS"
+    },
+    {
+      "name": "remove",
+      "session": "ses_d9a50febbffeYMg0gH5EgOxZE0",
+      "verdict": "PASS"
+    },
+    {
+      "name": "guards",
+      "session": "ses_d9a50efd5ffeimh3hmpNjX0pFo",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ageProtection",
+      "session": "ses_d9a50e49effeOH5mF36zJkuatA",
+      "verdict": "PASS"
+    },
+    {
+      "name": "previewMerged",
+      "session": "ses_d9a50e1ccffeO51vVOLBPIop3E",
+      "verdict": "PASS"
+    },
+    {
+      "name": "applyMerged",
+      "session": "ses_d9a50dae9ffeRlVOAEvEdBrub4",
+      "verdict": "PASS"
+    },
+    {
+      "name": "jj",
+      "session": "ses_d9a50d32affeV1CG5M25GNBWIm",
+      "verdict": "PASS"
+    },
+    {
+      "name": "flow",
+      "session": "ses_d9a50cf98ffe3kMroMKh87rjmR",
+      "verdict": "PASS"
+    },
+    {
+      "name": "removeFlow",
+      "session": "ses_d9a50cb0fffeYHvWVajRs4cpBu",
+      "verdict": "PASS"
+    },
+    {
+      "name": "iolaus-dag.snapshot",
+      "runID": "6848c724-22b6-4c9d-ba8b-47976168fbc8",
+      "observedStates": [
+        "git (field omitted)",
+        "jj-colocated",
+        "removed"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "name": "database isolation",
+      "databases": [
+        "<sandbox>/data/opencode/opencode.db-shm",
+        "<sandbox>/home/.iolaus/iolaus.db-shm",
+        "<sandbox>/data/opencode/opencode.db",
+        "<sandbox>/data/opencode/opencode.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal"
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "buildSha256": {
+    "index.js": "b484a6a75c9dc6da084b6299f5b37d5972cad4b6da61ebb41428cdd6430fbc3b",
+    "tui.js": "4319e1bb07c4ad88744badda0ddbc6be937198092a02d2f409359edf11698c33",
+    "prompts.js": "21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca"
+  }
+}

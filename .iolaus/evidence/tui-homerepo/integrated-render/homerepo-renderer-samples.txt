@@ -1,10 +1,10 @@
 HOME_REPO_DIALOG dark dialogWidth=150
    All 5  Warnings 3  Bound 2                                                                                                                      ✕          
  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
- @api · main · ✓ ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
  › ● main                                                                                                                                       main          
      /repos/api                                                                                                                                               
-   ⎇ task/live                                                                                                     merged   task:live   claim:deploy          
+   ⎇ task/live                                                                                               merged   set:live   ↑2↓1   claim:deploy          
      /repos/api-wt/live                                                                                                                                       
    × iolaus/old-plan                                                                                                           stale   plan:old-plan          
      /repos/api-wt/gone · stale binding                                                                                                                       
@@ -38,10 +38,10 @@ HOME_REPO_DIALOG dark dialogWidth=150
 HOME_REPO_DIALOG dark dialogWidth=70
    All 5  Warnings 3  Bound 2                                      ✕    
  ────────────────────────────────────────────────────────────────────   
- @api · main · ✓ ────────────────────────────────────────────────────   
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────   
  › ● main                                                       main    
      /repos/api                                                         
-   ⎇ task/live                     merged   task:live   claim:deploy    
+   ⎇ task/live               merged   set:live   ↑2↓1   claim:deploy    
      /repos/api-wt/live                                                 
    × iolaus/old-plan                           stale   plan:old-plan    
      /repos/api-wt/gone · stale binding                                 
@@ -75,10 +75,10 @@ HOME_REPO_DIALOG dark dialogWidth=70
 HOME_REPO_DIALOG dark dialogWidth=40
    All 5  Warnings 3  Bound 2        ✕    
  ──────────────────────────────────────   
- @api · main · ✓ ──────────────────────   
+ @api · main · jj · wt · ✓ ────────────   
  › ● main                         main    
      /repos/api                           
-   ⎇ task/live   merged   task:live  +1   
+   ⎇ task/live    merged   set:live  +2   
      /repos/api-wt/live                   
    × iolaus/old-plan          stale  +1   
      /repos/api-wt/gone · stale binding   
@@ -112,10 +112,10 @@ HOME_REPO_DIALOG dark dialogWidth=40
 HOME_REPO_DIALOG light dialogWidth=150
    All 5  Warnings 3  Bound 2                                                                                                                      ✕          
  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
- @api · main · ✓ ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────         
  › ● main                                                                                                                                       main          
      /repos/api                                                                                                                                               
-   ⎇ task/live                                                                                                     merged   task:live   claim:deploy          
+   ⎇ task/live                                                                                               merged   set:live   ↑2↓1   claim:deploy          
      /repos/api-wt/live                                                                                                                                       
    × iolaus/old-plan                                                                                                           stale   plan:old-plan          
      /repos/api-wt/gone · stale binding                                                                                                                       
@@ -149,10 +149,10 @@ HOME_REPO_DIALOG light dialogWidth=150
 HOME_REPO_DIALOG light dialogWidth=70
    All 5  Warnings 3  Bound 2                                      ✕    
  ────────────────────────────────────────────────────────────────────   
- @api · main · ✓ ────────────────────────────────────────────────────   
+ @api · main · jj · wt · ✓ ──────────────────────────────────────────   
  › ● main                                                       main    
      /repos/api                                                         
-   ⎇ task/live                     merged   task:live   claim:deploy    
+   ⎇ task/live               merged   set:live   ↑2↓1   claim:deploy    
      /repos/api-wt/live                                                 
    × iolaus/old-plan                           stale   plan:old-plan    
      /repos/api-wt/gone · stale binding                                 
@@ -186,10 +186,10 @@ HOME_REPO_DIALOG light dialogWidth=70
 HOME_REPO_DIALOG light dialogWidth=40
    All 5  Warnings 3  Bound 2        ✕    
  ──────────────────────────────────────   
- @api · main · ✓ ──────────────────────   
+ @api · main · jj · wt · ✓ ────────────   
  › ● main                         main    
      /repos/api                           
-   ⎇ task/live   merged   task:live  +1   
+   ⎇ task/live    merged   set:live  +2   
      /repos/api-wt/live                   
    × iolaus/old-plan          stale  +1   
      /repos/api-wt/gone · stale binding   
