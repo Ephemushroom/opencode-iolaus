@@ -257,6 +257,9 @@ Coordinate work across multiple local repositories from a single Home Repo works
   - `--make-pr` / `--ship` open and manage one PR per repository after the `accept` gate passes. Shipping preserves borrowed worktrees and removes only created delivery worktrees; multi-repository cleanup waits for all shipping steps.
 - **Reference MCPs & Structural Search**: Attaching a registered local reference automatically loads its `mcp.servers` from `opencode.json` / `opencode.jsonc` according to `referenceMcp` (`"remote-only"` default, `"all"` to allow local commands, or `false`). `ast_grep` tools also accept `reference: "<alias>"` (read-only/dry-run on Git references).
 - **Opt-In `@homerepo` Skill**: Attach `@homerepo` manually in a prompt to inventory and bootstrap/audit a Home Repo (including optional frontend/design and PostgreSQL/DBA baselines). Because `autoinvoke` is `false`, it adds zero ambient prompt overhead when unused.
+- **Shared project skills**: Put a skill in `<home>/.agents/skills/<id>/SKILL.md`. A Flow or `/start-work` child dispatched to a local reference or its linked worktree, including nested subagents, can call `skill({ id: "<id>" })` without changing directories. Home-local `.opencode/skills` and `.claude/skills` also qualify. Existing target IDs (including global skills) win. Manual-only skills stay out of the model's catalog. The target session's `skill` permissions apply; relative resources use the original skill directory and still require file access.
+
+Inheritance follows the dispatching session, not the checkout. Opening the same worktree independently does not import Home skills. Iolaus uses the active Home's OpenCode registry, not copies or a global installation. If it cannot verify the source or live local reference, only native skills remain. Set `homeRepo.inheritSkills` to `false` to disable inheritance without disabling Home Repo tools. This setting does not import Home instructions, environment variables or MCP configuration, or erase previously loaded content from session history.
 
 The built-in `tools.homerepo` Code Mode namespace provides `status`, `resolve`, `create`, `bind`, and `unbind` when enabled and the host reference registry is available. Repository identities, local references, task bindings and creation receipts persist in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown ledgers. Before writing to a reference, prefer `tools.homerepo.status` / `tools.homerepo.resolve`, or inspect `git -C <ref> worktree list` and plan context. Select a repository with `{ reference: "alias" }` or `{ self: true }`. Bindings use `{ task: "slug" }`, `{ session: true }`, or `{ plan: "slug" }` scopes; a plan binding requires a valid Home Repo plan. Manual bindings do not override explicit Flow targets or `/start-work` ticket selectors.
 
@@ -272,6 +275,7 @@ Configure optional repository policy in global `IOLAUS_HOME/iolaus.json`, groupe
 {
   "homeRepo": {
     "enabled": true,
+    "inheritSkills": true,
     "homes": [
       {
         "root": "/abs/home-repo",
@@ -327,7 +331,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | `gh` | `boolean` | `true` | Register read-only `gh` Code Mode tools for `librarian` when `gh` is authenticated. |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
-| `homeRepo` | `false \| { enabled?, homes? }` | `{ enabled: true, homes: [] }` | Home Repo synchronization/tools and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo synchronization/tools and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | Post-edit verification (`timeoutMs` default `120000`; `commentPattern: null` disables comment check). |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | Maximum concurrent nodes per DAG run (run `maxParallel` can lower but not exceed it). |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | Allow one final same-session continuation on the owner session's model after chain/retry exhaustion. |

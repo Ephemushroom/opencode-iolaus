@@ -273,15 +273,19 @@ test("homeRepo homes normalize relative and absolute paths into repository polic
   const repo = { path: "../repo", prodBranch: "main", integrationBranch: "origin/dev", containerDir: "../future/tasks", guardIntegrationAncestry: true }
   const expected = { homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "origin/dev", containerDir: join(root, "future", "tasks"), guardIntegrationAncestry: true }
   const worktrunk = { mode: "copy-ignored" as const, requireInclude: true, timeoutMs: 60_000 }, off = { ...worktrunk, mode: "off" as const }
-  expect(parseOptions({}).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
-  expect(parseOptions({ homeRepo: false }).homeRepo).toEqual({ enabled: false, repositories: [], worktrunk: off })
-  expect(parseOptions({ homeRepo: {} }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
-  expect(parseOptions({ homeRepo: { enabled: false } }).homeRepo).toEqual({ enabled: false, repositories: [], worktrunk: off })
-  expect(parseOptions({ homeRepo: { homes: [] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
-  expect(parseOptions({ homeRepo: { homes: [{ root: home }] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
-  expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [] }] } }).homeRepo).toEqual({ enabled: true, repositories: [], worktrunk })
-  expect(parseOptions({ homeRepo: { homes: [{ root: homeAlias, repositories: [repo] }] } }).homeRepo).toEqual({ enabled: true, repositories: [expected], worktrunk })
-  expect(parseOptions({ homeRepo: { enabled: false, homes: [{ root: home, repositories: [{ ...repo, path: join(alias, "repo"), containerDir: join(alias, "future", "tasks") }] }] } }).homeRepo).toEqual({ enabled: false, repositories: [expected], worktrunk: off })
+  const defaults = { enabled: true, inheritSkills: true, repositories: [], worktrunk }
+  const disabled = { enabled: false, inheritSkills: false, repositories: [], worktrunk: off }
+  expect(parseOptions({}).homeRepo).toEqual(defaults)
+  expect(parseOptions({ homeRepo: false }).homeRepo).toEqual(disabled)
+  expect(parseOptions({ homeRepo: {} }).homeRepo).toEqual(defaults)
+  expect(parseOptions({ homeRepo: { enabled: false } }).homeRepo).toEqual(disabled)
+  expect(parseOptions({ homeRepo: { enabled: false, inheritSkills: true } }).homeRepo).toEqual(disabled)
+  expect(parseOptions({ homeRepo: { inheritSkills: false } }).homeRepo).toEqual({ ...defaults, inheritSkills: false })
+  expect(parseOptions({ homeRepo: { homes: [] } }).homeRepo).toEqual(defaults)
+  expect(parseOptions({ homeRepo: { homes: [{ root: home }] } }).homeRepo).toEqual(defaults)
+  expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [] }] } }).homeRepo).toEqual(defaults)
+  expect(parseOptions({ homeRepo: { homes: [{ root: homeAlias, repositories: [repo] }] } }).homeRepo).toEqual({ ...defaults, repositories: [expected] })
+  expect(parseOptions({ homeRepo: { enabled: false, homes: [{ root: home, repositories: [{ ...repo, path: join(alias, "repo"), containerDir: join(alias, "future", "tasks") }] }] } }).homeRepo).toEqual({ ...disabled, repositories: [expected] })
   expect(parseOptions({ homeRepo: { homes: [{ root: home, repositories: [{ path: main }] }, { root, repositories: [{ path: "repo", guardIntegrationAncestry: false }] }] } }).homeRepo.repositories).toEqual([
     { homeRoot: home, repoRoot: main },
     { homeRoot: root, repoRoot: main, guardIntegrationAncestry: false },
@@ -306,6 +310,7 @@ test("homeRepo homes reject malformed fields and unknown keys at every level", (
   const parseRepo = (value: unknown) => parseHome({ root: home, repositories: [value] })
   for (const value of [true, null, [], "on", { unknown: true }, { enabled: "yes" }, { enabled: null }, { homes: {} }, { homes: null }]) expect(() => parseOptions({ homeRepo: value })).toThrow()
   expect(() => parseOptions({ homeRepo: { repositories: [] } })).toThrow("Unknown Iolaus homeRepo option")
+  for (const inheritSkills of [null, 0, "false", {}, []]) expect(() => parseOptions({ homeRepo: { inheritSkills } })).toThrow("homeRepo.inheritSkills must be a boolean")
   for (const value of [null, [], false, "home", {}, { root: home, unknown: true }, { root: home, homeRoot: home }, { root: home, repositories: {} }, { root: home, repositories: null }]) expect(() => parseHome(value)).toThrow()
   for (const invalid of [undefined, null, "", " ", "relative", "/bad\npath", "/bad\x00path", "/bad\x7fpath", "/bad\x85path", 2]) {
     expect(() => parseHome({ root: invalid })).toThrow("absolute path without control characters")
@@ -327,10 +332,10 @@ test("loadGlobalConfig validates and round-trips nested homeRepo policy", () => 
   expect(() => loadGlobalConfig(home)).toThrow("Invalid Iolaus global config")
   writeFileSync(join(home, "iolaus.json"), JSON.stringify({ homeRepo: { repositories: [] } }))
   expect(() => loadGlobalConfig(home)).toThrow("Unknown Iolaus homeRepo option")
-  const config = { homeRepo: { enabled: true, homes: [{ root: home, repositories: [{ path: "../repo", prodBranch: "main", integrationBranch: "dev", containerDir: "../repo-wt", guardIntegrationAncestry: true }] }] } }
+  const config = { homeRepo: { enabled: true, inheritSkills: false, homes: [{ root: home, repositories: [{ path: "../repo", prodBranch: "main", integrationBranch: "dev", containerDir: "../repo-wt", guardIntegrationAncestry: true }] }] } }
   writeFileSync(join(home, "iolaus.json"), JSON.stringify(config))
   expect(loadGlobalConfig(home)).toEqual(config)
-  expect(parseOptions(loadGlobalConfig(home)).homeRepo).toEqual({ enabled: true, worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60_000 }, repositories: [
+  expect(parseOptions(loadGlobalConfig(home)).homeRepo).toEqual({ enabled: true, inheritSkills: false, worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60_000 }, repositories: [
     { homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "dev", containerDir: join(root, "repo-wt"), guardIntegrationAncestry: true },
   ] })
 })
