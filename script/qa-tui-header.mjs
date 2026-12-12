@@ -25,7 +25,11 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   assert.doesNotMatch(header, /Flow ·|Calls ·|running ·|Awaiting review|models|gpt-|claude-/i)
   if (review) assert.ok(header.includes(review), "non-pending review remains in the header")
   if (alert) assert.match(lines[metadataRow + 1], alert, "actionable/failure alert is directly below H2")
-  else assert.equal(lines[metadataRow + 1].trim(), "", "ordinary runs have no secondary doing/models row")
+  else {
+    // The chat and sidebar can remain visible outside the dialog divider.
+    const divider = lines[nav + 1]
+    assert.equal(lines[metadataRow + 1].slice(divider.indexOf("─"), divider.lastIndexOf("─") + 1).trim(), "", "ordinary runs have no secondary doing/models row")
+  }
   return { header, titleRow, metadataRow }
 }
 

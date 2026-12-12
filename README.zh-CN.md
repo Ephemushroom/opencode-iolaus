@@ -257,6 +257,9 @@ Home Repo 入口与 **All flows** 使用相同的凸起条样式，随侧边栏�
   - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各仓库创建并管理 PR。交付保留借用的 worktree，仅移除创建的交付 worktree；多仓库清理等待所有交付步骤完成。
 - **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
 - **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 即可盘点并初始化/审计 Home Repo（含可选的前端/设计与 PostgreSQL/DBA 基线检查）。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
+- **共享项目技能**：将技能放在 `<home>/.agents/skills/<id>/SKILL.md`。Flow 或 `/start-work` 派发到本地引用仓库及其关联 worktree 的子会话（含嵌套子代理）无需切换目录，直接调用 `skill({ id: "<id>" })`。Home 内的 `.opencode/skills` 和 `.claude/skills` 也支持继承。目标环境已有的同名技能（含全局技能）优先；仅限手动调用的技能不会出现在模型的技能清单中。调用遵循目标会话的 `skill` 权限，配套文件按原技能目录解析，读取仍需相应文件权限。
+
+继承关系取决于派发会话。单独打开同一 worktree 不会引入 Home 技能。Iolaus 查询当前已加载的 Home 的 OpenCode 注册表，不复制文件，也不全局安装。无法核实来源或本地引用关系时，仅保留原生技能。把 `homeRepo.inheritSkills` 设为 `false` 可以单独关闭继承，保留 Home Repo 工具。此功能不传递 Home 的指令文件、环境变量或 MCP 配置，关闭后也不会抹去会话历史中已加载的内容。
 
 内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供 `status`、`resolve`、`create`、`bind`、`unbind`。仓库身份、本地引用、任务绑定及创建凭证持久化至 `IOLAUS_HOME/iolaus.db`，替代临时本地 Markdown 台账。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
 
@@ -272,6 +275,7 @@ Home Repo 入口与 **All flows** 使用相同的凸起条样式，随侧边栏�
 {
   "homeRepo": {
     "enabled": true,
+    "inheritSkills": true,
     "homes": [
       {
         "root": "/abs/home-repo",
@@ -327,7 +331,7 @@ Home Repo 入口与 **All flows** 使用相同的凸起条样式，随侧边栏�
 | `gh` | `boolean` | `true` | 当 `gh` 已认证登录时，为 `librarian` 注册只读 `gh` Code Mode 工具。 |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
-| `homeRepo` | `false \| { enabled?, homes? }` | `{ enabled: true, homes: [] }` | Home Repo 同步/工具及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo 同步/工具及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |

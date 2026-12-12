@@ -1,0 +1,111 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "checks": [
+    {
+      "name": "host version",
+      "verdict": "PASS",
+      "version": "opencode v2.5.1",
+      "binary": "/opt/homebrew/bin/opencode"
+    },
+    {
+      "name": "running fallback and owner rescue clear stale errors and expose ordered failed models and rescue flag",
+      "verdict": "PASS"
+    },
+    {
+      "name": "fallback and owner rescue continue one child session after a real tool effect",
+      "verdict": "PASS",
+      "sessionID": "ses_d9652cd57ffebs1nSptXkUM5Jk",
+      "events": [
+        "run.started",
+        "node.ready",
+        "node.started",
+        "node.fallback",
+        "node.ready",
+        "node.started",
+        "node.rescued",
+        "node.ready",
+        "node.started",
+        "node.completed",
+        "run.completed"
+      ],
+      "models": [
+        "gpt-a",
+        "gpt-b",
+        "gpt-owner"
+      ],
+      "sessionModel": {
+        "id": "gpt-owner",
+        "providerID": "openai",
+        "variant": "default"
+      },
+      "agent": "deep-low",
+      "progress": "STEP_A (once, not replayed)",
+      "historyInputs": [
+        "user",
+        "model-switched",
+        "user",
+        "model-switched",
+        "user"
+      ],
+      "provenance": {
+        "agent": "deep-low",
+        "execution": {
+          "attempt": 3,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-rescue-qa-dMJmYh/project",
+          "identity": {
+            "agent": "deep-low",
+            "laneOnly": true,
+            "model": "openai/gpt-owner",
+            "token": "4049608c884263db47b92a4ed36b5f8d020fd96eff2281b964dd4f4f9ae8a862"
+          },
+          "nodeID": "work",
+          "sessionID": "ses_d9652cd57ffebs1nSptXkUM5Jk",
+          "turnMessageID": "msg_4049608c884263db47b92a4ed36b5f8d020fd96eff2281b964dd4f4f9ae8a862"
+        },
+        "model": "openai/gpt-owner",
+        "parentNodeIDs": [],
+        "rescue": {
+          "decisionID": "006ae5bc-67bf-4c34-9ca3-34908e2d342b",
+          "from": "openai/gpt-b",
+          "model": "openai/gpt-owner"
+        }
+      }
+    },
+    {
+      "name": "a steered node falls back in the same session with its supplement delivered once",
+      "verdict": "PASS",
+      "sessionID": "ses_d9652ca31ffex9tKWs2Ki30gZx",
+      "events": [
+        "run.started",
+        "node.ready",
+        "node.started",
+        "node.steering",
+        "node.fallback",
+        "node.ready",
+        "node.started",
+        "node.completed",
+        "run.completed"
+      ],
+      "historyInputs": [
+        "user",
+        "synthetic",
+        "model-switched",
+        "user"
+      ],
+      "steering": [
+        "delivered"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "hostUnchanged": true
+  },
+  "command": "node script/qa-owner-rescue.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/home-skills/.iolaus/evidence/homerepo-skills/reg-owner-rescue",
+  "limitations": [
+    "Mock OpenAI-compatible provider; one provider family, so cross-provider history conversion is covered only by same-session-probe/run3.",
+    "API sessions only, no TUI."
+  ]
+}

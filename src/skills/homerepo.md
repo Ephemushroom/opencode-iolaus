@@ -97,6 +97,9 @@ Before any copy or move, inspect the entire skill for relative sibling links
 (for example `../lark-shared/SKILL.md`) and duplicate IDs across discovery
 roots. Leave globally coupled skills in place and point to them; copying a
 single skill can break its links or shadow the global definition.
+Verified cross-repo children can load Home skills by ID unless `homeRepo.inheritSkills`
+is off. Test from a dispatched child, not a standalone checkout session. Existing
+target IDs win, and loading a skill does not grant file access to its scripts.
 
 **Worktree Governance & Tooling.** When Core/Secondary repos have active `*-wt/`
 worktrees, prefer Iolaus's native Code Mode `tools.homerepo.status`,
