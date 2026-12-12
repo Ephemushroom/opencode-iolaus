@@ -43,7 +43,7 @@ export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string; 
 export interface DagController {
   planTargets?(runID: string): readonly PlanTargetManifest[]
   readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>
-  readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; owned: boolean; directoryDrift?: string } | undefined>
+  readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; ownerProject: string; owned: boolean; directoryDrift?: string } | undefined>
   readonly recordTurnDelivery: (identity: DagChildIdentity, messageID: string, deliveredAt: number) => Effect.Effect<void>
   readonly turnDeliveredAt: (turn: DagTurnIdentity) => number | undefined
   readonly ask: (input: DagAsk) => Effect.Effect<DagQuestion, DagValidationError>
@@ -75,6 +75,7 @@ export interface DagController {
   readonly observed: (runID: string, nodeID: string, update: DagObservedUpdate) => Effect.Effect<void>
   /** The observed node a child session belongs to, read from the store so it survives a reload. */
   readonly observedChild: (sessionID: string) => Effect.Effect<{ readonly runID: string; readonly nodeID: string; readonly owner: string } | undefined>
+  readonly observedProject: (owner: string, child: string) => Effect.Effect<string | undefined>
   readonly close: Effect.Effect<void>
 }
 
@@ -706,7 +707,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (!found) return Effect.succeed(undefined)
       const owned = found.ownerProject === project
       const question = store.questions(identity.runID, identity.nodeID, !owned).findLast((item) => matchesQuestion(found.node, item))
-      return Effect.succeed({ run: found.run, node: question ? { ...found.node, question } : found.node, owned, directoryDrift: found.directoryDrift })
+      return Effect.succeed({ ...found, node: question ? { ...found.node, question } : found.node, owned })
     }),
     guardChildTool: (identity, messageID, tool, callID) => Effect.suspend(() => {
       const owner = ownerController(identity)
@@ -1009,6 +1010,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     observe: observedBatches.observe,
     observed: observedBatches.observed,
     observedChild: observedBatches.observedChild,
+    observedProject: (owner, child) => Effect.sync(() => store.observedProject(owner, child)),
     close: Effect.sync(() => {
       if (closed) return
       closed = true

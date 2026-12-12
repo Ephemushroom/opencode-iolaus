@@ -43,7 +43,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   canonical project directories and session roles/goals global by session ID. Home Repo state uses additive
   tables `home_repos`, `home_repositories`, `home_references`, `home_worktree_bindings`,
   `worktree_creations`, `dag_plan_targets`, `plan_target_claims` and `dag_worktree_sources` in the same database,
-  not local Markdown ledgers. Optional `homeRepo: { enabled?, homes? }` config groups policy in `homeRepo.homes[]`:
+  not local Markdown ledgers. Optional `homeRepo: { enabled?, inheritSkills?, homes?, worktrunk? }` config groups policy in `homeRepo.homes[]`:
   each home has an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
   Repository `path` and `containerDir` may be absolute or relative to `root`; defaults are enabled with no homes.
   Parsing flattens policy into canonical `homeRoot`/`repoRoot` records for runtime consumers.
@@ -65,6 +65,13 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   The Markdown body is bundled into `dist/index.js`, not written to a skills directory or exported by `dist/prompts.js`.
   Live QA: `node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill` checks registration, attachment,
   user override precedence, ambient filtering, host isolation and cleanup.
+
+- `homeRepo.inheritSkills` defaults on for verified dispatches to local references and linked worktrees.
+  Keep `homerepo/skill-scope.ts` (execution, ancestry and live reference checks) separate from `skill-catalog.ts`
+  (Home-local sources, target-native IDs win). OpenCode 2.5.1 ignores plugin skill/reference list location overrides;
+  `host/home-skill-sources.ts` shares scoped readers, not grants. `host/home-skills.ts` supplements session context
+  and wraps native `skill` with permission checks. Never register inherited IDs location-wide or retry a denied native call.
+  Live QA: `node script/qa-homerepo-skills.mjs --probe` and `node script/qa-homerepo-skills.mjs`.
 
 - Reference MCP reattachment fingerprints `opencode.json`/`opencode.jsonc` by mtime and size,
   reconciles reference-owned servers, and reloads only changed server maps. `reference.updated`

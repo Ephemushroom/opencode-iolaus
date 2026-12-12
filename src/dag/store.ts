@@ -333,6 +333,14 @@ export class DagStore {
     return changed
   }
 
+  /** A native dispatch belongs to its original project, not the owner's current location. */
+  observedProject(owner: string, child: string): string | undefined {
+    const rows = this.db.query(`SELECT DISTINCT r.project FROM dag_runs r JOIN dag_nodes n ON n.run_id = r.run_id
+      WHERE r.owner_session_id = ? AND json_extract(r.definition_json, '$.observed') = 1
+      AND json_extract(n.execution_json, '$.sessionID') = ? LIMIT 2`).all(owner, child) as { project: string }[]
+    return rows.length === 1 ? rows[0].project : undefined
+  }
+
   /** The observed-run node whose child is this session, newest first. */
   observedNode(sessionID: string): { readonly runID: string; readonly nodeID: string; readonly ownerSessionID: string } | undefined {
     const row = this.db.query(`SELECT n.run_id, n.node_id, r.owner_session_id FROM dag_nodes n JOIN dag_runs r ON r.run_id = n.run_id

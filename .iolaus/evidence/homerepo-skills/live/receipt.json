@@ -1,0 +1,131 @@
+{
+  "command": "script/qa-homerepo-skills.mjs .iolaus/evidence/homerepo-skills/live",
+  "plugin": "4a7e6b0a08a15237fb2b43f7461bc3a03768891d689e7a21f0609deb5d1add41",
+  "driver": "e08ab498ce0c81e56761ccbc9a70d43d126f268ceab68424863792d082f3fe9e",
+  "checks": [
+    {
+      "name": "home",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "reference",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "second",
+      "expected": "B",
+      "source": "B"
+    },
+    {
+      "name": "direct",
+      "expected": "blocked"
+    },
+    {
+      "name": "collision",
+      "expected": "TARGET",
+      "source": "A"
+    },
+    {
+      "name": "manual",
+      "expected": "MANUAL",
+      "source": "A"
+    },
+    {
+      "name": "deny",
+      "expected": "blocked",
+      "source": "A"
+    },
+    {
+      "name": "linked",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "worker",
+      "expected": "WORKTREE",
+      "source": "A"
+    },
+    {
+      "name": "standalone",
+      "expected": "blocked"
+    },
+    {
+      "name": "created",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "reuse",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "deleted",
+      "expected": "blocked",
+      "source": "A"
+    },
+    {
+      "name": "ticket",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "disabled",
+      "expected": "blocked",
+      "source": null
+    },
+    {
+      "name": "reload",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "descendant",
+      "expected": "A",
+      "source": "A"
+    },
+    {
+      "name": "revoked",
+      "expected": "blocked",
+      "source": "A"
+    }
+  ],
+  "version": "opencode v2.5.1",
+  "concurrent": true,
+  "nested": [
+    {
+      "agent": "quick",
+      "parent": false,
+      "metadata": [
+        "iolaus_dag_node",
+        "iolaus_dag_attempt",
+        "owner_session_id",
+        "iolaus_execution_token",
+        "iolaus_dag_run"
+      ],
+      "target": true
+    },
+    {
+      "agent": "quick",
+      "parent": true,
+      "metadata": [
+        "iolaus_dag_node",
+        "iolaus_dag_attempt",
+        "owner_session_id",
+        "iolaus_execution_token",
+        "iolaus_dag_run"
+      ],
+      "target": true
+    }
+  ],
+  "descendantAdvertised": true,
+  "pass": true,
+  "cleanup": {
+    "serverGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  }
+}

@@ -8,6 +8,10 @@ import { registerMcps } from "./host/mcp"
 import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
 import { registerVerifyHook } from "./verify/hook"
 import { composeContext } from "./host/context"
+import { createHomeSkillBridge } from "./host/home-skills"
+import { registerHomeSkillSource } from "./host/home-skill-sources"
+import { createHomeSkillScope } from "./homerepo/skill-scope"
+import { createHomeSkillCatalog } from "./homerepo/skill-catalog"
 import { trace } from "./shared/trace"
 import { createDagController } from "./dag/controller"
 import { createOpenCodeDagRunner } from "./dag/runner"
@@ -181,10 +185,16 @@ export default Plugin.define({
       yield* hostPrompts.prune()
     }))
     state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
+    const skillSource = homeRepoSync && options.homeRepo.inheritSkills ? yield* registerHomeSkillSource(ctx, home.database) : undefined
+    const homeSkills = skillSource
+      ? createHomeSkillBridge(ctx, createHomeSkillScope(ctx, controller, homeRepoStore, (dir) => skillSource(dir)?.reference),
+        createHomeSkillCatalog((dir) => skillSource(dir)?.skill))
+      : undefined
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
       const flowChild = yield* flowChildContext(controller, ctx.session, event)
       const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild }
       yield* composeContext(event, renderHost, options, homeContract(home))
+      if (homeSkills) yield* homeSkills.supplement(event)
     }))
     // The host copies the parent's instruction entries into a fork, but the goal, role and runs they describe stay
     // with the parent: the fork owns none of them, so its entry is recomputed (and normally removed).
@@ -204,6 +214,7 @@ export default Plugin.define({
         }),
       })) editor.add(tool)
       editor.add(createDagAskTool(controller, ctx.session))
+      homeSkills?.wrap(editor)
     })
     yield* registerDagQuestionGuard(ctx, controller)
     yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, hydrateWorktree: hydrateWorktreeFor })

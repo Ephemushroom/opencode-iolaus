@@ -23,6 +23,7 @@ export interface HomeRepoRepositoryConfig {
 
 export interface HomeRepoConfig {
   enabled: boolean
+  inheritSkills: boolean
   repositories: readonly HomeRepoRepositoryConfig[]
   worktrunk: HomeRepoWorktrunkConfig
 }
@@ -128,15 +129,15 @@ function parseWorktrunk(value: unknown): HomeRepoWorktrunkConfig {
 }
 
 function parseHomeRepo(value: unknown): HomeRepoConfig {
-  if (value === undefined) return { enabled: true, repositories: [], worktrunk: parseWorktrunk(undefined) }
-  if (value === false) return { enabled: false, repositories: [], worktrunk: parseWorktrunk(false) }
+  if (value === false) return { enabled: false, inheritSkills: false, repositories: [], worktrunk: parseWorktrunk(false) }
   const object = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
     if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("Iolaus homeRepo must contain objects")
     if (Object.keys(input).some((key) => !keys.includes(key))) throw new TypeError("Unknown Iolaus homeRepo option")
     return input as Record<string, unknown>
   }
-  const config = object(value, ["enabled", "homes", "worktrunk"])
+  const config = object(value === undefined ? {} : value, ["enabled", "inheritSkills", "homes", "worktrunk"])
   if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new TypeError("Iolaus homeRepo.enabled must be a boolean")
+  if (config.inheritSkills !== undefined && typeof config.inheritSkills !== "boolean") throw new TypeError("Iolaus homeRepo.inheritSkills must be a boolean")
   if (config.homes !== undefined && !Array.isArray(config.homes)) throw new TypeError("Iolaus homeRepo.homes must be an array")
   const path = (input: unknown, name: string, homeRoot?: string): string => {
     if (typeof input !== "string" || !input.trim() || (homeRoot === undefined && !isAbsolute(input)) || /[\x00-\x1f\x7f-\x9f]/.test(input)) throw new TypeError(`Iolaus homeRepo.${name} must be ${homeRoot === undefined ? "an absolute" : "a nonempty"} path without control characters`)
@@ -183,7 +184,8 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     })
   })
   const worktrunk = parseWorktrunk(config.worktrunk)
-  return { enabled: config.enabled !== false, repositories, worktrunk: config.enabled === false ? { ...worktrunk, mode: "off" } : worktrunk }
+  const enabled = config.enabled !== false
+  return { enabled, inheritSkills: enabled && config.inheritSkills !== false, repositories, worktrunk: enabled ? worktrunk : { ...worktrunk, mode: "off" } }
 }
 
 function parseClaimReceipt(value: unknown): Options["claimReceipt"] {

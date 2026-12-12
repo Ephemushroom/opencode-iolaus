@@ -1,0 +1,50 @@
+{
+  "command": "script/qa-homerepo-skills.mjs --probe",
+  "plugin": "fd45bed173dd9640471d4271b7bcdbe325e780385983b33131cef3ab2e4495b2",
+  "driver": "e08ab498ce0c81e56761ccbc9a70d43d126f268ceab68424863792d082f3fe9e",
+  "checks": [
+    {
+      "name": "allow",
+      "expected": "A",
+      "steps": [
+        "wrapped",
+        "location-ignored",
+        "owner-listed",
+        "allowed"
+      ]
+    },
+    {
+      "name": "deny",
+      "expected": "blocked",
+      "steps": [
+        "wrapped",
+        "location-ignored",
+        "owner-listed"
+      ]
+    },
+    {
+      "name": "native",
+      "expected": "TARGET",
+      "steps": [
+        "wrapped",
+        "native"
+      ]
+    },
+    {
+      "name": "isolated",
+      "expected": "blocked",
+      "steps": [
+        "wrapped",
+        "native"
+      ]
+    }
+  ],
+  "version": "opencode v2.5.1",
+  "pass": true,
+  "cleanup": {
+    "serverGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  }
+}
