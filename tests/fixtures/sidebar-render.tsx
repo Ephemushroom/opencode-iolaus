@@ -71,6 +71,8 @@ try {
     assert.equal(renderer.root.findDescendantById("sidebar-active-live")!.x, 0)
     assert.equal(screen().split("\n")[row("RECENT")].trimEnd(), `RECENT ${"─".repeat(nextWidth - 7)}`)
     assert.equal(card.y, row("RECENT") + 1)
+    assert.equal(row("╭"), 1)
+    assert.equal(row("RECENT"), row("╰") + 1)
     const activeHeader = setup.captureSpans().lines[row("Capsule cards")].spans.find((span) => span.text.includes("Capsule"))!
     assert.deepEqual(activeHeader.bg.toInts(), theme().background.base.toInts())
     for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, `${nextWidth}: ${line}`)
@@ -173,13 +175,14 @@ try {
   await setup.flush()
   const firstRecent = renderer.root.findDescendantById("sidebar-recent-recent")!
   const secondRecent = renderer.root.findDescendantById("sidebar-recent-older")!
-  assert.equal(secondRecent.y, firstRecent.y + firstRecent.height + 1)
+  assert.equal(secondRecent.y, firstRecent.y + firstRecent.height)
   const pillLine = screen().split("\n")[firstRecent.y + 1]
   assert.equal(pillLine.indexOf("↳ Calls"), firstRecent.x + 3)
   assert.match(pillLine, /↳ Calls {3}2\/2 {2}review/)
   setRuns([live, recent])
   await setup.flush()
   await setup.mockMouse.click(4, 0, MouseButtons.RIGHT)
+  await setup.flush()
   assert.match(screen(), /▼ Iolaus/)
   await setup.mockMouse.click(40, 0)
   await setup.flush()
@@ -189,10 +192,13 @@ try {
   await setup.flush()
   await setup.mockMouse.click(8, row("Task 0"))
   assert.deepEqual(clicks.pop(), ["live", "node-0"])
+  await setup.flush()
   await setup.mockMouse.click(6, row("+2 more"))
   assert.deepEqual(clicks.pop(), ["live"])
+  await setup.flush()
   await setup.mockMouse.click(6, row("Inspect API"))
   assert.deepEqual(clicks.pop(), ["recent"])
+  await setup.flush()
   await setup.mockMouse.click(6, row("All flows"))
   assert.equal(lists, 1)
   for (const status of ["waiting_approval", "waiting_input", "host_prompt"] as const) {
@@ -246,12 +252,17 @@ try {
     await setup.flush()
     assert.match(screen(), /Worktrees 2/)
     setTotal(6)
+    setRuns([recent, { ...recent, runID: "second" }, { ...recent, runID: "third" }])
     await setup.flush()
+    assert.equal(row("RECENT"), 1)
+    assert.deepEqual(screen().split("\n").flatMap((line, i) => line.includes("Inspect API") ? [i] : []), [2, 4, 6])
+    assert.equal(row("All flows"), 9)
+    assert.equal(row("Worktrees"), 10)
     const allLine = setup.captureSpans().lines[row("All flows")].spans.find(s => s.text.includes("All flows"))!
     const homeSpan = setup.captureSpans().lines[row("Worktrees")].spans.find(s => s.text.includes("Worktrees"))!
     assert.deepEqual(homeSpan.bg.toInts(), allLine.bg.toInts())
     assert.equal(screen().split("\n")[row("All flows")].indexOf("◈"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
-    setTotal(0)
+    setRuns([]); setTotal(0)
   }
   assert.equal(homes, 2)
   setHomeRepo({ references: 0 }); await setup.flush()

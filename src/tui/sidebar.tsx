@@ -73,7 +73,7 @@ function ActiveCard(props: CardProps) {
   const visible = createMemo(() => sidebarVisibleNodes(props.run))
   const rounded = roundedCapsuleSupport(props.context.renderer)
   const innerWidth = () => Math.max(0, props.width - 4)
-  return <box id={`sidebar-active-${props.run.runID}`} flexDirection="column" marginTop={1} border borderStyle="rounded" borderColor={sidebarCardBorderColor(props.run, props.theme, props.context.themeMode)}>
+  return <box id={`sidebar-active-${props.run.runID}`} flexDirection="column" border borderStyle="rounded" borderColor={sidebarCardBorderColor(props.run, props.theme, props.context.themeMode)}>
     <box flexDirection="column" backgroundColor={background()} paddingLeft={1} paddingRight={1}>
       <box height={1} flexDirection="row" gap={pixel().supported ? 0 : 1}>
         <KindPill context={props.context} theme={headerTheme()} run={props.run} />
@@ -99,7 +99,7 @@ function ActiveCard(props: CardProps) {
   </box>
 }
 
-function RecentCard(props: CardProps & { readonly marginTop: number }) {
+function RecentCard(props: CardProps) {
   const pixel = pixelCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
   const [kindWidth, setKindWidth] = createSignal(props.run.observed ? 9 : 8)
@@ -109,7 +109,7 @@ function RecentCard(props: CardProps & { readonly marginTop: number }) {
   const review = createMemo(() => runDialogReviewSummary(props.run))
   const models = createMemo(() => sidebarRecentModelFamilies(props.run))
   const layout = createMemo(() => sidebarRecentLayout(props.width, kindWidth(), progressWidth(), models().length, Boolean(review()), pixel().supported))
-  return <box id={`sidebar-recent-${props.run.runID}`} height={2} marginTop={props.marginTop} backgroundColor={background()}
+  return <box id={`sidebar-recent-${props.run.runID}`} height={2} backgroundColor={background()}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }}>
     <box height={1} flexDirection="row">
       <text flexShrink={0} fg={runStatusColor(props.run, theme(), props.context.themeMode)}>{`${runStatusGlyph(props.run)} `}</text>
@@ -160,10 +160,10 @@ export function SidebarView(props: SurfaceProps & {
       <Show when={props.status === "error"}><text fg={theme().text.feedback.error.base}>Flows unavailable: {props.error}</text></Show>
       <Show when={props.status === "ready" && !props.runs.length}><text fg={theme().text.muted}>No active flows</text></Show>
       <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
-      <Show when={groups().finished.length}><text marginTop={1} height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
-      <For each={groups().finished}>{(run, index) => <RecentCard marginTop={index() > 0 ? 1 : 0} context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
+      <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
+      <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={props.total > 0}><box marginTop={1}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></box></Show>
-      <Show when={(props.homeRepo?.references ?? 0) > 0}><box marginTop={1}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></box></Show>
+      <Show when={(props.homeRepo?.references ?? 0) > 0}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></Show>
     </Show>
   </box>
 }

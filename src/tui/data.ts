@@ -18,6 +18,7 @@ export type DagState = {
 export type HomeRepoState = {
   readonly status: "loading" | "ready" | "error"
   readonly view?: HomeRepoView
+  readonly preview?: boolean
   readonly refreshing: boolean
   readonly error?: string
 }
@@ -165,37 +166,50 @@ export function createDagListQuery(
 
 /** Discard replies from superseded on-demand Home Repo requests, keeping last loaded state while refreshing. */
 export function createHomeRepoQuery(
-  load: (input: { sessionID: string; includeDirty?: boolean }, options: { location: { directory: string } }) => Promise<HomeRepoView>,
+  load: (input: { sessionID: string; includeDirty?: boolean; cachedRegistry?: boolean }, options: { location: { directory: string } }) => Promise<HomeRepoView>,
   publish: (state: HomeRepoState) => void,
+  preview?: (input: { sessionID: string }, options: { location: { directory: string } }) => Promise<HomeRepoView>,
 ) {
   let revision = 0
+  let disposed = false
   let previous: DagTarget | undefined
   let state: HomeRepoState = { status: "loading", refreshing: false }
   const update = (next: HomeRepoState) => { state = next; publish(next) }
   return {
     async refresh(target: DagTarget): Promise<void> {
+      if (disposed) return
       const request = ++revision
       const sameTarget = previous?.sessionID === target.sessionID && previous.directory === target.directory
       previous = target
+      const input = { sessionID: target.sessionID }
+      const options = { location: { directory: target.directory } }
       if (!sameTarget || state.status !== "ready" || !state.view) {
         update({ status: "loading", refreshing: false })
+        if (preview && !sameTarget) {
+          let view: HomeRepoView | undefined
+          try { view = await preview(input, options) } catch { /* The full request remains authoritative. */ }
+          if (request !== revision) return
+          if (view?.repositories.some(repo => repo.worktrees.length)) update({ status: "ready", view, preview: true, refreshing: true })
+        }
       } else {
         update({ ...state, refreshing: true, error: undefined })
       }
       try {
-        const view = await load({ sessionID: target.sessionID }, { location: { directory: target.directory } })
+        if (request !== revision) return
+        const view = await load(preview && !sameTarget ? { ...input, cachedRegistry: true } : input, options)
         if (request === revision) update({ status: "ready", view, refreshing: false })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (request !== revision) return
-        if (state.view) update({ status: "ready", view: state.view, refreshing: false, error: message })
+        if (state.view) update({ ...state, refreshing: false, error: message })
         else update({ status: "error", refreshing: false, error: message })
       }
     },
     apply(view: HomeRepoView) {
+      if (disposed || state.view?.homeRoot !== view.homeRoot) return
       revision += 1
       update({ status: "ready", view, refreshing: false })
     },
-    dispose() { revision += 1 },
+    dispose() { disposed = true; revision += 1 },
   }
 }

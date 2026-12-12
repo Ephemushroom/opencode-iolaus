@@ -4,7 +4,7 @@ import { formatDisplayPath } from "./view"
 
 export type HomeRepoFilter = "all" | "warnings" | "bound"
 
-export type HomeRepoTagTone = "muted" | "warning" | "error" | "info" | "reference"
+export type HomeRepoTagTone = "muted" | "warning" | "error" | "info" | "reference" | "primary" | "prod"
 
 export interface HomeRepoTag {
   readonly label: string
@@ -85,30 +85,30 @@ export function isWorktreeBound(wt: HomeRepoWorktreeView): boolean {
 /** Non-default semantic tags for a worktree row; never emits noisy defaults like 'clean' or 'linked'. */
 export function worktreeTags(
   wt: HomeRepoWorktreeView,
-  repo?: Pick<HomeRepoRepoView, "mainOffProd">,
+  repo?: Pick<HomeRepoRepoView, "mainOffProd" | "prodBranch">,
 ): HomeRepoTag[] {
   const tags: HomeRepoTag[] = []
-  if (wt.role === "main") tags.push({ label: "main", tone: "muted" })
-  if (wt.role === "main" && repo?.mainOffProd) tags.push({ label: "off-prod", tone: "warning" })
   if (wt.missing) tags.push({ label: "missing", tone: "error" })
   if (wt.prunable) tags.push({ label: "prunable", tone: "error" })
+  for (const binding of wt.bindings) if (binding.stale) tags.push({ label: "stale", tone: "error" })
+  if (wt.role === "main" && repo?.mainOffProd) tags.push({ label: "off-prod", tone: "warning" })
   if (wt.detached) tags.push({ label: "detached", tone: "warning" })
   if (wt.locked) tags.push({ label: "locked", tone: "warning" })
   if (wt.role === "linked" && wt.outsideContainer) tags.push({ label: "outside", tone: "warning" })
   if ((wt.dirtyCount ?? 0) > 0) tags.push({ label: `dirty(${wt.dirtyCount})`, tone: "warning" })
-  if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" })
+  if (wt.role === "main") tags.push({ label: "primary", tone: "primary" })
+  if (!wt.detached && repo?.prodBranch && wt.branch === repo.prodBranch) tags.push({ label: "prod", tone: "prod" })
   if (wt.worktreeSet) tags.push({ label: `set:${wt.worktreeSet}`, tone: "reference" })
-  const drift = `${(wt.ahead ?? 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind ?? 0) > 0 ? `↓${wt.behind}` : ""}`
-  if (drift) tags.push({ label: drift, tone: "muted" })
   for (const binding of wt.bindings) {
-    if (!binding.stale && binding.scopeKind === "task" && binding.scopeKey === wt.worktreeSet) continue
-    tags.push(binding.stale
-      ? { label: "stale", tone: "error" }
-      : { label: bindingScopeLabel(binding), tone: "reference" })
+    if (binding.stale || (binding.scopeKind === "task" && binding.scopeKey === wt.worktreeSet)) continue
+    tags.push({ label: bindingScopeLabel(binding), tone: "reference" })
   }
   for (const claim of wt.claims) {
     tags.push({ label: `claim:${claim.plan}`, tone: "info" })
   }
+  if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" })
+  const drift = `${(wt.ahead ?? 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind ?? 0) > 0 ? `↓${wt.behind}` : ""}`
+  if (drift) tags.push({ label: drift, tone: "muted" })
   return tags
 }
 
@@ -125,19 +125,19 @@ export function repoHeader(repo: HomeRepoRepoView): {
   readonly statusTone: "muted" | "warning" | "error"
 } {
   const name = repo.alias ? `@${repo.alias}` : basename(repo.mainRoot)
-  const label = [repo.prodBranch ? `${name} · ${repo.prodBranch}` : name,
+  const label = [repo.prodBranch ? `${name} · prod:${repo.prodBranch}` : name,
     ...(repo.colocatedJj ? ["jj"] : []), ...(repo.worktrunkReady ? ["wt"] : [])].join(" · ")
   if (repo.error) {
     const compact = repo.error.replace(/\s+/g, " ").trim()
     return { label, statusText: `✗ ${compact}`, statusTone: "error" }
   }
   const warnings: string[] = []
-  if (repo.mainOffProd) warnings.push(`main on ${repo.mainBranch ?? "detached"}`)
-  if ((repo.mainDirtyCount ?? 0) > 0) warnings.push(`main dirty(${repo.mainDirtyCount})`)
+  if (repo.mainOffProd) warnings.push(`primary on ${repo.mainBranch ?? "detached"}`)
+  if ((repo.mainDirtyCount ?? 0) > 0) warnings.push(`primary dirty(${repo.mainDirtyCount})`)
   if (warnings.length > 0) {
     return { label, statusText: `⚠ ${warnings.join(" · ")}`, statusTone: "warning" }
   }
-  return { label, statusText: "✓", statusTone: "muted" }
+  return { label, statusText: repo.mainDirtyCount === undefined ? "…" : "✓", statusTone: "muted" }
 }
 
 export function buildRepoRows(repo: HomeRepoRepoView): HomeRepoSelectableRow[] {

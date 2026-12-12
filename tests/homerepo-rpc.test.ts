@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
@@ -150,6 +150,72 @@ test("snapshot and overview project authorized plan targets by ticket and direct
   } finally { process.env.PATH = previous }
   await Effect.runPromise(controller.close)
   expect(controller.planTargets!("authorized")).toEqual([])
+})
+
+test("separate Git directory preserves main and linked rows in preview and full health", async () => {
+  const f = fixture()
+  git(f.mainRoot, "init", "-q", "-b", "main", "--separate-git-dir", join(f.root, "metadata"))
+  git(f.mainRoot, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "initial")
+  const linked = join(f.containerDir, "one")
+  git(f.mainRoot, "worktree", "add", "-b", "task/one", linked)
+  writeFileSync(join(linked, "dirty.txt"), "change")
+  f.store.syncReferences(f.homeRoot, f.references, [f.config], inspectRepository)
+  for (const preview of [true, false]) {
+    const view = await Effect.runPromise(buildHomeRepoView({ ...f.options, preview }))
+    const repo = view.repositories[0]
+    expect(repo.error).toBeUndefined()
+    expect(repo.worktrees.map(tree => [tree.role, tree.branch])).toEqual([["main", "main"], ["linked", "task/one"]])
+    expect(repo.worktrees[1].dirtyCount).toBe(preview ? undefined : 1)
+  }
+})
+
+test("cached checkout without Git metadata never lists its parent repository", async () => {
+  const f = gitFixture()
+  git(f.root, "init", "-q", "-b", "parent")
+  renameSync(f.commonDir, join(f.root, "old-metadata"))
+  for (const preview of [true, false]) {
+    const view = await Effect.runPromise(buildHomeRepoView({ ...f.options, preview }))
+    expect(view.repositories[0].error).toContain("Not a Git repository")
+    expect(view.repositories[0].worktrees).toEqual([])
+  }
+})
+
+test("cold preview lists real rows asynchronously without refreshing or guessing binding health", async () => {
+  const f = gitFixture()
+  seedBinding(f, "live", f.linked)
+  let refreshes = 0
+  const sync = { listStatus: "unavailable" as const, refresh: () => Effect.sync(() => { refreshes++; return [] }) }
+  const input = IOLAUS_DAG_RPC.methods.homeRepo.input.parse({ sessionID: "owner", preview: true })
+  let yielded = false
+  setTimeout(() => { yielded = true }, 0)
+  const view = await Effect.runPromise(buildHomeRepoView({ ...f.options, sync, preview: input.preview }))
+  expect(yielded).toBe(true)
+  expect(refreshes).toBe(0)
+  expect(HomeRepoViewSchema.parse(view)).toMatchObject({ syncStatus: "unavailable", repositories: [{ staleBindings: [] }] })
+  const trees = view.repositories[0].worktrees
+  expect(trees.find(tree => tree.path === f.linked)).toMatchObject({ branch: "task/clean", bindings: [] })
+  for (const tree of trees) {
+    expect(tree).not.toHaveProperty("dirtyCount")
+    expect(tree).not.toHaveProperty("mergedInProd")
+  }
+})
+
+test("automatic health reuses only a populated, available registry; explicit refresh always synchronizes", async () => {
+  const f = gitFixture()
+  let refreshes = 0
+  const sync = { listStatus: "ok" as const, refresh: () => Effect.sync(() => { refreshes++; return [] }) }
+  const input = IOLAUS_DAG_RPC.methods.homeRepo.input.parse({ sessionID: "owner", cachedRegistry: true })
+  const options = { ...f.options, sync, cachedRegistry: input.cachedRegistry }
+  const view = await Effect.runPromise(buildHomeRepoView(options))
+  expect(view.repositories[0].mainDirtyCount).toBe(1)
+  expect(refreshes).toBe(0)
+  await Effect.runPromise(buildHomeRepoView({ ...f.options, sync }))
+  expect(refreshes).toBe(1)
+  await Effect.runPromise(buildHomeRepoView({ ...options, sync: { ...sync, listStatus: "unavailable" } }))
+  expect(refreshes).toBe(2)
+  f.store.syncReferences(f.homeRoot, [], [], inspectRepository)
+  await Effect.runPromise(buildHomeRepoView(options))
+  expect(refreshes).toBe(3)
 })
 
 test("live Git view joins clean, dirty, outside, deleted and switched worktrees with bindings and active claims", async () => {

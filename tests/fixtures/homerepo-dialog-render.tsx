@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
 import { RGBA, measureEditText } from "@opentui/core"
-import { createTestRenderer, MouseButtons } from "@opentui/core/testing"
+import { createTestRenderer, MouseButtons, setRendererCapabilities } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { Show, createMemo, createSignal } from "solid-js"
 import type { HomeRepoView } from "../../src/dag/rpc"
@@ -104,6 +104,8 @@ const initialView: HomeRepoView = {
 }
 
 let currentView: HomeRepoView = structuredClone(initialView)
+const pendingPreview = Promise.withResolvers<HomeRepoView>()
+let healthRequests = 0
 let pendingRefresh: ReturnType<typeof Promise.withResolvers<HomeRepoView>> | undefined
 const unbindCalls: unknown[] = []
 const toasts: { variant: string; title: string; message: string }[] = []
@@ -124,7 +126,9 @@ const context = {
   },
   client: {
     rpc: () => ({
-      homeRepo: async () => {
+      homeRepo: async (input: { preview?: boolean }) => {
+        if (input.preview) return pendingPreview.promise
+        healthRequests++
         if (pendingRefresh) return pendingRefresh.promise
         return currentView
       },
@@ -181,6 +185,7 @@ function runCommand(idOrBind: string) {
 
 const samples: string[] = []
 try {
+  pendingRefresh = Promise.withResolvers<HomeRepoView>()
   await render(() => (
     <box width={width()} backgroundColor={theme().background.base}>
       <Show when={scene() === "dialog"}>
@@ -218,9 +223,47 @@ try {
 
   // 1. HomeRepoDialog across dark/light themes and wide/medium/narrow terminal widths (exercising useWideDialog + onResize)
   await setup.flush()
+  assert.match(setup.captureCharFrame(), /All … +Warnings … +Bound …/)
+  assert.match(setup.captureCharFrame(), /Loading worktrees/)
+  pendingPreview.resolve({ ...currentView, repositories: currentView.repositories.map(repo => ({
+    ...repo, mainDirtyCount: undefined, staleBindings: [],
+    worktrees: repo.worktrees.map(({ path, role, branch, detached, headOid }) => ({ path, role, branch, detached, headOid, bindings: [], claims: [] })),
+  })) })
   await setup.flush()
+  assert.match(setup.captureCharFrame(), /All … +Warnings … +Bound … +checking…/)
+  assert.doesNotMatch(setup.captureCharFrame(), /✓|dirty\(|set:live|claim:deploy|old-plan/)
+  runCommand("iolaus.homerepo.refresh")
+  assert.equal(healthRequests, 1)
+  runCommand("iolaus.homerepo.down")
+  await setup.flush()
+  const selectedPreview = setup.captureCharFrame().split("\n").findIndex(line => line.includes("› ⎇ task/live"))
+  assert.ok(selectedPreview > 0)
+  const unbind = activeLayer!().commands.find(c => c.id === "iolaus.homerepo.unbind")!
+  assert.equal(unbind.enabled!(), false)
+  await unbind.run()
+  assert.equal(unbindCalls.length, 0)
+  setWidth(40)
+  setup.resize(42, 34)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Checking… · r refresh/)
+  pendingRefresh.reject(new Error("health unavailable"))
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Unverified · r refresh/)
+  assert.equal(unbind.enabled!(), false)
+  setWidth(150)
+  setup.resize(160, 34)
+  pendingRefresh = Promise.withResolvers<HomeRepoView>()
+  runCommand("iolaus.homerepo.refresh")
+  pendingRefresh.resolve(currentView)
+  pendingRefresh = undefined
+  await setup.flush()
+  assert.match(setup.captureCharFrame().split("\n")[selectedPreview], /› ⎇ task\/live/)
+  assert.equal(unbind.enabled!(), true)
+  runCommand("iolaus.homerepo.up")
   for (const nextMode of ["dark", "light"] as const) {
     for (const termWidth of [158, 100, 72, 42]) {
+      const rounded = termWidth === 158 || termWidth === 42
+      renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, multiplexer: rounded ? undefined : "tmux" }))
       setMode(nextMode)
       const expectedWidth = Math.min(termWidth - 2, Math.max(116, termWidth - 8))
       setWidth(expectedWidth)
@@ -231,8 +274,13 @@ try {
       const lines = screen.split("\n")
       assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
       assert.match(lines[1].trim(), /^─+$/)
-      assert.match(screen, /@api · main/)
-      assert.match(screen, /@api · main · jj · wt/)
+      assert.match(screen, /@api · prod:main · jj · wt/)
+      if (rounded) assert.match(screen, /primary prod/)
+      else {
+        assert.doesNotMatch(screen, /[]/)
+        assert.match(screen, / primary +prod /)
+      }
+      if (termWidth === 42) assert.match(screen, /feat\/tmp.*off-prod.*dirty\(2\).*\+1/)
       if (expectedWidth >= 94) {
         assert.match(screen, /set:live/)
         assert.match(screen, /↑2↓1/)
@@ -242,7 +290,7 @@ try {
           assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} meets AA`)
         }
       }
-      assert.match(screen, /@web · main/)
+      assert.match(screen, /@web · prod:main/)
       assert.match(screen, /task\/live/)
       assert.match(screen, /iolaus\/old-plan/)
       assert.match(screen, /\(detached deadbee\)/)
@@ -260,9 +308,24 @@ try {
       }
       const selectedLine = spans.find((line) => line.spans.some((s) => s.text.includes("›")))!
       const selectedBg = selectedLine.spans.find((s) => s.text.includes("›"))!.bg
+      const prod = selectedLine.spans.find(s => s.text.trim() === "prod")!
+      const primary = selectedLine.spans.find(s => s.text.trim() === "primary")!
+      assert.ok(contrastRatio(prod.bg, selectedBg) >= 4.5)
+      assert.notDeepEqual(prod.bg.toInts(), primary.bg.toInts())
+      if (expectedWidth >= 94) {
+        for (const token of ["merged", "↑2↓1", "claim:deploy", "off-prod", "stale"]) {
+          const tag = spans.flatMap(line => line.spans).find(s => s.text.trim() === token)!
+          assert.ok(contrastRatio(tag.fg, tag.bg) >= 4.5, `${nextMode} ${token} meets AA`)
+          assert.ok(contrastRatio(tag.bg, theme().background.base) < contrastRatio(prod.bg, selectedBg))
+        }
+      }
       assert.notDeepEqual(selectedBg.toInts(), theme().background.base.toInts(), `${nextMode} selected row uses raised backdrop`)
       for (const span of selectedLine.spans) {
         if (!span.text.trim()) continue
+        if (/[]/.test(span.text)) {
+          assert.deepEqual(span.bg.toInts(), selectedBg.toInts())
+          continue
+        }
         assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} selected span ${JSON.stringify(span.text)} meets AA`)
       }
       if (termWidth === 158 || termWidth === 72 || termWidth === 42) {
