@@ -1,0 +1,36 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃  QA_PINNED_FLOW
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                        ▼ Iolaus                            1
+                                                                                                                                                            ─
+       All 6  Warnings 3  Bound 2                                                                                                                        ✕  s
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     @repo-a · ⎇ main · jj · wt ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        ◆ ROOT  feat/wip-main                                                                                                                   dirty 1  ↑1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a
+     › ⎇ task/live                                                                                                               ▦ live   ✓ audit   merged
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a-wt/live
+       × iolaus/old-plan                                                                                                             stale   plan:old-plan
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktr.../evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a-wt/gone · stale binding
+     @repo-b · ⎇ main ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        ◆ ROOT  feat/local-head
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-b
+       ⎇ iolaus/598c193f-work                                                                                                                    merged  ↓1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-dens...e/worktrees-identity/light/sandbox-Kr1aea/repo-b-wt/iolaus-598c193f-work
+       ⎇  main                                                                                                                                   merged  ↓1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-dens...us/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-b-wt/production
+
+     ↑/↓ j/k select · f filter · r refresh · u unbind · PgUp/PgDn scroll · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-…/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-Kr1aea/home-repo:main

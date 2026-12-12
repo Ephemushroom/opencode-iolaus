@@ -34,6 +34,7 @@ import {
   detailChipColors,
   detailMetaBackdrop,
   formatDisplayPath,
+  worktreeIdentityColors,
   type DagTheme,
   type ThemeMode,
 } from "./view"
@@ -84,14 +85,14 @@ function RepoSectionHeader(props: {
   const shrinkLabel = () => measure(props.section.label) > Math.max(12, props.width - 10)
   const dashes = createMemo(() => {
     const labelW = measure(props.section.label)
-    const statusW = measure(` · ${status()}`)
+    const statusW = status() ? measure(` · ${status()}`) : 0
     const remaining = props.width - labelW - statusW - 1
     return remaining > 0 ? ` ${"─".repeat(remaining)}` : ""
   })
   return (
     <box flexDirection="row" width="100%" height={1} flexShrink={0}>
       <text flexShrink={shrinkLabel() ? 1 : 0} minWidth={0} wrapMode="none" truncate fg={faint()}>{props.section.label}</text>
-      <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={statusFg()}>{` · ${status()}`}</text>
+      <Show when={status()}><text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={statusFg()}>{` · ${status()}`}</text></Show>
       <Show when={dashes()}>{(rule) => <text flexShrink={0} wrapMode="none" fg={faint()}>{rule()}</text>}</Show>
     </box>
   )
@@ -119,17 +120,21 @@ export function HomeRepoRow(props: {
     const tone = status().tone
     if (tone === "error") return rowTheme().text.feedback.error.base
     if (tone === "warning") return rowTheme().text.feedback.warning.base
-    if (tone === "muted") return mutedText()
     return calibrateColor(capsuleColors(rowTheme(), props.context.themeMode, "worktree").iconFg!, rowTheme(), props.context.themeMode)
   }
   const labelColor = () => status().tone === "error"
     ? rowTheme().text.feedback.error.base
     : calibrateColor(rowTheme().text.base, rowTheme(), props.context.themeMode)
   const primary = () => rowPrimaryLabel(props.row)
+  const root = () => status().tone === "root"
+  const production = () => props.row.kind === "worktree" && !props.row.worktree.detached
+    && Boolean(props.row.repo.prodBranch) && props.row.worktree.branch === props.row.repo.prodBranch
   const secondary = () => rowSecondaryLine(props.row)
   const tagBudget = createMemo(() => {
-    const prefixW = 2 + measure(`${status().glyph} `)
-    const minLabel = Math.min(measure(primary()), Math.max(12, Math.floor(props.width * 0.38)))
+    const prefixW = 2 + measure(`${status().glyph} `) + (root() ? 2 : 0)
+    const detached = props.row.kind === "worktree" && props.row.worktree.detached && !props.row.worktree.branch
+    const natural = measure(primary()) + (production() ? 2 : 0)
+    const minLabel = detached ? natural : Math.min(natural, Math.max(7, Math.floor((props.width - prefixW) * 0.3)))
     return Math.max(0, props.width - prefixW - minLabel - 2)
   })
   const fittedTags = createMemo(() => fitWorktreeTags(props.row.tags, tagBudget(), measure))
@@ -137,9 +142,9 @@ export function HomeRepoRow(props: {
     const detail = secondary().detail
     return Boolean(detail) && measure(` · ${detail}`) <= Math.max(0, props.width - 14)
   })
-  const tagPalette = (tone: HomeRepoTagTone) => tone === "prod"
-    ? detailChipColors(rowTheme(), props.context.themeMode, "tab")
-    : capsuleColors(rowTheme(), props.context.themeMode, tone === "primary" ? "flow" : tone === "muted" ? "worktree" : tone)
+  const tagPalette = (tone: HomeRepoTagTone) => tone === "set" || tone === "task"
+    ? worktreeIdentityColors(rowTheme(), props.context.themeMode, tone)
+    : capsuleColors(rowTheme(), props.context.themeMode, tone === "muted" || tone === "drift" ? "worktree" : tone)
 
   return (
     <box
@@ -154,25 +159,27 @@ export function HomeRepoRow(props: {
     >
       <box flexDirection="row" width="100%" height={1}>
         <text flexShrink={0} fg={rowTheme().text.action.primary.base} attributes={1}>{props.selected ? "› " : "  "}</text>
-        <text flexShrink={0} fg={glyphColor()}>{`${status().glyph} `}</text>
-        <text
-          flexGrow={1}
-          flexShrink={1}
-          flexBasis={0}
-          minWidth={0}
-          wrapMode="none"
-          truncate
-          attributes={props.selected ? 1 : 0}
-          fg={labelColor()}
-        >
-          {primary()}
-        </text>
+        <Show when={root()} fallback={<text flexShrink={0} fg={glyphColor()}>{`${status().glyph} `}</text>}>
+          <box flexShrink={0} marginRight={1}>
+            <Capsule text={status().glyph} rounded={props.rounded} surface={background()}
+              {...worktreeIdentityColors(rowTheme(), props.context.themeMode, "root")} />
+          </box>
+        </Show>
+        <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0}>
+          <Show when={production()} fallback={
+            <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={props.selected ? 1 : 0} fg={labelColor()}>{primary()}</text>
+          }>
+            <Capsule text={primary()} bold rounded={props.rounded} surface={background()}
+              {...detailChipColors(rowTheme(), props.context.themeMode, "tab")} />
+          </Show>
+        </box>
         <Show when={fittedTags().visible.length > 0 || fittedTags().showHidden}>
           <box flexDirection="row" flexShrink={0} marginLeft={2} gap={1}>
             <For each={fittedTags().visible}>{(tag) => (
-              <Capsule text={tag.label} width={tag.width} rounded={props.rounded} surface={background()}
-                bold={tag.tone === "primary" || tag.tone === "prod" || tag.tone === "error" || tag.tone === "warning"}
-                {...tagPalette(tag.tone)} />
+              <Show when={tag.tone !== "drift"} fallback={<text flexShrink={0} wrapMode="none" fg={mutedText()}>{tag.label}</text>}>
+                <Capsule text={tag.label} width={tag.width} rounded={props.rounded} surface={background()}
+                  bold={tag.tone === "error" || tag.tone === "warning"} {...tagPalette(tag.tone)} />
+              </Show>
             )}</For>
             <Show when={fittedTags().showHidden}>
               <text flexShrink={0} wrapMode="none" fg={mutedText()}>{`+${fittedTags().hidden}`}</text>

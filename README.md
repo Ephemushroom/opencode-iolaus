@@ -242,9 +242,11 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 
 The **Worktrees** entry sits directly below **All flows**, hides when the sidebar section is collapsed, and remains available before the first Flow. Single-repo workspaces gain no extra sidebar elements. You can browse branches and paths while `checking…` is visible. Counts and unbinding become available when the checks finish. Press `r` to refresh without clearing the list.
 
-`primary` identifies the main checkout, not its branch. `prod` marks the checkout on the configured production branch or detected default. If the main checkout is on a feature branch, it shows `primary` and `off-prod`; another checkout can carry `prod`. Tags use rounded capsules on supported terminals and padded text elsewhere.
+On the left, the soft purple `◆ ROOT` capsule identifies the main checkout. The production branch name itself (configured or detected default, shown as `⎇ main` in the repository header) appears in reverse video wherever it is checked out. The two can sit on different rows. **Warnings** still includes a main checkout on another branch, even without an `off-prod` tag.
 
-`set:<task>` replaces a duplicate task binding. `↑2↓1` shows nonzero production drift. The muted `jj` / `wt` indicators describe the repository. `wt` requires an available Worktrunk binary, an enabled effective mode and `.worktreeinclude`; it is readiness, not a hydration receipt. Repository tags are included in the RPC projection. `Bound` includes active sets even without bindings; `u` only removes bindings, never set membership or files. Flow node details show one `Target` row for plan provenance or one canonical `Base` row, alongside optional `Set`, `VCS` and `Hydrate` metadata.
+On the right, `▦ pricing` marks a worktree set and `✓ audit` a task binding, not task completion. A matching set and binding appear only once. `dirty 2` counts changes; `↑2↓1` shows commits ahead of and behind production. Supported terminals use rounded capsules; others use padded text.
+
+The muted `jj` / `wt` indicators describe the repository. `wt` requires an available Worktrunk binary, an enabled effective mode and `.worktreeinclude`; it is readiness, not a hydration receipt. Repository tags are included in the RPC projection. `Bound` includes active sets even without bindings; `u` only removes bindings, never set membership or files. Flow node details show one `Target` row for plan provenance or one canonical `Base` row, alongside optional `Set`, `VCS` and `Hydrate` metadata.
 
 ## 5. Multi-Repo (Home Repo)
 

@@ -231,7 +231,7 @@ try {
   })) })
   await setup.flush()
   assert.match(setup.captureCharFrame(), /All … +Warnings … +Bound … +checking…/)
-  assert.doesNotMatch(setup.captureCharFrame(), /✓|dirty\(|set:live|claim:deploy|old-plan/)
+  assert.doesNotMatch(setup.captureCharFrame(), /✓|dirty |▦ live|claim:deploy|old-plan/)
   runCommand("iolaus.homerepo.refresh")
   assert.equal(healthRequests, 1)
   runCommand("iolaus.homerepo.down")
@@ -274,23 +274,25 @@ try {
       const lines = screen.split("\n")
       assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
       assert.match(lines[1].trim(), /^─+$/)
-      assert.match(screen, /@api · prod:main · jj · wt/)
-      if (rounded) assert.match(screen, /primary prod/)
+      assert.match(screen, /@api · ⎇ main · jj · wt ─/)
+      assert.doesNotMatch(screen, /primary|off-prod|prod:|≠|ROOT on|ROOT dirty|✓ live|set:live|task:live/)
+      if (rounded) assert.match(screen, /› ◆ ROOT main/)
       else {
         assert.doesNotMatch(screen, /[]/)
-        assert.match(screen, / primary +prod /)
+        assert.match(screen, /›  ◆ ROOT   main /)
       }
-      if (termWidth === 42) assert.match(screen, /feat\/tmp.*off-prod.*dirty\(2\).*\+1/)
+      assert.match(screen, /◆ ROOT.*feat\/tmp.*dirty 2/)
+      if (termWidth === 42) assert.match(screen, /task\/live.*▦ live.*\+3/)
       if (expectedWidth >= 94) {
-        assert.match(screen, /set:live/)
+        assert.match(screen, /▦ live/)
         assert.match(screen, /↑2↓1/)
         assert.doesNotMatch(screen, /task:live/)
-        for (const token of ["set:live", "↑2↓1", "jj · wt"]) {
+        for (const token of ["▦ live", "↑2↓1", "jj · wt"]) {
           const span = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes(token))!
           assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} meets AA`)
         }
       }
-      assert.match(screen, /@web · prod:main/)
+      assert.match(screen, /@web · ⎇ main ─/)
       assert.match(screen, /task\/live/)
       assert.match(screen, /iolaus\/old-plan/)
       assert.match(screen, /\(detached deadbee\)/)
@@ -308,15 +310,16 @@ try {
       }
       const selectedLine = spans.find((line) => line.spans.some((s) => s.text.includes("›")))!
       const selectedBg = selectedLine.spans.find((s) => s.text.includes("›"))!.bg
-      const prod = selectedLine.spans.find(s => s.text.trim() === "prod")!
-      const primary = selectedLine.spans.find(s => s.text.trim() === "primary")!
+      const prod = selectedLine.spans.find(s => s.text.trim() === "main")!
+      const primary = selectedLine.spans.find(s => s.text.trim() === "◆ ROOT")!
       assert.ok(contrastRatio(prod.bg, selectedBg) >= 4.5)
       assert.notDeepEqual(prod.bg.toInts(), primary.bg.toInts())
       if (expectedWidth >= 94) {
-        for (const token of ["merged", "↑2↓1", "claim:deploy", "off-prod", "stale"]) {
+        for (const token of ["merged", "↑2↓1", "claim:deploy", "dirty 2", "stale"]) {
           const tag = spans.flatMap(line => line.spans).find(s => s.text.trim() === token)!
           assert.ok(contrastRatio(tag.fg, tag.bg) >= 4.5, `${nextMode} ${token} meets AA`)
           assert.ok(contrastRatio(tag.bg, theme().background.base) < contrastRatio(prod.bg, selectedBg))
+          if (token === "↑2↓1") assert.deepEqual(tag.bg.toInts(), theme().background.base.toInts())
         }
       }
       assert.notDeepEqual(selectedBg.toInts(), theme().background.base.toInts(), `${nextMode} selected row uses raised backdrop`)
@@ -385,7 +388,37 @@ try {
   runCommand("iolaus.homerepo.filter")
   await setup.flush()
 
-  // Manual refresh shows subtle "refreshing…" indicator while in flight
+  // A linked production checkout retains its identity when assignments overflow.
+  currentView = { ...initialView, repositories: [{
+    ...initialView.repositories[1], prodBranch: "release",
+    worktrees: [initialView.repositories[1].worktrees[0], {
+      path: "/repos/web-wt/release", role: "linked", branch: "release", dirtyCount: 19,
+      bindings: [{ scopeKind: "task", scopeKey: "cache-refresh", boundPath: "/repos/web-wt/release", branch: "release", worktreeGitDir: "/repos/web/.git/worktrees/release", stale: false }],
+      claims: [], ahead: 3,
+    }, {
+      path: "/repos/web-wt/det", role: "linked", branch: "release", detached: true, bindings: [], claims: [],
+    }, {
+      path: "/repos/web-wt/long", role: "linked", branch: "feature/" + "升级".repeat(24), dirtyCount: 19,
+      worktreeSet: "release-upgrade", bindings: [], claims: [],
+    }],
+  }] }
+  await runCommand("iolaus.homerepo.refresh")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /⚠ release.*✓ cache-refresh dirty 19 ↑3/)
+  assert.match(setup.captureCharFrame(), /⚠ release +detached/)
+  runCommand("iolaus.homerepo.filter")
+  runCommand("iolaus.homerepo.filter")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /@web · ⎇ release · ⚠ ROOT on feat\/tmp · ROOT dirty 2/)
+  runCommand("iolaus.homerepo.filter")
+  setWidth(40)
+  setup.resize(42, 34)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /release.*dirty 19 \+2/)
+  assert.match(setup.captureCharFrame(), /⚠ feat.*dirty 19 \+1/)
+  setWidth(120)
+  setup.resize(128, 34)
+  await setup.flush()
   pendingRefresh = Promise.withResolvers<HomeRepoView>()
   const refreshDone = runCommand("iolaus.homerepo.refresh")
   await setup.flush()

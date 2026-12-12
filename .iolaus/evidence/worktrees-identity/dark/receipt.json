@@ -1,0 +1,63 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "themeMode": "dark",
+  "pluginSha256": "44881e42866b34566cfbfd7ececacd2b870b06e4072b9946bd5c174e7dea0872",
+  "tuiSha256": "2018773747c19e02bda0c16c4af910ca87250ed9fd786d284aa95392eb5a4833",
+  "buildSha256": {
+    "index.js": "44881e42866b34566cfbfd7ececacd2b870b06e4072b9946bd5c174e7dea0872",
+    "tui.js": "2018773747c19e02bda0c16c4af910ca87250ed9fd786d284aa95392eb5a4833",
+    "prompts.js": "21d6bff5fb4bb9de759683cb84f22da5871c9f2048c95eecd7fdd8504144e1ca"
+  },
+  "results": [
+    {
+      "name": "Home Repo sidebar renders adjacent, aligned actions and compact Recent",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Branches navigable while status is blocked, selection retained on completion",
+      "verdict": "PASS",
+      "previewMs": 126
+    },
+    {
+      "name": "Left ROOT and production branch, distinct right set/task and health capsules, plain drift",
+      "verdict": "PASS",
+      "themeMode": "dark"
+    },
+    {
+      "name": "Explicit refresh retains current rows and updates Git status in place",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "ROOT and the inverted branch sit together after switching back to production",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Fresh Home Repo shows Worktrees before any Flow exists",
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true,
+    "processesStopped": true
+  },
+  "mockErrors": []
+}

@@ -311,6 +311,16 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
   }
 }
 
+export function worktreeIdentityColors(theme: DagTheme, mode: ThemeMode, tone: "root" | "set" | "task") {
+  const [fill, ink] = {
+    root: mode === "light" ? ["#e2dcf7", "#574486"] : ["#38304f", "#c9b9ee"],
+    set: mode === "light" ? ["#d9efe6", "#14604d"] : ["#173c35", "#93e5ca"],
+    task: mode === "light" ? ["#dfecfa", "#245884"] : ["#203853", "#a7ceff"],
+  }[tone]
+  const bg = calibrateCapsuleFill(RGBA.fromHex(fill), resolveBackdrop(theme, mode)!, mode, 1.08)
+  return { bg, fg: calibrateColor(RGBA.fromHex(ink), { text: theme.text, background: { base: bg } }, mode) }
+}
+
 /** Return a palette whose semantic feedback/action colors meet WCAG AA contrast (4.5:1), memoized per palette/surface. */
 export function calibratedTheme<T extends DagTheme>(theme: T, mode?: ThemeMode): T {
   const bg = resolveBackdrop(theme, mode)

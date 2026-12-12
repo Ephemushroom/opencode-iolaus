@@ -133,12 +133,12 @@ describe("Home Repo filter, tags, grouping and selection", () => {
       binding({ scopeKey: "rollout" }), binding({ scopeKey: "other" }), binding({ scopeKind: "plan", scopeKey: "rollout" }),
       binding({ scopeKind: "session" }), binding({ scopeKey: "rollout", stale: true }),
     ] }))
-    expect(tags.map(t => t.label)).toEqual(["stale", "set:rollout", "task:other", "plan:rollout", "session", "↑2↓1"])
+    expect(tags.map(t => t.label)).toEqual(["stale", "▦ rollout", "✓ other", "plan:rollout", "session", "↑2↓1"])
     expect(worktreeTags(wt({ ahead: 0, behind: 0 }))).toEqual([])
-    expect(worktreeTags(wt({ ahead: 2 }))).toEqual([{ label: "↑2", tone: "muted" }])
-    expect(worktreeTags(wt({ behind: 1 }))).toEqual([{ label: "↓1", tone: "muted" }])
-    expect(repoHeader(repo({ mainDirtyCount: undefined })).statusText).toBe("…")
-    expect(repoHeader(repo({ colocatedJj: true, worktrunkReady: true }))).toEqual({ label: "@web · prod:main · jj · wt", statusText: "✓", statusTone: "muted" })
+    expect(worktreeTags(wt({ ahead: 2 }))).toEqual([{ label: "↑2", tone: "drift" }])
+    expect(worktreeTags(wt({ behind: 1 }))).toEqual([{ label: "↓1", tone: "drift" }])
+    expect(repoHeader(repo({ mainDirtyCount: undefined })).statusText).toBe("")
+    expect(repoHeader(repo({ colocatedJj: true, worktrunkReady: true }))).toEqual({ label: "@web · ⎇ main · jj · wt", statusText: "", statusTone: "muted" })
   })
   test("nextHomeRepoFilter cycles all -> warnings -> bound -> all", () => {
     expect(nextHomeRepoFilter("all")).toBe("warnings")
@@ -153,17 +153,15 @@ describe("Home Repo filter, tags, grouping and selection", () => {
     expect(worktreeTags(cleanLinked).map((t) => t.label)).not.toContain("linked")
 
     const cleanMain = wt({ path: "/repos/web", role: "main", branch: "main" })
-    expect(worktreeTags(cleanMain, repo())).toEqual([{ label: "primary", tone: "primary" }, { label: "prod", tone: "prod" }])
+    expect(worktreeTags(cleanMain, repo())).toEqual([])
     const release = repo({ prodBranch: "release" })
-    expect(worktreeTags(wt({ branch: "release" }), release)).toEqual([{ label: "prod", tone: "prod" }])
+    expect(worktreeTags(wt({ branch: "release" }), release)).toEqual([])
     expect(worktreeTags(wt({ branch: "release", detached: true }), release)).toEqual([{ label: "detached", tone: "warning" }])
     expect(worktreeTags(wt({ branch: "main" }), release)).toEqual([])
 
     const noisyMain = wt({ path: "/repos/web", role: "main", branch: "wip", dirtyCount: 3 })
-    expect(worktreeTags(noisyMain, { mainOffProd: true })).toEqual([
-      { label: "off-prod", tone: "warning" },
-      { label: "dirty(3)", tone: "warning" },
-      { label: "primary", tone: "primary" },
+    expect(worktreeTags(noisyMain)).toEqual([
+      { label: "dirty 3", tone: "warning" },
     ])
 
     const richLinked = wt({
@@ -187,11 +185,11 @@ describe("Home Repo filter, tags, grouping and selection", () => {
       { label: "missing", tone: "error" },
       { label: "prunable", tone: "error" },
       { label: "stale", tone: "error" },
+      { label: "dirty 2", tone: "warning" },
       { label: "detached", tone: "warning" },
       { label: "locked", tone: "warning" },
       { label: "outside", tone: "warning" },
-      { label: "dirty(2)", tone: "warning" },
-      { label: "task:t1", tone: "reference" },
+      { label: "✓ t1", tone: "task" },
       { label: "plan:p1", tone: "reference" },
       { label: "session", tone: "reference" },
       { label: "claim:deploy", tone: "info" },
@@ -218,7 +216,7 @@ describe("Home Repo filter, tags, grouping and selection", () => {
     expect(hasWorktreeWarning(wt({ outsideContainer: true }))).toBe(true)
     const cleanMainOutside = wt({ path: "/repos/web", role: "main", branch: "main", outsideContainer: true })
     expect(hasWorktreeWarning(cleanMainOutside, repo({ mainOffProd: false, mainDirtyCount: 0 }))).toBe(false)
-    expect(worktreeTags(cleanMainOutside, { mainOffProd: false })).toEqual([{ label: "primary", tone: "primary" }])
+    expect(worktreeTags(cleanMainOutside)).toEqual([])
     expect(isWorktreeBound(cleanLinked)).toBe(false)
     expect(isWorktreeBound(claimedLinked)).toBe(true)
     expect(hasRepoWarning(repo({ error: "git failed" }))).toBe(true)
@@ -283,9 +281,10 @@ describe("Home Repo filter, tags, grouping and selection", () => {
     expect(homeRepoCounts(view)).toEqual({ all: 5, warnings: 3, bound: 2 })
 
     const allSections = homeRepoSections(view, "all")
-    expect(allSections.map((s) => s.label)).toEqual(["@api · prod:main", "web · prod:main", "@broken · prod:main"])
-    expect(allSections[0].statusText).toBe("✓")
-    expect(allSections[1].statusText).toBe("⚠ primary on feat/tmp · primary dirty(2)")
+    expect(allSections.map((s) => s.label)).toEqual(["@api · ⎇ main", "web · ⎇ main", "@broken · ⎇ main"])
+    expect(allSections[0].statusText).toBe("")
+    expect(allSections[1].statusText).toBe("")
+    expect(repoHeader(allSections[1].repo, false).statusText).toBe("⚠ ROOT on feat/tmp · ROOT dirty 2")
     expect(allSections[2].statusText).toBe("✗ not a git repo")
 
     const allRows = homeRepoSelectableRows(allSections)
@@ -298,10 +297,10 @@ describe("Home Repo filter, tags, grouping and selection", () => {
     ])
 
     // Status glyphs & primary/secondary labels
-    expect(rowStatusDisplay(allRows[0])).toEqual({ glyph: "●", tone: "muted" })
+    expect(rowStatusDisplay(allRows[0])).toEqual({ glyph: "◆ ROOT", tone: "root" })
     expect(rowStatusDisplay(allRows[1])).toEqual({ glyph: "⎇", tone: "worktree" })
     expect(rowStatusDisplay(allRows[2])).toEqual({ glyph: "×", tone: "error" })
-    expect(rowStatusDisplay(allRows[3])).toEqual({ glyph: "⚠", tone: "warning" })
+    expect(rowStatusDisplay(allRows[3])).toEqual({ glyph: "◆ ROOT", tone: "root" })
     expect(rowPrimaryLabel(allRows[4])).toBe("(detached deadbee)")
     expect(rowSecondaryLine(allRows[2]).detail).toBe("stale binding")
     expect(rowUnbindableBindings(allRows[0])).toHaveLength(0)
@@ -310,7 +309,7 @@ describe("Home Repo filter, tags, grouping and selection", () => {
 
     // Warnings filter includes errored repo section and warning rows only
     const warnSections = homeRepoSections(view, "warnings")
-    expect(warnSections.map((s) => s.label)).toEqual(["@api · prod:main", "web · prod:main", "@broken · prod:main"])
+    expect(warnSections.map((s) => s.label)).toEqual(["@api · ⎇ main", "web · ⎇ main", "@broken · ⎇ main"])
     expect(homeRepoSelectableRows(warnSections).map((r) => r.id)).toEqual([
       "stale:/repos/api/.git:plan:old-plan",
       "wt:/repos/web/.git:/repos/web",
@@ -319,7 +318,7 @@ describe("Home Repo filter, tags, grouping and selection", () => {
 
     // Bound filter hides errored/unbound repos
     const boundSections = homeRepoSections(view, "bound")
-    expect(boundSections.map((s) => s.label)).toEqual(["@api · prod:main"])
+    expect(boundSections.map((s) => s.label)).toEqual(["@api · ⎇ main"])
     expect(homeRepoSelectableRows(boundSections).map((r) => r.id)).toEqual([
       "wt:/repos/api/.git:/repos/api-wt/live",
       "stale:/repos/api/.git:plan:old-plan",
@@ -332,23 +331,23 @@ describe("Home Repo filter, tags, grouping and selection", () => {
     expect(homeRepoSelection([], "any")).toBeUndefined()
 
     expect(repoHeader(repo({ alias: "solo", prodBranch: undefined }))).toEqual({
-      label: "@solo", statusText: "✓", statusTone: "muted",
+      label: "@solo", statusText: "", statusTone: "muted",
     })
   })
 
   test("fitWorktreeTags bounds tags to available width without overflow", () => {
     const measure = (text: string) => text.length
     const tags = [
-      { label: "dirty(2)", tone: "warning" as const },
-      { label: "task:feature-auth", tone: "reference" as const },
+      { label: "dirty 19", tone: "warning" as const },
+      { label: "✓ feature-auth", tone: "task" as const },
       { label: "claim:plan-1", tone: "info" as const },
     ]
     const wide = fitWorktreeTags(tags, 60, measure)
-    expect(wide.visible.map((t) => t.label)).toEqual(["dirty(2)", "task:feature-auth", "claim:plan-1"])
+    expect(wide.visible.map((t) => t.label)).toEqual(["✓ feature-auth", "dirty 19", "claim:plan-1"])
     expect(wide.hidden).toBe(0)
 
     const medium = fitWorktreeTags(tags, 16, measure)
-    expect(medium.visible.map((t) => t.label)).toEqual(["dirty(2)"])
+    expect(medium.visible.map((t) => t.label)).toEqual(["dirty 19"])
     expect(medium.hidden).toBe(2)
     expect(medium.showHidden).toBe(true)
 

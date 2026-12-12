@@ -4,7 +4,7 @@ import { formatDisplayPath } from "./view"
 
 export type HomeRepoFilter = "all" | "warnings" | "bound"
 
-export type HomeRepoTagTone = "muted" | "warning" | "error" | "info" | "reference" | "primary" | "prod"
+export type HomeRepoTagTone = "muted" | "warning" | "error" | "info" | "reference" | "set" | "task" | "drift"
 
 export interface HomeRepoTag {
   readonly label: string
@@ -82,62 +82,65 @@ export function isWorktreeBound(wt: HomeRepoWorktreeView): boolean {
   return wt.bindings.length > 0 || wt.claims.length > 0 || Boolean(wt.worktreeSet)
 }
 
-/** Non-default semantic tags for a worktree row; never emits noisy defaults like 'clean' or 'linked'. */
+function bindingTag(binding: HomeRepoBindingView): HomeRepoTag {
+  return binding.scopeKind === "task" ? { label: `✓ ${binding.scopeKey}`, tone: "task" }
+    : { label: bindingScopeLabel(binding), tone: "reference" }
+}
+
+/** Fit in urgency order; visible assignments move before health in the rendered row. */
 export function worktreeTags(
   wt: HomeRepoWorktreeView,
-  repo?: Pick<HomeRepoRepoView, "mainOffProd" | "prodBranch">,
+  repo?: Pick<HomeRepoRepoView, "mainDirtyCount">,
 ): HomeRepoTag[] {
   const tags: HomeRepoTag[] = []
   if (wt.missing) tags.push({ label: "missing", tone: "error" })
   if (wt.prunable) tags.push({ label: "prunable", tone: "error" })
   for (const binding of wt.bindings) if (binding.stale) tags.push({ label: "stale", tone: "error" })
-  if (wt.role === "main" && repo?.mainOffProd) tags.push({ label: "off-prod", tone: "warning" })
+  const dirty = wt.dirtyCount ?? (wt.role === "main" ? repo?.mainDirtyCount : undefined)
+  if (dirty) tags.push({ label: `dirty ${dirty}`, tone: "warning" })
   if (wt.detached) tags.push({ label: "detached", tone: "warning" })
   if (wt.locked) tags.push({ label: "locked", tone: "warning" })
   if (wt.role === "linked" && wt.outsideContainer) tags.push({ label: "outside", tone: "warning" })
-  if ((wt.dirtyCount ?? 0) > 0) tags.push({ label: `dirty(${wt.dirtyCount})`, tone: "warning" })
-  if (wt.role === "main") tags.push({ label: "primary", tone: "primary" })
-  if (!wt.detached && repo?.prodBranch && wt.branch === repo.prodBranch) tags.push({ label: "prod", tone: "prod" })
-  if (wt.worktreeSet) tags.push({ label: `set:${wt.worktreeSet}`, tone: "reference" })
+  if (wt.worktreeSet) tags.push({ label: `▦ ${wt.worktreeSet}`, tone: "set" })
   for (const binding of wt.bindings) {
     if (binding.stale || (binding.scopeKind === "task" && binding.scopeKey === wt.worktreeSet)) continue
-    tags.push({ label: bindingScopeLabel(binding), tone: "reference" })
+    tags.push(bindingTag(binding))
   }
   for (const claim of wt.claims) {
     tags.push({ label: `claim:${claim.plan}`, tone: "info" })
   }
   if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" })
   const drift = `${(wt.ahead ?? 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind ?? 0) > 0 ? `↓${wt.behind}` : ""}`
-  if (drift) tags.push({ label: drift, tone: "muted" })
+  if (drift) tags.push({ label: drift, tone: "drift" })
   return tags
 }
 
 export function staleBindingTags(binding: HomeRepoBindingView): HomeRepoTag[] {
   return [
     { label: "stale", tone: "error" },
-    { label: bindingScopeLabel(binding), tone: "reference" },
+    bindingTag(binding),
   ]
 }
 
-export function repoHeader(repo: HomeRepoRepoView): {
+export function repoHeader(repo: HomeRepoRepoView, rootVisible = repo.worktrees.some(wt => wt.role === "main")): {
   readonly label: string
   readonly statusText: string
   readonly statusTone: "muted" | "warning" | "error"
 } {
   const name = repo.alias ? `@${repo.alias}` : basename(repo.mainRoot)
-  const label = [repo.prodBranch ? `${name} · prod:${repo.prodBranch}` : name,
+  const label = [repo.prodBranch ? `${name} · ⎇ ${repo.prodBranch}` : name,
     ...(repo.colocatedJj ? ["jj"] : []), ...(repo.worktrunkReady ? ["wt"] : [])].join(" · ")
   if (repo.error) {
     const compact = repo.error.replace(/\s+/g, " ").trim()
     return { label, statusText: `✗ ${compact}`, statusTone: "error" }
   }
   const warnings: string[] = []
-  if (repo.mainOffProd) warnings.push(`primary on ${repo.mainBranch ?? "detached"}`)
-  if ((repo.mainDirtyCount ?? 0) > 0) warnings.push(`primary dirty(${repo.mainDirtyCount})`)
+  if (!rootVisible && repo.mainOffProd) warnings.push(`ROOT on ${repo.mainBranch ?? "detached"}`)
+  if (!rootVisible && (repo.mainDirtyCount ?? 0) > 0) warnings.push(`ROOT dirty ${repo.mainDirtyCount}`)
   if (warnings.length > 0) {
     return { label, statusText: `⚠ ${warnings.join(" · ")}`, statusTone: "warning" }
   }
-  return { label, statusText: repo.mainDirtyCount === undefined ? "…" : "✓", statusTone: "muted" }
+  return { label, statusText: "", statusTone: "muted" }
 }
 
 export function buildRepoRows(repo: HomeRepoRepoView): HomeRepoSelectableRow[] {
@@ -187,7 +190,7 @@ export function homeRepoSections(view: HomeRepoView | undefined, filter: HomeRep
   for (const repo of view.repositories) {
     const rows = buildRepoRows(repo).filter((row) => matchesHomeRepoFilter(row, filter))
     if (rows.length === 0 && !(repo.error && filter !== "bound")) continue
-    const header = repoHeader(repo)
+    const header = repoHeader(repo, rows.some(row => row.kind === "worktree" && row.worktree.role === "main"))
     sections.push({
       commonDir: repo.commonDir,
       repo,
@@ -214,11 +217,11 @@ export function homeRepoSelection(
 
 export function rowStatusDisplay(
   row: HomeRepoSelectableRow,
-): { readonly glyph: string; readonly tone: "worktree" | "muted" | "warning" | "error" } {
+): { readonly glyph: string; readonly tone: "worktree" | "root" | "warning" | "error" } {
   if (row.kind === "stale") return { glyph: "×", tone: "error" }
+  if (row.worktree.role === "main") return { glyph: "◆ ROOT", tone: "root" }
   if (row.worktree.missing || row.worktree.prunable) return { glyph: "×", tone: "error" }
   if (row.warning) return { glyph: "⚠", tone: "warning" }
-  if (row.worktree.role === "main") return { glyph: "●", tone: "muted" }
   return { glyph: "⎇", tone: "worktree" }
 }
 
@@ -276,7 +279,7 @@ export function fitWorktreeTags(
   let used = 0
   for (let index = 0; index < tags.length; index++) {
     const tag = tags[index]
-    const tagWidth = measure(tag.label) + 2
+    const tagWidth = measure(tag.label) + (tag.tone === "drift" ? 0 : 2)
     const gap = visible.length > 0 ? 1 : 0
     const remainingAfter = tags.length - index - 1
     const overflowReserve = remainingAfter > 0 ? 1 + measure(`+${remainingAfter}`) : 0
@@ -285,7 +288,7 @@ export function fitWorktreeTags(
       used += gap + tagWidth
       continue
     }
-    if (visible.length === 0) {
+    if (visible.length === 0 && tag.tone !== "drift" && !tag.label.startsWith("dirty ")) {
       const clippedBudget = maxWidth - overflowReserve - 2
       if (clippedBudget >= 4) {
         const clipped = clipTagLabel(tag.label, clippedBudget, measure)
@@ -296,5 +299,7 @@ export function fitWorktreeTags(
   }
   const hidden = tags.length - visible.length
   const showHidden = hidden > 0 && (visible.length > 0 || measure(`+${hidden}`) <= maxWidth)
+  const assignment = (tag: HomeRepoTag) => Number(tag.tone === "set" || tag.tone === "task")
+  visible.sort((a, b) => assignment(b) - assignment(a))
   return { visible, hidden, showHidden }
 }

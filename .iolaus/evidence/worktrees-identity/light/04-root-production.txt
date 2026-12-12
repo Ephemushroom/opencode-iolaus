@@ -1,0 +1,35 @@
+ • QA_DONE                       +
+                                                                                                             ┃                                               ┃
+  ┃                                                                                                          ┃  Iolaus Home Repo                          x  ┃
+  ┃  QA_PINNED_FLOW                                                                                          ┃                                               ┃
+  ┃                                                                                                          ┃  Unbound plan:old-plan (worktree files kept)  ┃
+                                                                                                             ┃                                               ┃
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                        ▼ Iolaus                            1
+     QA_DONE                                                                                                            RECENT ──────────────────────────────
+                                                                                                                                                            s
+       All 5  Warnings 2  Bound 1                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     @repo-a · ⎇ main · jj · wt ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        ◆ ROOT   main                                                                                                                              dirty 2
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a
+     › ⎇ task/live                                                                                                               ▦ live   ✓ audit   merged
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a-wt/live
+     @repo-b · ⎇ main ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        ◆ ROOT  feat/local-head
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-b
+       ⎇ iolaus/598c193f-work                                                                                                                    merged  ↓1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-dens...e/worktrees-identity/light/sandbox-Kr1aea/repo-b-wt/iolaus-598c193f-work
+       ⎇  main                                                                                                                                   merged  ↓1
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-dens...us/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-b-wt/production
+
+     ↑/↓ j/k select · f filter · r refresh · u unbind · PgUp/PgDn scroll · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-…/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-Kr1aea/home-repo:main
