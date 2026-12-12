@@ -1,0 +1,30 @@
+ • QA_DONE                       +
+                                                                                                             ┃                                               ┃
+  ┃                                                                                                          ┃  Iolaus Home Repo                          x  ┃
+  ┃  QA_PINNED_FLOW                                                                                          ┃                                               ┃
+  ┃                                                                                                          ┃  Unbound plan:old-plan (worktree files kept)  ┃
+                                                                                                             ┃                                               ┃
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                        ▼ Iolaus                            1
+     QA_DONE                                                                                                            RECENT ──────────────────────────────
+                                                                                                                        ✓ Pinned base QA                   3s
+     Sisyphus · GPT-5.5 · 2.2s · 833.3 tok/s                                                                               ◈ Flow   1/1                    ◎
+
+     ◈ Instructions updated: api/iolaus.state                                                                            ◈ All flows 1            ctrl+x d ›
+
+       All 5  Warnings 2  Bound 1                                                                                                                        ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     @repo-a · ⎇ main · jj · wt · ⚠ ROOT on feat/wip-main · ROOT dirty 2 ──────────────────────────────────────────────────────────────────────────────────
+     › ⎇ task/live                                                                                                               ▦ live   ✓ audit   merged
+         /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/tui-worktrees-density/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/repo-a-wt/live
+
+     ↑/↓ j/k select · f filter · r refresh · u unbind · PgUp/PgDn scroll · Esc close
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/tui-…/.iolaus/evidence/worktrees-identity/light/sandbox-Kr1aea/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-Kr1aea/home-repo:main

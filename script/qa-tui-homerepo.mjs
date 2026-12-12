@@ -172,11 +172,12 @@ try {
   git(repoB, "update-ref", "refs/remotes/origin/main", git(repoB, "rev-parse", "HEAD"))
   git(repoB, "worktree", "add", join(sandbox, "repo-b-wt/production"), "main")
 
-  // Seed one live binding and one stale binding in sandbox iolaus.db for repo-a
+  // A set with a same-name binding, an independent task, and a stale plan.
   const dbPath = join(iolaus, "iolaus.db")
   const commonA = realpathSync(join(repoA, ".git"))
   const sql = `
     INSERT OR REPLACE INTO home_worktree_bindings VALUES ('${project}', '${commonA}', 'task', 'live', '${wtLive}', 'task/live', '${wtLiveGitDir}', '${owner}', 1000);
+    INSERT OR REPLACE INTO home_worktree_bindings VALUES ('${project}', '${commonA}', 'task', 'audit', '${wtLive}', 'task/live', '${wtLiveGitDir}', '${owner}', 1000);
     INSERT OR REPLACE INTO home_worktree_bindings VALUES ('${project}', '${commonA}', 'plan', 'old-plan', '${join(sandbox, "repo-a-wt/gone")}', 'iolaus/old-plan', '${join(commonA, "worktrees/gone")}', '${owner}', 1001);
     INSERT INTO worktree_sets VALUES ('qa-set', '${project}', 'live', 'task/live', '${owner}', 'active', 1000, 1000);
     INSERT INTO worktree_creations VALUES ('qa-creation', '${commonA}', '${wtLive}', 'task/live', 'manual', 'live', 'origin/main', '${oidA}', 'created', '${wtLiveGitDir}', 1000, 1000);
@@ -244,7 +245,8 @@ exec "$QA_GIT" "$@"
     return text.includes("checking…") && text.includes("task/live") && text.includes("feat/local-head") && text
   }, "branches visible before status", 10000)
   const previewMs = Date.now() - started
-  assert.doesNotMatch(preview, /dirty\(1\)|u unbind|Warnings 0|Bound 0/)
+  assert.doesNotMatch(preview, /dirty 1|u unbind|Warnings 0|Bound 0|▦ live|✓ audit/)
+  assert.match(preview, /› +◆ ROOT +feat\/wip-main/)
   writeFileSync(join(evidence, "02-preview.txt"), preview)
   await until(() => existsSync(`${gate}.started`), "slow checkout reached status", 10000)
   keys("j")
@@ -259,32 +261,37 @@ exec "$QA_GIT" "$@"
   writeFileSync(join(evidence, "02-homerepo-dialog.txt"), dialogText)
   writeFileSync(join(evidence, "02-homerepo-dialog.ansi"), dialogAnsi)
   assert.doesNotMatch(dialogText, /\bclean\b|\blinked\b|\boutside\b/, "No noisy default tags or false main-outside warnings")
-  assert.match(dialogText, /@repo-a · prod:main · jj · wt · ⚠ primary on feat\/wip-main · primary dirty\(1\)/)
-  assert.match(dialogText, /⚠ feat\/wip-main +off-prod +dirty\(1\) +primary/)
-  assert.match(dialogText, /⎇ main +prod\b/)
-  const primary = cellStyle(dialogAnsi, "  primary ", 2)
-  const prod = cellStyle(dialogAnsi, " prod ", 1)
-  assert.ok(primary.bold && contrast(primary.fg, primary.bg) >= 4.5)
+  assert.match(dialogText, /@repo-a · ⎇ main · jj · wt +─/)
+  assert.match(dialogText, /◆ ROOT +feat\/wip-main +dirty 1 +↑1/)
+  assert.match(dialogText, /◆ ROOT +feat\/local-head/)
+  assert.doesNotMatch(dialogText, /off-prod|≠|\bprimary\b|\bprod\b|ROOT on |ROOT dirty|set:live|task:audit|✓ live/)
+  const branch = dialogText.match(/⎇ +main +merged +↓1/)?.[0]
+  assert.ok(branch, "linked production checkout shows its branch once, beside its glyph")
+  const primary = cellStyle(dialogAnsi, "◆ ROOT", 2)
+  const prod = cellStyle(dialogAnsi, branch, branch.indexOf("main"))
+  assert.equal(cellStyle(dialogAnsi, "◆ ROOT").bg, primary.bg, "diamond sits inside ROOT")
+  assert.ok(contrast(primary.fg, primary.bg) >= 4.5)
   assert.ok(prod.bold && contrast(prod.fg, prod.bg) >= 4.5)
-  assert.notEqual(prod.bg, primary.bg)
-  assert.match(dialogText, /set:live/)
-  assert.match(dialogText, /↑1/)
-  assert.match(dialogText, /↓1/)
+  const surface = cellStyle(dialogAnsi, "feat/wip-main").bg
+  assert.ok(contrast(prod.bg, surface) > contrast(primary.bg, surface), "production stands out more than ROOT")
+  assert.equal(cellStyle(dialogAnsi, "↑1").bg, surface, "drift uses the row surface, not a capsule")
+  assert.match(dialogText, /task\/live +▦ live +✓ audit +merged/)
+  assert.notEqual(cellStyle(dialogAnsi, "▦ live").bg, cellStyle(dialogAnsi, "✓ audit").bg)
   assert.doesNotMatch(dialogText, /task:live|↑0|↓0|no-wt/)
   assert.match(dialogText, /task\/live/)
   assert.match(dialogText, /stale/)
   const activeTabStyle = cellStyle(dialogAnsi, "All ")
   assert.ok(contrast(activeTabStyle.fg, activeTabStyle.bg) >= 4.5, "Active filter tab meets AA contrast")
-  results.push({ name: "HomeRepoDialog renders H3 tray, repo headers, warnings, and clean rows", verdict: "PASS", themeMode })
+  results.push({ name: "Left ROOT and production branch, distinct right set/task and health capsules, plain drift", verdict: "PASS", themeMode })
 
   writeFileSync(join(repoA, "new.txt"), "untracked\n")
   writeFileSync(gate, "")
   keys("r")
   await until(() => pane().includes("refreshing…") && readFileSync(`${gate}.started`, "utf8") === "status\nstatus\n", "explicit refresh started", 10000)
   assert.match(pane(), /› . task\/live/)
-  assert.match(pane(), /dirty\(1\)/)
+  assert.match(pane(), /dirty 1/)
   rmSync(gate)
-  await until(() => !pane().includes("refreshing…") && pane().includes("dirty(2)"), "live refresh updates the dirty count")
+  await until(() => !pane().includes("refreshing…") && pane().includes("dirty 2"), "live refresh updates the dirty count")
   assert.ok(!existsSync(`${gate}.timeout`))
   assert.match(pane(), /› . task\/live/)
   results.push({ name: "Explicit refresh retains current rows and updates Git status in place", verdict: "PASS" })
@@ -301,9 +308,22 @@ exec "$QA_GIT" "$@"
   // 4. Filter cycle (f -> Warnings -> Bound -> All) & Esc close
   keys("f")
   await until(() => pane().includes("feat/wip-main") && !pane().includes("task/live"), "Warnings filter")
+  assert.match(pane(), /◆ ROOT +feat\/local-head/, "clean root on a non-production branch remains a warning")
   writeFileSync(join(evidence, "04-warnings-filter.txt"), pane())
   keys("f")
   await until(() => pane().includes("task/live") && !pane().includes("feat/local-head") && !pane().includes("off-prod"), "Bound filter")
+  assert.match(pane(), /ROOT on feat\/wip-main.*ROOT dirty 2/, "filtered-out root warnings move to the header")
+  writeFileSync(join(evidence, "04-bound-filter.txt"), pane())
+  keys("f")
+  await until(() => pane().includes("feat/local-head") && pane().includes("task/live"), "All filter restored")
+  git(repoA, "switch", "main")
+  keys("r")
+  await until(() => /◆ ROOT +main +dirty 2/.test(pane()), "root on production after refresh", 10000)
+  const aligned = pane().match(/◆ ROOT +main +dirty 2/)[0]
+  assert.equal(cellStyle(ansiPane(), aligned, aligned.indexOf("main")).bg, prod.bg, "production emphasis follows the branch")
+  assert.doesNotMatch(pane(), /feat\/wip-main|off-prod|≠/)
+  writeFileSync(join(evidence, "04-root-production.txt"), pane())
+  results.push({ name: "ROOT and the inverted branch sit together after switching back to production", verdict: "PASS" })
   keys("Escape")
   await until(() => !pane().includes("Warnings") && pane().includes("Worktrees 2"), "HomeRepoDialog closed via Esc")
   results.push({ name: "Filter cycling and Escape close restore session cleanly", verdict: "PASS" })

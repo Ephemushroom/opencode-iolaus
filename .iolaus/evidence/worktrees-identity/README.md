@@ -1,0 +1,8 @@
+# Worktrees layout C · verification
+
+Base `2942880`, Bun 1.4.5, OpenCode v2.5.1. The [design comparison](../tui-worktrees-density/worktrees-compare.html#C) is an offline mockup. The `render/` sample is native OpenTUI output; `light/` contains compact real tmux captures (flat fallback). `dark/receipt.json` and `light/receipt.json` include final dist hashes.
+
+- Before: running the new Home Repo driver against the previous build failed on the missing `◆ ROOT` in the initial preview. It showed `⚠ feat/wip-main` and `off-prod primary` instead.
+- After: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, `bun test` (1,275 passed, 0 failed in 63 files), `bun pm pack --dry-run` and an external unpacked Node import of `dist/prompts.js` (15 exports) passed. To capture the native theme/width matrix, set `IOLAUS_QA_CHROME_EVIDENCE` to a fresh absolute directory when running `bun test tests/tui-dialog-modules.test.ts`.
+- `IOLAUS_QA_THEME=light node script/qa-tui-homerepo.mjs <fresh-dir>` and `dark` each passed 10 checks. A blocked status scan allowed navigation. Separate checkouts showed ROOT and the production branch independently; after switching the sandbox root to `main`, both appeared together. The Warnings filter retained a clean off-production checkout, and Bound restored the hidden root warning in the header. Set and task fills differed, the diamond shared ROOT's fill, drift used the row surface, and unbinding left Git files intact.
+- `node script/qa-tui.mjs <fresh-dir>` and `node script/qa-tui-responsive.mjs <fresh-dir>` passed. All live checks used separate directories under `.iolaus/evidence/worktrees-identity/`, isolated HOME/XDG sandboxes and local mock providers. The four receipts confirm shutdown and cleanup.

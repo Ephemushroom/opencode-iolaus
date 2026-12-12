@@ -881,7 +881,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   even with zero Flows; both raised entries hide on local collapse. Single-repo workspaces remain unchanged.
   The on-demand `homerepo/view.ts` projects active sets, positive production drift, home-scoped repo tags, colocated `jj`
   and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
-  Dialog tags show `set:<task>` without duplicate task bindings and compact nonzero `↑/↓` drift; repo headers show muted
+  Worktrees rows keep identity left (soft `◆ ROOT` capsule, inverted production branch name) and status right
+  (`▦ <set>` without duplicate `✓ <task>`, health capsules, plain nonzero `↑/↓`). `mainOffProd` still feeds Warnings.
+  Repo headers show the production branch, root warnings when the root is filtered out, and muted
   `jj`/`wt` only when present. Active sets count as Bound. Unbinding remains metadata-only and does not retire set membership.
   `homeRepoChanged` follows sync, RPC unbind and tool mutations (including partial failures), not dry-run cleanup.
   `tests/fixtures/homerepo-dialog-render.tsx` and `script/qa-tui-homerepo.mjs` verify dark/light rendering, contrast,
