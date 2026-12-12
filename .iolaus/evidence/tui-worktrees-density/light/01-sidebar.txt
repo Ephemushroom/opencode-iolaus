@@ -1,0 +1,26 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃  QA_PINNED_FLOW
+  ┃                                                                                                                     Context
+                                                                                                                        15 tokens
+     + 1 tool                                                                                                           0% used
+                                                                                                                        $0.00 spent
+     ◈ Instructions updated: api/iolaus.state
+                                                                                                                        ▼ Iolaus                            1
+     QA_DONE                                                                                                            RECENT ──────────────────────────────
+                                                                                                                        ✓ Pinned base QA                   1s
+     Sisyphus · GPT-5.5 · 947ms · 2000.0 tok/s                                                                             ◈ Flow   1/1                    ◎
+
+     ◈ Instructions updated: api/iolaus.state                                                                            ◈ All flows 1            ctrl+x d ›
+                                                                                                                         ⎇ Worktrees 2            ctrl+x h ›
+     QA_DONE
+
+     Sisyphus · GPT-5.5 · 30ms · 2500.0 tok/s
+
+  ┃
+  ┃
+  ┃
+  ┃  Sisyphus · GPT-5.5 OpenAI
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/t…/.iolaus/evidence/tui-worktrees-density/light/sandbox-nRoZx1/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-nRoZx1/home-repo:main

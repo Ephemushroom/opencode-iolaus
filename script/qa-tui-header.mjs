@@ -5,7 +5,8 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   const lines = screen.split("\n")
   const nav = lines.findIndex((line) => /‹ All flows[\uE0B4 ]+✕/.test(line))
   assert.ok(nav >= 0, "H2 keeps navigation and outer close")
-  assert.match(lines[nav + 1], /─{20,}/, "H2 divider directly follows navigation")
+  const divider = /─{20,}/.exec(lines[nav + 1])
+  assert.ok(divider, "H2 divider directly follows navigation")
   const titleRow = nav + 2
   assert.ok(lines[titleRow].includes(title), "H2 title directly follows the divider")
   assert.match(lines[titleRow], /◈ Flow|↳ Calls/, "H2 title carries the K1 kind capsule")
@@ -24,8 +25,10 @@ export function assertH2(screen, title, { singleRow, review, alert } = {}) {
   const header = lines.slice(titleRow, metadataRow + 1).join("\n")
   assert.doesNotMatch(header, /Flow ·|Calls ·|running ·|Awaiting review|models|gpt-|claude-/i)
   if (review) assert.ok(header.includes(review), "non-pending review remains in the header")
-  if (alert) assert.match(lines[metadataRow + 1], alert, "actionable/failure alert is directly below H2")
-  else assert.equal(lines[metadataRow + 1].trim(), "", "ordinary runs have no secondary doing/models row")
+  // The terminal capture includes sidebar content outside the dialog's divider.
+  const secondary = lines[metadataRow + 1].slice(divider.index, divider.index + divider[0].length)
+  if (alert) assert.match(secondary, alert, "actionable/failure alert is directly below H2")
+  else assert.equal(secondary.trim(), "", "ordinary runs have no secondary doing/models row")
   return { header, titleRow, metadataRow }
 }
 

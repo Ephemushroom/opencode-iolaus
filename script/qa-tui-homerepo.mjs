@@ -170,6 +170,7 @@ try {
   assert.equal(workNode.createdFromRef, "origin/main")
   assert.equal(workNode.createdFromOid, oidB)
   git(repoB, "update-ref", "refs/remotes/origin/main", git(repoB, "rev-parse", "HEAD"))
+  git(repoB, "worktree", "add", join(sandbox, "repo-b-wt/production"), "main")
 
   // Seed one live binding and one stale binding in sandbox iolaus.db for repo-a
   const dbPath = join(iolaus, "iolaus.db")
@@ -196,8 +197,24 @@ try {
   await Promise.race([closed, delay(5000)])
   try { process.kill(-server.pid, "SIGKILL") } catch {}
 
-  tuiEnv = { ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8" }
-  tmux("new-session", "-d", "-s", "hr", "-x", "160", "-y", "40", "-c", project, `${JSON.stringify(binary)} --standalone --session ${owner}`)
+  // Hold a single checkout's status until the preview can actually be navigated.
+  const bin = join(sandbox, "bin"), gate = join(sandbox, "hold-status")
+  mkdirSync(bin)
+  writeFileSync(join(bin, "git"), `#!/bin/sh
+case " $* " in
+  *" status "*)
+    if [ "$PWD" = "$QA_CHECKOUT" ] && [ -f "$QA_GATE" ]; then
+      echo status >> "$QA_GATE.started"
+      n=0
+      while [ -f "$QA_GATE" ] && [ "$n" -lt 120 ]; do sleep 0.05; n=$((n+1)); done
+      if [ -f "$QA_GATE" ]; then : > "$QA_GATE.timeout"; fi
+    fi ;;
+esac
+exec "$QA_GIT" "$@"
+`, { mode: 0o755 })
+  tuiEnv = { ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8", QA_CHECKOUT: repoA, QA_GATE: gate,
+    QA_GIT: execFileSync("which", ["git"], { encoding: "utf8" }).trim(), QA_BIN: bin }
+  tmux("new-session", "-d", "-s", "hr", "-x", "160", "-y", "40", "-c", project, `PATH="$QA_BIN:$PATH" ${JSON.stringify(binary)} --standalone --session ${owner}`)
   tuiProcesses.add(Number(tmux("display-message", "-p", "-t", "hr:0.0", "#{pane_pid}").trim()))
   let tuiTarget = "hr:0.0"
   const pane = () => tmux("capture-pane", "-p", "-t", tuiTarget)
@@ -209,20 +226,47 @@ try {
   trackTui()
   writeFileSync(join(evidence, "01-sidebar.txt"), pane())
   const sidebar = pane().split("\n")
-  assert.equal(sidebar.find(line => line.includes("All flows")).indexOf("◈"), sidebar.find(line => line.includes("Worktrees 2")).indexOf("⎇"))
+  assert.equal(sidebar.find(line => line.includes("All flows")).indexOf("◈ All flows"), sidebar.find(line => line.includes("Worktrees 2")).indexOf("⎇ Worktrees"))
   assert.match(pane(), /▼ Iolaus/)
-  results.push({ name: "Home Repo sidebar renders symmetric Worktrees count without truncation", verdict: "PASS" })
+  const lineOf = (label) => sidebar.findIndex(line => line.includes(label))
+  assert.equal(lineOf("RECENT"), lineOf("▼ Iolaus") + 1)
+  assert.equal(lineOf("Worktrees 2"), lineOf("All flows") + 1)
+  results.push({ name: "Home Repo sidebar renders adjacent, aligned actions and compact Recent", verdict: "PASS" })
 
   // 2. Open HomeRepoDialog via <leader>h (C-x h)
   keys("C-x")
   await delay(150)
+  writeFileSync(gate, "")
+  const started = Date.now()
   keys("h")
+  const preview = await until(() => {
+    const text = pane()
+    return text.includes("checking…") && text.includes("task/live") && text.includes("feat/local-head") && text
+  }, "branches visible before status", 10000)
+  const previewMs = Date.now() - started
+  assert.doesNotMatch(preview, /dirty\(1\)|u unbind|Warnings 0|Bound 0/)
+  writeFileSync(join(evidence, "02-preview.txt"), preview)
+  await until(() => existsSync(`${gate}.started`), "slow checkout reached status", 10000)
+  keys("j")
+  await until(() => /› . task\/live/.test(pane()), "keyboard navigation during preview", 5000)
+  rmSync(gate)
   await until(() => /All \d+ +Warnings \d+ +Bound \d+/.test(pane()) && pane().includes("@repo-a") && pane().includes("@repo-b") && pane().includes("iolaus/old-plan"), "HomeRepoDialog opened")
   const dialogText = pane(), dialogAnsi = ansiPane()
+  assert.ok(!existsSync(`${gate}.timeout`), "navigation completed before the Git status gate timed out")
+  assert.match(dialogText, /› . task\/live/)
+  assert.equal(readFileSync(`${gate}.started`, "utf8"), "status\n", "one cold status scan of repo-a")
+  results.push({ name: "Branches navigable while status is blocked, selection retained on completion", verdict: "PASS", previewMs })
   writeFileSync(join(evidence, "02-homerepo-dialog.txt"), dialogText)
   writeFileSync(join(evidence, "02-homerepo-dialog.ansi"), dialogAnsi)
   assert.doesNotMatch(dialogText, /\bclean\b|\blinked\b|\boutside\b/, "No noisy default tags or false main-outside warnings")
-  assert.match(dialogText, /@repo-a · main · jj · wt · ⚠ main on feat\/wip-main · main dirty\(1\)/)
+  assert.match(dialogText, /@repo-a · prod:main · jj · wt · ⚠ primary on feat\/wip-main · primary dirty\(1\)/)
+  assert.match(dialogText, /⚠ feat\/wip-main +off-prod +dirty\(1\) +primary/)
+  assert.match(dialogText, /⎇ main +prod\b/)
+  const primary = cellStyle(dialogAnsi, "  primary ", 2)
+  const prod = cellStyle(dialogAnsi, " prod ", 1)
+  assert.ok(primary.bold && contrast(primary.fg, primary.bg) >= 4.5)
+  assert.ok(prod.bold && contrast(prod.fg, prod.bg) >= 4.5)
+  assert.notEqual(prod.bg, primary.bg)
   assert.match(dialogText, /set:live/)
   assert.match(dialogText, /↑1/)
   assert.match(dialogText, /↓1/)
@@ -233,11 +277,21 @@ try {
   assert.ok(contrast(activeTabStyle.fg, activeTabStyle.bg) >= 4.5, "Active filter tab meets AA contrast")
   results.push({ name: "HomeRepoDialog renders H3 tray, repo headers, warnings, and clean rows", verdict: "PASS", themeMode })
 
+  writeFileSync(join(repoA, "new.txt"), "untracked\n")
+  writeFileSync(gate, "")
+  keys("r")
+  await until(() => pane().includes("refreshing…") && readFileSync(`${gate}.started`, "utf8") === "status\nstatus\n", "explicit refresh started", 10000)
+  assert.match(pane(), /› . task\/live/)
+  assert.match(pane(), /dirty\(1\)/)
+  rmSync(gate)
+  await until(() => !pane().includes("refreshing…") && pane().includes("dirty(2)"), "live refresh updates the dirty count")
+  assert.ok(!existsSync(`${gate}.timeout`))
+  assert.match(pane(), /› . task\/live/)
+  results.push({ name: "Explicit refresh retains current rows and updates Git status in place", verdict: "PASS" })
+
   // 3. Navigate to stale binding and unbind with 'u' (without touching Git)
   keys("j")
-  await delay(120)
-  keys("j")
-  await until(() => pane().includes("u unbind"), "u unbind hint appears on bound row")
+  await until(() => pane().includes("› × iolaus/old-plan") && pane().includes("u unbind"), "u unbind hint appears on stale row")
   keys("u")
   await until(() => !pane().includes("iolaus/old-plan") && pane().includes("Bound 1"), "stale binding removed live")
   writeFileSync(join(evidence, "03-after-unbind.txt"), pane())

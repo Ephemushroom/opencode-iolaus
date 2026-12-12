@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import { existsSync, lstatSync, mkdirSync, statSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
@@ -107,9 +107,13 @@ export function resolveBaseRef(repoDir: string, ref: string): string {
 type PorcelainWorktree = { path: string; branch?: string; headOid?: string; detached: boolean; locked?: string | true; prunable?: string | true }
 
 function porcelain(repoDir: string): PorcelainWorktree[] {
+  return parseWorktrees(git(repoDir, ["worktree", "list", "--porcelain", "-z"]))
+}
+
+function parseWorktrees(output: string): PorcelainWorktree[] {
   const entries: PorcelainWorktree[] = []
   let entry: PorcelainWorktree | undefined
-  for (const field of git(repoDir, ["worktree", "list", "--porcelain", "-z"]).split("\0")) {
+  for (const field of output.split("\0")) {
     if (field.startsWith("worktree ")) {
       entry = { path: field.slice(9), detached: false }
       entries.push(entry)
@@ -166,16 +170,85 @@ export function inspectRepository(directory: string): RepositoryInfo | undefined
 function dirtyCount(directory: string): number | undefined {
   try {
     if (scalar(directory, ["rev-parse", "--is-inside-work-tree"]) !== "true") return undefined
-    const records = git(directory, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]).split("\0")
-    let count = 0
-    for (let index = 0; index < records.length; index++) {
-      const record = records[index]
-      if (!record) continue
-      count++
-      if (record.slice(0, 2).includes("R") || record.slice(0, 2).includes("C")) index++
-    }
-    return count
+    return countChanges(git(directory, statusArgs))
   } catch { return undefined }
+}
+
+const statusArgs = ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]
+
+function countChanges(output: string): number {
+  const records = output.split("\0")
+  let count = 0
+  for (let index = 0; index < records.length; index++) {
+    const record = records[index]
+    if (!record) continue
+    count++
+    if (record.slice(0, 2).includes("R") || record.slice(0, 2).includes("C")) index++
+  }
+  return count
+}
+
+function readGit(cwd: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("git", args, { cwd, encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (error, stdout) => error ? reject(error) : resolve(stdout.replace(/\n$/, "")))
+  })
+}
+
+export async function viewCommonDir(directory: string) {
+  try { return realpathStrict(resolve(directory, await readGit(directory, ["rev-parse", "--git-common-dir"]))) } catch { return undefined }
+}
+
+export type ViewWorktree = WorktreeInfo & { ahead?: number; behind?: number }
+
+// Display only: use the listed HEAD snapshot and verify checkout identity before reading status or joining bindings.
+export async function listViewWorktrees(repo: { mainRoot: string; commonDir: string; containerDir: string },
+  options: { preview?: boolean; prodBranch?: string; includeDirty?: boolean }): Promise<ViewWorktree[]> {
+  const { mainRoot, commonDir } = repo
+  const output = await readGit(mainRoot, ["worktree", "list", "--porcelain", "-z"]).catch(() => undefined)
+  if (!output) throw new Error(`Not a Git repository: ${mainRoot}`)
+  const container = canonicalTargetPath(repo.containerDir)
+  const trees = parseWorktrees(output).map((entry, index): ViewWorktree => {
+    const canonicalPath = realpathStrict(entry.path)
+    let missing = false
+    if (!canonicalPath) {
+      try { statSync(entry.path) } catch (error) { missing = ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "") }
+    }
+    return { ...entry, canonicalPath, role: index === 0 ? "main" : "linked", missing, accessible: false,
+      outsideContainer: !inside(container, canonicalPath ?? resolve(entry.path)) }
+  })
+  // Git walks up to a parent repository if a cached checkout loses its .git entry.
+  // Submodules and separate Git directories can list the common directory first.
+  const first = trees[0]?.canonicalPath
+  if (first !== mainRoot && first !== commonDir) throw new Error(`Not a Git repository: ${mainRoot}`)
+  if (options.preview) return trees
+  let base: string | undefined
+  if (options.prodBranch) {
+    try { base = await readGit(mainRoot, ["rev-parse", "--verify", "--end-of-options", `${exactRef(`origin/${options.prodBranch}`)}^{commit}`]) } catch {}
+  }
+  const pending = trees.values()
+  async function worker() {
+    for (const tree of pending) {
+      const path = tree.canonicalPath
+      if (!path) continue
+      const identity = await readGit(path, ["rev-parse", "--path-format=absolute", "--git-common-dir", "--absolute-git-dir", "--show-toplevel"]).catch(() => undefined)
+      if (!identity?.startsWith(`${commonDir}\n`) || !identity.endsWith(`\n${path}`)) continue
+      const gitDir = realpathStrict(identity.slice(commonDir.length + 1, -path.length - 1))
+      if (!gitDir) continue
+      tree.accessible = true
+      tree.worktreeGitDir = gitDir
+      if (options.includeDirty !== false) tree.dirtyCount = await readGit(path, statusArgs).then(countChanges, () => undefined)
+      if (!base || !tree.headOid || !oidPattern.test(tree.headOid)) continue
+      const counts = base === tree.headOid ? "0 0" : await readGit(mainRoot, ["rev-list", "--left-right", "--count", `${base}...${tree.headOid}`, "--"]).catch(() => "")
+      const match = counts.match(/^(\d+)\s+(\d+)$/)
+      if (!match) continue
+      tree.behind = Number(match[1])
+      tree.ahead = Number(match[2])
+      tree.mergedInProd = tree.ahead === 0
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, trees.length) }, worker))
+  return trees
 }
 
 export function isAncestor(repoDir: string, before: string, after: string): boolean {

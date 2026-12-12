@@ -1,0 +1,2294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iolaus TUI 设计检视 — Worktrees 升级与侧栏紧凑度</title>
+<style>
+  [hidden] { display: none !important; }
+  /* ── gallery house tokens ───────────────────────────────────────── */
+  :root {
+    --ivory:    #FAF9F5;
+    --paper:    #FFFFFF;
+    --slate:    #141413;
+    --clay:     #D97757;
+    --clay-d:   #B85C3E;
+    --oat:      #E3DACC;
+    --olive:    #788C5D;
+    --olive-d:  #4A5C35;
+    --rust:     #B04A3F;
+    --gray-150: #F0EEE6;
+    --gray-300: #D1CFC5;
+    --gray-500: #6E6D66;
+    --gray-700: #3D3D3A;
+
+    --serif: ui-serif, Georgia, "Songti SC", "Noto Serif SC", serif;
+    --sans:  system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+    --mono:  ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Apple Symbols", "PingFang SC", monospace;
+  }
+
+  /* ── TUI theme tokens: light (default) ──────────────────────────── */
+  .tui-surface {
+    --tui-bg:            #FFFFFF;
+    --tui-raised:        #EFEFF2;
+    --tui-raised-hover:  #E5E5EA;
+    --tui-sidebar-bg:    #F3F3F1;
+    --tui-sidebar-bar:   #E7E7E4;
+    --tui-sidebar-hover: #DCDCD8;
+    --tui-chrome-bg:     #F6F6F4;
+    --tui-border:        #D5D5DA;
+    --tui-rule:          #D2D2D8;
+
+    --tui-fg:            #1F1F23;
+    --tui-muted:         #5E5E66;
+    --tui-faint:         #72727A;
+
+    --tui-accent:        #19191B;
+    --tui-accent-fg:     #FFFFFF;
+    --tui-success:       #1D7B4C;
+    --tui-warning:       #875800;
+    --tui-error:         #B32626;
+    --tui-worktree-icon: #356493;
+
+    /* New rounded capsule tokens (unselected row) */
+    --cap-prod-bg:       #19191B;
+    --cap-prod-fg:       #FFFFFF;
+    --cap-primary-bg:    #E9E6F3;
+    --cap-primary-fg:    #4D3E70;
+    --cap-primary-icon:  #655392;
+    --cap-calls-bg:      #E7ECEA;
+    --cap-calls-fg:      #3F544E;
+    --cap-calls-icon:    #2F6354;
+    --cap-warn-bg:       #F6EBD8;
+    --cap-warn-fg:       #825400;
+    --cap-err-bg:        #F7E2E2;
+    --cap-err-fg:        #AE2424;
+    --cap-ref-bg:        #EFEBF5;
+    --cap-ref-fg:        #59497B;
+    --cap-info-bg:       #E1EEF6;
+    --cap-info-fg:       #1D6390;
+    --cap-muted-bg:      #ECECE8;
+    --cap-muted-fg:      #4D4E56;
+    --cap-prog-bg:       #E3E3E0;
+    --cap-prog-fg:       #4B4B50;
+
+    /* Selected-row calibrated capsule fills (>= 1.08:1 vs raised #EFEFF2) */
+    --cap-sel-primary-bg: #DED8EE;
+    --cap-sel-warn-bg:    #EEDEC1;
+    --cap-sel-err-bg:     #F2D4D4;
+    --cap-sel-ref-bg:     #E3DCEF;
+    --cap-sel-info-bg:    #D3E6F2;
+    --cap-sel-muted-bg:   #E0E0DA;
+
+    /* Old square tag neutral fill */
+    --old-neutral-bg:    #DCDCDC;
+    --old-neutral-fg:    #474747;
+    --old-sel-neutral-bg:#D2D2D6;
+
+    /* Model icon brand colors (src/tui/model-icons.ts) */
+    --model-claude:      #C96442;
+    --model-openai:      #202020;
+    --model-gemini:      #4285F4;
+  }
+
+  /* ── TUI theme tokens: dark ─────────────────────────────────────── */
+  .tui-surface[data-tui-theme="dark"] {
+    --tui-bg:            #141418;
+    --tui-raised:        #1F1F26;
+    --tui-raised-hover:  #292933;
+    --tui-sidebar-bg:    #16161B;
+    --tui-sidebar-bar:   #23232B;
+    --tui-sidebar-hover: #2E2E38;
+    --tui-chrome-bg:     #1B1B21;
+    --tui-border:        #33333D;
+    --tui-rule:          #363640;
+
+    --tui-fg:            #EFEFF2;
+    --tui-muted:         #A1A1AD;
+    --tui-faint:         #80808D;
+
+    --tui-accent:        #EEEEF0;
+    --tui-accent-fg:     #121418;
+    --tui-success:       #4AC389;
+    --tui-warning:       #E8BE51;
+    --tui-error:         #F27373;
+    --tui-worktree-icon: #7BA6CE;
+
+    --cap-prod-bg:       #EEEEF0;
+    --cap-prod-fg:       #121418;
+    --cap-primary-bg:    #292539;
+    --cap-primary-fg:    #C7BAE6;
+    --cap-primary-icon:  #AD99DC;
+    --cap-calls-bg:      #1E2B29;
+    --cap-calls-fg:      #A3C6BD;
+    --cap-calls-icon:    #74BCA8;
+    --cap-warn-bg:       #332918;
+    --cap-warn-fg:       #ECC256;
+    --cap-err-bg:        #381E20;
+    --cap-err-fg:        #F48181;
+    --cap-ref-bg:        #2A2636;
+    --cap-ref-fg:        #BFB2D9;
+    --cap-info-bg:       #192B38;
+    --cap-info-fg:       #70BCEB;
+    --cap-muted-bg:      #262630;
+    --cap-muted-fg:      #B2B5C0;
+    --cap-prog-bg:       #2B2B33;
+    --cap-prog-fg:       #BCBCC6;
+
+    --cap-sel-primary-bg: #352F4A;
+    --cap-sel-warn-bg:    #41341E;
+    --cap-sel-err-bg:     #472629;
+    --cap-sel-ref-bg:     #363046;
+    --cap-sel-info-bg:    #223747;
+    --cap-sel-muted-bg:   #323240;
+
+    --old-neutral-bg:    #38383E;
+    --old-neutral-fg:    #BEBEC5;
+    --old-sel-neutral-bg:#42424A;
+
+    --model-claude:      #D97757;
+    --model-openai:      #EEEEEE;
+    --model-gemini:      #8AB4F8;
+  }
+
+  /* ── base reset & gallery frame ─────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--ivory);
+    color: var(--gray-700);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .svg-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .page {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 24px 24px 56px;
+  }
+
+  /* ── compact gallery header ─────────────────────────────────────── */
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    border-bottom: 1.5px solid var(--gray-300);
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--gray-500);
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 5px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 1.5px;
+    background: var(--clay);
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(22px, 2.6vw, 29px);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--slate);
+  }
+
+  .header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .jump-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .jump-nav a {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--gray-700);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1.5px solid var(--gray-300);
+    background: var(--paper);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  @media (hover: hover) {
+    .jump-nav a:hover {
+      background: var(--gray-150);
+      border-color: var(--slate);
+      color: var(--slate);
+    }
+  }
+
+  .meta-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--olive-d);
+    background: var(--paper);
+    border: 1.5px solid var(--oat);
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* ── section structure ──────────────────────────────────────────── */
+  section.review-section {
+    margin-bottom: 36px;
+  }
+  section.review-section:last-of-type {
+    margin-bottom: 20px;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-bottom: 12px;
+  }
+
+  .section-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(18px, 2vw, 22px);
+    line-height: 1.25;
+    color: var(--slate);
+  }
+
+  .section-tag {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--gray-500);
+  }
+
+  /* ── control bar ────────────────────────────────────────────────── */
+  .control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    background: var(--paper);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 11px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    background: var(--gray-150);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .segmented button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--gray-700);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: var(--slate);
+    color: var(--paper);
+  }
+  @media (hover: hover) {
+    .segmented button:not([aria-pressed="true"]):hover {
+      background: var(--oat);
+      color: var(--slate);
+    }
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--slate);
+    background: var(--paper);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .ctrl-btn.primary {
+    background: var(--clay);
+    border-color: var(--clay);
+    color: var(--paper);
+  }
+  .ctrl-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  @media (hover: hover) {
+    .ctrl-btn:not(:disabled):hover {
+      background: var(--gray-150);
+      border-color: var(--slate);
+    }
+    .ctrl-btn.primary:not(:disabled):hover {
+      background: var(--clay-d);
+      border-color: var(--clay-d);
+    }
+  }
+
+  .sim-badge {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
+    letter-spacing: 0.03em;
+  }
+
+  .sim-note {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--gray-500);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sim-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--olive);
+    flex-shrink: 0;
+  }
+  .sim-dot.busy {
+    background: var(--clay);
+  }
+
+  /* ── terminal window chrome ─────────────────────────────────────── */
+  .terminal-window {
+    background: var(--tui-bg);
+    color: var(--tui-fg);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 13px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(20, 20, 19, 0.09);
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+  .terminal-window[data-tui-theme="dark"] {
+    border-color: #2E2E36;
+    box-shadow: 0 14px 36px rgba(20, 20, 19, 0.22);
+  }
+
+  .terminal-chrome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    background: var(--tui-chrome-bg);
+    border-bottom: 1px solid var(--tui-border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--tui-muted);
+  }
+
+  .chrome-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .traffic {
+    display: inline-flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .traffic span {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--tui-border);
+  }
+
+  .chrome-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chrome-status {
+    font-size: 11px;
+    color: var(--tui-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── Worktrees TUI dialog body ──────────────────────────────────── */
+  .wt-dialog {
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.55;
+    padding: 16px 20px 14px;
+    outline: none;
+    position: relative;
+    min-height: 416px;
+    display: flex;
+    flex-direction: column;
+  }
+  .wt-dialog:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--tui-accent);
+  }
+
+  .wt-measure-probe {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: pre;
+    font-family: var(--mono);
+    font-size: 13.5px;
+  }
+
+  .wt-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+  }
+
+  .wt-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  /* F2 segmented filter tray */
+  .wt-filter-tray {
+    display: inline-flex;
+    align-items: center;
+    background: var(--tui-raised);
+    padding: 0 7px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .wt-filter-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--tui-muted);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 22px;
+    height: 22px;
+    padding: 0 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .wt-filter-btn[aria-pressed="true"] {
+    background: var(--tui-accent);
+    color: var(--tui-accent-fg);
+    font-weight: 700;
+  }
+  @media (hover: hover) {
+    .wt-filter-btn:not([aria-pressed="true"]):hover {
+      color: var(--tui-fg);
+    }
+  }
+
+  .wt-checking {
+    color: var(--tui-muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* IconButton close (3x1 rounded SDF button) */
+  .wt-close-btn {
+    appearance: none;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 20px;
+    border-radius: 5px;
+    background: var(--tui-raised);
+    color: var(--tui-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .wt-close-btn svg {
+    width: 11px;
+    height: 11px;
+  }
+  @media (hover: hover) {
+    .wt-close-btn:hover {
+      background: var(--cap-err-bg);
+      color: var(--cap-err-fg);
+    }
+  }
+
+  .wt-rule {
+    height: 1px;
+    background: var(--tui-rule);
+    margin: 7px 0 8px;
+    flex-shrink: 0;
+  }
+
+  .wt-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wt-empty-msg {
+    color: var(--tui-muted);
+    padding: 14px 2px;
+  }
+
+  /* Repo section divider header */
+  .wt-repo-head {
+    display: flex;
+    align-items: center;
+    height: 23px;
+    white-space: nowrap;
+    overflow: hidden;
+    gap: 0;
+    user-select: none;
+  }
+  .wt-repo-label {
+    color: var(--tui-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .wt-repo-status {
+    color: var(--tui-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .wt-repo-status.warning { color: var(--tui-warning); }
+  .wt-repo-status.error   { color: var(--tui-error); }
+  .wt-repo-dashes {
+    flex: 1;
+    min-width: 10px;
+    margin-left: 7px;
+    height: 1px;
+    background: var(--tui-rule);
+    opacity: 0.85;
+  }
+
+  /* 2-line selectable worktree row */
+  .wt-row {
+    appearance: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: var(--tui-fg);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 22px;
+    padding: 1px 0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    transition: background-color 110ms ease;
+  }
+  .wt-row[aria-selected="true"] {
+    background: var(--tui-raised);
+  }
+  @media (hover: hover) {
+    .wt-row:not([aria-selected="true"]):hover {
+      background: color-mix(in srgb, var(--tui-raised) 52%, transparent);
+    }
+  }
+
+  .wt-row-line1 {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 22px;
+    min-width: 0;
+  }
+
+  .wt-caret {
+    flex-shrink: 0;
+    width: 2ch;
+    color: var(--tui-accent);
+    font-weight: 700;
+    white-space: pre;
+  }
+
+  .wt-glyph {
+    flex-shrink: 0;
+    width: 2ch;
+    white-space: pre;
+  }
+  .wt-glyph.warning  { color: var(--tui-warning); }
+  .wt-glyph.error    { color: var(--tui-error); }
+  .wt-glyph.muted    { color: var(--tui-muted); }
+  .wt-glyph.worktree { color: var(--tui-worktree-icon); }
+
+  .wt-branch {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tui-fg);
+  }
+  .wt-row[aria-selected="true"] .wt-branch {
+    font-weight: 700;
+  }
+  .wt-branch.error {
+    color: var(--tui-error);
+  }
+
+  .wt-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 14px;
+    flex-shrink: 0;
+  }
+
+  /* New rounded capsule vs Old square bg tag */
+  .wt-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 19px;
+    line-height: 19px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .wt-tag.bold { font-weight: 700; }
+
+  .wt-tag.tone-prod      { background: var(--cap-prod-bg);    color: var(--cap-prod-fg); }
+  .wt-tag.tone-primary   { background: var(--cap-primary-bg); color: var(--cap-primary-fg); }
+  .wt-tag.tone-warning   { background: var(--cap-warn-bg);    color: var(--cap-warn-fg); }
+  .wt-tag.tone-error     { background: var(--cap-err-bg);     color: var(--cap-err-fg); }
+  .wt-tag.tone-reference { background: var(--cap-ref-bg);     color: var(--cap-ref-fg); }
+  .wt-tag.tone-info      { background: var(--cap-info-bg);    color: var(--cap-info-fg); }
+  .wt-tag.tone-muted     { background: var(--cap-muted-bg);   color: var(--cap-muted-fg); }
+
+  /* Calibrate fills slightly on selected row surface */
+  .wt-row[aria-selected="true"] .wt-tag.tone-primary   { background: var(--cap-sel-primary-bg); }
+  .wt-row[aria-selected="true"] .wt-tag.tone-warning   { background: var(--cap-sel-warn-bg); }
+  .wt-row[aria-selected="true"] .wt-tag.tone-error     { background: var(--cap-sel-err-bg); }
+  .wt-row[aria-selected="true"] .wt-tag.tone-reference { background: var(--cap-sel-ref-bg); }
+  .wt-row[aria-selected="true"] .wt-tag.tone-info      { background: var(--cap-sel-info-bg); }
+  .wt-row[aria-selected="true"] .wt-tag.tone-muted     { background: var(--cap-sel-muted-bg); }
+
+  /* Old square flat background tags */
+  .wt-dialog[data-ui-mode="old"] .wt-tag {
+    border-radius: 0;
+    height: 20px;
+    line-height: 20px;
+    padding: 0 7px;
+    font-weight: 400;
+  }
+  .wt-dialog[data-ui-mode="old"] .wt-tag.tone-muted {
+    background: var(--old-neutral-bg);
+    color: var(--old-neutral-fg);
+  }
+  .wt-dialog[data-ui-mode="old"] .wt-row[aria-selected="true"] .wt-tag.tone-muted {
+    background: var(--old-sel-neutral-bg);
+  }
+
+  .wt-tag-overflow {
+    color: var(--tui-muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .wt-row-line2 {
+    display: flex;
+    align-items: center;
+    height: 21px;
+    padding-left: 4ch;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .wt-path {
+    color: var(--tui-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .wt-detail {
+    color: var(--tui-faint);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .wt-footer {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--tui-muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .wt-footer-keys {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .wt-footer-close {
+    flex-shrink: 0;
+  }
+
+  /* One-line explanation beneath Worktrees */
+  .wt-caption-line {
+    margin-top: 10px;
+    padding: 9px 14px;
+    background: var(--paper);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--gray-700);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .wt-caption-line strong {
+    color: var(--slate);
+    font-weight: 600;
+  }
+  .wt-caption-status {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--clay-d);
+  }
+
+  /* ── Sidebar BEFORE / AFTER comparison ──────────────────────────── */
+  .sidebar-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .sidebar-panel-card {
+    background: var(--paper);
+    border: 1.5px solid var(--gray-300);
+    border-radius: 13px;
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--slate);
+    font-size: 14.5px;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1.5px solid var(--gray-300);
+    color: var(--gray-700);
+    background: var(--ivory);
+    white-space: nowrap;
+  }
+  .badge.before {
+    border-color: #D8A79F;
+    color: var(--rust);
+    background: #FDF4F2;
+  }
+  .badge.after {
+    border-color: #B4C49F;
+    color: var(--olive-d);
+    background: #F4F7EF;
+  }
+
+  /* Sidebar terminal mockup with aligned row gutter */
+  .sb-stage {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+    width: 100%;
+    max-width: 424px;
+    margin: 0 auto;
+  }
+
+  .sb-gutter {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 22px;
+    padding-top: 13.5px;
+    color: var(--gray-500);
+    user-select: none;
+    flex-shrink: 0;
+    width: 30px;
+    text-align: right;
+  }
+  .sb-gutter-row {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+  .sb-gutter-row.removed {
+    color: var(--rust);
+    font-weight: 700;
+  }
+  .sb-gutter-row.kept-gap {
+    color: var(--olive-d);
+  }
+
+  .sb-terminal-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sb-terminal {
+    background: var(--tui-sidebar-bg);
+    color: var(--tui-fg);
+    border: 1.5px solid var(--tui-border);
+    border-radius: 10px;
+    padding: 12px 13px;
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 22px;
+    overflow: hidden;
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .sb-row {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .sb-spacer {
+    height: 22px;
+    display: flex;
+    align-items: center;
+  }
+  .sb-spacer.removed-visual {
+    position: relative;
+  }
+  .sb-spacer.removed-visual::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px dashed rgba(176, 74, 63, 0.34);
+  }
+
+  .sb-header-row {
+    justify-content: space-between;
+  }
+  .sb-header-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+  }
+  .sb-caret {
+    color: var(--tui-muted);
+    margin-right: 4px;
+  }
+  .sb-brand {
+    font-weight: 700;
+    color: var(--tui-fg);
+  }
+  .sb-total {
+    color: var(--tui-muted);
+  }
+
+  .sb-recent-rule {
+    color: var(--tui-faint);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    gap: 6px;
+  }
+  .sb-recent-rule .rule-line {
+    flex: 1;
+    height: 1px;
+    background: var(--tui-rule);
+  }
+
+  .sb-entry {
+    height: 44px;
+    border-radius: 3px;
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) {
+    .sb-entry:hover {
+      background: var(--tui-raised);
+    }
+  }
+
+  .sb-entry-top {
+    height: 22px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .sb-check {
+    color: var(--tui-success);
+    flex-shrink: 0;
+    width: 2ch;
+  }
+  .sb-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tui-fg);
+  }
+  .sb-clock {
+    color: var(--tui-muted);
+    margin-left: 8px;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sb-entry-sub {
+    height: 22px;
+    padding-left: 2ch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .sb-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .sb-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 16px;
+    line-height: 16px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .sb-pill.flow {
+    background: var(--cap-primary-bg);
+    color: var(--cap-primary-fg);
+  }
+  .sb-pill.flow .pill-icon { color: var(--cap-primary-icon); }
+  .sb-pill.calls {
+    background: var(--cap-calls-bg);
+    color: var(--cap-calls-fg);
+  }
+  .sb-pill.calls .pill-icon { color: var(--cap-calls-icon); }
+  .sb-pill.prog {
+    background: var(--cap-prog-bg);
+    color: var(--cap-prog-fg);
+  }
+
+  .sb-models {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .model-svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+    flex-shrink: 0;
+  }
+  .model-svg.claude { color: var(--model-claude); }
+  .model-svg.openai { color: var(--model-openai); }
+  .model-svg.gemini { color: var(--model-gemini); }
+
+  /* ES1 & HomeRepoEntry raised bars */
+  .sb-action-bar {
+    appearance: none;
+    border: none;
+    width: 100%;
+    height: 22px;
+    padding: 0 8px;
+    background: var(--tui-sidebar-bar);
+    color: var(--tui-fg);
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) {
+    .sb-action-bar:hover {
+      background: var(--tui-sidebar-hover);
+    }
+  }
+  .sb-action-bar.sb-action-static {
+    cursor: default;
+  }
+  .sb-action-left {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .sb-action-icon {
+    flex-shrink: 0;
+    margin-right: 5px;
+  }
+  .sb-action-icon.flow     { color: var(--cap-primary-icon); }
+  .sb-action-icon.worktree { color: var(--tui-worktree-icon); }
+  .sb-action-count {
+    color: var(--tui-muted);
+    margin-left: 5px;
+  }
+  .sb-action-key {
+    color: var(--tui-muted);
+    flex-shrink: 0;
+  }
+
+  /* 4-row reclaimed space indicator below After terminal */
+  .sb-saved-band {
+    height: 88px;
+    margin-top: 6px;
+    border: 1.5px dashed #BACAA3;
+    border-radius: 10px;
+    background: #F6F9F2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--olive-d);
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: center;
+    padding: 8px 12px;
+  }
+  .sb-saved-band span {
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--gray-500);
+  }
+
+  /* ── compact footer ─────────────────────────────────────────────── */
+  .page-footer {
+    padding-top: 14px;
+    border-top: 1.5px solid var(--gray-300);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--gray-500);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+
+  /* ── responsive rules ───────────────────────────────────────────── */
+  @media (max-width: 960px) {
+    .sidebar-grid {
+      grid-template-columns: 1fr;
+    }
+    .sb-saved-band {
+      height: auto;
+      padding: 12px;
+    }
+  }
+
+  @media (max-width: 680px) {
+    .page {
+      padding: 16px 12px 40px;
+    }
+    .wt-dialog {
+      padding: 12px 12px 10px;
+      font-size: 12.2px;
+    }
+    .wt-row,
+    .wt-filter-btn,
+    .wt-checking {
+      font-size: 12.2px;
+    }
+    .wt-tag {
+      font-size: 11.5px;
+      padding: 0 6px;
+    }
+    .sb-terminal,
+    .sb-action-bar {
+      font-size: 11.8px;
+    }
+    .sb-gutter {
+      width: 24px;
+      font-size: 10px;
+    }
+    .jump-nav {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Claude starburst -->
+    <symbol id="icon-claude" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 1.8l1.35 6.45 4.75-4.55-2.1 6.25 6.45-1.05-5.15 4.1 6.1 2.4-6.5.65 4.15 5.1-5.95-2.75.45 6.55-3.55-5.55-3.55 5.55.45-6.55-5.95 2.75 4.15-5.1-6.5-.65 6.1-2.4-5.15-4.1 6.45 1.05-2.1-6.25 4.75 4.55z"/>
+    </symbol>
+    <!-- OpenAI knot -->
+    <symbol id="icon-openai" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round" d="M12 3.2c2.55 0 4.65 1.9 4.95 4.35a4.95 4.95 0 0 1 3.7 7.1 4.95 4.95 0 0 1-4.85 6.15 4.95 4.95 0 0 1-7.6-1.15 4.95 4.95 0 0 1-4.85-6.15 4.95 4.95 0 0 1 3.7-7.1C7.35 5.1 9.45 3.2 12 3.2Z"/>
+      <polygon fill="none" stroke="currentColor" stroke-width="1.65" points="12,8.4 15.1,10.2 15.1,13.8 12,15.6 8.9,13.8 8.9,10.2"/>
+    </symbol>
+    <!-- Gemini 4-point star -->
+    <symbol id="icon-gemini" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 2.2c.6 5.2 4.6 9.2 9.8 9.8-5.2.6-9.2 4.6-9.8 9.8-.6-5.2-4.6-9.2-9.8-9.8 5.2-.6 9.2-4.6 9.8-9.8Z"/>
+    </symbol>
+    <!-- Close X -->
+    <symbol id="icon-close" viewBox="0 0 12 12">
+      <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 2.5l7 7M9.5 2.5l-7 7"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Iolaus TUI · Design Review</span>
+      <h1>Worktrees 与侧栏 · 改版对比</h1>
+    </div>
+    <div class="header-right">
+      <nav class="jump-nav" aria-label="页面章节">
+        <a href="#worktrees-section">01 Worktrees 弹窗</a>
+        <a href="#sidebar-section">02 侧栏前后对比</a>
+      </nav>
+      <span class="meta-pill">侧栏 15 → 11 行</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ═══════════════════ 01 · INTERACTIVE WORKTREES ═══════════════════ -->
+    <section id="worktrees-section" class="review-section" aria-labelledby="wt-heading">
+      <div class="section-head">
+        <div class="section-title-group">
+          <h2 id="wt-heading">Worktrees 弹窗</h2>
+          <span class="section-tag">点击或用 j / k 选行 · f 切换筛选 · r 刷新</span>
+        </div>
+      </div>
+
+      <div class="control-bar" role="toolbar" aria-label="Worktrees 预览控制栏">
+        <div class="control-group">
+          <div class="segmented" role="group" aria-label="新旧版本切换">
+            <button type="button" data-action="mode" data-value="new" aria-pressed="true">新版 · After</button>
+            <button type="button" data-action="mode" data-value="old" aria-pressed="false">旧版 · Before</button>
+          </div>
+          <div class="segmented" role="group" aria-label="明暗主题切换">
+            <button type="button" data-action="theme" data-value="light" aria-pressed="true">浅色</button>
+            <button type="button" data-action="theme" data-value="dark" aria-pressed="false">深色</button>
+          </div>
+          <button type="button" id="btn-replay" class="ctrl-btn primary">
+            重放加载 <span class="sim-badge">模拟</span>
+          </button>
+          <button type="button" id="btn-refresh" class="ctrl-btn">刷新 (r)</button>
+        </div>
+        <div class="sim-note" id="sim-note" aria-live="polite">
+          <span class="sim-dot" id="sim-dot"></span>
+          <span id="sim-note-text">示例子集 3 / 10 仓库 · 前端模拟（无真实 Git / 网络）</span>
+        </div>
+      </div>
+
+      <div class="terminal-window tui-surface" id="wt-window" data-tui-theme="light">
+        <div class="terminal-chrome">
+          <div class="chrome-left">
+            <span class="traffic" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="chrome-title" id="wt-chrome-title">OpenCode TUI · Home Repo Worktrees（新版 · 支持圆角胶囊终端）</span>
+          </div>
+          <span class="chrome-status" id="wt-chrome-status">ready · 8 rows</span>
+        </div>
+
+        <div class="wt-dialog" id="wt-dialog" data-ui-mode="new" tabindex="0" aria-label="Home Repo Worktrees 对话框">
+          <span class="wt-measure-probe" id="wt-probe" aria-hidden="true">MMMMMMMMMM</span>
+
+          <div class="wt-topbar">
+            <div class="wt-topbar-left">
+              <div class="wt-filter-tray" id="wt-filter-tray" role="group" aria-label="工作树筛选">
+                <button type="button" class="wt-filter-btn" data-filter="all" aria-pressed="true">All 8</button>
+                <button type="button" class="wt-filter-btn" data-filter="warnings" aria-pressed="false">Warnings 2</button>
+                <button type="button" class="wt-filter-btn" data-filter="bound" aria-pressed="false">Bound 3</button>
+              </div>
+              <span class="wt-checking" id="wt-checking" hidden>checking…</span>
+            </div>
+            <button type="button" class="wt-close-btn" id="wt-close" aria-label="关闭弹窗">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><use href="#icon-close"/></svg>
+            </button>
+          </div>
+
+          <div class="wt-rule" aria-hidden="true"></div>
+
+          <div class="wt-list" id="wt-list" role="listbox" aria-label="Worktrees 列表"></div>
+
+          <div class="wt-footer" id="wt-footer">
+            <span class="wt-footer-keys" id="wt-footer-keys">↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll</span>
+            <span class="wt-footer-close"> · Esc close</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wt-caption-line">
+        <span>
+          <strong>看前两行：</strong>紫色 <strong>primary</strong> 标出主工作树，反色 <strong>prod</strong> 标出生产分支。主工作树切到功能分支后，这两个标签就会分开。这里模拟支持圆角的终端。
+        </span>
+        <button type="button" class="ctrl-btn" id="wt-reopen" hidden>重新打开 Worktrees</button>
+      </div>
+    </section>
+
+    <!-- ═══════════════════ 02 · SIDEBAR BEFORE / AFTER ═══════════════════ -->
+    <section id="sidebar-section" class="review-section" aria-labelledby="sb-heading">
+      <div class="section-head">
+        <div class="section-title-group">
+          <h2 id="sb-heading">侧栏密度对比</h2>
+          <span class="section-tag">同样的三条记录和两个入口，少占四行。</span>
+        </div>
+      </div>
+
+      <div class="sidebar-grid">
+        <!-- BEFORE: 15 lines -->
+        <article class="sidebar-panel-card" aria-label="旧版侧栏 15 行">
+          <div class="panel-head">
+            <div class="panel-title">旧版 · Before</div>
+            <span class="badge before">15 行 · 含 4 处冗余空行</span>
+          </div>
+          <div class="sb-stage">
+            <div class="sb-gutter" aria-hidden="true">
+              <div class="sb-gutter-row">1</div>
+              <div class="sb-gutter-row removed">−2</div>
+              <div class="sb-gutter-row">3</div>
+              <div class="sb-gutter-row">4</div>
+              <div class="sb-gutter-row">5</div>
+              <div class="sb-gutter-row removed">−6</div>
+              <div class="sb-gutter-row">7</div>
+              <div class="sb-gutter-row">8</div>
+              <div class="sb-gutter-row removed">−9</div>
+              <div class="sb-gutter-row">10</div>
+              <div class="sb-gutter-row">11</div>
+              <div class="sb-gutter-row kept-gap">·12</div>
+              <div class="sb-gutter-row">13</div>
+              <div class="sb-gutter-row removed">−14</div>
+              <div class="sb-gutter-row">15</div>
+            </div>
+            <div class="sb-terminal-wrap">
+              <div class="sb-terminal tui-surface" data-tui-theme="light">
+                <!-- Row 1 -->
+                <div class="sb-row sb-header-row">
+                  <span class="sb-header-left"><span class="sb-caret">▼</span><span class="sb-brand">Iolaus</span></span>
+                  <span class="sb-total">3</span>
+                </div>
+                <!-- Row 2: removed blank -->
+                <div class="sb-spacer removed-visual" aria-hidden="true"></div>
+                <!-- Row 3 -->
+                <div class="sb-row sb-recent-rule"><span>RECENT</span><span class="rule-line"></span></div>
+                <!-- Row 4-5 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">实现跨仓原生…mbo-canvas)</span>
+                    <span class="sb-clock">51m 55s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill flow"><span class="pill-icon">◈</span>Flow</span>
+                      <span class="sb-pill prog">4/4</span>
+                    </span>
+                    <span class="sb-models" aria-label="Claude, OpenAI">
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                      <svg class="model-svg openai" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-openai"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 6: removed blank -->
+                <div class="sb-spacer removed-visual" aria-hidden="true"></div>
+                <!-- Row 7-8 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">Review cross...and gaps (+1)</span>
+                    <span class="sb-clock">25m 1s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill calls"><span class="pill-icon">↳</span>Calls</span>
+                      <span class="sb-pill prog">2/2</span>
+                    </span>
+                    <span class="sb-models" aria-label="OpenAI, Claude">
+                      <svg class="model-svg openai" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-openai"/></svg>
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 9: removed blank -->
+                <div class="sb-spacer removed-visual" aria-hidden="true"></div>
+                <!-- Row 10-11 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">Explore zoom...rotcols (+3)</span>
+                    <span class="sb-clock">8m 23s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill calls"><span class="pill-icon">↳</span>Calls</span>
+                      <span class="sb-pill prog">4/4</span>
+                    </span>
+                    <span class="sb-models" aria-label="Gemini, Claude">
+                      <svg class="model-svg gemini" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-gemini"/></svg>
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 12: kept spacer before actions -->
+                <div class="sb-spacer" aria-hidden="true"></div>
+                <!-- Row 13 -->
+                <div class="sb-action-bar sb-action-static">
+                  <span class="sb-action-left"><span class="sb-action-icon flow">◈</span><span>All flows</span><span class="sb-action-count">3</span></span>
+                  <span class="sb-action-key">ctrl+x d ›</span>
+                </div>
+                <!-- Row 14: removed blank -->
+                <div class="sb-spacer removed-visual" aria-hidden="true"></div>
+                <!-- Row 15 -->
+                <button type="button" class="sb-action-bar" data-jump-worktrees="old">
+                  <span class="sb-action-left"><span class="sb-action-icon worktree">⎇</span><span>Worktrees</span><span class="sb-action-count">10</span></span>
+                  <span class="sb-action-key">ctrl+x h ›</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- AFTER: 11 lines -->
+        <article class="sidebar-panel-card" aria-label="新版侧栏 11 行">
+          <div class="panel-head">
+            <div class="panel-title">新版 · After</div>
+            <span class="badge after">11 行 · 仅操作入口前留 1 行</span>
+          </div>
+          <div class="sb-stage">
+            <div class="sb-gutter" aria-hidden="true">
+              <div class="sb-gutter-row">1</div>
+              <div class="sb-gutter-row">2</div>
+              <div class="sb-gutter-row">3</div>
+              <div class="sb-gutter-row">4</div>
+              <div class="sb-gutter-row">5</div>
+              <div class="sb-gutter-row">6</div>
+              <div class="sb-gutter-row">7</div>
+              <div class="sb-gutter-row">8</div>
+              <div class="sb-gutter-row kept-gap">·9</div>
+              <div class="sb-gutter-row">10</div>
+              <div class="sb-gutter-row">11</div>
+            </div>
+            <div class="sb-terminal-wrap">
+              <div class="sb-terminal tui-surface" data-tui-theme="light">
+                <!-- Row 1 -->
+                <div class="sb-row sb-header-row">
+                  <span class="sb-header-left"><span class="sb-caret">▼</span><span class="sb-brand">Iolaus</span></span>
+                  <span class="sb-total">3</span>
+                </div>
+                <!-- Row 2 -->
+                <div class="sb-row sb-recent-rule"><span>RECENT</span><span class="rule-line"></span></div>
+                <!-- Row 3-4 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">实现跨仓原生…mbo-canvas)</span>
+                    <span class="sb-clock">51m 55s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill flow"><span class="pill-icon">◈</span>Flow</span>
+                      <span class="sb-pill prog">4/4</span>
+                    </span>
+                    <span class="sb-models" aria-label="Claude, OpenAI">
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                      <svg class="model-svg openai" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-openai"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 5-6 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">Review cross...and gaps (+1)</span>
+                    <span class="sb-clock">25m 1s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill calls"><span class="pill-icon">↳</span>Calls</span>
+                      <span class="sb-pill prog">2/2</span>
+                    </span>
+                    <span class="sb-models" aria-label="OpenAI, Claude">
+                      <svg class="model-svg openai" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-openai"/></svg>
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 7-8 -->
+                <div class="sb-entry">
+                  <div class="sb-entry-top">
+                    <span class="sb-check">✓</span>
+                    <span class="sb-title">Explore zoom...rotcols (+3)</span>
+                    <span class="sb-clock">8m 23s</span>
+                  </div>
+                  <div class="sb-entry-sub">
+                    <span class="sb-pills">
+                      <span class="sb-pill calls"><span class="pill-icon">↳</span>Calls</span>
+                      <span class="sb-pill prog">4/4</span>
+                    </span>
+                    <span class="sb-models" aria-label="Gemini, Claude">
+                      <svg class="model-svg gemini" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-gemini"/></svg>
+                      <svg class="model-svg claude" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-claude"/></svg>
+                    </span>
+                  </div>
+                </div>
+                <!-- Row 9: sole spacer before actions -->
+                <div class="sb-spacer" aria-hidden="true"></div>
+                <!-- Row 10 -->
+                <div class="sb-action-bar sb-action-static">
+                  <span class="sb-action-left"><span class="sb-action-icon flow">◈</span><span>All flows</span><span class="sb-action-count">3</span></span>
+                  <span class="sb-action-key">ctrl+x d ›</span>
+                </div>
+                <!-- Row 11 -->
+                <button type="button" class="sb-action-bar" data-jump-worktrees="new">
+                  <span class="sb-action-left"><span class="sb-action-icon worktree">⎇</span><span>Worktrees</span><span class="sb-action-count">10</span></span>
+                  <span class="sb-action-key">ctrl+x h ›</span>
+                </button>
+              </div>
+              <div class="sb-saved-band">
+                节省 4 行 · 高度减少 27%
+                <span>移除标题下、记录间及两项入口间空行；点击上方 ⎇ Worktrees 可跳转交互预览</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <span>对照实现：src/tui/homerepo.tsx · src/tui/homerepo-view.ts · src/tui/sidebar.tsx</span>
+    <span>本地基准 · 10 仓库 / 52 个工作树：旧版等待 13.2 秒，新版 33 ms 返回列表，再用 319 ms 补齐状态。不含终端绘制。</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ── Realistic subset fixture (3 / 10 repos, exact subset counts) ── */
+  const REPOS = [
+    {
+      alias: "aieffect-admin",
+      commonDir: "~/Programme/Project/Zoombo/aieffect-admin/.git",
+      prodBranch: "main",
+      mainBranch: "bryan/feat/web-2.0/template",
+      mainOffProd: true,
+      mainDirtyCount: 1,
+      worktrunkReady: true,
+      worktrees: [
+        {
+          id: "wt:aieffect-admin:primary",
+          role: "main",
+          branch: "bryan/feat/web-2.0/template",
+          path: "~/Programme/Project/Zoombo/aieffect-admin",
+          dirtyCount: 1,
+          behind: 163,
+          bindings: [],
+          claims: [],
+        },
+        {
+          id: "wt:aieffect-admin:main",
+          role: "linked",
+          branch: "main",
+          path: "~/Programme/Project/Zoombo/aieffect-admin-wt/main",
+          dirtyCount: 0,
+          bindings: [],
+          claims: [],
+        },
+        {
+          id: "wt:aieffect-admin:skills",
+          role: "linked",
+          branch: "feat/cross-repo-skills",
+          path: "~/Programme/Project/Zoombo/aieffect-admin-wt/cross-repo-skills",
+          dirtyCount: 0,
+          mergedInProd: true,
+          worktreeSet: "cross-repo-skills",
+          bindings: [{ scopeKind: "task", scopeKey: "cross-repo-skills", stale: false }],
+          claims: [],
+        },
+      ],
+    },
+    {
+      alias: "cloudflare",
+      commonDir: "~/Programme/Project/Zoombo/cloudflare/.git",
+      prodBranch: "master",
+      mainBranch: "master",
+      mainOffProd: false,
+      mainDirtyCount: 0,
+      worktrunkReady: true,
+      worktrees: [
+        {
+          id: "wt:cloudflare:primary",
+          role: "main",
+          branch: "master",
+          path: "~/Programme/Project/Zoombo/cloudflare",
+          dirtyCount: 0,
+          bindings: [],
+          claims: [],
+        },
+        {
+          id: "wt:cloudflare:r2-cache",
+          role: "linked",
+          branch: "fix/worker-r2-cache",
+          path: "~/Programme/Project/Zoombo/cloudflare-wt/worker-r2-cache",
+          dirtyCount: 0,
+          ahead: 3,
+          behind: 1,
+          bindings: [{ scopeKind: "task", scopeKey: "r2-cache", stale: false }],
+          claims: [],
+        },
+      ],
+    },
+    {
+      alias: "zoombo-canvas",
+      commonDir: "~/Programme/Project/Zoombo/zoombo-canvas/.git",
+      prodBranch: "main",
+      mainBranch: "main",
+      mainOffProd: false,
+      mainDirtyCount: 0,
+      worktrunkReady: true,
+      worktrees: [
+        {
+          id: "wt:zoombo-canvas:primary",
+          role: "main",
+          branch: "main",
+          path: "~/Programme/Project/Zoombo/zoombo-canvas",
+          dirtyCount: 0,
+          bindings: [],
+          claims: [],
+        },
+        {
+          id: "wt:zoombo-canvas:skills",
+          role: "linked",
+          branch: "feat/cross-repo-skills",
+          path: "~/Programme/Project/Zoombo/zoombo-canvas-wt/cross-repo-skills",
+          dirtyCount: 0,
+          ahead: 4,
+          worktreeSet: "cross-repo-skills",
+          bindings: [{ scopeKind: "task", scopeKey: "cross-repo-skills", stale: false }],
+          claims: [],
+        },
+        {
+          id: "wt:zoombo-canvas:prunable",
+          role: "linked",
+          branch: "iolaus/old-canvas-spike",
+          path: "~/Programme/Project/Zoombo/zoombo-canvas-wt/old-canvas-spike",
+          dirtyCount: 0,
+          prunable: "gitdir file points to non-existent location",
+          bindings: [],
+          claims: [],
+        },
+      ],
+    },
+  ];
+
+  /* ── View projection (mirrors src/homerepo/view.ts & src/tui/homerepo-view.ts) ── */
+  function projectRepos(isPreview) {
+    if (!isPreview) return REPOS;
+    return REPOS.map((repo) => ({
+      ...repo,
+      mainDirtyCount: undefined,
+      worktrunkReady: false,
+      colocatedJj: false,
+      worktrees: repo.worktrees.map((wt) => ({
+        ...wt,
+        dirtyCount: undefined,
+        mergedInProd: undefined,
+        worktreeSet: undefined,
+        ahead: undefined,
+        behind: undefined,
+        bindings: [],
+        claims: [],
+      })),
+    }));
+  }
+
+  function hasWorktreeWarning(wt, repo) {
+    if (wt.role === "main" && (repo.mainOffProd || (repo.mainDirtyCount || 0) > 0)) return true;
+    return Boolean(
+      (wt.dirtyCount || 0) > 0 || wt.detached || wt.prunable || wt.locked || wt.missing
+      || (wt.role === "linked" && wt.outsideContainer)
+    );
+  }
+
+  function isWorktreeBound(wt) {
+    return (wt.bindings && wt.bindings.length > 0) || (wt.claims && wt.claims.length > 0) || Boolean(wt.worktreeSet);
+  }
+
+  function bindingScopeLabel(binding) {
+    return binding.scopeKind === "session" ? "session" : `${binding.scopeKind}:${binding.scopeKey}`;
+  }
+
+  function worktreeTagsNew(wt, repo) {
+    const tags = [];
+    if (wt.missing) tags.push({ label: "missing", tone: "error" });
+    if (wt.prunable) tags.push({ label: "prunable", tone: "error" });
+    for (const b of wt.bindings || []) if (b.stale) tags.push({ label: "stale", tone: "error" });
+    if (wt.role === "main" && repo.mainOffProd) tags.push({ label: "off-prod", tone: "warning" });
+    if (wt.detached) tags.push({ label: "detached", tone: "warning" });
+    if (wt.locked) tags.push({ label: "locked", tone: "warning" });
+    if (wt.role === "linked" && wt.outsideContainer) tags.push({ label: "outside", tone: "warning" });
+    if ((wt.dirtyCount || 0) > 0) tags.push({ label: `dirty(${wt.dirtyCount})`, tone: "warning" });
+    if (wt.role === "main") tags.push({ label: "primary", tone: "primary" });
+    if (!wt.detached && repo.prodBranch && wt.branch === repo.prodBranch) tags.push({ label: "prod", tone: "prod" });
+    if (wt.worktreeSet) tags.push({ label: `set:${wt.worktreeSet}`, tone: "reference" });
+    for (const b of wt.bindings || []) {
+      if (b.stale || (b.scopeKind === "task" && b.scopeKey === wt.worktreeSet)) continue;
+      tags.push({ label: bindingScopeLabel(b), tone: "reference" });
+    }
+    for (const c of wt.claims || []) tags.push({ label: `claim:${c.plan}`, tone: "info" });
+    if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" });
+    const drift = `${(wt.ahead || 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind || 0) > 0 ? `↓${wt.behind}` : ""}`;
+    if (drift) tags.push({ label: drift, tone: "muted" });
+    return tags;
+  }
+
+  function worktreeTagsOld(wt, repo) {
+    const tags = [];
+    if (wt.role === "main") tags.push({ label: "main", tone: "muted" });
+    if (wt.role === "main" && repo.mainOffProd) tags.push({ label: "off-prod", tone: "warning" });
+    if (wt.missing) tags.push({ label: "missing", tone: "error" });
+    if (wt.prunable) tags.push({ label: "prunable", tone: "error" });
+    if (wt.detached) tags.push({ label: "detached", tone: "warning" });
+    if (wt.locked) tags.push({ label: "locked", tone: "warning" });
+    if (wt.role === "linked" && wt.outsideContainer) tags.push({ label: "outside", tone: "warning" });
+    if ((wt.dirtyCount || 0) > 0) tags.push({ label: `dirty(${wt.dirtyCount})`, tone: "warning" });
+    if (wt.role === "linked" && wt.mergedInProd) tags.push({ label: "merged", tone: "muted" });
+    if (wt.worktreeSet) tags.push({ label: `set:${wt.worktreeSet}`, tone: "reference" });
+    const drift = `${(wt.ahead || 0) > 0 ? `↑${wt.ahead}` : ""}${(wt.behind || 0) > 0 ? `↓${wt.behind}` : ""}`;
+    if (drift) tags.push({ label: drift, tone: "muted" });
+    for (const b of wt.bindings || []) {
+      if (!b.stale && b.scopeKind === "task" && b.scopeKey === wt.worktreeSet) continue;
+      tags.push(b.stale ? { label: "stale", tone: "error" } : { label: bindingScopeLabel(b), tone: "reference" });
+    }
+    for (const c of wt.claims || []) tags.push({ label: `claim:${c.plan}`, tone: "info" });
+    return tags;
+  }
+
+  function repoHeader(repo, mode, isPreview) {
+    const name = `@${repo.alias}`;
+    const prodSegment = repo.prodBranch ? (mode === "new" ? `${name} · prod:${repo.prodBranch}` : `${name} · ${repo.prodBranch}`) : name;
+    const label = [prodSegment, ...(repo.colocatedJj ? ["jj"] : []), ...(repo.worktrunkReady ? ["wt"] : [])].join(" · ");
+    const warnings = [];
+    const roleWord = mode === "new" ? "primary" : "main";
+    if (repo.mainOffProd) warnings.push(`${roleWord} on ${repo.mainBranch || "detached"}`);
+    if ((repo.mainDirtyCount || 0) > 0) warnings.push(`${roleWord} dirty(${repo.mainDirtyCount})`);
+    if (warnings.length > 0) {
+      return { label, statusText: `⚠ ${warnings.join(" · ")}`, statusTone: "warning" };
+    }
+    const statusText = (isPreview || repo.mainDirtyCount === undefined) ? "…" : "✓";
+    return { label, statusText, statusTone: "muted" };
+  }
+
+  function rowStatusDisplay(row) {
+    if (row.worktree.missing || row.worktree.prunable) return { glyph: "×", tone: "error" };
+    if (row.warning) return { glyph: "⚠", tone: "warning" };
+    if (row.worktree.role === "main") return { glyph: "●", tone: "muted" };
+    return { glyph: "⎇", tone: "worktree" };
+  }
+
+  function buildSections(repos, mode, filter, isPreview) {
+    const sections = [];
+    for (const repo of repos) {
+      const allRows = repo.worktrees.map((wt) => ({
+        id: wt.id,
+        repo,
+        worktree: wt,
+        warning: hasWorktreeWarning(wt, repo),
+        bound: isWorktreeBound(wt),
+        tags: mode === "new" ? worktreeTagsNew(wt, repo) : worktreeTagsOld(wt, repo),
+      }));
+      const rows = allRows.filter((row) =>
+        filter === "warnings" ? row.warning : filter === "bound" ? row.bound : true
+      );
+      if (rows.length === 0) continue;
+      const head = repoHeader(repo, mode, isPreview);
+      sections.push({ ...head, repo, rows });
+    }
+    return sections;
+  }
+
+  function computeCounts(repos) {
+    let all = 0, warnings = 0, bound = 0;
+    for (const repo of repos) {
+      for (const wt of repo.worktrees) {
+        all += 1;
+        if (hasWorktreeWarning(wt, repo)) warnings += 1;
+        if (isWorktreeBound(wt)) bound += 1;
+      }
+    }
+    return { all, warnings, bound };
+  }
+
+  function fitWorktreeTags(tags, maxCols) {
+    if (!tags.length || maxCols <= 0) return { visible: [], hidden: tags.length, showHidden: false };
+    const visible = [];
+    let used = 0;
+    for (let i = 0; i < tags.length; i++) {
+      const tag = tags[i];
+      const tagW = tag.label.length + 2;
+      const gap = visible.length > 0 ? 1 : 0;
+      const remainingAfter = tags.length - i - 1;
+      const overflowReserve = remainingAfter > 0 ? 1 + (`+${remainingAfter}`).length : 0;
+      if (used + gap + tagW + overflowReserve <= maxCols) {
+        visible.push(tag);
+        used += gap + tagW;
+        continue;
+      }
+      if (visible.length === 0) {
+        const clippedBudget = maxCols - overflowReserve - 2;
+        if (clippedBudget >= 4) {
+          visible.push({ ...tag, label: tag.label.slice(0, clippedBudget - 1) + "…" });
+        }
+      }
+      break;
+    }
+    const hidden = tags.length - visible.length;
+    const showHidden = hidden > 0 && (visible.length > 0 || (`+${hidden}`).length <= maxCols);
+    return { visible, hidden, showHidden };
+  }
+
+  /* ── Interactive state ──────────────────────────────────────────── */
+  const state = {
+    mode: "new",
+    theme: "light",
+    filter: "all",
+    selectedId: "wt:aieffect-admin:primary",
+    phase: "ready", // "ready" | "preview" | "old-loading" | "refreshing"
+    loadToken: 0,
+    timerId: null,
+    hintTimerId: null,
+  };
+
+  /* ── DOM references ─────────────────────────────────────────────── */
+  const wtWindow      = document.getElementById("wt-window");
+  const wtDialog      = document.getElementById("wt-dialog");
+  const wtProbe       = document.getElementById("wt-probe");
+  const wtList        = document.getElementById("wt-list");
+  const wtChecking    = document.getElementById("wt-checking");
+  const wtChromeTitle = document.getElementById("wt-chrome-title");
+  const wtChromeStat  = document.getElementById("wt-chrome-status");
+  const wtFooterKeys  = document.getElementById("wt-footer-keys");
+  const wtCloseBtn    = document.getElementById("wt-close");
+  const reopen        = document.getElementById("wt-reopen");
+  const btnReplay     = document.getElementById("btn-replay");
+  const btnRefresh    = document.getElementById("btn-refresh");
+  const simDot        = document.getElementById("sim-dot");
+  const simNoteText   = document.getElementById("sim-note-text");
+  const filterBtns    = [...document.querySelectorAll(".wt-filter-btn")];
+  const modeBtns      = [...document.querySelectorAll('button[data-action="mode"]')];
+  const themeBtns     = [...document.querySelectorAll('button[data-action="theme"]')];
+  const tuiSurfaces   = [...document.querySelectorAll(".tui-surface")];
+  const jumpWorktrees = [...document.querySelectorAll("button[data-jump-worktrees]")];
+
+  function toggleWindow(open) {
+    wtWindow.hidden = !open;
+    reopen.hidden = open;
+    if (!open) reopen.focus({ preventScroll: true });
+  }
+
+  function measureCols() {
+    const style = getComputedStyle(wtDialog);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const dialogW = Math.max(240, wtDialog.clientWidth - padX - 8);
+    const probeW = wtProbe.getBoundingClientRect().width;
+    const charW = probeW > 0 ? probeW / 10 : 8.1;
+    return Math.max(36, Math.floor(dialogW / charW));
+  }
+
+  function visibleSelectableRows() {
+    if (state.phase === "old-loading") return [];
+    const isPreview = state.phase === "preview";
+    const repos = projectRepos(isPreview);
+    return buildSections(repos, state.mode, state.filter, isPreview).flatMap((s) => s.rows);
+  }
+
+  function reconcileSelection(rows) {
+    if (state.phase === "preview" && state.selectedId) return;
+    if (!rows.length) return;
+    if (!rows.some((r) => r.id === state.selectedId)) {
+      state.selectedId = rows[0].id;
+    }
+  }
+
+  function render() {
+    const isPreview = state.phase === "preview";
+    const isOldLoad = state.phase === "old-loading";
+    const isBusy = state.phase !== "ready";
+    const cols = measureCols();
+
+    // Sync theme & mode attributes
+    for (const el of tuiSurfaces) el.dataset.tuiTheme = state.theme;
+    wtDialog.dataset.uiMode = state.mode;
+    for (const btn of modeBtns) btn.setAttribute("aria-pressed", String(btn.dataset.value === state.mode));
+    for (const btn of themeBtns) btn.setAttribute("aria-pressed", String(btn.dataset.value === state.theme));
+    btnRefresh.disabled = isBusy;
+
+    // Chrome labels
+    wtChromeTitle.textContent = state.mode === "new"
+      ? "OpenCode TUI · Home Repo Worktrees（新版 · 圆角胶囊 + 渐进预览）"
+      : "OpenCode TUI · Home Repo Worktrees（旧版 · 平角方块 + 阻塞加载）";
+
+    const repos = isOldLoad ? [] : projectRepos(isPreview);
+    const counts = isOldLoad
+      ? { all: 0, warnings: 0, bound: 0 }
+      : isPreview
+        ? null
+        : computeCounts(repos);
+
+    // Filter tray counts (New preview -> "…", Old loading -> fake "0", Ready -> exact subset counts)
+    for (const btn of filterBtns) {
+      const f = btn.dataset.filter;
+      const label = f === "all" ? "All" : f === "warnings" ? "Warnings" : "Bound";
+      const val = counts ? counts[f] : "…";
+      btn.textContent = `${label} ${val}`;
+      btn.setAttribute("aria-pressed", String(state.filter === f));
+    }
+
+    // Status beside filter tray
+    if (isPreview) {
+      wtChecking.hidden = cols < 48;
+      wtChecking.textContent = "checking…";
+    } else if (state.phase === "refreshing") {
+      wtChecking.hidden = false;
+      wtChecking.textContent = "refreshing…";
+    } else {
+      wtChecking.hidden = true;
+    }
+
+    // Simulation caption bar
+    simDot.classList.toggle("busy", isBusy);
+    if (isPreview) {
+      simNoteText.textContent = "慢速回放 · 分支和路径已可浏览，正在检查状态…";
+    } else if (isOldLoad) {
+      simNoteText.textContent = "旧版回放 · 所有状态检查完成后才显示列表…";
+    } else if (state.phase === "refreshing") {
+      simNoteText.textContent = "模拟手动刷新 r：保留当前行与选中项，后台更新状态…";
+    } else {
+      simNoteText.textContent = "3 个示例仓库 · 离线演示，不操作 Git";
+    }
+
+    // Build rows
+    const sections = isOldLoad ? [] : buildSections(repos, state.mode, state.filter, isPreview);
+    const selectable = sections.flatMap((s) => s.rows);
+    reconcileSelection(selectable);
+
+    wtChromeStat.textContent = isOldLoad
+      ? "loading… (blocking)"
+      : isPreview
+        ? `preview · ${selectable.length} rows`
+        : state.phase === "refreshing"
+          ? `refreshing · ${selectable.length} rows`
+          : `ready · ${selectable.length} / ${REPOS.reduce((n, r) => n + r.worktrees.length, 0)} rows`;
+
+    // Footer text (narrow preview matches homerepo.tsx)
+    wtFooterKeys.textContent = isPreview && cols < 48
+      ? "Checking… · r refresh"
+      : "↑/↓ j/k select · f filter · r refresh · PgUp/PgDn scroll";
+
+    // Render list DOM
+    wtList.replaceChildren();
+    if (isOldLoad) {
+      const msg = document.createElement("div");
+      msg.className = "wt-empty-msg";
+      msg.textContent = "Loading worktrees...";
+      wtList.appendChild(msg);
+      return;
+    }
+    if (isPreview && sections.length === 0) {
+      const msg = document.createElement("div");
+      msg.className = "wt-empty-msg";
+      msg.textContent = "Checking worktrees…";
+      wtList.appendChild(msg);
+      return;
+    }
+    if (!sections.length) {
+      const msg = document.createElement("div");
+      msg.className = "wt-empty-msg";
+      msg.textContent = "No matching worktrees. Press f to change filter.";
+      wtList.appendChild(msg);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const section of sections) {
+      const head = document.createElement("div");
+      head.className = "wt-repo-head";
+
+      const labelEl = document.createElement("span");
+      labelEl.className = "wt-repo-label";
+      labelEl.textContent = section.label;
+
+      const statusEl = document.createElement("span");
+      statusEl.className = `wt-repo-status${section.statusTone !== "muted" ? ` ${section.statusTone}` : ""}`;
+      statusEl.textContent = ` · ${section.statusText}`;
+
+      const dashes = document.createElement("span");
+      dashes.className = "wt-repo-dashes";
+      dashes.setAttribute("aria-hidden", "true");
+
+      head.append(labelEl, statusEl, dashes);
+      frag.appendChild(head);
+
+      for (const row of section.rows) {
+        const selected = row.id === state.selectedId;
+        const status = rowStatusDisplay(row);
+
+        const rowBtn = document.createElement("button");
+        rowBtn.type = "button";
+        rowBtn.className = "wt-row";
+        rowBtn.setAttribute("role", "option");
+        rowBtn.setAttribute("aria-selected", String(selected));
+        rowBtn.dataset.rowId = row.id;
+        rowBtn.addEventListener("click", () => {
+          state.selectedId = row.id;
+          render();
+          wtDialog.focus({ preventScroll: true });
+        });
+
+        // Line 1
+        const line1 = document.createElement("div");
+        line1.className = "wt-row-line1";
+
+        const caret = document.createElement("span");
+        caret.className = "wt-caret";
+        caret.textContent = selected ? "› " : "  ";
+
+        const glyph = document.createElement("span");
+        glyph.className = `wt-glyph ${status.tone}`;
+        glyph.textContent = `${status.glyph} `;
+
+        const branch = document.createElement("span");
+        branch.className = `wt-branch${status.tone === "error" ? " error" : ""}`;
+        branch.textContent = row.worktree.branch;
+
+        line1.append(caret, glyph, branch);
+
+        // Compute tag budget matching homerepo.tsx
+        const minLabel = Math.min(row.worktree.branch.length, Math.max(12, Math.floor(cols * 0.38)));
+        const tagBudget = Math.max(0, cols - 4 - minLabel - 2);
+        const fitted = fitWorktreeTags(row.tags, tagBudget);
+
+        if (fitted.visible.length > 0 || fitted.showHidden) {
+          const tagsBox = document.createElement("span");
+          tagsBox.className = "wt-tags";
+          for (const tag of fitted.visible) {
+            const pill = document.createElement("span");
+            const boldTone = tag.tone === "primary" || tag.tone === "prod" || tag.tone === "error" || tag.tone === "warning";
+            pill.className = `wt-tag tone-${tag.tone}${state.mode === "new" && boldTone ? " bold" : ""}`;
+            pill.textContent = tag.label;
+            tagsBox.appendChild(pill);
+          }
+          if (fitted.showHidden) {
+            const more = document.createElement("span");
+            more.className = "wt-tag-overflow";
+            more.textContent = `+${fitted.hidden}`;
+            tagsBox.appendChild(more);
+          }
+          line1.appendChild(tagsBox);
+        }
+
+        // Line 2
+        const line2 = document.createElement("div");
+        line2.className = "wt-row-line2";
+
+        const pathEl = document.createElement("span");
+        pathEl.className = "wt-path";
+        pathEl.textContent = row.worktree.path;
+        line2.appendChild(pathEl);
+
+        if (typeof row.worktree.prunable === "string" && row.worktree.prunable.trim()) {
+          const detailEl = document.createElement("span");
+          detailEl.className = "wt-detail";
+          detailEl.textContent = ` · prunable: ${row.worktree.prunable.trim()}`;
+          line2.appendChild(detailEl);
+        }
+
+        rowBtn.append(line1, line2);
+        frag.appendChild(rowBtn);
+      }
+    }
+    wtList.appendChild(frag);
+  }
+
+  /* ── Transitions ────────────────────────────────────────────────── */
+  function cancelTimer() {
+    state.loadToken += 1;
+    if (state.timerId) {
+      clearTimeout(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function setMode(nextMode) {
+    toggleWindow(true);
+    if (state.mode === nextMode && state.phase === "ready") return;
+    cancelTimer();
+    state.mode = nextMode;
+    state.phase = "ready";
+    render();
+  }
+
+  function setTheme(nextTheme) {
+    if (state.theme === nextTheme) return;
+    state.theme = nextTheme;
+    render();
+  }
+
+  function setFilter(nextFilter) {
+    if (state.filter === nextFilter) return;
+    state.filter = nextFilter;
+    render();
+  }
+
+  function cycleFilter() {
+    const order = { all: "warnings", warnings: "bound", bound: "all" };
+    setFilter(order[state.filter]);
+  }
+
+  function moveSelection(delta) {
+    const rows = visibleSelectableRows();
+    if (!rows.length) return;
+    const idx = rows.findIndex((r) => r.id === state.selectedId);
+    const current = idx >= 0 ? idx : 0;
+    const next = rows[Math.min(rows.length - 1, Math.max(0, current + delta))];
+    if (next) {
+      state.selectedId = next.id;
+      render();
+    }
+  }
+
+  function replayProgressiveLoad() {
+    toggleWindow(true);
+    cancelTimer();
+    const token = state.loadToken;
+    if (state.mode === "new") {
+      state.phase = "preview";
+      render();
+      state.timerId = setTimeout(() => {
+        if (state.loadToken !== token) return;
+        state.phase = "ready";
+        state.timerId = null;
+        render();
+      }, 1350);
+    } else {
+      state.phase = "old-loading";
+      render();
+      state.timerId = setTimeout(() => {
+        if (state.loadToken !== token) return;
+        state.phase = "ready";
+        state.timerId = null;
+        render();
+      }, 1550);
+    }
+  }
+
+  function triggerRefresh() {
+    toggleWindow(true);
+    if (state.phase !== "ready") return;
+    cancelTimer();
+    const token = state.loadToken;
+    state.phase = "refreshing";
+    render();
+    state.timerId = setTimeout(() => {
+      if (state.loadToken !== token) return;
+      state.phase = "ready";
+      state.timerId = null;
+      render();
+    }, 680);
+  }
+
+  /* ── Event wiring ───────────────────────────────────────────────── */
+  for (const btn of modeBtns) {
+    btn.addEventListener("click", () => setMode(btn.dataset.value));
+  }
+  for (const btn of themeBtns) {
+    btn.addEventListener("click", () => setTheme(btn.dataset.value));
+  }
+  for (const btn of filterBtns) {
+    btn.addEventListener("click", () => setFilter(btn.dataset.filter));
+  }
+  btnReplay.addEventListener("click", replayProgressiveLoad);
+  btnRefresh.addEventListener("click", triggerRefresh);
+  wtCloseBtn.addEventListener("click", () => toggleWindow(false));
+  reopen.addEventListener("click", () => { toggleWindow(true); wtDialog.focus(); });
+
+  for (const btn of jumpWorktrees) {
+    btn.addEventListener("click", () => {
+      const targetMode = btn.dataset.jumpWorktrees;
+      if (targetMode === "old" || targetMode === "new") setMode(targetMode);
+      wtWindow.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => wtDialog.focus({ preventScroll: true }), 260);
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (wtWindow.hidden || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const dialogFocused = document.activeElement === wtDialog || wtDialog.contains(document.activeElement);
+    if (event.key === "j") {
+      event.preventDefault();
+      moveSelection(1);
+    } else if (event.key === "k") {
+      event.preventDefault();
+      moveSelection(-1);
+    } else if (event.key === "ArrowDown" && dialogFocused) {
+      event.preventDefault();
+      moveSelection(1);
+    } else if (event.key === "ArrowUp" && dialogFocused) {
+      event.preventDefault();
+      moveSelection(-1);
+    } else if (event.key === "PageDown" && dialogFocused) {
+      event.preventDefault();
+      moveSelection(3);
+    } else if (event.key === "PageUp" && dialogFocused) {
+      event.preventDefault();
+      moveSelection(-3);
+    } else if (event.key === "f") {
+      event.preventDefault();
+      cycleFilter();
+    } else if (event.key === "r") {
+      event.preventDefault();
+      triggerRefresh();
+    } else if (event.key === "Escape" && dialogFocused) {
+      event.preventDefault();
+      toggleWindow(false);
+    }
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => { rafId = 0; render(); });
+    });
+    ro.observe(wtDialog);
+  } else {
+    window.addEventListener("resize", render);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

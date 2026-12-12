@@ -5,7 +5,7 @@ import type { HomeRepoRepositoryConfig, HomeRepoWorktrunkConfig } from "../confi
 import type { HomeRepoBindingView, HomeRepoRepoView, HomeRepoView } from "../dag/rpc"
 import { canonicalTargetPath } from "../shared/paths"
 import type { BindingScope, HomeRepoStore, WorktreeBinding } from "../state/home-repo-store"
-import { aheadBehind, inspectRepository, listWorktrees, resolveBaseRef, type WorktreeInfo } from "./git"
+import { listViewWorktrees, viewCommonDir, type ViewWorktree, type WorktreeInfo } from "./git"
 import { resolveEffectiveWorktrunkMode, type WorktrunkBinary } from "./worktrunk"
 import type { HomeRepoSync } from "./sync"
 
@@ -16,6 +16,8 @@ export type HomeRepoViewOptions = {
   sync?: Pick<HomeRepoSync, "refresh" | "listStatus">
   repositories?: readonly HomeRepoRepositoryConfig[]
   includeDirty?: boolean
+  preview?: boolean
+  cachedRegistry?: boolean
   worktrunk?: { binary?: WorktrunkBinary; config: HomeRepoWorktrunkConfig }
   onChanged?: () => Effect.Effect<void>
 }
@@ -35,33 +37,32 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
     const homeRoot = canonicalTargetPath(options.homeRoot)
     const store = options.store
     if (!options.enabled || !store) return { homeRoot, isHomeRepo: false, syncStatus: "disabled" as const, observedAt: Date.now(), repositories: [] }
-    const syncStatus = options.sync
+    const cached = options.cachedRegistry && options.sync?.listStatus === "ok" && store.listReferences(homeRoot).length > 0
+      && store.listRepositories(homeRoot).length > 0
+    const syncStatus = options.preview || cached ? options.sync?.listStatus ?? "ok" : options.sync
       ? yield* options.sync.refresh().pipe(Effect.map(() => "ok" as const), Effect.catchCause(() => Effect.succeed("unavailable" as const)))
       : "ok" as const
-    store.reconcileClaims()
+    if (!options.preview) store.reconcileClaims()
     const references = store.listReferences(homeRoot)
     const repositories = store.listRepositories(homeRoot)
     if (!references.length) return { homeRoot, isHomeRepo: false, syncStatus, observedAt: Date.now(), repositories: [] }
-    const bindings = store.listBindings(homeRoot)
-    const claims = store.listActiveClaims(repositories.map((repo) => repo.commonDir))
-    const configs = new Map((options.repositories ?? []).filter((config) => canonicalTargetPath(config.homeRoot) === homeRoot)
-      .map((config) => [inspectRepository(config.repoRoot)?.commonDir, config]))
-    const views = repositories.map((repo): HomeRepoRepoView => {
+    const bindings = options.preview ? [] : store.listBindings(homeRoot)
+    const claims = options.preview ? [] : store.listActiveClaims(repositories.map((repo) => repo.commonDir))
+    const configured = options.preview ? [] : (options.repositories ?? []).filter(config => canonicalTargetPath(config.homeRoot) === homeRoot)
+    const configs = new Map(yield* Effect.forEach(configured, config => Effect.promise(async () =>
+      [await viewCommonDir(config.repoRoot), config] as const), { concurrency: 4 }))
+    const views = yield* Effect.forEach(repositories, repo => Effect.promise(async (): Promise<HomeRepoRepoView> => {
       const alias = references.find((ref) => ref.commonDir === repo.commonDir)?.alias
       const prodBranch = repo.configuredProdBranch ?? repo.detectedDefaultBranch
       const config = configs.get(repo.commonDir)
-      const colocatedJj = inspectRepository(repo.mainRoot)?.colocatedJj
-      const worktrunkReady = options.worktrunk?.binary && resolveEffectiveWorktrunkMode(options.worktrunk.config, config) !== "off"
+      const colocatedJj = !options.preview && existsSync(join(repo.mainRoot, ".jj"))
+      const worktrunkReady = !options.preview && options.worktrunk?.binary && resolveEffectiveWorktrunkMode(options.worktrunk.config, config) !== "off"
         && existsSync(join(repo.mainRoot, ".worktreeinclude"))
       const repoBindings = bindings.filter((binding) => binding.commonDir === repo.commonDir)
-      let trees: WorktreeInfo[] = []
+      let trees: ViewWorktree[] = []
       let error: string | undefined
-      let prodRef: string | undefined
-      if (prodBranch) {
-        try { resolveBaseRef(repo.mainRoot, `origin/${prodBranch}`); prodRef = `origin/${prodBranch}` } catch {}
-      }
       try {
-        trees = listWorktrees(repo.mainRoot, { prodRef, containerDir: repo.containerDir, includeDirty: options.includeDirty !== false })
+        trees = await listViewWorktrees(repo, { prodBranch, preview: options.preview, includeDirty: options.includeDirty })
       } catch (cause) { error = cause instanceof Error ? cause.message : String(cause) }
       const main = trees.find((tree) => tree.role === "main")
       return {
@@ -77,8 +78,7 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
         ...(worktrunkReady ? { worktrunkReady: true } : {}),
         worktrees: trees.map((tree) => {
           const path = tree.canonicalPath ?? tree.path
-          const worktreeSet = store.findActiveSetForPath(path)?.taskKey
-          const drift = tree.accessible && tree.headOid && prodRef ? aheadBehind(repo.mainRoot, prodRef, tree.headOid) : undefined
+          const worktreeSet = options.preview ? undefined : store.findActiveSetForPath(path)?.taskKey
           return {
           path: tree.canonicalPath ?? tree.path, role: tree.role, detached: tree.detached, missing: tree.missing, outsideContainer: tree.outsideContainer,
           ...(tree.branch !== undefined ? { branch: tree.branch } : {}), ...(tree.headOid !== undefined ? { headOid: tree.headOid } : {}),
@@ -86,8 +86,8 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
           ...(tree.dirtyCount !== undefined ? { dirtyCount: tree.dirtyCount } : {}),
           ...(tree.mergedInProd !== undefined ? { mergedInProd: tree.mergedInProd } : {}),
           ...(worktreeSet ? { worktreeSet } : {}),
-          ...(drift && drift.ahead > 0 ? { ahead: drift.ahead } : {}),
-          ...(drift && drift.behind > 0 ? { behind: drift.behind } : {}),
+          ...(tree.ahead ? { ahead: tree.ahead } : {}),
+          ...(tree.behind ? { behind: tree.behind } : {}),
           bindings: repoBindings.filter((binding) => matchesBinding(tree, binding)).map((binding) => bindingView(binding, false)),
           claims: claims.flatMap((claim) => claim.commonDir === repo.commonDir && claim.targetPath === (tree.canonicalPath ?? tree.path)
             && claim.status !== "released" ? [{ plan: claim.plan, status: claim.status, homeRoot: claim.homeRoot }] : []),
@@ -95,7 +95,8 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
         }),
         staleBindings: repoBindings.filter((binding) => !trees.some((tree) => matchesBinding(tree, binding))).map((binding) => bindingView(binding, true)),
       }
-    }).sort((left, right) => (left.alias ?? basename(left.mainRoot)).localeCompare(right.alias ?? basename(right.mainRoot)) || left.commonDir.localeCompare(right.commonDir))
+    }), { concurrency: options.preview ? 4 : 2 })
+    views.sort((left, right) => (left.alias ?? basename(left.mainRoot)).localeCompare(right.alias ?? basename(right.mainRoot)) || left.commonDir.localeCompare(right.commonDir))
     return { homeRoot, isHomeRepo: true, syncStatus, observedAt: Date.now(), repositories: views }
   })
 }

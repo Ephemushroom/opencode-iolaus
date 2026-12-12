@@ -218,9 +218,12 @@ export function useHomeRepoData(props: { readonly sessionID: string; readonly co
   const query = createHomeRepoQuery(
     (input, options) => rpc.homeRepo(input, options),
     (next) => setState(next),
+    (input, options) => rpc.homeRepo({ ...input, preview: true }, options),
   )
   const refresh = () => query.refresh(target())
-  createEffect(on(target, () => { void refresh() }))
+  createEffect(on(target, (next, previous) => {
+    if (next.sessionID !== previous?.sessionID || next.directory !== previous.directory) void query.refresh(next)
+  }))
   onCleanup(() => query.dispose())
   return { rpc, target, state, refresh, apply: query.apply }
 }

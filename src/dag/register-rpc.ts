@@ -218,7 +218,7 @@ export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagControl
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
     snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
     list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, homeRepo),
-    homeRepo: ({ includeDirty }) => buildHomeRepoView({ ...home, includeDirty }),
+    homeRepo: ({ includeDirty, preview, cachedRegistry }) => buildHomeRepoView({ ...home, includeDirty, preview, cachedRegistry }),
     homeRepoUnbind: (input, call) => Effect.try({
       try: () => {
         if (!home.enabled || !home.store) throw new Error("home_repo_disabled: Home Repo bindings are unavailable")

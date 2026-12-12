@@ -4,6 +4,7 @@ import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { onResize } from "@opentui/solid"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
+import { Capsule, roundedCapsuleSupport } from "./capsule"
 import { useHomeRepoData, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
 import { dialogBodyHeight, revealScroll } from "./layout"
@@ -33,17 +34,12 @@ import {
   detailChipColors,
   detailMetaBackdrop,
   formatDisplayPath,
-  type CapsuleTone,
   type DagTheme,
   type ThemeMode,
 } from "./view"
 
-function mapTagTone(tone: HomeRepoTagTone): CapsuleTone {
-  return tone === "muted" ? "neutral" : tone
-}
-
 export function HomeRepoFilters(props: {
-  readonly counts: HomeRepoCounts
+  readonly counts?: HomeRepoCounts
   readonly filter: HomeRepoFilter
   readonly theme: DagTheme
   readonly context: Context
@@ -62,7 +58,7 @@ export function HomeRepoFilters(props: {
           attributes={props.filter === item ? 1 : 0}
           onMouseUp={(event) => { if (event.button === 0) props.onSelect(item) }}
         >
-          {` ${item === "all" ? "All" : item === "warnings" ? "Warnings" : "Bound"} ${props.counts[item]} `}
+          {` ${item === "all" ? "All" : item === "warnings" ? "Warnings" : "Bound"} ${props.counts?.[item] ?? "…"} `}
         </text>
       )}</For>
     </box>
@@ -70,6 +66,7 @@ export function HomeRepoFilters(props: {
 }
 
 function RepoSectionHeader(props: {
+  readonly preview?: boolean
   readonly section: HomeRepoSection
   readonly width: number
   readonly theme: DagTheme
@@ -83,23 +80,25 @@ function RepoSectionHeader(props: {
       ? props.theme.text.feedback.warning.base
       : faint()
   const measure = (text: string) => measureCellWidth(text, props.renderer)
+  const status = () => props.preview && props.section.statusTone === "muted" ? "…" : props.section.statusText
   const shrinkLabel = () => measure(props.section.label) > Math.max(12, props.width - 10)
   const dashes = createMemo(() => {
     const labelW = measure(props.section.label)
-    const statusW = measure(` · ${props.section.statusText}`)
+    const statusW = measure(` · ${status()}`)
     const remaining = props.width - labelW - statusW - 1
     return remaining > 0 ? ` ${"─".repeat(remaining)}` : ""
   })
   return (
     <box flexDirection="row" width="100%" height={1} flexShrink={0}>
       <text flexShrink={shrinkLabel() ? 1 : 0} minWidth={0} wrapMode="none" truncate fg={faint()}>{props.section.label}</text>
-      <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={statusFg()}>{` · ${props.section.statusText}`}</text>
+      <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={statusFg()}>{` · ${status()}`}</text>
       <Show when={dashes()}>{(rule) => <text flexShrink={0} wrapMode="none" fg={faint()}>{rule()}</text>}</Show>
     </box>
   )
 }
 
 export function HomeRepoRow(props: {
+  readonly rounded: boolean
   readonly row: HomeRepoSelectableRow
   readonly selected: boolean
   readonly width: number
@@ -138,7 +137,9 @@ export function HomeRepoRow(props: {
     const detail = secondary().detail
     return Boolean(detail) && measure(` · ${detail}`) <= Math.max(0, props.width - 14)
   })
-  const tagPalette = (tone: HomeRepoTagTone) => capsuleColors(rowTheme(), props.context.themeMode, mapTagTone(tone))
+  const tagPalette = (tone: HomeRepoTagTone) => tone === "prod"
+    ? detailChipColors(rowTheme(), props.context.themeMode, "tab")
+    : capsuleColors(rowTheme(), props.context.themeMode, tone === "primary" ? "flow" : tone === "muted" ? "worktree" : tone)
 
   return (
     <box
@@ -168,10 +169,11 @@ export function HomeRepoRow(props: {
         </text>
         <Show when={fittedTags().visible.length > 0 || fittedTags().showHidden}>
           <box flexDirection="row" flexShrink={0} marginLeft={2} gap={1}>
-            <For each={fittedTags().visible}>{(tag) => {
-              const colors = () => tagPalette(tag.tone)
-              return <text flexShrink={0} wrapMode="none" bg={colors().bg} fg={colors().fg}>{` ${tag.label} `}</text>
-            }}</For>
+            <For each={fittedTags().visible}>{(tag) => (
+              <Capsule text={tag.label} width={tag.width} rounded={props.rounded} surface={background()}
+                bold={tag.tone === "primary" || tag.tone === "prod" || tag.tone === "error" || tag.tone === "warning"}
+                {...tagPalette(tag.tone)} />
+            )}</For>
             <Show when={fittedTags().showHidden}>
               <text flexShrink={0} wrapMode="none" fg={mutedText()}>{`+${fittedTags().hidden}`}</text>
             </Show>
@@ -202,6 +204,7 @@ export function HomeRepoDialog(props: {
   readonly context?: Context
 }) {
   const context = props.context ?? usePlugin()
+  const rounded = roundedCapsuleSupport(context.renderer)
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
   const chips = createMemo(() => ({
     close: detailChipColors(theme(), context.themeMode, "close"),
@@ -219,11 +222,11 @@ export function HomeRepoDialog(props: {
   let alive = true
   onCleanup(() => { alive = false })
 
-  const counts = createMemo(() => homeRepoCounts(state().view))
+  const counts = createMemo(() => state().status === "ready" && !state().preview ? homeRepoCounts(state().view) : undefined)
   const sections = createMemo(() => homeRepoSections(state().view, filter()))
   const selectableRows = createMemo(() => homeRepoSelectableRows(sections()))
   const selectedRow = createMemo(() => selectableRows().find((row) => row.id === selectedID()))
-  const canUnbind = createMemo(() => !unbinding() && rowUnbindableBindings(selectedRow()).length > 0)
+  const canUnbind = createMemo(() => !state().preview && !unbinding() && rowUnbindableBindings(selectedRow()).length > 0)
 
   const close = () => context.ui.dialog.clear()
 
@@ -234,7 +237,8 @@ export function HomeRepoDialog(props: {
     return Math.min(available, content)
   })
 
-  createEffect(on(() => state().status === "ready" ? selectableRows() : undefined, (rows) => {
+  createEffect(on([() => state().status === "ready" ? selectableRows() : undefined, () => state().preview], ([rows, preview]) => {
+    if (preview && selectedID()) return
     setSelectedID(homeRepoSelection(rows, selectedID()))
   }))
 
@@ -321,6 +325,7 @@ export function HomeRepoDialog(props: {
   const cycleFilter = () => selectFilter(nextHomeRepoFilter(filter()))
 
   const triggerRefresh = async () => {
+    if (state().status === "loading" || state().refreshing) return
     trace("iolaus.tui.homerepo.refresh", { sessionID: props.sessionID })
     await refresh()
   }
@@ -328,7 +333,7 @@ export function HomeRepoDialog(props: {
   const unbindSelected = async () => {
     const row = selectedRow()
     const bindings = rowUnbindableBindings(row)
-    if (!row || bindings.length === 0 || unbinding()) return
+    if (!row || !canUnbind()) return
     const currentFilter = filter()
     const currentID = row.id
     const destination = target()
@@ -392,7 +397,7 @@ export function HomeRepoDialog(props: {
         expectedPath: chosen.boundPath,
         expectedBranch: chosen.branch,
       }, { location: { directory: destination.directory } })
-      if (alive) apply(updated)
+      if (alive && destination.sessionID === target().sessionID && destination.directory === target().directory) apply(updated)
       trace("iolaus.tui.homerepo.unbind", { sessionID: props.sessionID, scopeKind: chosen.scopeKind, scopeKey: chosen.scopeKey })
       context.ui.toast.show({
         variant: "info",
@@ -444,8 +449,8 @@ export function HomeRepoDialog(props: {
       <box flexDirection="row" justifyContent="space-between" width="100%">
         <box flexDirection="row" flexShrink={1} gap={2}>
           <HomeRepoFilters counts={counts()} filter={filter()} theme={theme()} context={context} onSelect={selectFilter} />
-          <Show when={state().refreshing}>
-            <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={theme().text.muted}>refreshing…</text>
+          <Show when={state().preview ? width() >= 48 : state().refreshing}>
+            <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={theme().text.muted}>{state().preview ? state().refreshing ? "checking…" : "unverified" : "refreshing…"}</text>
           </Show>
         </box>
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
@@ -461,10 +466,13 @@ export function HomeRepoDialog(props: {
       <Show when={state().error}>{(error) => (
         <text fg={theme().text.feedback.error.base}>{state().status === "error" ? "Worktrees unavailable" : "Could not refresh worktrees"}: {error()}</text>
       )}</Show>
-      <Show when={state().status === "ready" && !hasRepos()}>
+      <Show when={state().preview && sections().length === 0}>
+        <text marginTop={1} fg={theme().text.muted}>{state().refreshing ? "Checking worktrees…" : "Worktrees not verified."}</text>
+      </Show>
+      <Show when={state().status === "ready" && !state().preview && !hasRepos()}>
         <text marginTop={1} fg={theme().text.muted}>No local references configured in this workspace.</text>
       </Show>
-      <Show when={state().status === "ready" && hasRepos() && sections().length === 0}>
+      <Show when={state().status === "ready" && !state().preview && hasRepos() && sections().length === 0}>
         <text marginTop={1} fg={theme().text.muted}>No matching worktrees. Press f to change filter.</text>
       </Show>
 
@@ -479,9 +487,10 @@ export function HomeRepoDialog(props: {
           onMouseScroll={haltReveal}
         >
           <For each={sections()}>{(section) => <>
-            <RepoSectionHeader section={section} width={width()} theme={theme()} mode={context.themeMode} renderer={context.renderer} />
+            <RepoSectionHeader section={section} preview={state().preview} width={width()} theme={theme()} mode={context.themeMode} renderer={context.renderer} />
             <For each={section.rows}>{(row) => (
               <HomeRepoRow
+                rounded={rounded()}
                 row={row}
                 selected={selectedID() === row.id}
                 width={width()}
@@ -497,7 +506,9 @@ export function HomeRepoDialog(props: {
       <box flexDirection="row" width="100%" marginTop={1}>
         <Show when={unbinding()} fallback={<>
           <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>
-            {`↑/↓ j/k select · f filter · r refresh${canUnbind() ? " · u unbind" : ""} · PgUp/PgDn scroll`}
+            {state().preview && width() < 48
+              ? `${state().refreshing ? "Checking…" : "Unverified"} · r refresh`
+              : `↑/↓ j/k select · f filter · r refresh${canUnbind() ? " · u unbind" : ""} · PgUp/PgDn scroll`}
           </text>
           <text flexShrink={0} fg={theme().text.muted}> · Esc close</text>
         </>}>
