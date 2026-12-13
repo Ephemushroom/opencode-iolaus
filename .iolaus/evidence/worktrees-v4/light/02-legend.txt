@@ -1,0 +1,39 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃
+  ┃  Worktrees legend                                                                                                                                    ✕
+     ▣  Repository     The count is the number of entries matching the current filter in this repository.
+     ⌂  @root          Main worktree. Its checked-out branch may differ from production.
+     ├  Linked         An additional checkout of the same repository, with its own working files.
+     ±  Local changes  Uncommitted file entries, including staged, unstaged and non-ignored untracked files. A rename or a file changed in both areas
+                       counts once.                                                                                                                         1
+     !  Warnings       Local changes, root off production, detached HEAD, locked, missing, prunable, outside the container or stale binding. Not an error   ─
+                       count.                                                                                                                               s
+     ×  Stale binding  The recorded target no longer matches a live checkout. Unbinding removes metadata only.
+     ○  HEAD           Current commit. Compare with the locally known origin/<production branch>, not a live remote or deployment.
+     ↑  Ahead          Commits unique to HEAD. Both directions can be positive.
+     ↓  Behind         Commits unique to the production reference. Zero counts are omitted; an unavailable comparison is unknown.
+     ⑂  HEAD included  Production history contains HEAD. This does not confirm a PR merge, deployment or absence of local changes.
+     ∞  Task binding   A named task associated with this checkout, not a completed task. Bindings may also refer to a plan or session.
+     ▦  Worktree set   Checkouts grouped for one task across repositories. Removing a binding does not remove membership.
+     ≡  Plan claim     A preparing or active plan reserves this checkout. Not a persistent binding or a Git lock.
+        Bound          Entries with bindings (including stale ones), plan claims or active set membership. Each row counts once and may also have warnings.
+     ✓  Worktrunk      Ready means Worktrunk is available, enabled and .worktreeinclude exists. It does not confirm that files were copied.
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃  Esc back · ↑/↓ scroll · PgUp/PgDn page
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/o…/astra-63/.iolaus/evidence/worktrees-v4/light/sandbox-zFIJno/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-zFIJno/home-repo:main

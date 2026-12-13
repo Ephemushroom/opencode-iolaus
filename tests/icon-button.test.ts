@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { createTestRenderer } from "@opentui/core/testing"
 import { acquireIconButtonImage, iconButtonCanvas, rasterizeIconButton, type IconButtonKind } from "../src/tui/icon-button"
 
-const kinds: IconButtonKind[] = ["open", "collapse", "close"]
+const kinds: IconButtonKind[] = ["open", "collapse", "expand", "close"]
 
 test("button canvas matches three terminal cells and falls back to 3:2 pixels", () => {
   for (const [cellWidth, cellHeight, width, height] of [[17, 44, 51, 44], [12, 24, 36, 24], [8.5, 22, 26, 22], [0.1, 0.1, 1, 1]]) {
@@ -12,7 +12,7 @@ test("button canvas matches three terminal cells and falls back to 3:2 pixels", 
     expect(iconButtonCanvas({ resolution, terminalWidth: 30, terminalHeight: 6 })).toEqual({ width: 72, height: 48 })
   }
   expect(iconButtonCanvas({ resolution: { width: 100, height: 100 }, terminalWidth: 0, terminalHeight: 6 })).toEqual({ width: 72, height: 48 })
-  for (const glyph of [" → ", " » ", " ✕ "]) expect(Bun.stringWidth(glyph)).toBe(3)
+  for (const glyph of [" → ", " » ", " « ", " ✕ "]) expect(Bun.stringWidth(glyph)).toBe(3)
 })
 
 test("SDF buttons have opaque surface corners, pill interiors and smooth distinct icons in both modes", () => {
@@ -34,11 +34,32 @@ test("SDF buttons have opaque surface corners, pill interiors and smooth distinc
       expect(pixels).not.toEqual(rasterizeIconButton(kind, width, height, surface, [128, 128, 128], fg))
       return pixels
     })
-    expect(buffers[0]).not.toEqual(buffers[1])
-    expect(buffers[1]).not.toEqual(buffers[2])
-    expect(buffers[2]).not.toEqual(buffers[0])
+    expect(new Set(buffers.map((buffer) => Buffer.from(buffer).toString("base64"))).size).toBe(kinds.length)
   }
   for (const kind of kinds) expect(rasterizeIconButton(kind, 1, 1, [0, 0, 0], [20, 20, 20], [255, 255, 255])[3]).toBe(255)
+})
+
+test("expand mirrors the collapse chevron while keeping the right panel divider", () => {
+  const width = 51, height = 44
+  const surface = [250, 250, 250] as const, bg = [224, 224, 224] as const, fg = [32, 32, 32] as const
+  const collapse = rasterizeIconButton("collapse", width, height, surface, bg, fg)
+  const expand = rasterizeIconButton("expand", width, height, surface, bg, fg)
+  const rightStart = Math.ceil(width / 2)
+  for (let y = 0; y < height; y++) for (let x = rightStart; x < width; x++) {
+    const offset = (y * width + x) * 4
+    expect([...expand.slice(offset, offset + 4)]).toEqual([...collapse.slice(offset, offset + 4)])
+  }
+  const midRow = Math.floor(height / 2)
+  const tipColumns = (pixels: Uint8Array) => {
+    const columns: number[] = []
+    for (let x = 18; x < 26; x++) if (pixels[(midRow * width + x) * 4]! < (bg[0] + fg[0]) / 2) columns.push(x)
+    return columns
+  }
+  const collapseTip = tipColumns(collapse)
+  const expandTip = tipColumns(expand)
+  expect(collapseTip.length).toBeGreaterThan(0)
+  expect(expandTip.length).toBeGreaterThan(0)
+  expect(Math.max(...expandTip)).toBeLessThan(Math.min(...collapseTip))
 })
 
 test("51x44 pill and icon proportions match adjacent heading height without clipping", () => {
@@ -86,6 +107,8 @@ test("native button images share owner-scoped leases, distinguish every key fiel
     const variants = [
       acquire(other.renderer, ...base),
       acquire(setup.renderer, "close", 51, 44, base[3], base[4], base[5]),
+      acquire(setup.renderer, "collapse", 51, 44, base[3], base[4], base[5]),
+      acquire(setup.renderer, "expand", 51, 44, base[3], base[4], base[5]),
       acquire(setup.renderer, "open", 52, 44, base[3], base[4], base[5]),
       acquire(setup.renderer, "open", 51, 45, base[3], base[4], base[5]),
       acquire(setup.renderer, "open", 51, 44, [251, 250, 250], base[4], base[5]),
@@ -93,6 +116,7 @@ test("native button images share owner-scoped leases, distinguish every key fiel
       acquire(setup.renderer, "open", 51, 44, base[3], base[4], [33, 32, 32]),
     ]
     for (const variant of variants) expect(variant.image).not.toBe(first.image)
+    expect(variants[2]!.image).not.toBe(variants[3]!.image)
     first.release()
     first.release()
     await setup.renderer.idle()
@@ -115,4 +139,77 @@ for (const fixture of ["render", "protocol"]) test(`icon button ${fixture} fixtu
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
   expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
   expect(stdout).toContain(`ICON_BUTTON_${fixture.toUpperCase()}_PASS`)
+}, 20000)
+
+test("icon button toggles collapse and expand fallback and Kitty images cleanly", async () => {
+  const script = `
+import assert from "node:assert/strict"
+import { ImageRenderable, RGBA } from "@opentui/core"
+import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testing"
+import { render } from "@opentui/solid"
+import { Show, createComponent, createSignal } from "solid-js"
+import { IconButton } from "./src/tui/icon-button"
+
+const setup = await createTestRenderer({ width: 20, height: 3 })
+const renderer = setup.renderer
+const color = RGBA.fromHex("#202020")
+const theme = { background: { base: RGBA.fromHex("#fafafa") }, text: { base: color, muted: color, action: { primary: { base: color } }, feedback: { success: { base: color }, warning: { base: color }, error: { base: color } } } }
+const idle = { bg: RGBA.fromHex("#dcdcdc"), fg: color }
+const hover = { bg: RGBA.fromHex("#b4b4b4"), fg: color }
+const [kind, setKind] = createSignal("collapse")
+const [shown, setShown] = createSignal(true)
+let presses = 0
+const descendants = (root) => root.getChildren().flatMap((child) => [child, ...descendants(child)])
+const renderedImages = () => descendants(renderer.root).filter((node) => node instanceof ImageRenderable)
+const events = ["capabilities", "resize", "frame"]
+const before = events.map((event) => renderer.listenerCount(event))
+try {
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: false }))
+  await render(() => createComponent(Show, {
+    get when() { return shown() },
+    get children() {
+      return createComponent(IconButton, {
+        get kind() { return kind() },
+        renderer,
+        theme,
+        mode: "light",
+        idle,
+        hover,
+        onPress: () => { presses++; setKind((current) => current === "collapse" ? "expand" : "collapse") },
+      })
+    },
+  }), renderer)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), / » /)
+  await setup.mockMouse.click(1, 0)
+  await setup.flush()
+  assert.equal(presses, 1)
+  assert.match(setup.captureCharFrame(), / « /)
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: true }))
+  await setup.flush()
+  const [expandImage] = renderedImages()
+  assert.ok(expandImage)
+  await expandImage.loadPromise
+  assert.equal(expandImage.width, 3)
+  assert.equal(expandImage.height, 1)
+  const expandSource = expandImage.source
+  setKind("collapse")
+  await setup.flush()
+  const [collapseImage] = renderedImages()
+  await collapseImage.loadPromise
+  const collapseSource = collapseImage.source
+  assert.notEqual(collapseSource, expandSource)
+  setShown(false)
+  await setup.flush()
+  await renderer.idle()
+  for (const [index, event] of events.entries()) assert.equal(renderer.listenerCount(event), before[index])
+  assert.throws(() => expandSource.width, /disposed/)
+  assert.throws(() => collapseSource.width, /disposed/)
+  console.log("ICON_BUTTON_EXPAND_PASS")
+} finally { await setup.dispose() }
+`
+  const child = Bun.spawn([process.execPath, "--preload", "@opentui/solid/preload", "-e", script], { cwd: process.cwd(), stdout: "pipe", stderr: "pipe" })
+  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+  expect(stdout).toContain("ICON_BUTTON_EXPAND_PASS")
 }, 20000)

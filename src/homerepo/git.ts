@@ -176,14 +176,25 @@ function dirtyCount(directory: string): number | undefined {
 
 const statusArgs = ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]
 
-function countChanges(output: string): number {
+type ViewChange = { status: string; path: string; from?: string }
+
+function displayText(value: string): string {
+  const text = value.length > 512 ? value.slice(0, 511).replace(/[\ud800-\udbff]$/, "") + "…" : value
+  return text.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, "�")
+}
+
+function countChanges(output: string, changes?: ViewChange[]): number {
   const records = output.split("\0")
   let count = 0
   for (let index = 0; index < records.length; index++) {
     const record = records[index]
     if (!record) continue
     count++
-    if (record.slice(0, 2).includes("R") || record.slice(0, 2).includes("C")) index++
+    const status = record.slice(0, 2)
+    const from = /[RC]/.test(status) ? records[++index] : undefined
+    if (changes && changes.length < 30) {
+      changes.push({ status, path: displayText(record.slice(3)), ...(from !== undefined ? { from: displayText(from) } : {}) })
+    }
   }
   return count
 }
@@ -191,7 +202,7 @@ function countChanges(output: string): number {
 function readGit(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile("git", args, { cwd, encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (error, stdout) => error ? reject(error) : resolve(stdout.replace(/\n$/, "")))
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" } }, (error, stdout) => error ? reject(error) : resolve(stdout.replace(/\n$/, "")))
   })
 }
 
@@ -199,7 +210,33 @@ export async function viewCommonDir(directory: string) {
   try { return realpathStrict(resolve(directory, await readGit(directory, ["rev-parse", "--git-common-dir"]))) } catch { return undefined }
 }
 
-export type ViewWorktree = WorktreeInfo & { ahead?: number; behind?: number }
+export type ViewWorktree = WorktreeInfo & {
+  ahead?: number; behind?: number; changes?: ViewChange[]; commitSubject?: string; commitTime?: number
+}
+
+async function addViewCommits(directory: string, trees: ViewWorktree[]) {
+  const heads = new Map<string, ViewWorktree[]>()
+  for (const tree of trees) {
+    const oid = tree.headOid
+    if (!tree.accessible || !oid || !oidPattern.test(oid) || /^0+$/.test(oid)) continue
+    const rows = heads.get(oid)
+    if (rows) rows.push(tree)
+    else if (heads.size < 256) heads.set(oid, [tree])
+  }
+  if (!heads.size) return
+  const output = await readGit(directory, ["log", "--no-walk=unsorted", "--no-show-signature", "--no-notes", "-z",
+    "--format=%H%x00%ct%x00%s", ...heads.keys(), "--"]).catch(() => undefined)
+  if (!output) return
+  const fields = output.split("\0", heads.size * 3 + 1)
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const time = Number(fields[i + 1]) * 1000
+    if (!fields[i + 1] || !Number.isSafeInteger(time)) continue
+    for (const tree of heads.get(fields[i]) ?? []) {
+      tree.commitSubject = displayText(fields[i + 2])
+      tree.commitTime = time
+    }
+  }
+}
 
 // Display only: use the listed HEAD snapshot and verify checkout identity before reading status or joining bindings.
 export async function listViewWorktrees(repo: { mainRoot: string; commonDir: string; containerDir: string },
@@ -237,7 +274,13 @@ export async function listViewWorktrees(repo: { mainRoot: string; commonDir: str
       if (!gitDir) continue
       tree.accessible = true
       tree.worktreeGitDir = gitDir
-      if (options.includeDirty !== false) tree.dirtyCount = await readGit(path, statusArgs).then(countChanges, () => undefined)
+      if (options.includeDirty !== false) {
+        const status = await readGit(path, statusArgs).catch(() => undefined)
+        if (status !== undefined) {
+          tree.changes = []
+          tree.dirtyCount = countChanges(status, tree.changes)
+        }
+      }
       if (!base || !tree.headOid || !oidPattern.test(tree.headOid)) continue
       const counts = base === tree.headOid ? "0 0" : await readGit(mainRoot, ["rev-list", "--left-right", "--count", `${base}...${tree.headOid}`, "--"]).catch(() => "")
       const match = counts.match(/^(\d+)\s+(\d+)$/)
@@ -248,6 +291,7 @@ export async function listViewWorktrees(repo: { mainRoot: string; commonDir: str
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, trees.length) }, worker))
+  await addViewCommits(mainRoot, trees)
   return trees
 }
 
