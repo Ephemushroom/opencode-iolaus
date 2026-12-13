@@ -6,6 +6,8 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { trace } from "../shared/trace"
 import { WorktreeIcon } from "./worktree-icon"
 import { WorktreeDetails, WorktreeLegend } from "./worktree-details"
+import { PixelCapsule } from "./pixel-capsule"
+import { roundedCapsuleSupport } from "./capsule"
 import { useHomeRepoData, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
 import { dialogBodyHeight, revealScroll, SPLIT_MIN_WIDTH } from "./layout"
@@ -24,6 +26,8 @@ import {
   rowSecondaryLine,
   rowIcon,
   rowUnbindableBindings,
+  worktreeBadgeWidth,
+  worktreeColumns,
   type HomeRepoCounts,
   type HomeRepoFilter,
   type HomeRepoSection,
@@ -37,6 +41,8 @@ import {
   detailChipColors,
   detailMetaBackdrop,
   formatDisplayPath,
+  worktreeColors,
+  worktreeTeal,
   worktreeIdentityColors,
   type DagTheme,
   type ThemeMode,
@@ -44,6 +50,7 @@ import {
 
 export function HomeRepoFilters(props: {
   readonly width: number
+  readonly room: number
   readonly counts?: HomeRepoCounts
   readonly filter: HomeRepoFilter
   readonly theme: DagTheme
@@ -57,7 +64,7 @@ export function HomeRepoFilters(props: {
     const counts = props.counts
     const full = { all: "All", warnings: "Warnings", bound: "Bound" }
     const digits = counts ? `${counts.all}${counts.warnings}${counts.bound}`.length : 3
-    const room = props.width - (props.width >= 64 ? 18 : 11) - (props.width >= 48 ? 2 : 0)
+    const room = props.room - (props.width >= 48 ? 2 : 0)
     const required = Object.values(full).join("").length + 6 + digits
     const names = room >= required ? full : { all: "A", warnings: "W", bound: "B" }
     return { names, pad: room >= required + 3 ? " " : "" }
@@ -81,6 +88,7 @@ export function HomeRepoFilters(props: {
 
 function RepoSectionHeader(props: {
   readonly preview?: boolean
+  readonly spaced: boolean
   readonly section: HomeRepoSection
   readonly width: number
   readonly theme: DagTheme
@@ -101,17 +109,17 @@ function RepoSectionHeader(props: {
     return [repo.colocatedJj && "jj", showProd && `prod: ${repo.prodBranch}`].filter(Boolean).join(" · ")
   })
   const count = () => ` ${props.section.rows.length} `
-  const dashes = () => "─".repeat(Math.max(0, props.width - 4 - measure(props.section.label + count() + metadata())
-    - (props.section.repo.worktrunkReady ? 2 : 0) - (status() ? measure(` · ${status()}`) : 0)))
+  const dashes = () => "─".repeat(Math.max(0, props.width - 5 - measure(props.section.label + count() + metadata())
+    - (props.section.repo.worktrunkReady ? (metadata() ? 3 : 2) : 0) - (status() ? measure(` · ${status()}`) : 0)))
   return (
-    <box flexDirection="row" width="100%" height={1} flexShrink={0}>
+    <box flexDirection="row" width="100%" height={1} flexShrink={0} marginTop={props.spaced ? 1 : 0}>
       <WorktreeIcon kind="repo" renderer={props.renderer} mode={props.mode} fg={faint()} bg={props.theme.background?.base} />
-      <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={1} fg={props.theme.text.base}>{props.section.label}</text>
+      <text marginLeft={1} flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={1} fg={props.theme.text.base}>{props.section.label}</text>
       <text flexShrink={0} fg={faint()}>{count()}</text>
       <Show when={props.section.repo.worktrunkReady}>
-        <WorktreeIcon kind="layers-ready" renderer={props.renderer} mode={props.mode} fg={props.theme.text.feedback.success.base} bg={props.theme.background?.base} />
+        <WorktreeIcon kind="layers-ready" renderer={props.renderer} mode={props.mode} fg={worktreeTeal(props.theme, props.mode)} bg={props.theme.background?.base} />
       </Show>
-      <Show when={metadata()}><text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={faint()}>{metadata()}</text></Show>
+      <Show when={metadata()}><text marginLeft={props.section.repo.worktrunkReady ? 1 : 0} flexShrink={1} minWidth={0} wrapMode="none" truncate fg={faint()}>{metadata()}</text></Show>
       <Show when={status()}><text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={statusFg()}>{` · ${status()}`}</text></Show>
       <Show when={dashes()}>{(rule) => <text marginLeft={1} flexShrink={1} minWidth={0} wrapMode="none" fg={props.theme.border?.base ?? faint()}>{rule()}</text>}</Show>
     </box>
@@ -120,6 +128,7 @@ function RepoSectionHeader(props: {
 
 export function HomeRepoRow(props: {
   readonly last: boolean
+  readonly rounded: boolean
   readonly collapsed: boolean
   readonly row: HomeRepoSelectableRow
   readonly selected: boolean
@@ -128,7 +137,8 @@ export function HomeRepoRow(props: {
   readonly theme: DagTheme
   readonly onSelect: () => void
 }) {
-  const background = () => props.selected ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
+  const selection = createMemo(() => worktreeColors(props.theme, props.context.themeMode, "selection"))
+  const background = () => props.selected ? selection().bg : props.theme.background?.base
   const rowTheme = createMemo(() => {
     const base = background()
     return calibratedTheme({ ...props.theme, background: base ? { base } : undefined }, props.context.themeMode)
@@ -136,6 +146,7 @@ export function HomeRepoRow(props: {
   const icon = () => rowIcon(props.row)
   const measure = (text: string) => measureCellWidth(text, props.context.renderer)
   const mutedText = () => calibrateColor(rowTheme().text.muted, rowTheme(), props.context.themeMode)
+  const teal = createMemo(() => worktreeTeal(rowTheme(), props.context.themeMode))
   const rootColor = () => calibrateColor(worktreeIdentityColors(rowTheme(), props.context.themeMode, "root").fg, rowTheme(), props.context.themeMode)
   const glyphColor = () => {
     if (icon() === "error") return rowTheme().text.feedback.error.base
@@ -145,23 +156,21 @@ export function HomeRepoRow(props: {
   }
   const labelColor = () => icon() === "error"
     ? rowTheme().text.feedback.error.base
-    : props.selected ? rowTheme().text.action.primary.base : rowTheme().text.base
+    : props.selected ? selection().fg : rowTheme().text.base
   const primary = () => rowPrimaryLabel(props.row)
   const root = () => props.row.kind === "worktree" && props.row.worktree.role === "main"
   const production = () => props.row.kind === "worktree" && !props.row.worktree.detached
     && Boolean(props.row.repo.prodBranch) && props.row.worktree.branch === props.row.repo.prodBranch
-  const digits = () => props.width >= 48 ? 4 : 3
-  const driftWidth = () => props.width >= 31 ? (2 + digits()) * 2 + 1 : 0
-  const drift = (direction: "ahead" | "behind") => props.row.kind === "worktree" ? driftText(props.row.worktree, direction, digits()) : ""
-  const badges = createMemo(() => fitWorktreeBadges(compactBadges(props.row),
-    props.width - 6 - (root() ? measure(" @root") : 0) - driftWidth() - Math.min(8, measure(primary())), measure))
-  const changeChip = createMemo(() => detailChipColors(rowTheme(), props.context.themeMode, "warning"))
+  const columns = createMemo(() => worktreeColumns(props.width))
+  const drift = (direction: "ahead" | "behind") => props.row.kind === "worktree" ? driftText(props.row.worktree, direction, columns().digits) : ""
+  const spacing = () => props.width < 48 ? 0 : 1
+  const badges = createMemo(() => fitWorktreeBadges(compactBadges(props.row), columns().status, measure, spacing()))
+  const changeChip = createMemo(() => worktreeColors(rowTheme(), props.context.themeMode, "changes"))
   const badgeColor = (badge: WorktreeBadge) => {
     const text = rowTheme().text
     if (badge.kind === "error" || badge.text === "stale") return text.feedback.error.base
-    if (badge.kind === "file-diff") return badge.text === "?" ? mutedText() : changeChip().fg
-    if (badge.kind === "link") return text.feedback.success.base
-    if (badge.kind === "layers") return text.action.primary.base
+    if (badge.kind === "link") return teal()
+    if (badge.kind === "layers") return calibrateColor(selection().fg, rowTheme(), props.context.themeMode)
     if (badge.kind === "merge") return rootColor()
     return mutedText()
   }
@@ -178,29 +187,33 @@ export function HomeRepoRow(props: {
       backgroundColor={background()}
       onMouseUp={(event) => { if (event.button === 0) props.onSelect() }}
     >
-      <box flexDirection="row" width="100%" height={1}>
-        <text flexShrink={0} fg={props.selected ? rowTheme().text.action.primary.base : props.theme.border?.base ?? mutedText()}>{props.selected ? "▌ " : props.last ? "└ " : "│ "}</text>
+      <box flexDirection="row" width={props.width} height={1}>
+        <text width={columns().prefix - 3} height={1} flexShrink={0} fg={props.selected ? selection().fg : props.theme.border?.base ?? mutedText()}>{props.selected ? "▌" : props.last ? "└" : "│"}</text>
         <WorktreeIcon kind={icon()} renderer={props.context.renderer} mode={props.context.themeMode} fg={glyphColor()} bg={background()} />
-        <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginRight={1}>
+        <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={root() ? spacing() : 1}>
           <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={production() || props.selected ? 1 : 0} fg={labelColor()}>{primary()}</text>
           <Show when={root()}><text flexShrink={0} fg={rootColor()}>{" @root"}</text></Show>
         </box>
-        <box flexDirection="row" flexShrink={0} gap={1}>
-          <For each={badges().visible}>{badge => {
-            const changed = badge.kind === "file-diff" && badge.text !== "?"
-            const bg = () => changed ? changeChip().bg : background()
-            return <box flexDirection="row" flexShrink={0} backgroundColor={bg()}>
-              <WorktreeIcon kind={badge.kind} renderer={props.context.renderer} mode={props.context.themeMode} fg={badgeColor(badge)} bg={bg()} />
-              <Show when={badge.text}><text fg={badgeColor(badge)} attributes={changed ? 1 : 0}>{badge.text}</text></Show>
-            </box>
-          }}</For>
-          <Show when={badges().showHidden}><text fg={mutedText()}>{`+${badges().hidden}`}</text></Show>
-        </box>
-        <Show when={driftWidth()}>
-          <box flexDirection="row" width={driftWidth()} gap={1} flexShrink={0}>
+        <Show when={badges().visible.length || badges().showHidden}>
+          <box flexDirection="row" width={columns().status} flexShrink={0} gap={spacing()}>
+            <For each={badges().visible}>{badge => {
+              if (badge.kind === "file-diff" && badge.text !== "?") {
+                return <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon="±" text={badge.text}
+                  align="left" width={worktreeBadgeWidth(badge, measure)} rounded={props.rounded} surface={background()} {...changeChip()} />
+              }
+              return <box flexDirection="row" flexShrink={0}>
+                <WorktreeIcon kind={badge.kind} renderer={props.context.renderer} mode={props.context.themeMode} fg={badgeColor(badge)} bg={background()} />
+                <Show when={badge.text}><text fg={badgeColor(badge)}>{badge.text}</text></Show>
+              </box>
+            }}</For>
+            <Show when={badges().showHidden}><text fg={mutedText()}>{`+${badges().hidden}`}</text></Show>
+          </box>
+        </Show>
+        <Show when={columns().drift}>
+          <box flexDirection="row" flexShrink={0} gap={columns().gap}>
             <For each={["ahead", "behind"] as const}>{direction => {
-              const color = () => direction === "ahead" && drift(direction) !== "?" ? rowTheme().text.feedback.success.base : mutedText()
-              return <box flexDirection="row" width={digits() + 2} justifyContent="flex-end">
+              const color = () => direction === "ahead" && drift(direction) !== "?" ? teal() : mutedText()
+              return <box flexDirection="row" width={columns().drift} flexShrink={0}>
                 <Show when={drift(direction)}>
                   <WorktreeIcon kind={direction} renderer={props.context.renderer} mode={props.context.themeMode} fg={color()} bg={background()} />
                   <text fg={color()}>{drift(direction)}</text>
@@ -210,7 +223,7 @@ export function HomeRepoRow(props: {
           </box>
         </Show>
       </box>
-      <Show when={path()}>{value => <text marginLeft={4} wrapMode="char" fg={mutedText()}>{value()}</text>}</Show>
+      <Show when={path()}>{value => <text marginLeft={columns().prefix} marginRight={2} wrapMode="char" fg={mutedText()}>{value()}</text>}</Show>
     </box>
   )
 }
@@ -223,10 +236,14 @@ export function HomeRepoDialog(props: {
   readonly context?: Context
 }) {
   const context = props.context ?? usePlugin()
+  const rounded = roundedCapsuleSupport(context.renderer)
+  const [helpHover, setHelpHover] = createSignal(false)
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
   const chips = createMemo(() => ({
     close: detailChipColors(theme(), context.themeMode, "close"),
     hover: detailChipColors(theme(), context.themeMode, "collapseHover"),
+    panel: worktreeColors(theme(), context.themeMode, "selection"),
+    panelHover: worktreeColors(theme(), context.themeMode, "hover"),
     error: detailChipColors(theme(), context.themeMode, "error"),
   }))
   const { rpc, target, state, refresh, apply } = useHomeRepoData({ context, sessionID: props.sessionID })
@@ -238,6 +255,8 @@ export function HomeRepoDialog(props: {
   const [unbinding, setUnbinding] = createSignal(false)
   const [width, setWidth] = createSignal(Math.max(20, Math.min(88, (context.renderer.width || 90) - 2)))
   const [height, setHeight] = createSignal(context.renderer.height)
+  const helpColors = () => helpHover() ? chips().hover : chips().close
+  const labeled = () => width() >= (state().refreshing || state().preview ? 80 : 68)
   let panel: BoxRenderable | undefined
   let listBox: ScrollBoxRenderable | undefined
   let detailBox: ScrollBoxRenderable | undefined
@@ -264,6 +283,7 @@ export function HomeRepoDialog(props: {
   const inspecting = () => details() && selectedRow()
   const split = () => width() >= SPLIT_MIN_WIDTH
   const listWidth = () => inspecting() && split() ? Math.floor(width() * 0.62) : width()
+  const rowWidth = () => Math.max(1, listWidth() - (listWidth() < 50 ? 1 : 2))
   const listHeight = () => inspecting() && !split() ? Math.floor(bodyHeight() / 2) : bodyHeight()
   const showLegend = (open: boolean) => {
     stopReveal("closed")
@@ -482,6 +502,14 @@ export function HomeRepoDialog(props: {
   }))
 
   const hasRepos = () => Boolean(state().view?.isHomeRepo && state().view!.repositories.length > 0)
+  const shortcuts = createMemo(() => {
+    if (state().preview && width() < 48) return `${state().refreshing ? "Checking…" : "Unverified"} · r refresh`
+    const hints = ["d details", ...(canUnbind() ? ["u unbind"] : []), "f filter", "r refresh",
+      ...(details() ? ["[ ] scroll"] : []), "↑/↓ j/k select", "PgUp/PgDn page"]
+    const available = width() - 12 - (width() >= 104 && position() ? position().length + 1 : 0)
+    while (hints.length > 1 && measureCellWidth(hints.join(" · "), context.renderer) > available) hints.pop()
+    return hints.join(" · ")
+  })
 
   return (
     <box
@@ -499,14 +527,20 @@ export function HomeRepoDialog(props: {
       }>
       <box flexDirection="row" justifyContent="space-between" width="100%" height={1}>
         <box flexDirection="row" flexShrink={1} minWidth={0} gap={2}>
-          <HomeRepoFilters width={width()} counts={counts()} filter={filter()} theme={theme()} context={context} onSelect={selectFilter} />
+          <HomeRepoFilters width={width()} room={width() - (labeled() ? 31 : 11)} counts={counts()} filter={filter()} theme={theme()} context={context} onSelect={selectFilter} />
           <Show when={state().preview ? width() >= 48 : state().refreshing}>
             <text flexShrink={1} minWidth={0} wrapMode="none" truncate fg={theme().text.muted}>{state().preview ? state().refreshing ? "checking…" : "unverified" : "refreshing…"}</text>
           </Show>
         </box>
         <box flexDirection="row" flexShrink={0} gap={1}>
-          <text bg={chips().close.bg} fg={chips().close.fg} onMouseUp={event => { if (event.button === 0) showLegend(true) }}>{width() >= 64 ? " ? Legend " : " ? "}</text>
-          <IconButton kind={details() ? "collapse" : "expand"} renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().hover} onPress={toggleDetails} />
+          <box flexDirection="row" height={1} paddingLeft={1} paddingRight={labeled() ? 1 : 0} flexShrink={0} backgroundColor={helpColors().bg}
+            onMouseOver={() => setHelpHover(true)} onMouseOut={() => setHelpHover(false)}
+            onMouseUp={event => { if (event.button === 0) { setHelpHover(false); showLegend(true) } }}>
+            <WorktreeIcon kind="help" renderer={context.renderer} mode={context.themeMode} fg={helpColors().fg} bg={helpColors().bg} />
+            <Show when={labeled()}><text fg={helpColors().fg}>Legend</text></Show>
+          </box>
+          <IconButton kind={details() ? "collapse" : "expand"} renderer={context.renderer} theme={theme()} mode={context.themeMode}
+            label={labeled() ? details() ? "Hide details" : "Show details" : undefined} idle={chips().panel} hover={chips().panelHover} onPress={toggleDetails} />
           <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} onPress={close} />
         </box>
       </box>
@@ -542,15 +576,16 @@ export function HomeRepoDialog(props: {
           contentOptions={{ flexDirection: "column" }}
           onMouseScroll={haltReveal}
         >
-          <For each={sections()}>{(section) => <>
-            <RepoSectionHeader section={section} preview={state().preview} width={listWidth() - 2} theme={theme()} mode={context.themeMode} renderer={context.renderer} />
+          <For each={sections()}>{(section, sectionIndex) => <>
+            <RepoSectionHeader spaced={sectionIndex() > 0 && listHeight() >= 14} section={section} preview={state().preview} width={listWidth() - 2} theme={theme()} mode={context.themeMode} renderer={context.renderer} />
             <For each={section.rows}>{(row, index) => (
               <HomeRepoRow
+                rounded={rounded()}
                 last={index() === section.rows.length - 1}
                 collapsed={!details()}
                 row={row}
                 selected={selectedID() === row.id}
-                width={listWidth() - 2}
+                width={rowWidth()}
                 context={context}
                 theme={theme()}
                 onSelect={() => setSelectedID(row.id)}
@@ -571,11 +606,7 @@ export function HomeRepoDialog(props: {
 
       <box flexDirection="row" width="100%" marginTop={1}>
         <Show when={unbinding()} fallback={<>
-          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>
-            {state().preview && width() < 48
-              ? `${state().refreshing ? "Checking…" : "Unverified"} · r refresh`
-              : `d details${details() ? " · [ ] scroll" : ""} · f filter · r refresh${canUnbind() ? " · u unbind" : ""} · ↑/↓ j/k select · PgUp/PgDn page`}
-          </text>
+          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{shortcuts()}</text>
           <text flexShrink={0} fg={theme().text.muted}> · Esc close</text>
           <Show when={width() >= 104 && position()}>{label => <><box flexGrow={1} /><text flexShrink={0} fg={theme().text.muted}>{label()}</text></>}</Show>
         </>}>

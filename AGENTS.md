@@ -766,7 +766,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. `progress.tsx` is a leaf
   shared by sidebar and dialog. Pass reactive accessors and intent callbacks across these modules.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
-  use `↳ <title> (<node>)`, or `↳ <run> · <node>` for generic/untitled nodes (falling back to `↳ <node>` without a run name). Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The shared permission (`iolaus_flow`), RPC id, command ids,
+  use `↳ᶜᵃ³ <title> (<node>)`, or `↳ᶜᵃ³ <run> · <node>` for generic/untitled nodes (just the node after the prefix without a run name).
+  `formatFlowSessionTitle` uses the last three hex digits of the run UUID as a visual cue on creation and reuse;
+  missing or non-UUID IDs retain `↳ `. Never use the short code for lookup or authorization. Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The shared permission (`iolaus_flow`), RPC id, command ids,
   metadata keys (`iolaus_dag_run/node/attempt`),
   notice metadata (`iolaus_flow_notice`, `iolaus_flow_quiet`), prompt markers (`<iolaus-dag-child>`, `<iolaus-dag-inputs>`), trace events and
   tables keep their `dag` names. Both dialogs cap height via `dialogBodyHeight`
@@ -880,8 +882,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   even with zero Flows; both raised entries hide on local collapse. Single-repo workspaces remain unchanged.
   The on-demand `homerepo/view.ts` projects active sets, positive production drift, home-scoped repo tags, colocated `jj`
   and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
-  Worktrees uses single-line rows (`@root`, bold production branch, compact assignment and local-change icons,
-  fixed ahead/behind columns). `worktree-icon.tsx` renders square marks with text fallbacks. The checked stack means
+  Worktrees uses single-line rows (`@root`, bold production branch) and a fixed right rail: status, ahead and behind
+  each start at a shared left edge. `worktreeColumns` budgets the rail, not a separate directory column.
+  `worktree-icon.tsx` renders square marks; the FileDiff count uses a single numeric `PixelCapsule` with `±` fallback.
+  Wide controls label the legend and inspector toggle; narrow toolbars use icons. The checked stack means
   Worktrunk readiness, not completed hydration. `worktree-details.tsx` owns the responsive inspector and `?` legend;
   `worktree-detail-view.ts` and `GLOSSARY.md` distinguish local changes, HEAD inclusion, bindings, sets and claims.
   `d` toggles details, `[`/`]` page them, collapsed selection retains the path. Preserve unknown vs zero and preview vs

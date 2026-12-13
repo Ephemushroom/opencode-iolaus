@@ -321,6 +321,20 @@ export function worktreeIdentityColors(theme: DagTheme, mode: ThemeMode, tone: "
   return { bg, fg: calibrateColor(RGBA.fromHex(ink), { text: theme.text, background: { base: bg } }, mode) }
 }
 
+export function worktreeTeal(theme: DagTheme, mode: ThemeMode) {
+  return calibrateColor(RGBA.fromHex(mode === "light" ? "#126f60" : "#7cd8bf"), theme, mode)
+}
+
+export function worktreeColors(theme: DagTheme, mode: ThemeMode, tone: "selection" | "changes" | "hover") {
+  const light = mode === "light"
+  const surface = resolveBackdrop(theme, mode)!
+  const fill = tone === "changes" ? (light ? "#ffedc6" : "#4b361c")
+    : tone === "hover" ? (light ? "#d9e8fb" : "#2c4868") : (light ? "#e8f0fb" : "#253953")
+  const ink = tone === "changes" ? (light ? "#905506" : "#ffce81") : (light ? "#295ba7" : "#a8caff")
+  const bg = calibrateCapsuleFill(RGBA.fromHex(fill), surface, mode, tone === "selection" ? 1.05 : 1.08)
+  return { bg, fg: calibrateColor(RGBA.fromHex(ink), { text: theme.text, background: { base: bg } }, mode) }
+}
+
 /** Return a palette whose semantic feedback/action colors meet WCAG AA contrast (4.5:1), memoized per palette/surface. */
 export function calibratedTheme<T extends DagTheme>(theme: T, mode?: ThemeMode): T {
   const bg = resolveBackdrop(theme, mode)

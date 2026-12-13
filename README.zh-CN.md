@@ -154,6 +154,7 @@ await tools.flow.start({
 ### 可靠性、审阅与效率机制
 
 - **动态审阅循环**：启用审阅的运行从第 1 轮审阅开始，一旦出现 `VERDICT: FAIL`，即动态追加修复（fix）+ 审阅（review）轮次（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名（blocker signature），会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点（continuation judge）输出 `DECISION: CONTINUE`（而非 `DECISION: STOP`）才能解锁第 3 轮；后续审阅仅接收增量复审指令（Delta-only）与 Git 状态锚点。
+- **子会话标题**：例如 Flow UUID 以 `ca3` 结尾，子会话标题就以 `↳ᶜᵃ³` 开头。同一 Flow 的不同步骤和重试共用角标，手机上标题被截断时也能看到。不同 Flow 可能重号，操作时仍需使用完整的运行 ID。
 - **同会话复用（`sessionFrom`）**：Agent 类型审阅节点默认采用 `"same-session"` 复用模式（延续执行者的子会话，并在需要时切换代理/模型及刷新元数据，权限允许时亦支持跨目录 `session.move`）。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭。上下文预算、压缩次数与可用性安全阀会在变更前自动回退为全新会话。
 - **模型回退、身份校验与救援机制**：
   - `verify` 始终校验代理身份、执行令牌（execution token）与工作目录；仅当显式覆盖了节点 `model` 时才校验模型身份（若仅发生纯模型漂移，会切回对应通道配置的模型链以新会话重试）。

@@ -201,6 +201,21 @@ export interface WorktreeBadge {
   readonly text: string
 }
 
+/** All rows share these tracks. Empty statuses may lend their space to the branch, never to the drift columns. */
+export function worktreeColumns(width: number) {
+  const prefix = width >= 48 ? 6 : width >= 38 ? 5 : 4
+  const digits = width >= 54 ? 4 : 3
+  const drift = width >= 31 ? digits + (width >= 48 ? 3 : 2) : 0
+  const gap = drift && width < 48 ? 1 : 0
+  const status = Math.max(0, Math.min(width >= 61 ? 13 : width >= 48 ? 11 : 8, width - prefix - 2 * drift - gap - 12))
+  return { prefix, digits, drift, gap, status }
+}
+
+export function worktreeBadgeWidth(badge: WorktreeBadge, measure: (text: string) => number) {
+  // The pixel pill and its padded text fallback must fit the same slot.
+  return badge.kind === "file-diff" && badge.text !== "?" ? measure(` ± ${badge.text} `) : measure(badge.text) + 2
+}
+
 export function compactBadges(row: HomeRepoSelectableRow): WorktreeBadge[] {
   if (row.kind === "stale") return [{ kind: "link", text: "stale" }]
   const wt = row.worktree
@@ -220,24 +235,18 @@ export function fitWorktreeBadges(
   tags: readonly WorktreeBadge[],
   maxWidth: number,
   measure: (text: string) => number,
+  spacing = 1,
 ) {
-  const visible: WorktreeBadge[] = []
-  let used = 0
-  for (let index = 0; index < tags.length; index++) {
-    const tag = tags[index]
-    const tagWidth = measure(tag.text) + 2
-    const gap = visible.length > 0 ? 1 : 0
-    const remainingAfter = tags.length - index - 1
-    const overflowReserve = remainingAfter > 0 ? 1 + measure(`+${remainingAfter}`) : 0
-    if (used + gap + tagWidth + overflowReserve <= maxWidth) {
-      visible.push(tag)
-      used += gap + tagWidth
-      continue
-    }
-    break
+  const visible = [...tags]
+  const used = () => visible.reduce((sum, tag) => sum + worktreeBadgeWidth(tag, measure), Math.max(0, visible.length - 1) * spacing)
+  const reserve = () => visible.length < tags.length ? spacing + measure(`+${tags.length - visible.length}`) : 0
+  while (visible.length && used() + reserve() > maxWidth) {
+    // Keep the change count when even a compact overflow marker would displace it.
+    if (visible.length === 1 && visible[0].kind === "file-diff" && used() <= maxWidth) break
+    visible.pop()
   }
   const hidden = tags.length - visible.length
-  const showHidden = hidden > 0 && (visible.length > 0 || measure(`+${hidden}`) <= maxWidth)
+  const showHidden = hidden > 0 && used() + (visible.length ? spacing : 0) + measure(`+${hidden}`) <= maxWidth
   const assignment = (tag: WorktreeBadge) => Number(["link", "layers", "clipboard"].includes(tag.kind))
   visible.sort((a, b) => assignment(b) - assignment(a))
   return { visible, hidden, showHidden }

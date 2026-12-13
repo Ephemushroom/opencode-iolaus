@@ -1,5 +1,6 @@
 import { inflateSync } from "node:zlib"
 import { CAPSULE_GLYPHS } from "./capsule-glyphs.generated"
+import { fileDiffDistance } from "./file-diff-stroke"
 
 type RGB = readonly [number, number, number]
 export type CapsuleAlign = "center" | "left" | "right"
@@ -30,6 +31,7 @@ function segment(horizontal: number, vertical: number, startX: number, startY: n
 
 function iconDistance(icon: string, horizontal: number, vertical: number) {
   const stroke = 0.13
+  if (icon === "±") return (fileDiffDistance(12 + horizontal * 11, 12 + vertical * 11) - 1) / 11
   if (icon === "◈") return Math.min(Math.abs((Math.abs(horizontal) + Math.abs(vertical) - 0.82) / Math.SQRT2) - 0.12,
     (Math.abs(horizontal) + Math.abs(vertical) - 0.26) / Math.SQRT2)
   if (icon === "▶") return Math.max(-horizontal - 0.58, (horizontal + Math.abs(vertical) * (1.16 / 0.68) - 0.58) / Math.hypot(1, 1.16 / 0.68))
@@ -40,6 +42,7 @@ function iconDistance(icon: string, horizontal: number, vertical: number) {
 }
 
 function iconInkAspect(icon: string | undefined) {
+  if (icon === "±") return 9 / 11
   if (icon === "◈") return 0.82 + 0.12 * Math.SQRT2
   if (icon === "▶") return 0.58
   if (icon === "⏸") return 0.43
@@ -76,7 +79,7 @@ function capsuleMetrics(text: string, icon: string | undefined, height: number) 
     if (!Object.hasOwn(CAPSULE_GLYPHS.glyphs, character)) throw new Error(`Unsupported capsule glyph: ${character}`)
     return character as GlyphKey
   })
-  if (icon && !["◈", "↳", "▶", "⏸", "?", "✗"].includes(icon)) throw new Error(`Unsupported capsule icon: ${icon}`)
+  if (icon && !["◈", "↳", "▶", "⏸", "?", "✗", "±"].includes(icon)) throw new Error(`Unsupported capsule icon: ${icon}`)
   const { pillHeight } = capsuleVerticalBounds(height)
   const glyphs = keys.map((key) => CAPSULE_GLYPHS.glyphs[key])
   const advance = glyphs.reduce((sum, glyph) => sum + glyph.advance, 0)

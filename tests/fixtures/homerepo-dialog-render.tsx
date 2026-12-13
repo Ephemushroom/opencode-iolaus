@@ -96,6 +96,7 @@ const initialView: HomeRepoView = {
       mainDirtyCount: 2,
       worktrees: [
         { path: "/repos/web", role: "main", branch: "feat/tmp", headOid: "3333333cccc", dirtyCount: 2, bindings: [], claims: [],
+          ahead: 751, behind: 194, mergedInProd: false,
           changes: [{ status: "R ", from: "before.ts", path: "after.ts" }, { status: "??", path: "new.ts" }] },
         { path: "/repos/outside/det", role: "linked", detached: true, headOid: "deadbeef999", outsideContainer: true, dirtyCount: 0, bindings: [], claims: [] },
       ],
@@ -279,18 +280,24 @@ try {
       const lines = screen.split("\n")
       assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
       assert.match(lines[1].trim(), /^─+$/)
-      assert.match(screen, /▣ @api 3 ✓ jj ─/)
+      assert.match(screen, /▣  @api 3 ✓  jj ─/)
       assert.doesNotMatch(screen, /◆ ROOT|dirty 2|✓ live|set:live|task:live|claim:deploy/)
-      assert.match(screen, /▌ ⌂ main @root/)
-      assert.match(screen, /! feat\/tmp @root.*± 2/)
-      assert.match(screen, /├ task\/live.*∞ +▦ +≡ +↑ 2 +↓ 1/)
+      assert.match(screen, /▌ *⌂  main @root/)
+      assert.match(screen, /!  feat\/tmp @root.*± 2/)
+      assert.match(screen, /├  task\/live.*∞ +▦ +≡ +↑ 2 +↓ 1/)
+      assert.equal(lines[0].includes("Hide details"), expectedWidth >= 70)
+      assert.equal(lines[4].indexOf("∞"), lines[5].indexOf("∞"), "badge column has one left edge")
       assert.equal(lines[3].indexOf("↑"), lines[4].indexOf("↑"))
-      assert.match(screen, /▣ @web 2 prod: main/)
+      const wideCounts = lines.find(line => line.includes("↑ 751"))!
+      assert.equal(wideCounts.indexOf("↑"), lines[4].indexOf("↑"), "one- and three-digit ahead values start in the same column")
+      assert.equal(wideCounts.indexOf("↓ 194"), lines[4].indexOf("↓ 1"), "behind never shifts with ahead")
+      assert.ok(wideCounts.indexOf("↓ 194") + 5 <= (termWidth >= 100 ? Math.floor((expectedWidth - 2) * 0.62) : expectedWidth - 2))
+      assert.match(screen, /▣  @web 2 prod: main/)
       assert.match(screen, /Commits +Unknown/)
       assert.equal(lines[2].includes("No local changes"), termWidth >= 100)
       assert.match(screen, /\/repos\/api/)
       assert.match(screen, /task\/live/)
-      assert.match(screen, /iolaus\/old-plan/)
+      assert.match(screen, termWidth === 42 ? /iolau\.\.\.-plan +∞ stale/ : /iolaus\/old-plan +∞ stale/)
       assert.match(screen, /\(detached deadbee\)/)
       assert.doesNotMatch(screen, /\bclean\b|\blinked\b/)
       assert.match(screen, /Esc close/)
@@ -306,6 +313,7 @@ try {
       }
       const selectedLine = spans[3]
       const selectedBg = selectedLine.spans.find((s) => s.text.includes("▌"))!.bg
+      assert.ok(selectedBg.toInts()[2] > selectedBg.toInts()[0], "selected rows use a blue tint in both themes")
       assert.notDeepEqual(selectedBg.toInts(), theme().background.base.toInts(), `${nextMode} selected row uses raised backdrop`)
       for (const span of spans.flatMap(line => line.spans)) {
         if (!span.text.replace(/[─│└\s]/g, "")) continue
@@ -327,10 +335,11 @@ try {
     if (pixel) {
       assert.ok(icons.filter(icon => icon.width === 2 && icon.height === 1).length >= 14)
       assert.equal(icons.filter(icon => icon.width === 3).length, 2)
+      assert.equal(icons.filter(icon => icon.width === 5 && icon.height === 1).length, 1, "FileDiff icon and digit share one capsule")
       assert.doesNotMatch(setup.captureCharFrame(), /▣|⌂|±|»/)
     } else {
       assert.equal(icons.length, 0)
-      assert.match(setup.captureCharFrame(), /▌ ⌂ main @root/)
+      assert.match(setup.captureCharFrame(), /▌ *⌂  main @root/)
     }
     assert.match(setup.captureCharFrame(), /task\/live.*2 +.*1/)
   }
@@ -344,7 +353,7 @@ try {
   runCommand("escape")
   await setup.flush()
   assert.equal(closedCount, 0)
-  assert.match(setup.captureCharFrame(), /▌ ⌂ main @root/)
+  assert.match(setup.captureCharFrame(), /▌ *⌂  main @root/)
 
   // 2. Interactive keyboard navigation, filtering, refresh, unbind, empty states
   setMode("dark")
@@ -363,12 +372,30 @@ try {
   assert.match(setup.captureCharFrame(), /u unbind/)
   assert.match(setup.captureCharFrame(), /Refresh API/)
   assert.match(setup.captureCharFrame(), /Plan claim +≡ +deploy · active/)
+  const hide = setup.captureCharFrame().split("\n")[0].indexOf("Hide details")
+  assert.ok(hide > 0)
+  await setup.mockMouse.click(hide + 3, 0)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /« Show details/)
+  assert.match(setup.captureCharFrame(), /▌  ├  task\/live.*\n +\/repos\/api-wt\/live/)
+  assert.doesNotMatch(setup.captureCharFrame(), /Refresh API/)
+  const collapsed = setup.captureCharFrame().split("\n")
+  const task = collapsed.find(line => line.includes("task/live"))!
+  const changed = collapsed.find(line => line.includes("↑ 751"))!
+  assert.equal(changed.indexOf("↑"), task.indexOf("↑"))
+  assert.equal(changed.indexOf("↓"), task.indexOf("↓"))
+  assert.equal(task.indexOf("task/live"), collapsed.find(line => line.includes("/repos/api-wt/live"))!.indexOf("/repos/api-wt/live"))
+  assert.ok(task.indexOf("∞") > 80, "collapsed status stays anchored right, not next to the branch")
+  samples.push(`HOME_REPO_COLLAPSED dark dialogWidth=120\n${collapsed.slice(0, 13).join("\n")}`)
   runCommand("d")
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /«/)
-  assert.match(setup.captureCharFrame(), /▌ ├ task\/live.*\n +\/repos\/api-wt\/live/)
-  assert.doesNotMatch(setup.captureCharFrame(), /Refresh API/)
-  runCommand("d")
+  assert.match(setup.captureCharFrame(), /Refresh API/)
+  const legend = setup.captureCharFrame().split("\n")[0].indexOf("Legend")
+  assert.ok(legend > 0)
+  await setup.mockMouse.click(legend, 0)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Worktrees legend/)
+  runCommand("escape")
   await setup.flush()
   assert.match(setup.captureCharFrame(), /Refresh API/)
 
@@ -423,7 +450,7 @@ try {
   }] }
   await runCommand("iolaus.homerepo.refresh")
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /! release +∞ +± 19 +↑ 3 +↓ \?/)
+  assert.match(setup.captureCharFrame(), /!  release +∞ +± 19 +↑ 3 +↓ \?/)
   assert.match(setup.captureCharFrame(), /before.ts → after.ts/)
   assert.match(setup.captureCharFrame(), /Untracked +new.ts/)
   const releases = setup.captureSpans().lines.flatMap(line => line.spans).filter(span => span.text.trim() === "release")
@@ -436,11 +463,11 @@ try {
   setWidth(40)
   setup.resize(42, 34)
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /! release .*± 19/)
-  assert.match(setup.captureCharFrame(), /! featur.*升级.*▦ +± 19/)
+  assert.match(setup.captureCharFrame(), /!  release .*± 19/)
+  assert.match(setup.captureCharFrame(), /!  feat.*升级.*▦ +± 19/)
   runCommand("iolaus.homerepo.up")
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /▌ ! feat\/tmp @root/)
+  assert.match(setup.captureCharFrame(), /▌ *!  feat\/tmp @root/)
   assert.doesNotMatch(setup.captureCharFrame(), /new\.ts/)
   runCommand("]")
   await setup.flush()

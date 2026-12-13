@@ -97,6 +97,7 @@ export function IconButton(props: {
   readonly hover: { bg: RGBA; fg: RGBA }
   readonly onPress: () => void
   readonly marginLeft?: number
+  readonly label?: string
 }) {
   const [hovered, setHovered] = createSignal(false)
   const [failed, setFailed] = createSignal<NativeImage>()
@@ -107,7 +108,7 @@ export function IconButton(props: {
     if (!state.supported) return undefined
     const surface = modelIconBackdrop(props.theme.background?.base, props.mode)
     const acquire = (colors: { bg: RGBA; fg: RGBA }) => acquireIconButtonImage(props.renderer, props.kind, state.width, state.height,
-      surface, modelIconBackdrop(colors.bg, props.mode), modelIconBackdrop(colors.fg, props.mode))
+      props.label ? modelIconBackdrop(colors.bg, props.mode) : surface, modelIconBackdrop(colors.bg, props.mode), modelIconBackdrop(colors.fg, props.mode))
     try {
       const idle = acquire(props.idle)
       onCleanup(idle.release)
@@ -120,11 +121,12 @@ export function IconButton(props: {
   })
   const activeImage = () => hovered() ? images()?.hover : images()?.idle
   const activeColors = () => hovered() ? props.hover : props.idle
-  return <box width={3} height={1} flexShrink={0} marginLeft={props.marginLeft}
+  return <box flexDirection="row" width={props.label ? undefined : 3} height={1} flexShrink={0} marginLeft={props.marginLeft}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
     onMouseUp={(event) => { if (event.button === 0) props.onPress() }}>
     <Show when={activeImage() && failed() !== activeImage() && activeImage()} fallback={
       <text width={3} height={1} flexShrink={0} attributes={1} bg={activeColors().bg} fg={activeColors().fg}>{FALLBACK_GLYPH[props.kind]}</text>
     }>{(source) => <image source={source()} width={3} height={1} fit="fill" flexShrink={0} onError={() => setFailed(activeImage())} />}</Show>
+    <Show when={props.label}>{label => <text flexShrink={0} wrapMode="none" bg={activeColors().bg} fg={activeColors().fg}>{`${label()} `}</text>}</Show>
   </box>
 }

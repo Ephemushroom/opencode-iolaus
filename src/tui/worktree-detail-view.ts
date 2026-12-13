@@ -6,21 +6,21 @@ export type WorktreeSymbol = WorktreeIconKind
 export type DetailField = { label: string; value: string; icon?: WorktreeSymbol }
 
 export const worktreeLegend: readonly DetailField[] = [
-  { icon: "repo", label: "Repository", value: "The count is the number of entries matching the current filter in this repository." },
-  { icon: "home", label: "@root", value: "Main worktree. Its checked-out branch may differ from production." },
-  { icon: "branch", label: "Linked", value: "An additional checkout of the same repository, with its own working files." },
-  { icon: "file-diff", label: "Local changes", value: "Uncommitted file entries, including staged, unstaged and non-ignored untracked files. A rename or a file changed in both areas counts once." },
-  { icon: "warn", label: "Warnings", value: "Local changes, root off production, detached HEAD, locked, missing, prunable, outside the container or stale binding. Not an error count." },
-  { icon: "error", label: "Stale binding", value: "The recorded target no longer matches a live checkout. Unbinding removes metadata only." },
-  { icon: "commit", label: "HEAD", value: "Current commit. Compare with the locally known origin/<production branch>, not a live remote or deployment." },
-  { icon: "ahead", label: "Ahead", value: "Commits unique to HEAD. Both directions can be positive." },
-  { icon: "behind", label: "Behind", value: "Commits unique to the production reference. Zero counts are omitted; an unavailable comparison is unknown." },
-  { icon: "merge", label: "HEAD included", value: "Production history contains HEAD. This does not confirm a PR merge, deployment or absence of local changes." },
-  { icon: "link", label: "Task binding", value: "A named task associated with this checkout, not a completed task. Bindings may also refer to a plan or session." },
-  { icon: "layers", label: "Worktree set", value: "Checkouts grouped for one task across repositories. Removing a binding does not remove membership." },
-  { icon: "clipboard", label: "Plan claim", value: "A preparing or active plan reserves this checkout. Not a persistent binding or a Git lock." },
-  { label: "Bound", value: "Entries with bindings (including stale ones), plan claims or active set membership. Each row counts once and may also have warnings." },
-  { icon: "layers-ready", label: "Worktrunk", value: "Ready means Worktrunk is available, enabled and .worktreeinclude exists. It does not confirm that files were copied." },
+  { icon: "repo", label: "Repository", value: "The number next to the repo shows how many rows match the current filter." },
+  { icon: "home", label: "@root", value: "This is the repo's main folder. It stays @root even on another branch." },
+  { icon: "branch", label: "Linked", value: "An extra checkout with its own files. It can be on a branch or detached." },
+  { icon: "file-diff", label: "Local changes", value: "For example, 2 means 2 uncommitted files, not lines. Each file counts once." },
+  { icon: "warn", label: "Warnings", value: "Flags rows to check, such as uncommitted files, detached HEAD, or a stale binding." },
+  { icon: "error", label: "Stale binding", value: "Saved binding no longer matches its checkout or branch. Unbinding removes the record only." },
+  { icon: "commit", label: "HEAD", value: "This checkout's current commit, compared against a local ref like origin/main without fetching." },
+  { icon: "ahead", label: "Ahead", value: "For example, ↑3 means 3 commits here are not in local origin/main yet." },
+  { icon: "behind", label: "Behind", value: "Against local origin/main, ↓18 means 18 commits there are not here yet. Blank is 0, ? is unknown." },
+  { icon: "merge", label: "HEAD included", value: "Your local ref, such as origin/main, already includes HEAD. This cannot confirm a merged PR." },
+  { icon: "link", label: "Task binding", value: "Marks a checkout bound to a task like alerts, a plan, or a session. It tracks ownership only." },
+  { icon: "layers", label: "Worktree set", value: "Worktrees grouped across repos for one task. Unbinding does not remove a worktree from the set." },
+  { icon: "clipboard", label: "Plan claim", value: "A preparing or active plan has reserved this worktree. This is separate from a Git lock." },
+  { label: "Bound", value: "Filters to rows with a binding, plan claim, or active worktree set." },
+  { icon: "layers-ready", label: "Worktrunk", value: "Ready means Worktrunk is set up for new worktrees, not that files were copied." },
 ]
 
 const codes: Record<string, string> = { M: "Modified", T: "Type change", A: "Added", D: "Deleted", R: "Renamed", C: "Copied", U: "Unmerged" }

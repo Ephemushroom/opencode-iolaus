@@ -125,6 +125,21 @@ test("long session titles truncate by code point before the intact step tag", ()
   expect(formatFlowSessionTitle({ id: "work", title: exact })).toBe(`↳ ${exact} (work)`)
 })
 
+const titleRunID = "12345678-1234-4567-89ab-012345678ca3"
+
+test("only UUID run IDs contribute three superscript hex digits within the title budget", () => {
+  for (const [hex, code] of [["012", "⁰¹²"], ["345", "³⁴⁵"], ["678", "⁶⁷⁸"], ["9AB", "⁹ᵃᵇ"], ["cde", "ᶜᵈᵉ"], ["FCA", "ᶠᶜᵃ"]] as const) {
+    expect(formatFlowSessionTitle({ id: "work" }, undefined, titleRunID.slice(0, -3) + hex)).toBe(`↳${code} work`)
+  }
+  for (const id of [undefined, "", "run-ca3", `x${titleRunID.slice(1)}`]) {
+    expect(formatFlowSessionTitle({ id: "work" }, undefined, id)).toBe("↳ work")
+  }
+  const format = (id: string) => formatFlowSessionTitle({ id, title: "𠮷".repeat(80) }, undefined, titleRunID)
+  expect(format("work")).toBe(`↳ᶜᵃ³ ${"𠮷".repeat(59)}… (work)`)
+  expect(format("a".repeat(67))).toBe(`↳ᶜᵃ³ ${"a".repeat(67)}`)
+  expect(format("a".repeat(68))).toBe(`↳ᶜᵃ³ ${"a".repeat(66)}…`)
+})
+
 test("native session creation receives the formatted title without changing identity metadata", async () => {
   const created: { title: string; metadata: unknown }[] = []
   const runner = createOpenCodeDagRunner({ location: { directory: "/p" }, experimental: {}, session: {
@@ -133,11 +148,12 @@ test("native session creation receives the formatted title without changing iden
       return Effect.succeed({ id: "ses_new", location: { directory: "/p" } })
     },
   } } as never)
-  for (const title of [undefined, "Build readable titles"]) {
-    await Effect.runPromise(runner.start({ node: { ...node("work"), title }, runID: "run", runName: "Named run", prompt: "task", attempt: 1 }))
+  for (const title of [undefined, "Build readable titles"]) for (const attempt of [1, 2]) {
+    await Effect.runPromise(runner.start({ node: { ...node("work"), title }, runID: titleRunID, runName: "Named run", prompt: "task", attempt }))
+    expect(created.at(-1)?.title).toBe(title ? "↳ᶜᵃ³ Build readable titles (work)" : "↳ᶜᵃ³ Named run · work")
+    expect(created.at(-1)?.metadata).toEqual({ iolaus_dag_node: "work", iolaus_dag_attempt: attempt, iolaus_dag_run: titleRunID })
   }
-  expect(created.map((input) => input.title)).toEqual(["↳ Named run · work", "↳ Build readable titles (work)"])
-  for (const input of created) expect(input.metadata).toEqual({ iolaus_dag_node: "work", iolaus_dag_attempt: 1, iolaus_dag_run: "run" })
+  expect(created).toHaveLength(4)
 })
 
 test("the 72-code-point hard cap preserves fitting IDs and truncates oversized IDs only as a last resort", () => {

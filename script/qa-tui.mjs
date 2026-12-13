@@ -273,6 +273,23 @@ const SHORTCUT = /◈ All flows \d+ +ctrl\+x d ›/i
 const SIDEBAR_MOUNTED = /iolaus\.tui\.sidebar\.mounted/
 const SIDEBAR_UNMOUNTED = /iolaus\.tui\.sidebar\.unmounted/
 const screens = {}
+const childTitles = []
+function checkFlowTitle(screen, nodeID) {
+  const event = traceRows().findLast((row) => row.event === "iolaus.tui.open")
+  assert.equal(event?.nodeID, nodeID)
+  const suffix = event.runID.slice(-3).toLowerCase()
+  assert.match(suffix, /^[0-9a-f]{3}$/)
+  const prefix = `↳${[...suffix].map(digit => "⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠ"[parseInt(digit, 16)]).join("")} `
+  assert.ok(screen.split("\n")[0].includes(`${prefix}plan-review:`), "child tab identifies its Flow before truncation")
+  const lines = screen.split("\n").slice(1)
+  const start = lines.findIndex(line => line.includes(prefix))
+  assert.ok(start >= 0, "child sidebar carries the same marker as the tab")
+  const column = lines[start].indexOf(prefix)
+  const sidebar = lines.slice(start, start + 3).map(line => line.slice(column).trim()).join(" ")
+  assert.ok(sidebar.startsWith(`${prefix}plan-review: IOLAUS_TUI_TASK · ${nodeID}`), `unexpected child sidebar title: ${sidebar}`)
+  if (childTitles.length) assert.equal(event.runID, childTitles[0].runID)
+  childTitles.push({ runID: event.runID, nodeID, prefix: prefix.trimEnd() })
+}
 const strip = (text) => text.replace(/\x1b\[[0-9;]*m/g, "")
 function assertBreathingRoom(screen, label, headerPattern = /✕/, footerPattern = /Esc close/) {
   const lines = strip(screen).replace(/\n$/, "").split("\n")
@@ -665,7 +682,7 @@ try {
   await sleep(1200)
   screens.clickedChild = capture("03-clicked-open-child")
   assert.doesNotMatch(screens.clickedChild, DIALOG)
-  assert.match(screens.clickedChild.split("\n")[0], /↳ plan-review:/)
+  checkFlowTitle(screens.clickedChild, "plan1")
   const mountsBeforeClickReturn = traceCount(SIDEBAR_MOUNTED)
   keys("C-x"); await sleep(150); keys("w")
   await waitForMore(SIDEBAR_MOUNTED, mountsBeforeClickReturn, 5000, "owner returns after open icon click")
@@ -691,8 +708,7 @@ try {
   await waitForMore(SIDEBAR_MOUNTED, mountedBeforeChild, 5000, "sidebar mount for the child session")
   await sleep(1200)
   screens.childDuringRun = capture("03-child-during-run")
-  assert.match(screens.childDuringRun.split("\n")[0], /↳ plan-review:/, "real child tab carries the child-session glyph and run name")
-  assert.match(screens.childDuringRun, /↳ plan-review: IOLAUS_TUI_TASK(?: +· +plan\d+| +·[^\n]*\n[^\n]*\bplan\d+|[^\n]*\n[^\n]*· +plan\d+)/, "real child sidebar title carries the run name and step, including host line wrapping")
+  checkFlowTitle(screens.childDuringRun, "plan1")
   assert.doesNotMatch(screens.childDuringRun, DIALOG, "opening the child must close the popup")
   assert.match(strip(screens.childDuringRun), /No active flows/, "the child session must not inherit the owner's active run")
   assert.doesNotMatch(strip(screens.childDuringRun), COMPOSER_STATUS, "the child session must not show the owner's composer status")
@@ -746,6 +762,7 @@ try {
   await sleep(1200)
   screens.opened = capture("05-opened-child")
   assert.doesNotMatch(screens.opened, DIALOG, "opening an agent must close the popup")
+  checkFlowTitle(screens.opened, "execute")
   keys("F6"); await sleep(1200)
   screens.switched = capture("05-theme-switched")
   // A child has no directly owned DAG. Returning to the owner must restore its view without a new DAG event.
@@ -1187,6 +1204,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   tracePath,
   tmuxLog,
   nativeTuiLoaded: traceHas(/iolaus\.tui\.loaded/),
+  childTitles,
   screens: Object.keys(screens),
   nodeOrder,
   sidebarPresence: presence,

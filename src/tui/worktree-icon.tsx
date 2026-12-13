@@ -10,6 +10,7 @@ import {
   type RGB,
 } from "./model-icon"
 import type { ThemeMode } from "./view"
+import { fileDiffDistance } from "./file-diff-stroke"
 
 export type WorktreeIconKind =
   | "repo"
@@ -26,6 +27,7 @@ export type WorktreeIconKind =
   | "behind"
   | "commit"
   | "error"
+  | "help"
 
 export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> = {
   repo: "▣",
@@ -42,6 +44,7 @@ export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> 
   behind: "↓",
   commit: "○",
   error: "×",
+  help: "?",
 }
 
 export const worktreeIconCanvas = modelIconCanvas
@@ -165,17 +168,13 @@ function baseDistance(kind: WorktreeIconKind, x: number, y: number): number {
         segmentDistance(x, y, 13, 4, 10, 7),
       )
     case "file-diff":
+      return fileDiffDistance(x, y)
+    case "help":
       return Math.min(
-        polylineDistance(x, y, [[5, 2], [14, 2], [20, 8], [20, 20]]),
-        arcDistance(x, y, 18, 20, 2, QUARTER_PI, QUARTER_PI),
-        segmentDistance(x, y, 18, 22, 5, 22),
-        arcDistance(x, y, 5, 21, 1, 3 * QUARTER_PI, QUARTER_PI),
-        segmentDistance(x, y, 4, 21, 4, 3),
-        arcDistance(x, y, 5, 3, 1, -3 * QUARTER_PI, QUARTER_PI),
-        polylineDistance(x, y, [[14, 2], [14, 8], [20, 8]]),
-        segmentDistance(x, y, 7.5, 10, 13, 10),
-        segmentDistance(x, y, 10.25, 7.25, 10.25, 12.75),
-        segmentDistance(x, y, 8, 17, 15, 17),
+        ringDistance(x, y, 12, 12, 10),
+        arcDistance(x, y, 12, 9.5, 2.75, -QUARTER_PI, 0.7 * PI),
+        polylineDistance(x, y, [[12.5, 12.2], [12, 12.6], [12, 13.5]]),
+        Math.hypot(x - 12, y - 17) - 0.2,
       )
     case "merge":
       return Math.min(
@@ -245,11 +244,12 @@ function flattenOver(color: RGBA, backdrop: RGB): RGB {
 
 export function rasterizeWorktreeIcon(kind: WorktreeIconKind, width: number, height: number, bg: RGB, fg: RGB) {
   const { size } = modelIconGeometry(width, height)
-  const scale = size / 24
+  const arrow = kind === "ahead" || kind === "behind"
+  const badge = ["link", "clipboard", "merge", "layers", "layers-ready", "file-diff", "commit"].includes(kind)
+  const scale = size * (arrow ? 0.77 : badge ? 0.81 : 0.89) / 24
   const cx = width / 2, cy = height / 2
-  const strokeUnits = kind === "ahead" || kind === "behind" ? 2.05 : 1.9
-  const halfStrokePx = Math.max(1.15, strokeUnits * scale) / 2
-  const halfAccentPx = Math.max(1.35, 2.4 * scale) / 2
+  const halfStrokePx = Math.max(1.1, (arrow ? 1.95 : 1.8) * scale) / 2
+  const halfAccentPx = Math.max(1.25, 2.25 * scale) / 2
   const pixels = new Uint8Array(width * height * 4)
   const basePixel = [bg[0], bg[1], bg[2], 255]
   for (let offset = 0; offset < pixels.length; offset += 4) pixels.set(basePixel, offset)

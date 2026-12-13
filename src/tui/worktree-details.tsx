@@ -3,7 +3,7 @@ import type { ScrollBoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, on } from "solid-js"
 import { rowPrimaryLabel, rowSecondaryLine, type HomeRepoSelectableRow } from "./homerepo-view"
 import { IconButton } from "./icon-button"
-import { calibrateColor, detailChipColors, worktreeIdentityColors, type DagTheme } from "./view"
+import { calibrateColor, detailChipColors, worktreeColors, worktreeIdentityColors, worktreeTeal, type DagTheme } from "./view"
 import { changeLabel, commitAge, worktreeDetail, worktreeLegend, type DetailField, type WorktreeSymbol } from "./worktree-detail-view"
 import { WorktreeIcon } from "./worktree-icon"
 
@@ -22,7 +22,7 @@ function paneColors(props: Pick<PaneProps, "context" | "theme">) {
   const symbol = (kind?: WorktreeSymbol) => {
     if (kind === "warn" || kind === "file-diff") return ink().feedback.warning.base
     if (kind === "error") return ink().feedback.error.base
-    if (kind === "link" || kind === "layers-ready" || kind === "ahead") return ink().feedback.success.base
+    if (kind === "link" || kind === "layers-ready" || kind === "ahead") return worktreeTeal(props.theme, mode())
     if (kind === "home" || kind === "merge") return calibrateColor(worktreeIdentityColors(props.theme, mode(), "root").fg, props.theme, mode())
     if (kind === "branch" || kind === "layers") return ink().action.primary.base
     return muted()
@@ -58,6 +58,9 @@ export function WorktreeDetails(props: PaneProps & { readonly row: HomeRepoSelec
     return time === undefined || props.preview ? undefined : commitAge(time, Date.now())
   })
   const hiddenChanges = () => (wt()?.dirtyCount ?? 0) - (wt()?.changes?.length ?? 0)
+  const changes = createMemo(() => !props.preview && !wt()?.missing && wt()?.dirtyCount && props.width >= 38
+    ? worktreeColors(props.theme, props.context.themeMode, "changes") : undefined)
+  const accent = createMemo(() => calibrateColor(worktreeColors(props.theme, props.context.themeMode, "selection").fg, props.theme, props.context.themeMode))
   const fieldsWidth = () => Math.max(1, props.width - 4)
   const rule = () => <text height={1} flexShrink={0} wrapMode="none" truncate fg={props.theme.border?.base ?? muted()}>{"─".repeat(fieldsWidth())}</text>
   const statusColor = () => props.preview ? muted() : props.row.kind === "stale" || wt()?.missing ? ink().feedback.error.base
@@ -69,9 +72,14 @@ export function WorktreeDetails(props: PaneProps & { readonly row: HomeRepoSelec
     <box flexDirection="row" width="100%" flexShrink={0}>
       {mark("repo")}
       <text marginLeft={1} flexGrow={1} flexShrink={1} minWidth={0} truncate wrapMode="none" fg={muted()}>{detail().repository}</text>
-      <text marginLeft={1} flexShrink={0} fg={statusColor()}>{detail().status}</text>
+      <Show when={changes()} fallback={<text marginLeft={1} flexShrink={0} fg={statusColor()}>{detail().status}</text>}>
+        {chip => <box flexDirection="row" flexShrink={0} marginLeft={1} paddingLeft={1} paddingRight={1} backgroundColor={chip().bg}>
+          <WorktreeIcon kind="file-diff" renderer={props.context.renderer} mode={props.context.themeMode} fg={chip().fg} bg={chip().bg} />
+          <text marginLeft={1} fg={chip().fg} attributes={1}>{detail().status}</text>
+        </box>}
+      </Show>
     </box>
-    <text flexShrink={0} attributes={1} fg={ink().action.primary.base}>{rowPrimaryLabel(props.row)}</text>
+    <text flexShrink={0} attributes={1} fg={accent()}>{rowPrimaryLabel(props.row)}</text>
     <text flexShrink={0} wrapMode="char" fg={muted()}>{rowSecondaryLine(props.row).path}</text>
     <Show when={props.row.kind === "stale"}><text flexShrink={0} fg={ink().feedback.error.base}>Recorded target no longer matches a live checkout.</text></Show>
     <Show when={detail().comparison.length}>
@@ -83,7 +91,7 @@ export function WorktreeDetails(props: PaneProps & { readonly row: HomeRepoSelec
       <box flexDirection="row" width="100%" flexShrink={0}>
         {mark("commit")}
         <text marginLeft={1} fg={muted()}>HEAD </text>
-        <text flexGrow={1} attributes={1} fg={ink().action.primary.base}>{oid().slice(0, 7)}</text>
+        <text flexGrow={1} attributes={1} fg={accent()}>{oid().slice(0, 7)}</text>
         <Show when={age()}>{(label) =>
           <text flexShrink={0} fg={muted()}>{label()}</text>
         }</Show>
