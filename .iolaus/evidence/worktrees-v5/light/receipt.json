@@ -1,0 +1,67 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "themeMode": "light",
+  "pluginSha256": "956e2f5411f711b16e8d9db5f859e81e214e734c96a8b4082ea5b0bd38fa4bf9",
+  "tuiSha256": "c3bb2a7e753b5fc793c080f8c42ae0bfbd6633a0eefd645b5e11160135d0418f",
+  "buildSha256": {
+    "index.js": "956e2f5411f711b16e8d9db5f859e81e214e734c96a8b4082ea5b0bd38fa4bf9",
+    "tui.js": "c3bb2a7e753b5fc793c080f8c42ae0bfbd6633a0eefd645b5e11160135d0418f",
+    "prompts.js": "71e06f46c5e94a5730e8385bf7d790b0a44d98a51aa49dc71a1236ae99bef84b"
+  },
+  "results": [
+    {
+      "name": "Home Repo sidebar renders adjacent, aligned actions and compact Recent",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Branches navigable while status is blocked, selection retained on completion",
+      "verdict": "PASS",
+      "previewMs": 125
+    },
+    {
+      "name": "Compact list and full inspector distinguish root, production, assignments, status and history",
+      "verdict": "PASS",
+      "themeMode": "light"
+    },
+    {
+      "name": "Detail toggle, legend, Esc, and narrow/wide resize retain selected checkout",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Explicit refresh retains current rows and updates Git status in place",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "@root and the bold branch sit together after switching back to production",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Fresh Home Repo shows Worktrees before any Flow exists",
+      "verdict": "PASS"
+    }
+  ],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true,
+    "processesStopped": true
+  },
+  "mockErrors": []
+}

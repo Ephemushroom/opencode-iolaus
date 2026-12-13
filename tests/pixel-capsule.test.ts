@@ -11,6 +11,7 @@ const badges = [
   ["Flow", "◈", 8], ["Calls", "↳", 9], ["0/3", "▶", 7], ["2/3", "▶", 7], ["3/3", undefined, 5], ["0/0", undefined, 5],
   ["4/5", "⏸", 7], ["0/1", "?", 7], ["1/3", "✗", 7], ["5/5", undefined, 5],
   ["12/40", undefined, 7], ["999/999", undefined, 9], ["100/120", "▶", 11],
+  ["1", "±", 5], ["123", "±", 7],
 ] as const
 
 test("capsule ink is optically centered with extra bottom breathing room", () => {
@@ -23,6 +24,22 @@ test("capsule ink is optically centered with extra bottom breathing room", () =>
     expect(pillTop, text).toBeLessThan(height - pillBottom)
     expect(Math.abs(measured.leftPad - measured.rightPad), text).toBeLessThanOrEqual(2)
     expect(Math.abs(measured.inkCenterY - centerY), text).toBeLessThanOrEqual(1.5)
+  }
+})
+
+test("left-aligned change chips draw a folded file with plus and minus before the digits", () => {
+  for (const height of [16, 24, 48, 96]) {
+    const width = height * 3, black = [0, 0, 0] as const
+    const pixels = rasterizeCapsule("42", "±", width, height, black, black, [0, 255, 0], [255, 0, 0], "left")
+    const columns = (channel: number) => Array.from({ length: width }, (_, x) => x).filter((x) =>
+      Array.from({ length: height }, (_, y) => pixels[(y * width + x) * 4 + channel]!).some((v) => v > 80))
+    const icon = columns(0), text = columns(1)
+    expect(icon.length).toBeGreaterThan(height * 0.22)
+    expect(icon.at(-1)!).toBeLessThan(text[0]!)
+    if (height < 48) continue
+    const runs = (x: number) => Array.from({ length: height }, (_, y) => pixels[(y * width + x) * 4]! > 100 ? "#" : ".").join("").match(/#+/g)
+    expect(runs(icon[Math.floor(icon.length * 0.4)]!)?.length).toBe(4) // top, plus, minus, bottom
+    if (height === 96) expect(runs(icon[Math.floor(icon.length * 0.74)]!)?.length).toBe(3) // diagonal, fold, bottom
   }
 })
 

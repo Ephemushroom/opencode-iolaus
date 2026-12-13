@@ -27,6 +27,7 @@ const EXPECTED_FALLBACKS: readonly (readonly [WorktreeIconKind, string])[] = [
   ["behind", "↓"],
   ["commit", "○"],
   ["error", "×"],
+  ["help", "?"],
 ]
 
 const ALL_KINDS = EXPECTED_FALLBACKS.map(([kind]) => kind)
@@ -62,7 +63,7 @@ function measureInk(pixels: Uint8Array, width: number, height: number, bg: reado
   }
 }
 
-test("worktree icon fallback table matches all 14 fixed BMP glyphs", () => {
+test("worktree icon fallback table matches all fixed BMP glyphs", () => {
   expect(Object.entries(WORKTREE_ICON_FALLBACK)).toEqual(EXPECTED_FALLBACKS.map(([kind, glyph]): [string, string] => [kind, glyph]))
   for (const [kind, glyph] of EXPECTED_FALLBACKS) {
     expect(WORKTREE_ICON_FALLBACK[kind]).toBe(glyph)
@@ -98,7 +99,7 @@ test("worktree icon canvas and square geometry reuse model-icon metrics across n
   expect(worktreeIconCanvas({ resolution: { width: 0, height: 100 }, terminalWidth: 30, terminalHeight: 6 })).toEqual({ width: 48, height: 48 })
 })
 
-test("all 14 custom SDF strokes are opaque, anti-aliased, pairwise distinct and unclipped in light and dark modes", () => {
+test("all custom SDF strokes are opaque, anti-aliased, pairwise distinct and unclipped in light and dark modes", () => {
   for (const dark of [false, true]) {
     const bg = dark ? [28, 30, 32] as const : [250, 250, 250] as const
     const fg = dark ? [224, 232, 242] as const : [32, 36, 40] as const
@@ -158,6 +159,19 @@ test("unusual cell ratios keep icons physically square and centered in available
       expect(Math.abs(ink.centerY - (height - 1) / 2), `${kind} ${width}x${height} centerY`).toBeLessThanOrEqual(1.5)
     }
   }
+})
+
+test("main marks, badges and arrows use successively smaller view boxes; help has a separate dot", () => {
+  const bg = [0, 0, 0] as const
+  const side = 96, { size } = worktreeIconGeometry(side, side)
+  const render = (kind: WorktreeIconKind) => rasterizeWorktreeIcon(kind, side, side, bg, [255, 255, 255])
+  for (const [kind, units, ratio] of [["help", 22, 0.89], ["layers", 22, 0.81], ["ahead", 18, 0.77]] as const) {
+    const ink = measureInk(render(kind), side, side, bg)
+    expect(Math.abs(ink.inkHeight - size * ratio * units / 24)).toBeLessThan(2)
+  }
+  const help = render("help")
+  const center = Array.from({ length: side }, (_, row) => help[(row * side + side / 2) * 4]! > 127 ? "#" : ".").join("")
+  expect(center.match(/#+/g)?.length).toBe(5) // ring, hook top, stem, dot, ring
 })
 
 test("prototype stroke invariants hold for mirrored arrows, commit ring, cross and layers-ready check", () => {

@@ -129,7 +129,7 @@ function lift<A>(nodeID: string | undefined, run: () => Promise<A>): Effect.Effe
   return Effect.tryPromise({ try: run, catch: (cause) => cause instanceof DagRunnerError ? cause : new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), ...(nodeID ? { nodeID } : {}), cause }) })
 }
 
-export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "title">, runName?: string): string {
+export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "title">, runName?: string, runID?: string): string {
   const title = node.title?.replace(/\s+/g, " ").trim() ?? ""
   const name = runName?.replace(/\s+/g, " ").trim() ?? ""
   const generic = !title || title.toLowerCase() === node.id.toLowerCase()
@@ -138,7 +138,10 @@ export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "tit
   const tagged = !generic && title.toLowerCase().endsWith(suffix.toLowerCase())
   const label = generic ? name : tagged ? title.slice(0, -suffix.length).trimEnd() : title
   const step = generic ? name ? ` · ${node.id}` : node.id : ` ${tagged ? title.slice(-suffix.length) : suffix}`
-  const prefix = "↳ "
+  const code = runID && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(runID)
+    ? [...runID.slice(-3)].map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠ"[parseInt(digit, 16)]).join("")
+    : ""
+  const prefix = `↳${code} `
   const available = 72 - [...prefix].length
   if ([...step].length > available) {
     const id = [...node.id]
@@ -400,7 +403,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       }
       if (switchedAgent) yield* switchAgent!({ sessionID, agent: Agent.ID.make(switchedAgent.to) })
       if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(model) })
-      yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName), metadata: { ...session.metadata,
+      yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName, input.runID), metadata: { ...session.metadata,
         ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}),
         iolaus_dag_run: input.runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, iolaus_execution_token: identity.token } as never,
         ...(permsChanged ? { permissions: targetPerms } : {}) })
@@ -512,7 +515,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
       const prompt = prefix + (entry ? input.prompt : composePrompt(input))
       const session = yield* ctx.session.create({
-        title: formatFlowSessionTitle(input.node, input.runName),
+        title: formatFlowSessionTitle(input.node, input.runName, input.runID),
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },

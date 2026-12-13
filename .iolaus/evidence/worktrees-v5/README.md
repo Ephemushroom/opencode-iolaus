@@ -1,0 +1,8 @@
+# Worktrees V5 · A (fixed right rail)
+
+The [collapsed list](light/02-collapsed.txt), [inspector](light/02-changes.txt), [legend](light/02-legend.txt) and [narrow layout](light/02-narrow.txt) are captures from OpenCode 2.5.1 under tmux, which uses text rather than pixel images. The combined Flow title and Worktrees changes passed `bun test` (1,306 tests across 66 files).
+
+- `bun run typecheck`, `bun run check:package`, `bun pm pack --dry-run` and Node import of an actual unpacked `dist/prompts.js` outside the checkout without `node_modules` passed. The temporary package was removed.
+- `IOLAUS_QA_CHROME_EVIDENCE=<render-dir> bun --preload @opentui/solid/preload tests/fixtures/homerepo-dialog-render.tsx` checked AA contrast, arrow columns with mixed digit counts, change chips, legend and details controls, narrow and wide layouts, image protocol changes and listener cleanup. The raster tests cover FileDiff geometry, padding, glyph placement and the smaller 2×1 marks.
+- `IOLAUS_QA_THEME=light node script/qa-tui-homerepo.mjs <fresh-dir>` and the dark variant each passed 11 checks. The [light](light/receipt.json) and [dark](dark/receipt.json) receipts record final bundle hashes, isolated HOME/XDG, unchanged host config and cleanup. The initial selection-color probe matched the first occurrence of the branch name in the inspector; the final check locates the selected list row by its marker.
+- `node script/qa-tui.mjs <fresh-dir>` and `node script/qa-tui-responsive.mjs <fresh-dir>` passed on the same build, with no surviving tracked processes. [Child titles](tui/receipt.json) show the existing local superscript change alongside this TUI change; both `plan1` and `execute` used `↳ᶠᵈ⁸` for the run ending in `fd8`.

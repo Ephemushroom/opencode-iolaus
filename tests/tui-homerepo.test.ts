@@ -4,6 +4,7 @@ import { createDagQuery, createHomeRepoQuery, type DagState, type HomeRepoState 
 import {
   bindingScopeLabel,
   compactBadges,
+  worktreeColumns,
   driftText,
   fitWorktreeBadges,
   hasRepoWarning,
@@ -336,21 +337,31 @@ describe("Home Repo filter, badges, grouping and selection", () => {
     expect([undefined, 0, 1, 1293, 10000].map(ahead => driftText(wt({ ahead }), "ahead", 4))).toEqual(["", "", "1", "1293", "999+"])
   })
 
-  test("compact badge fitting reserves icon, gap and overflow cells", () => {
+  test("fixed tracks reserve room for identifiers and keep drift widths independent of row contents", () => {
+    expect(worktreeColumns(148)).toEqual({ prefix: 6, digits: 4, drift: 7, gap: 0, status: 13 })
+    for (const width of [30, 31, 35, 38, 42, 48, 54, 61, 90, 148]) {
+      const { prefix, drift, gap, status } = worktreeColumns(width)
+      expect(width - prefix - status - 2 * drift - gap).toBeGreaterThanOrEqual(12)
+    }
+  })
+
+  test("compact badge fitting reserves the full FileDiff pill, gap and overflow cells", () => {
     const measure = (text: string) => Bun.stringWidth(text)
     const tags = [
       { kind: "file-diff", text: "19" },
       { kind: "link", text: "" },
       { kind: "clipboard", text: "" },
     ] as const
-    const wide = fitWorktreeBadges(tags, 10, measure)
+    const wide = fitWorktreeBadges(tags, 12, measure)
     expect(wide.visible.map((t) => t.kind)).toEqual(["link", "clipboard", "file-diff"])
     expect(wide.hidden).toBe(0)
 
-    const medium = fitWorktreeBadges(tags, 7, measure)
+    const medium = fitWorktreeBadges(tags, 9, measure)
     expect(medium.visible.map((t) => t.text)).toEqual(["19"])
     expect(medium.hidden).toBe(2)
     expect(medium.showHidden).toBe(true)
+    expect(fitWorktreeBadges(tags, 8, measure)).toEqual({ visible: [tags[0]], hidden: 2, showHidden: false })
+    expect(fitWorktreeBadges(tags.slice(0, 2), 8, measure, 0).hidden).toBe(0)
 
     const tiny = fitWorktreeBadges(tags, 3, measure)
     expect(tiny.visible).toEqual([])

@@ -1,0 +1,39 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃
+  ┃  Worktrees legend                                                                                                                                    ✕
+     ▣  Repository     The number next to the repo shows how many rows match the current filter.
+     ⌂  @root          This is the repo's main folder. It stays @root even on another branch.
+     ├  Linked         An extra checkout with its own files. It can be on a branch or detached.
+     ±  Local changes  For example, 2 means 2 uncommitted files, not lines. Each file counts once.
+     !  Warnings       Flags rows to check, such as uncommitted files, detached HEAD, or a stale binding.                                                   1
+     ×  Stale binding  Saved binding no longer matches its checkout or branch. Unbinding removes the record only.                                           ─
+     ○  HEAD           This checkout's current commit, compared against a local ref like origin/main without fetching.                                      s
+     ↑  Ahead          For example, ↑3 means 3 commits here are not in local origin/main yet.
+     ↓  Behind         Against local origin/main, ↓18 means 18 commits there are not here yet. Blank is 0, ? is unknown.
+     ⑂  HEAD included  Your local ref, such as origin/main, already includes HEAD. This cannot confirm a merged PR.
+     ∞  Task binding   Marks a checkout bound to a task like alerts, a plan, or a session. It tracks ownership only.
+     ▦  Worktree set   Worktrees grouped across repos for one task. Unbinding does not remove a worktree from the set.
+     ≡  Plan claim     A preparing or active plan has reserved this worktree. This is separate from a Git lock.
+        Bound          Filters to rows with a binding, plan claim, or active worktree set.
+     ✓  Worktrunk      Ready means Worktrunk is set up for new worktrees, not that files were copied.
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃  Esc back · ↑/↓ scroll · PgUp/PgDn page
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/o…/astra-63/.iolaus/evidence/worktrees-v5/light/sandbox-b5JzZb/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-b5JzZb/home-repo:main

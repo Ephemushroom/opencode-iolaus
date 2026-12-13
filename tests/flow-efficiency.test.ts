@@ -282,11 +282,12 @@ test.each([undefined, "ses_owner"])("native creation stamps only a supplied owne
 test.each(["reuse", "resume"])("native %s stamps legacy ownership, updates stale ownership and preserves omitted ownership", async (mode) => {
   for (const previousOwner of [undefined, "ses_previous"]) for (const ownerSessionID of [undefined, "ses_owner"]) {
     const host = nativeHost()
-    const source = await delivered(host, { ...initial("work"), ownerSessionID: previousOwner })
+    const runID = "12345678-1234-4567-89ab-012345678ca3"
+    const source = await delivered(host, { ...initial("work"), runID, ownerSessionID: previousOwner })
     const session = host.sessions.get(source.sessionID)!
     session.metadata.unrelated = "preserved"
     if (mode === "resume") session.outcome = "failed"
-    const input = { ...initial(mode === "reuse" ? "fix" : "work", "next"), ownerSessionID,
+    const input = { ...initial(mode === "reuse" ? "fix" : "work", "next"), runID, ownerSessionID,
       ...(mode === "reuse" ? { reuseSession: { fromNodeID: "work", ref: source } } : { attempt: 2, continueFrom: source }) }
     const ref = await Effect.runPromise(host.runner.start(input))
     await Effect.runPromise(host.runner.admit!(ref))
@@ -294,10 +295,10 @@ test.each(["reuse", "resume"])("native %s stamps legacy ownership, updates stale
     expect((await Effect.runPromise(host.runner.wait(ref))).payload).toEqual({ text: "current reply" })
     expect(ref.sessionID).toBe(source.sessionID)
     const expectedOwner = ownerSessionID ?? previousOwner
-    const metadata = { iolaus_dag_run: "run", iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt,
+    const metadata = { iolaus_dag_run: runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt,
       iolaus_execution_token: "next", unrelated: "preserved", ...(expectedOwner ? { owner_session_id: expectedOwner } : {}) }
     expect(host.calls.filter((call) => call.kind === "update")).toEqual([{ kind: "update", input: {
-      sessionID: source.sessionID, ...(mode === "reuse" ? { title: "↳ fix" } : {}), metadata,
+      sessionID: source.sessionID, ...(mode === "reuse" ? { title: "↳ᶜᵃ³ fix" } : {}), metadata,
     } }])
     expect(session.metadata).toEqual(metadata)
     expect(host.calls.filter((call) => call.kind === "create")).toHaveLength(1)
