@@ -98,7 +98,7 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
   const dir = "/p"
   const edit = (path: string) => ({ filePath: path, oldString: "a", newString: "b" })
   expect(denial("planner", "edit", edit(".iolaus/plans/x/spec.md"), dir)).toBeUndefined()
-  for (const path of ["CONTEXT.md", "CONTEXT-MAP.md", "docs/adr/0001-x.md", "src/ordering/CONTEXT.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "domain/GLOSSARY.md", "src/domain/GLOSSARY-MAP.md"]) {
+  for (const path of ["CONTEXT.md", "CONTEXT-MAP.md", "docs/adr/0001-x.md", "src/ordering/CONTEXT.md", "src/domain/docs/adr/0001-x.md", "GLOSSARY.md", "GLOSSARY-MAP.md", "domain/GLOSSARY.md", "src/domain/GLOSSARY-MAP.md"]) {
     for (const policy of ["planner", "planning"] as const) expect(denial(policy, "write", edit(path), dir)).toBeUndefined()
   }
   for (const path of ["../GLOSSARY.md", "../other/GLOSSARY-MAP.md", "GLOSSARY.md.ts", "src/GLOSSARY-MAP.md.bak"]) expect(denial("planner", "write", edit(path), dir)).toMatch(/read-only/)

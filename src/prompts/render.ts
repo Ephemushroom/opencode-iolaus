@@ -14,7 +14,7 @@ import hyperplanModePrompt from "./modes/hyperplan.md" with { type: "text" }
 import { resolvePromptIdiom, resolvePromptLane } from "./routing/lanes"
 import { buildSisyphusPromptForModel } from "./agents/sisyphus/route"
 import { CATEGORY_DESCRIPTIONS, type AgentName, type CategoryName, type ModeName } from "./catalog"
-import { nativeBindings, NATIVE_ROUTING_GATE } from "./native-bindings"
+import { nativeBindings, NATIVE_ROUTING_GATE, type DelegationContract, type ToolAccess } from "./native-bindings"
 import { MASS_ULW_MODE_PROMPT, TEAM_DAG_MODE_PROMPT } from "./modes/mode-dag"
 
 export interface PromptContext {
@@ -86,7 +86,8 @@ export function renderMode(mode: ModeName, model: string, agent?: AgentName): st
   return ultraworkPromptVariants[variant]
 }
 
-export function bindNative(prompt: string, homeText?: string, options: { readonly routing?: boolean; readonly delegation?: boolean } = {}): string {
-  const routing = options.routing ? `\n\n${NATIVE_ROUTING_GATE}` : ""
-  return `${prompt}${routing}\n\n${nativeBindings(options.delegation ?? true)}${homeText ? `\n${homeText}` : ""}`
+export function bindNative(prompt: string, homeText?: string, options: { readonly routing?: boolean; readonly delegation?: DelegationContract; readonly access?: ToolAccess } = {}): string {
+  const { delegation = true, access, routing } = options
+  const gate = routing && (delegation === true || delegation === "full") ? `\n\n${NATIVE_ROUTING_GATE}` : ""
+  return `${prompt}${gate}\n\n${nativeBindings(delegation, access)}${homeText ? `\n${homeText}` : ""}`
 }

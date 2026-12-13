@@ -7,7 +7,7 @@
  */
 
 import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
-import { identifyModel, resolvePromptIdiom } from "../../routing/lanes"
+import { identifyModel, resolvePromptIdiom, resolvePromptLane } from "../../routing/lanes"
 import type { AvailableAgent, AvailableTool, AvailableSkill, AvailableCategory } from "../../sections/dynamic-agent-prompt-builder"
 import { buildAgentIdentitySection } from "../../sections/dynamic-agent-prompt-builder"
 
@@ -16,13 +16,14 @@ import { buildHephaestusPrompt as buildGpt54Prompt } from "./gpt-5-4"
 import { buildGpt55HephaestusPrompt as buildGpt55Prompt } from "./gpt-5-5"
 import { buildGpt56HephaestusPrompt as buildGpt56Prompt } from "./gpt-5-6"
 import { buildGpt6AstraHephaestusPrompt as buildGpt6AstraPrompt } from "./gpt-6-astra"
+import { buildGpt63AstraHephaestusPrompt } from "./gpt-6-3-astra"
 import { buildClaudeHephaestusPrompt as buildClaudePrompt } from "./claude"
 import { buildGeminiHephaestusPrompt } from "./gemini"
 
 const GPT_5_4_RE = /^gpt-5[.-]4(?:$|[.-])/i;
 const HOSTED_VENDOR_PREFIX_RE = /^(?:[^./]+\.)+(gpt-5[.-].*)$/i;
 
-export type HephaestusPromptSource = "claude" | "gemini" | "gpt-6-astra" | "gpt-5-6" | "gpt-5-5" | "gpt-5-4" | "gpt";
+export type HephaestusPromptSource = "claude" | "gemini" | "gpt-6-astra" | "gpt-6-3-astra" | "gpt-5-6" | "gpt-5-5" | "gpt-5-4" | "gpt";
 
 function extractModelName(model: string): string {
   const afterProvider = model.includes("/") ? (model.split("/").pop() ?? model) : model;
@@ -33,12 +34,9 @@ export function getHephaestusPromptSource(
   model?: string,
 ): HephaestusPromptSource {
   if (model && resolvePromptIdiom(model) === "google") return "gemini";
+  const lane = model && resolvePromptLane(model)?.lane;
+  if (lane === "gpt-6-astra" || lane === "gpt-6-3-astra") return lane;
   if (!model || identifyModel(model).vendor === "anthropic" || !isGptModel(model)) return "claude";
-  // Astra keeps its own prompt: its documented behavior differs from 5.6 in the
-  // places this body depends on (when it stops, and how it reads boundaries).
-  if (model && identifyModel(model).className === "astra") {
-    return "gpt-6-astra";
-  }
   if (model && (isGpt5_6Model(model) || isGpt6Model(model))) {
     return "gpt-5-6";
   }
@@ -70,6 +68,9 @@ export function buildDynamicHephaestusPrompt(ctx?: HephaestusContext): string {
 
   let basePrompt: string;
   switch (source) {
+    case "gpt-6-3-astra":
+      basePrompt = buildGpt63AstraHephaestusPrompt(model, agents, tools, skills, categories);
+      break;
     case "claude":
       basePrompt = buildClaudePrompt(model ?? "an unspecified model", agents, tools, skills, categories);
       break;

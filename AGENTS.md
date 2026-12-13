@@ -504,16 +504,14 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   with caller inspection and compile checks for renames. Remote servers connect after startup, so the
   system-prompt catalog rendered for the first turn may lag; the runtime
   `search()` catalog is the authority.
-- Specialist permissions follow OMO's agent catalog as per-agent deny lists on
-  top of the host default (`DENIED` in `src/host/registration.ts`): oracle, explore
-  and librarian deny `edit`, `subagent` and the shared `iolaus_flow` permission (hiding all seven Flow tools); metis and momus deny
-  only `edit`; multimodal-looker allows only `read`. Shell stays allowed, so
-  read-only is the prompt's contract, as in OMO. Host names: `edit` covers
-  edit/write/patch, `subagent` is OMO's `task`. The host default is not a
-  meaningful boundary on its own (2.1.4 and later seed a catch-all `*` allow), so
-  librarian states its boundary explicitly: `external_directory: *` with
-  `ask`, then `allow` for its temporary clone root (`$TMPDIR/iolaus-gh-*`).
-  Plugin tools cannot raise a prompt, so only an explicit `allow` passes.
+- `src/host/permissions.ts` owns six capability profiles and their native delegation contracts:
+  orchestrator (sisyphus/hephaestus/atlas), planner (prometheus), worker (junior and all categories),
+  delegating-advisor (metis/momus), readonly-specialist (oracle/explore/librarian), media-reader (multimodal-looker).
+  Workers deny both `subagent` and `iolaus_flow`; advisors allow native subagents only, with no Flow tools or
+  Flow guidance. Readonly specialists deny edit and all delegation; media-reader allows only `read`.
+  Shell remains allowed except for planner/media-reader, so read-only shell use remains a prompt contract.
+  Host `edit` covers edit/write/patch. All non-media profiles allow read-only `gh` and clone-root access;
+  no profile adds a blanket external-directory ask. Plugin tools require an explicit `allow`.
 - `src/gh/` registers a read-only `gh` Code Mode namespace when a `gh` binary
   answers `--version` and `gh auth status` shows a login (`IOLAUS_GH_BIN`, then
   PATH, then common prefixes; `gh: false` disables). Twelve tools: searchCode,
@@ -522,8 +520,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   ref, hex sha, relative in-repo path), no shell and no `gh api`, so no write
   subcommand is reachable. `clone` is depth-limited into `$TMPDIR/iolaus-gh-*`;
   log/blame/show accept only paths under that root. All tools carry permission
-  `gh`; only librarian is allowed it, plus `external_directory` on the clone
-  root so native read/grep can read clones. gh is for known repositories,
+  `gh`; all non-media profiles allow it, plus `external_directory` on raw and realpath
+  temp clone roots from `ghCloneDirectoryPatterns()` so native read/grep can read clones on macOS too. gh is for known repositories,
   issues, PRs and history; grep_app remains the wide regex code search.
 - `src/verify/` hooks `tool.hook("execute.after")` for `edit`, `write` and
   `patch`. After a completed mutation it runs the project's checkers on the
@@ -693,7 +691,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Prometheus and Sisyphus, so every Iolaus primary is refused it.
 - `src/roles/` owns the four primaries' roles, enforced in code. `tool.hook("execute.before")`
   resolves a policy per call (`guard.ts`): Prometheus is `planner` (writes only
-  `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`; no shell; only the
+  paths in `guard.ts`'s `PLANNER_WRITE_GLOBS`, shared with static edit rules: plans, root context/map,
+  nested CONTEXT.md, root/nested glossary/map and docs/adr; no shell; only the
   `hyperplan` template), a session a planner started is `planning` (same, plus no
   applied codemods; recorded from the `<iolaus-planning>` notice the guard appends
   to its subagent and DAG node prompts), Atlas is `atlas-unbound` (read only) until

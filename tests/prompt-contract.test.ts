@@ -8,12 +8,18 @@ import { composeContext } from "../src/host/context"
 import { parseOptions } from "../src/config/options"
 import { agentMarker, categoryMarker } from "../src/host/registration"
 import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
+import { astraSpecialists } from "../src/prompts/sections/astra-specialists"
 import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
 import { buildGeminiSisyphusPrompt } from "../src/prompts/agents/sisyphus/gemini"
 import { buildGeminiHephaestusPrompt } from "../src/prompts/agents/hephaestus/gemini"
 import { buildDynamicHephaestusPrompt, getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
 import { buildSisyphusJuniorPrompt, getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
 import { buildGpt6AstraSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-6-astra"
+import { buildGpt63AstraSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-6-3-astra"
+import { buildGpt63AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-3-astra"
+import { buildGpt63AstraHephaestusPrompt } from "../src/prompts/agents/hephaestus/gpt-6-3-astra"
+import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
+import { buildGpt6AstraHephaestusPrompt } from "../src/prompts/agents/hephaestus/gpt-6-astra"
 import { buildGpt55SisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-5-5"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
 import { buildDelegationTable, buildParallelDelegationSection } from "../src/prompts/sections/dynamic-agent-core-sections"
@@ -28,7 +34,7 @@ import { homerepoSkill } from "../src/skills"
 import { PLAN_FORMAT } from "../src/config/plan-format"
 import { ROLE_CONTRACTS } from "../src/roles/contract"
 import { MUTATION_TOOLS } from "../src/config/verification"
-import { ORACLE_PROMPT_METADATA } from "../src/prompts/agents/specialists/oracle"
+import { ASTRA_63_ORACLE_METADATA, ORACLE_PROMPT_METADATA } from "../src/prompts/agents/specialists/oracle"
 import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
 import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
 
@@ -68,9 +74,10 @@ function expectNoAbsentTools(text: string, where: string, goalOwner = false) {
 const GEMINI_MODELS = ["google/gemini-4", "bryan/gemini-4-neon", "bryan/gemini-4-hydrogen", "bryan/gemini-4-carbon"]
 
 const CONTRACT_MODELS = [
+  "openai/gpt-5.3-codex", "openai/gpt-6.2-astra",
   "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
   "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-5.6", "openai/gpt-6-astra",
-  "openai/gpt-6.2-sol", ...GEMINI_MODELS, "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
+  "openai/gpt-6.3-astra", "openai/gpt-6.2-sol", ...GEMINI_MODELS, "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
   "moonshot/kimi-k3", "zhipu/glm-5.2", "custom/deepseek-v4", "custom/unknown-model",
 ]
 
@@ -84,26 +91,39 @@ for (const model of CONTRACT_MODELS) {
       session: { get: () => Effect.succeed({ parentID: undefined, metadata: {} }) },
     } as never as Parameters<typeof composeContext>[1]
     const options = parseOptions({})
-    const compose = async (name: string, marker: string, mode?: typeof MODE_NAMES[number]) => {
+    const compose = async (name: string, marker: string, mode?: typeof MODE_NAMES[number], scheduledChild = false) => {
       const event: SessionContext = {
         sessionID: Session.ID.make("ses_contract"), agent: Agent.ID.make(name), model: Model.Ref.parse(model),
         system: [{ type: "text", text: marker }],
         messages: mode ? [{ role: "user", content: [{ type: "text", text: `${modeMarker(mode)}\nVerify the requested change.` }] }] : [],
-        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "flow_inspect", "flow_control"]
+        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "flow_inspect", "flow_control", "question", "iolaus_ask"]
           .map((name) => [name, { description: name, input: { type: "object" as const } }])), options: {},
       }
-      await Effect.runPromise(composeContext(event, catalogs, options))
+      await Effect.runPromise(composeContext(event, {
+        ...catalogs, flowChild: { scheduledChild, askAvailable: scheduledChild, drainingQuestion: false },
+      }, options))
       const text = event.system.map((part) => part.text).join("\n")
       expect(text).toContain("<iolaus-native-contract>")
       expectNoAbsentTools(text, `composed ${name}/${mode ?? "agent"}/${model}`, name === "hephaestus")
+      if (name === "sisyphus-junior" || CATEGORY_NAMES.some((category) => category === name)) {
+        const denied = /\b(?:sub-?agents?|oracle|librarian|explore agents?|research children|tools\.flow\.|iolaus_flow|flow_(?:inspect|control)|(?:get|create|update)_goal|(?:opencode[._])?session[._]interrupt)\b/i
+        expect({ name, scheduledChild, match: text.match(denied)?.[0] }).toEqual({ name, scheduledChild, match: undefined })
+        expect(text.includes("ESCALATE: deep-high")).toBe(name === "deep-low")
+        expect(text.includes("<iolaus-flow-child>")).toBe(scheduledChild)
+        expect(text.includes("iolaus_ask")).toBe(scheduledChild)
+        expect("iolaus_ask" in event.tools).toBe(scheduledChild)
+        expect("question" in event.tools).toBe(!scheduledChild)
+      }
     }
     for (const name of AGENT_NAMES) {
       expectNoAbsentTools(renderAgent(name, { model }), `agent ${name}/${model}`)
       await compose(name, agentMarker(name))
+      if (name === "sisyphus-junior") await compose(name, agentMarker(name), undefined, true)
     }
     for (const name of CATEGORY_NAMES) {
       expectNoAbsentTools(renderCategory(name, model), `category ${name}/${model}`)
       await compose(name, categoryMarker(name))
+      await compose(name, categoryMarker(name), undefined, true)
     }
     for (const mode of MODE_NAMES) {
       expectNoAbsentTools(renderMode(mode, model, "sisyphus"), `mode ${mode}/${model}`)
@@ -291,6 +311,19 @@ test("native contracts distinguish native interrupts, Flow cancellation and mode
   expect(media).not.toContain("Never call tools")
 })
 
+test("subagent-only bindings provide native child guidance without Flow contracts", () => {
+  const contract = nativeBindings("subagent-only")
+  expect(contract).toContain("subagent({agent, description, prompt, sessionID?})")
+  expect(contract).toContain("skill({id})")
+  expect(contract).toContain("own direct native child")
+  expect(contract).toContain("tier boundaries")
+  expect(contract).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|sessionFrom|stages|gates|steering|rescue/)
+  expect(bindNative("prompt", undefined, { delegation: "subagent-only" })).toBe(`prompt\n\n${contract}`)
+  expect(nativeBindings()).toBe(nativeBindings(true))
+  expect(nativeBindings("full")).toBe(nativeBindings(true))
+  expect(nativeBindings("none")).toBe(nativeBindings(false))
+})
+
 test("every Sisyphus family receives the flow rule and no dead tool", () => {
   for (const model of CONTRACT_MODELS) {
     const prompt = buildSisyphusPromptForModel(model, [], [], [], [])
@@ -427,6 +460,63 @@ test("Gemini Hephaestus receives the native worker body and shared capabilities"
 test("legacy parallel pressure contributes nothing for any model family", () => {
   for (const model of [...CONTRACT_MODELS, "custom/unknown-model"]) {
     expect(buildParallelDelegationSection(model, [{ name: "deep-low", description: "Implementation" }])).toBe("")
+  }
+})
+
+test("Astra 6.3 adapts only the built-in Oracle triggers, preserving caller metadata", () => {
+  const builtin = { name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }
+  const custom = { ...builtin, metadata: { ...ORACLE_PROMPT_METADATA, triggers: [] } }
+  const [adapted, unchanged] = astraSpecialists([builtin, custom])
+  expect(adapted.metadata).toBe(ASTRA_63_ORACLE_METADATA)
+  expect(unchanged).toBe(custom)
+  expect(builtin.metadata).toBe(ORACLE_PROMPT_METADATA)
+})
+
+test("Astra 6.3 selects independent builders with live catalogs and requested model identity", () => {
+  const agents = [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }]
+  const categories = [{ name: "quick", description: "Scoped implementation" }]
+  const skills: AvailableSkill[] = [{ name: "project-verification", description: "Project checks", location: "project" }]
+  for (const [model, identity] of [
+    ["proxy-codex/gpt-6.3-astra#high", "GPT-6.3 Astra"],
+    ["azure/GPT-6-3-ASTRA-FAST", "GPT-6.3 Astra"],
+    ["gateway/us.openai.gpt-6.4-astra", "GPT-6.4 Astra"],
+    ["gpt-7-astra", "GPT-7 Astra"],
+  ]) {
+    const ctx = { model, agents, categories, skills }
+    const lead = renderAgent("sisyphus", ctx)
+    const worker = renderAgent("hephaestus", ctx)
+    const junior = renderAgent("sisyphus-junior", ctx)
+    expect(lead).toBe(buildGpt63AstraSisyphusPrompt(model, agents, [], skills, categories))
+    expect(worker).toEndWith(buildGpt63AstraHephaestusPrompt(model, agents, [], skills, categories))
+    expect(junior).toBe(buildGpt63AstraSisyphusJuniorPrompt(undefined, model))
+    expect(lead).not.toContain(buildGpt6AstraSisyphusPrompt(model, agents, [], skills, categories))
+    expect(worker).not.toContain(buildGpt6AstraHephaestusPrompt(model, agents, [], skills, categories))
+    expect(junior).not.toContain(buildGpt6AstraSisyphusJuniorPrompt(undefined, model))
+    for (const text of [lead, worker, junior]) expect(text).toContain(identity)
+    for (const text of [lead, worker]) expect(text).toContain(buildDelegationTable(astraSpecialists(agents)))
+    expect(lead).toContain(buildCategorySkillsDelegationGuide(categories, skills))
+    expect(worker).toContain(buildCategorySkillsDelegationGuide(categories, skills, { worker: true }))
+    expect(lead).toContain(buildIolausFlowSection())
+    expect(worker).not.toMatch(/tools\.flow\.|flow_inspect|flow_control/)
+    expect(() => buildSisyphusJuniorPrompt(model, "file://task.md")).toThrow("inline text")
+  }
+})
+
+test("Astra Junior and every category retain worker-only permissions and append contracts", () => {
+  for (const model of ["gpt-6-astra", "proxy-codex/gpt-6.2-astra", "openai/gpt-6.3-astra", "azure/gpt-6-4-astra"]) {
+    const junior = renderAgent("sisyphus-junior", { model })
+    expect(junior).toContain(buildIolausFlowSection({ worker: true }))
+    const prompts = CATEGORY_NAMES.map((name) => {
+      const prompt = renderCategory(name, model)
+      expect(prompt).toStartWith(`${junior}\n\n<Category_Context name="${name}">`)
+      expect(prompt).toEndWith("</Category_Context>")
+      return prompt
+    })
+    for (const prompt of [junior, ...prompts]) {
+      expect(bindNative(prompt, undefined, { delegation: false })).not.toMatch(
+        /subagent|oracle|research child|tools\.flow\.|flow_inspect|flow_control|(?:get|create|update)_goal|session\.interrupt/i,
+      )
+    }
   }
 })
 

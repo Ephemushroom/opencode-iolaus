@@ -130,10 +130,13 @@ const SCENARIOS = [
   { name: "gpt-6-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra" },
   { name: "gpt-5-5", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", skillMapping: true },
   { name: "hephaestus-astra", agent: "hephaestus", model: "openai/gpt-6-astra", expectName: "Astra" },
-  ...["6", "6.2"].map((version) => ({
+  ...["6", "6.2", "6.3"].map((version) => ({
     name: `junior-${version}-astra`, agent: "sisyphus-junior", model: `openai/gpt-${version}-astra`,
     expectName: `GPT-${version} Astra`, identity: true, astraJunior: true,
   })),
+  { name: "audit-astra-63-owner", agent: "sisyphus", model: "proxy-codex/gpt-6.3-astra", audit: "owner", astra63: true },
+  { name: "audit-astra-63-goal", agent: "hephaestus", model: "proxy-codex/gpt-6.3-astra", audit: "goal", astra63: true },
+  { name: "audit-astra-63-category", agent: "deep-low", category: "deep-low", model: "proxy-codex/gpt-6.3-astra", audit: "worker", astra63: true },
   ...["sisyphus", "hephaestus"].flatMap((agent) => ["Astra", "Sol"].map((family) => ({
     name: `${agent}-6-2-${family.toLowerCase()}`, agent,
     model: `openai/gpt-6.2-${family.toLowerCase()}`, expectName: `GPT-6.2 ${family}`, identity: true,
@@ -162,6 +165,10 @@ const SCENARIOS = [
     name: `atlas-${model.split("/")[1]}`, agent: "atlas", model, expectName: "Atlas",
   })),
   { name: "audit-astra-oracle", agent: "oracle", model: "proxy-codex/gpt-6.2-astra", audit: "adviser" },
+  ...["momus", "metis"].map((agent) => ({ name: `audit-${agent}`, agent, model: "openai/gpt-5.5", audit: "delegating-advisor" })),
+  ...["gpt-5", "gpt-5.4", "gpt-5.5", "gpt-6.2-sol", "claude-opus-5-5"].map((id) => ({
+    name: `audit-worker-${id}`, agent: "quick", category: "quick", model: `openai/${id}`, audit: "worker",
+  })),
   { name: "audit-fable-owner", agent: "sisyphus", model: "proxy-cc/claude-fable-5-2", audit: "owner" },
   { name: "audit-fable-planner", agent: "prometheus", model: "proxy-cc/claude-fable-5-2", audit: "planner" },
   { name: "audit-opus-owner", agent: "sisyphus", model: "proxy-cc/claude-opus-5-5", audit: "owner", opus: true },
@@ -182,10 +189,29 @@ const DELEGATION_TOOLS = ["subagent", "flow_inspect", "flow_control"]
 function checkAuditTurn(scenario, { tools, instructions }) {
   const body = instructions.split("<iolaus-native-contract>")[0]
   const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1] ?? ""
+  if (scenario.astra63) {
+    const role = scenario.category ? "sisyphus-junior" : scenario.agent
+    assert.ok(body.split("\n").some((line) => line.toLowerCase().startsWith(`you are ${role},`) && line.includes("GPT-6.3 Astra")), "wrong Astra role or identity")
+    assert.ok(tools.includes("patch"), "GPT edit tool missing")
+    if (scenario.category === "deep-low") assert.ok(body.includes("ESCALATE: deep-high"), "category escalation contract missing")
+  }
   assert.ok(tools.includes("read"), "the agent was not advertised the read tool")
   assert.ok(!tools.some((tool) => /^lsp_\w+$/.test(tool)), "unexpected LSP tool advertised")
   if (scenario.agent !== "hephaestus") assert.ok(!tools.some((tool) => /^(?:get_goal|create_goal|update_goal)$/.test(tool)), "unexpected goal tool advertised")
   switch (scenario.audit) {
+    case "delegating-advisor":
+      assert.ok(tools.includes("subagent"), "advisor lacks native delegation")
+      assert.ok(![...TOOL_EDITS, "flow_inspect", "flow_control"].some((tool) => tools.includes(tool)), "advisor advertised edits or Flow")
+      assert.ok(binding.includes("subagent({agent, description, prompt, sessionID?})"), "advisor lacks native child guidance")
+      assert.doesNotMatch(binding, /flow_inspect|flow_control|tools\.flow\.|sessionFrom|stages|gates|steering|rescue/)
+      assert.doesNotMatch(body, /flow_inspect|flow_control|tools\.flow\./)
+      assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
+      break
+    case "goal":
+      assert.ok(body.includes("<iolaus-goal-loop>"), "top-level goal contract missing")
+      assert.ok(tools.includes("update_goal"), "goal completion tool missing")
+      assert.doesNotMatch(body, /<Iolaus_Flow>|<iolaus-delegation-routing>/)
+      break
     case "adviser":
       assert.match(body, /\bYou are Oracle\b/i)
       assert.doesNotMatch(body, /\bGPT[- ]\d/i)
@@ -214,7 +240,7 @@ function checkAuditTurn(scenario, { tools, instructions }) {
       assert.ok(DELEGATION_TOOLS.every((tool) => tools.includes(tool)), "owner delegation surface is incomplete")
       break
     case "worker":
-      assert.match(body, /\bYou are Sisyphus-Junior\b/i)
+      assert.match(body, /\bSisyphus-Junior\b/i)
       const category = body.match(/<Category_Context name="([^"]+)">/)?.[1]
       assert.equal(category, scenario.category)
       if (category === "visual-engineering") {
@@ -228,11 +254,12 @@ function checkAuditTurn(scenario, { tools, instructions }) {
         assert.match(contract, /requested language.*code identifiers/)
         assert.match(contract, /verifying every named path.*repository or primary sources/)
       }
-      assert.ok(!tools.includes("subagent"), "worker was advertised native delegation")
+      assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "worker was advertised delegation")
+      assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
-       assert.doesNotMatch(body, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
-        assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
-       break
+      assert.doesNotMatch(body, /\b(?:sub-?agents?|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/i)
+      assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+      break
     case "autonomous-worker":
       assert.match(body, /\bYou are Hephaestus\b/)
       assert.ok(body.includes("# Completion") && body.includes("# Verification and recovery"), "Gemini worker body missing")
@@ -363,7 +390,9 @@ try {
         assert.ok(body.includes("Do not create a flow of your own"))
         assert.ok(body.includes("Use `patch` for file edits"))
         assert.ok(tools.includes("patch"))
-        assert.doesNotMatch(body, /tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
+        assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "Junior was advertised delegation")
+        assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
+        assert.doesNotMatch(body, /\bsubagent\b|tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
       }
     })
 

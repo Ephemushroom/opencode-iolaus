@@ -56,6 +56,26 @@ test("GPT-6.2 resolves to the retained prompt families", () => {
   }
 })
 
+test("Astra 6.3 uses the nearest class version across aliases without taking adjacent models", () => {
+  for (const [model, version] of [
+    ["openai/gpt-6.3-astra", [6, 3]], ["azure/GPT-6-3-ASTRA-fast", [6, 3]],
+    ["proxy-codex/gpt-6.3-astra#high", [6, 3]], ["gateway/us.openai.gpt-6.10-astra", [6, 10]],
+    ["gpt-7-astra", [7]],
+  ] as const) {
+    expect(identifyModel(model)).toMatchObject({ vendor: "openai", className: "astra", version })
+    expect(resolvePromptLane(model)).toMatchObject({ lane: "gpt-6-3-astra", version: [6, 3] })
+    expect(getHephaestusPromptSource(model)).toBe("gpt-6-3-astra")
+    expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-6-3-astra")
+  }
+  for (const suffix of ["", "-sol", "-luna", "-terra", "-astral"]) {
+    const model = `openai/gpt-6.3${suffix}`
+    expect(resolvePromptLane(model)?.lane).toBe("gpt-5-5")
+    expect(getHephaestusPromptSource(model)).toBe("gpt-5-6")
+    expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-5-5")
+    expect(renderAgent("sisyphus", { model })).toBe(buildGpt55SisyphusPrompt(model, []))
+  }
+})
+
 test("prompt lanes resolve by vendor, class and nearest version inside the class", () => {
   const lane = (model: string) => resolvePromptLane(model)?.lane
   // Anthropic classes keep their own prompt and pick the newest version at or below.

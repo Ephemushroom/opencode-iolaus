@@ -45,7 +45,8 @@ function isWindowsPath(value: string): boolean {
 }
 
 function stablePath(file: string, workdir: string): string {
-  if (isWindowsPath(file) || isWindowsPath(workdir)) {
+  // An absolute POSIX workdir may contain literal drive-like filenames.
+  if (isWindowsPath(workdir) || (!posix.isAbsolute(workdir) && isWindowsPath(file))) {
     const root = win32.resolve(workdir);
     const absolute = win32.resolve(root, file);
     const relative = win32.relative(root, absolute);

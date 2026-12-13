@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, sep } from "node:path"
+import { tmpdir } from "node:os"
 import { Agent, Model } from "@opencode/plugin"
 import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
@@ -23,6 +24,9 @@ import { metisPromptMetadata } from "../src/prompts/agents/specialists/metis"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
 import { type AgentPromptMetadata } from "../src/prompts/sections/metadata"
 import { homerepoSkill } from "../src/skills"
+import { capabilityProfile, agentPermissionRules, categoryPermissionRules, delegationContractFor } from "../src/host/permissions"
+import { PLANNER_WRITE_GLOBS, plannerWritable } from "../src/roles/guard"
+import { GOAL_TOOL_NAMES } from "../src/roles/goal"
 
 function registry() {
   const agents = new Map<string, ReturnType<AgentEditor["list"]>[number]>()
@@ -60,7 +64,7 @@ test("registrations keep native agents and user definitions, and take over only 
   expect([...fixture.agents.values()]).toEqual(once)
 })
 
-test("specialists follow OMO's per-agent deny lists", async () => {
+test("specialists keep read-only execution and profile delegation boundaries", async () => {
   const fixture = registry()
   await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
   const permission = (name: string, action: string) => evaluate(action, "*", fixture.agents.get(name)!.permissions)
@@ -80,6 +84,55 @@ test("specialists follow OMO's per-agent deny lists", async () => {
     expect({ name, interrupt: permission(name, SESSION_INTERRUPT_TOOL) }).toEqual({ name, interrupt: "deny" })
   }
   for (const name of ["sisyphus", "hephaestus", "atlas"]) expect(permission(name, SESSION_INTERRUPT_TOOL)).toBe("allow")
+})
+
+test("all 20 roles follow the capability permission matrix", async () => {
+  const fixture = registry()
+  await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
+  // Expected values are independent of the production profile table.
+  const rows = [
+    ...["sisyphus", "hephaestus", "atlas"].map((id) => [id, "orchestrator", true, true, true, true, true, true, "full"] as const),
+    ["prometheus", "planner", false, false, true, true, true, false, "full"],
+    ...["sisyphus-junior", ...CATEGORY_NAMES].map((id) => [id, "worker", true, true, false, false, true, false, "none"] as const),
+    ...["metis", "momus"].map((id) => [id, "delegating-advisor", false, true, true, false, true, false, "subagent-only"] as const),
+    ...["oracle", "explore", "librarian"].map((id) => [id, "readonly-specialist", false, true, false, false, true, false, "none"] as const),
+    ["multimodal-looker", "media-reader", false, false, false, false, false, false, "none"],
+  ] as const
+  expect(rows).toHaveLength(20)
+  expect(rows.map(([id]) => id).sort()).toEqual([...AGENT_NAMES, ...CATEGORY_NAMES].sort())
+  for (const [rawID, profile, edit, shell, subagent, flow, gh, interrupt, delegation] of rows) {
+    const id = rawID as AgentName | typeof CATEGORY_NAMES[number]
+    const own = (AGENT_NAMES as readonly string[]).includes(id) ? agentPermissionRules(id as AgentName) : categoryPermissionRules(id as typeof CATEGORY_NAMES[number])
+    const rules = fixture.agents.get(id)!.permissions
+    expect(rules.slice(-own.length)).toEqual(own)
+    expect(capabilityProfile(id)).toBe(profile)
+    expect(delegationContractFor(id)).toBe(delegation)
+    for (const [action, allowed] of [["edit", edit], ["shell", shell], ["subagent", subagent], [FLOW_PERMISSION, flow], ["gh", gh], [SESSION_INTERRUPT_TOOL, interrupt], ...GOAL_TOOL_NAMES.map((tool) => [tool, id === "hephaestus"] as const)] as const) {
+      expect({ id, action, effect: evaluate(action, "*", rules) }).toEqual({ id, action, effect: allowed ? "allow" : "deny" })
+    }
+    const baseline = [{ action: "*", resource: "*", effect: "allow" as const }, { action: "external_directory", resource: "*", effect: "ask" as const }, ...own]
+    for (const root of [tmpdir(), realpathSync(tmpdir())]) {
+      expect(evaluate("external_directory", join(root, "iolaus-gh-abc/repo/src/a.ts"), baseline)).toBe(gh ? "allow" : "deny")
+    }
+    expect(evaluate("external_directory", "/unrelated/source", baseline)).toBe(gh ? "ask" : "deny")
+    expect(own).not.toContainEqual({ action: "external_directory", resource: "*", effect: "ask" })
+    expect(evaluate("read", "*", rules)).toBe("allow")
+    // Allowed host capabilities stay inherited rather than pushing wildcard allows that could shadow finer host rules.
+    const guardedHost = [{ action: "*", resource: "*", effect: "allow" as const }, { action: "edit", resource: "*.env", effect: "ask" as const }, { action: "shell", resource: "rm *", effect: "ask" as const }, ...own]
+    if (edit) expect(evaluate("edit", ".env", guardedHost)).toBe("ask")
+    if (shell) expect(evaluate("shell", "rm -rf /tmp/x", guardedHost)).toBe("ask")
+  }
+})
+
+test("Prometheus static edit globs share plannerWritable's in-project policy", () => {
+  const rules = agentPermissionRules("prometheus")
+  expect(rules.filter((rule) => rule.action === "edit" && rule.effect === "allow").map((rule) => rule.resource)).toEqual([...PLANNER_WRITE_GLOBS])
+  for (const path of [
+    ...PLANNER_WRITE_GLOBS.map((glob) => glob.replace("**/", "src/domain/").replace("*", "plan/spec.md")),
+    "src/CONTEXT.md", "src/domain/docs/adr/0001.md", "src/a.ts", "src/CONTEXT-MAP.md", "GLOSSARY.md.ts", ".iolaus/plans-other/spec.md",
+  ]) expect({ path, static: evaluate("edit", path, rules) === "allow" }).toEqual({ path, static: plannerWritable("/project", path) })
+  for (const path of ["", ".", "../GLOSSARY.md", "..notes/GLOSSARY.md", "/outside/CONTEXT.md"]) expect(plannerWritable("/project", path)).toBe(false)
+  if (sep === "/") expect(plannerWritable("/project", "docs\\adr\\example.ts")).toBe(false)
 })
 
 const catalogs = {
@@ -107,17 +160,25 @@ test("request model selects prompt while tools, model and other system parts are
   }
 })
 
-test("non-delegating agents receive native bindings without delegation guidance", async () => {
+test("composed delegation guidance follows registered permissions, even for mode-like input", async () => {
   const fixture = registry()
   await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
-  for (const name of AGENT_NAMES) {
-    const event = context(name)
+  for (const name of [...AGENT_NAMES, ...CATEGORY_NAMES]) {
+    const agent = fixture.agents.get(name)!
+    const event = { ...context("build"), agent: agent.id }
+    event.system[0] = { type: "text", text: agent.system! }
+    const canSubagent = evaluate("subagent", "*", agent.permissions) === "allow"
+    const canFlow = evaluate(FLOW_PERMISSION, "*", agent.permissions) === "allow"
+    if (!canFlow) event.messages = [{ role: "user", content: [{ type: "text", text: "ulw inspect this task" }] }]
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
-    const binding = event.system[0].text.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)![1]
-    const delegates = evaluate("subagent", "*", fixture.agents.get(name)!.permissions) === "allow"
-    expect({ name, delegates: binding.includes("tools.flow.start") }).toEqual({ name, delegates })
-    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(delegates)
-    if (!delegates) expect(binding).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+    const text = event.system.map((part) => part.text).join("\n")
+    const binding = text.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)![1]
+    expect({ name, canFlow: binding.includes("tools.flow.start") }).toEqual({ name, canFlow })
+    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(canSubagent)
+    if (!canFlow) expect(text).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|<iolaus-mode-dag/)
+    if (!canSubagent) expect(text).not.toMatch(/\bsubagent\b/i)
+    if (evaluate(SESSION_INTERRUPT_TOOL, "*", agent.permissions) === "deny") expect(text).not.toContain("tools.opencode.session.interrupt")
+    if (name === "multimodal-looker") expect(binding).not.toMatch(/shell|edit|execute|skill|glob|grep|tools\./)
   }
 })
 

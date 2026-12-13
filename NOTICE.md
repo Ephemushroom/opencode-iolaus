@@ -29,6 +29,8 @@ Atlas's default, GPT, Gemini and Opus 4.7 bodies and Ultrawork's GPT and Gemini 
 
 The A/B/C prompt modernization makes native bindings the authoritative runtime contract and the shared Flow section an authoring cookbook. Explore no longer requests public reasoning blocks; Astra Junior and Gemini Hephaestus use dedicated completion-first bodies. Hephaestus routes all Anthropic classes and other non-GPT carriers through the Claude-style worker body with accurate labels, not GPT edit guidance. Oracle and Momus share modern GPT advisory/review bodies across supported GPT generations; model effort and verbosity remain configuration, not unused prompt-selection metadata. Obsolete tool aliases, task-management wrappers and forced delegation pressure have been removed.
 
+The GPT-6.3 Astra bodies in `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-3-astra.ts` are Iolaus-authored. They use the existing shared prompt components and apply [OpenAI's GPT-6.3 guidance](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices) to Iolaus roles and permissions.
+
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 
 ## LobeHub Icons
