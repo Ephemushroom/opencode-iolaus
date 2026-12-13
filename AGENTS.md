@@ -884,7 +884,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
   Worktrees uses single-line rows (`@root`, bold production branch) and a fixed right rail: status, ahead and behind
   each start at a shared left edge. `worktreeColumns` budgets the rail, not a separate directory column.
-  `worktree-icon.tsx` renders square marks; the FileDiff count uses a single numeric `PixelCapsule` with `±` fallback.
+  `worktree-icon.tsx` renders square marks. `worktree-strip.ts` packs status icons and FileDiff pills by ink bounds
+  with a half-cell gap. Size the shared rail from the widest filtered group, not the selected row or viewport;
+  fall back to individual marks and `±` counts without moving the commit columns.
   Wide controls label the legend and inspector toggle; narrow toolbars use icons. The checked stack means
   Worktrunk readiness, not completed hydration. `worktree-details.tsx` owns the responsive inspector and `?` legend;
   `worktree-detail-view.ts` and `GLOSSARY.md` distinguish local changes, HEAD inclusion, bindings, sets and claims.

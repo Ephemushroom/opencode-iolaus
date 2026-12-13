@@ -334,8 +334,9 @@ try {
     const icons = images()
     if (pixel) {
       assert.ok(icons.filter(icon => icon.width === 2 && icon.height === 1).length >= 14)
-      assert.equal(icons.filter(icon => icon.width === 3).length, 2)
-      assert.equal(icons.filter(icon => icon.width === 5 && icon.height === 1).length, 1, "FileDiff icon and digit share one capsule")
+      assert.equal(icons.filter(icon => icon.y === 0 && icon.width === 3).length, 2, "two toolbar buttons")
+      const change = icons.find(icon => icon.y === 7 && icon.width > 2)
+      assert.ok(change && change.width < 5, "FileDiff icon and digit share one tightly fitted capsule")
       assert.doesNotMatch(setup.captureCharFrame(), /▣|⌂|±|»/)
     } else {
       assert.equal(icons.length, 0)
@@ -478,6 +479,47 @@ try {
   setWidth(120)
   setup.resize(128, 34)
   await setup.flush()
+  // Screenshot regression: pills with different digit counts and a binding share the same merge gap.
+  currentView = { ...initialView, repositories: [{ ...initialView.repositories[0], staleBindings: [],
+    worktrees: [4, 15, 5, 0].map((dirtyCount, i) => ({
+      ...initialView.repositories[0].worktrees[1], branch: `topic/${i}`, path: `/repos/api-wt/${i}`,
+      ahead: undefined, behind: [2, 3, 48, 1][i], dirtyCount, mergedInProd: true, worktreeSet: undefined,
+      bindings: i === 3 ? initialView.repositories[0].worktrees[1].bindings : [], claims: [],
+    })),
+  }] }
+  await runCommand("iolaus.homerepo.refresh")
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 13, height: renderer.terminalHeight * 34 }) })
+  for (const protocol of ["kitty", "sixel"]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    await setup.flush()
+    const strips = images().filter(icon => icon.y >= 3 && icon.y < 7 && icon.width > 2)
+    assert.deepEqual(strips.map(icon => icon.width), [6, 6, 6, 3])
+    assert.equal(new Set(strips.map(icon => icon.x)).size, 1)
+    for (const strip of strips) {
+      await strip.loadPromise
+      const { data } = strip.image!.raw()
+      const width = strip.image!.width
+      assert.equal(width, strip.width * 13)
+      const pitch = data.length / (34 * width)
+      const occupied = Array.from({ length: width }, (_, x) => Array.from({ length: 34 }, (_, y) =>
+        [0, 1, 2].some(channel => Math.abs(data[(y * width + x) * pitch + channel] - data[channel]) > 1)).some(Boolean))
+      const gap = occupied.map(value => value ? "#" : " ").join("").trim().match(/ +/g)
+      assert.deepEqual(gap, [" ".repeat(7)], `${protocol}: exactly seven background pixels between painted marks`)
+    }
+    const arrowX = images().find(icon => icon.y === 3 && icon.width === 2 && icon.x > strips[0].x)!.x
+    assert.equal(arrowX - strips[0].x, 14, "six columns of ink plus separator and an empty seven-column ahead track")
+    strips[0].onError?.(new Error("simulated strip failure"))
+    await setup.flush()
+    assert.ok(images().some(icon => icon.width === 5 && icon.y === 3), "image error restores the full-width capsule fallback")
+    assert.ok(images().some(icon => icon.y === 3 && icon.x === arrowX), "fallback keeps the behind track fixed")
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: false, sixel: false }))
+    await setup.flush()
+    const textRows = setup.captureCharFrame().split("\n").slice(3, 7)
+    assert.match(textRows[0], /± 4 ⑂/)
+    assert.match(textRows[1], /± 15 ⑂/)
+    assert.match(textRows[3], /∞ ⑂/)
+    assert.ok(textRows.every(line => line.indexOf("↓") === arrowX))
+  }
   pendingRefresh = Promise.withResolvers<HomeRepoView>()
   const refreshDone = runCommand("iolaus.homerepo.refresh")
   await setup.flush()
