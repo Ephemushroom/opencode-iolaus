@@ -1,12 +1,14 @@
 import { usePlugin } from "@opencode/plugin/tui"
 import type { Context } from "@opencode/plugin/tui/context"
-import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
+import { NativeImage, type BoxRenderable, type ScrollBoxRenderable } from "@opentui/core"
 import { onResize } from "@opentui/solid"
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
 import { WorktreeIcon } from "./worktree-icon"
 import { WorktreeDetails, WorktreeLegend } from "./worktree-details"
-import { PixelCapsule } from "./pixel-capsule"
+import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
+import { createImageCache, modelIconBackdrop } from "./model-icon"
+import { createWorktreeStrip } from "./worktree-strip"
 import { roundedCapsuleSupport } from "./capsule"
 import { useHomeRepoData, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
@@ -14,9 +16,7 @@ import { dialogBodyHeight, revealScroll, SPLIT_MIN_WIDTH } from "./layout"
 import { measureCellWidth } from "./measure"
 import {
   bindingScopeLabel,
-  compactBadges,
   driftText,
-  fitWorktreeBadges,
   homeRepoCounts,
   homeRepoSections,
   homeRepoSelectableRows,
@@ -28,11 +28,13 @@ import {
   rowUnbindableBindings,
   worktreeBadgeWidth,
   worktreeColumns,
+  worktreeStatusLayout,
   type HomeRepoCounts,
   type HomeRepoFilter,
   type HomeRepoSection,
   type HomeRepoSelectableRow,
   type WorktreeBadge,
+  type WorktreeStatus,
 } from "./homerepo-view"
 import {
   calibrateColor,
@@ -126,6 +128,9 @@ function RepoSectionHeader(props: {
   )
 }
 
+const acquireStrip = createImageCache("Worktree strips require a native scene")
+type Strip = ReturnType<typeof createWorktreeStrip>
+
 export function HomeRepoRow(props: {
   readonly last: boolean
   readonly rounded: boolean
@@ -133,6 +138,10 @@ export function HomeRepoRow(props: {
   readonly row: HomeRepoSelectableRow
   readonly selected: boolean
   readonly width: number
+  readonly statusWidth: number
+  readonly badges: WorktreeStatus
+  readonly strip?: Strip
+  readonly onImageError: () => void
   readonly context: Context
   readonly theme: DagTheme
   readonly onSelect: () => void
@@ -163,17 +172,37 @@ export function HomeRepoRow(props: {
     && Boolean(props.row.repo.prodBranch) && props.row.worktree.branch === props.row.repo.prodBranch
   const columns = createMemo(() => worktreeColumns(props.width))
   const drift = (direction: "ahead" | "behind") => props.row.kind === "worktree" ? driftText(props.row.worktree, direction, columns().digits) : ""
-  const spacing = () => props.width < 48 ? 0 : 1
-  const badges = createMemo(() => fitWorktreeBadges(compactBadges(props.row), columns().status, measure, spacing()))
+  const badges = () => props.badges
   const changeChip = createMemo(() => worktreeColors(rowTheme(), props.context.themeMode, "changes"))
   const badgeColor = (badge: WorktreeBadge) => {
     const text = rowTheme().text
     if (badge.kind === "error" || badge.text === "stale") return text.feedback.error.base
+    if (badge.kind === "file-diff" && badge.text !== "?") return changeChip().fg
     if (badge.kind === "link") return teal()
     if (badge.kind === "layers") return calibrateColor(selection().fg, rowTheme(), props.context.themeMode)
     if (badge.kind === "merge") return rootColor()
     return mutedText()
   }
+  const image = createMemo(() => {
+    const strip = props.strip, { visible, pixelWidth } = badges()
+    if (!strip || !pixelWidth) return
+    const mode = props.context.themeMode
+    const surface = modelIconBackdrop(background(), mode)
+    const colors = visible.map(badge => modelIconBackdrop(badgeColor(badge), mode))
+    const pill = modelIconBackdrop(changeChip().bg, mode)
+    const key = JSON.stringify([strip.cellWidth, strip.height, visible, surface, colors, pill])
+    try {
+      const lease = acquireStrip(props.context.renderer, key, owner => {
+        const { pixels, width, height } = strip.render(visible, surface, colors, pill)
+        return NativeImage.fromRgba(pixels, width, height, width * 4, { owner })
+      })
+      onCleanup(lease.release)
+      return lease.image
+    } catch {
+      queueMicrotask(props.onImageError)
+      return undefined
+    }
+  })
   const path = () => props.collapsed && props.selected ? rowSecondaryLine(props.row).path : undefined
 
   return (
@@ -190,13 +219,14 @@ export function HomeRepoRow(props: {
       <box flexDirection="row" width={props.width} height={1}>
         <text width={columns().prefix - 3} height={1} flexShrink={0} fg={props.selected ? selection().fg : props.theme.border?.base ?? mutedText()}>{props.selected ? "▌" : props.last ? "└" : "│"}</text>
         <WorktreeIcon kind={icon()} renderer={props.context.renderer} mode={props.context.themeMode} fg={glyphColor()} bg={background()} />
-        <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={root() ? spacing() : 1}>
+        <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={root() && props.width < 48 ? 0 : 1}>
           <text flexShrink={1} minWidth={0} wrapMode="none" truncate attributes={production() || props.selected ? 1 : 0} fg={labelColor()}>{primary()}</text>
           <Show when={root()}><text flexShrink={0} fg={rootColor()}>{" @root"}</text></Show>
         </box>
         <Show when={badges().visible.length || badges().showHidden}>
-          <box flexDirection="row" width={columns().status} flexShrink={0} gap={spacing()}>
-            <For each={badges().visible}>{badge => {
+          <box flexDirection="row" width={props.statusWidth} flexShrink={0} gap={badges().spacing}>
+            <Show when={image()}>{source => <image source={source()} width={badges().pixelWidth} height={1} fit="fill" flexShrink={0} onError={props.onImageError} />}</Show>
+            <For each={badges().pixelWidth ? [] : badges().visible}>{badge => {
               if (badge.kind === "file-diff" && badge.text !== "?") {
                 return <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon="±" text={badge.text}
                   align="left" width={worktreeBadgeWidth(badge, measure)} rounded={props.rounded} surface={background()} {...changeChip()} />
@@ -284,6 +314,14 @@ export function HomeRepoDialog(props: {
   const split = () => width() >= SPLIT_MIN_WIDTH
   const listWidth = () => inspecting() && split() ? Math.floor(width() * 0.62) : width()
   const rowWidth = () => Math.max(1, listWidth() - (listWidth() < 50 ? 1 : 2))
+  const pixels = pixelCapsuleSupport(context.renderer)
+  const [failed, setFailed] = createSignal<ReturnType<typeof pixels>>()
+  const strip = createMemo(() => {
+    const frame = pixels()
+    if (frame.supported && failed() !== frame) return createWorktreeStrip(frame.cellWidth, frame.cellHeight)
+  })
+  const rail = createMemo(() => worktreeStatusLayout(selectableRows(), worktreeColumns(rowWidth()).status,
+    text => measureCellWidth(text, context.renderer), strip()?.columns))
   const listHeight = () => inspecting() && !split() ? Math.floor(bodyHeight() / 2) : bodyHeight()
   const showLegend = (open: boolean) => {
     stopReveal("closed")
@@ -586,6 +624,10 @@ export function HomeRepoDialog(props: {
                 row={row}
                 selected={selectedID() === row.id}
                 width={rowWidth()}
+                statusWidth={rail().width}
+                badges={rail().items.get(row)!}
+                strip={strip()}
+                onImageError={() => setFailed(pixels())}
                 context={context}
                 theme={theme()}
                 onSelect={() => setSelectedID(row.id)}

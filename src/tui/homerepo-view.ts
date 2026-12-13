@@ -201,7 +201,7 @@ export interface WorktreeBadge {
   readonly text: string
 }
 
-/** All rows share these tracks. Empty statuses may lend their space to the branch, never to the drift columns. */
+/** Status is an upper bound. Ahead and behind stay anchored even when the list needs less space. */
 export function worktreeColumns(width: number) {
   const prefix = width >= 48 ? 6 : width >= 38 ? 5 : 4
   const digits = width >= 54 ? 4 : 3
@@ -231,6 +231,11 @@ export function compactBadges(row: HomeRepoSelectableRow): WorktreeBadge[] {
   return badges
 }
 
+function displayOrder(badges: WorktreeBadge[]) {
+  const assignment = (tag: WorktreeBadge) => Number(["link", "layers", "clipboard"].includes(tag.kind))
+  return badges.sort((a, b) => assignment(b) - assignment(a))
+}
+
 export function fitWorktreeBadges(
   tags: readonly WorktreeBadge[],
   maxWidth: number,
@@ -247,9 +252,39 @@ export function fitWorktreeBadges(
   }
   const hidden = tags.length - visible.length
   const showHidden = hidden > 0 && used() + (visible.length ? spacing : 0) + measure(`+${hidden}`) <= maxWidth
-  const assignment = (tag: WorktreeBadge) => Number(["link", "layers", "clipboard"].includes(tag.kind))
-  visible.sort((a, b) => assignment(b) - assignment(a))
-  return { visible, hidden, showHidden }
+  return { visible: displayOrder(visible), hidden, showHidden }
+}
+
+type BadgeFit = ReturnType<typeof fitWorktreeBadges>
+export type WorktreeStatus = BadgeFit & { readonly pixelWidth: number; readonly spacing: number }
+
+/** Measure once per filtered list, not per scroll position or selection. */
+export function worktreeStatusLayout(
+  rows: readonly HomeRepoSelectableRow[],
+  limit: number,
+  measure: (text: string) => number,
+  pixelColumns?: (badges: readonly WorktreeBadge[]) => number,
+) {
+  const items = new Map<HomeRepoSelectableRow, WorktreeStatus>()
+  let widest = 0
+  for (const row of rows) {
+    const badges = compactBadges(row)
+    const renderable = badges.length && badges.every(badge => !badge.text || /^(?:\d+|\?)$/.test(badge.text))
+    const pixelWidth = renderable && pixelColumns ? pixelColumns(badges) : 0
+    if (pixelWidth && pixelWidth <= limit) {
+      items.set(row, { visible: displayOrder(badges), hidden: 0, showHidden: false, pixelWidth, spacing: 0 })
+      widest = Math.max(widest, pixelWidth)
+      continue
+    }
+    // Text icons already include a trailing cell. Only a label can run into the next mark.
+    const spacing = badges.some(b => b.kind !== "file-diff" && b.text) && limit > 8 ? 1 : 0
+    const fit = fitWorktreeBadges(badges, limit, measure, spacing)
+    const used = fit.visible.reduce((sum, badge) => sum + worktreeBadgeWidth(badge, measure), 0)
+    const gaps = Math.max(0, fit.visible.length + Number(fit.showHidden) - 1)
+    widest = Math.max(widest, used + gaps * spacing + (fit.showHidden ? measure(`+${fit.hidden}`) : 0))
+    items.set(row, { ...fit, pixelWidth: 0, spacing })
+  }
+  return { width: widest ? Math.min(limit, widest + 1) : 0, items }
 }
 
 export function driftText(wt: HomeRepoWorktreeView, direction: "ahead" | "behind", digits: number) {
