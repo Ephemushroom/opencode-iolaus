@@ -1,0 +1,39 @@
+ • QA_DONE                       +
+
+  ┃                                                                                                                     QA_DONE
+  ┃
+  ┃    All 6  Warnings 3  Bound 2                                                                                                         ? Legend   »   ✕
+     ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+     ▣ @repo-a 3 ✓ jj · prod: main ────────────────────────────────────────────────────────────   │ ▣  @repo-a                            No local changes
+     │ ! feat/wip-main @root                                                      ± 1   ↑ 1       │ task/live
+     ▌ ├ task/live                                                          ∞ 2 ▦  ⑂              │ /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/a
+     └ × iolaus/old-plan                                                      ∞ stale             │ stra-63/.iolaus/evidence/worktrees-v4/light/sandbox-zF  1
+     ▣ @repo-b 3 prod: main ───────────────────────────────────────────────────────────────────   │ IJno/repo-a-wt/live                                     ─
+     │ ! feat/local-head @root                                                                    │ ────────────────────────────────────────────────────    s
+     │ ├ iolaus/099b2b95-work                                                      ⑂           ↓ 1│ Compare with  origin/main
+     └ ├ main                                                                      ⑂           ↓ 1│ Commits       Same commit
+                                                                                                  │ ────────────────────────────────────────────────────
+                                                                                                  │ ○  HEAD c3fd42c                               just now
+                                                                                                  │ init
+                                                                                                  │ ────────────────────────────────────────────────────
+                                                                                                  │ Task binding  ∞  audit
+                                                                                                  │ Task binding  ∞  live
+                                                                                                  │ Worktree set  ▦  live
+                                                                                                  │ Worktrunk     ✓  Ready
+                                                                                                  │ VCS           jj (colocated)
+                                                                                                  │ Checkout      Linked worktree
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+                                                                                                  │
+  ┃                                                                                               │
+  ┃
+  ┃  d details · [ ] scroll · f filter · r refresh · u unbind · ↑/↓ j/k select · PgUp/PgDn page · Esc close                                           2 / 6
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/o…/astra-63/.iolaus/evidence/worktrees-v4/light/sandbox-zFIJno/home-repo:main  15 (0%) · $0.00  ctrl+p commands    /…/light/sandbox-zFIJno/home-repo:main

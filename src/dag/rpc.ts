@@ -80,6 +80,8 @@ export const HomeRepoWorktreeViewSchema = z.object({
   detached: z.boolean().optional(), locked: z.union([z.string(), z.literal(true)]).optional(),
   prunable: z.union([z.string(), z.literal(true)]).optional(), missing: z.boolean().optional(),
   outsideContainer: z.boolean().optional(), dirtyCount: z.number().int().nonnegative().optional(), mergedInProd: z.boolean().optional(),
+  changes: z.array(z.object({ path: z.string(), status: z.string(), from: z.string().optional() }).strict()).max(30).optional(),
+  commitSubject: z.string().optional(), commitTime: z.number().int().optional(),
   worktreeSet: z.string().optional(), ahead: z.number().int().positive().optional(), behind: z.number().int().positive().optional(),
   bindings: z.array(HomeRepoBindingViewSchema), claims: z.array(HomeRepoClaimViewSchema),
 }).strict()

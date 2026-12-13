@@ -874,16 +874,19 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   via `nodeWorktreeBaseLabel` (`ref @ shortOID`), alongside optional `Set`, `VCS`, `Hydrate` rows; ordinary nodes omit them.
   `src/tui/homerepo.tsx` and `src/tui/homerepo-view.ts` provide the on-demand Home Repo Worktrees dialog (`<leader>h` /
   `iolaus.homerepo.show` / `openHomeRepoDialog`) backed by `homeRepo` and `homeRepoUnbind` RPC methods: F2 filter tray
-  (`All`, `Warnings`, `Bound`), non-selectable repo dividers, 2-line worktree and stale-binding rows with bounded non-default
-  semantic tags (never `clean`/`linked`), `r` live refresh, and metadata-only `u` unbinding (never mutating Git or files).
+  (`All`, `Warnings`, `Bound`), non-selectable repo dividers, compact worktree and stale-binding rows,
+  `r` live refresh, and metadata-only `u` unbinding (never mutating Git or files).
   `HomeRepoEntry` in `list-chrome.tsx` mounts in `sidebar.tsx` beside ES1 only when `state().homeRepo.references > 0`,
   even with zero Flows; both raised entries hide on local collapse. Single-repo workspaces remain unchanged.
   The on-demand `homerepo/view.ts` projects active sets, positive production drift, home-scoped repo tags, colocated `jj`
   and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
-  Worktrees rows keep identity left (soft `◆ ROOT` capsule, inverted production branch name) and status right
-  (`▦ <set>` without duplicate `✓ <task>`, health capsules, plain nonzero `↑/↓`). `mainOffProd` still feeds Warnings.
-  Repo headers show the production branch, root warnings when the root is filtered out, and muted
-  `jj`/`wt` only when present. Active sets count as Bound. Unbinding remains metadata-only and does not retire set membership.
+  Worktrees uses single-line rows (`@root`, bold production branch, compact assignment and local-change icons,
+  fixed ahead/behind columns). `worktree-icon.tsx` renders square marks with text fallbacks. The checked stack means
+  Worktrunk readiness, not completed hydration. `worktree-details.tsx` owns the responsive inspector and `?` legend;
+  `worktree-detail-view.ts` and `GLOSSARY.md` distinguish local changes, HEAD inclusion, bindings, sets and claims.
+  `d` toggles details, `[`/`]` page them, collapsed selection retains the path. Preserve unknown vs zero and preview vs
+  verified states. Reuse the status scan for up to 30 file entries and one bounded commit lookup per repo, never in preview.
+  `mainOffProd` feeds Warnings even when the root is filtered out. Active sets count as Bound; unbinding does not retire membership.
   `homeRepoChanged` follows sync, RPC unbind and tool mutations (including partial failures), not dry-run cleanup.
   `tests/fixtures/homerepo-dialog-render.tsx` and `script/qa-tui-homerepo.mjs` verify dark/light rendering, contrast,
   overflow, keymaps, unbinding and provenance.

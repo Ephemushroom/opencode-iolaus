@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
-import { RGBA, measureEditText } from "@opentui/core"
+import { ImageRenderable, RGBA, measureEditText, type Renderable } from "@opentui/core"
 import { createTestRenderer, MouseButtons, setRendererCapabilities } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { Show, createMemo, createSignal } from "solid-js"
@@ -75,8 +75,8 @@ const initialView: HomeRepoView = {
       worktrees: [
         { path: "/repos/api", role: "main", branch: "main", headOid: "1111111aaaa", dirtyCount: 0, bindings: [], claims: [] },
         {
-          path: "/repos/api-wt/live", role: "linked", branch: "task/live", headOid: "2222222bbbb", dirtyCount: 0, mergedInProd: true,
-          worktreeSet: "live", ahead: 2, behind: 1,
+          path: "/repos/api-wt/live", role: "linked", branch: "task/live", headOid: "2222222bbbb", dirtyCount: 0, mergedInProd: false,
+          worktreeSet: "live", ahead: 2, behind: 1, commitSubject: "Refresh API", commitTime: Date.now() - 120000,
           bindings: [{ scopeKind: "task", scopeKey: "live", boundPath: "/repos/api-wt/live", branch: "task/live", worktreeGitDir: "/repos/api/.git/worktrees/live", stale: false }],
           claims: [{ plan: "deploy", status: "active", homeRoot: "/repos/home" }],
         },
@@ -95,7 +95,8 @@ const initialView: HomeRepoView = {
       mainOffProd: true,
       mainDirtyCount: 2,
       worktrees: [
-        { path: "/repos/web", role: "main", branch: "feat/tmp", headOid: "3333333cccc", dirtyCount: 2, bindings: [], claims: [] },
+        { path: "/repos/web", role: "main", branch: "feat/tmp", headOid: "3333333cccc", dirtyCount: 2, bindings: [], claims: [],
+          changes: [{ status: "R ", from: "before.ts", path: "after.ts" }, { status: "??", path: "new.ts" }] },
         { path: "/repos/outside/det", role: "linked", detached: true, headOid: "deadbeef999", outsideContainer: true, dirtyCount: 0, bindings: [], claims: [] },
       ],
       staleBindings: [],
@@ -184,6 +185,8 @@ function runCommand(idOrBind: string) {
 }
 
 const samples: string[] = []
+const descendants = (root: Renderable): Renderable[] => root.getChildren().flatMap(child => [child, ...descendants(child)])
+const images = () => descendants(renderer.root).filter(node => node instanceof ImageRenderable)
 try {
   pendingRefresh = Promise.withResolvers<HomeRepoView>()
   await render(() => (
@@ -231,12 +234,14 @@ try {
   })) })
   await setup.flush()
   assert.match(setup.captureCharFrame(), /All … +Warnings … +Bound … +checking…/)
-  assert.doesNotMatch(setup.captureCharFrame(), /✓|dirty |▦ live|claim:deploy|old-plan/)
+  assert.match(setup.captureCharFrame(), /Unverified/)
+  assert.match(setup.captureCharFrame(), /± +\? +↑ +\? +↓ +\?/)
+  assert.doesNotMatch(setup.captureCharFrame(), /No local changes|Same commit|± +\d|▦ live|deploy|old-plan/)
   runCommand("iolaus.homerepo.refresh")
   assert.equal(healthRequests, 1)
   runCommand("iolaus.homerepo.down")
   await setup.flush()
-  const selectedPreview = setup.captureCharFrame().split("\n").findIndex(line => line.includes("› ⎇ task/live"))
+  const selectedPreview = setup.captureCharFrame().split("\n").findIndex(line => /▌ .*task\/live/.test(line))
   assert.ok(selectedPreview > 0)
   const unbind = activeLayer!().commands.find(c => c.id === "iolaus.homerepo.unbind")!
   assert.equal(unbind.enabled!(), false)
@@ -257,13 +262,13 @@ try {
   pendingRefresh.resolve(currentView)
   pendingRefresh = undefined
   await setup.flush()
-  assert.match(setup.captureCharFrame().split("\n")[selectedPreview], /› ⎇ task\/live/)
+  assert.match(setup.captureCharFrame().split("\n")[selectedPreview], /▌ .*task\/live/)
   assert.equal(unbind.enabled!(), true)
   runCommand("iolaus.homerepo.up")
   for (const nextMode of ["dark", "light"] as const) {
     for (const termWidth of [158, 100, 72, 42]) {
-      const rounded = termWidth === 158 || termWidth === 42
-      renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, multiplexer: rounded ? undefined : "tmux" }))
+      const tmux = termWidth === 100 || termWidth === 72
+      renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "unknown" }, multiplexer: tmux ? "tmux" : undefined, kitty_graphics: tmux }))
       setMode(nextMode)
       const expectedWidth = Math.min(termWidth - 2, Math.max(116, termWidth - 8))
       setWidth(expectedWidth)
@@ -274,25 +279,16 @@ try {
       const lines = screen.split("\n")
       assert.match(lines[0], /All 5 +Warnings 3 +Bound 2/)
       assert.match(lines[1].trim(), /^─+$/)
-      assert.match(screen, /@api · ⎇ main · jj · wt ─/)
-      assert.doesNotMatch(screen, /primary|off-prod|prod:|≠|ROOT on|ROOT dirty|✓ live|set:live|task:live/)
-      if (rounded) assert.match(screen, /› ◆ ROOT main/)
-      else {
-        assert.doesNotMatch(screen, /[]/)
-        assert.match(screen, /›  ◆ ROOT   main /)
-      }
-      assert.match(screen, /◆ ROOT.*feat\/tmp.*dirty 2/)
-      if (termWidth === 42) assert.match(screen, /task\/live.*▦ live.*\+3/)
-      if (expectedWidth >= 94) {
-        assert.match(screen, /▦ live/)
-        assert.match(screen, /↑2↓1/)
-        assert.doesNotMatch(screen, /task:live/)
-        for (const token of ["▦ live", "↑2↓1", "jj · wt"]) {
-          const span = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes(token))!
-          assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} meets AA`)
-        }
-      }
-      assert.match(screen, /@web · ⎇ main ─/)
+      assert.match(screen, /▣ @api 3 ✓ jj ─/)
+      assert.doesNotMatch(screen, /◆ ROOT|dirty 2|✓ live|set:live|task:live|claim:deploy/)
+      assert.match(screen, /▌ ⌂ main @root/)
+      assert.match(screen, /! feat\/tmp @root.*± 2/)
+      assert.match(screen, /├ task\/live.*∞ +▦ +≡ +↑ 2 +↓ 1/)
+      assert.equal(lines[3].indexOf("↑"), lines[4].indexOf("↑"))
+      assert.match(screen, /▣ @web 2 prod: main/)
+      assert.match(screen, /Commits +Unknown/)
+      assert.equal(lines[2].includes("No local changes"), termWidth >= 100)
+      assert.match(screen, /\/repos\/api/)
       assert.match(screen, /task\/live/)
       assert.match(screen, /iolaus\/old-plan/)
       assert.match(screen, /\(detached deadbee\)/)
@@ -308,34 +304,47 @@ try {
         const span = spans[0].spans.find((s) => s.text.includes(label))!
         assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} filter ${label} meets AA`)
       }
-      const selectedLine = spans.find((line) => line.spans.some((s) => s.text.includes("›")))!
-      const selectedBg = selectedLine.spans.find((s) => s.text.includes("›"))!.bg
-      const prod = selectedLine.spans.find(s => s.text.trim() === "main")!
-      const primary = selectedLine.spans.find(s => s.text.trim() === "◆ ROOT")!
-      assert.ok(contrastRatio(prod.bg, selectedBg) >= 4.5)
-      assert.notDeepEqual(prod.bg.toInts(), primary.bg.toInts())
-      if (expectedWidth >= 94) {
-        for (const token of ["merged", "↑2↓1", "claim:deploy", "dirty 2", "stale"]) {
-          const tag = spans.flatMap(line => line.spans).find(s => s.text.trim() === token)!
-          assert.ok(contrastRatio(tag.fg, tag.bg) >= 4.5, `${nextMode} ${token} meets AA`)
-          assert.ok(contrastRatio(tag.bg, theme().background.base) < contrastRatio(prod.bg, selectedBg))
-          if (token === "↑2↓1") assert.deepEqual(tag.bg.toInts(), theme().background.base.toInts())
-        }
-      }
+      const selectedLine = spans[3]
+      const selectedBg = selectedLine.spans.find((s) => s.text.includes("▌"))!.bg
       assert.notDeepEqual(selectedBg.toInts(), theme().background.base.toInts(), `${nextMode} selected row uses raised backdrop`)
-      for (const span of selectedLine.spans) {
-        if (!span.text.trim()) continue
-        if (/[]/.test(span.text)) {
-          assert.deepEqual(span.bg.toInts(), selectedBg.toInts())
-          continue
-        }
-        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} selected span ${JSON.stringify(span.text)} meets AA`)
+      for (const span of spans.flatMap(line => line.spans)) {
+        if (!span.text.replace(/[─│└\s]/g, "")) continue
+        assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} span ${JSON.stringify(span.text)} meets AA`)
       }
       if (termWidth === 158 || termWidth === 72 || termWidth === 42) {
         samples.push(`HOME_REPO_DIALOG ${nextMode} dialogWidth=${expectedWidth}\n${screen}`)
       }
     }
   }
+
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
+  for (const protocol of ["kitty", "sixel", "tmux", "plain"]) {
+    const pixel = protocol === "kitty" || protocol === "sixel"
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: protocol === "tmux" ? "tmux" : undefined,
+      kitty_graphics: protocol === "kitty" || protocol === "tmux", sixel: protocol === "sixel" }))
+    await setup.flush()
+    const icons = images()
+    if (pixel) {
+      assert.ok(icons.filter(icon => icon.width === 2 && icon.height === 1).length >= 14)
+      assert.equal(icons.filter(icon => icon.width === 3).length, 2)
+      assert.doesNotMatch(setup.captureCharFrame(), /▣|⌂|±|»/)
+    } else {
+      assert.equal(icons.length, 0)
+      assert.match(setup.captureCharFrame(), /▌ ⌂ main @root/)
+    }
+    assert.match(setup.captureCharFrame(), /task\/live.*2 +.*1/)
+  }
+  runCommand("iolaus.homerepo.legend")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Worktrees legend/)
+  assert.match(setup.captureCharFrame(), /Repository/)
+  runCommand("pagedown")
+  await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /Repository/)
+  runCommand("escape")
+  await setup.flush()
+  assert.equal(closedCount, 0)
+  assert.match(setup.captureCharFrame(), /▌ ⌂ main @root/)
 
   // 2. Interactive keyboard navigation, filtering, refresh, unbind, empty states
   setMode("dark")
@@ -352,6 +361,16 @@ try {
   await setup.flush()
   assert.equal(activeLayer!().commands.find((c) => c.id === "iolaus.homerepo.unbind")!.enabled!(), true)
   assert.match(setup.captureCharFrame(), /u unbind/)
+  assert.match(setup.captureCharFrame(), /Refresh API/)
+  assert.match(setup.captureCharFrame(), /Plan claim +≡ +deploy · active/)
+  runCommand("d")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /«/)
+  assert.match(setup.captureCharFrame(), /▌ ├ task\/live.*\n +\/repos\/api-wt\/live/)
+  assert.doesNotMatch(setup.captureCharFrame(), /Refresh API/)
+  runCommand("d")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Refresh API/)
 
   // Navigate down to stale binding (iolaus/old-plan) and unbind it
   runCommand("iolaus.homerepo.down")
@@ -404,18 +423,31 @@ try {
   }] }
   await runCommand("iolaus.homerepo.refresh")
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /⚠ release.*✓ cache-refresh dirty 19 ↑3/)
-  assert.match(setup.captureCharFrame(), /⚠ release +detached/)
+  assert.match(setup.captureCharFrame(), /! release +∞ +± 19 +↑ 3 +↓ \?/)
+  assert.match(setup.captureCharFrame(), /before.ts → after.ts/)
+  assert.match(setup.captureCharFrame(), /Untracked +new.ts/)
+  const releases = setup.captureSpans().lines.flatMap(line => line.spans).filter(span => span.text.trim() === "release")
+  assert.deepEqual(releases.map(span => span.attributes & 1), [1, 0])
   runCommand("iolaus.homerepo.filter")
   runCommand("iolaus.homerepo.filter")
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /@web · ⎇ release · ⚠ ROOT on feat\/tmp · ROOT dirty 2/)
+  assert.match(setup.captureCharFrame(), /@web 2 prod: release .*feat\/tmp.*2/)
   runCommand("iolaus.homerepo.filter")
   setWidth(40)
   setup.resize(42, 34)
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /release.*dirty 19 \+2/)
-  assert.match(setup.captureCharFrame(), /⚠ feat.*dirty 19 \+1/)
+  assert.match(setup.captureCharFrame(), /! release .*± 19/)
+  assert.match(setup.captureCharFrame(), /! featur.*升级.*▦ +± 19/)
+  runCommand("iolaus.homerepo.up")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /▌ ! feat\/tmp @root/)
+  assert.doesNotMatch(setup.captureCharFrame(), /new\.ts/)
+  runCommand("]")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /new\.ts/)
+  runCommand("[")
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /\/repos\/web/)
   setWidth(120)
   setup.resize(128, 34)
   await setup.flush()
@@ -539,4 +571,5 @@ try {
   await setup.dispose()
   assert.equal(renderer.listenerCount("capabilities"), 0, "all capability listeners retire on unmount")
   assert.equal(renderer.listenerCount("frame"), 0, "all frame listeners retire on unmount")
+  assert.equal(renderer.listenerCount("resize"), 0, "all resize listeners retire on unmount")
 }

@@ -3,6 +3,13 @@ import { Show, createMemo, createSignal, onCleanup } from "solid-js"
 import { MODEL_ICONS, resolveModelFamily, supportsPixelModelIcons, type ModelIconSpec } from "./model-icons"
 import { calibrateColor, type DagTheme, type ThemeMode } from "./view"
 
+export type RGB = readonly [number, number, number]
+export type PixelState = { supported: boolean; width: number; height: number }
+export interface NativeImageLease {
+  readonly image: NativeImage
+  release(): void
+}
+
 export function modelIconCanvas(renderer: Pick<CliRenderer, "resolution" | "terminalWidth" | "terminalHeight">) {
   const { resolution, terminalWidth, terminalHeight } = renderer
   if (!resolution || resolution.width <= 0 || resolution.height <= 0 || terminalWidth <= 0 || terminalHeight <= 0) {
@@ -28,20 +35,47 @@ export function modelIconBackdrop(bg: RGBA | undefined, mode: ThemeMode): [numbe
   return [flatten(red), flatten(green), flatten(blue)]
 }
 
-const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
+export function createImageCache(errorMessage: string) {
+  const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
+  return function acquire(renderer: CliRenderer, key: string, create: (owner: ResourceContext) => NativeImage): NativeImageLease {
+    const owner = renderer.nativeScene?.resourceContext
+    if (!owner) throw new Error(errorMessage)
+    let cache = images.get(owner)
+    if (!cache) images.set(owner, cache = new Map())
+    let entry = cache.get(key)
+    if (!entry) {
+      entry = { image: create(owner), users: 0 }
+      cache.set(key, entry)
+    }
+    entry.users++
+    const held = entry
+    let released = false
+    return {
+      image: held.image,
+      release() {
+        if (released) return
+        released = true
+        if (--held.users) return
+        cache.delete(key)
+        if (!renderer.idle) {
+          held.image.dispose()
+          return
+        }
+        void renderer.idle().then(() => held.image.dispose(), () => held.image.dispose())
+      },
+    }
+  }
+}
+
+const acquireCachedModelImage = createImageCache("Model images require a native scene")
 
 export function acquireModelImage(renderer: CliRenderer, spec: ModelIconSpec, mode: ThemeMode, options?: { bg?: RGBA; width?: number; height?: number }) {
-  const owner = renderer.nativeScene?.resourceContext
-  if (!owner) throw new Error("Model images require a native scene")
-  let cache = images.get(owner)
-  if (!cache) images.set(owner, cache = new Map())
   const target = modelIconCanvas(renderer)
   const width = options?.width ?? target.width
   const height = options?.height ?? target.height
   const backdrop = modelIconBackdrop(options?.bg, mode)
   const key = [spec.id, mode, ...backdrop, width, height].join(":")
-  let entry = cache.get(key)
-  if (!entry) {
+  return acquireCachedModelImage(renderer, key, (owner) => {
     const { size, left, top } = modelIconGeometry(width, height)
     const decoded = NativeImage.decode(spec.png(mode), { owner })
     let resized: NativeImage | undefined
@@ -53,58 +87,52 @@ export function acquireModelImage(renderer: CliRenderer, spec: ModelIconSpec, mo
       const pixel = [...backdrop, 255]
       for (let offset = 0; offset < pixels.length; offset += 4) pixels.set(pixel, offset)
       canvas = NativeImage.fromRgba(pixels, width, height, width * 4, { owner })
-      entry = { image: canvas.composite(icon, { left, top, blend: "source-over" }), users: 0 }
-      cache.set(key, entry)
+      return canvas.composite(icon, { left, top, blend: "source-over" })
     } finally {
       canvas?.dispose()
       resized?.dispose()
       decoded.dispose()
     }
-  }
-  entry.users++
-  const held = entry
-  let released = false
-  return { image: held.image, release() {
-    if (released) return
-    released = true
-    if (--held.users) return
-    cache.delete(key)
-    void renderer.idle().then(() => held.image.dispose(), () => held.image.dispose())
-  } }
-}
-
-type PixelState = { supported: boolean; width: number; height: number }
-const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
-
-function pixelSupport(renderer: CliRenderer) {
-  if (!renderer.nativeScene) return () => ({ supported: false, width: 48, height: 48 })
-  let entry = support.get(renderer)
-  if (!entry) {
-    const check = () => ({
-      supported: supportsPixelModelIcons(renderer.capabilities, Boolean(
-        renderer.terminalWidth > 0 && renderer.terminalHeight > 0 && renderer.resolution && renderer.resolution.width > 0 && renderer.resolution.height > 0,
-      )),
-      ...modelIconCanvas(renderer),
-    })
-    const [read, write] = createSignal(check(), { equals: (previous, next) =>
-      previous.supported === next.supported && previous.width === next.width && previous.height === next.height })
-    entry = { read, users: 0, update: () => write(check()) }
-    support.set(renderer, entry)
-    renderer.on?.("capabilities", entry.update)
-    renderer.on?.("resize", entry.update)
-    renderer.on?.("frame", entry.update)
-  }
-  entry.users++
-  const held = entry
-  onCleanup(() => {
-    if (--held.users) return
-    renderer.off?.("capabilities", held.update)
-    renderer.off?.("resize", held.update)
-    renderer.off?.("frame", held.update)
-    support.delete(renderer)
   })
-  return entry.read
 }
+
+export function createPixelSupport(
+  canvas: (renderer: Pick<CliRenderer, "resolution" | "terminalWidth" | "terminalHeight">) => { width: number; height: number },
+  fallback: { width: number; height: number },
+) {
+  const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
+  return function pixelSupport(renderer: CliRenderer) {
+    if (!renderer.nativeScene) return () => ({ supported: false, ...fallback })
+    let entry = support.get(renderer)
+    if (!entry) {
+      const check = () => ({
+        supported: supportsPixelModelIcons(renderer.capabilities, Boolean(
+          renderer.terminalWidth > 0 && renderer.terminalHeight > 0 && renderer.resolution && renderer.resolution.width > 0 && renderer.resolution.height > 0,
+        )),
+        ...canvas(renderer),
+      })
+      const [read, write] = createSignal(check(), { equals: (previous, next) =>
+        previous.supported === next.supported && previous.width === next.width && previous.height === next.height })
+      entry = { read, users: 0, update: () => write(check()) }
+      support.set(renderer, entry)
+      renderer.on?.("capabilities", entry.update)
+      renderer.on?.("resize", entry.update)
+      renderer.on?.("frame", entry.update)
+    }
+    entry.users++
+    const held = entry
+    onCleanup(() => {
+      if (--held.users) return
+      renderer.off?.("capabilities", held.update)
+      renderer.off?.("resize", held.update)
+      renderer.off?.("frame", held.update)
+      support.delete(renderer)
+    })
+    return entry.read
+  }
+}
+
+export const pixelSupport = createPixelSupport(modelIconCanvas, { width: 48, height: 48 })
 
 export function ModelIcon(props: { readonly model: string; readonly renderer: CliRenderer; readonly theme: DagTheme; readonly mode: ThemeMode }) {
   const family = createMemo(() => resolveModelFamily(props.model))

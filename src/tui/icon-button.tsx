@@ -1,12 +1,10 @@
-import { NativeImage, type CliRenderer, type ResourceContext, type RGBA } from "@opentui/core"
+import { NativeImage, type CliRenderer, type RGBA } from "@opentui/core"
 import { Show, createMemo, createSignal, onCleanup } from "solid-js"
-import { modelIconBackdrop } from "./model-icon"
-import { supportsPixelModelIcons } from "./model-icons"
+import { createImageCache, createPixelSupport, modelIconBackdrop, type RGB } from "./model-icon"
 import type { DagTheme, ThemeMode } from "./view"
 
-export type IconButtonKind = "open" | "collapse" | "close"
-const FALLBACK_GLYPH = { open: " → ", collapse: " » ", close: " ✕ " } satisfies Record<IconButtonKind, string>
-type RGB = readonly [number, number, number]
+export type IconButtonKind = "open" | "collapse" | "expand" | "close"
+const FALLBACK_GLYPH = { open: " → ", collapse: " » ", expand: " « ", close: " ✕ " } satisfies Record<IconButtonKind, string>
 
 export function iconButtonCanvas(renderer: Pick<CliRenderer, "resolution" | "terminalWidth" | "terminalHeight">) {
   const { resolution, terminalWidth, terminalHeight } = renderer
@@ -45,10 +43,12 @@ function iconDistance(kind: IconButtonKind, nx: number, ny: number) {
       segment(a, -a, a, -a + head),
     )
   }
+  const tailX = kind === "expand" ? -0.06 : -0.38
+  const tipX = kind === "expand" ? -0.38 : -0.06
   return Math.min(
     Math.abs(sdRoundedBox(nx, ny, 0, 0, 0.78, 0.66, 0.20)),
     segment(0.24, -0.66, 0.24, 0.66),
-    segment(-0.38, -0.28, -0.06, 0), segment(-0.06, 0, -0.38, 0.28),
+    segment(tailX, -0.28, tipX, 0), segment(tipX, 0, tailX, 0.28),
   )
 }
 
@@ -77,63 +77,16 @@ export function rasterizeIconButton(kind: IconButtonKind, width: number, height:
   return pixels
 }
 
-const images = new WeakMap<ResourceContext, Map<string, { image: NativeImage; users: number }>>()
+const acquireCachedIconButtonImage = createImageCache("Icon button images require a native scene")
 
 export function acquireIconButtonImage(renderer: CliRenderer, kind: IconButtonKind, width: number, height: number, surface: RGB, bg: RGB, fg: RGB) {
-  const owner = renderer.nativeScene?.resourceContext
-  if (!owner) throw new Error("Icon button images require a native scene")
-  let cache = images.get(owner)
-  if (!cache) images.set(owner, cache = new Map())
   const key = [kind, width, height, ...surface, ...bg, ...fg].join(":")
-  let entry = cache.get(key)
-  if (!entry) {
-    entry = { image: NativeImage.fromRgba(rasterizeIconButton(kind, width, height, surface, bg, fg), width, height, width * 4, { owner }), users: 0 }
-    cache.set(key, entry)
-  }
-  entry.users++
-  const held = entry
-  let released = false
-  return { image: held.image, release() {
-    if (released) return
-    released = true
-    if (--held.users) return
-    cache.delete(key)
-    void renderer.idle().then(() => held.image.dispose(), () => held.image.dispose())
-  } }
+  return acquireCachedIconButtonImage(renderer, key, (owner) =>
+    NativeImage.fromRgba(rasterizeIconButton(kind, width, height, surface, bg, fg), width, height, width * 4, { owner }),
+  )
 }
 
-type PixelState = { supported: boolean; width: number; height: number }
-const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
-
-export function iconButtonPixelSupport(renderer: CliRenderer) {
-  if (!renderer.nativeScene) return () => ({ supported: false, width: 72, height: 48 })
-  let entry = support.get(renderer)
-  if (!entry) {
-    const check = () => ({
-      supported: supportsPixelModelIcons(renderer.capabilities, Boolean(
-        renderer.terminalWidth > 0 && renderer.terminalHeight > 0 && renderer.resolution && renderer.resolution.width > 0 && renderer.resolution.height > 0,
-      )),
-      ...iconButtonCanvas(renderer),
-    })
-    const [read, write] = createSignal(check(), { equals: (previous, next) =>
-      previous.supported === next.supported && previous.width === next.width && previous.height === next.height })
-    entry = { read, users: 0, update: () => write(check()) }
-    support.set(renderer, entry)
-    renderer.on("capabilities", entry.update)
-    renderer.on("resize", entry.update)
-    renderer.on("frame", entry.update)
-  }
-  entry.users++
-  const held = entry
-  onCleanup(() => {
-    if (--held.users) return
-    renderer.off("capabilities", held.update)
-    renderer.off("resize", held.update)
-    renderer.off("frame", held.update)
-    support.delete(renderer)
-  })
-  return entry.read
-}
+export const iconButtonPixelSupport = createPixelSupport(iconButtonCanvas, { width: 72, height: 48 })
 
 export function IconButton(props: {
   readonly kind: IconButtonKind
