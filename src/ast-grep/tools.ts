@@ -14,10 +14,15 @@ export const AST_GREP_NAMESPACE = "ast_grep"
 export const AST_GREP_NAMESPACE_DESCRIPTION =
   "Structural code search and codemods with ast-grep. Prefer ast_grep.search over grep whenever the question is about code shape (calls, declarations, imports, JSX, class members) rather than text; use ast_grep.rewrite for codemods (dry-run by default) and ast_grep.scan for YAML rules. Paths are relative to the session directory or the registered reference root."
 
+export interface AstGrepPermissions {
+  readonly rules: readonly PermissionRule[]
+  readonly allowEdit?: (sessionDirectory: string, target: string) => boolean
+}
+
 /** What the tools need from the host, per call. */
 export interface AstGrepHost {
   readonly directory: (sessionID: string) => Promise<string>
-  readonly rules: (sessionID: string, agent: string) => Promise<readonly PermissionRule[]>
+  readonly permissions: (sessionID: string, agent: string) => Promise<AstGrepPermissions>
   readonly references?: () => Promise<readonly DagReference[]>
   readonly trace?: (event: string, data: Record<string, unknown>) => void
   readonly onMutation?: (event: { sessionID: string; messageID?: string; callID?: string; tool: string; paths: readonly string[] }) => void
@@ -97,26 +102,28 @@ function scopeError(directory: string, targets: readonly string[], rules: readon
   return blocked.length ? `Outside the session directory and not allowed by external_directory permission: ${blocked.join(", ")}. Use native read or grep, which can ask for approval.` : undefined
 }
 
-function editVeto(sessionDirectory: string, directory: string, rules: readonly PermissionRule[]) {
+function editVeto(sessionDirectory: string, directory: string, { rules, allowEdit }: AstGrepPermissions) {
   return (matches: readonly NormalizedMatch[]): string | undefined => {
-    const files = [...new Set(matches.map((match) => {
-      const path = resolve(directory, match.path)
-      return inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path
-    }))]
+    const targets = [...new Set(matches.map((match) => resolve(directory, match.path)))]
+    if (allowEdit) {
+      const denied = targets.find((path) => !allowEdit(sessionDirectory, path))
+      if (denied) return `Role policy does not allow writing: ${denied}. Nothing was modified.`
+    }
+    const files = targets.map((path) => inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path)
     const blocked = blockedResources("edit", files, rules)
     return blocked.length ? `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.` : undefined
   }
 }
 
 export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
-  const run = (kind: "search" | "rewrite" | "scan", execute: (raw: Record<string, unknown>, directory: string, rules: readonly PermissionRule[], context: ToolContext, sessionDirectory: string) => Promise<Payload>) =>
+  const run = (kind: "search" | "rewrite" | "scan", execute: (raw: Record<string, unknown>, directory: string, permissions: AstGrepPermissions, context: ToolContext, sessionDirectory: string) => Promise<Payload>) =>
     async (raw: unknown, context: ToolContext) => {
       const sessionID = String(context.sessionID)
       const input = (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>
       let payload: Payload
       if (input.workdir !== undefined) payload = invalid(kind, "workdir is fixed to the session directory; pass paths relative to it instead.")
       else {
-        const [sessionDirectory, rules] = await Promise.all([host.directory(sessionID), host.rules(sessionID, String(context.agent))])
+        const [sessionDirectory, permissions] = await Promise.all([host.directory(sessionID), host.permissions(sessionID, String(context.agent))])
         let directory = sessionDirectory
         let referenceError: string | undefined
         if (input.reference !== undefined) {
@@ -129,9 +136,9 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
           } catch (error) { referenceError = error instanceof Error ? error.message : String(error) }
         }
         const targets = [...(Array.isArray(input.paths) ? input.paths.filter((p): p is string => typeof p === "string") : []), ...(typeof input.ruleFile === "string" ? [input.ruleFile] : [])]
-        const scoped = referenceError ?? scopeError(directory, targets, rules)
+        const scoped = referenceError ?? scopeError(directory, targets, permissions.rules)
         const { reference: _reference, ...args } = input
-        payload = scoped ? invalid(kind, scoped) : await execute(args, directory, rules, context, sessionDirectory)
+        payload = scoped ? invalid(kind, scoped) : await execute(args, directory, permissions, context, sessionDirectory)
         if (kind === "rewrite" && input.apply === true && payload.applied === true) {
           const paths = [...new Set((payload.matches ?? []).flatMap((match) =>
             match && typeof match === "object" && "path" in match && typeof match.path === "string" ? [resolve(directory, match.path)] : []))]
@@ -167,8 +174,8 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       input: { type: "object", properties: { reference, pattern, rewrite: { type: "string", description: `Replacement code; empty deletes the match. ${REWRITE_BYTES_NOTE}` }, language, paths, globs, selector, strictness, apply: { type: "boolean", description: "Write the rewrite to disk. Default false (dry run)." }, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "rewrite", "language", "paths"], additionalProperties: false },
       output,
       options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" },
-      execute: run("rewrite", (raw, directory, rules, context, sessionDirectory) =>
-        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, rules) })),
+      execute: run("rewrite", (raw, directory, permissions, context, sessionDirectory) =>
+        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions) })),
     },
     {
       name: "scan",
@@ -176,8 +183,8 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       input: { type: "object", properties: { reference, ruleFile: { type: "string", minLength: 1, maxLength: 4096, description: "Path to a YAML rule file. Mutually exclusive with inlineRules." }, inlineRules: { type: "string", minLength: 1, description: `Inline YAML rule text. Mutually exclusive with ruleFile. ${REWRITE_BYTES_NOTE}` }, paths, globs, maxMatches, timeoutMs, includeHidden, followSymlinks, includeMetadata: { type: "boolean", description: "Include rule metadata in each match." }, apply: { type: "boolean", description: "Write rule fixes to disk. Default false (dry run)." } }, required: ["paths"], additionalProperties: false },
       output,
       options: { namespace: AST_GREP_NAMESPACE, permission: "grep" },
-      execute: run("scan", (raw, directory, rules, context, sessionDirectory) =>
-        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, rules) })),
+      execute: run("scan", (raw, directory, permissions, context, sessionDirectory) =>
+        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions) })),
     },
   ] as unknown as Info[]
 }

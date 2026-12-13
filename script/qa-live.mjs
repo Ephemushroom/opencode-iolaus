@@ -223,18 +223,22 @@ try {
        astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { ok: r.ok, applied: r.applied, planned: r.counts ? r.counts.plannedMatches : null, code: r.error ? r.error.code : null }' },
      { name: "astgrep-deny", enabled: true, agent: "prometheus", agentPermissions: true,
        astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { ok: r.ok, applied: r.applied === true, code: r.error ? r.error.code : null }' },
+     { name: "user-prometheus", enabled: true, agent: "prometheus", userOwned: true, agentPermissions: true,
+       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { applied: r.applied === true, code: r.error?.code, message: r.error?.message }' },
+     { name: "planner-adr", enabled: true, agent: "prometheus", agentPermissions: true,
+       astGrep: 'const rewrite = tools.ast_grep.rewrite, args = {pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src/docs/adr/example.ts"]}; const preview = await rewrite({...args, reference: "outside"}); const external = await rewrite({...args, reference: "outside", apply: true}); const local = await rewrite({...args, apply: true}); return {matches: preview.matches?.length, blocked: external.error?.code, applied: local.applied}' },
      // Live network: both built-in remote MCP servers answer real read-only queries.
      { name: "mcps-librarian", enabled: true, agent: "librarian", agentPermissions: true, mcps: ["context7", "grep_app"],
        code: 'const found = search({ query: "context7 grep_app", limit: 20 }).items.map((i) => i.path).filter((p) => p.includes("context7") || p.includes("grep_app")).sort(); const lib = await tools.context7["resolve-library-id"]({ libraryName: "react", query: "useEffect cleanup" }); const code = await tools.grep_app.searchGitHub({ query: "useEffect(() => {", language: ["TypeScript", "TSX"] }); const text = JSON.stringify(code); return { found, lib: JSON.stringify(lib).slice(0, 300), grepHit: text.includes("useEffect(() => {"), code: text.slice(0, 300) }' },
      { name: "mcps-off", enabled: true, agent: "librarian", agentPermissions: true, code: 'return Object.keys(tools)' },
-     // gh namespace (live network via the user's gh login): librarian may call it; explore may not; gh: false removes it.
+     // Read-only gh is shared by research profiles; gh: false removes it.
      { name: "gh-librarian", enabled: true, agent: "librarian", agentPermissions: true, gh: true,
-       code: 'const repo = await tools.gh.repo({ repo: "cli/cli" }); const c = await tools.gh.clone({ repo: "cli/cli", depth: 2 }); const log = await tools.gh.log({ clone: c.path, count: 1 }); return { name: repo.data && repo.data.name, cloned: c.ok, path: c.path, sha: log.commits && log.commits[0] && log.commits[0].sha, tools: Object.keys(tools.gh).sort() }' },
+       code: 'const repo = await tools.gh.repo({ repo: "cli/cli" }); const c = await tools.gh.clone({ repo: "cli/cli", depth: 2 }); const log = await tools.gh.log({ clone: c.path, count: 1 }); const read = await tools.ast_grep.search({ pattern: "package $NAME", language: "go", paths: [c.path], maxMatches: 1 }); return { name: repo.data && repo.data.name, cloned: c.ok, path: c.path, cloneRead: read.ok, cloneMatches: read.matches && read.matches.length, sha: log.commits && log.commits[0] && log.commits[0].sha, tools: Object.keys(tools.gh).sort() }' },
      { name: "gh-explore", enabled: true, agent: "explore", agentPermissions: true, gh: true, code: 'let denied = null; try { const r = await tools.gh.repo({ repo: "cli/cli" }); denied = { ok: r.ok, name: r.data && r.data.name } } catch (e) { denied = { thrown: String(e).slice(0, 200) } }; return { has: Object.keys(tools).includes("gh"), call: denied }' },
      { name: "gh-off", enabled: true, agent: "librarian", agentPermissions: true, gh: false, ghOption: false, code: 'return { has: Object.keys(tools).includes("gh") }' },
      // Specialist deny lists (OMO): explore runs shell but loses edit and delegation; multimodal-looker keeps only read.
      { name: "explore-shell", enabled: true, agent: "explore", agentPermissions: true, shell: true },
-     { name: "looker-read-only", enabled: true, agent: "multimodal-looker", agentPermissions: true, nativeRead: true },
+     { name: "looker-read-only", enabled: true, agent: "multimodal-looker", agentPermissions: true, nativeRead: true, gh: true },
      // Post-edit verification: the edit introduces a type error and a request-explaining comment; tsc runs on the fixture project.
      { name: "verify-edit", enabled: true, agent: "sisyphus", verify: "tsc" },
      { name: "verify-off", enabled: true, agent: "sisyphus", verify: "off", verifyOption: false },
@@ -251,6 +255,12 @@ try {
       OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1", IOLAUS_TRACE: trace, OPENAI_API_KEY: "fake-key",
       // gh scenarios only: the sandbox HOME has no gh login, so pass the user's token through the environment (never written to disk).
       ...(scenario.gh && GH_TOKEN ? { GH_TOKEN } : {}) }
+    if (scenario.name === "gh-librarian") {
+      const canonicalTemp = join(home, "clone-temp"), rawTemp = join(home, "clone-temp-link")
+      mkdirSync(canonicalTemp)
+      symlinkSync(canonicalTemp, rawTemp)
+      env.TMPDIR = rawTemp
+    }
     const iolausHome = join(home, ".iolaus")
     mkdirSync(iolausHome, { recursive: true })
     env.IOLAUS_HOME = iolausHome
@@ -258,9 +268,21 @@ try {
     const settings = { plugins: [{ package: join(root,"dist") }],
       model: "openai/gpt-5.5", default_agent: "build", ...(scenario.agentPermissions ? {} : { permissions: [{ action: "*", resource: "*", effect: "allow" }] }),
       provider: { openai: { options: { apiKey: "fake-key", baseURL: mockURL }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }
+    if (scenario.userOwned) settings.agents = { prometheus: {
+      system: "QA_USER_OWNED_PROMETHEUS", mode: "primary",
+      permissions: [{ action: "edit", resource: "src/a.ts", effect: "allow" }],
+    } }
+    if (scenario.name === "planner-adr") {
+      const outside = join(home, "external-project")
+      settings.references = { outside: { path: outside } }
+      for (const base of [project, outside]) {
+        mkdirSync(join(base, "src/docs/adr"), { recursive: true })
+        writeFileSync(join(base, "src/docs/adr/example.ts"), "console.log(1)\n")
+      }
+    }
     writeFileSync(join(config,"opencode/opencode.json"), JSON.stringify(settings))
     writeFileSync(join(project,"fixture.txt"), "IOLAUS_QA_NATIVE_READ_RESULT\n")
-    if (scenario.astGrep) { mkdirSync(join(project, "src")); writeFileSync(join(project, "src", "a.ts"), AST_GREP_FIXTURE) }
+    if (scenario.astGrep) { mkdirSync(join(project, "src"), { recursive: true }); writeFileSync(join(project, "src", "a.ts"), AST_GREP_FIXTURE) }
     if (scenario.verify) {
       mkdirSync(join(project, "src")); writeFileSync(join(project, "src", "a.ts"), "const x = 1\nexport default x\n")
       writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["src"] }))
@@ -295,7 +317,7 @@ try {
       assert.ok(traces.some((t) => t.event === "iolaus.loaded" && t.enabled === scenario.enabled), "Plugin did not load")
        // /ultrawork and /hyperplan switch the session to their owning agent (Sisyphus, Prometheus), which then renders.
        const owned = scenario.mode === "ultrawork" || scenario.mode === "hyperplan"
-       assert.equal(traces.some((t) => t.event === "iolaus.agent.rendered"), IOLAUS_AGENT_IDS.has(scenario.agent) || owned || (Boolean(scenario.dag) && scenario.template !== "unavailable"))
+       assert.equal(traces.some((t) => t.event === "iolaus.agent.rendered"), (!scenario.userOwned && IOLAUS_AGENT_IDS.has(scenario.agent)) || owned || (Boolean(scenario.dag) && scenario.template !== "unavailable"))
        if (owned && scenario.enabled) assert.ok(traces.some((t) => t.event === "iolaus.command.agent" && t.to === (scenario.mode === "ultrawork" ? "sisyphus" : "prometheus") && t.ok), "mode command did not switch to its owning agent")
        if (scenario.enabled) {
          // Display names drop the namespace; ids keep it; the host's own Explore keeps ours distinguishable.
@@ -375,10 +397,18 @@ try {
            assert.ok(calls.some((t) => t.tool === "search" && t.ok && t.agent === "explore" && t.matches === 2), "search call trace missing")
            assert.equal(source, AST_GREP_FIXTURE)
          }
-         if (scenario.name === "astgrep-rewrite") {
+         if (scenario.userOwned) assert.ok(withTools[0].instructions.includes("QA_USER_OWNED_PROMETHEUS"))
+         if (scenario.name === "astgrep-rewrite" || scenario.userOwned) {
            assert.match(out, /"applied": true/, `rewrite was not applied: ${out}`)
            assert.equal(source, "logger.info(add(1, 2))\nlogger.info(\"hello\")\nconst x = 1\n")
            assert.ok(calls.some((t) => t.tool === "rewrite" && t.ok && t.applied), "rewrite call trace missing")
+         }
+         if (scenario.name === "planner-adr") {
+           assert.match(out, /"matches": 1/, out)
+           assert.match(out, /"blocked": "PERMISSION_DENIED"/, out)
+           assert.match(out, /"applied": true/, out)
+           assert.equal(readFileSync(join(home, "external-project/src/docs/adr/example.ts"), "utf8"), "console.log(1)\n")
+           assert.equal(readFileSync(join(project, "src/docs/adr/example.ts"), "utf8"), "logger.info(1)\n")
          }
          if (scenario.name === "astgrep-deny") {
            assert.match(catalog, /- ast_grep \(3 tools/, "prometheus may edit plans, so rewrite stays visible")
@@ -413,17 +443,21 @@ try {
            assert.match(catalog, /- gh \(12 tools/, `gh namespace missing from librarian catalog: ${catalog.slice(0, 400)}`)
            assert.match(out, /"name": "cli"/, `gh.repo did not return cli/cli: ${out}`)
            assert.match(out, /"cloned": true/, `gh.clone failed: ${out}`)
+           assert.match(out, /"cloneRead": true/, `realpath clone search was denied: ${out}`)
+           assert.match(out, /"cloneMatches": 1/, `clone search found no Go package: ${out}`)
            assert.match(out, /"sha": "[0-9a-f]{40}"/, `gh.log returned no commit: ${out}`)
            const clonePath = out.match(/"path": "([^"]+)"/)?.[1]
            assert.ok(clonePath && clonePath.includes("/iolaus-gh-"), `clone path not under the gh temp root: ${clonePath}`)
+           assert.notEqual(env.TMPDIR, realpathSync(env.TMPDIR), "clone fixture must exercise a symlinked temp root")
+           assert.ok(clonePath.startsWith(`${realpathSync(env.TMPDIR)}/iolaus-gh-`), "clone did not use the realpath temp root")
            assert.ok(existsSync(join(clonePath, "README.md")), "clone directory missing on disk")
            rmSync(join(clonePath, ".."), { recursive: true, force: true })
            assert.ok(traces.filter((t) => t.event === "iolaus.gh.call" && t.ok).map((t) => t.tool).includes("clone"), "gh.call trace missing")
          }
          if (scenario.name === "gh-explore") {
-           assert.ok(!catalog.includes("- gh ("), "read-only explore must not see the gh namespace")
-           assert.ok(!out.includes('"name": "cli"'), `explore executed a gh call despite deny: ${out}`)
-           assert.ok(!traces.some((t) => t.event === "iolaus.gh.call" && t.agent === "explore" && t.ok), "gh tool ran for explore")
+           assert.ok(catalog.includes("- gh ("), "read-only explore lacks the gh namespace")
+           assert.match(out, /"name": "cli"/, `explore could not call gh.repo: ${out}`)
+           assert.ok(traces.some((t) => t.event === "iolaus.gh.call" && t.agent === "explore" && t.tool === "repo" && t.ok), "gh.repo did not run for explore")
          }
          if (scenario.name === "gh-off") {
            assert.ok(traces.some((t) => t.event === "iolaus.gh.unavailable" && t.enabled === false), "gh: false did not disable registration")
@@ -565,6 +599,9 @@ try {
         const offered = captured.find((r) => r.tools.length)?.tools ?? []
         assert.ok(offered.includes("read"), `looker lacks read: ${offered}`)
         for (const denied of ["shell", "edit", "write", "patch", "grep", "subagent", "execute"]) assert.ok(!offered.includes(denied), `looker was offered ${denied}: ${offered}`)
+        assert.ok(traces.some((t) => t.event === "iolaus.gh.registered" && t.authenticated), "negative gh test requires registered gh tools")
+        for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /- gh \(|tools\.gh\./)
+        assert.ok(!traces.some((t) => t.event === "iolaus.gh.call"), "media reader executed gh")
       }
       if (scenario.nativeRead) assert.ok(captured.some((r) => r.input.includes("IOLAUS_QA_NATIVE_READ_RESULT")), "Native read result missing")
       if (scenario.verify) {

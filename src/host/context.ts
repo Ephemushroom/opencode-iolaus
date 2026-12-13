@@ -5,6 +5,7 @@ import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { Options } from "../config/options"
 import { CATEGORY_DESCRIPTIONS, agentName, categoryName, explicitMode, type AgentName } from "../prompts/catalog"
 import { agentMarker, categoryMarker } from "./registration"
+import { delegationContractFor, toolAccessFor } from "./permissions"
 import { bindNative, renderAgent, renderCategory, renderMode } from "../prompts/render"
 import { EXPLORE_PROMPT_METADATA } from "../prompts/agents/specialists/explore"
 import { LIBRARIAN_PROMPT_METADATA } from "../prompts/agents/specialists/librarian"
@@ -88,15 +89,18 @@ export function composeContext(
   const name = agentName(event.agent)
   const category = categoryName(event.agent)
   const userText = lastUserText(event.messages)
-  const mode = scheduledChild ? undefined : explicitMode(userText)
-  const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
   const marker = name && options.agents.includes(name) ? agentMarker(name)
     : category && options.categories.includes(category) ? categoryMarker(category) : undefined
   const index = marker ? event.system.findIndex((part) => part.type === "text" && part.text === marker) : -1
+  const role = index === -1 ? undefined : name ?? category
+  const delegation = role && delegationContractFor(role)
+  // A native child's task can begin with a mode keyword, even without scheduler metadata.
+  const mode = scheduledChild || (role && delegation !== "full") ? undefined : explicitMode(userText)
+  const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
   if (index === -1 && !selectedMode && !scheduledChild) return
   const model = `${event.model.providerID}/${event.model.id}`
   if (category && index !== -1) {
-    event.system[index] = { type: "text", text: bindNative(renderCategory(category, model), homeText, { delegation: false }) }
+    event.system[index] = { type: "text", text: bindNative(renderCategory(category, model), homeText, { delegation, access: toolAccessFor(category) }) }
     trace("iolaus.agent.rendered", { agent: category, kind: "category", model, sessionID: event.sessionID })
   } else if (name && index !== -1) {
     const [agents, skills] = yield* Effect.all([ctx.agent.list(), ctx.skill.list()], { concurrency: 2 }).pipe(Effect.orDie)
@@ -122,8 +126,7 @@ export function composeContext(
     const contract = ROLE_CONTRACTS[name]
     const routing = name === "sisyphus" && !selectedMode && FLOW_INSPECT_TOOL in event.tools &&
       !scheduledChild && session !== undefined && isTopLevel(session)
-    const delegation = !["sisyphus-junior", "oracle", "explore", "librarian", "multimodal-looker"].includes(name)
-    event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation }) }
+    event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation, access: toolAccessFor(name) }) }
     trace("iolaus.agent.rendered", { agent: name, model, sessionID: event.sessionID })
   }
   if (selectedMode) {

@@ -177,7 +177,7 @@ async function reply(body, instructions, input, session) {
   }
   switch (active) {
     case "planner": return [
-      { call: { name: "patch", args: { patchText: PLAN } } },
+      { call: { name: "patch", args: { patchText: PLAN.replace("*** End Patch", "*** Add File: src/domain/CONTEXT.md\n+# Domain context\n*** Add File: src/domain/docs/adr/0001.md\n+# Decision\n*** End Patch") } } },
       { call: { name: "patch", args: { patchText: updateA(3) } } },
       { call: flowCommand({ action: "create", template: { template: "ultrawork", task: "implement it" } }) },
       { call: { name: "subagent", args: { agent: "explore", description: "consult", prompt: "IOLAUS_CONSULT look at src" } } },
@@ -313,6 +313,11 @@ try {
   const agentOf = async (id) => { const info = await api("GET", `/api/session/${id}`); return String((info.data ?? info).agent ?? "") }
   const finished = (id, text) => until(() => requests.find((r) => r.session === id && (text ? r.text === text : r.text !== null)), `final reply of ${id}`)
   const of = (id) => requests.filter((r) => r.session === id)
+  const assertFlowUnavailable = (request) => {
+    assert.ok(request, "missing negative Flow request")
+    assert.ok(!["flow_inspect", "flow_control"].some((tool) => request.tools.includes(tool)), "profile advertised native Flow tools")
+    assert.match(request.outputs.at(-1), /Unknown tool 'flow\.start'/, "Code Mode exposed Flow authoring despite profile denial")
+  }
 
   await check("ultrawork from build switches the session to Sisyphus", async () => {
     active = "ultrawork"
@@ -333,6 +338,8 @@ try {
     await finished(id, "PLANNED")
     assert.equal(await agentOf(id), "prometheus")
     assert.ok(existsSync(join(project, ".iolaus/plans/cache/tickets/02-add-b.md")), "planner could not write the plan")
+    assert.equal(readFileSync(join(project, "src/domain/CONTEXT.md"), "utf8"), "# Domain context\n")
+    assert.equal(readFileSync(join(project, "src/domain/docs/adr/0001.md"), "utf8"), "# Decision\n")
     assert.equal(readFileSync(join(project, "src/a.ts"), "utf8"), "const x = 1\nexport default x\n", "planner edited source")
     const outs = of(id).at(-1).outputs
     assert.match(outs[2], /\[iolaus planner\].*only planning runs/, `ultrawork create was not refused: ${outs[2]}`)
@@ -591,7 +598,10 @@ try {
     if (child) {
       const childRequest = await until(() => requests.find((r) => r.scenario === active && r.session !== id && r.text === expected), `tier child ${name}`)
       assert.ok(childRequest.session?.startsWith("ses_"))
-    } else if (denied) assert.match(output, /Agent tier boundary.*cannot delegate to primary/, `missing deny: ${output}`)
+    } else if (denied) {
+      if (["quick", "momus", "metis"].includes(agent)) assertFlowUnavailable(of(id).at(-1))
+      else assert.match(output, /Agent tier boundary.*cannot delegate to primary/, `missing deny: ${output}`)
+    }
     if (denied) {
       assert.equal(requests.filter((r) => r.text === "TIER_FORBIDDEN_EXECUTED").length, previousForbidden, "forbidden child got a model request")
       assert.equal(traces().filter((t) => t.event === "iolaus.dag.run.started").length, previousRuns, "denied graph started a run")
@@ -609,7 +619,7 @@ try {
   await tierCase("dag-lower", "sisyphus", "TIER_DAG_LOWER_DONE", { child: true, denied: false })
   await check("tier: DAG lower worker cannot launch a primary", async () => {
     const child = requests.find((request) => request.scenario === "tier-dag-lower" && request.text === "TIER_DAG_LOWER_DONE")
-    assert.match(child.outputs[0], /Agent tier boundary.*primary sisyphus/)
+    assertFlowUnavailable(child)
     assert.ok(!requests.some((request) => request.scenario === "tier-dag-lower" && request.text === "TIER_FORBIDDEN_EXECUTED"))
   })
   for (const target of ["hephaestus", "prometheus", "atlas"]) {
@@ -621,20 +631,21 @@ try {
   for (const name of ["executor", "reviewer", "member"]) await tierCase(name, "sisyphus")
   await tierCase("dag-sisyphus", "quick")
   await tierCase("dag-hephaestus", "momus")
+  await tierCase("dag-atlas", "metis")
   await tierCase("lower", "sisyphus", "TIER_LOWER_DONE", { child: true, denied: false })
   await check("tier: lower child cannot launch a primary", async () => {
     const lower = requests.find((r) => r.scenario === "tier-lower" && r.text === "TIER_LOWER_DONE")
-    assert.match(lower.outputs[0], /Agent tier boundary.*primary sisyphus/)
+    assertFlowUnavailable(lower)
     assert.ok(!requests.some((r) => r.scenario === "tier-lower" && r.text === "TIER_FORBIDDEN_EXECUTED"))
   })
   await tierCase("command", "sisyphus", "TIER_COMMAND_DONE", { child: true, denied: false })
   await tierCase("command-goal", "sisyphus", "TIER_COMMAND_DONE", { child: true, denied: false })
   await check("tier: child command cannot switch or start work", async () => {
     const child = requests.find((r) => r.scenario === "tier-command" && r.text === "TIER_COMMAND_DONE")
-    assert.match(child.outputs[0], /Agent tier boundary.*primary atlas/)
+    assertFlowUnavailable(child)
     assert.ok(!traces().some((t) => t.sessionID === child.session && (t.event === "iolaus.command.agent" || t.event === "iolaus.startwork.started")))
     const goalChild = requests.find((r) => r.scenario === "tier-command-goal" && r.text === "TIER_COMMAND_DONE")
-    assert.match(goalChild.outputs[0], /Agent tier boundary.*primary hephaestus/)
+    assertFlowUnavailable(goalChild)
     assert.ok(!traces().some((t) => t.sessionID === goalChild.session && (t.event === "iolaus.command.agent" || t.event === "iolaus.goal.set")))
   })
   await tierCase("forge", "build", "TIER_FORGED_DONE", { child: true, denied: false })

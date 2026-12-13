@@ -41,6 +41,7 @@ function buildSkillsSection(skills: AvailableSkill[]): string {
 export function buildCategorySkillsDelegationGuide(
   categories: AvailableCategory[],
   skills: AvailableSkill[],
+  options: { worker?: boolean } = {},
 ): string {
   if (categories.length === 0 && skills.length === 0) {
     return ""
@@ -53,6 +54,16 @@ export function buildCategorySkillsDelegationGuide(
   })
 
   const skillsSection = buildSkillsSection(skills)
+
+  if (options.worker) {
+    return `### Available categories and skills
+
+Use native \`subagent\` for an independent assignment to a listed category. Load relevant installed guidance via \`skill({id})\` and pass applicable constraints to the assignee.
+
+${laneRows.join("\n")}
+
+${skillsSection}`
+  }
 
   return `### Iolaus DAG Agent Selection
 

@@ -8,6 +8,7 @@ import { buildGeminiSisyphusPrompt } from "./gemini"
 import { buildGpt54SisyphusPrompt } from "./gpt-5-4"
 import { buildGpt55SisyphusPrompt } from "./gpt-5-5"
 import { buildGpt6AstraSisyphusPrompt } from "./gpt-6-astra"
+import { buildGpt63AstraSisyphusPrompt } from "./gpt-6-3-astra"
 import { buildGrok4SisyphusPrompt } from "./grok-4"
 import { isGptNativeSisyphusModel, isGrok45Model, isGrok46Model } from "../../routing/detectors"
 import type { AvailableAgent, AvailableCategory, AvailableSkill, AvailableTool } from "../../sections/dynamic-agent-prompt-types"
@@ -34,6 +35,7 @@ const LANE_BUILDERS: Readonly<Record<string, Builder>> = {
   "claude-opus-5-5": buildClaudeOpus55SisyphusPrompt,
   "claude-fable-5": buildClaudeFable5SisyphusPrompt,
   "gpt-6-astra": buildGpt6AstraSisyphusPrompt,
+  "gpt-6-3-astra": buildGpt63AstraSisyphusPrompt,
   "gpt-5-4": buildGpt54SisyphusPrompt,
   "gpt-5-5": buildGpt55SisyphusPrompt,
 }

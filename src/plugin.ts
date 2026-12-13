@@ -2,7 +2,7 @@ import { Deferred, Effect, Stream } from "effect"
 import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions, type Options } from "./config/options"
-import { registerAgents, registerModes } from "./host/registration"
+import { agentMarker, registerAgents, registerModes } from "./host/registration"
 import { registerSkills } from "./skills"
 import { registerMcps } from "./host/mcp"
 import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
@@ -20,7 +20,7 @@ import { registerDagRpc } from "./dag/register-rpc"
 import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./config/models"
 import { agentName, categoryName } from "./prompts/catalog"
 import { resolveAstGrepBinary } from "./ast-grep/binary"
-import { AST_GREP_NAMESPACE, AST_GREP_NAMESPACE_DESCRIPTION, createAstGrepTools } from "./ast-grep/tools"
+import { AST_GREP_NAMESPACE, AST_GREP_NAMESPACE_DESCRIPTION, createAstGrepTools, type AstGrepPermissions } from "./ast-grep/tools"
 import type { PermissionRule } from "./ast-grep/permissions"
 import { resolveGhBinary } from "./gh/binary"
 import { GH_NAMESPACE, GH_NAMESPACE_DESCRIPTION, createGhTools } from "./gh/tools"
@@ -51,7 +51,7 @@ import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 import { PLANNING_MARKER } from "./roles/plan"
-import { applyPlanningNotice, denial, resolvePolicy } from "./roles/guard"
+import { applyPlanningNotice, denial, plannerWritable, resolvePolicy } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -62,11 +62,14 @@ function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string
 }
 
 /** Agent rules plus any session-level rules, for tools that must re-check permissions in-process. */
-function permissionRules(ctx: Context, sessionID: string, agent: string): Effect.Effect<readonly PermissionRule[]> {
+function astGrepPermissions(ctx: Context, sessionID: string, agent: string): Effect.Effect<AstGrepPermissions> {
   return Effect.all([
-    ctx.agent.get({ agentID: Agent.ID.make(agent) }).pipe(Effect.map((result) => result.data?.permissions ?? []), Effect.catch(() => Effect.succeed([] as readonly unknown[]))),
+    ctx.agent.get({ agentID: Agent.ID.make(agent) }).pipe(Effect.map((result) => result.data), Effect.orElseSucceed(() => undefined)),
     ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.map((session) => (session as { permissions?: readonly PermissionRule[] }).permissions ?? []), Effect.catch(() => Effect.succeed([] as readonly PermissionRule[]))),
-  ], { concurrency: 2 }).pipe(Effect.map(([agentRules, sessionRules]) => [...(agentRules as readonly PermissionRule[]), ...sessionRules]))
+  ], { concurrency: 2 }).pipe(Effect.map(([info, sessionRules]) => ({
+    rules: info ? [...info.permissions, ...sessionRules] : [],
+    allowEdit: agent === "prometheus" && info?.system === agentMarker("prometheus") ? plannerWritable : undefined,
+  })))
 }
 
 export default Plugin.define({
@@ -295,7 +298,7 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
     if (sgPath) {
       const tools = createAstGrepTools(sgPath, {
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
-        rules: (sessionID, agent) => Effect.runPromise(permissionRules(ctx, sessionID, agent)),
+        permissions: (sessionID, agent) => Effect.runPromise(astGrepPermissions(ctx, sessionID, agent)),
         references: () => ctx.reference ? Effect.runPromise(ctx.reference.list().pipe(Effect.map((result) => result.data))) : Promise.resolve([]),
         onMutation: (event) => { if (options.claimReceipt.mode !== "off") receipts.record({ sessionID: event.sessionID, messageID: event.messageID ?? "", callID: event.callID ?? crypto.randomUUID(), kind: "mutation", category: event.tool, summary: JSON.stringify(event.paths), ok: true }) },
         trace,

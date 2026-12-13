@@ -81,7 +81,7 @@ Bare `heavy` / `light` only apply immediately after the mode prefix when followe
 
 - **Sisyphus**: General coordinator owning `/ultrawork` and `/mass-ulw`. In `/mass-ulw`, Sisyphus authors explicit multi-phase dependency graphs via `tools.flow.start`, starting one phase at a time after prior phases settle.
 - **Hephaestus**: Autonomous goal loop on any model. Every top-level request sets or updates the active goal in `iolaus.db`, resuming automatically when the session would go idle (up to `50` continuations, pausing after `3` consecutive tool-less turns). Active owned subagents, image, Code Mode, and video jobs finish before the loop decides. Uses `get_goal`, `create_goal`, and `update_goal` (`complete` / `paused` / `active`).
-- **Prometheus**: Read-only planner owning `/hyperplan`. May write only under `.iolaus/plans/`, `CONTEXT.md`, `CONTEXT-MAP.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, and `docs/adr/`. All other writes, shell commands, applied codemods, and non-planning Flow templates are blocked, and spawned children inherit read-only planning constraints. Plans follow `.iolaus/plans/<slug>/spec.md` plus `tickets/NN-<name>.md` with `**Blocked by:** None` or ticket IDs.
+- **Prometheus**: Planner owning `/hyperplan`. Writes are limited to `.iolaus/plans/`, root `CONTEXT-MAP.md`, and root or nested `CONTEXT.md`, `GLOSSARY.md`, `GLOSSARY-MAP.md` and `docs/adr/` in the session project. Applied codemods must satisfy the same scope. Shell commands and non-planning templates are blocked; planning children also cannot apply codemods. Plans follow `.iolaus/plans/<slug>/spec.md` plus `tickets/NN-<name>.md` with `**Blocked by:** None` or ticket IDs.
 - **Atlas**: Plan executor owning `/start-work <plan>`. Read-only outside an authorized `/start-work` run. Validates the plan, spawns one fresh Atlas session per ticket in `Blocked by` order, runs Momus Standards and Spec reviews in parallel, applies a single `fix` pass on failure (reusing the ticket's session on single-ticket plans), and pauses at an `accept` gate. Flags:
   - `--worktree [path]` — creates an isolated Git worktree on branch `iolaus/<plan>`, unless a ticket selects an existing worktree. An explicit path is single-repository only and conflicts with a ticket's `**Worktree:**` selector.
   - `--base-ref <ref>` — creates from a locally resolved pinned base (implies `--worktree`, single-repository plans only); use per-ticket `**Base ref:** <ref>` for multiple repositories.
@@ -97,6 +97,7 @@ All non-primary agents—specialists (`oracle`, `librarian`, `explore`, `metis`,
 
 - A **primary** may delegate to lower workers or to itself as an internal worker, never to another primary.
 - A **lower worker** (or any descendant of one) may not invoke any primary.
+- `metis` and `momus` can call native subagents but cannot use Flow. Junior, category lanes and read-only specialists cannot delegate. `multimodal-looker` receives only `read`.
 - **Atlas** ticket execution is permitted only inside a `/start-work` run started from a top-level Atlas session on a valid plan.
 
 ## 3. Durable Flow Orchestration
@@ -307,7 +308,7 @@ Each home requires an absolute `root`; `repositories` is optional and defaults t
 | Tool / Feature | Exposure | Behavior & Controls |
 | --- | --- | --- |
 | **`ast_grep`** (`search`, `rewrite`, `scan`) | Code Mode `tools.ast_grep.*` | Uses local `ast-grep` binary (`IOLAUS_AST_GREP_BIN`, `PATH`, or standard prefixes). `rewrite` defaults to dry-run (`apply: true` re-checks `edit` permission per file). Disable with `"astGrep": false`. |
-| **`gh`** (12 read-only tools) | Code Mode `tools.gh.*` (`librarian` only) | Uses authenticated `gh` CLI (`searchCode`, `searchRepos`, `repo`, `issues`, `issue`, `prs`, `pr`, `prDiff`, shallow `clone`, `log`, `blame`, `show`). Fixed argv, no shell, no `gh api`. Disable with `"gh": false`. |
+| **`gh`** (12 read-only tools) | Code Mode `tools.gh.*` (all profiles except the media reader) | Uses authenticated `gh` CLI (`searchCode`, `searchRepos`, `repo`, `issues`, `issue`, `prs`, `pr`, `prDiff`, shallow `clone`, `log`, `blame`, `show`). Fixed argv, no shell, no `gh api`. Disable with `"gh": false`. |
 | **Remote MCPs** (`context7`, `grep_app`) | Code Mode `tools.context7.*`, `tools.grep_app.searchGitHub` | Registers `mcp.context7.com` (optional `CONTEXT7_API_KEY`) and `mcp.grep.app` unless user already defines those names. Queries leave your machine. Select with `"mcps": [...]` or `[]`. |
 | **Post-edit `verify`** | Hook on `edit`, `write`, `patch`, `apply_patch` | Auto-detects `tsc` (`tsconfig.json`), `biome`, `eslint`, `ruff`, `cargo check`, and `go vet` from nearest marker directories, plus detects request-narrating comments ("as requested by..."). Supports custom shell-free `argv` / JSON checkers or `"verify": false`. |
 
@@ -334,7 +335,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | `categories` | `CategoryName[]` | All 9 categories | Subset of category lanes to register. |
 | `modes` | `ModeName[]` | `["ultrawork", "hyperplan", "team", "mass-ulw"]` | Explicit workflow modes to register. |
 | `astGrep` | `boolean` | `true` | Register `ast_grep` Code Mode tools when `ast-grep` binary is found. |
-| `gh` | `boolean` | `true` | Register read-only `gh` Code Mode tools for `librarian` when `gh` is authenticated. |
+| `gh` | `boolean` | `true` | Register read-only GitHub tools when `gh` is authenticated. `multimodal-looker` has no access. |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
 | `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo synchronization/tools and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |

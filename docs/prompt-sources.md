@@ -34,9 +34,11 @@ Read the guide for the model class before changing its prompt. A rule that helpe
 | Document | URL |
 | --- | --- |
 | **Rethinking skills and prompts for GPT-6 Astra** | https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra |
-| Codex / Agent SDK — subagent depth, concurrency, spend caps | https://code.claude.com/docs/en/agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend |
+| **Using GPT-6.2 Astra** | https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra#prompting-best-practices |
+| **Using GPT-6.3 Astra** | https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices |
+| **GPT-6.3 Astra safety and alignment** | https://openai.com/index/introducing-gpt-6-3-astra/#safety-and-alignment |
 
-**What the OpenAI guide gives Iolaus:**
+**Original Astra guidance:**
 - Define completion up front (Astra stops at a first implementation and hands back).
 - Persistence grant (name the work it may finish without checking in).
 - Narrow boundaries (strong "ask first" language written for older models reads as a reason to pause).
@@ -44,7 +46,7 @@ Read the guide for the model class before changing its prompt. A rule that helpe
 - Less itinerary (guidance for Sol/Luna overconstrains Astra — state outcomes and decision rules, not a step list).
 - No preamble instructions (asking for an intent line in an unattended run causes an early stop).
 
-These map to the `## Completion`, `## Scope`, `## Boundaries`, and `## Verification and evidence` sections of `gpt-6-astra.ts`. The retained helpers from the GPT-5.x body (`buildKeyTriggersSection`, `buildExploreSection`, `buildLibrarianSection`) are dropped on purpose: their wording is tuned for smaller models and overconstrains Astra.
+**6.3 guidance:** Compare the existing prompt and a leaner alternative on the same tasks and reasoning settings. Keep project constraints and required formats. The three independent role bodies apply the guide's judgment, scope, progress and completion advice to different jobs: integrating work, owning a goal and executing a bounded assignment. A change of method does not confer permission to change scope. The Codex progress interval is an example, not a timer in Iolaus.
 
 ### Other carriers (Kimi, GLM, DeepSeek, Gemini, Grok)
 
@@ -94,11 +96,12 @@ Where each rule lives in the source, for the next change:
 
 | File | What it owns |
 | --- | --- |
-| `src/prompts/prompt-lanes.ts` | Model identity → lane routing (vendor → class → version) |
-| `src/prompts/sisyphus-route.ts` | Sisyphus builder dispatch (table first, then idiom) |
+| `src/prompts/routing/lanes.ts` | Model identity → lane routing (vendor → class → version) |
+| `src/prompts/agents/{sisyphus,hephaestus,junior}/route.ts` | Role-specific builder dispatch |
 | `src/omo/agents/sisyphus/claude-opus-5.ts` | Opus 5.0 body (delegation cap, scope, over-verification removal, narration) |
 | `src/omo/agents/sisyphus/claude-opus-5-5.ts` | Opus 5.5 delta (PARALLEL WORK replaces OVER-DELEGATION, time budget, early stops) |
-| `src/omo/agents/sisyphus/gpt-6-astra.ts` | GPT-6 Astra body (completion up front, persistence grant, narrow boundaries) |
+| `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-astra.ts` | Original Astra and 6.2 bodies |
+| `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-3-astra.ts` | Full 6.3 bodies, sharing only common sections and runtime contracts |
 | `src/omo/agents/sisyphus/default.ts` | Generic fallback body |
 | `src/omo/agents/sisyphus/gemini.ts`, `grok-4.ts`, `kimi-*.ts`, `glm-5-2.ts` | Carrier-specific retained variants |
 | `src/prompts/sections/iolaus-flow-section.ts` | The Flow capability section and Cut X tool split (shared across bodies) |

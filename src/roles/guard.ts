@@ -1,7 +1,8 @@
 import { relative, resolve, sep } from "node:path"
-import { relativeInside } from "../shared/paths"
+import { canonicalTargetPath, relativeInside } from "../shared/paths"
 import { asRecord } from "../shared/record"
 import { PLANS_DIR } from "../config/home"
+import { wildcardMatch } from "../ast-grep/permissions"
 import { MUTATION_TOOLS } from "../config/verification"
 import { mutatedPaths } from "../verify/run"
 import { compileFlowInput } from "../dag/compile"
@@ -14,8 +15,7 @@ import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 /**
  * Role policy for one tool call, decided in code before the tool runs.
  * - `planner`: Prometheus. Writes only plan and domain files, no shell, and starts
- *   only planning runs. Codemods are left to ast_grep's own per-file edit re-check,
- *   which already applies Prometheus's permission rules.
+ *   only planning runs. Applied codemods also check plannerWritable on previewed files.
  * - `planning`: any session a planner started (subagents and DAG nodes carry the
  *   planning notice). The planner rules, plus no applied codemods, since its agent's
  *   own permissions do not know it is planning.
@@ -50,12 +50,24 @@ export function resolvePolicy(agent: string, role: RoleRecord | undefined, ticke
 /** Templates a planner may start: planning only, since every node it starts is read-only. */
 export const PLANNER_TEMPLATES: ReadonlySet<string> = new Set(["hyperplan"])
 
+export const PLANNER_WRITE_GLOBS = [
+  `${PLANS_DIR}/*`, "CONTEXT.md", "CONTEXT-MAP.md", "**/CONTEXT.md",
+  "GLOSSARY.md", "GLOSSARY-MAP.md", "**/GLOSSARY.md", "**/GLOSSARY-MAP.md",
+  "docs/adr/*", "**/docs/adr/*",
+] as const
+
+function plannerPathAllowed(directory: string, target: string): boolean {
+  const rel = relative(directory, target).split(sep).join("/")
+  // wildcardMatch normalizes backslashes, but on POSIX they are filename characters.
+  if (!rel || rel.includes("\\") || rel.startsWith("..") || !relativeInside(rel)) return false
+  return PLANNER_WRITE_GLOBS.some((pattern) => wildcardMatch(rel, pattern))
+}
+
 export function plannerWritable(directory: string, path: string): boolean {
-  const rel = relative(directory, resolve(directory, path)).split(sep).join("/")
-  if (!rel || rel.startsWith("..") || !relativeInside(rel)) return false
-  return rel.startsWith(`${PLANS_DIR}/`) || rel === "CONTEXT.md" || rel === "CONTEXT-MAP.md" || rel.endsWith("/CONTEXT.md")
-    || ["GLOSSARY.md", "GLOSSARY-MAP.md"].some((name) => rel === name || rel.endsWith(`/${name}`))
-    || rel.startsWith("docs/adr/") || rel.includes("/docs/adr/")
+  const target = resolve(directory, path)
+  if (!plannerPathAllowed(directory, target)) return false
+  try { return plannerPathAllowed(canonicalTargetPath(directory), canonicalTargetPath(target)) }
+  catch { return false }
 }
 
 const appliesCodemod = (tool: string, input: unknown) => tool.startsWith("ast_grep") && asRecord(input)?.apply === true

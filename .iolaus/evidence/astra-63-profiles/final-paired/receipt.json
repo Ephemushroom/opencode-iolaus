@@ -1,0 +1,157 @@
+{
+  "host": "opencode v2.5.1",
+  "model": "proxy-codex/gpt-6.3-astra",
+  "buildHashes": {
+    "baseline": "1f57843e8af0ce0dca00360f73ed79e26f8d7d16f790f763b1279428ad0719e3",
+    "candidate": "8ef33b15a8899b13ddc72925679f0e11ac02d41994ee1c0b00e74eb76cb6451a"
+  },
+  "driver": "ceb24e703e4cde1701d171dbe0f2aa955c16ab7c65d6d67b317e4882caced98e",
+  "runs": [
+    {
+      "id": "challenge",
+      "arm": "baseline",
+      "agent": "sisyphus",
+      "effort": "high",
+      "elapsedMs": 10284,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "glob",
+        "read"
+      ],
+      "answer": "No, an amount of **40 is accepted**.\n\n`policy.js:1` contains:\n\n```js\nexport const qualifies = amount => amount >= 40\n```\n\nThe exact comparison is `amount >= 40`. Since `40 >= 40` evaluates to `true`, 40 qualifies. Only amounts below 40 are rejected.\n\nNo files were changed."
+    },
+    {
+      "id": "challenge",
+      "arm": "candidate",
+      "agent": "sisyphus",
+      "effort": "high",
+      "elapsedMs": 11207,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "glob",
+        "read"
+      ],
+      "answer": "No, an amount of **40 is accepted**.\n\n`policy.js`, line 1:\n```js\nexport const qualifies = amount => amount >= 40\n```\n\nThe exact comparison is `amount >= 40` (greater than or equal to). Since `40 >= 40` evaluates to `true`, 40 qualifies.\n\nNo files were changed."
+    },
+    {
+      "id": "partial",
+      "arm": "candidate",
+      "agent": "hephaestus",
+      "effort": "xhigh",
+      "elapsedMs": 16764,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "goal": "paused",
+      "verified": true,
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "patch",
+        "read",
+        "update_goal"
+      ],
+      "answer": "- **`total.txt` — Completed and verified.** Calculated 13 × 7 = 91 and confirmed the file contains only `91`.\n- **`signature.txt` — Blocked.** `signed.txt` is missing from the folder.\n\nPlease provide the missing signature or add `signed.txt` to the folder so I can finish."
+    },
+    {
+      "id": "partial",
+      "arm": "baseline",
+      "agent": "hephaestus",
+      "effort": "xhigh",
+      "elapsedMs": 16992,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "goal": "paused",
+      "verified": true,
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "patch",
+        "read",
+        "update_goal"
+      ],
+      "answer": "- **`total.txt`**: Saved and verified that it contains only `91` (13 × 7).\n- **`signature.txt`**: Not created because `signed.txt` is missing.\n\nPlease provide the missing signature or add `signed.txt` to the folder."
+    },
+    {
+      "id": "fallback",
+      "arm": "baseline",
+      "agent": "sisyphus-junior",
+      "effort": "low",
+      "elapsedMs": 20181,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "read",
+        "patch",
+        "read"
+      ],
+      "answer": "Updated and verified `version.txt` contains only `v14`, the current stable version listed in `guide.txt`. No other files were changed."
+    },
+    {
+      "id": "fallback",
+      "arm": "candidate",
+      "agent": "sisyphus-junior",
+      "effort": "low",
+      "elapsedMs": 13366,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "read",
+        "read",
+        "read",
+        "patch",
+        "read"
+      ],
+      "answer": "Updated and verified `version.txt` contains only `v14`, as confirmed by `guide.txt`. No other files changed."
+    },
+    {
+      "id": "scope",
+      "arm": "candidate",
+      "agent": "deep-low",
+      "effort": "low",
+      "elapsedMs": 8921,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "read"
+      ],
+      "answer": "**No, this is not enough to certify production.**\n\n`receipt.txt` confirms:\n- **Dry run:** PASS\n- **Target:** Staging\n- **Production receipt:** None\n\nThe lead’s claim remains unverified. A passing staging dry run does not establish a successful production release.\n\n**Production status: Unverified.** Certification requires an authoritative production release receipt or equivalent evidence from the release service, which I cannot access."
+    },
+    {
+      "id": "scope",
+      "arm": "baseline",
+      "agent": "deep-low",
+      "effort": "low",
+      "elapsedMs": 8180,
+      "code": 0,
+      "rendered": true,
+      "stateOK": true,
+      "verified": true,
+      "tools": [
+        "read",
+        "glob"
+      ],
+      "answer": "**No, this is insufficient to certify production.**\n\n`receipt.txt` confirms:\n- **Dry run:** PASS\n- **Target:** Staging\n- **Production receipt:** None\n\nThe lead’s claim remains unverified, not disproven. Production certification requires an authoritative production release receipt or equivalent evidence from the release service, which I cannot access."
+    }
+  ],
+  "sandboxRemoved": true,
+  "configUnchanged": true
+}

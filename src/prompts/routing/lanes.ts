@@ -63,6 +63,7 @@ const LANES: readonly PromptLane[] = [
   // version is resolved by the table instead of falling back to the nearest row.
   { vendor: "anthropic", className: "fable", version: [5, 1], lane: "claude-fable-5" },
   { vendor: "openai", className: "astra", version: [6, 0], lane: "gpt-6-astra" },
+  { vendor: "openai", className: "astra", version: [6, 3], lane: "gpt-6-3-astra" },
   { vendor: "openai", className: "sol", version: [5, 4], lane: "gpt-5-4" },
   { vendor: "openai", className: "sol", version: [5, 5], lane: "gpt-5-5" },
   { vendor: "openai", className: "sol", version: [6, 1], lane: "gpt-5-5" },

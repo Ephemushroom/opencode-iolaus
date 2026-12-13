@@ -247,7 +247,7 @@ test.skipIf(!sg)("ast-grep emits mutations only for applied rewrites and isolate
   const file = join(directory, "a.ts")
   writeFileSync(file, "console.log(1)\nconsole.log(2)\n")
   let fail = false
-  const tools = createAstGrepTools(sg!, { directory: async () => directory, rules: async () => [{ action: "*", resource: "*", effect: "allow" }],
+  const tools = createAstGrepTools(sg!, { directory: async () => directory, permissions: async () => ({ rules: [{ action: "*", resource: "*", effect: "allow" }] }),
     onMutation: (event) => { events.push(event); if (fail) throw new Error("closed") } })
   const rewrite = tools.find((tool) => tool.name === "rewrite")!
   const input = { pattern: "console.log($ARG)", rewrite: "console.info($ARG)", language: "typescript", paths: ["a.ts"] }

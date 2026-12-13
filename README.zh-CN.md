@@ -81,7 +81,7 @@ Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行�
 
 - **Sisyphus**：通用协调者，负责 `/ultrawork` 与 `/mass-ulw`。在 `/mass-ulw` 中，Sisyphus 通过 `tools.flow.start` 编排显式的多阶段依赖图，在前一阶段收敛后再依次启动下一阶段。
 - **Hephaestus**：适用于任意模型的自主目标循环代理。每次顶层请求都会在 `iolaus.db` 中创建或更新当前激活的目标；当会话即将进入空闲时自动续跑（最多 `50` 次续跑，连续 `3` 轮未调用工具则自动暂停）。其自身发起的活跃子代理、图像、Code Mode 及视频任务会在循环决策前先完成执行。内置 `get_goal`、`create_goal` 和 `update_goal`（`complete` / `paused` / `active`）。
-- **Prometheus**：只读规划代理，负责 `/hyperplan`。仅允许写入 `.iolaus/plans/`、`CONTEXT.md`、`CONTEXT-MAP.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。其余写入、Shell 命令、已应用的 codemod 修改以及非规划类 Flow 模板均会被拦截；其派生的子会话同样继承只读规划约束。计划遵循 `.iolaus/plans/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
+- **Prometheus**：负责 `/hyperplan` 的规划代理。仅允许写入当前项目的 `.iolaus/plans/`、根目录的 `CONTEXT-MAP.md`，以及根目录或子目录下的 `CONTEXT.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。应用 codemod 时也要检查上述范围。禁止 Shell 命令和非规划类 Flow 模板，规划子会话还禁止应用 codemod。计划遵循 `.iolaus/plans/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
 - **Atlas**：计划执行代理，负责 `/start-work <plan>`。在未授权的 `/start-work` 运行外保持只读。运行时会校验计划合法性，按 `Blocked by` 顺序为每个工单创建独立的全新 Atlas 会话，并行执行 Momus 的 Standards 与 Spec 审查；若审查失败则运行单次 `fix` 修复（单工单计划会复用原工单会话），最终停在 `accept` 人工关卡。支持的参数：
   - `--worktree [path]` — 在分支 `iolaus/<plan>` 上创建隔离 Git worktree，除非工单已选择现有 worktree。显式路径仅适用于单仓库计划，且与工单的 `**Worktree:**` 选择器冲突。
   - `--base-ref <ref>` — 从本地解析并锁定的基线提交创建 worktree（隐含 `--worktree`，仅限单仓库计划）；多仓库计划使用各工单的 `**Base ref:** <ref>`。
@@ -97,6 +97,7 @@ Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行�
 
 - **主代理（Primary）**可委派给下层执行者或自身（作为内部工作者），但绝不能委派给其他主代理。
 - **下层执行者**（及其任何后代会话）不得调用任何主代理。
+- `metis` 和 `momus` 可以调用原生子代理，但不能使用 Flow。Junior、分类通道及只读专家不能委派；`multimodal-looker` 只能使用 `read`。
 - **Atlas** 的工单执行仅允许在由顶层 Atlas 会话针对有效计划启动的 `/start-work` 运行内部进行。
 
 ## 3. 持久化 Flow 编排
@@ -307,7 +308,7 @@ await tools.flow.start({
 | 工具 / 功能 | 暴露方式 | 行为与控制项 |
 | --- | --- | --- |
 | **`ast_grep`**（`search`、`rewrite`、`scan`） | Code Mode `tools.ast_grep.*` | 使用本地 `ast-grep` 二进制文件（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。`rewrite` 默认为 dry-run（设置 `apply: true` 时会逐文件复核 `edit` 权限）。可通过 `"astGrep": false` 禁用。 |
-| **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（仅限 `librarian`） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
+| **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（除媒体读取角色外均可使用） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
 | **远程 MCP**（`context7`、`grep_app`） | Code Mode `tools.context7.*`、`tools.grep_app.searchGitHub` | 自动注册 `mcp.context7.com`（可选 `CONTEXT7_API_KEY`）与 `mcp.grep.app`，若用户已定义同名服务则跳过。查询请求会离开本机。可通过 `"mcps": [...]` 选择或设为 `[]` 禁用。 |
 | **编辑后 `verify`** | 挂载于 `edit`、`write`、`patch`、`apply_patch` 的钩子 | 从最近的标记文件目录自动探测 `tsc`（`tsconfig.json`）、`biome`、`eslint`、`ruff`、`cargo check` 与 `go vet`，并检测“复述请求式”冗余注释（如 "as requested by..."）。支持自定义无 Shell 的 `argv` / JSON 检查器，或通过 `"verify": false` 禁用。 |
 
@@ -334,7 +335,7 @@ await tools.flow.start({
 | `categories` | `CategoryName[]` | 全部 9 个分类 | 指定要注册的分类通道子集。 |
 | `modes` | `ModeName[]` | `["ultrawork", "hyperplan", "team", "mass-ulw"]` | 指定要注册的显式工作流模式。 |
 | `astGrep` | `boolean` | `true` | 当检测到 `ast-grep` 二进制文件时，注册 `ast_grep` Code Mode 工具。 |
-| `gh` | `boolean` | `true` | 当 `gh` 已认证登录时，为 `librarian` 注册只读 `gh` Code Mode 工具。 |
+| `gh` | `boolean` | `true` | 当 `gh` 已认证登录时注册只读 GitHub 工具。`multimodal-looker` 无权使用。 |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
 | `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo 同步/工具及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |

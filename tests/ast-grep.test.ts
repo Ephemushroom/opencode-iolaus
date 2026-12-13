@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Agent } from "@opencode/plugin"
+import { normalizeMatch } from "@iolaus/ast-grep-core"
 import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import { resolveAstGrepBinary } from "../src/ast-grep/binary"
@@ -10,6 +11,8 @@ import { blockedResources, evaluate, wildcardMatch, type PermissionRule } from "
 import { AST_GREP_NAMESPACE, createAstGrepTools, type AstGrepHost } from "../src/ast-grep/tools"
 import { parseOptions } from "../src/config/options"
 import { registerAgents } from "../src/host/registration"
+import { agentPermissionRules } from "../src/host/permissions"
+import { plannerWritable } from "../src/roles/guard"
 import { agentID } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
 
@@ -36,7 +39,7 @@ function project(): string {
 
 function tools(root: string, rules: readonly PermissionRule[], references?: AstGrepHost["references"]) {
   const calls: Record<string, unknown>[] = []
-  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, rules: async () => rules, references, trace: (_event, data) => calls.push(data) })
+  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, permissions: async () => ({ rules }), references, trace: (_event, data) => calls.push(data) })
   const byName = Object.fromEntries(list.map((tool) => [tool.name, tool]))
   const context = { sessionID: "ses_test", agent: "iolaus-test", messageID: "msg", id: "call", signal: new AbortController().signal, progress: async () => {} }
   const call = async (name: string, input: Record<string, unknown>) => ((await byName[name]!.execute(input as never, context as never)) as { output: Record<string, any> }).output
@@ -53,6 +56,16 @@ test("permission evaluation mirrors the host: last match wins, no match asks, tr
   expect(evaluate("edit", "src/a.ts", [])).toBe("ask")
   expect(blockedResources("edit", ["src/a.ts", ".iolaus/plans/p.ts"], PLANNER)).toEqual(["src/a.ts"])
   expect(blockedResources("edit", ["x"], [{ action: "edit", resource: "*", effect: "ask" }])).toEqual(["x"])
+})
+
+test("planner checks see literal POSIX filenames even when a match resembles a Windows path", () => {
+  const point = { line: 0, column: 0 }
+  const range = { start: point, end: point, byteOffset: { start: 0, end: 0 } }
+  const file = String.raw`C:\docs\adr\example.ts`
+  const match = normalizeMatch({ file, range }, "/project")
+  expect(match.path).toBe(file)
+  if (process.platform !== "win32") expect(plannerWritable("/project", match.path)).toBe(false)
+  expect(normalizeMatch({ file, range }, "C:\\docs").path).toBe("adr/example.ts")
 })
 
 test("tools register in the ast_grep namespace; search is pinned and read-scoped, rewrite needs edit", () => {
@@ -140,6 +153,35 @@ withSg("rewrite is a dry run by default and applies only with edit permission on
   const applied = await writer.call("rewrite", { pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true })
   expect(applied).toMatchObject({ ok: true, applied: true })
   expect(readFileSync(file, "utf8")).toBe("logger.info(add(1, 2))\nlogger.info(\"héllo\")\nconst x = 1\n")
+})
+
+withSg("planner globs cannot authorize a reference or symlink outside the session", async () => {
+  const root = project(), home = join(root, "home")
+  const rules = [...ALLOW_ALL, ...agentPermissionRules("prometheus")]
+  for (const dir of [root, home]) {
+    mkdirSync(join(dir, "docs/adr"), { recursive: true })
+    writeFileSync(join(dir, "docs/adr/example.ts"), "console.log(1)\n")
+  }
+  symlinkSync(join(root, "docs/adr"), join(home, "docs/adr/external"))
+  expect(plannerWritable(home, "docs/adr/external/new.md")).toBe(false)
+  const list = createAstGrepTools(sgPath!, {
+    directory: async () => home, permissions: async () => ({ rules, allowEdit: plannerWritable }),
+    references: async () => [{ name: "external", path: root, source: { type: "local" } }],
+  })
+  const context = { sessionID: "ses_test", agent: "prometheus", signal: new AbortController().signal }
+  const file = "docs/adr/example.ts"
+  const rewrite = { pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript" }
+  const scan = { inlineRules: "id: console\nlanguage: typescript\nrule:\n  pattern: console.log($A)\nfix: logger.info($A)\n" }
+  for (const [name, args] of [["rewrite", rewrite], ["scan", scan]] as const) {
+    const tool = list.find((item) => item.name === name)!
+    const call = (input: object) => tool.execute({ ...args, paths: [file], ...input } as never, context as never)
+    expect(await call({ reference: "external" })).toMatchObject({ output: { ok: true, applied: false } })
+    expect(await call({ reference: "external", apply: true })).toMatchObject({ output: { ok: false, error: { code: "PERMISSION_DENIED" } } })
+    expect(readFileSync(join(root, file), "utf8")).toBe("console.log(1)\n")
+    expect(await call({ apply: true })).toMatchObject({ output: { ok: true, applied: true } })
+    expect(readFileSync(join(home, file), "utf8")).toBe("logger.info(1)\n")
+    writeFileSync(join(home, file), "console.log(1)\n")
+  }
 })
 
 withSg("rewrite rejects replacements that reference unbound metavariables", async () => {

@@ -4,7 +4,7 @@ This is the contract the Iolaus prompts follow. It exists so that the next chang
 
 ## 1. Route by model identity: vendor → class → version
 
-Prompts are selected in `src/prompts/prompt-lanes.ts` from one ordered table, not from a chain of `if` statements.
+Versioned lanes are selected in `src/prompts/routing/lanes.ts` from one ordered table. Role routers select the corresponding builders.
 
 - **Vendor** comes from the model name first, the provider prefix second. A reseller or gateway serves `claude-opus-4-8` under `openai/…`; the name decides the vendor, because that is what the model actually is.
 - **Class** is the family: Anthropic `opus`, `sonnet`, `haiku`, `fable` (which covers `mythos`); OpenAI `astra`, `sol`, `luna`, `terra`, with a bare `gpt-<version>` resolving to `sol`, the flagship class.
@@ -12,8 +12,9 @@ Prompts are selected in `src/prompts/prompt-lanes.ts` from one ordered table, no
 - **Idiom** (`resolvePromptIdiom`) decides the *shape* of a prompt when the table has no tuned body for the vendor. Anthropic models and the carriers that borrow Anthropic's idiom — GLM, Kimi and DeepSeek — read the Claude body; OpenAI reads its own; Gemini and Grok keep their retained variants. Borrowing is explicit and reversible: it is a routing decision, not a claim about the model, so a borrowed body still names the model actually running. Sonnet and Haiku are intentionally **not** in the table: the Opus 5 body carries Opus-specific tuning, so those classes fall through to the generic body instead of inheriting it.
 - **Fable 5.1** has its own row pointing at the Fable 5 body. The row exists so the version resolves through the table; the documented 5.1 deltas (effort levels, progress updates, thinking-block passthrough, tool-call batching) are per-run behaviors to measure before they justify a separate prompt.
 - **GPT-6.2 Astra and Sol** reuse their families' existing prompts. The model named in the prompt comes from the requested model ID, not the version the prompt was written for. A bare GPT version routed to Sol is not evidence that the model is named Sol.
+- **GPT-6.3 Astra** selects `gpt-6-3-astra` for Sisyphus, Hephaestus and Junior (including category workers). Each has a full body, not an addendum to the 6.0/6.2 prompt. Later Astra versions inherit it until the next lane. `gpt-6.3` without `-astra` does not select it. No change to specialist, planner, Atlas or mode selection.
 
-Adding a model is one row. Changing a class's prompt is one row. Nothing else in the code has to know.
+Add a row when an existing builder suffices. For a distinct body, register its builder in each affected role router as well.
 
 ## 2. Write in the vendor's own idiom
 
@@ -32,13 +33,12 @@ The two vendors do not respond best to the same shape, and pretending otherwise 
 **OpenAI (Astra and the codenamed families).**
 
 - Markdown hierarchy for structure, XML only where a bounded block needs a clear edge.
-- Define completion up front as observable conditions. Astra stops at a first implementation and hands back unless the request says what "done" includes.
-- Grant persistence explicitly, and name the early stops to avoid alongside the real ones.
-- Narrow the boundaries. Strict "ask first" language written to restrain earlier models reads as a reason to pause.
-- Do not ask for preambles or an intent line in an unattended run; that is a known cause of an early stop.
-- Do not pile on verification instructions. Current models run tests and check their own work; repeated "verify again" guidance produces unnecessary work.
+- Define completion by the requested result and observable evidence. An investigation needs evidence, not an unsolicited patch. After changes, rerun affected checks rather than repeating unchanged work.
+- For 6.3, distinguish a preference from a factual claim. Respect the former, test the latter and explain any correction. Try a different permitted method, not a substitute deliverable.
+- Hold the blocked action and finish independent work. Immediate stops, role limits, permission denials, mandatory escalation and human gates still apply. Goal continuation belongs to the injected role contract, not to the model prompt.
+- Report material changes of direction, findings or blockers without requiring a preamble, timer or narration of routine tools. Make the final result understandable without prior updates.
 - Fewer itineraries. Guidance written for smaller models overconstrains the strong one. State outcomes and decision rules, not a step list.
-- Before delegating a delivery, put interacting edits, downstream verification and fixes, or work that needs scheduler recovery in one Flow. Parallelize independent stages inside it. Independent lookups in the same repository can still use native `subagent`; when independence is unclear, prefer Flow.
+- Sisyphus uses the native task ladder for delegation. Hephaestus owns direct execution. Junior and categories investigate directly without further delegation.
 
 **Other carriers (Kimi, GLM, DeepSeek).** They currently borrow the Anthropic idiom: their retained OMO bodies were tuned for a harness this one replaced and diverge from the behavior we want, so Sisyphus, Hephaestus, Sisyphus-Junior, Atlas and the mode prompts all address them in the Anthropic shape. The borrowed body names the model actually running (`on glm-5-2`, `kimi-k3`) and never claims to be a Claude model. The retained variants stay on disk, unreachable through routing, so a measured reason to split a carrier off is a one-line routing change, not a rewrite.
 
@@ -91,15 +91,18 @@ A prompt that tells the model to call a missing tool is a defect, not a stylisti
 
 `todowrite`, `task_create`, `TaskCreate`, `TaskUpdate`, `task_update`, `TODO CONTINUATION`, `TASK CONTINUATION`, `background_output`, `background_cancel`, `load_skills`, `run_in_background`, `subagent_type`, `call_omo_agent`, `delegate_task`, `team_create` (and the rest of the `team_*` set), `update_plan`, `oh-my-opencode`, and the `ulw-plan` skill.
 
-The native contract is `subagent({agent, description, prompt, sessionID?})`, `skill({id})`, `flow_inspect` and `flow_control`; graph authoring is Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`. Scheduled children retain `iolaus_ask`; metadata, RPC IDs and prompt markers are unchanged.
+The same [capability profile](../src/host/permissions.ts) selects the delegation contract and registers the role's tools. `full` includes native delegation and Flow. `subagent-only` gives Metis and Momus native delegation without Flow. `none` omits both for Junior, categories, read-only specialists and the media reader. Host-independent prompt helpers receive the access level, not the host registry.
+
+Test the entire composed prompt, not just its final binding. A legacy worker body or a mode keyword must not restore instructions for denied tools. Scheduled workers still receive the question contract when `iolaus_ask` is available; this is not permission to create a Flow.
 
 ## 7. Verification
 
-Prompt changes are verified at two levels:
+Prompt delivery and behavior are checked separately:
 
 - Unit tests assert routing, tool contracts, and that no dead tool name survives in a rendered prompt.
 - `script/qa-prompt-lanes.mjs` runs real sessions in an isolated HOME against a local mock, one per model identity, and asserts on the system prompt the host actually sent. Tests of authored prose wording, section order or length are deliberately not written: the prompt is behavior, not copy.
 - A change to which model gets which prompt also gets an assertion on the **model-independence** property where it holds. Prometheus is run on two models and its rendered text must match byte for byte outside the host's own fragments.
+- For Astra 6.3, `script/qa-astra-63.mjs` is an opt-in live comparison of two trusted builds with the same model, per-task reasoning effort, synthetic files and restricted tools. Inspect the answers as well as the file checks; [these small paired examples](../.iolaus/evidence/astra-63-profiles/README.md) are not a benchmark.
 
 ## 8. How to change this next time
 

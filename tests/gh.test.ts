@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Agent } from "@opencode/plugin"
 import { Effect } from "effect"
 import type { AgentEditor } from "@opencode/plugin/effect/agent"
 import { resolveGhBinary } from "../src/gh/binary"
-import { createGhTools, GH_NAMESPACE, GH_PERMISSION } from "../src/gh/tools"
+import { createGhTools, ghCloneDirectoryPatterns, GH_NAMESPACE, GH_PERMISSION } from "../src/gh/tools"
+import { agentPermissionRules } from "../src/host/permissions"
 import { parseOptions } from "../src/config/options"
 import { registerAgents } from "../src/host/registration"
 import { evaluate, type PermissionRule } from "../src/ast-grep/permissions"
@@ -23,7 +24,7 @@ test("gh binary probe requires a gh that answers --version; a missing override y
   if (gh) expect(gh.version).toMatch(/^\d+\.\d+/)
 })
 
-test("gh tools carry the gh permission, and only librarian is allowed it", async () => {
+test("gh tools allow read-only specialists and both clone root spellings, but not the media reader", async () => {
   const tools = createGhTools({ path: "/x/gh", version: "0", authenticated: true })
   expect(tools.map((t) => t.name).sort()).toEqual(["blame", "clone", "issue", "issues", "log", "pr", "prDiff", "prs", "repo", "searchCode", "searchRepos", "show"])
   expect(tools.every((t) => t.options?.namespace === GH_NAMESPACE && t.options?.permission === GH_PERMISSION)).toBe(true)
@@ -34,15 +35,14 @@ test("gh tools carry the gh permission, and only librarian is allowed it", async
   }
   await Effect.runPromise(Effect.scoped(registerAgents({ agent: { transform: (run) => Effect.sync(() => { run(editor); return { dispose: Effect.void } }) } }, parseOptions({}), ALL_LANES)))
   const rules = (id: string) => agents.get(id)!.permissions as readonly PermissionRule[]
-  expect(evaluate("gh", "*", rules("librarian"))).toBe("allow")
-  // The clone root is explicitly allowed. A path outside it falls through to the host
-  // default, which since 2.0.32 is a catch-all allow, so the meaningful assertion is
-  // that the explicit rule exists and that the deny lists still win where they apply.
-  const librarian = rules("librarian")
-  expect(librarian).toContainEqual({ action: "external_directory", resource: `${tmpdir()}/iolaus-gh-*`, effect: "allow" })
-  expect(evaluate("external_directory", `${tmpdir()}/iolaus-gh-abc/react`, librarian)).toBe("allow")
-  expect(evaluate("gh", "*", rules("explore"))).toBe("deny")
-  expect(evaluate("gh", "*", rules("oracle"))).toBe("deny")
+  expect(ghCloneDirectoryPatterns()).toEqual([...new Set([tmpdir(), realpathSync(tmpdir())].map((root) => join(root, "iolaus-gh-*")))])
+  for (const id of ["librarian", "explore", "oracle", "metis", "momus"] as const) {
+    expect(evaluate("gh", "*", rules(id))).toBe("allow")
+    const baseline: PermissionRule[] = [{ action: "external_directory", resource: "*", effect: "ask" }, ...agentPermissionRules(id)]
+    for (const root of [tmpdir(), realpathSync(tmpdir())]) expect(evaluate("external_directory", join(root, "iolaus-gh-abc/react"), baseline)).toBe("allow")
+    expect(evaluate("external_directory", "/unrelated/repo", baseline)).toBe("ask")
+  }
+  expect(evaluate("gh", "*", rules("multimodal-looker"))).toBe("deny")
   expect(parseOptions({ gh: false }).gh).toBe(false)
   expect(() => parseOptions({ gh: "yes" })).toThrow(/gh must be/)
 })

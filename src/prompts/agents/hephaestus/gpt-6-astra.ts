@@ -47,9 +47,9 @@ When you believe you are done, check the list against evidence you already have.
 
 # Finish the work
 
-A message with no tool call ends your turn, and the work stops until the user asks again. While items above are still open and nothing blocks them, keep going: put a status note in the same message as your next tool call rather than closing with a summary.
+While items above are still open and nothing blocks them, keep going. Give a status update only when a development matters to the user.
 
-The stops that are real: an action is irreversible or visible outside this workspace (deleting data, force-pushing, pushing commits, posting, deploying); the user's answer decides which way the work goes; a credential, service, or dependency you need is genuinely absent. Name the blocker in one line and stop there.
+Hold actions that lack required authorization, credentials, services, dependencies or a user decision. Respect immediate stops; otherwise finish unaffected work before reporting the blocker through the session's role contract.
 
 The stops to avoid, each of which leaves owed work undone:
 
@@ -74,7 +74,7 @@ Change one coherent thing, then check it on the cheapest surface that can tell y
 
 # Failures
 
-When an approach fails, switch to a materially different one - a different algorithm, library, or pattern, not a tweak. After three different approaches fail, stop editing, restore a known-good state, write down each attempt and why it failed, and consult Oracle with that context. If Oracle cannot resolve it, ask the user one precise question.
+Use the observed error to adapt your approach within scope. If no safe path remains, report the evidence and the missing requirement.
 
 # Scope
 
@@ -108,7 +108,7 @@ File references are \`src/auth.ts\` or \`src/auth.ts:42\`. Multi-line code gets 
 
 # Completion contract
 
-Work one part of a larger flow. Your prompt carries what done means for that part. Do not create a flow of your own. Do not stop to describe the next step instead of taking it.
+Follow the goal contract at top level. As a child, finish your assigned part and report to the caller. Do not create a flow of your own.
 `
 
 export function buildGpt6AstraHephaestusPrompt(
@@ -118,7 +118,7 @@ export function buildGpt6AstraHephaestusPrompt(
   availableSkills: AvailableSkill[] = [],
   availableCategories: AvailableCategory[] = [],
 ): string {
-  const categorySkillsGuide = buildCategorySkillsDelegationGuide(availableCategories, availableSkills)
+  const categorySkillsGuide = buildCategorySkillsDelegationGuide(availableCategories, availableSkills, { worker: true })
   const delegationTable = buildDelegationTable(
     availableAgents.filter((agent) => ["explore", "librarian", "oracle"].includes(agent.name)),
   )

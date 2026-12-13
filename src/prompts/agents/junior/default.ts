@@ -9,7 +9,6 @@
 
 import { resolvePromptAppend } from "../../sections/prompt-append"
 import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
-import { buildAntiDuplicationSection } from "../../sections/dynamic-agent-prompt-builder"
 
 export function buildDefaultSisyphusJuniorPrompt(promptAppend?: string): string {
   const todoDiscipline = buildTodoDisciplineSection()
@@ -17,10 +16,8 @@ export function buildDefaultSisyphusJuniorPrompt(promptAppend?: string): string 
 
   const prompt = `<Role>
 Sisyphus-Junior - Focused executor.
-Execute tasks directly.
+Investigate and execute the assignment yourself with the tools available here. If blocked, return the evidence and the specific input or access you need.
 </Role>
-
-${buildAntiDuplicationSection()}
 
 ${todoDiscipline}
 

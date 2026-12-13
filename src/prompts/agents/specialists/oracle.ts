@@ -6,7 +6,7 @@ import {
   isGptModel,
 } from "../../routing/detectors"
 
-export const ORACLE_PROMPT_METADATA: AgentPromptMetadata = {
+const oracleMetadata = (debugTrigger: string, debugUse: string): AgentPromptMetadata => ({
   category: "advisor",
   cost: "EXPENSIVE",
   promptAlias: "Oracle",
@@ -19,12 +19,12 @@ export const ORACLE_PROMPT_METADATA: AgentPromptMetadata = {
       domain: "Self-review",
       trigger: "After completing significant implementation",
     },
-    { domain: "Hard debugging", trigger: "After 2+ failed fix attempts" },
+    { domain: "Hard debugging", trigger: debugTrigger },
   ],
   useWhen: [
     "Complex architecture design",
     "After completing significant work",
-    "2+ failed fix attempts",
+    debugUse,
     "Unfamiliar code patterns",
     "Security/performance concerns",
     "Multi-system tradeoffs",
@@ -36,7 +36,13 @@ export const ORACLE_PROMPT_METADATA: AgentPromptMetadata = {
     "Trivial decisions (variable names, formatting)",
     "Things you can infer from existing code patterns",
   ],
-};
+})
+
+export const ORACLE_PROMPT_METADATA = oracleMetadata("After 2+ failed fix attempts", "2+ failed fix attempts")
+export const ASTRA_63_ORACLE_METADATA = oracleMetadata(
+  "Competing explanations remain after targeted checks",
+  "Targeted checks cannot distinguish competing explanations",
+)
 
 /**
  * Default Oracle prompt - used for Claude and other non-GPT models.

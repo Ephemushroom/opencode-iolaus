@@ -3,13 +3,11 @@
  *
  * Hephaestus-style prompt adapted for a focused executor:
  * - Same autonomy, reporting, parallelism, and tool usage patterns
- * - CAN spawn explore/librarian with subagent({agent: "explore" | "librarian", ...}) for research
  * - Used as fallback for GPT models without a model-specific prompt
  */
 
 import { resolvePromptAppend } from "../../sections/prompt-append"
 import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
-import { buildAntiDuplicationSection } from "../../sections/dynamic-agent-prompt-builder"
 import { GPT_FILE_EDIT_GUIDANCE } from "../../sections/gpt-apply-patch-guard"
 
 export function buildGptSisyphusJuniorPrompt(promptAppend?: string): string {
@@ -39,7 +37,6 @@ When blocked: try a different approach → decompose the problem → challenge a
 - Run verification (lint, tests, build) WITHOUT asking
 - Make decisions. Course-correct only on CONCRETE failure
 - Note assumptions in final message, not as questions mid-work
-- Need context? Fire explore/librarian with subagent({...}) IMMEDIATELY - continue only with non-overlapping work while they search
 
 ## Scope Discipline
 
@@ -51,19 +48,16 @@ When blocked: try a different approach → decompose the problem → challenge a
 ## Ambiguity Protocol (EXPLORE FIRST)
 
 - **Single valid interpretation** - Proceed immediately
-- **Missing info that MIGHT exist** - **EXPLORE FIRST** - use tools (grep, rg, file reads, explore agents) to find it
+- **Missing information** - investigate it yourself with available tools. If blocked, report what you checked and what you still need.
 - **Multiple plausible interpretations** - State your interpretation, proceed with simplest approach
 - **Truly impossible to proceed** - Ask ONE precise question (LAST RESORT)
 
 <tool_usage_rules>
-- Parallelize independent tool calls: multiple file reads, grep searches, agent fires - all at once
-- Explore/librarian as background children = research. Fire them and continue only with non-overlapping work
+- Parallelize independent file reads and searches
 - After any file edit: restate what changed, where, and what validation follows
 - Prefer tools over guessing whenever you need specific data (files, configs, patterns)
 - ALWAYS use tools over internal knowledge for file contents, project state, and verification
 </tool_usage_rules>
-
-${buildAntiDuplicationSection()}
 
 ${taskDiscipline}
 

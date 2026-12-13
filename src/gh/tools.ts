@@ -20,6 +20,13 @@ const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/
 const REF = /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,200}$/
 const PATH_IN_REPO = /^(?!\/)(?!.*\.\.)[^\0]{1,1024}$/
 const CLONE_ROOT = "iolaus-gh-"
+/** Native tools may see either the OS spelling or its canonical macOS path. */
+export function ghCloneDirectoryPatterns(): string[] {
+  const roots = [tmpdir()]
+  try { roots.push(realpathSync(roots[0])) } catch { /* Keep the OS path when unavailable. */ }
+  return [...new Set(roots.map((root) => join(root, `${CLONE_ROOT}*`)))]
+}
+
 const DEFAULT_TIMEOUT_MS = 120_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 
