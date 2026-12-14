@@ -9,6 +9,7 @@
     "url": "git+https://github.com/Ephemushroom/opencode-iolaus.git"
   },
   "main": "./dist/index.js",
+  "bin": { "iolaus-workspace": "./dist/workspace.js" },
   "exports": {
     ".": "./dist/index.js",
     "./prompts": "./dist/prompts.js",
@@ -16,6 +17,7 @@
   },
   "files": [
     "dist/index.js",
+    "dist/workspace.js",
     "dist/prompts.js",
     "dist/tui.js",
     "README.md",
@@ -40,6 +42,7 @@
   "dependencies": {
     "@iolaus/ast-grep-core": "workspace:*",
     "effect": "4.1.0",
+    "yaml": "2.9.1",
     "zod": "4.1.8"
   },
   "devDependencies": {

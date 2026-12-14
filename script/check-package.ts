@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const root = process.cwd()
-const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "README.md", "LICENSE.md", "NOTICE.md"]
+const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "dist/workspace.js", "README.md", "LICENSE.md", "NOTICE.md"]
 const entrypoints = { ".": "./dist/index.js", "./prompts": "./dist/prompts.js", "./tui": "./dist/tui.js" }
 const requiredExports = [
   "AGENT_NAMES", "CATEGORY_NAMES", "MODE_NAMES", "PRIMARY_AGENTS", "agentID", "agentName",
@@ -22,6 +22,7 @@ const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 assert.deepEqual([...pkg.files].sort(), [...packageFiles].sort(), "Unexpected package files allowlist")
 assert.deepEqual(pkg.exports, entrypoints, "Unexpected public package entrypoints")
 assert.equal(pkg.main, entrypoints["."], "Unexpected main entrypoint")
+assert.deepEqual(pkg.bin, { "iolaus-workspace": "./dist/workspace.js" })
 
 type BuildImport = { path: string; external?: boolean }
 type BuildMetadata = {
@@ -31,10 +32,10 @@ type BuildMetadata = {
 const metadataText = readFileSync(join(root, "dist/metafile.json"), "utf8")
 assert.ok(!metadataText.includes("reference/"), "Reference source entered the build graph")
 const metadata: BuildMetadata[] = JSON.parse(metadataText)
-assert.ok(Array.isArray(metadata) && metadata.length === 3, "Expected three build metadata records")
+assert.ok(Array.isArray(metadata) && metadata.length === 4, "Expected four build metadata records")
 const outputs = metadata.flatMap((build) => Object.entries(build.outputs))
-assert.deepEqual(outputs.map(([path]) => path.replace(/^\.\//, "")).sort(), ["index.js", "prompts.js", "tui.js"], "Unexpected build outputs")
-const expectedSources: Record<string, string> = { "index.js": "src/index.ts", "prompts.js": "src/prompts/index.ts", "tui.js": "src/tui.tsx" }
+assert.deepEqual(outputs.map(([path]) => path.replace(/^\.\//, "")).sort(), ["index.js", "prompts.js", "tui.js", "workspace.js"], "Unexpected build outputs")
+const expectedSources: Record<string, string> = { "index.js": "src/index.ts", "prompts.js": "src/prompts/index.ts", "tui.js": "src/tui.tsx", "workspace.js": "src/workspace/cli.ts" }
 const externalSingletons = new Set<string>()
 for (const build of metadata) {
   for (const path of Object.keys(build.inputs)) {

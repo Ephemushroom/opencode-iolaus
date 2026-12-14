@@ -32,8 +32,9 @@ test("built-in skill registration is opt-in, bundled, and repeatable", async () 
   expect(skill.content.trim()).toBeTruthy()
   expect(skill.content).toBe(homerepoSkill().content)
   await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
-  expect(fixture.skills.size).toBe(1)
-  expect(fixture.additions).toBe(1)
+  expect(fixture.skills.get("wiki")).toMatchObject({ autoinvoke: false, path: "skill://wiki/SKILL.md" })
+  expect(fixture.skills.size).toBe(2)
+  expect(fixture.additions).toBe(2)
 })
 
 test("built-in skill registration preserves a user-owned ID unchanged", async () => {
@@ -43,7 +44,7 @@ test("built-in skill registration preserves a user-owned ID unchanged", async ()
   const fixture = registry([user])
   await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
   expect(fixture.skills.get(HOMEREPO_SKILL_ID)).toEqual(user)
-  expect(fixture.additions).toBe(0)
+  expect(fixture.additions).toBe(1)
 })
 
 test("skill registration traces distinguish added and skipped IDs on each replay", async () => {
@@ -56,8 +57,8 @@ test("skill registration traces distinguish added and skipped IDs on each replay
     await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
     await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
     expect(readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line))).toEqual([
-      { event: "iolaus.skills.registered", registered: ["homerepo"], skipped: [] },
-      { event: "iolaus.skills.registered", registered: [], skipped: ["homerepo"] },
+      { event: "iolaus.skills.registered", registered: ["homerepo", "wiki"], skipped: [] },
+      { event: "iolaus.skills.registered", registered: [], skipped: ["homerepo", "wiki"] },
     ])
   } finally {
     if (previous === undefined) delete process.env.IOLAUS_TRACE

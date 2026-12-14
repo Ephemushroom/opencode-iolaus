@@ -134,6 +134,14 @@ try {
   const normal = await prompt(builtin.api, "ambient-sisyphus", "sisyphus")
   const skills = (await builtin.api("GET", "/api/skill")).data
   const homerepo = skills.find((skill) => skill.id === "homerepo")
+  const wiki = skills.find((skill) => skill.id === "wiki")
+  assert.equal(wiki?.autoinvoke, false)
+  const helper = join(plugin, "dist/workspace.js")
+  assert.ok(wiki.content.includes(helper), `Missing sibling CLI: ${wiki.content.slice(0, 250)}`)
+  assert.ok(!normal.instructions.includes(wiki.description))
+  const attached = await prompt(builtin.api, "explicit-wiki", "sisyphus", [{ id: "wiki" }], "init QA_PREVIEW")
+  assert.ok(attached.all.includes(wiki.content))
+  checks.push({ name: "wiki opt-in and sibling CLI", verdict: "PASS", session: attached.session })
   assert.equal(homerepo?.autoinvoke, false)
   assert.equal(homerepo.path, "skill://homerepo/SKILL.md")
   assert.ok(homerepo.description.trim())
@@ -162,10 +170,35 @@ try {
   }
   isolate(builtin.entry.server, "builtin")
   await stop(builtin.entry)
+  const workspace = (...args) => execFileSync(process.execPath, [helper, ...args], { env, cwd: project, encoding: "utf8" })
+  workspace("init")
+  assert.ok(!existsSync(join(project, "Workspace.md")))
+  workspace("init", "--apply")
+  workspace("todo", "add", "Review refunds")
+  workspace("todo", "done", "T-001", "review confirmed")
+  assert.match(workspace("weekly", "report"), /review confirmed/)
+  assert.match(workspace("wiki", "lint"), /^OK/)
+  checks.push({ name: "CLI preview, setup, task, weekly ledger and lint", verdict: "PASS", sha256: digest(helper) })
   userSkill(project, "homerepo", "disable-model-invocation: true", "USER_HOMEREPO_OVERRIDE")
   const override = await start()
   const invoked = await prompt(override.api, "explicit-user-override", "sisyphus", [{ id: "homerepo" }])
-  const selected = (await override.api("GET", "/api/skill")).data.find((skill) => skill.id === "homerepo")
+  const registry = (await override.api("GET", "/api/skill")).data
+  for (const id of ["to-spec", "to-tickets", "to-wiki"]) {
+    assert.equal(registry.find(s => s.id === id)?.autoinvoke, false, `${id}: ${registry.map(s => `${s.id}:${s.autoinvoke}`)}`)
+    const use = await prompt(override.api, id, "sisyphus", [{ id }])
+    assert.ok(use.all.includes(registry.find(s => s.id === id).content.trim()))
+    checks.push({ name: `local ${id} attachment`, verdict: "PASS", session: use.session })
+  }
+  for (const name of ["todo", "daily", "weekly", "retro"]) {
+    active = name; captured = undefined
+    const session = (await override.api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
+    await override.api("POST", `/api/session/${session}/command`, { name, text: "QA_WORKSPACE_ARGUMENT" })
+    await override.api("POST", `/api/experimental/session/${session}/wait`)
+    const request = await until(() => captured?.name === name && captured, name)
+    assert.ok(request.all.includes(`Request for /${name}: QA_WORKSPACE_ARGUMENT`))
+    checks.push({ name: `project /${name} argument expansion`, verdict: "PASS", session })
+  }
+  const selected = registry.find((skill) => skill.id === "homerepo")
   assert.equal(selected.content.trim(), "USER_HOMEREPO_OVERRIDE")
   assert.equal(selected.path, join(project, ".agents/skills/homerepo/SKILL.md"))
   assert.ok(invoked.all.includes("USER_HOMEREPO_OVERRIDE"))

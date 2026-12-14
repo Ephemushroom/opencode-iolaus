@@ -3,7 +3,7 @@ import solidPlugin from "@opentui/solid/bun-plugin"
 
 await mkdir("dist", { recursive: true })
 const metadata = []
-for (const [entry, output] of [["./src/index.ts", "index.js"], ["./src/prompts/index.ts", "prompts.js"], ["./src/tui.tsx", "tui.js"]]) {
+for (const [entry, output] of [["./src/index.ts", "index.js"], ["./src/prompts/index.ts", "prompts.js"], ["./src/tui.tsx", "tui.js"], ["./src/workspace/cli.ts", "workspace.js"]]) {
   const result = await Bun.build({
     entrypoints: [entry],
     outdir: "dist",

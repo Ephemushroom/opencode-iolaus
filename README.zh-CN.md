@@ -334,6 +334,24 @@ return { taskPreview, prunePreview }
 
 每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`（短分支名）、`integrationBranch`（短分支名或 `origin/<branch>`）、`containerDir`、`guardIntegrationAncestry`、`worktrunk`（`false | "off" | "copy-ignored" | "hooks"`）、`tags` 与 `dependsOn`（别名或路径）均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。可选 `homeRepo.worktrunk` 仅在全新原生 Git 创建完成后执行（缺失 `wt`、超时或钩子失败均不影响 Git 创建结果），默认采用 `copy-ignored` 且 `requireInclude: true`（需要 `.worktreeinclude`），且绝不自动放行 Worktrunk 钩子审批。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
 
+### 可选的 Markdown 研发工作空间
+
+在 Home Repo 根目录附加 **`@wiki init`** 预览。按需选择 `tasks`、`reports`（含 tasks）、`knowledge`、`lifecycle`（含 knowledge），不指定则包括全部模块。`@homerepo init` 和 `upgrade` 也可以接入，`audit` 只读。安装前检查同名命令和技能；初始化只补缺失文件，升级时已有的 `Home.md` 需手动补充新视图。用 Obsidian 把根目录作为单一 Vault 打开，从 `Home.md` 进入，也可直接编辑 Markdown。建议忽略个人布局 `.obsidian/workspace*.json`。
+
+| 初始化后在 OpenCode 中使用 | 作用 |
+| --- | --- |
+| `/todo 核对退款规则`、`/todo schedule T-001 2026-W51`、`/todo start T-001`、`/todo done T-001 PR #21` | 每项工作对应 `work/tasks/` 下的一篇笔记，追加带日期的活动记录。它不是 worktree 绑定，也不是 Flow 节点。 |
+| `/todo week`、`/todo blocked`、`/todo drift` | 查看本周、阻塞和待核对事项。[原生 Kanban](https://help.obsidian.md/bases/views/kanban) 需 Obsidian 1.14+。拖卡只改 `status`；确认后用 `/todo reconcile T-001` 记录今天观察到的状态，不猜测完成时间。 |
+| `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
+| `@wiki ingest`、`ask`、`explore`、`refresh`、`lint` | 由 Agent 提炼、查询、增量核实知识，保留来源和各仓库版本。 |
+| `@to-spec`、`@to-tickets`、`@to-wiki` | 将已确认的决定写入 `.iolaus/plans/<slug>/`，交付后提出有证据的回写建议。不扩大规划者权限，不自动启动实施。 |
+
+斜杠命令是项目级提示模板，不直接执行 Shell。无需模型也可以在根目录运行 Node 22+ CLI：使用 PATH 上的 `iolaus-workspace`，或 `node /绝对路径/dist/workspace.js`（内置 wiki 技能给出实际位置）。`init` 预览，`init --apply` 创建。可试 `todo add '核对退款规则'`、`todo --preview start T-001`、`weekly report --save`、`wiki explore T-001`、`wiki impact api`。CLI 任务修改默认直接写入，快照拒绝覆盖。详见生成的 `Workspace.md`。
+
+知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
+
+可选：`iolaus-workspace obsidian-check 'Vault 名称或 ID'` 通过[官方 Obsidian CLI](https://help.obsidian.md/cli) 核对 Vault 路径，并比对「全部任务」和「本周」两个看板与 Markdown 的卡片集合。只对已注册的目标 Vault 显式调用，可能启动桌面应用。其他命令均不依赖 Obsidian。
+
 ## 6. 内置代码工具与编辑后校验
 
 | 工具 / 功能 | 暴露方式 | 行为与控制项 |

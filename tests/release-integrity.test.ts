@@ -18,11 +18,13 @@ function fixture() {
     "package.json": packageJSON,
     "README.md": "readme", "LICENSE.md": "license", "NOTICE.md": "notice",
     "dist/index.js": 'export default {}; const metadataKey = "iolaus_dag_run"',
+    "dist/workspace.js": '#!/usr/bin/env node\n',
     "dist/tui.js": 'import { Rpc } from "@opencode/plugin/rpc"; export default {}',
     "dist/prompts.js": Object.keys(prompts).map((name) => `export const ${name} = true`).join("\n"),
   }
   const metadata = [
     ["index.js", "src/index.ts"], ["prompts.js", "src/prompts/index.ts"], ["tui.js", "src/tui.tsx"],
+    ["workspace.js", "src/workspace/cli.ts"],
   ].map(([output, source]) => ({
     inputs: { [source]: { imports: singletons.map((path) => ({ path, external: true })) } },
     outputs: { [`./${output}`]: { entryPoint: source, inputs: { [source]: { bytesInOutput: 1 } }, imports: [] } },
@@ -93,7 +95,7 @@ test("release checker rejects missing exports, leaked package paths and invalid 
       files["package.json"] = JSON.stringify(pkg)
     })).toThrow("Unexpected public package entrypoints")
   }
-  expect(() => check(({ files }) => { files["dist/metafile.json"] = "[]" })).toThrow("Expected three build metadata records")
+  expect(() => check(({ files }) => { files["dist/metafile.json"] = "[]" })).toThrow("Expected four build metadata records")
   expect(() => check(({ files, metadata }) => {
     metadata[0].inputs["reference/archive.ts"] = { imports: [] }
     files["dist/metafile.json"] = JSON.stringify(metadata)
