@@ -251,10 +251,10 @@ try {
   setWidth(40)
   setup.resize(42, 34)
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /Checking… · r refresh/)
+  assert.match(setup.captureCharFrame(), /Checking… +r  refresh +Esc  close/)
   pendingRefresh.reject(new Error("health unavailable"))
   await setup.flush()
-  assert.match(setup.captureCharFrame(), /Unverified · r refresh/)
+  assert.match(setup.captureCharFrame(), /Unverified +r  refresh +Esc  close/)
   assert.equal(unbind.enabled!(), false)
   setWidth(150)
   setup.resize(160, 34)
@@ -300,13 +300,16 @@ try {
       assert.match(screen, termWidth === 42 ? /iolau\.\.\.-plan +∞ stale/ : /iolaus\/old-plan +∞ stale/)
       assert.match(screen, /\(detached deadbee\)/)
       assert.doesNotMatch(screen, /\bclean\b|\blinked\b/)
-      assert.match(screen, /Esc close/)
+      assert.match(screen, /Esc  close/)
       for (const line of lines) {
         assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= expectedWidth,
           `overflow at ${nextMode} width=${expectedWidth}: ${JSON.stringify(line.trimEnd())}`)
       }
       // Verify AA contrast on filter tray tabs and visible text spans
       const spans = setup.captureSpans().lines
+      const escape = spans.flatMap(line => line.spans).find(span => span.text.trim() === "Esc")!
+      assert.ok(contrastRatio(escape.fg, escape.bg) >= 4.5, `${nextMode} Escape key meets AA`)
+      assert.equal(lines.find(line => line.includes("Esc  close"))!.trimEnd().length, expectedWidth - 1)
       for (const label of ["All 5", "Warnings 3", "Bound 2"]) {
         const span = spans[0].spans.find((s) => s.text.includes(label))!
         assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} filter ${label} meets AA`)
@@ -347,6 +350,8 @@ try {
   runCommand("iolaus.homerepo.legend")
   await setup.flush()
   assert.match(setup.captureCharFrame(), /Worktrees legend/)
+  assert.match(setup.captureCharFrame(), /↑  ↓  scroll +Esc  back/)
+  assert.doesNotMatch(setup.captureCharFrame(), /d  details|u  unbind|r  refresh/)
   assert.match(setup.captureCharFrame(), /Repository/)
   runCommand("pagedown")
   await setup.flush()
@@ -364,13 +369,13 @@ try {
   await setup.flush()
   // Initially first row (main, no binding) is selected -> u unbind disabled
   assert.equal(activeLayer!().commands.find((c) => c.id === "iolaus.homerepo.unbind")!.enabled!(), false)
-  assert.doesNotMatch(setup.captureCharFrame(), /u unbind/)
+  assert.doesNotMatch(setup.captureCharFrame(), /u  unbind/)
 
   // Navigate down to task/live (bound) -> u unbind enabled
   runCommand("iolaus.homerepo.down")
   await setup.flush()
   assert.equal(activeLayer!().commands.find((c) => c.id === "iolaus.homerepo.unbind")!.enabled!(), true)
-  assert.match(setup.captureCharFrame(), /u unbind/)
+  assert.match(setup.captureCharFrame(), /u  unbind/)
   assert.match(setup.captureCharFrame(), /Refresh API/)
   assert.match(setup.captureCharFrame(), /Plan claim +≡ +deploy · active/)
   const hide = setup.captureCharFrame().split("\n")[0].indexOf("Hide details")
@@ -396,6 +401,7 @@ try {
   await setup.mockMouse.click(legend, 0)
   await setup.flush()
   assert.match(setup.captureCharFrame(), /Worktrees legend/)
+  assert.match(setup.captureCharFrame(), /↑  ↓  \/  j  k  scroll +PgUp  PgDn  page +Esc  back/)
   runCommand("escape")
   await setup.flush()
   assert.match(setup.captureCharFrame(), /Refresh API/)
@@ -557,7 +563,7 @@ try {
     setMode(nextMode)
     await setup.mockMouse.moveTo(30, 10)
     await setup.flush()
-    assert.match(setup.captureCharFrame(), /⎇ Worktrees 3 +ctrl\+x h ›/)
+    assert.match(setup.captureCharFrame(), /⎇ Worktrees +3 +ctrl\+x   h  ›/)
     samples.push(`HOME_REPO_ENTRY ${nextMode}\n${setup.captureCharFrame().split("\n").slice(0, 3).join("\n")}`)
     const panelBg = sidebarTheme().background.base
     const idleBg = setup.captureSpans().lines[0].spans.find((s) => s.text.includes("Worktrees"))!.bg
@@ -565,11 +571,15 @@ try {
       if (state === "hover") { await setup.mockMouse.moveTo(4, 0); await setup.flush() }
       const rowSpans = setup.captureSpans().lines[0].spans
       const bg = rowSpans.find((s) => s.text.includes("Worktrees"))!.bg
-      for (const label of ["⎇", "Worktrees", "3", "ctrl+x h ›"]) {
+      for (const label of ["⎇", "Worktrees", "3", "ctrl+x", " h ", "›"]) {
         const span = rowSpans.find((s) => s.text.includes(label))!
         assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `HomeRepoEntry ${nextMode} ${state} ${label} meets AA`)
       }
-      const prev = state === "idle" ? panelBg : idleBg
+      if (state === "idle") {
+        assert.equal(contrastRatio(bg, panelBg), 1)
+        continue
+      }
+      const prev = idleBg
       assert.ok(contrastRatio(bg, prev) >= 1.05, `HomeRepoEntry ${nextMode} ${state} lift >= 1.05`)
       assert.ok(nextMode === "dark" ? relativeLuminance(bg) > relativeLuminance(prev) : relativeLuminance(bg) < relativeLuminance(prev))
     }

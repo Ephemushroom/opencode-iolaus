@@ -6,6 +6,7 @@ import { createTestRenderer, setRendererCapabilities, MouseButtons } from "@open
 import { render } from "@opentui/solid"
 import { createSignal } from "solid-js"
 import { SidebarView } from "../../src/tui/sidebar"
+import { failedReviewGate } from "./narrow-review"
 import { capsuleColors, contrastRatio, relativeLuminance, sidebarCardBorderColor, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
@@ -56,13 +57,12 @@ try {
     assert.match(screen(), /2m 14s/)
     assert.match(screen(), /⎇ fix\/sidebar/)
     assert.match(screen(), /@app/)
-    assert.match(screen(), /Reviewing 1\/3/)
     assert.match(screen(), /\+2 more/)
     assert.match(screen(), /RECENT ─/)
     assert.match(screen(), /Inspect API/)
     assert.match(screen(), /4m 5s/)
-    assert.match(screen(), /rev/)
-    assert.match(screen(), /All flows 6 +ctrl\+x d ›/)
+    assert.match(screen(), /▱ All flows .6. +ctrl\+x +d +›/)
+    assert.equal(screen().split("\n")[row("All flows") - 1].trimEnd(), "─".repeat(nextWidth))
     assert.doesNotMatch(screen(), /Worktrees/)
     const card = renderer.root.findDescendantById("sidebar-recent-recent")!
     assert.equal(card.height, 2)
@@ -86,6 +86,9 @@ try {
       assert.match(screen(), /↳ Calls/)
       assert.match(screen(), /▶ 0\/6/)
       assert.match(screen(), /2\/2/)
+      assert.match(screen(), /◈ Flow. +.R1 reviewing. *.▶ 0\/6/)
+      assert.match(screen(), /↳ Calls. +.R2 pass.*2\/2/)
+      assert.equal(screen().split("\n")[card.y + 1].indexOf("2/2") + 4, nextWidth)
     } else {
       assert.ok(images.length >= 9)
       for (const image of images) {
@@ -97,15 +100,19 @@ try {
       const recentBg = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!.bg
       for (const image of descendants(card).filter((child): child is ImageRenderable => child instanceof ImageRenderable)) assert.deepEqual([...image.image!.raw().data.slice(0, 4)], recentBg.toInts())
       for (const parent of [card, renderer.root.findDescendantById("sidebar-active-live")!]) {
-        const pills = descendants(parent).filter((child): child is ImageRenderable => child instanceof ImageRenderable).slice(0, 2)
+        const pills = descendants(parent).filter((child): child is ImageRenderable => child instanceof ImageRenderable && child.width > 2)
+        assert.equal(pills.length, 3)
+        assert.equal(pills[2].x + pills[2].width, nextWidth - (parent === card ? 0 : 2))
         const bounds = pills.map((image) => {
           const { data, width, height } = image.image!.raw()
           const occupied = Array.from({ length: width }, (_, column) => column).filter((column) => {
             const offset = (Math.floor(height * 0.465) * width + column) * 4
             return [0, 1, 2].some((channel) => data[offset + channel] !== data[channel])
           })
-          assert.equal(occupied[0], Math.max(1, Math.round(height * 0.04)))
-          assert.ok(width - occupied.at(-1)! - 1 >= Math.round(height * 0.14))
+          if (image === pills[0]) {
+            assert.equal(occupied[0], Math.max(1, Math.round(height * 0.04)))
+            assert.ok(width - occupied.at(-1)! - 1 >= Math.round(height * 0.14))
+          }
           return { left: image.x * 20 + occupied[0], right: image.x * 20 + occupied.at(-1)! }
         })
         assert.equal(pills[0].x, parent.x + 2)
@@ -126,7 +133,7 @@ try {
     assert.deepEqual(idle.toInts(), theme().background.base.toInts())
     const checkGreen = () => {
       if (nextMode !== "light") return
-      for (const label of ["✓", "rev"]) {
+      for (const label of images.length ? ["✓"] : ["✓", "R2 pass"]) {
         const line = setup.captureSpans().lines[card.y + (label === "✓" ? 0 : 1)]
         const span = line.spans.find((span) => span.text.includes(label))!
         const [red, green, blue] = span.fg.toInts()
@@ -150,7 +157,7 @@ try {
       if (span.text.trim() && !/[\uE0B6\uE0B4\u2580-\u259f]/.test(span.text)) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${span.text}: ${contrastRatio(span.fg, span.bg)}`)
     }
     const entryIdle = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
-    assert.ok(contrastRatio(entryIdle, idle) >= 1.05)
+    assert.deepEqual(entryIdle.toInts(), idle.toInts())
     await setup.mockMouse.moveTo(4, row("All flows"))
     await setup.flush()
     const entryHover = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
@@ -178,7 +185,7 @@ try {
   assert.equal(secondRecent.y, firstRecent.y + firstRecent.height)
   const pillLine = screen().split("\n")[firstRecent.y + 1]
   assert.equal(pillLine.indexOf("↳ Calls"), firstRecent.x + 3)
-  assert.match(pillLine, /↳ Calls {3}2\/2 {2}review/)
+  assert.match(pillLine, /↳ Calls +R2 pass +◎ +✳ +2\/2/)
   setRuns([live, recent])
   await setup.flush()
   await setup.mockMouse.click(4, 0, MouseButtons.RIGHT)
@@ -203,14 +210,26 @@ try {
   assert.equal(lists, 1)
   for (const status of ["waiting_approval", "waiting_input", "host_prompt"] as const) {
     const next = { ...live, status: "paused", nodes: [{ ...worker, id: "attention", title: "Attention", kind: status === "waiting_approval" ? "gate" : "agent", status: status === "host_prompt" ? "running" : status,
+      ...(status === "waiting_input" ? { question: { id: "q", text: "Pick?", phase: "awaiting_answer" as const, createdAt: 1 } } : {}),
       ...(status === "host_prompt" ? { hostPrompts: [{ kind: "form" as const, id: "prompt", sessionID: "child", directory: "/qa", title: "Choose" }] } : {}) }] }
     setRuns([next, recent])
     await setup.flush()
     const border = setup.captureSpans().lines[row("╭")].spans.find((span) => span.text.includes("╭"))!
     assert.deepEqual(border.fg.toInts(), sidebarCardBorderColor(next, theme(), mode()).toInts())
     assert.doesNotMatch(screen(), /\[object Object\]/)
-    if (status === "waiting_approval") assert.match(screen(), /⏸ ◇ Attention +a\/r(?! ◇)/)
-    if (status === "host_prompt") assert.match(screen(), /Attention +p prompt/)
+    for (const size of [34, 38, 44]) {
+      setWidth(size); await setup.flush()
+      const line = screen().split("\n")[row("Attention")]
+      if (status === "waiting_approval") assert.match(line, size === 44 ? /⏸ ◇ Attention +a +approve +r +reject/ : /⏸ ◇ Attention +a +r +│/)
+      if (status === "host_prompt") assert.match(line, /Attention +p +prompt/)
+      if (status === "waiting_input") assert.match(line, /Attention +i +reply/)
+      const spans = setup.captureSpans().lines[row("Attention")].spans
+      for (const key of status === "waiting_approval" ? ["a", "r"] : [status === "host_prompt" ? "p" : "i"]) {
+        const cap = spans.find(span => span.text.trim() === key)!
+        assert.notDeepEqual(cap.bg.toInts(), theme().background.base.toInts())
+        assert.ok(contrastRatio(cap.fg, cap.bg) >= 4.5)
+      }
+    }
     await setup.mockMouse.click(4, 0)
     await setup.flush()
     assert.match(screen(), /▶ Iolaus \(1 waiting · 6\)/)
@@ -219,7 +238,7 @@ try {
   }
   setRuns([live, { ...recent, nodes: recent.nodes.map((node) => node.review ? { ...node, review: { round: 2, verdict: "fail" } } : node) }])
   await setup.flush()
-  assert.match(screen(), /review failed 2\/3/)
+  assert.match(screen(), /R2 fail/)
   const failedTitle = setup.captureSpans().lines[row("Inspect API")].spans.find((span) => span.text.includes("Inspect"))!
   assert.ok(contrastRatio(failedTitle.fg, failedTitle.bg) >= 4.5)
   for (const nextWidth of [34, 38, 44]) {
@@ -240,7 +259,7 @@ try {
     setMode(nextMode)
     await setup.mockMouse.moveTo(55, 44)
     await setup.flush()
-    assert.match(screen(), /⎇ Worktrees 2 +ctrl\+x h ›/)
+    assert.match(screen(), /⎇ Worktrees +2 +ctrl\+x +h +›/)
     assert.doesNotMatch(screen(), /All flows/)
     const homeLine = setup.captureSpans().lines[row("Worktrees")]
     for (const span of homeLine.spans) if (span.text.trim()) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
@@ -250,7 +269,7 @@ try {
     assert.doesNotMatch(screen(), /Worktrees|All flows/)
     await setup.mockMouse.click(4, 0)
     await setup.flush()
-    assert.match(screen(), /Worktrees 2/)
+    assert.match(screen(), /Worktrees +2/)
     setTotal(6)
     setRuns([recent, { ...recent, runID: "second" }, { ...recent, runID: "third" }])
     await setup.flush()
@@ -261,12 +280,17 @@ try {
     const allLine = setup.captureSpans().lines[row("All flows")].spans.find(s => s.text.includes("All flows"))!
     const homeSpan = setup.captureSpans().lines[row("Worktrees")].spans.find(s => s.text.includes("Worktrees"))!
     assert.deepEqual(homeSpan.bg.toInts(), allLine.bg.toInts())
-    assert.equal(screen().split("\n")[row("All flows")].indexOf("◈"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
+    assert.equal(screen().split("\n")[row("All flows")].indexOf("▱"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
     setRuns([]); setTotal(0)
   }
   assert.equal(homes, 2)
   setHomeRepo({ references: 0 }); await setup.flush()
   assert.doesNotMatch(screen(), /Worktrees/)
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "unknown" }, kitty_graphics: false, sixel: false }))
+  setWidth(34); setRuns([failedReviewGate(live)]); setTotal(1)
+  await setup.flush()
+  assert.match(screen(), /Flow +R fail +⏸ 11\/12/)
+  assert.match(screen(), /\+8 more/)
   const evidence = process.env.IOLAUS_QA_SIDEBAR_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n")); writeFileSync(`${evidence}/measurements.json`, JSON.stringify(measurements, null, 2)) }
   console.log("SIDEBAR_RENDER_PASS: 24 dark/light 34/38/44 plain/tmux/Kitty/Sixel cases; collapse, attention, worktree, cap, recent, contrast and navigation")

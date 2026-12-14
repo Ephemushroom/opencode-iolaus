@@ -8,11 +8,12 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import http from "node:http"
 import { once } from "node:events"
-import { assertFilterPills, assertNeutralHover, cellStyle } from "./qa-tui-controls.mjs"
+import { assertFilterPills, assertNeutralHover, cellStyle, tuiBuildHashes } from "./qa-tui-controls.mjs"
 import { assertH2 } from "./qa-tui-header.mjs"
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)))
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
+const buildSha256 = tuiBuildHashes(packageRoot)
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/tui-responsive-${Date.now()}`))
 assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m4-")))
 mkdirSync(join(root, ".iolaus/evidence"), { recursive: true })
@@ -60,9 +61,9 @@ const fork = {
     forkNode("join", "Join the parts", "join", ["part-a", "part-b", "part-c"]),
   ],
 }
-const DIALOG = /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*! [\uE0B6 ]*◈ Flow[\uE0B4 ]+Responsive seven/
 const LIST = /All \d+ +Flows \d+ +Calls \d+ +✕/
-const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*[!✓] [\uE0B6 ]*(?:◈ Flow|↳ Calls)[\uE0B4 ]+${title}`)
+const dialogHeader = (title) => new RegExp(`‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*! [\uE0B6 ]*◈ Flow +Review no verdict +${title}`)
+const DIALOG = dialogHeader("Responsive seven")
 writeFileSync(join(evidence, "fixture.json"), JSON.stringify({ definition, fork, longResult }, null, 2))
 function events(text, call) {
   const id = `resp_${requests.length}`, item = `item_${requests.length}`
@@ -155,7 +156,7 @@ function cardCentres(line, left, right) {
 function selectedCard(screen, id) {
   assert.match(screen, new RegExp(`┃ › ${id}\\b`), `selected ${id} card must be in the graph viewport`)
 }
-function assertBreathingRoom(screen, label, headerPattern = /✕/, footerPattern = /Esc close/) {
+function assertBreathingRoom(screen, label, headerPattern = /✕/, footerPattern = /Esc +close/) {
   const lines = screen.replace(/\n$/, "").split("\n")
   const headerRow = lines.findIndex((line) => headerPattern.test(line))
   const footerRow = lines.findLastIndex((line) => footerPattern.test(line))
@@ -225,7 +226,8 @@ try {
   assert.match(wideGraph, /7 in parallel/, "graph-only view must show the whole parallel wave")
   assert.match(wideGraph, /[│┃] +p1\b/, "graph-only view must retain its first row")
   assert.match(wideGraph, dialogHeader(flowTitle), "a wide dialog shows the whole flow name and the close icon")
-  assertH2(wideGraph, flowTitle, { singleRow: true, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
+  const completed = assertH2(wideGraph, flowTitle, { singleRow: true, review: "no verdict", alert: /Outcome: completed · review has no verdict/ })
+  assert.doesNotMatch(completed.header, /━/, "a completed review has no full progress bar")
   if (inlineTitles) assert.doesNotMatch(wideGraph, /\*\*Responsive\*\*|\*\*CARD_LAST_VISIBLE\*\*|`card \d`/, "inline title markers are concealed in the live host")
   assertBreathingRoom(wideGraph, "03-wide-graph-only-last-selected")
   const wideGraphAnsi = readFileSync(join(evidence, "03-wide-graph-only-last-selected.ansi"), "utf8")
@@ -257,8 +259,8 @@ try {
     const screen = capture(`04-resize-${label}`)
     assert.match(screen, /Node details/, `${label} must retain the details pane`)
     assert.match(screen, dialogHeader("Responsive"), `${label} must retain the dialog header and its close icon`)
-    assertH2(screen, "Responsive", { singleRow: width >= 94, review: "Review: no verdict", alert: /Outcome: completed · review has no verdict/ })
-    assert.match(screen, /Esc close details/, `${label} must retain a visible close hint`)
+    assertH2(screen, "Responsive", { singleRow: width === 160, review: "no verdict", alert: /Outcome: completed · review has no verdict/ })
+    assert.match(screen, /Esc +close details/, `${label} must retain a visible close hint`)
     if (width < 98) {
       assert.match(screen, /‹ Graph/, "80-col detail view must switch to full-width page mode with ‹ Graph")
       assert.match(screen, /SHORT_RESULT_7/, "80-col detail page must display the selected node result")
@@ -490,6 +492,7 @@ const realDatabaseDigestChanged = (await digest(hostDatabase)) !== databaseBefor
 const cleanup = { sandboxRemoved: !existsSync(sandbox), mockClosed: !mock.listening, tmuxStopped: tmux("has-session", "-t", session).status !== 0, trackedPIDs: tracked.map((row) => row.pid), forcedCleanup, survivors: survivors.map((row) => row.pid) }
 const cleanupPassed = cleanup.sandboxRemoved && cleanup.mockClosed && cleanup.tmuxStopped && survivors.length === 0
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
+  buildSha256,
   verdict: failure || !hostUnchanged || !cleanupPassed ? "FAIL" : "PASS", failure: failure ? String(failure) : undefined,
   binary, version, packageRoot, mode,
   screens, checks, requests, realBefore, realAfter, hostUnchanged, realDatabaseDigestChanged, cleanup,

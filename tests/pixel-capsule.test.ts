@@ -8,11 +8,34 @@ import { acquireCapsuleImage } from "../src/tui/pixel-capsule"
 import { measureCapsuleInk } from "./fixtures/capsule-measure"
 
 const badges = [
+  ["R1", "shield-check", 9], ["R23", "shield-cross", 10],
   ["Flow", "◈", 8], ["Calls", "↳", 9], ["0/3", "▶", 7], ["2/3", "▶", 7], ["3/3", undefined, 5], ["0/0", undefined, 5],
   ["4/5", "⏸", 7], ["0/1", "?", 7], ["1/3", "✗", 7], ["5/5", undefined, 5],
   ["12/40", undefined, 7], ["999/999", undefined, 9], ["100/120", "▶", 11],
   ["1", "±", 5], ["123", "±", 7],
 ] as const
+
+test("review shields have distinct antialiased marks without changing the round", () => {
+  expect(pixelCapsuleCols("", "shield-alert", 14, 20, 44)).toBe(3)
+  for (const height of [20, 44, 64]) {
+    const variants = ["check", "cross", "dots", "pause", "alert", "question"].map((mark) => {
+      const pixels = rasterizeCapsule("R2", `shield-${mark}`, height * 3, height, [0, 0, 0], [0, 0, 0], [0, 255, 0], [255, 0, 0])
+      const shield = pixels.filter((_, i) => i % 4 === 0)
+      expect(shield.includes(255)).toBe(true)
+      expect(shield.some((value) => value > 0 && value < 255)).toBe(true)
+      return { shield: shield.join(), round: pixels.filter((_, i) => i % 4 === 1).join() }
+    })
+    expect(new Set(variants.map((v) => v.shield)).size).toBe(6)
+    expect(new Set(variants.map((v) => v.round)).size).toBe(1)
+  }
+})
+
+test("review pills switch between native images and full text", async () => {
+  const child = Bun.spawn([process.execPath, "--preload", "@opentui/solid/preload", "tests/fixtures/review-pill-render.tsx"], { stdout: "pipe", stderr: "pipe" })
+  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+  expect(stdout).toContain("REVIEW_PILL_PASS")
+})
 
 test("capsule ink is optically centered with extra bottom breathing room", () => {
   for (const [text, icon, textCols] of badges) {
@@ -57,7 +80,7 @@ test("vertical geometry snaps the optical center to integer pill edges", () => {
 test("offline alpha atlas is bounded and contains glyphs, not ratio combinations", () => {
   expect(readFileSync("src/tui/capsule-glyphs.generated.ts").length).toBeLessThan(15000)
   expect(CAPSULE_GLYPHS.fontIndex).toBe(2)
-  expect(Object.keys(CAPSULE_GLYPHS.glyphs).sort()).toEqual([..."0123456789/?", "Flow", "Calls"].sort())
+  expect(Object.keys(CAPSULE_GLYPHS.glyphs).sort()).toEqual([..."0123456789/?R", "Flow", "Calls"].sort())
   const advances = new Set<number>()
   for (const [key, glyph] of Object.entries(CAPSULE_GLYPHS.glyphs)) {
     const mask = inflateSync(Buffer.from(glyph.alpha, "base64"))

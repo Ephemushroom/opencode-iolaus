@@ -759,12 +759,12 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   text is passed verbatim. No flags preserves the existing light-default risk
   classification; scheduled children skip mode injection. `iolaus.mode.rendered`
   records the explicit tier or null.
-- The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
+- Read [DESIGN.md](DESIGN.md) before changing TUI layouts, review/clock/progress displays, keyboard hints or renderer fallbacks.
+  The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.
   `dialog.tsx` owns selection, tabs, focus, keymaps and navigation; `dialog-actions.ts` owns action eligibility,
   captured RPC targets and nested-dialog restoration; `flow-graph.tsx` owns graph measurement and reveal;
-  `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. `progress.tsx` is a leaf
-  shared by sidebar and dialog. Pass reactive accessors and intent callbacks across these modules.
+  `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. Pass reactive accessors and intent callbacks across these modules.
   The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
   use `↳ᶜᵃ³ <title> (<node>)`, or `↳ᶜᵃ³ <run> · <node>` for generic/untitled nodes (just the node after the prefix without a run name).
   `formatFlowSessionTitle` uses the last three hex digits of the run UUID as a visual cue on creation and reuse;
@@ -782,22 +782,21 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   the host's `<markdown>` with a `SyntaxStyle` built from the theme, so
   `@opentui/core` is external in the build and resolves to the host's copy.
   The TUI keeps `sidebar.content` and `sidebar.footer` read-only.
-  `sidebar.tsx` owns v2 transparent Capsule Cards: host-flush alignment, a full-row local collapse toggle with active-count pill or compact
-  running/waiting/history summary, neutral rounded active frames, panel-backed K1/P1/title/clock headers, shared worktree
-  capsules and every non-pending review summary. Only intervention/failure borders carry semantic color. Node bodies
+  `sidebar.tsx` owns host-flush cards, a full-row local collapse toggle with active-count pill or compact
+  running/waiting/history summary, neutral rounded active frames and shared worktree capsules.
+  Only intervention/failure borders carry semantic color. Node bodies
   show the first four `orderNodes` entries with surface-composited model icons and a clickable `+N more` remainder.
-  A single-line `RECENT` rule leads directly into at most three panel-backed two-line cards with meaningful Calls titles, fixed compact durations, K1/P1 pills,
-  truncatable review summaries and width-budgeted family icons. Hover surfaces and text are contrast-calibrated;
-  only hover lifts Recent cards, while ES1 remains the sole solid raised bar. Pixel K1/P1 pills align left with built-in breathing margins; the active-count pill aligns right.
-  Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and ES1 without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
+  A single-line `RECENT` rule leads directly into at most three two-line cards with meaningful Calls titles and fixed compact durations.
+  Keep the review next to the kind and total progress at the right edge, after any family icons. Only hover lifts Recent cards and navigation rows.
+  Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and entries without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
-  ES1 is a full-width raised, hoverable sidebar entry: `◈ All flows <total>` with one right-aligned shortcut and chevron.
+  All flows and Worktrees share a divider and use full-row targets with a count, host shortcut and chevron.
   ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.
   H3 leads the All flows dialog with the F2 raised segmented tray (`All`, `Flows`, `Calls`, each with loaded counts)
   and outer close, followed by a one-row rule. Only partial history shows `loaded/total loaded` beside the tray.
   K1 kind capsules distinguish lavender `◈ Flow` and sage-slate `↳ Calls`; Calls titles summarize the first meaningful task.
   P1 semantic progress capsules use amber for running/host prompts, blue for waiting, soft red for failures and neutral for completion;
-  clocks align separately at the right. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
+  clocks precede progress. Mixed lists show `ACTIVE`/`RECENT` group rows, excluded from keyboard selection.
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
   Kind/progress badges in the list, sidebar and Composer, and the RunHeader K1 kind badge, use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
@@ -822,20 +821,19 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   the host hides the sidebar. Register reactive keymap layers inside rendered
   components, not plugin setup. Nodes use dependency order in the dialog and
   gates-first ordering in the overview. The Flow dialog top control bar is followed by a one-row full-width rule.
-  H2 (`run-header.tsx`) combines status glyph, K1 kind capsule, meaningful title and six-cell progress,
-  clock and non-pending review in L2: natural-width title and metadata inline left-aligned with a two-cell gap,
-  shared worktree capsules right-aligned separately. Narrow headers fall back to a full-width title row and a
-  metadata row with optional right-aligned capsules. Dialog Calls titles use the first meaningful task,
+  H2 (`run-header.tsx`) groups kind, non-pending review and title on the left; optional shared location, clock and total progress on the right.
+  Narrow headers move metadata below the title. Dialog Calls titles use the first meaningful task,
   with a muted batch-ID suffix at widths >=100 unless already in the title; the sidebar uses meaningful titles and K1/P1 capsules as well.
   Only intervention, failure or abnormal completed-review outcomes get a semantic alert row, without model summaries.
-  C2 (`composer-line.tsx`) appears only with active runs and hidden sidebar: status glyph, K1 kind capsule, bold neutral title,
-  P1 progress capsule, optional nonduplicate activity and right-aligned clock. Calls use meaningful task titles. Running clocks
+  C2 (`composer-line.tsx`) appears only with active runs and hidden sidebar: status glyph, kind, optional review, bold neutral title,
+  optional nonduplicate activity, clock and progress. Calls use meaningful task titles. Running clocks
   omit `running`; waiting/terminal wording remains. Clicking still opens details; no composer shortcut hint.
   C2 shows an unambiguous shared/active agent worktree only at widths >=88 with >=10 spare cells;
   below 60 cells it hides activity and prioritizes glyph, kind, title, progress and clock. Budgets include capsule edges and gaps.
   Calls cards and detail headings
   collapse title-derived slug IDs to `#N Title`. Scheme A pins only the detail title/close row and optional tabs/actions row;
-  active tabs use inverted pills, actions use contrast-calibrated tinted chips, and shortcut hints appear only in the footer.
+  active tabs use inverted pills and actions use contrast-calibrated tinted chips. Contextual keycaps group hints by action;
+  reserve the right edge for the current Escape action and keep gate decisions paired.
   `icon-button.tsx` renders 3x1 anti-aliased rounded SDF pixel buttons: ExternalLink opens the session beside
   PanelRightClose in the Node details title row; Close X dismisses outer Flow/All flows dialogs. Open/collapse hover
   stays neutral; close hover uses the error tint. Kitty and resolved Sixel use opaque surface-composited native images,
@@ -878,8 +876,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `iolaus.homerepo.show` / `openHomeRepoDialog`) backed by `homeRepo` and `homeRepoUnbind` RPC methods: F2 filter tray
   (`All`, `Warnings`, `Bound`), non-selectable repo dividers, compact worktree and stale-binding rows,
   `r` live refresh, and metadata-only `u` unbinding (never mutating Git or files).
-  `HomeRepoEntry` in `list-chrome.tsx` mounts in `sidebar.tsx` beside ES1 only when `state().homeRepo.references > 0`,
-  even with zero Flows; both raised entries hide on local collapse. Single-repo workspaces remain unchanged.
+  The Worktrees entry in `list-chrome.tsx` mounts in `sidebar.tsx` only when `state().homeRepo.references > 0`,
+  even with zero Flows; both entries hide on local collapse. Single-repo workspaces remain unchanged.
   The on-demand `homerepo/view.ts` projects active sets, positive production drift, home-scoped repo tags, colocated `jj`
   and `wt` readiness (binary + effective mode + `.worktreeinclude`). Normal snapshot/list stay free of Git subprocesses.
   Worktrees uses single-line rows (`@root`, bold production branch) and a fixed right rail: status, ahead and behind

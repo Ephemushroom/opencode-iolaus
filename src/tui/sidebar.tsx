@@ -6,45 +6,49 @@ import { pixelCapsuleCols, type CapsuleAlign } from "./capsule-raster"
 import { openDagDialog, openDagListDialog, openHomeRepoDialog } from "./dialogs"
 import { useDagData, useNow } from "./hooks"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
+import { NodeKeyHints } from "./keycaps"
 import { AllFlowsEntry, HomeRepoEntry } from "./list-chrome"
 import { measureCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
 import { resolveModelFamily } from "./model-icons"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
+import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { trackSlotPresence, type SlotPresence } from "./presence"
 import {
   capsuleColors, describeNodeReview, detailMetaBackdrop, isActionableNode, kindMark,
   nodeActionHint, nodeLabelColor, nodeLiveGlyph, nodeStatusColor, partitionRuns, runComposerWorktree,
-  runDialogReviewSummary, runDisplayTitleParts, runLabelColor, runListClock, runProgressDisplay,
+  runDisplayTitleParts, runLabelColor, runListClock, runProgressDisplay,
   runSharedWorktreeSet, runStatusColor, runStatusGlyph, sidebarActiveClock, sidebarActiveIndicator, sidebarCardBorderColor,
   sidebarCollapsedSummary, sidebarRecentLayout, sidebarRecentModelFamilies, sidebarSurfaceTheme,
   sidebarVisibleNodes, toneColor, type CapsuleTone, type DagTheme, type DagViewNode, type DagViewRun,
 } from "./view"
 
 type SurfaceProps = { readonly context: Context; readonly theme: DagTheme }
-type CardProps = SurfaceProps & { readonly run: DagViewRun; readonly now: number; readonly width: number; readonly open: (runID: string, nodeID?: string) => void }
+type PillProps = SurfaceProps & { readonly rounded: boolean }
+type CardProps = PillProps & { readonly run: DagViewRun; readonly now: number; readonly width: number; readonly open: (runID: string, nodeID?: string) => void }
 
-function SidebarPill(props: SurfaceProps & { readonly text: string; readonly icon?: string; readonly tone: CapsuleTone; readonly align?: CapsuleAlign; readonly onWidth?: (width: number) => void }) {
+function SidebarPill(props: PillProps & { readonly text: string; readonly icon?: string; readonly tone: CapsuleTone; readonly align?: CapsuleAlign; readonly onWidth?: (width: number) => void }) {
   const pixel = pixelCapsuleSupport(props.context.renderer)
-  const rounded = roundedCapsuleSupport(props.context.renderer)
   const [failed, setFailed] = createSignal(false)
   const fallback = () => measureCellWidth(props.text, props.context.renderer) + (props.icon ? 4 : 2)
   const width = createMemo(() => pixel().supported ? pixelCapsuleCols(props.text, props.icon, fallback(), pixel().cellWidth, pixel().cellHeight) : fallback())
   createEffect(() => props.onWidth?.(failed() ? fallback() : width()))
   return <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} text={props.text} icon={props.icon}
-    width={width()} fallbackWidth={fallback()} onFallbackChange={setFailed} rounded={rounded()} align={props.align}
+    width={width()} fallbackWidth={fallback()} onFallbackChange={setFailed} rounded={props.rounded} align={props.align}
     surface={props.theme.background?.base} {...capsuleColors(props.theme, props.context.themeMode, props.tone)} />
 }
 
-function KindPill(props: SurfaceProps & { readonly run: DagViewRun; readonly onWidth?: (width: number) => void }) {
+function KindPill(props: PillProps & { readonly run: DagViewRun; readonly onWidth?: (width: number) => void }) {
   return <SidebarPill {...props} align="left" text={props.run.observed ? "Calls" : "Flow"} icon={props.run.observed ? "↳" : "◈"} tone={props.run.observed ? "calls" : "flow"} />
 }
 
-function SidebarNode(props: SurfaceProps & { readonly node: DagViewNode; readonly frame: number; readonly onOpen: () => void }) {
+function SidebarNode(props: SurfaceProps & { readonly node: DagViewNode; readonly width: number; readonly frame: number; readonly onOpen: () => void }) {
   const [hovered, setHovered] = createSignal(false)
   const background = () => hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
   const theme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
   const active = () => ["running", "starting"].includes(props.node.status) || isActionableNode(props.node)
+  const hint = createMemo(() => nodeActionHint(props.node))
+  const hintWidth = () => Math.max(8, props.width - 15)
   const review = () => ["pending", "ready"].includes(props.node.status) ? undefined : describeNodeReview(props.node, props.frame)
   const color = () => ["completed", "reused"].includes(props.node.status) && review()?.tone !== "error" ? theme().text.muted : nodeLabelColor(props.node, theme(), props.context.themeMode)
   return <box id={`sidebar-node-${props.node.id}`} height={1} flexDirection="row" backgroundColor={background()}
@@ -56,31 +60,50 @@ function SidebarNode(props: SurfaceProps & { readonly node: DagViewNode; readonl
       </Show>
     </box>
     <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} bold={active()} semantic fg={color()} theme={theme()} mode={props.context.themeMode} parts={[{ text: props.node.title ?? props.node.id, markdown: props.node.title !== undefined }]} />
-    <Show when={nodeActionHint(props.node)}>{(hint) => <text flexShrink={0} fg={nodeStatusColor(props.node, theme(), props.context.themeMode)}>{` ${hint().label}`}</text>}</Show>
-    <Show when={review()}>{(info) => <text flexShrink={0} fg={toneColor(info().tone, theme(), props.context.themeMode)}>{` · ${info().badge}`}</text>}</Show>
+    <Show when={hint()}><box marginLeft={1} flexShrink={0}><NodeKeyHints context={props.context} theme={theme()} width={hintWidth()} node={props.node} /></box></Show>
+    <Show when={!hint() && review()}>{(info) => <text flexShrink={0} fg={toneColor(info().tone, theme(), props.context.themeMode)}>{` · ${info().badge}`}</text>}</Show>
     <Show when={(props.node.hostPrompts?.length ?? 0) > 1}><text flexShrink={0} fg={theme().text.feedback.warning.base}>{` [${props.node.hostPrompts!.length}]`}</text></Show>
     <Show when={props.node.kind !== "gate" && kindMark(props.node.kind)}>{(mark) => <text flexShrink={0} fg={theme().text.muted}>{` ${mark()}`}</text>}</Show>
+  </box>
+}
+
+function SummaryStrip(props: PillProps & { readonly run: DagViewRun; readonly width: number; readonly recent?: boolean }) {
+  const pixel = pixelCapsuleSupport(props.context.renderer)
+  const [kind, setKind] = createSignal(props.run.observed ? 9 : 8)
+  const [progress, setProgress] = createSignal(7)
+  const [review, setReview] = createSignal(reviewPillWidth(props.run))
+  const models = createMemo(() => props.recent ? sidebarRecentModelFamilies(props.run) : [])
+  const gap = () => pixel().supported ? 0 : 1
+  const layout = createMemo(() => sidebarRecentLayout(props.width, kind(), progress(), models().length, review(), pixel().supported))
+  const icons = () => layout().icons
+  return <box height={1} flexDirection="row">
+    <box height={1} flexDirection="row" flexShrink={0} gap={gap()}>
+      <KindPill context={props.context} theme={props.theme} rounded={props.rounded} run={props.run} onWidth={setKind} />
+      <ReviewPill context={props.context} theme={props.theme} run={props.run} maxWidth={layout().reviewWidth} onWidth={setReview} />
+    </box>
+    <box flexGrow={1} />
+    <Show when={icons()}><box flexDirection="row" height={1} marginRight={1} width={icons() * 2} flexShrink={0}>
+      <For each={models().slice(0, icons())}>{(model) => <box width={2} height={1}><ModelIcon model={model} renderer={props.context.renderer} theme={props.theme} mode={props.context.themeMode} /></box>}</For>
+    </box></Show>
+    <SidebarPill context={props.context} theme={props.theme} rounded={props.rounded} align="right" {...runProgressDisplay(props.run)} onWidth={setProgress} />
   </box>
 }
 
 function ActiveCard(props: CardProps) {
   const background = () => props.theme.background?.base
   const headerTheme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
-  const pixel = pixelCapsuleSupport(props.context.renderer)
   const location = createMemo(() => runComposerWorktree(props.run))
   const set = createMemo(() => runSharedWorktreeSet(props.run))
-  const review = createMemo(() => runDialogReviewSummary(props.run))
   const visible = createMemo(() => sidebarVisibleNodes(props.run))
-  const rounded = roundedCapsuleSupport(props.context.renderer)
+  const rounded = () => props.rounded
   const innerWidth = () => Math.max(0, props.width - 4)
   return <box id={`sidebar-active-${props.run.runID}`} flexDirection="column" border borderStyle="rounded" borderColor={sidebarCardBorderColor(props.run, props.theme, props.context.themeMode)}>
     <box flexDirection="column" backgroundColor={background()} paddingLeft={1} paddingRight={1}>
-      <box height={1} flexDirection="row" gap={pixel().supported ? 0 : 1}>
-        <KindPill context={props.context} theme={headerTheme()} run={props.run} />
-        <SidebarPill context={props.context} theme={headerTheme()} align="left" {...runProgressDisplay(props.run)} />
-        <text marginLeft={pixel().supported ? 1 : 0} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate textAlign="right" fg={runStatusColor(props.run, headerTheme(), props.context.themeMode)}>{sidebarActiveClock(props.run, props.now)}</text>
+      <box height={1} flexDirection="row" gap={1}>
+        <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} fg={headerTheme().text.base} bold theme={headerTheme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }} />
+        <text flexShrink={0} fg={runStatusColor(props.run, headerTheme(), props.context.themeMode)}>{sidebarActiveClock(props.run, props.now)}</text>
       </box>
-      <InlineMarkdownText height={1} fg={headerTheme().text.base} bold theme={headerTheme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }} />
+      <SummaryStrip context={props.context} theme={headerTheme()} rounded={props.rounded} run={props.run} width={innerWidth()} />
       <Show when={set()}>{(s) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
         { text: `set:${s().set}`, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "reference") },
         ...(s().branch ? [{ icon: "⎇", text: s().branch!, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "worktree") }] : []),
@@ -89,26 +112,19 @@ function ActiveCard(props: CardProps) {
         { icon: "⎇", text: shared().branch, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "worktree") },
         ...(shared().reference && innerWidth() >= 24 ? [{ text: shared().reference!, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "reference") }] : []),
       ]} />}</Show>
-      <Show when={review()}>{(summary) => <text height={1} wrapMode="none" truncate fg={toneColor(summary().tone, headerTheme(), props.context.themeMode)}>{summary().label}</text>}</Show>
     </box>
     <text height={1} wrapMode="none" fg={props.theme.border?.base ?? props.theme.text.muted}>{"─".repeat(Math.max(0, props.width - 2))}</text>
     <box flexDirection="column" paddingLeft={1} paddingRight={1}>
-      <For each={visible().nodes}>{(node) => <SidebarNode context={props.context} theme={props.theme} node={node} frame={Math.floor(props.now / 200)} onOpen={() => props.open(props.run.runID, node.id)} />}</For>
+      <For each={visible().nodes}>{(node) => <SidebarNode context={props.context} theme={props.theme} width={innerWidth()} node={node} frame={Math.floor(props.now / 200)} onOpen={() => props.open(props.run.runID, node.id)} />}</For>
       <Show when={visible().hidden}><text height={1} fg={props.theme.text.muted} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }}>{`+${visible().hidden} more`}</text></Show>
     </box>
   </box>
 }
 
 function RecentCard(props: CardProps) {
-  const pixel = pixelCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
-  const [kindWidth, setKindWidth] = createSignal(props.run.observed ? 9 : 8)
-  const [progressWidth, setProgressWidth] = createSignal(7)
   const background = () => hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
   const theme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
-  const review = createMemo(() => runDialogReviewSummary(props.run))
-  const models = createMemo(() => sidebarRecentModelFamilies(props.run))
-  const layout = createMemo(() => sidebarRecentLayout(props.width, kindWidth(), progressWidth(), models().length, Boolean(review()), pixel().supported))
   return <box id={`sidebar-recent-${props.run.runID}`} height={2} backgroundColor={background()}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.open(props.run.runID) }}>
     <box height={1} flexDirection="row">
@@ -116,17 +132,8 @@ function RecentCard(props: CardProps) {
       <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} fg={runLabelColor(props.run, theme(), props.context.themeMode)} semantic theme={theme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} />
       <text flexShrink={0} marginLeft={1} fg={theme().text.muted}>{runListClock(props.run, props.now, true)}</text>
     </box>
-    <box height={1} flexDirection="row" paddingLeft={2}>
-      <box height={1} flexDirection="row" flexShrink={0} gap={pixel().supported ? 0 : 1}>
-        <KindPill context={props.context} theme={theme()} run={props.run} onWidth={setKindWidth} />
-        <SidebarPill context={props.context} theme={theme()} align="left" {...runProgressDisplay(props.run)} onWidth={setProgressWidth} />
-      </box>
-      <box height={1} marginLeft={1} flexGrow={1} flexShrink={1} minWidth={0}>
-        <Show when={review()}>{(summary) => <text wrapMode="none" truncate fg={toneColor(summary().tone, theme(), props.context.themeMode)}>{summary().shortLabel}</text>}</Show>
-      </box>
-      <Show when={layout().icons}><box flexDirection="row" height={1} marginLeft={1} width={layout().icons * 2} flexShrink={0}>
-        <For each={models().slice(0, layout().icons)}>{(model) => <box width={2} height={1}><ModelIcon model={model} renderer={props.context.renderer} theme={theme()} mode={props.context.themeMode} /></box>}</For>
-      </box></Show>
+    <box height={1} paddingLeft={2}>
+      <SummaryStrip context={props.context} theme={theme()} rounded={props.rounded} run={props.run} width={props.width - 2} recent />
     </box>
   </box>
 }
@@ -137,6 +144,7 @@ export function SidebarView(props: SurfaceProps & {
   readonly homeRepo?: { readonly references: number }; readonly openHomeRepo?: () => void
 }) {
   const [folded, setFolded] = createSignal(false)
+  const rounded = roundedCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(34)
   const theme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode))
@@ -151,7 +159,7 @@ export function SidebarView(props: SurfaceProps & {
       <Show when={folded()} fallback={<>
         <box flexGrow={1} />
         <Show when={indicator()} fallback={<Show when={props.total > 0}><text fg={headerTheme().text.muted}>{props.total}</text></Show>}>
-          {(display) => <SidebarPill context={props.context} theme={headerTheme()} align="right" {...display()} />}
+          {(display) => <SidebarPill context={props.context} theme={headerTheme()} rounded={rounded()} align="right" {...display()} />}
         </Show>
       </>}><text flexShrink={1} wrapMode="none" truncate fg={headerTheme().text.muted}>{` (${sidebarCollapsedSummary(props.runs, props.total)})`}</text></Show>
     </box>
@@ -159,10 +167,11 @@ export function SidebarView(props: SurfaceProps & {
       <Show when={props.status === "loading"}><text fg={theme().text.muted}>Loading flows...</text></Show>
       <Show when={props.status === "error"}><text fg={theme().text.feedback.error.base}>Flows unavailable: {props.error}</text></Show>
       <Show when={props.status === "ready" && !props.runs.length}><text fg={theme().text.muted}>No active flows</text></Show>
-      <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
+      <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
-      <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} run={run} now={props.now} width={width()} open={props.open} />}</For>
-      <Show when={props.total > 0}><box marginTop={1}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></box></Show>
+      <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
+      <Show when={props.total > 0 || (props.homeRepo?.references ?? 0) > 0}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
+      <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
       <Show when={(props.homeRepo?.references ?? 0) > 0}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></Show>
     </Show>
   </box>

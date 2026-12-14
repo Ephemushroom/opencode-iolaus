@@ -227,15 +227,17 @@ exec "$QA_GIT" "$@"
   const keys = (...values) => tmux("send-keys", "-t", tuiTarget, ...values)
 
   // 1. Sidebar displays conditional Worktrees entry in Home Repo (symmetric with All flows, zero truncation)
-  await until(() => pane().includes("Pinned base QA") && /⎇ Worktrees 2 +ctrl\+x h ›/.test(pane()), "Home Repo sidebar entry")
+  const entry = /⎇ Worktrees +2 +ctrl\+x +h +›/
+  await until(() => pane().includes("Pinned base QA") && entry.test(pane()), "Home Repo sidebar entry")
   trackTui()
   writeFileSync(join(evidence, "01-sidebar.txt"), pane())
   const sidebar = pane().split("\n")
-  assert.equal(sidebar.find(line => line.includes("All flows")).indexOf("◈ All flows"), sidebar.find(line => line.includes("Worktrees 2")).indexOf("⎇ Worktrees"))
+  assert.equal(sidebar.find(line => line.includes("All flows")).indexOf("▱ All flows"), sidebar.find(line => entry.test(line)).indexOf("⎇ Worktrees"))
   assert.match(pane(), /▼ Iolaus/)
   const lineOf = (label) => sidebar.findIndex(line => line.includes(label))
   assert.equal(lineOf("RECENT"), lineOf("▼ Iolaus") + 1)
-  assert.equal(lineOf("Worktrees 2"), lineOf("All flows") + 1)
+  assert.equal(sidebar.findIndex(line => entry.test(line)), lineOf("All flows") + 1)
+  assert.match(sidebar[lineOf("All flows") - 1], /─{20,}/, "one divider precedes the two navigation rows")
   results.push({ name: "Home Repo sidebar renders adjacent, aligned actions and compact Recent", verdict: "PASS" })
 
   // 2. Open HomeRepoDialog via <leader>h (C-x h)
@@ -249,7 +251,7 @@ exec "$QA_GIT" "$@"
     return text.includes("checking…") && text.includes("task/live") && text.includes("feat/local-head") && text
   }, "branches visible before status", 10000)
   const previewMs = Date.now() - started
-  assert.doesNotMatch(preview, /dirty 1|u unbind|Warnings 0|Bound 0|▦ live|✓ audit/)
+  assert.doesNotMatch(preview, /dirty 1|u +unbind|Warnings 0|Bound 0|▦ live|✓ audit/)
   assert.match(preview, /▌ .*feat\/wip-main +@root/)
   assert.doesNotMatch(preview, /No local changes|HEAD included|Same commit|Uncommitted files/)
   writeFileSync(join(evidence, "02-preview.txt"), preview)
@@ -300,11 +302,28 @@ exec "$QA_GIT" "$@"
   results.push({ name: "Compact list and full inspector distinguish root, production, assignments, status and history", verdict: "PASS", themeMode })
 
   keys("d")
-  await until(() => !pane().includes("Compare with") && pane().includes("repo-a-wt/live"), "collapse keeps selected path", 5000)
-  const collapsed = pane().split("\n")
+  const collapsed = await until(() => {
+    const screen = pane()
+    if (screen.includes("Compare with")) return false
+    const lines = screen.split("\n")
+    const row = lines.findIndex(line => /▌ .*task\/live/.test(line))
+    const divider = lines.find(line => /─{40,}/.test(line))?.match(/─{40,}/)
+    if (row < 0 || !divider) return false
+    const column = lines[row].indexOf("task/live")
+    const right = divider.index + divider[0].length
+    // Long evidence paths wrap; exclude the host sidebar outside the dialog.
+    let path = ""
+    for (const line of lines.slice(row + 1)) {
+      const part = line.slice(column, right).trimEnd()
+      if (!part || !wtLive.startsWith(path + part)) break
+      path += part
+      if (path === wtLive) return lines
+    }
+    return false
+  }, "collapse keeps the full selected path aligned with the branch", 5000)
   assert.match(collapsed.find(line => line.includes("Legend")), /« Show details/)
   const taskRow = collapsed.findIndex(line => line.includes("task/live"))
-  assert.equal(collapsed[taskRow].indexOf("task/live"), collapsed[taskRow + 1].indexOf(wtLive), "path aligns with the branch")
+  assert.equal(collapsed[taskRow].indexOf("task/live"), collapsed[taskRow + 1].indexOf(wtLive.slice(0, 8)), "path aligns with the branch")
   assert.ok(collapsed[taskRow].indexOf("∞") > 110, "wide layout anchors status to the right")
   assert.equal(collapsed[taskRow].indexOf("∞"), collapsed.find(line => line.includes("old-plan")).indexOf("∞"))
   assert.equal(collapsed.find(line => line.includes("↑ 1")).indexOf("↑") + 7, collapsed.find(line => line.includes("↓ 1")).indexOf("↓"))
@@ -318,7 +337,7 @@ exec "$QA_GIT" "$@"
   keys("Escape")
   await until(() => /▌ .*task\/live/.test(pane()) && pane().includes("Compare with"), "legend returns to selection", 5000)
   tmux("resize-window", "-t", "hr:0", "-x", "82", "-y", "40")
-  await until(() => /▌ .*task\/live/.test(pane()) && pane().includes("Compare with") && !pane().includes("Worktrees 2"), "narrow inspector", 5000)
+  await until(() => /▌ .*task\/live/.test(pane()) && pane().includes("Compare with") && !entry.test(pane()), "narrow inspector", 5000)
   writeFileSync(join(evidence, "02-narrow.txt"), pane())
   tmux("resize-window", "-t", "hr:0", "-x", "160", "-y", "40")
   await until(() => pane().includes("Task binding") && pane().includes("Worktrunk"), "wide inspector restored", 5000)
@@ -345,7 +364,7 @@ exec "$QA_GIT" "$@"
 
   // 3. Navigate to stale binding and unbind with 'u' (without touching Git)
   keys("j")
-  await until(() => /▌ .*iolaus\/old-plan/.test(pane()) && pane().includes("u unbind") && pane().includes("Stale binding"), "u unbind hint appears on stale row", 5000)
+  await until(() => /▌ .*iolaus\/old-plan/.test(pane()) && /u +unbind/.test(pane()) && pane().includes("Stale binding"), "u unbind hint appears on stale row", 5000)
   keys("u")
   await until(() => !pane().includes("iolaus/old-plan") && pane().includes("Bound 1"), "stale binding removed live")
   writeFileSync(join(evidence, "03-after-unbind.txt"), pane())
@@ -374,7 +393,7 @@ exec "$QA_GIT" "$@"
   writeFileSync(join(evidence, "04-root-production.txt"), pane())
   results.push({ name: "@root and the bold branch sit together after switching back to production", verdict: "PASS" })
   keys("Escape")
-  await until(() => !pane().includes("Warnings") && pane().includes("Worktrees 2"), "HomeRepoDialog closed via Esc")
+  await until(() => !pane().includes("Warnings") && entry.test(pane()), "HomeRepoDialog closed via Esc")
   results.push({ name: "Filter cycling and Escape close restore session cleanly", verdict: "PASS" })
 
   // 5. Open Flow list via <leader>d -> Enter into Flow details -> Enter into NodeDetails Base provenance row
@@ -413,7 +432,7 @@ exec "$QA_GIT" "$@"
   tmux("new-window", "-t", "hr", "-n", "fresh", "-c", project, `${JSON.stringify(binary)} --standalone --session ${freshOwner}`)
   tuiTarget = "hr:2.0"
   tuiProcesses.add(Number(tmux("display-message", "-p", "-t", tuiTarget, "#{pane_pid}").trim()))
-  await until(() => pane().includes("No active flows") && pane().includes("Worktrees 2"), "fresh Home Repo entry without flows")
+  await until(() => pane().includes("No active flows") && entry.test(pane()), "fresh Home Repo entry without flows")
   trackTui()
   assert.doesNotMatch(pane(), /All flows/)
   writeFileSync(join(evidence, "07-fresh-sidebar.txt"), pane())
@@ -458,6 +477,7 @@ const receipt = {
   tuiSha256: hash(join(root, "dist/tui.js")),
   buildSha256: Object.fromEntries(["index.js", "tui.js", "prompts.js"].map(file => [file, hash(join(root, "dist", file))])),
   results,
+  changedHostFiles: Object.keys(before).filter(k => before[k] !== after[k]),
   cleanup,
   mockErrors,
 }

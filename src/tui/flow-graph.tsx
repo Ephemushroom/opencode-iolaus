@@ -5,12 +5,13 @@ import { trace } from "../shared/trace"
 import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { adaptiveCardWidth, revealScroll, type DetailLayout } from "./layout"
 import { ModelIcon } from "./model-icon"
+import { NodeKeyHints } from "./keycaps"
 import { resolveModelFamily } from "./model-icons"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   borderTitle, cardBorderColor, capsuleColors, connector, dialogLayers, nodeDisplayParts, kindMark,
-  nodeActionHint, nodeCardLocation, nodeCardModelLine, nodeLabelColor, nodeLiveGlyph, nodeStatusColor,
-  nodeStatusFallbacks, nodeStatusLabel, rowStart, runSharedWorktree, statusColor,
+  nodeCardLocation, nodeCardModelLine, nodeLabelColor, nodeLiveGlyph, nodeStatusColor,
+  nodeStatusFallbacks, nodeStatusLabel, rowStart, runSharedWorktree,
   type DagTheme, type DagViewNode, type DagViewRun,
 } from "./view"
 
@@ -130,13 +131,6 @@ export function FlowGraph(props: {
     if (list && showGraph()) { haltReveal(); list.scrollBy(direction * Math.max(1, list.viewport.height - 1)) }
   } })
 
-  const actionHintColor = (tone: "primary" | "info" | "warning") =>
-    tone === "primary"
-      ? theme().text.action.primary.base
-      : tone === "info"
-        ? statusColor("waiting_input", theme(), context.themeMode)
-        : theme().text.feedback.warning.base
-
   return <Show when={showGraph()}>
     <scrollbox
       ref={(value) => { list = value }}
@@ -157,7 +151,6 @@ export function FlowGraph(props: {
           <box width="100%" flexDirection="row" flexWrap={start() === undefined ? "wrap" : "no-wrap"} justifyContent={start() === undefined ? "center" : "flex-start"} paddingLeft={start() ?? 0} gap={1}>
             <For each={wave}>{(node) => {
               const chosen = () => selected() === node.id
-              const hint = () => nodeActionHint(node)
               return <box id={`dag-dialog-node-${node.id}`} ref={(card) => { if (!context.renderer.nativeScene) card.getLayout() }} width={cardWidth()} flexShrink={0} flexDirection="column" paddingLeft={1} paddingRight={1}
                 border borderStyle={chosen() ? "heavy" : "rounded"} borderColor={cardBorderColor(node, chosen(), theme(), context.themeMode)}
                 title={borderTitle(nodeLiveGlyph(node, frame()), nodeStatusLabel(node), cardWidth(), node.attempt, nodeStatusFallbacks(node))} titleColor={nodeStatusColor(node, theme(), context.themeMode)}
@@ -180,9 +173,7 @@ export function FlowGraph(props: {
                     <box flexShrink={0} marginRight={1}><ModelIcon model={node.model} renderer={context.renderer} theme={theme()} mode={context.themeMode} /></box>
                   </Show>
                   <text flexGrow={1} flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{nodeCardModelLine(node)}</text>
-                  <Show when={hint()}>{(badge) => (
-                    <text flexShrink={0} marginLeft={1} fg={actionHintColor(badge().tone)} attributes={1}>{badge().label}</text>
-                  )}</Show>
+                  <NodeKeyHints context={context} theme={theme()} node={node} width={cardWidth() - 9} />
                 </box>
               </box>
             }}</For>

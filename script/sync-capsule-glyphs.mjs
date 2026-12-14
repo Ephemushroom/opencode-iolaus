@@ -13,7 +13,7 @@ font = ImageFont.truetype(font_path, 64, index=font_index)
 assert font.getname() == ("Chalkboard SE", "Bold"), f"Unexpected font face: {font.getname()}"
 digit_adv = max(font.getlength(digit) for digit in "0123456789")
 glyphs = {}
-for text in list("0123456789/?") + ["Flow", "Calls"]:
+for text in list("0123456789/?R") + ["Flow", "Calls"]:
     left, top, right, bottom = font.getbbox(text, anchor="ls")
     image = Image.new("L", (right-left, bottom-top))
     ImageDraw.Draw(image).text((-left, -top), text, font=font, anchor="ls", fill=255)

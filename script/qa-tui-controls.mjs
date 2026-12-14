@@ -1,4 +1,13 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+export function tuiBuildHashes(root) {
+  return Object.fromEntries(["index.js", "tui.js", "prompts.js"].map(file => [
+    file, createHash("sha256").update(readFileSync(join(root, "dist", file))).digest("hex"),
+  ]))
+}
 
 export function cellStyle(ansi, label, offset = 0) {
   let fg = "default", bg = "default", bold = false, strikethrough = false

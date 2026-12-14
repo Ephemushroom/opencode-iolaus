@@ -49,23 +49,19 @@ export function runHeaderTitle(run: DagViewRun, width = 0): { kind: "calls" | "f
 }
 
 export function runDialogHeaderLayout(width: number, titleWidth: number, metadataWidth: number, worktreeWidth = 0) {
-  const minimumTitle = Math.min(titleWidth, Math.max(24, Math.floor(width * 0.45)))
-  const singleRow = minimumTitle + 2 + metadataWidth + (worktreeWidth ? 10 : 0) <= width
-  const remaining = width - metadataWidth - 2 - (singleRow ? minimumTitle + 2 : 0)
+  const singleRow = titleWidth + 2 + metadataWidth + (worktreeWidth && width >= 72 ? 11 : 0) <= width
+  const remaining = width - metadataWidth - (singleRow ? titleWidth + 5 : 2)
   const capsuleWidth = worktreeWidth && width >= 72 && remaining >= 8 ? Math.min(worktreeWidth, remaining) : 0
-  const maxTitleWidth = singleRow
-    ? Math.max(0, width - metadataWidth - 2 - (capsuleWidth ? capsuleWidth + 2 : 0))
-    : width
-  const resolvedTitleWidth = singleRow ? Math.min(titleWidth, maxTitleWidth) : width
+  const resolvedTitleWidth = singleRow ? titleWidth : width
   const resolvedMetadataWidth = Math.min(width, metadataWidth)
   return { singleRow, capsuleWidth, titleWidth: resolvedTitleWidth, metadataWidth: resolvedMetadataWidth }
 }
 
 export function runComposerLayout(width: number, titleWidth: number, progressWidth: number, activityWidth: number, clockWidth: number, worktreeWidth = 0, kindWidth = 8) {
-  const available = Math.max(0, width - clockWidth - 2 - 2 - kindWidth - 1 - progressWidth - 1)
+  const available = Math.max(0, width - clockWidth - 2 - 2 - kindWidth - 1 - progressWidth - (clockWidth ? 1 : 0))
   const title = Math.min(titleWidth, width < 60 ? available : Math.max(Math.min(titleWidth, 24), Math.floor(available * 0.65)), available)
   const activity = width < 60 ? 0 : Math.min(activityWidth, Math.max(0, available - title - 1))
-  const remaining = available - title - (activity ? activity + 1 : 0) - 1
+  const remaining = available - title - (activity ? activity + 1 : 0) - 3
   const capsuleWidth = worktreeWidth && width >= 88 && remaining >= 10 ? Math.min(worktreeWidth, remaining) : 0
   return { titleWidth: title, activityWidth: activity, capsuleWidth }
 }
@@ -279,6 +275,13 @@ function calibrateCapsuleFill(base: RGBA, surface: RGBA, mode: ThemeMode, minCon
   return target
 }
 
+export function reviewSuccessColors(theme: DagTheme, mode: ThemeMode) {
+  const light = mode === "light"
+  const bg = calibrateCapsuleFill(RGBA.fromHex(light ? "#d7e9de" : "#253f34"), resolveBackdrop(theme, mode)!, mode, 1.08)
+  const fg = calibrateColor(RGBA.fromHex(light ? "#226140" : "#a0dfb7"), { text: theme.text, background: { base: bg } }, mode)
+  return { bg, fg }
+}
+
 export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTone) {
   const light = mode === "light"
   const tint = {
@@ -489,7 +492,7 @@ export function describeNodeReview(node: Pick<DagViewNode, "status" | "review">,
   if (!review) return undefined
   const round = review.round
   const shortRound = round !== undefined ? ` #${round}` : ""
-  const detailRound = round !== undefined ? ` (round ${round})` : ""
+  const detailRound = round !== undefined ? ` · round ${round}` : ""
   const badgeRound = round !== undefined ? `r${round} ` : ""
   if (node.status === "completed") {
     if (review.verdict === "fail") {
@@ -561,8 +564,10 @@ export function nodeStatusFallbacks(node: Pick<DagViewNode, "status" | "review">
   return describeNodeReview(node)?.fallbacks ?? []
 }
 
-export function nodeDetailStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">): string {
-  return describeNodeReview(node)?.detailLabel ?? statusLabel(nodeDisplayStatus(node))
+export function nodeDetailStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">, limit?: number): string {
+  const round = node.review?.round
+  const label = describeNodeReview(node)?.detailLabel ?? (statusLabel(nodeDisplayStatus(node)) + (round === undefined ? "" : ` · round ${round}`))
+  return round !== undefined && limit !== undefined ? `${label} of ${limit}` : label
 }
 
 export function nodeStatusColor(node: Pick<DagViewNode, "status" | "review" | "question">, theme: DagTheme, mode?: ThemeMode): RGBA {
@@ -730,11 +735,11 @@ export function sidebarRecentModelFamilies(run: DagViewRun): string[] {
   }).slice(0, 3)
 }
 
-export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: boolean, pixel = false) {
+export function sidebarRecentLayout(width: number, kindWidth: number, progressWidth: number, modelCount: number, review: number, pixel = false) {
   const gap = pixel ? 0 : 1
-  const remaining = Math.max(0, width - 2 - kindWidth - gap - progressWidth - 1)
-  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, remaining - (review ? 18 : 1)) / 2))
-  return { icons, reviewWidth: review ? Math.max(0, remaining - icons * 2 - (icons ? 1 : 0)) : 0 }
+  const reviewWidth = Math.max(0, width - kindWidth - gap - progressWidth)
+  const icons = Math.min(3, modelCount, Math.floor(Math.max(0, reviewWidth - review - 1) / 2))
+  return { icons, reviewWidth }
 }
 
 export function sidebarSurfaceTheme(theme: DagTheme, mode: ThemeMode, base = theme.background?.base): DagTheme {
@@ -778,6 +783,7 @@ export function runHeadline(run: DagViewRun, now: number): string {
 }
 
 export function runDialogClock(run: DagViewRun, now: number): string {
+  if (run.status === "completed") return elapsed(run.createdAt, run.updatedAt) || "0s"
   if (run.status === "running" && !pendingQuestionCount(run) && !hostPromptCount(run)) {
     if (pendingGateCount(run)) return `waiting approval · ${elapsed(run.createdAt, now) || "0s"}`
     return elapsed(run.createdAt, now) || "0s"
@@ -786,7 +792,7 @@ export function runDialogClock(run: DagViewRun, now: number): string {
 }
 
 export function runComposerClock(run: DagViewRun, now: number): string {
-  return run.status === "running" ? elapsed(run.createdAt, now) || "0s" : runClock(run, now)
+  return run.status === "running" ? elapsed(run.createdAt, now) || "0s" : run.status === "completed" ? runDialogClock(run, now) : runClock(run, now)
 }
 
 /** Dashed rounded frame drawn around runs that are still in flight. */
@@ -1163,6 +1169,7 @@ export function elapsed(since: number | undefined, now: number): string {
 }
 
 export interface RunReviewSummary {
+  readonly variant?: "waiting" | "reused"
   readonly state: "failed" | "passed" | "no_verdict" | "running" | "pending" | "error" | "cancelled" | "skipped"
   readonly label: string
   readonly shortLabel: string
@@ -1203,7 +1210,7 @@ export function runReviewSummary(run: DagViewRun): RunReviewSummary | undefined 
   }
   // A reviewer waiting on an answer is waiting, not broken: the failure branch below would paint it as an error.
   if (latest.some((node) => node.status === "waiting_input" || node.status === "waiting_approval")) {
-    return make("running", "warning", "Review: waiting reply", "review: waiting reply")
+    return { ...make("running", "warning", "Review: waiting reply", "review: waiting reply"), variant: "waiting" }
   }
   if (latest.some((node) => node.status === "completed" && node.review?.verdict === "fail")) {
     return make("failed", "error", "Review failed", "review failed")
@@ -1226,7 +1233,7 @@ export function runReviewSummary(run: DagViewRun): RunReviewSummary | undefined 
   if (statuses.includes("cancelled")) return make("cancelled", "error", "Review cancelled", "review cancelled")
   return statuses.includes("skipped")
     ? make("skipped", "muted", "Review skipped", "review skipped")
-    : make("skipped", "muted", "Review reused", "review reused")
+    : { ...make("skipped", "muted", "Review reused", "review reused"), variant: "reused" }
 }
 
 export function runStatusGlyph(run: DagViewRun, frame?: number): string {

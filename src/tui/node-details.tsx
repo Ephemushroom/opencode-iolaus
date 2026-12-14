@@ -215,7 +215,7 @@ export function NodeDetails(props: {
                 <box flexDirection="row">
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Status</text>
                   <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
-                    <text fg={nodeStatusColor(node(), metaTheme(), context.themeMode)}>{nodeDetailStatusLabel(node())}</text>
+                    <text fg={nodeStatusColor(node(), metaTheme(), context.themeMode)}>{nodeDetailStatusLabel(node(), run().reviewRounds)}</text>
                     <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
                     <Show when={node().model}>
                       <text fg={theme().text.muted}>·</text>

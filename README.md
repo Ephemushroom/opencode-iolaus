@@ -204,7 +204,7 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
     <img alt="OpenCode workspace sidebar showing a nonblocking active Flow card with review badges, recent Flow and Calls history, and the All flows launcher" src="./docs/assets/workspace-sidebar-dark.png" width="100%" />
   </picture>
   <br />
-  <sub><em>Flow sidebar: nonblocking active Flow card, review status badges, recent Flow/Calls history, and the raised <code>All flows</code> launcher.</em></sub>
+  <sub><em>Flow sidebar: nonblocking active Flow card, review status badges, recent Flow/Calls history, and the <code>All flows</code> launcher.</em></sub>
 </p>
 
 #### Composer Status Bar (Hidden Sidebar)
@@ -220,6 +220,8 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 </p>
 
 ### TUI Keyboard & Interaction Quick Reference
+
+`R2` means the second review round. The count on the right (`4/4`) tracks nodes, not a passing verdict. Open the review node for the full result. Footer hints follow focus; narrow views hide secondary hints without disabling their keys. See the [TUI design guide](DESIGN.md) for layout and fallback rules.
 
 | Context | Key / Action | Behavior |
 | --- | --- | --- |

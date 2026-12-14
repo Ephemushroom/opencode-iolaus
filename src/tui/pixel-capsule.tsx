@@ -4,13 +4,13 @@ import { Capsule } from "./capsule"
 import { capsuleCanvas, rasterizeCapsule, type CapsuleAlign } from "./capsule-raster"
 import { modelIconBackdrop } from "./model-icon"
 import { supportsPixelModelIcons } from "./model-icons"
-import type { ThemeMode } from "./view"
+import { supportsRoundedCapsules, type ThemeMode } from "./view"
 
-type PixelState = { supported: boolean; cellWidth: number; cellHeight: number }
+type PixelState = { supported: boolean; rounded: boolean; cellWidth: number; cellHeight: number }
 const support = new WeakMap<CliRenderer, { read: () => PixelState; users: number; update: () => void }>()
 
 export function pixelCapsuleSupport(renderer: CliRenderer) {
-  if (!renderer.nativeScene) return () => ({ supported: false, cellWidth: 24, cellHeight: 48 })
+  if (!renderer.nativeScene) return () => ({ supported: false, rounded: supportsRoundedCapsules(undefined), cellWidth: 24, cellHeight: 48 })
   let entry = support.get(renderer)
   if (!entry) {
     const check = () => {
@@ -18,11 +18,12 @@ export function pixelCapsuleSupport(renderer: CliRenderer) {
       const resolved = Boolean(resolution && resolution.width > 0 && resolution.height > 0 && terminalWidth > 0 && terminalHeight > 0)
       return {
         supported: supportsPixelModelIcons(renderer.capabilities, resolved),
+        rounded: supportsRoundedCapsules(renderer.capabilities),
         cellWidth: resolved ? resolution!.width / terminalWidth : 24,
         cellHeight: resolved ? resolution!.height / terminalHeight : 48,
       }
     }
-    const [read, write] = createSignal(check(), { equals: (previous, next) => previous.supported === next.supported && previous.cellWidth === next.cellWidth && previous.cellHeight === next.cellHeight })
+    const [read, write] = createSignal(check(), { equals: (previous, next) => previous.supported === next.supported && previous.rounded === next.rounded && previous.cellWidth === next.cellWidth && previous.cellHeight === next.cellHeight })
     entry = { read, users: 0, update: () => write(check()) }
     support.set(renderer, entry)
     renderer.on?.("capabilities", entry.update)
@@ -72,13 +73,15 @@ export function PixelCapsule(props: {
   readonly renderer: CliRenderer; readonly mode: ThemeMode; readonly text: string; readonly icon?: string
   readonly width: number; readonly fallbackWidth?: number; readonly rounded: boolean; readonly surface?: RGBA; readonly bg: RGBA; readonly fg: RGBA; readonly iconFg?: RGBA
   readonly onFallbackChange?: (fallback: boolean) => void
+  readonly fallbackText?: string
+  readonly maxWidth?: number
   readonly align?: CapsuleAlign
 }) {
   const pixel = pixelCapsuleSupport(props.renderer)
   const [failed, setFailed] = createSignal<NativeImage>()
   const image = createMemo(() => {
     const state = pixel()
-    if (!state.supported) return undefined
+    if (!state.supported || (!props.icon && props.fallbackText)) return undefined
     const { width, height } = capsuleCanvas(props.width, state.cellWidth, state.cellHeight)
     try {
       const lease = acquireCapsuleImage(props.renderer, props.text, props.icon, props.width, width, height,
@@ -91,7 +94,11 @@ export function PixelCapsule(props: {
   })
   const source = createMemo(() => image() && failed() !== image() && image())
   createEffect(() => props.onFallbackChange?.(!source()))
-  return <Show when={source()} fallback={<Capsule {...props} width={props.fallbackWidth ?? props.width} />}>
+  const fallbackWidth = () => props.fallbackWidth ?? props.width
+  return <Show when={source()} fallback={<Show when={fallbackWidth() <= (props.maxWidth ?? Infinity)}>
+    <Capsule rounded={props.rounded} surface={props.surface} bg={props.bg} fg={props.fg} iconFg={props.iconFg}
+      text={props.fallbackText ?? props.text} icon={props.fallbackText ? undefined : props.icon} width={fallbackWidth()} />
+  </Show>}>
     {(source) => <image source={source()} width={props.width} height={1} flexShrink={0} fit="fill" onError={() => setFailed(source())} />}
   </Show>
 }

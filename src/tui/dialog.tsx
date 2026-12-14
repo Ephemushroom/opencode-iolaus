@@ -7,6 +7,8 @@ import { useDialogActions } from "./dialog-actions"
 import { FlowGraph, type FlowGraphHandle } from "./flow-graph"
 import { useDagData, useNow, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
+import { KeyHints } from "./keycaps"
+import { approvalHint, selectHint, pageHint, promptHint, replyHint, type Hint } from "./keycap-layout"
 import { AllFlowsBack } from "./list-chrome"
 import { SPLIT_GAP, detailLayout, dialogBodyHeight, dialogWidth } from "./layout"
 import { NodeDetails, type NodeDetailsHandle } from "./node-details"
@@ -154,18 +156,19 @@ export function DagDialog(props: {
   }))
 
   const footerHints = () => {
-    const parts: string[] = detailOpen()
-      ? ["↑/↓ node", ...(canSwitchTab() ? ["t result/task"] : [])]
-      : ["↑/↓ select", "Enter/click details"]
-    if (hasSession()) parts.push(detailOpen() ? "Enter/o session" : "o session")
-    if (answerable()) parts.push("i reply")
-    if (hasPendingPrompt()) parts.push("p prompt")
-    if (waiting()) parts.push("a approve · r reject")
-    if (cancellable()) parts.push("c cancel")
-    if (detailOpen() && layout().mode === "page") parts.push("Bksp graph")
-    else if (props.onBack) parts.push("Bksp list")
-    parts.push("PgUp/PgDn scroll")
-    return parts.join(" · ")
+    const parts: Hint[] = current() ? [selectHint(detailOpen() ? "node" : "select")] : []
+    if (!detailOpen() && current()) parts.push({ keys: ["Enter"], aliases: [["Space"], ["d"]], action: "details", priority: 1 })
+    if (detailOpen() && canSwitchTab()) parts.push({ keys: ["t"], action: "result/task", priority: 1 })
+    if (hasSession()) parts.push(detailOpen() ? { keys: ["Enter"], aliases: [["o"]], action: "session", priority: 1 }
+      : { keys: ["o"], action: "session", priority: 1 })
+    if (answerable()) parts.push(replyHint)
+    if (hasPendingPrompt()) parts.push(promptHint)
+    if (waiting()) parts.push(approvalHint)
+    if (cancellable()) parts.push({ keys: ["c"], action: "cancel", priority: 3 })
+    const page = detailOpen() && layout().mode === "page"
+    if (page || props.onBack) parts.push({ keys: ["Bksp"], aliases: [["h"], ["←"]], action: page ? "graph" : "list", priority: 2 })
+    parts.push(pageHint())
+    return parts
   }
 
   return (
@@ -202,12 +205,8 @@ export function DagDialog(props: {
             actions={actions} onClose={() => setDetailOpen(false)} onSelectTab={selectTab} ref={(handle) => { detail = handle }} />
         </box>
         <box flexDirection="row" width="100%" marginTop={1}>
-          <Show when={busy()} fallback={<>
-            <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{footerHints()}</text>
-            <text flexShrink={0} fg={theme().text.muted}>{detailOpen() ? " · Esc close details" : " · Esc close"}</text>
-          </>}>
-            <text fg={theme().text.muted}>{busy()}...</text>
-          </Show>
+          <KeyHints context={context} theme={theme()} width={contentWidth()} hints={busy() ? [] : footerHints()}
+            note={busy() ? `${busy()}...` : undefined} exit={detailOpen() ? "close details" : "close"} />
         </box>
       </>}}</Show>
     </box>

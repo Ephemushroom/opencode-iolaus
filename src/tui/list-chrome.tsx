@@ -6,10 +6,12 @@ import { ModelIcon } from "./model-icon"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
 import { pixelCapsuleCols } from "./capsule-raster"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
+import { ReviewPill, reviewPillWidth } from "./review-pill"
+import { ShortcutKeys } from "./keycaps"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, isActiveRun,
   runObservedSuffix, runDisplayTitleParts, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
-  runStatusColor, runStatusGlyph, type DagTheme, type DagViewRun, type RunListFilter,
+  runStatusColor, runStatusGlyph, sidebarSurfaceTheme, type DagTheme, type DagViewRun, type RunListFilter,
 } from "./view"
 
 export function RunFilters(props: {
@@ -50,6 +52,14 @@ export function RunListRow(props: {
   const kind = () => props.run.observed ? "calls" : "flow"
   const measure = (text: string) => measureCellWidth(text, props.context.renderer)
   const progressTextWidth = () => measure(progress().text) + (progress().icon ? 4 : 2)
+  const [kindFailed, setKindFailed] = createSignal(false)
+  const [progressFailed, setProgressFailed] = createSignal(false)
+  const [reviewWidth, setReviewWidth] = createSignal(reviewPillWidth(props.run))
+  const kindWidth = () => badgeWidth(kindText(), kindIcon(), kindTextWidth())
+  const progressWidth = () => badgeWidth(progress().text, progress().icon, progressTextWidth())
+  const remaining = () => props.width - 6 - (kindFailed() ? kindTextWidth() : kindWidth()) - (progressFailed() ? progressTextWidth() : progressWidth())
+  const clock = () => runListClock(props.run, props.now, true)
+  const showClock = () => remaining() - reviewWidth() - (reviewWidth() ? 1 : 0) >= measure(clock()) + 7
   const agents = createMemo(() => runListAgents(props.run))
   const agentLayout = createMemo(() => {
     const budget = Math.max(0, props.width - 5)
@@ -73,17 +83,20 @@ export function RunListRow(props: {
       <text flexShrink={0} fg={rowTheme().text.action.primary.base} attributes={1}>{props.selected ? "› " : "  "}</text>
       <text flexShrink={0} fg={runStatusColor(props.run, rowTheme(), props.context.themeMode)}>{`${runStatusGlyph(props.run, Math.floor(props.now / 200))} `}</text>
       <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={kindIcon()} text={kindText()}
-        width={badgeWidth(kindText(), kindIcon(), kindTextWidth())} fallbackWidth={kindTextWidth()} rounded={props.rounded} surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, kind())} />
+        width={kindWidth()} fallbackWidth={kindTextWidth()} onFallbackChange={setKindFailed} rounded={props.rounded} surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, kind())} />
+      <Show when={reviewPillWidth(props.run) > 0}><box marginLeft={1} height={1} flexShrink={0}>
+        <ReviewPill context={props.context} theme={rowTheme()} run={props.run} maxWidth={Math.max(0, remaining() - 7)} onWidth={setReviewWidth} />
+      </box></Show>
       <box flexDirection="row" flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} marginLeft={1} marginRight={1}>
         <InlineMarkdownText flexShrink={1} minWidth={0} bold={props.selected} fg={runLabelColor(props.run, rowTheme(), props.context.themeMode)} semantic={runLabelColor(props.run, rowTheme(), props.context.themeMode) !== rowTheme().text.base} theme={rowTheme()} mode={props.context.themeMode} parts={runDisplayTitleParts(props.run)} />
         <Show when={suffix()}><text flexShrink={0} fg={rowTheme().text.faint ?? rowTheme().text.muted}>{suffix()}</text></Show>
       </box>
-      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={progress().icon} text={progress().text} width={badgeWidth(progress().text, progress().icon, progressTextWidth())} fallbackWidth={progressTextWidth()} rounded={props.rounded}
-        surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, progress().tone)} />
-      <text width={props.width < 70 ? 9 : 14} marginLeft={1} flexShrink={0} wrapMode="none" truncate textAlign="right"
+      <Show when={showClock()}><text marginRight={1} flexShrink={0} wrapMode="none"
         fg={isActiveRun(props.run) ? runStatusColor(props.run, rowTheme(), props.context.themeMode) : rowTheme().text.muted}>
-        {runListClock(props.run, props.now, props.width < 70)}
-      </text>
+        {clock()}
+      </text></Show>
+      <PixelCapsule renderer={props.context.renderer} mode={props.context.themeMode} icon={progress().icon} text={progress().text} width={progressWidth()} fallbackWidth={progressTextWidth()} onFallbackChange={setProgressFailed} rounded={props.rounded}
+        align="right" surface={background()} {...capsuleColors(rowTheme(), props.context.themeMode, progress().tone)} />
     </box>
     <box flexDirection="row" height={1} width="100%" paddingLeft={4} gap={2}>
       <For each={agentLayout().entries}>{(entry) => <box flexDirection="row" width={entry.width} height={1} flexShrink={0} gap={1}>
@@ -106,20 +119,7 @@ export function AllFlowsBack(props: { readonly context: Context; readonly theme:
 }
 
 export function AllFlowsEntry(props: { readonly context: Context; readonly theme: DagTheme; readonly total: number; readonly onOpen: () => void }) {
-  const [hovered, setHovered] = createSignal(false)
-  const entryTheme = () => ({ ...props.theme, background: props.theme.background ? { base: props.theme.background.base, raised: { base: props.theme.background.base } } : undefined })
-  const colors = () => detailChipColors(entryTheme(), props.context.themeMode, hovered() ? "collapseHover" : "close")
-  const surface = () => ({ ...props.theme, background: { base: colors().bg } })
-  const secondary = () => calibrateColor(props.theme.text.muted, surface(), props.context.themeMode)
-  return <box width="100%" height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1} backgroundColor={colors().bg}
-    onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.onOpen() }}>
-    <box flexDirection="row" flexShrink={1} minWidth={0}>
-      <text flexShrink={0} fg={calibrateColor(capsuleColors(surface(), props.context.themeMode, "flow").iconFg!, surface(), props.context.themeMode)}>◈ </text>
-      <text flexShrink={0} fg={calibrateColor(props.theme.text.base, surface(), props.context.themeMode)}>All flows </text>
-      <text flexShrink={1} wrapMode="none" truncate fg={secondary()}>{props.total}</text>
-    </box>
-    <text flexShrink={0} marginLeft={1} fg={secondary()}>{`${props.context.keymap.shortcuts("iolaus.dag.show").find(Boolean) ?? ""} ›`.trim()}</text>
-  </box>
+  return <NavigationEntry {...props} icon="▱" label="All flows" command="iolaus.dag.show" count={props.total} />
 }
 
 export function HomeRepoEntry(props: {
@@ -128,18 +128,27 @@ export function HomeRepoEntry(props: {
   readonly references: number
   readonly onOpen: () => void
 }) {
+  return <NavigationEntry {...props} icon="⎇" label="Worktrees" command="iolaus.homerepo.show" count={props.references} />
+}
+
+function NavigationEntry(props: {
+  readonly context: Context; readonly theme: DagTheme; readonly onOpen: () => void
+  readonly icon: string; readonly label: string; readonly command: string; readonly count: number
+}) {
   const [hovered, setHovered] = createSignal(false)
-  const entryTheme = () => ({ ...props.theme, background: props.theme.background ? { base: props.theme.background.base, raised: { base: props.theme.background.base } } : undefined })
-  const colors = () => detailChipColors(entryTheme(), props.context.themeMode, hovered() ? "collapseHover" : "close")
-  const surface = () => ({ ...props.theme, background: { base: colors().bg } })
-  const secondary = () => calibrateColor(props.theme.text.muted, surface(), props.context.themeMode)
-  return <box width="100%" height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1} backgroundColor={colors().bg}
+  const [width, setWidth] = createSignal(0)
+  const rounded = roundedCapsuleSupport(props.context.renderer)
+  const background = () => hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
+  const surface = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
+  const shortcut = () => props.context.keymap.shortcuts(props.command).find(Boolean)
+  return <box width="100%" height={1} flexDirection="row" backgroundColor={background()}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.onOpen() }}>
-    <box flexDirection="row" flexShrink={1} minWidth={0}>
-      <text flexShrink={0} fg={calibrateColor(capsuleColors(surface(), props.context.themeMode, "worktree").iconFg!, surface(), props.context.themeMode)}>⎇ </text>
-      <text flexShrink={0} fg={calibrateColor(props.theme.text.base, surface(), props.context.themeMode)}>Worktrees </text>
-      <text flexShrink={1} wrapMode="none" truncate fg={secondary()}>{props.references}</text>
+    <text flexShrink={0} fg={surface().text.muted}>{`${props.icon} `}</text>
+    <text flexShrink={0} fg={surface().text.base}>{`${props.label} `}</text>
+    <Capsule text={String(props.count)} rounded={rounded()} surface={background()} {...capsuleColors(surface(), props.context.themeMode, "neutral")} />
+    <box flexDirection="row" flexGrow={1} flexBasis={0} minWidth={0} marginLeft={1} justifyContent="flex-end" onSizeChange={function () { setWidth(this.width) }}>
+      <Show when={shortcut()}>{(keys) => <ShortcutKeys context={props.context} theme={surface()} shortcut={keys()} maxWidth={width()} />}</Show>
     </box>
-    <text flexShrink={0} marginLeft={1} fg={secondary()}>{`${props.context.keymap.shortcuts("iolaus.homerepo.show").find(Boolean) ?? ""} ›`.trim()}</text>
+    <text flexShrink={0} fg={surface().text.muted}> ›</text>
   </box>
 }

@@ -222,7 +222,7 @@ export default Plugin.define({id:"qa-batch-probe",async setup(ctx){await ctx.too
   assert.equal(nodes("legacy-batch").length, 1)
   assert.equal(runs().find((run) => run.run_id === "legacy-batch").definition.observedBatch, undefined)
   assert.deepEqual(runs().find((run) => run.run_id === "legacy-batch"), legacyBefore)
-  assert.match(screen("historical-label"), /Old failure +31h \d+m\n.*↳ Calls +✗ 0\/1/)
+  assert.match(screen("historical-label"), /Old failure +31h \d+m\n.*↳ Calls +◎ +✗ 0\/1 *$/m)
   checks.push("Seeded isolated legacy unkeyed aggregate retained without reassignment or append")
   const hookRows = readFileSync(hooks, "utf8").trim().split("\n").map(JSON.parse)
   assert.ok(hookRows.every((row) => row.messages.some((message) => message.id === row.messageID && message.type === "assistant")))

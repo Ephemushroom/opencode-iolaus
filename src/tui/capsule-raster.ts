@@ -29,7 +29,22 @@ function segment(horizontal: number, vertical: number, startX: number, startY: n
   return Math.hypot(horizontal - startX - along * deltaX, vertical - startY - along * deltaY)
 }
 
+const shields = new Set(["shield-check", "shield-cross", "shield-pause", "shield-dots", "shield-alert", "shield-question"])
+
+function shieldDistance(icon: string, x: number, y: number) {
+  const side = Math.abs(x)
+  const body = Math.max(side - 0.86, -y - 1 + side * 0.32, Math.hypot(side + 0.28, Math.max(0, y + 0.13)) - 1.14)
+  const mark = icon === "shield-check" ? Math.min(segment(x, y, -0.44, -0.06, -0.12, 0.25), segment(x, y, -0.12, 0.25, 0.45, -0.36)) - 0.125
+    : icon === "shield-cross" ? segment(side, Math.abs(y + 0.08), 0, 0, 0.32, 0.32) - 0.12
+    : icon === "shield-pause" ? roundedBox(side - 0.22, y + 0.08, 0.11, 0.36, 0.05)
+    : icon === "shield-dots" ? Math.hypot(Math.min(side, Math.abs(side - 0.42)), y + 0.08) - 0.135
+    : Math.min(Math.hypot(x, y - 0.35) - 0.125, icon === "shield-alert" ? segment(x, y, 0, -0.53, 0, 0.01) - 0.12
+      : Math.min(Math.max(Math.abs(Math.hypot(x, y + 0.34) - 0.23), y + 0.34), segment(x, y, 0.23, -0.34, 0, -0.06), segment(x, y, 0, -0.06, 0, 0.03)) - 0.105)
+  return Math.max(body, -mark)
+}
+
 function iconDistance(icon: string, horizontal: number, vertical: number) {
+  if (shields.has(icon)) return shieldDistance(icon, horizontal, vertical)
   const stroke = 0.13
   if (icon === "±") return (fileDiffDistance(12 + horizontal * 11, 12 + vertical * 11) - 1) / 11
   if (icon === "◈") return Math.min(Math.abs((Math.abs(horizontal) + Math.abs(vertical) - 0.82) / Math.SQRT2) - 0.12,
@@ -42,6 +57,7 @@ function iconDistance(icon: string, horizontal: number, vertical: number) {
 }
 
 function iconInkAspect(icon: string | undefined) {
+  if (icon && shields.has(icon)) return 0.86 * 1.32
   if (icon === "±") return 9 / 11
   if (icon === "◈") return 0.82 + 0.12 * Math.SQRT2
   if (icon === "▶") return 0.58
@@ -79,8 +95,12 @@ function capsuleMetrics(text: string, icon: string | undefined, height: number) 
     if (!Object.hasOwn(CAPSULE_GLYPHS.glyphs, character)) throw new Error(`Unsupported capsule glyph: ${character}`)
     return character as GlyphKey
   })
-  if (icon && !["◈", "↳", "▶", "⏸", "?", "✗", "±"].includes(icon)) throw new Error(`Unsupported capsule icon: ${icon}`)
+  if (icon && !shields.has(icon) && !["◈", "↳", "▶", "⏸", "?", "✗", "±"].includes(icon)) throw new Error(`Unsupported capsule icon: ${icon}`)
   const { pillHeight } = capsuleVerticalBounds(height)
+  const capHeight = pillHeight * 0.56
+  const iconAspect = iconInkAspect(icon)
+  if (!keys.length && icon && shields.has(icon)) return { keys, pillHeight, textMinX: 0, textInkWidth: 0, top: 0, bottom: 0,
+    capHeight, naturalScale: 1, naturalWidth: capHeight * iconAspect, iconAspect }
   const glyphs = keys.map((key) => CAPSULE_GLYPHS.glyphs[key])
   const advance = glyphs.reduce((sum, glyph) => sum + glyph.advance, 0)
   const textMinX = glyphs[0].left
@@ -90,9 +110,7 @@ function capsuleMetrics(text: string, icon: string | undefined, height: number) 
     ? keys.filter((key) => /^\d$/.test(key)).map((key) => CAPSULE_GLYPHS.glyphs[key]) : glyphs
   const top = Math.min(...opticalGlyphs.map((glyph) => glyph.top))
   const bottom = Math.max(...opticalGlyphs.map((glyph) => glyph.top + glyph.height))
-  const capHeight = pillHeight * 0.56
   const naturalScale = capHeight / CAPSULE_GLYPHS.capHeight
-  const iconAspect = iconInkAspect(icon)
   const naturalWidth = textInkWidth * naturalScale + (icon ? capHeight * (iconAspect + 0.30) : 0)
   return { keys, pillHeight, textMinX, textInkWidth, top, bottom, capHeight, naturalScale, naturalWidth, iconAspect }
 }
@@ -119,7 +137,7 @@ export function rasterizeCapsule(text: string, icon: string | undefined, width: 
   const centerX = align === "left" ? leftInset + pillWidth / 2 : align === "right" ? width - inset - pillWidth / 2 : width / 2
   const padding = Math.min(pillHeight * 0.35, pillWidth * 0.12)
   const fit = Math.min(1, Math.max(0.01, pillWidth - padding * 2) / naturalWidth)
-  const scale = naturalScale * fit, iconSize = capHeight * fit, gap = iconSize * 0.30
+  const scale = naturalScale * fit, iconSize = capHeight * fit, gap = text ? iconSize * 0.30 : 0
   const iconInkWidth = iconSize * iconAspect
   const contentWidth = textInkWidth * scale + (icon ? iconInkWidth + gap : 0)
   const contentLeft = centerX - contentWidth / 2
@@ -148,7 +166,7 @@ export function rasterizeCapsule(text: string, icon: string | undefined, width: 
     const glyph = CAPSULE_GLYPHS.glyphs["?"]
     drawGlyph("?", contentLeft - glyph.left * scale, centerY - (glyph.top + glyph.height / 2) * scale, scale, iconFg)
   } else if (icon) {
-    const half = iconSize / 2
+    const half = iconSize / 2 * (shields.has(icon) ? 1.32 : 1)
     for (let row = Math.max(0, Math.floor(centerY - half - 0.5)); row < Math.min(height, Math.ceil(centerY + half + 0.5)); row++) {
       for (let column = Math.max(0, Math.floor(contentLeft - 0.5)); column < Math.min(width, Math.ceil(contentLeft + iconInkWidth + 0.5)); column++) {
         blend(column, row, iconFg, clamp(0.5 - iconDistance(icon, (column + 0.5 - contentLeft - iconInkWidth / 2) / half, (row + 0.5 - centerY) / half) * half))

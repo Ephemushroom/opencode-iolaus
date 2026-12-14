@@ -14,6 +14,7 @@ import {
   calibratedTheme,
   cardBorderColor,
   capsuleColors,
+  reviewSuccessColors,
   connector,
   contrastRatio,
   defaultDetailTab,
@@ -194,16 +195,31 @@ test("sidebar node cap preserves priority and model families are bounded and ded
   expect(sidebarVisibleNodes({ ...many, observed: true }).nodes[0].id).toBe("work-0")
 })
 
+test("passed review ink stays green and readable on normal and raised capsule surfaces", () => {
+  for (const mode of ["light", "dark"] as const) {
+    for (const hex of mode === "light" ? ["#ffffff", "#eeeeee", "#dddddd"] : ["#121212", "#282828", "#444444"]) {
+      const base = RGBA.fromHex(hex)
+      const { bg, fg } = reviewSuccessColors({ ...theme, background: { base } }, mode)
+      const [r, g, b] = fg.toInts()
+      expect(g).toBeGreaterThanOrEqual(90)
+      expect(g - Math.max(r, b)).toBeGreaterThanOrEqual(30)
+      expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(bg, base)).toBeGreaterThanOrEqual(1.08)
+    }
+  }
+})
+
 test("sidebar width budgets include title indent, pixel/plain pill gaps and text separation", () => {
-  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [true, false]) for (const pixel of [true, false]) {
-    const layout = sidebarRecentLayout(width, kind, progress, 9, review, pixel)
+  for (const width of [0, 16, 30, 34, 38, 44]) for (const kind of [6, 8, 9]) for (const progress of [4, 5, 7, 11]) for (const review of [0, 4, 9, 18]) for (const pixel of [true, false]) {
+    const layout = sidebarRecentLayout(width - 2, kind, progress, 9, review, pixel)
     expect(layout.icons).toBeGreaterThanOrEqual(0)
     expect(layout.icons).toBeLessThanOrEqual(3)
     expect(layout.reviewWidth).toBeGreaterThanOrEqual(0)
-    if (layout.icons || layout.reviewWidth) expect(2 + kind + (pixel ? 0 : 1) + progress + 1 + layout.reviewWidth + layout.icons * 2 + (layout.icons ? 1 : 0)).toBeLessThanOrEqual(width)
+    if (layout.icons || layout.reviewWidth) expect(2 + kind + (pixel ? 0 : 1) + progress + Math.min(review, layout.reviewWidth) + layout.icons * 2 + (layout.icons ? 1 : 0)).toBeLessThanOrEqual(width)
   }
-  expect(sidebarRecentLayout(34, 6, 4, 2, true, true)).toEqual({ icons: 1, reviewWidth: 18 })
-  expect(sidebarRecentLayout(34, 9, 5, 2, true)).toEqual({ icons: 0, reviewWidth: 16 })
+  expect(sidebarRecentLayout(32, 6, 4, 2, 18, true)).toEqual({ icons: 1, reviewWidth: 22 })
+  expect(sidebarRecentLayout(32, 9, 5, 2, 16)).toEqual({ icons: 0, reviewWidth: 17 })
+  expect(sidebarRecentLayout(32, 9, 5, 2, 9)).toEqual({ icons: 2, reviewWidth: 17 })
   for (const mode of ["light", "dark"] as const) {
     const surface = sidebarSurfaceTheme(theme, mode, RGBA.fromHex(mode === "light" ? "#dddddd" : "#444444"))
     for (const foreground of [surface.text.base, surface.text.muted, surface.text.faint!]) expect(contrastRatio(foreground, surface.background!.base)).toBeGreaterThanOrEqual(4.5)
@@ -397,7 +413,7 @@ test("C2 budgets both capsule edges, gaps, activity, worktree and clock without 
   for (const width of [180, 150, 94, 88, 70, 62, 40]) for (const title of [8, 30, 120]) for (const activity of [0, 20, 100]) for (const kind of [8, 9]) {
     const progress = 9, clock = 11
     const layout = runComposerLayout(width, title, progress, activity, clock, 35, kind)
-    const total = 2 + kind + 1 + layout.titleWidth + 1 + progress + (layout.activityWidth ? 1 + layout.activityWidth : 0) + 2 + clock + (layout.capsuleWidth ? layout.capsuleWidth + 1 : 0)
+    const total = 2 + kind + 1 + layout.titleWidth + 1 + progress + (layout.activityWidth ? 1 + layout.activityWidth : 0) + 2 + clock + (layout.capsuleWidth ? layout.capsuleWidth + 3 : 0)
     expect(total).toBeLessThanOrEqual(width)
     expect(layout.titleWidth).toBeGreaterThan(0)
     if (width < 60) expect(layout.activityWidth).toBe(0)
@@ -460,8 +476,9 @@ test("dialog and composer clocks retain waiting/terminal wording but not redunda
   }
   for (const status of ["completed", "failed", "cancelled"]) {
     const finished = { ...live, status }
-    expect(runDialogClock(finished, 999000)).toBe(runClock(finished, 31000))
-    expect(runComposerClock(finished, 999000)).toBe(runClock(finished, 31000))
+    const expected = status === "completed" ? "10s" : runClock(finished, 31000)
+    expect(runDialogClock(finished, 999000)).toBe(expected)
+    expect(runComposerClock(finished, 999000)).toBe(expected)
   }
 })
 
@@ -490,9 +507,9 @@ test("H2 review and alert filters retain every non-pending review state", () => 
 
 test("H2 L2 keeps natural titles inline with metadata and budgets separate worktree capsules", () => {
   expect(runDialogHeaderLayout(160, 26, 19)).toEqual({ singleRow: true, capsuleWidth: 0, titleWidth: 26, metadataWidth: 19 })
-  expect(runDialogHeaderLayout(120, 100, 35)).toEqual({ singleRow: true, capsuleWidth: 0, titleWidth: 83, metadataWidth: 35 })
+  expect(runDialogHeaderLayout(120, 100, 35)).toEqual({ singleRow: false, capsuleWidth: 0, titleWidth: 120, metadataWidth: 35 })
   expect(runDialogHeaderLayout(170, 25, 52, 32)).toEqual({ singleRow: true, capsuleWidth: 32, titleWidth: 25, metadataWidth: 52 })
-  expect(runDialogHeaderLayout(120, 80, 40, 32)).toEqual({ singleRow: true, capsuleWidth: 22, titleWidth: 54, metadataWidth: 40 })
+  expect(runDialogHeaderLayout(120, 80, 40, 32)).toEqual({ singleRow: false, capsuleWidth: 32, titleWidth: 120, metadataWidth: 40 })
   expect(runDialogHeaderLayout(74, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 20, titleWidth: 74, metadataWidth: 52 })
   expect(runDialogHeaderLayout(62, 25, 52, 32)).toEqual({ singleRow: false, capsuleWidth: 0, titleWidth: 62, metadataWidth: 52 })
   expect(runDialogHeaderLayout(70, 100, 45).singleRow).toBe(false)
@@ -501,7 +518,7 @@ test("H2 L2 keeps natural titles inline with metadata and budgets separate workt
   expect(runDialogHeaderLayout(74, 25, 64, 32).capsuleWidth).toBe(8)
   for (const width of [0, 1, 20, 40, 62, 70, 71, 72, 74, 84, 108, 120, 150, 170]) for (const title of [0, 8, 25, 100]) for (const metadata of [0, 20, 52, 90]) for (const worktree of [0, 32]) {
     const layout = runDialogHeaderLayout(width, title, metadata, worktree)
-    const capsule = layout.capsuleWidth ? layout.capsuleWidth + 2 : 0
+    const capsule = layout.capsuleWidth ? layout.capsuleWidth + (layout.singleRow ? 3 : 2) : 0
     expect(layout.titleWidth).toBeGreaterThanOrEqual(0)
     expect(layout.metadataWidth).toBe(Math.min(width, metadata))
     expect(layout.metadataWidth + capsule).toBeLessThanOrEqual(width)
@@ -1278,9 +1295,11 @@ test("review nodes and run review summary surface pass, fail, running, pending, 
   const runningReview = node("review3", "running", ["work"], { kind: "judge", review: { round: 2 } })
   const pendingReview = node("review4", "pending", ["work"], { kind: "judge", review: { round: 1 } })
 
-  expect(describeNodeReview(failedReview)).toMatchObject({ label: "Review failed #2", detailLabel: "Review failed (round 2)", glyph: "✗", tone: "error", attention: true })
+  expect(describeNodeReview(failedReview)).toMatchObject({ label: "Review failed #2", detailLabel: "Review failed · round 2", glyph: "✗", tone: "error", attention: true })
   expect(nodeStatusLabel(failedReview)).toBe("Review failed #2")
-  expect(nodeDetailStatusLabel(failedReview)).toBe("Review failed (round 2)")
+  expect(nodeDetailStatusLabel(failedReview)).toBe("Review failed · round 2")
+  expect(nodeDetailStatusLabel(failedReview, 3)).toBe("Review failed · round 2 of 3")
+  expect(nodeDetailStatusLabel({ ...failedReview, review: { verdict: "pass" } }, 3)).toBe("Review passed")
   expect(nodeLiveGlyph(failedReview, 0)).toBe("✗")
   expect(nodeStatusColor(failedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)
   expect(nodeLabelColor(failedReview, calibrated, "light")).toBe(calibrated.text.feedback.error.base)

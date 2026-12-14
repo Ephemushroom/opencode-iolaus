@@ -3,6 +3,8 @@ import type { ScrollBoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, on } from "solid-js"
 import { rowPrimaryLabel, rowSecondaryLine, type HomeRepoSelectableRow } from "./homerepo-view"
 import { IconButton } from "./icon-button"
+import { KeyHints } from "./keycaps"
+import { selectHint, pageHint } from "./keycap-layout"
 import { calibrateColor, detailChipColors, worktreeColors, worktreeIdentityColors, worktreeTeal, type DagTheme } from "./view"
 import { changeLabel, commitAge, worktreeDetail, worktreeLegend, type DetailField, type WorktreeSymbol } from "./worktree-detail-view"
 import { WorktreeIcon } from "./worktree-icon"
@@ -128,6 +130,6 @@ export function WorktreeLegend(props: PaneProps & { readonly onClose: () => void
       contentOptions={{ flexDirection: "column" }}>
       <Fields context={props.context} width={props.width - 2} theme={props.theme} items={worktreeLegend} legend />
     </scrollbox>
-    <text flexShrink={0} wrapMode="none" truncate fg={calibrateColor(props.theme.text.muted, props.theme, props.context.themeMode)}>Esc back · ↑/↓ scroll · PgUp/PgDn page</text>
+    <KeyHints context={props.context} theme={props.theme} width={props.width} exit="back" hints={[selectHint("scroll"), pageHint("page")]} />
   </box>
 }

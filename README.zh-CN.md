@@ -204,7 +204,7 @@ await tools.flow.start({
     <img alt="OpenCode 工作区侧边栏展示非阻塞运行中的 Flow 卡片、审阅状态徽章、近期 Flow 与 Calls 历史记录以及 All flows 入口" src="./docs/assets/workspace-sidebar-dark.png" width="100%" />
   </picture>
   <br />
-  <sub><em>Flow 侧边栏：非阻塞活跃 Flow 卡片、审阅状态徽章、近期 Flow/Calls 历史记录以及立体 <code>All flows</code> 入口按钮。</em></sub>
+  <sub><em>Flow 侧边栏：非阻塞活跃 Flow 卡片、审阅状态徽章、近期 Flow/Calls 历史记录以及 <code>All flows</code> 入口。</em></sub>
 </p>
 
 #### 输入框状态栏（隐藏侧边栏）
@@ -220,6 +220,8 @@ await tools.flow.start({
 </p>
 
 ### TUI 快捷键与交互速查表
+
+`R2` 表示第 2 轮评审，右侧的 `4/4` 表示节点进度，两者都不代表评审一定通过。完整结论见评审节点。页脚按当前焦点显示可用操作；窄屏会省略部分提示，键位不变。布局与降级规则见 [TUI 设计规范](DESIGN.md)。
 
 | 上下文 | 按键 / 操作 | 行为 |
 | --- | --- | --- |
