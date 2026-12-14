@@ -230,10 +230,10 @@ try {
     setMode(nextMode); setWidth(nextWidth); setRun({ ...live, observed, observedBatch: observed ? { kind: "request", id: "message-12345678" } : undefined })
     await setup.flush()
     const images = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-    assert.equal(images.length, 4, "header and composer kind and progress; worktrees stay text")
-    assert.deepEqual(images.map((image) => image.width), [6, 5, 6, 5], "header and Composer use snug kind/progress columns")
-    assert.equal(images[1].x + images[1].width, nextWidth)
-    assert.equal(images[3].x + images[3].width, nextWidth)
+    assert.deepEqual(images.map((image) => image.width), [6, 2, 5, 6, 2, 5], "header and Composer kind, clock and progress")
+    assert.equal(images[2].x + images[2].width, nextWidth)
+    assert.equal(images[5].x + images[5].width, nextWidth)
+    assert.doesNotMatch(setup.captureCharFrame(), /◷/)
     assertTitleWidth(setup.captureCharFrame().split("\n")[2])
     for (const image of images) {
       await image.loadPromise
@@ -243,6 +243,12 @@ try {
       assert.equal(image.image!.height, 44)
       assert.ok(image.x >= 0 && image.x + image.width <= nextWidth, "pixel badges stay in the column budget")
       const { data, width, height } = image.image!.raw()
+      if (image.width === 2) {
+        const ink = []
+        for (let i = 0; i < width * height; i++) if (data[i * 4] !== data[0]) ink.push(i)
+        const xs = ink.map(i => i % width), ys = ink.map(i => Math.floor(i / width))
+        assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [9, 30, 11, 32])
+      }
       const { pillTop, pillBottom } = capsuleVerticalBounds(height)
       for (let row = 0; row < height; row++) for (let column = 0; column < width; column++) {
         if (row >= pillTop && row < pillBottom) continue
@@ -254,6 +260,7 @@ try {
     await setup.flush()
     const fallbackLines = setup.captureCharFrame().split("\n")
     const fallback = fallbackLines.findLast((line) => line.includes("▶ 0/1"))!
+    assert.equal(fallbackLines.filter(line => line.includes("◷ 30s")).length, 2)
     assert.match(fallback, observed ? /↳ Calls/ : /◈ Flow/, `image failure restores full kind text: ${setup.captureCharFrame()}`)
     assert.match(fallbackLines[2], observed ? /↳ Calls/ : /◈ Flow/)
     assert.match(fallback, /30s +[ ]▶ 0\/1[ ]\s*$/)
@@ -265,7 +272,7 @@ try {
     setMode(nextMode === "light" ? "dark" : "light")
     await setup.flush()
     const recovered = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-    assert.deepEqual(recovered.map((image) => image.width), [6, 5, 6, 5], "a fresh image restores snug budgets after fallback")
+    assert.deepEqual(recovered.map((image) => image.width), [6, 2, 5, 6, 2, 5], "a fresh image restores snug budgets after fallback")
     assert.equal(kindFailed(), false)
     assert.deepEqual(layout(), measureRunHeader(run(), width(), 31000, measure, 6))
     assertTitleWidth(setup.captureCharFrame().split("\n")[2])
@@ -289,7 +296,8 @@ try {
     setRun(value); await setup.flush()
     if (kitty) {
       const images = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-      assert.equal(images.length, 6)
+      assert.equal(images.filter(image => image.width !== 2).length, 6)
+      assert.equal(images.filter(image => image.width === 2).length, setup.captureCharFrame().split("\n").filter(line => /\ds/.test(line)).length)
       for (const image of images) image.onError?.(new Error("QA narrow image failure"))
       await setup.flush()
     }

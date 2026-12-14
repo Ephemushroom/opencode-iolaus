@@ -1,7 +1,27 @@
 import { expect, test } from "bun:test"
+import { keycapStrip } from "../src/tui/keycap-raster"
 import { approvalHint, fitHints, pageHint, selectHint, shortcutKeys, type Hint } from "../src/tui/keycap-layout"
 
 const measure = (text: string) => Bun.stringWidth(text)
+
+test("pixel strips reserve measured keys and keep aliases optional", () => {
+  const size = (keys: string[]) => keycapStrip(keys, 17, 44)?.cols
+  expect(size(["ctrl+x", "d"])).toBe(8)
+  expect(size(["ctrl+x", "unknown"])).toBeUndefined()
+  expect(size(["constructor"])).toBeUndefined()
+  const fit = (width: number) => fitHints([selectHint()], width, measure, "close", "", size)
+  const required = size(["↑", "↓"])! + 7 + 2 + size(["Esc"])! + 6
+  expect(fit(required - 1).groups).toHaveLength(0)
+  expect(fit(required).groups[0].aliases).toEqual([])
+  expect(fit(required + 3 + size(["j", "k"])!).groups[0].aliases).toEqual([["j", "k"]])
+})
+
+test("native keycap strips, fallback and disposal", async () => {
+  const child = Bun.spawn([process.execPath, "--preload", "@opentui/solid/preload", "tests/fixtures/keycap-render.tsx"], { stdout: "pipe", stderr: "pipe" })
+  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+  expect(stdout).toContain("KEYCAP_PASS")
+}, 30000)
 
 test("shortcuts keep chords whole and separate sequential keys, or disappear as a unit", () => {
   expect(shortcutKeys("  ctrl+x   d ", 12, measure)).toEqual(["ctrl+x", "d"])

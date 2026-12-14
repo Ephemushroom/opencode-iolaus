@@ -1046,6 +1046,7 @@ for (const [state, name] of [["idle", "09-sidebar-history"], ["hover", "09-sideb
   const styles = sidebarEntry.text[state]
   assert.notEqual(styles["All flows"].bg, styles["ctrl+x"].bg, "launcher shortcut has a distinct keycap")
   assert.equal(styles["ctrl+x"].bg, styles.d.bg, "both steps use the same keycap surface")
+  assert.equal(cellStyle(entryLine, "ctrl+x").bold, false, "text fallback avoids oversized bold chords")
 }
 const listsBeforeFooter = traceCount(/iolaus\.tui\.list\.open/)
 click(sidebarLines[footerRow].indexOf("All flows") + 1, footerRow)
@@ -1059,6 +1060,7 @@ const hintLine = listAnsi.split("\n").find(line => /Enter +\/ +o +open.*Esc +clo
 assert.ok(hintLine, "wide footer retains both open keys and Escape")
 assert.notEqual(cellStyle(hintLine, "Enter").bg, cellStyle(hintLine, "open").bg, "keycaps stand apart from action labels")
 assert.equal(cellStyle(hintLine, "Enter").bg, cellStyle(hintLine, "Esc").bg)
+assert.equal(cellStyle(hintLine, "Esc").bold, false, "fallback footer keys use normal weight")
 assert.doesNotMatch(listBody(screens.footerList), /Review passed|gpt-5\.5|loaded/)
 keys("Enter")
 const callsWide = await waitForScreen("09-calls-header-wide", details("Check TUI call history"))

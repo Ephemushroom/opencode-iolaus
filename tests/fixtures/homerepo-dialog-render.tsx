@@ -542,6 +542,14 @@ try {
   pendingRefresh = undefined
   await refreshDone
   await setup.flush()
+  setWidth(120)
+  setup.resize(128, 34)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /1\/1 │ +.*details.*close/)
+  setWidth(94)
+  setup.resize(102, 34)
+  await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /1\/1 │/)
   runCommand("iolaus.homerepo.filter") // -> warnings (0 matches)
   await setup.flush()
   assert.match(setup.captureCharFrame(), /No matching worktrees\. Press f to change filter\./)

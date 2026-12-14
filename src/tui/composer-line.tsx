@@ -6,6 +6,7 @@ import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
 import { pixelCapsuleCols } from "./capsule-raster"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { Progress, progressTextWidth } from "./progress"
+import { RunClock } from "./run-clock"
 import { openDagDialog } from "./dialogs"
 import { useDagData, useNow } from "./hooks"
 import type { SlotPresence } from "./presence"
@@ -42,7 +43,6 @@ export function ComposerLine(props: {
     ? pixelCapsuleCols(text, icon, textCols, pixel().cellWidth, pixel().cellHeight) : textCols
   const kindWidth = () => badgeWidth(kindText(), kindIcon(), kindTextWidth())
   const progressWidth = () => badgeWidth(progress().text, progress().icon, fallbackWidth())
-  const clock = () => `◷ ${runComposerClock(props.run, props.now)}`
   const activity = () => {
     const activity = runActivityParts(props.run)
     return inlinePartsText(activity, true) === inlinePartsText(title(), true) || (props.run.observed && !hasActionableRun(props.run)) ? [] : activity
@@ -60,8 +60,10 @@ export function ComposerLine(props: {
     const titleWidth = measure(inlinePartsText(title(), true))
     const reserve = Math.min(titleWidth, 7)
     const reviewLimit = Math.max(0, props.width - kind - count - 6 - reserve)
-    const time = props.width >= prefix + count + measure(clock()) + 6 + reserve ? clock() : ""
-    return { time, reviewLimit, ...runComposerLayout(props.width, titleWidth, count, measure(inlinePartsText(activity(), true)), measure(time),
+    const clock = runComposerClock(props.run, props.now)
+    const clockWidth = measure(clock) + 2
+    const time = props.width >= prefix + count + clockWidth + 6 + reserve ? clock : ""
+    return { time, reviewLimit, ...runComposerLayout(props.width, titleWidth, count, measure(inlinePartsText(activity(), true)), time ? clockWidth : 0,
       shared ? measure(`${shared.reference ? `${shared.reference}   ` : ""}⎇ ${shared.branch}`) + 2 : 0, prefix) }
   })
   return <box flexDirection="row" justifyContent="space-between" width="100%" height={1}
@@ -86,7 +88,7 @@ export function ComposerLine(props: {
           <text fg={props.theme.border?.base ?? props.theme.text.muted}> │ </text>
         </box>
       </Show>}</Show>
-      <Show when={layout().time}><text marginRight={1} flexShrink={0} fg={props.theme.text.muted}>{layout().time}</text></Show>
+      <Show when={layout().time}><RunClock context={props.context} theme={props.theme} time={layout().time} /></Show>
       <Progress context={props.context} run={props.run} theme={props.theme} onFallbackChange={setProgressFailed} />
     </box>
   </box>

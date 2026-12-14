@@ -46,6 +46,7 @@ try {
   </box>, renderer)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
+    await setup.mockMouse.moveTo(55, 44)
     renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: protocol === "plain" ? "unknown" : "WezTerm" }, multiplexer: protocol === "tmux" ? "tmux" : undefined, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
     setMode(nextMode); setWidth(nextWidth)
     await setup.mockMouse.moveTo(55, 44)
@@ -61,8 +62,9 @@ try {
     assert.match(screen(), /RECENT ─/)
     assert.match(screen(), /Inspect API/)
     assert.match(screen(), /4m 5s/)
-    assert.match(screen(), /▱ All flows .6. +ctrl\+x +d +›/)
-    assert.equal(screen().split("\n")[row("All flows") - 1].trimEnd(), "─".repeat(nextWidth))
+    if (protocol === "plain" || protocol === "tmux") assert.match(screen(), /▱ All flows .6. +ctrl\+x +d +›/)
+    const nav = renderer.root.findDescendantById("nav-iolaus.dag.show")!
+    assert.equal(screen().split("\n")[nav.y - 1].trimEnd(), "─".repeat(nextWidth))
     assert.doesNotMatch(screen(), /Worktrees/)
     const card = renderer.root.findDescendantById("sidebar-recent-recent")!
     assert.equal(card.height, 2)
@@ -156,12 +158,38 @@ try {
     for (const line of setup.captureSpans().lines.slice(card.y, card.y + 2)) for (const span of line.spans) {
       if (span.text.trim() && !/[\uE0B6\uE0B4\u2580-\u259f]/.test(span.text)) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${span.text}: ${contrastRatio(span.fg, span.bg)}`)
     }
-    const entryIdle = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
-    assert.deepEqual(entryIdle.toInts(), idle.toInts())
-    await setup.mockMouse.moveTo(4, row("All flows"))
+    const backdrop = async () => {
+      const image = descendants(nav).find((child): child is ImageRenderable => child instanceof ImageRenderable)
+      if (!image) return setup.captureSpans().lines[nav.y].spans[0].bg
+      await image.loadPromise
+      const { data, width } = image.image!.raw()
+      const i = (22 * width + 300) * 4
+      return RGBA.fromInts(data[i], data[i + 1], data[i + 2], data[i + 3])
+    }
+    const entryIdle = await backdrop()
+    assert.deepEqual(entryIdle.toInts(), idle.toInts(), `${protocol} idle ${nextWidth}`)
+    await setup.mockMouse.moveTo(4, nav.y)
     await setup.flush()
-    const entryHover = setup.captureSpans().lines[row("All flows")].spans.find((span) => span.text.includes("All flows"))!.bg
-    assert.ok(contrastRatio(entryHover, entryIdle) >= 1.05)
+    const entryHover = await backdrop()
+    assert.ok(contrastRatio(entryHover, entryIdle) >= 1.05, `hover ${protocol} ${nextMode} ${entryHover.toInts()} vs ${entryIdle.toInts()}`)
+    assert.deepEqual(entryHover.toInts(), RGBA.fromHex(nextMode === "light" ? "#e5e7e8" : "#303438").toInts())
+    if (protocol === "kitty" || protocol === "sixel") {
+      const image = descendants(nav).find((child): child is ImageRenderable => child instanceof ImageRenderable)!
+      await image.loadPromise
+      const { width, height, data } = image.image!.raw()
+      const at = (x: number, y: number) => [...data.slice((y * width + x) * 4, (y * width + x + 1) * 4)]
+      assert.equal(height, 44)
+      assert.equal(width, nextWidth * 20)
+      for (let x = 0; x < width; x++) {
+        for (const y of [0, 1, 42, 43]) assert.deepEqual(at(x, y), entryIdle.toInts(), `${protocol} inset ${x},${y}`)
+        if (x >= 9 && x < width - 9) for (const y of [2, 41]) assert.deepEqual(at(x, y), entryHover.toInts())
+      }
+      const ink = (x: number) => Array.from({ length: 40 }, (_, y) => y + 2).filter(y => at(x, y).join() !== entryHover.toInts().join())
+      assert.equal(ink(235).length, 27)
+      assert.equal(ink(width - 57).length, 28)
+      assert.ok(ink(width - 12).length > 0, "arrow ink")
+      assert.deepEqual(at(0, 2), entryIdle.toInts(), "rounded corner")
+    }
     measurements.push({ protocol, mode: nextMode, width: nextWidth, recentHoverContrast: contrastRatio(hovered.bg, idle), entryIdleContrast: contrastRatio(entryIdle, idle), entryHoverContrast: contrastRatio(entryHover, entryIdle) })
     samples.push(`${protocol} ${nextMode} ${nextWidth}\n${screen().trimEnd()}`)
   }
@@ -284,6 +312,19 @@ try {
     setRuns([]); setTotal(0)
   }
   assert.equal(homes, 2)
+  setHomeRepo({ references: 10 }); setTotal(4); setRuns([recent])
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true, multiplexer: undefined }))
+  await setup.flush()
+  const leading = async (command: string) => {
+    const icon = descendants(renderer.root.findDescendantById(`nav-iolaus.${command}.show`)!).find((child): child is ImageRenderable => child instanceof ImageRenderable)!
+    await icon.loadPromise
+    assert.equal(icon.width, 34)
+    return icon.image!.raw().data
+  }
+  assert.notDeepEqual(await leading("homerepo"), await leading("dag"))
+  await setup.mockMouse.click(0, renderer.root.findDescendantById("nav-iolaus.homerepo.show")!.y)
+  assert.equal(homes, 3)
+  setRuns([]); setTotal(0)
   setHomeRepo({ references: 0 }); await setup.flush()
   assert.doesNotMatch(screen(), /Worktrees/)
   renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "unknown" }, kitty_graphics: false, sixel: false }))

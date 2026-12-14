@@ -21,8 +21,8 @@ export function shortcutKeys(shortcut: string, width: number, measure: Measure) 
   return measure(keys.map(key => ` ${key} `).join(" ")) <= width ? keys : []
 }
 
-export function fitHints(hints: Hint[], width: number, measure: Measure, exit?: string, note = "") {
-  const caps = (keys: string[]) => keys.reduce((sum, key) => sum + measure(key) + 2, 0)
+export function fitHints(hints: Hint[], width: number, measure: Measure, exit?: string, note = "", pixel?: (keys: string[]) => number | undefined) {
+  const caps = (keys: string[]) => pixel?.(keys) ?? keys.reduce((sum, key) => sum + measure(key) + 2, 0)
   const size = (hint: Hint) => caps(hint.keys) + (hint.action ? 1 + measure(hint.action) : 0)
   const escape: Hint = { keys: ["Esc"], action: exit ?? "", priority: 0 }
   if (size(escape) > width) escape.action = ""

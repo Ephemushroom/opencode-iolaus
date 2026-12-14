@@ -790,7 +790,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Keep the review next to the kind and total progress at the right edge, after any family icons. Only hover lifts Recent cards and navigation rows.
   Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and entries without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
-  All flows and Worktrees share a divider and use full-row targets with a count, host shortcut and chevron.
+  All flows and Worktrees share a divider and full-row targets. `navigation-row.tsx` composites H1 hover, icon,
+  label, count, actual host shortcut and chevron together. `keycap-raster.ts` measures the same strips for navigation
+  and `keycaps.tsx` hints. Verify pixel geometry separately from tmux fallback and reflow on image errors.
+  `run-clock.tsx` keeps the same two cells for the pixel clock and its text fallback.
   ED2 is the neutral hoverable `‹ All flows` capsule in the Flow dialog. `list-chrome.tsx` owns these entries and list leaf views.
   H3 leads the All flows dialog with the F2 raised segmented tray (`All`, `Flows`, `Calls`, each with loaded counts)
   and outer close, followed by a one-row rule. Only partial history shows `loaded/total loaded` beside the tray.
@@ -804,7 +807,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
   Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
   tmux/plain/JS-native hosts retain text badges; the Composer adds one bottom padding row only without pixel support.
-  Arbitrary-text capsules stay text. Regenerate the <15 KB glyph atlas with `script/sync-capsule-glyphs.mjs`.
+  Arbitrary-text capsules stay text. Regenerate the <15 KB capsule atlas with `script/sync-capsule-glyphs.mjs`.
+  The separate shortcut and navigation label masks come from `script/sync-keycap-glyphs.py` and
+  `script/sync-navigation-glyphs.py` (offline only; see NOTICE.md for attribution).
   `composer-line.tsx` owns both Composer components; the published `tui` entrypoint exports only `default`.
   `m` or the list's
   last row loads the next older page in place. `<leader>d` opens active or actionable

@@ -1,0 +1,194 @@
+{
+  "buildSha256": {
+    "prompts.js": "71e06f46c5e94a5730e8385bf7d790b0a44d98a51aa49dc71a1236ae99bef84b",
+    "index.js": "956e2f5411f711b16e8d9db5f859e81e214e734c96a8b4082ea5b0bd38fa4bf9",
+    "tui.js": "dae65e52a44a6e77d87d74845420b3c84196863ec37efff465e5e06422121264"
+  },
+  "navigation": {
+    "cell": [
+      17,
+      44
+    ],
+    "columns": 37,
+    "meanAbsoluteChannelError": [
+      0.05158350195114901,
+      0.052468745483451366,
+      0.04602363058245411
+    ],
+    "pngSHA256": "7dad660875aad2f211eb9f3bca744128b81e77cfc5b069d1ed739fdcaa4fd27d"
+  },
+  "checks": {
+    "tui-light": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "nativeTuiLoaded": true,
+      "mode": "light",
+      "screens": 65,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "survivors": []
+      },
+      "navigation": {
+        "mode": "dark",
+        "panel": "20,20,20",
+        "idle": "20,20,20",
+        "hover": "48,52,56",
+        "idlePanelContrast": 1,
+        "hoverIdleContrast": 1.468519144664894
+      }
+    },
+    "tui-dark": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostUnchanged": true,
+      "sandboxRemoved": true,
+      "nativeTuiLoaded": true,
+      "mode": "dark",
+      "screens": 65,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "survivors": []
+      },
+      "navigation": {
+        "mode": "light",
+        "panel": "242,242,242",
+        "idle": "242,242,242",
+        "hover": "229,231,232",
+        "idlePanelContrast": 1,
+        "hoverIdleContrast": 1.108184120950715
+      }
+    },
+    "tui-responsive-light": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostUnchanged": true,
+      "mode": "light",
+      "checks": 17,
+      "screens": 30,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "forcedCleanup": [],
+        "survivors": []
+      }
+    },
+    "tui-responsive-dark": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostUnchanged": true,
+      "mode": "dark",
+      "checks": 17,
+      "screens": 30,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "forcedCleanup": [],
+        "survivors": []
+      }
+    },
+    "tui-homerepo-light": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "themeMode": "light",
+      "results": 11,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "hostConfigUnchanged": true,
+        "processesStopped": true
+      }
+    },
+    "tui-homerepo-dark": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "themeMode": "dark",
+      "results": 11,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "hostConfigUnchanged": true,
+        "processesStopped": true
+      }
+    },
+    "dag-recover": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostConfigUnchanged": true,
+      "checks": 5,
+      "screens": 7,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "tmuxStopped": true
+      }
+    },
+    "native-compat": {
+      "version": "opencode-native v0.1.0-preview.6",
+      "verdict": "PASS",
+      "survivors": []
+    },
+    "subagent-batches": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "hostConfigUnchanged": true,
+      "sandboxRemoved": true,
+      "remainingSandboxProcesses": "",
+      "checks": 10
+    },
+    "flow-communication": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "checks": 18,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "processGone": true,
+        "mockClosed": true
+      }
+    },
+    "flow-steering": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "checks": 37,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "processGone": true,
+        "mockClosed": true
+      }
+    },
+    "owner-rescue": {
+      "version": "opencode v2.5.1",
+      "verdict": "PASS",
+      "checks": 4,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true
+      }
+    },
+    "prompt-lanes": {
+      "passed": 384,
+      "failed": 0,
+      "sandboxRemoved": true,
+      "hostStateUnchanged": true,
+      "mockClosed": true
+    },
+    "roles": {
+      "verdict": "PASS",
+      "sandboxRemoved": true,
+      "mockClosed": true
+    },
+    "live": {
+      "passed": 32,
+      "failures": [
+        "mcps-librarian: live session"
+      ]
+    }
+  }
+}
