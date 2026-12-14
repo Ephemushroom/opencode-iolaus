@@ -70,7 +70,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 
 - `src/workspace/` owns the optional Markdown vault and standalone `dist/workspace.js` CLI, not runtime state.
   `@wiki` is manual like `@homerepo`. `init` previews missing project commands, skills and views;
-  `--apply` creates only absent files. Keep task history distinct from dragged status, snapshots immutable,
+  `init --apply` creates only absent files unless `--merge-settings` adds missing plugin keys. Live plugin
+  installation requires separate approval and a verified named vault. Keep task history distinct from external status, snapshots immutable,
   typed links distinct from evidence of truth, and planning permissions unchanged. Live QA:
   `node script/qa-homerepo-skill.mjs .iolaus/evidence/knowledge-workspace` after `bun run check:package`.
 

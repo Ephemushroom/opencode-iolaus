@@ -1,0 +1,160 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.5.1",
+  "binary": "/opt/homebrew/bin/opencode",
+  "command": "node script/qa-homerepo-skill.mjs .iolaus/evidence/obsidian-integration",
+  "checks": [
+    {
+      "name": "wiki opt-in and sibling CLI",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b8ffffeWdtjYLteEORBrn"
+    },
+    {
+      "name": "registry and bundled content",
+      "verdict": "PASS",
+      "id": "homerepo",
+      "path": "skill://homerepo/SKILL.md",
+      "autoinvoke": false,
+      "contentSha256": "b976e6979836b91c6039b9a834553d028f5495976428d2cc8e7cf6a25aad93f9"
+    },
+    {
+      "name": "sisyphus ambient filtering",
+      "verdict": "PASS",
+      "session": "ses_d8ad3baa0ffeAZXJS7w9TDDeDS",
+      "automaticInHostAndAgent": true,
+      "manualAbsent": true
+    },
+    {
+      "name": "hephaestus ambient filtering",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b8d9ffeS7vDK5UZBkNwu0",
+      "automaticInHostAndAgent": true,
+      "manualAbsent": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "init",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b884ffedjfPXgNKHZQcMS",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "audit",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b85effeVFsRdQSVOZn37y",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "upgrade",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b83bffeY3luDJmE40KuKm",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "builtin database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "CLI preview, setup, task, weekly ledger and lint",
+      "verdict": "PASS",
+      "sha256": "e5d77c9c8ff135de5eac5d6ecd874befe67057aaf1cc02a7eca1cbd96eafc147"
+    },
+    {
+      "name": "local to-spec attachment",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b518ffeIMcx80KyaJBtlh"
+    },
+    {
+      "name": "local to-tickets attachment",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b4f2ffeZ50aj0dMDwfIeu"
+    },
+    {
+      "name": "local to-wiki attachment",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b4ccffeqscsseT6GR5H0F"
+    },
+    {
+      "name": "project /todo argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b4a9ffeFSbVhtbzCRoYrj"
+    },
+    {
+      "name": "project /daily argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b485ffeIcFrwD3rEjJwm2"
+    },
+    {
+      "name": "project /weekly argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b463ffeUAAMwEqf7Lm4Qk"
+    },
+    {
+      "name": "project /retro argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b43effetk20P6Yc65sJXU"
+    },
+    {
+      "name": "user override precedence and invocation",
+      "verdict": "PASS",
+      "session": "ses_d8ad3b68dffeSUe1IdbVMX0EMR"
+    },
+    {
+      "name": "registration traces",
+      "verdict": "PASS",
+      "registrations": [
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki"
+          ],
+          "skipped": []
+        },
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki"
+          ],
+          "skipped": []
+        }
+      ],
+      "observation": "This host applies the project skill source after the plugin transform; the later user definition wins. Pre-existing ID skipping is covered by unit tests."
+    },
+    {
+      "name": "override database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "processesGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "56f4df8b9fb6a4b0b57f3ab672eb6ffa4b28cbe703cf42877d0053d36d04af80",
+  "limitations": [
+    "Local mock provider verifies host-delivered skill content and visibility, not external model compliance with the interactive workflow."
+  ]
+}

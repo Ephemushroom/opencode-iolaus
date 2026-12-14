@@ -341,7 +341,7 @@ In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `r
 | In OpenCode (after setup) | Result |
 | --- | --- |
 | `/todo Review refunds`, `/todo schedule T-001 2026-W51`, `/todo start T-001`, `/todo done T-001 PR #21` | One note in `work/tasks/` with append-only dated activity. These are human tasks, not worktree bindings or Flow nodes. |
-| `/todo week`, `/todo blocked`, `/todo drift` | Filter tasks or check manual board edits. [Native Kanban](https://help.obsidian.md/bases/views/kanban) requires Obsidian 1.14+. Dragging edits `status`, not history; confirm `/todo reconcile T-001` to record today's observation, not a guessed transition date. |
+| `/todo week`, `/todo blocked`, `/todo drift` | Filter tasks or check external changes. Confirm `/todo reconcile T-001` to record today's observation, not a guessed transition date. |
 | `/daily`, `/weekly plan`, `/weekly report`, `/retro` | Draft from recorded activity and available evidence; request a saved snapshot under `journal/` separately. No automatic publication. |
 | `@wiki ingest`, `ask`, `explore`, `refresh`, `lint` | Agent workflows over local topics, sources and per-repo revisions. Check current sources before relying on a note. |
 | `@to-spec`, `@to-tickets`, `@to-wiki` | Turn confirmed decisions into `.iolaus/plans/<slug>/` artifacts; propose cited wiki changes after verification. No new execution or planner permissions. |
@@ -350,7 +350,38 @@ Slash commands are project prompts, not shell substitutions. The bundled Node 22
 
 The knowledge schema uses a **path category**: task `knowledge` and topic `related` properties hold quoted vault-root links such as `"[[wiki/flows/Refunds]]"`. Topic `sources` terminate paths; `revisions` records `alias@commit` for each repo. Empty paths are identities, paths concatenate only at the same typed endpoint, and regrouping steps preserves provenance. Reverse impact follows incoming links, not logical inverses. Reachability never proves a claim or deployment. Lint checks structure, not external facts.
 
-Optional: `iolaus-workspace obsidian-check 'Vault name or ID'` uses the [official Obsidian CLI](https://help.obsidian.md/cli) to check the vault path and compare **All tasks** and **This week** membership against Markdown. Use it only with the intended vault registered; it may launch the desktop app. No other command needs Obsidian.
+#### Obsidian profiles
+
+`minimal` (CLI default) uses native tables for Today, This week, All tasks, Blocked and Overdue. `recommended` adds [TaskNotes](https://github.com/callumalpass/tasknotes) lists and calendar, [Homepage](https://github.com/mirnovov/obsidian-homepage) targeting Home.md, and [Dataview](https://github.com/blacksmithgu/obsidian-dataview) queries for projects, blockers and knowledge gaps in `views/Insights.md` (DQL only). Or use `--profile custom --plugins homepage,dataview` on both commands. TaskNotes requires the tasks module. All profiles keep Markdown usable offline.
+
+```sh
+iolaus-workspace init --profile recommended                 # offline preview
+iolaus-workspace init --profile recommended --apply         # missing files, not plugin code
+iolaus-workspace plugins 'My Vault' --profile recommended  # live inspection
+# Only after approving third-party code for this specific vault:
+iolaus-workspace plugins 'My Vault' --profile recommended --apply
+iolaus-workspace obsidian-check 'My Vault'
+```
+
+Use the standard `.obsidian` config folder. For upgrades, compare `init --profile recommended --show views/Tasks.base` (also `Home.md` and `Workspace.md`) and merge intended changes manually. With the vault closed and settings backed up, preview `init --profile recommended --merge-settings` before adding `--apply` to fill missing plugin keys. Existing values and arrays win; review conflicts manually. Do not commit personal plugin settings, backups or binaries.
+
+Live commands use the [official CLI](https://help.obsidian.md/cli), may start Obsidian, and require the registered vault to match the working directory. `plugins` never disables restricted mode or upgrades installed plugins. Installation is sequential, not transactional; re-audit after interruption. TaskNotes settings target 5.2.0; other versions require manual review. `obsidian-check` compares native task tables against disk; `obsidian-links 'My Vault' wiki/Topic.md` reads native links and backlinks.
+
+Place `type: task` notes directly under `work/tasks/`. Use the ID shown by `todo list all` (UUIDs accepted, filename stem if absent). `scheduled` places a task on the calendar independently of `planned_week`. Reports clip finished `timeEntries` to the local reporting period and count overlapping time once. Current properties are not a substitute for missing activity history.
+
+#### Minimal appearance and portable typography
+
+The `minimal` integration profile means no productivity plugins; `--theme minimal` is a separate opt-in. It adds Minimal, Nord in both modes, Minimal Theme Settings and Style Settings, a scoped CSS snippet, wide dashboards and an 80ch reading width. Use a registered vault name or absolute directory. Only font names and size are imported. Fontconfig checks are advisory; no font binaries, personal snippets, plugins or sync settings are copied.
+
+```sh
+iolaus-workspace appearance inspect --from Note
+iolaus-workspace init --profile recommended --theme minimal --fonts-from Note
+# After reviewing the file preview, repeat init with --apply.
+iolaus-workspace plugins 'My Vault' --profile recommended --theme minimal
+# Repeat the plugins command with --apply only after explicit approval.
+```
+
+`appearance export --from Note` prints portable JSON to stdout; save it privately and use `--font-pack FILE` instead of `--fonts-from`. On upgrades `--merge-settings` appends the typography snippet to the enabled list, preserving existing snippets. Existing font values and modified CSS are preserved; compare with `--show .obsidian/appearance.json` and `--show .obsidian/snippets/iolaus-typography.css`. Live theme activation can switch the current theme, requires Obsidian 1.14+ and leaves existing theme files in place.
 
 ## 6. Built-in Code Tools & Post-Edit Verification
 

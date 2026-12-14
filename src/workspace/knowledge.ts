@@ -1,4 +1,5 @@
 import type { Note } from "./notes"
+import { taskIdentity, taskKey } from "./tasks"
 
 type Kind = "task" | "knowledge" | "source"
 type Point<K extends Kind = Kind> = { readonly kind: K; readonly key: string }
@@ -43,6 +44,7 @@ export function knowledge(notes: Note[], args: string[]): string {
     throw new Error("Usage: knowledge lint | explore <id> | search <term> | impact <repo>")
   }
   const issues: string[] = []
+  const reserved = new Set<string>()
   const rows = notes.filter(n => /^(wiki\/.+|work\/tasks\/[^/]+)\.md$/.test(n.path) &&
     !["wiki/Index.md", "wiki/Log.md"].includes(n.path)).map(note => {
     const { path, data } = note
@@ -50,6 +52,7 @@ export function knowledge(notes: Note[], args: string[]): string {
     const issue = (message: string) => issues.push(`${path}: ${message}`)
     function list(field: string): string[] {
       const value = data[field]
+      if (kind === "task" && value == null) return []
       if (!Array.isArray(value)) {
         issue(`expected ${field}: string[]`)
         return []
@@ -59,7 +62,10 @@ export function knowledge(notes: Note[], args: string[]): string {
       return items
     }
     if (data.type !== kind) issue(`expected type: ${kind}`)
-    if (!text(data.id)) issue("missing or invalid id")
+    let id = text(data.id) ? data.id : path
+    if (kind === "task") {
+      id = taskIdentity(note, reserved).id
+    } else if (!text(data.id)) issue("missing or invalid id")
     const repos = list("repos")
     const links = list(kind === "knowledge" ? "related" : "knowledge")
     const outgoing: KnowledgePath[] = []
@@ -79,17 +85,16 @@ export function knowledge(notes: Note[], args: string[]): string {
       }
       for (const repo of repos) if (!covered.has(repo)) issue(`missing revision: ${repo}`)
     }
-    const id = text(data.id) ? data.id : path
     const title = text(data.title) ? ` ${data.title}` : ""
     const status = text(data.status) ? data.status : "?"
     const label = `${id}${title} [${status}] (${path})`
     return { note, kind, id, label, repos, links, outgoing, issue, incoming: [] as KnowledgePath[] } as const
   })
   const byPath = new Map(rows.map(row => [row.note.path, row]))
-  const ids = Map.groupBy(rows, row => row.id)
+  const ids = Map.groupBy(rows, row => taskKey(row.id))
   const targets = Map.groupBy(rows.filter(row => row.kind === "knowledge"), row => row.note.path.toLowerCase())
   for (const row of rows) {
-    if (ids.get(row.id)!.length > 1) row.issue(`ambiguous id: ${row.id}`)
+    if (ids.get(taskKey(row.id))!.length > 1) row.issue(`ambiguous id: ${row.id}`)
     for (const link of row.links) {
       const name = /^\[\[(wiki\/[^\[\]#|]+)(?:#[^\[\]|]+)?(?:\|[^\[\]]+)?\]\]$/.exec(link)?.[1]
       const matches = name && targets.get(name.toLowerCase().replace(/\.md$/, "") + ".md")
@@ -111,7 +116,7 @@ export function knowledge(notes: Note[], args: string[]): string {
       .map(row => row.label).join("\n") || "No matches"
   }
   const reverse = action === "impact"
-  const roots = reverse ? rows.filter(row => row.repos.includes(query)) : ids.get(query) ?? []
+  const roots = reverse ? rows.filter(row => row.repos.includes(query)) : ids.get(taskKey(query)) ?? []
   if (!reverse && roots.length !== 1) throw new Error(`${roots.length ? "Ambiguous" : "Unknown"} id: ${query}`)
   const seen = new Set(roots.map(row => row.note.path))
   const pending = roots.map(row => identity({ kind: row.kind, key: row.note.path })).reverse()

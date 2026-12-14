@@ -44,7 +44,7 @@ test("weekly snapshots use event dates across ISO years, not today's status", ()
   expect(report([reopened], "daily", ["risk"], "2027-01-05")).toContain("delayed")
 })
 
-test("manual drag requires explicit observation, not backdated completion", () => {
+test("manual status edit requires explicit observation, not backdated completion", () => {
   const note = add()
   note.data.status = "done"
   expect(todo([note], [], day)).toContain("reconcile")

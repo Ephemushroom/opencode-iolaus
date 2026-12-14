@@ -3,13 +3,44 @@ import guide from "./guide.md" with { type: "text" }
 import toSpec from "./to-spec.md" with { type: "text" }
 import toTickets from "./to-tickets.md" with { type: "text" }
 import toWiki from "./to-wiki.md" with { type: "text" }
+import { pluginFiles, type PluginID } from "./plugins"
 
-const taskOrder = ["note.title", "file.name", "note.priority", "note.project", "note.due", "note.planned_week"]
+const taskOrder = ["file.name", "note.title", "note.status", "note.priority", "note.scheduled", "note.due", "note.projects", "note.planned_week"]
 const taskFilters = { and: ['file.folder == "work/tasks"', 'file.ext == "md"', 'note.type == "task"'] }
-const thisWeek = 'note.planned_week == today().format("GGGG-[W]WW")'
-const board = {
-  type: "kanban", groupBy: { property: "note.status", direction: "ASC" }, order: taskOrder,
-  groupOrder: ["inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled"],
+const thisWeek = 'today().format("GGGG-[W]WW")'
+const open = ['note.status != "done"', 'note.status != "cancelled"']
+const scheduled = 'date(note.scheduled.toString().slice(0, 10))'
+const due = 'date(note.due.toString().slice(0, 10))'
+const table = { type: "table", order: taskOrder }
+
+function insights(tasks: boolean, knowledge: boolean) {
+  const content = ["# Workspace insights", "[[Home|Back to Home]] · Read-only Dataview queries. Use the native tables on Home without Dataview."]
+  if (tasks) content.push(`## Open work by project
+
+\`\`\`dataview
+TABLE WITHOUT ID key AS Project, length(rows) AS Open, rows.file.link AS Tasks
+FROM "work/tasks"
+WHERE type = "task" AND status != "done" AND status != "cancelled"
+GROUP BY choice(length(projects) > 0, projects[0], choice(project, project, "Unassigned"))
+\`\`\`
+
+## Blockers
+
+\`\`\`dataview
+TABLE title, priority, due, repos
+FROM "work/tasks"
+WHERE type = "task" AND status = "blocked"
+SORT due ASC
+\`\`\``)
+  if (knowledge) content.push(`## Knowledge to verify
+
+\`\`\`dataview
+TABLE domain, repos, last_verified
+FROM "wiki"
+WHERE type = "knowledge" AND (status != "verified" OR !last_verified OR !length(sources))
+SORT last_verified ASC
+\`\`\``)
+  return content.join("\n\n") + "\n"
 }
 
 function command(name: string, purpose: string) {
@@ -20,14 +51,20 @@ function skill(id: string, description: string, content: string) {
   return `---\nname: ${id}\ndescription: ${description}\ndisable-model-invocation: true\n---\n${content.trim()}\n`
 }
 
-export function scaffold(names: string[]): Record<string, string> {
+export function scaffold(names: string[], plugins: readonly PluginID[] = []): Record<string, string> {
   const modules = ["tasks", "reports", "knowledge", "lifecycle"]
   if (names.some(name => !modules.includes(name))) throw new Error(`Choose modules: ${modules.join(", ")}`)
   const enabled = new Set(names.length ? names : modules)
   if (enabled.has("reports")) enabled.add("tasks")
   if (enabled.has("lifecycle")) enabled.add("knowledge")
-  const files: Record<string, string> = { "Workspace.md": guide }
-  const home = ["# Engineering workspace", "[[Workspace|How to use this vault]]"]
+  if (!enabled.has("tasks") && plugins.includes("tasknotes")) throw new Error("TaskNotes requires the tasks or reports module")
+  const files: Record<string, string> = { "Workspace.md": guide, ...pluginFiles(plugins) }
+  const links = ["[[Workspace|Guide]]"]
+  const home = ["# Engineering workspace"]
+  if (plugins.includes("dataview")) {
+    files["views/Insights.md"] = insights(enabled.has("tasks"), enabled.has("knowledge"))
+    links.push("[[views/Insights|Insights]]")
+  }
   if (enabled.has("tasks")) {
     files[".opencode/commands/todo.md"] = command("todo", "Capture, schedule, reconcile or review a Home Repo task")
     files["templates/Task.md"] = `---
@@ -36,7 +73,9 @@ id: T-001
 title: Replace me
 status: inbox
 priority: normal
-project:
+projects: []
+scheduled:
+due:
 repos: []
 knowledge: []
 sources: []
@@ -49,12 +88,22 @@ activity: []
 ## Delivery evidence
 `
     files["views/Tasks.base"] = stringify({ filters: taskFilters, views: [
-      { name: "This week", ...board, filters: { and: [thisWeek] } },
-      { name: "All tasks", ...board },
-      { name: "Table", type: "table", order: [...taskOrder, "note.status", "note.completed"] },
-      { name: "Overdue", type: "table", order: taskOrder, filters: { and: ['note.due < today()', '!note.due.isEmpty()', 'note.status != "done"', 'note.status != "cancelled"'] } },
+      { name: "This week", ...table, filters: { or: [`note.planned_week == ${thisWeek}`, `!note.scheduled.isEmpty() && ${scheduled}.format("GGGG-[W]WW") == ${thisWeek}`] } },
+      { name: "All tasks", ...table },
+      { name: "Today", ...table, filters: { and: [...open, { or: ['note.status == "in-progress"', `!note.scheduled.isEmpty() && ${scheduled} == today()`, `!note.due.isEmpty() && ${due} <= today()`] }] } },
+      { name: "Overdue", ...table, filters: { and: [...open, '!note.due.isEmpty()', `${due} < today()`] } },
+      { name: "Blocked", ...table, filters: { and: ['note.status == "blocked"'] } },
     ] }, { aliasDuplicateObjects: false })
-    home.push("## This week\n\n![[views/Tasks.base#This week]]\n\n[[views/Tasks.base#All tasks|All tasks]] · [[views/Tasks.base#Overdue|Overdue]]")
+    links.push("[[views/Tasks.base#All tasks|All tasks]]", "[[views/Tasks.base#Overdue|Overdue]]", "[[views/Tasks.base#Blocked|Blocked]]")
+    if (plugins.includes("tasknotes")) {
+      files["views/TaskNotes.base"] = stringify({ filters: taskFilters, views: [
+        { name: "Open work", type: "tasknotesTaskList", order: taskOrder, filters: { and: open } },
+        { name: "Calendar", type: "tasknotesCalendar", showScheduled: true, showDue: true, showTimeEntries: true,
+          showPropertyBasedEvents: false, calendarView: "timeGridWeek", firstDay: 1 },
+      ] })
+      links.push("[[views/TaskNotes.base#Open work|TaskNotes]]", "[[views/TaskNotes.base#Calendar|Calendar]]")
+    }
+    home.push("## Today\n\n![[views/Tasks.base#Today]]", "## This week\n\n![[views/Tasks.base#This week]]")
   }
   if (enabled.has("reports")) {
     for (const name of ["daily", "weekly", "retro"]) {
@@ -98,6 +147,15 @@ related: []
       ["to-wiki", "Propose evidence-backed updates after delivery", toWiki],
     ]) files[`.agents/skills/${id}/SKILL.md`] = skill(id, description, body)
   }
+  home.splice(1, 0, links.join(" · "))
   files["Home.md"] = home.join("\n\n") + "\n"
+  if (plugins.includes("obsidian-minimal-settings")) {
+    for (const path of ["Home.md", "views/Insights.md"]) {
+      if (files[path]) files[path] = `---\ncssclasses: [wide, wide-page, table-100]\n---\n${files[path]}`
+    }
+    for (const path of ["templates/Knowledge.md", "templates/Task.md"]) {
+      if (files[path]) files[path] = files[path].replace("---\n", "---\ncssclasses: [engineering-document]\n")
+    }
+  }
   return files
 }

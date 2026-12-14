@@ -1,6 +1,6 @@
 import type { Note } from "./notes"
 
-const states = ["inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled"]
+const states = ["open", "inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled"]
 export const closed = (status: string) => status === "done" || status === "cancelled"
 
 export function date(value: string) {
@@ -38,21 +38,52 @@ export function escapeText(text: string) {
   return text.replace(/[\\`*_{}[\]<>#!|~$]/g, "\\$&")
 }
 
+export function timestamp(value: unknown) {
+  if (!line(value) || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(value)) return NaN
+  try { date(value.slice(0, 10)) } catch { return NaN }
+  return Date.parse(value)
+}
+
+function calendar(value: unknown) {
+  if (value == null || value === "") return undefined
+  if (!line(value)) throw new Error("Invalid task date")
+  if (!Number.isFinite(timestamp(value))) date(value)
+  return value.slice(0, 10)
+}
+
+export function taskIdentity(note: Note, reserved: Set<string>) {
+  const stem = /^work\/tasks\/([^/]+)\.md$/.exec(note.path)?.[1]
+  const id = note.data.id === "" ? stem : note.data.id ?? stem
+  if (!line(stem) || stem.startsWith(".") || stem.trim() !== stem || /[\\:*?"<>|#\[\]^]/.test(stem)
+    || !line(id) || (id !== stem && !/^[a-z0-9][a-z0-9_-]*$/i.test(id))) throw new Error(`Invalid task identity: ${note.path}`)
+  let number = 0
+  for (const key of new Set([taskKey(id), taskKey(stem)])) {
+    if (reserved.has(key)) throw new Error(`Invalid or duplicate task: ${note.path}`)
+    reserved.add(key)
+    if (/^t-\d+$/.test(key)) number = Math.max(number, Number(key.slice(2)))
+  }
+  if (!Number.isSafeInteger(number)) throw new Error(`Invalid task number: ${note.path}`)
+  return { stem, id, number }
+}
+
+export function taskKey(value: string) {
+  return value.normalize().toLowerCase().replace(/^t-0+(?=\d+$)/, "t-")
+}
+
 export function tasks(notes: Note[]) {
-  const ids = new Set<number>()
+  const ids = new Set<string>()
   return notes.filter(n => n.path.startsWith("work/tasks/")).map(note => {
-    const { id, title, status, planned_week, due, created, completed, activity = [] } = note.data
+    const { stem, id, number } = taskIdentity(note, ids)
+    const { status, planned_week, activity = [] } = note.data
+    const title = note.data.title === "" ? stem : note.data.title ?? stem
     const invalid = () => new Error(`Invalid or duplicate task: ${note.path}`)
-    if (note.data.type !== "task" || typeof id !== "string" || !/^T-\d+$/.test(id) || note.path !== `work/tasks/${id}.md`
+    if (note.data.type !== "task"
       || !line(title) || !line(status) || !states.includes(status) || !Array.isArray(activity)) throw invalid()
-    const number = Number(id.slice(2))
-    if (!Number.isSafeInteger(number) || ids.has(number)) throw invalid()
-    ids.add(number)
-    for (const value of [created, due, completed, note.data.started]) {
-      if (value == null) continue
-      if (!line(value)) throw invalid()
-      date(value)
-    }
+    const created = calendar(note.data.created) ?? calendar(note.data.dateCreated)
+    const due = calendar(note.data.due), scheduled = calendar(note.data.scheduled)
+    const legacy = calendar(note.data.completed), external = calendar(note.data.completedDate)
+    const completed = external ?? legacy
+    calendar(note.data.started)
     const optional = (v: unknown) => line(v) ? v : undefined
     if (planned_week != null) {
       if (!line(planned_week)) throw invalid()
@@ -71,10 +102,11 @@ export function tasks(notes: Note[]) {
     })
     const last = events.findLast(e => e.action !== "planned")
     const observed = last && /^reconciled(?: |$)/.test(last.detail) && (completed == null || (line(completed) && completed <= last.day))
-    const drift = last?.action !== status || (status === "done" ? completed !== last?.day && !observed : completed != null)
-    const label = `[[work/tasks/${id}|${id}]] ${escapeText(title)}`
+    const drift = !!(legacy && external && legacy !== external) || (!closed(status) && completed != null)
+      || !!last && (last.action !== status || (status === "done" && completed !== last.day && !observed))
+    const label = `[[work/tasks/${stem}|${id}]] ${escapeText(title)}`
     return { note, id, number, status, events, drift, label, activity: activity.map(String),
-      week: optional(planned_week), due: optional(due), created: optional(created) }
+      week: optional(planned_week), due, scheduled, created, completed }
   }).sort((a, b) => a.number - b.number)
 }
 
@@ -91,7 +123,7 @@ export function todo(notes: Note[], args: string[], today: string): string | Not
     if (!line(title) || !Number.isSafeInteger(next)) throw new Error("Invalid title or exhausted task IDs")
     const id = `T-${String(next).padStart(3, "0")}`
     return { path: `work/tasks/${id}.md`, body: "", data: { type: "task", id, title, status: "inbox", priority: "normal",
-      project: "", repos: [], knowledge: [], sources: [], created: today, activity: [`${today} inbox`] } }
+      project: "", projects: [], repos: [], knowledge: [], sources: [], created: today, activity: [`${today} inbox`] } }
   }
   if (!transitions.has(command) && !["plan", "schedule", "reconcile"].includes(command)) {
     const filter = command === "list" ? target ?? "open" : command
@@ -101,11 +133,11 @@ export function todo(notes: Note[], args: string[], today: string): string | Not
       if (filter === "all" || filter === t.status) return true
       if (filter === "drift") return t.drift
       if (closed(t.status)) return filter === "open" && t.drift
-      return filter === "open" || (filter === "week" && t.week === week) || (filter === "overdue" && !!t.due && t.due < today)
-        || (filter === "today" && (t.status === "in-progress" || (!!t.due && t.due <= today)))
+      return filter === "open" || (filter === "week" && (t.week === week || (t.scheduled && isoWeek(t.scheduled) === week))) || (filter === "overdue" && !!t.due && t.due < today)
+        || (filter === "today" && (t.scheduled === today || t.status === "in-progress" || (!!t.due && t.due <= today)))
     }).map(t => `- ${t.label} · ${t.status}${t.week ? ` · ${t.week}` : ""}${t.drift ? " · reconcile required" : ""}`).join("\n") || "No tasks."
   }
-  const task = all.find(t => t.id === target)
+  const task = target && all.find(t => taskKey(t.id) === taskKey(target))
   if (!task) throw new Error("Unknown task ID")
   const { note, status, events, drift } = task
   const detail = rest.join(" ").trim()
@@ -120,6 +152,7 @@ export function todo(notes: Note[], args: string[], today: string): string | Not
     return result
   }
   const next = transitions.get(command) ?? status
+  if (command === "reopen" && task.completed && task.completed > today) throw new Error("Future completion date")
   if (command !== "reconcile" && (closed(status) !== (command === "reopen") || (next === status && !["schedule", "defer"].includes(command))))
     throw new Error(`Invalid transition from ${status}`)
   const schedule = command === "schedule" || (command === "defer" && detail.includes("-W"))
@@ -131,10 +164,16 @@ export function todo(notes: Note[], args: string[], today: string): string | Not
   }
   result.data.status = next
   if (command === "start") result.data.started ??= today
-  if (next !== "done") delete result.data.completed
-  else if (command === "done") result.data.completed = today
-  else if (line(result.data.completed) && result.data.completed > today) throw new Error("Future completion date")
-  const suffix = command === "reconcile" ? `reconciled${detail ? ` ${detail}` : ""}` : schedule ? "" : detail
+  if (!closed(next)) {
+    delete result.data.completed
+    delete result.data.completedDate
+  } else if (command === "cancel") result.data.completedDate = today
+  else if (command === "done") result.data.completed = result.data.completedDate = today
+  else if (task.completed && task.completed > today) throw new Error("Future completion date")
+  else if (result.data.completedDate && result.data.completed && calendar(result.data.completed) !== task.completed)
+    throw new Error("Conflicting completion dates")
+  const marker = command === "reconcile" ? "reconciled" : command === "reopen" && !events.some(e => closed(e.action)) ? "reopened" : ""
+  const suffix = schedule ? "" : [marker, detail].filter(Boolean).join(" ")
   activity.push(`${today} ${next}${suffix ? ` ${suffix}` : ""}`)
   return result
 }

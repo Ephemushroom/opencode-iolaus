@@ -1,0 +1,16 @@
+{
+  "before": {
+    ".iolaus/iolaus.json": "f9b89bf4f9f789695b021bb7ef07f18913031e5c69065878652abe6cb8a06708",
+    ".config/opencode/opencode.json": "eab783ed8088f49ce7088993b695456e7490e4c58bf3d89bfe9b426d2f0422fe",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".claude-mem/settings.json": "05be700a0532af0e0770666c5c429cfd74fd5ed3c6fefd2abbfef5115b200adb"
+  },
+  "after": {
+    ".iolaus/iolaus.json": "f9b89bf4f9f789695b021bb7ef07f18913031e5c69065878652abe6cb8a06708",
+    ".config/opencode/opencode.json": "eab783ed8088f49ce7088993b695456e7490e4c58bf3d89bfe9b426d2f0422fe",
+    ".config/opencode/opencode.jsonc": "absent",
+    ".config/opencode/cli.json": "c4e56a15e305524f27368ca73f3b4c9befa5dd0e5f4b6f4b80e730bb5d9e0f9d",
+    ".claude-mem/settings.json": "05be700a0532af0e0770666c5c429cfd74fd5ed3c6fefd2abbfef5115b200adb"
+  }
+}

@@ -39,9 +39,9 @@ test("reconciling an observed completion preserves its recorded date and clears 
   const task = edit(undefined, "2026-12-01", "add", "Audit refunds")
   task.data.status = "done"
   task.data.completed = "2026-12-02"
-  const fixed = edit(task, "2026-12-20", "reconcile", "T-001", "board update")
+  const fixed = edit(task, "2026-12-20", "reconcile", "T-001", "manual update")
   expect(fixed.data.completed).toBe("2026-12-02")
-  expect(fixed.data.activity).toEqual(["2026-12-01 inbox", "2026-12-20 done reconciled board update"])
+  expect(fixed.data.activity).toEqual(["2026-12-01 inbox", "2026-12-20 done reconciled manual update"])
   expect(todo([fixed], ["drift"], "2026-12-20")).toBe("No tasks.")
   expect(report([fixed], "weekly", [], "2026-12-20")).toContain("observation")
   expect(edit(fixed, "2026-12-21", "reopen", "T-001").data.completed).toBeUndefined()
