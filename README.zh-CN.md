@@ -341,7 +341,7 @@ return { taskPreview, prunePreview }
 | 初始化后在 OpenCode 中使用 | 作用 |
 | --- | --- |
 | `/todo 核对退款规则`、`/todo schedule T-001 2026-W51`、`/todo start T-001`、`/todo done T-001 PR #21` | 每项工作对应 `work/tasks/` 下的一篇笔记，追加带日期的活动记录。它不是 worktree 绑定，也不是 Flow 节点。 |
-| `/todo week`、`/todo blocked`、`/todo drift` | 查看本周、阻塞和待核对事项。[原生 Kanban](https://help.obsidian.md/bases/views/kanban) 需 Obsidian 1.14+。拖卡只改 `status`；确认后用 `/todo reconcile T-001` 记录今天观察到的状态，不猜测完成时间。 |
+| `/todo week`、`/todo blocked`、`/todo drift` | 查看本周、阻塞和待核对事项。外部修改状态后，确认再用 `/todo reconcile T-001` 记录今天观察到的状态，不猜测完成时间。 |
 | `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
 | `@wiki ingest`、`ask`、`explore`、`refresh`、`lint` | 由 Agent 提炼、查询、增量核实知识，保留来源和各仓库版本。 |
 | `@to-spec`、`@to-tickets`、`@to-wiki` | 将已确认的决定写入 `.iolaus/plans/<slug>/`，交付后提出有证据的回写建议。不扩大规划者权限，不自动启动实施。 |
@@ -350,7 +350,38 @@ return { taskPreview, prunePreview }
 
 知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
 
-可选：`iolaus-workspace obsidian-check 'Vault 名称或 ID'` 通过[官方 Obsidian CLI](https://help.obsidian.md/cli) 核对 Vault 路径，并比对「全部任务」和「本周」两个看板与 Markdown 的卡片集合。只对已注册的目标 Vault 显式调用，可能启动桌面应用。其他命令均不依赖 Obsidian。
+#### Obsidian 集成预设
+
+`minimal`（CLI 默认）提供今日、本周、全部、阻塞和逾期五张原生表格。`recommended` 增加 [TaskNotes](https://github.com/callumalpass/tasknotes) 列表和日历、[Homepage](https://github.com/mirnovov/obsidian-homepage) 自动打开 Home.md，以及 [Dataview](https://github.com/blacksmithgu/obsidian-dataview) 项目统计、阻塞和待核实知识查询（`views/Insights.md`，仅 DQL）。自选组合时两条命令都使用 `--profile custom --plugins homepage,dataview` 等参数。TaskNotes 需要 tasks 模块。所有预设均可脱离插件使用 Markdown。
+
+```sh
+iolaus-workspace init --profile recommended                 # 离线预览
+iolaus-workspace init --profile recommended --apply         # 只补缺失文件，不安装插件代码
+iolaus-workspace plugins '我的库' --profile recommended      # 实机检查
+# 单独确认允许在指定库中运行第三方代码后：
+iolaus-workspace plugins '我的库' --profile recommended --apply
+iolaus-workspace obsidian-check '我的库'
+```
+
+仅支持标准 `.obsidian` 配置目录。升级时用 `init --profile recommended --show views/Tasks.base` 查看新版内容，同样核对 `Home.md`、`Workspace.md`，保留自定义改动。关闭库并备份设置后，先运行 `init --profile recommended --merge-settings` 预览，再加 `--apply` 只补插件配置缺失的键；已有值和数组不替换，冲突需手工确认。不要提交个人插件设置、备份或二进制文件。
+
+实机命令使用[官方 CLI](https://help.obsidian.md/cli)，可能启动桌面端，指定的已注册 Vault 必须与当前目录一致。`plugins` 不关闭受限模式，不升级已有插件。安装逐个执行，中断后需重新检查。TaskNotes 配置针对 5.2.0，其他版本需人工核对。`obsidian-check` 比对原生任务表与磁盘笔记；`obsidian-links '我的库' wiki/主题.md` 读取正向链接及反向引用。
+
+任务以 `type: task` 直接放在 `work/tasks/` 下。用 `todo list all` 显示的 ID 操作，支持 UUID，无 ID 时使用文件名去掉扩展名。`scheduled` 是日历安排，与 `planned_week` 独立。报告按本地周期裁剪已结束的 `timeEntries`，重叠时段只计一次。当前属性不能代替缺失的历史活动。
+
+#### Minimal 主题与字体继承
+
+`--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项，提供 Nord 明暗配色、Minimal Theme Settings、Style Settings、局部 CSS、宽幅首页和 80ch 阅读宽度。可以指定已注册的库名或绝对目录。只读取选定的字体名和字号，不复制字体文件、个人 CSS、插件或同步配置。Fontconfig 检查仅供参考。
+
+```sh
+iolaus-workspace appearance inspect --from Note
+iolaus-workspace init --profile recommended --theme minimal --fonts-from Note
+# 确认文件预览后，在上条 init 命令末尾追加 --apply。
+iolaus-workspace plugins '我的库' --profile recommended --theme minimal
+# 另行确认允许切换主题并运行社区插件，再在上条 plugins 命令末尾追加 --apply。
+```
+
+`appearance export --from Note` 向标准输出写入可移植 JSON，私下保存后可用 `--font-pack FILE` 代替 `--fonts-from`。升级时 `--merge-settings` 会在现有 CSS 启用列表末尾追加排版片段，不替换已有字体和自定义 CSS；可分别用 `--show .obsidian/appearance.json` 与 `--show .obsidian/snippets/iolaus-typography.css` 对比。主题激活需要 Obsidian 1.14+，会切换当前主题，不覆盖已安装主题的文件。
 
 ## 6. 内置代码工具与编辑后校验
 
