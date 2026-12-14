@@ -68,6 +68,12 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Live QA: `node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill` checks registration, attachment,
   user override precedence, ambient filtering, host isolation and cleanup.
 
+- `src/workspace/` owns the optional Markdown vault and standalone `dist/workspace.js` CLI, not runtime state.
+  `@wiki` is manual like `@homerepo`. `init` previews missing project commands, skills and views;
+  `--apply` creates only absent files. Keep task history distinct from dragged status, snapshots immutable,
+  typed links distinct from evidence of truth, and planning permissions unchanged. Live QA:
+  `node script/qa-homerepo-skill.mjs .iolaus/evidence/knowledge-workspace` after `bun run check:package`.
+
 - `homeRepo.inheritSkills` defaults on for verified dispatches to local references and linked worktrees.
   Keep `homerepo/skill-scope.ts` (execution, ancestry and live reference checks) separate from `skill-catalog.ts`
   (Home-local sources, target-native IDs win). OpenCode 2.5.1 ignores plugin skill/reference list location overrides;

@@ -1,0 +1,140 @@
+import type { Note } from "./notes"
+
+const states = ["inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled"]
+export const closed = (status: string) => status === "done" || status === "cancelled"
+
+export function date(value: string) {
+  const d = new Date(`${value}T00:00:00Z`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(+d) || d.toISOString().slice(0, 10) !== value)
+    throw new Error(`Invalid date: ${value}`)
+  return d
+}
+
+function shift(d: Date, days: number) {
+  return new Date(+d + days * 86400000).toISOString().slice(0, 10)
+}
+
+export function isoWeek(day: string) {
+  const d = date(day)
+  const thursday = shift(d, 4 - (d.getUTCDay() || 7))
+  const year = thursday.slice(0, 4)
+  const n = Math.floor((+date(thursday) - +date(`${year}-01-01`)) / 604800000) + 1
+  return `${year}-W${String(n).padStart(2, "0")}`
+}
+
+export function weekRange(week: string) {
+  if (!/^\d{4}-W\d{2}$/.test(week)) throw new Error(`Invalid ISO week: ${week}`)
+  const fourth = date(`${week.slice(0, 4)}-01-04`)
+  const start = shift(fourth, 1 - (fourth.getUTCDay() || 7) + 7 * (Number(week.slice(-2)) - 1))
+  if (isoWeek(start) !== week) throw new Error(`Invalid ISO week: ${week}`)
+  return [start, shift(date(start), 6)]
+}
+
+export function line(value: unknown): value is string {
+  return typeof value === "string" && !!value.trim() && !/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(value)
+}
+
+export function escapeText(text: string) {
+  return text.replace(/[\\`*_{}[\]<>#!|~$]/g, "\\$&")
+}
+
+export function tasks(notes: Note[]) {
+  const ids = new Set<number>()
+  return notes.filter(n => n.path.startsWith("work/tasks/")).map(note => {
+    const { id, title, status, planned_week, due, created, completed, activity = [] } = note.data
+    const invalid = () => new Error(`Invalid or duplicate task: ${note.path}`)
+    if (note.data.type !== "task" || typeof id !== "string" || !/^T-\d+$/.test(id) || note.path !== `work/tasks/${id}.md`
+      || !line(title) || !line(status) || !states.includes(status) || !Array.isArray(activity)) throw invalid()
+    const number = Number(id.slice(2))
+    if (!Number.isSafeInteger(number) || ids.has(number)) throw invalid()
+    ids.add(number)
+    for (const value of [created, due, completed, note.data.started]) {
+      if (value == null) continue
+      if (!line(value)) throw invalid()
+      date(value)
+    }
+    const optional = (v: unknown) => line(v) ? v : undefined
+    if (planned_week != null) {
+      if (!line(planned_week)) throw invalid()
+      weekRange(planned_week)
+    }
+    let previous = ""
+    const events = activity.map(raw => {
+      if (!line(raw)) throw invalid()
+      const [day, action, ...rest] = raw.split(" ")
+      date(day)
+      if (day < previous || (action !== "planned" && !states.includes(action))) throw invalid()
+      previous = day
+      const detail = rest.join(" ")
+      if (action === "planned") weekRange(detail)
+      return { day, action, detail }
+    })
+    const last = events.findLast(e => e.action !== "planned")
+    const observed = last && /^reconciled(?: |$)/.test(last.detail) && (completed == null || (line(completed) && completed <= last.day))
+    const drift = last?.action !== status || (status === "done" ? completed !== last?.day && !observed : completed != null)
+    const label = `[[work/tasks/${id}|${id}]] ${escapeText(title)}`
+    return { note, id, number, status, events, drift, label, activity: activity.map(String),
+      week: optional(planned_week), due: optional(due), created: optional(created) }
+  }).sort((a, b) => a.number - b.number)
+}
+
+const transitions = new Map(Object.entries({ start: "in-progress", done: "done", reopen: "ready", review: "review",
+  block: "blocked", cancel: "cancelled", defer: "backlog" }))
+
+export function todo(notes: Note[], args: string[], today: string): string | Note {
+  const week = isoWeek(today)
+  const all = tasks(notes)
+  const [command = "list", target, ...rest] = args
+  if (command === "add") {
+    const title = args.slice(1).join(" ").trim()
+    const next = (all.at(-1)?.number ?? 0) + 1
+    if (!line(title) || !Number.isSafeInteger(next)) throw new Error("Invalid title or exhausted task IDs")
+    const id = `T-${String(next).padStart(3, "0")}`
+    return { path: `work/tasks/${id}.md`, body: "", data: { type: "task", id, title, status: "inbox", priority: "normal",
+      project: "", repos: [], knowledge: [], sources: [], created: today, activity: [`${today} inbox`] } }
+  }
+  if (!transitions.has(command) && !["plan", "schedule", "reconcile"].includes(command)) {
+    const filter = command === "list" ? target ?? "open" : command
+    if (args.length > (command === "list" ? 2 : 1) || ![...states, "open", "all", "today", "week", "overdue", "drift"].includes(filter))
+      throw new Error("Invalid task filter or arguments")
+    return all.filter(t => {
+      if (filter === "all" || filter === t.status) return true
+      if (filter === "drift") return t.drift
+      if (closed(t.status)) return filter === "open" && t.drift
+      return filter === "open" || (filter === "week" && t.week === week) || (filter === "overdue" && !!t.due && t.due < today)
+        || (filter === "today" && (t.status === "in-progress" || (!!t.due && t.due <= today)))
+    }).map(t => `- ${t.label} · ${t.status}${t.week ? ` · ${t.week}` : ""}${t.drift ? " · reconcile required" : ""}`).join("\n") || "No tasks."
+  }
+  const task = all.find(t => t.id === target)
+  if (!task) throw new Error("Unknown task ID")
+  const { note, status, events, drift } = task
+  const detail = rest.join(" ").trim()
+  if (rest.length && !line(detail)) throw new Error("Invalid detail")
+  if ((events.at(-1)?.day ?? "") > today || (task.created && task.created > today)) throw new Error("Future task history")
+  if (drift !== (command === "reconcile")) throw new Error(drift ? "Reconcile status first" : "Already reconciled")
+  const activity = [...task.activity]
+  const result: Note = { ...note, data: { ...note.data, activity } }
+  if (command === "plan") {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(detail)) throw new Error("Invalid plan slug")
+    result.data.plan = detail
+    return result
+  }
+  const next = transitions.get(command) ?? status
+  if (command !== "reconcile" && (closed(status) !== (command === "reopen") || (next === status && !["schedule", "defer"].includes(command))))
+    throw new Error(`Invalid transition from ${status}`)
+  const schedule = command === "schedule" || (command === "defer" && detail.includes("-W"))
+  if (schedule) {
+    weekRange(detail)
+    result.data.planned_week = detail
+    activity.push(`${today} planned ${detail}`)
+    if (command === "schedule") return result
+  }
+  result.data.status = next
+  if (command === "start") result.data.started ??= today
+  if (next !== "done") delete result.data.completed
+  else if (command === "done") result.data.completed = today
+  else if (line(result.data.completed) && result.data.completed > today) throw new Error("Future completion date")
+  const suffix = command === "reconcile" ? `reconciled${detail ? ` ${detail}` : ""}` : schedule ? "" : detail
+  activity.push(`${today} ${next}${suffix ? ` ${suffix}` : ""}`)
+  return result
+}

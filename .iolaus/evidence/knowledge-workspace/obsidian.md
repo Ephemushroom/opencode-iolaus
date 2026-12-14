@@ -1,0 +1,10 @@
+# Native board check · 2026-12-14 · PASS
+
+Obsidian 1.15.1 (installer 1.15.1), macOS. Bundled workspace CLI SHA-256 `19a27f80fa36c18801881c9332ebc4517038242dc8ae5043080e05d6104e9d8e`; `views/Tasks.base` SHA-256 `454387237603ad806fd8a677fc3cb3dccb0e7be6522a8a01dfb5e968b3e83a83` on a fresh install from the unpacked tarball, `328859b8475e55e5469b44bcff7d2da2130a925175e858d607a560bb3f43385a` after desktop interaction. Initialization preserves modified views.
+
+Used a disposable `IolausWorkspaceQA` vault, temporary Obsidian `--user-data-dir`, regular OS home. The first attempt with a redirected home prompted for Keychain and was stopped without resetting it. Only the test profile's CLI toggle was enabled; skipped PATH registration. No persistent vault added. `obsidian version` started the normal desktop client; it was left running.
+
+1. Ran `init --apply`, `todo add 本周核对退款规则`, `todo schedule T-001 2026-W51`, `todo start T-001`, `todo add 未排期`, `weekly report --save` with the packaged helper in the empty QA root.
+2. `obsidian vault=IolausWorkspaceQA vault info=path` matched the temporary root. `obsidian-check IolausWorkspaceQA` returned `All tasks: 2 matching notes` and `This week: 1 matching notes`. `base:query path=views/Tasks.base view="This week" format=paths` returned only `work/tasks/T-001.md`; the Journal Snapshots view returned `journal/weekly/2026-W51.md`. Needs review and Overdue were empty. `unresolved total` returned 0.
+3. In the native This week Kanban, dragged T-001 from in-progress to blocked with a pointer. `obsidian vault=IolausWorkspaceQA property:read name=status path=work/tasks/T-001.md` returned `blocked`. `todo drift` flagged T-001. After `todo reconcile T-001 'QA drag'`, `weekly risk` showed the blocker and warned that reconciliation was an observation, not the transition date. The activity list retained inbox, planned, in-progress and `2026-12-14 blocked reconciled QA drag`. Board path checks still passed.
+4. Closed the QA browser connection and stopped the QA-only process. Verified process and listener gone; removed the disposable vault and profile. No personal notes queried or changed.

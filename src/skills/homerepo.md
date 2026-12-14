@@ -56,6 +56,9 @@ If `tools.homerepo` is disabled (`homeRepo: false`), unavailable, or returns `co
   - **Excluded:** list legacy repos, backups, large data dirs, and unselected `*-wt/` containers in `AGENTS.md`; inspect/edit only on explicit request.
 - **Memory (`claude-mem`):** Iolaus owns no cross-session memory. If `~/.claude-mem/settings.json` exists, inspect project-naming settings only. Generic basenames (`home`, `workspace`, `hub`) collide in `path` mode; prefer `<domain>-home` or a separately approved `CLAUDE_MEM_PROJECT_ENVIRONMENTS` entry preserving existing entries: `{ "name": "<domain>-home", "patterns": ["~/<relative-path>/**"] }`. Never flip `CLAUDE_MEM_PROJECT_NAME_SOURCE` to `"git-remote"` on an existing path-named DB (splits views/sidebars, breaks on remote/org renames, cached per Worker until restart).
 
+### 1.4 Optional knowledge workspace
+Inspect `Workspace.md`, `Home.md`, `views/*.base`, `.opencode/commands/`, `.agents/skills/` and existing vault boundaries. In an opted-in workspace include read-only `wiki lint` and `todo drift` findings in audit when available; distinguish missing evidence from clean results. Never initialize during audit.
+
 **Step 1 exit:**
 - **`audit`:** report reference reachability, health/stale bindings, policy gaps (Section 2.1), skill/link collisions, ancestor conflicts, and baseline/worktree findings — then **stop**.
 - **`init`:** confirm Round 1 boundaries (path/name, personal vs team, tiers, `@root`/WIP handling).
@@ -105,6 +108,8 @@ Bucket audited skills as shared, duplicate, repo-specific, or globally coupled:
 - **Reference MCP:** defaults to `referenceMcp: "remote-only"` in `IOLAUS_HOME/iolaus.json` (`"all"` allows local commands; `false` disables; existing names win). Separate approval required to change.
 
 ### 2.3 Optional Baselines (only when matching repos exist)
+Offer the Home root as one Markdown/Obsidian vault. For selected modules attach `@wiki init` (or load `wiki` by ID if allowed) and include its `init` preview, command and skill collisions, and `.obsidian/workspace*.json` exclusions in Step 3. Modules: `knowledge`, `tasks` (Bases Kanban), `reports` (includes tasks), `lifecycle` (includes knowledge). Only apply approved missing files in Step 4 after separate project skill approval; preserve user definitions. Verify `Workspace.md`, generated views, local commands and the lint/drift checks. Add a short pointer in the approved Home guidance: consult relevant wiki topics and verify sources before planning; after delivery propose `@to-wiki` updates. No extra database or desktop app is required.
+
 Reuse installed equivalents and verify additions introduce no unintended collisions:
 - **Frontend & Design:** baseline `<home>/DESIGN.md` (or `docs/design/DESIGN.md`), customized from existing design systems and linked from `AGENTS.md` (resolvable from sibling repos). Curated `emilkowalski/skills` subset (`emil-design-eng`, `animate`, `prototype`, `mobile-native`, `break-ui`, `fix-layout-shift`, `learn-taste`):
   `npx skills@latest add emilkowalski/skills --skill emil-design-eng animate break-ui --agent opencode`
