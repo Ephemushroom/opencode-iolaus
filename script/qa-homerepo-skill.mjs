@@ -108,10 +108,10 @@ try {
     }
     return { entry, api }
   }
-  const prompt = async (api, name, agent, skills) => {
+  const prompt = async (api, name, agent, skills, text = "Inspect the current task without tools.") => {
     active = name; captured = undefined
     const session = (await api("POST", "/api/session", { agent, model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
-    await api("POST", `/api/session/${session}/prompt`, { text: "Inspect the current task without tools.", delivery: "queue", ...(skills ? { skills } : {}) })
+    await api("POST", `/api/session/${session}/prompt`, { text, delivery: "queue", ...(skills ? { skills } : {}) })
     await api("POST", `/api/experimental/session/${session}/wait`)
     const request = await until(() => captured?.name === name && captured, name)
     const traces = readFileSync(join(evidence, "trace.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line))
@@ -153,9 +153,13 @@ try {
     assert.ok(!request.instructions.includes(homerepo.content))
     checks.push({ name: `${agent} ambient filtering`, verdict: "PASS", session: request.session, automaticInHostAndAgent: true, manualAbsent: true })
   }
-  const explicit = await prompt(builtin.api, "explicit-homerepo", "sisyphus", [{ id: "homerepo" }])
-  assert.ok(explicit.all.includes(homerepo.content))
-  checks.push({ name: "explicit skill attachment", verdict: "PASS", session: explicit.session, completeBodyDelivered: true })
+  for (const intent of ["init", "audit", "upgrade"]) {
+    const text = `${intent} QA_${intent}_REQUEST`
+    const explicit = await prompt(builtin.api, `explicit-homerepo-${intent}`, "sisyphus", [{ id: "homerepo" }], text)
+    assert.ok(explicit.all.includes(text))
+    assert.ok(explicit.all.includes(homerepo.content))
+    checks.push({ name: "explicit skill attachment", intent, verdict: "PASS", session: explicit.session, completeBodyDelivered: true })
+  }
   isolate(builtin.entry.server, "builtin")
   await stop(builtin.entry)
   userSkill(project, "homerepo", "disable-model-invocation: true", "USER_HOMEREPO_OVERRIDE")
@@ -197,7 +201,7 @@ cleanup.hostConfigUnchanged = Object.keys(before).every((path) => before[path] =
 save("host-state.json", { before, after })
 if (!Object.values(cleanup).every(Boolean)) failure ??= "sandbox cleanup or host config isolation failed"
 const receipt = { verdict: failure ? "FAIL" : "PASS", failure, version, binary,
-  command: "node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill",
+  command: `node script/qa-homerepo-skill.mjs ${relative(root, evidence)}`,
   checks, errors, cleanup, pluginSha256: digest(join(root, "dist/index.js")),
   limitations: ["Local mock provider verifies host-delivered skill content and visibility, not external model compliance with the interactive workflow."] }
 save("receipt.json", receipt)

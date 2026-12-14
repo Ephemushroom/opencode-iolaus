@@ -227,7 +227,7 @@ await tools.flow.start({
 | --- | --- | --- |
 | 全局 / 侧边栏 | `<leader>d`（或命令面板） | 打开当前活跃或待处理的 Flow 详情，或打开 **All Flows** 列表（`Iolaus Flow: show details` / `Iolaus Flow: all flows`） |
 | 全局 / 侧边栏 | `<leader>h`（或命令面板 / 侧边栏） | 按需打开 **Home Repo Worktrees** 弹窗（`Iolaus Home Repo: worktrees`；仅在存在本地引用仓库时于侧边栏显示 `⎇ Worktrees` 入口） |
-| Home Repo 弹窗 | `j` / `k`（或 `↑` / `↓`）、`f`、`r`、`u` | 选择工作树/过期绑定、循环筛选（`All` / `Warnings` / `Bound`）、刷新实时 Git + DB 状态（`r`），或仅解绑元数据（`u`，不改动 Git 或文件） |
+| Home Repo 弹窗 | `j` / `k`（或 `↑` / `↓`）、`PgUp` / `PgDn`、`d`、`[` / `]`、`f`、`r`、`u`、`?` | 选择行、开关详情（`d`）、滚动详情（`[` / `]`）、循环筛选（`All` / `Warnings` / `Bound`）、刷新实时 Git + DB 状态（`r`）、仅解绑元数据（`u`，不改动文件）或打开图例（`?`） |
 | 侧边栏 / 输入栏 | 点击运行项或节点 | 打开 Flow 弹窗（点击侧边栏节点会直接展开对应节点详情） |
 | All Flows 列表 | `j` / `k`（或 `↑` / `↓`）、`PgUp` / `PgDn` | 上下选择运行项 / 半页滚动 |
 | All Flows 列表 | `Enter` / `o` | 打开所选运行项 |
@@ -266,26 +266,46 @@ await tools.flow.start({
   - 创建前先预检所有目标，在 `iolaus.db` 中认领，并在执行期间依据持久化目标清单重新校验。工单选择器强制约束路由；`.iolaus/plans/<plan>/spec.md` 保留人类上下文，不覆盖检出目标。
   - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各仓库创建并管理 PR。交付保留借用的 worktree，仅移除创建的交付 worktree；多仓库清理等待所有交付步骤完成。
 - **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
-- **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 即可盘点并初始化/审计 Home Repo（含可选的前端/设计与 PostgreSQL/DBA 基线检查）。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
+- **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 并附带意图提示——`@homerepo init`、`@homerepo audit` 或 `@homerepo upgrade`（已有 Home Repo 默认走只读 `audit`）——即可初始化、审计或升级 Home Repo 治理、worktree 策略、共享技能以及可选的前端/设计与 PostgreSQL/DBA 基线。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
 - **共享项目技能**：将技能放在 `<home>/.agents/skills/<id>/SKILL.md`。Flow 或 `/start-work` 派发到本地引用仓库及其关联 worktree 的子会话（含嵌套子代理）无需切换目录，直接调用 `skill({ id: "<id>" })`。Home 内的 `.opencode/skills` 和 `.claude/skills` 也支持继承。目标环境已有的同名技能（含全局技能）优先；仅限手动调用的技能不会出现在模型的技能清单中。调用遵循目标会话的 `skill` 权限，配套文件按原技能目录解析，读取仍需相应文件权限。
 
 继承关系取决于派发会话。单独打开同一 worktree 不会引入 Home 技能。Iolaus 查询当前已加载的 Home 的 OpenCode 注册表，不复制文件，也不全局安装。无法核实来源或本地引用关系时，仅保留原生技能。把 `homeRepo.inheritSkills` 设为 `false` 可以单独关闭继承，保留 Home Repo 工具。此功能不传递 Home 的指令文件、环境变量或 MCP 配置，关闭后也不会抹去会话历史中已加载的内容。
 
-内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供 `status`、`resolve`、`create`、`bind`、`unbind`。仓库身份、本地引用、任务绑定及创建凭证持久化至 `IOLAUS_HOME/iolaus.db`，替代临时本地 Markdown 台账。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
+内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供 8 个工具：`status`、`resolve`、`create`、`create_set`、`bind`、`unbind`、`remove` 与 `prune`。仓库身份、本地引用、任务绑定、worktree 集合及创建凭证持久化至 `IOLAUS_HOME/iolaus.db`，替代临时本地 Markdown 台账。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
 
-- `status` 返回仓库、worktree、绑定记录组成的有界 `items` 页，后续页通过 `nextCursor` 获取，翻页时保持过滤条件不变。各页是实时观察而非冻结快照；仅 `dirtyOnly: true` 检查脏文件计数，绑定记录始终包含 `stale`。
+- `status` 返回仓库、worktree、绑定及活跃 `worktree_set` 记录组成的有界 `items` 页，后续页通过 `nextCursor` 获取，翻页时保持过滤条件不变。各页是实时观察而非冻结快照；传入 `includeHealth: true` 可获取生产分支偏移、脏文件计数与 Worktrunk 就绪态；单独传入 `dirtyOnly: true` 仅过滤脏检出目录，不包含基线偏移与 Worktrunk 健康信息（除非同时传 `includeHealth: true`）；`tag` 按配置的仓库标签过滤。绑定记录始终包含 `stale`。
 - `resolve` 按分支、绝对检出路径或绑定选择器解析目标；缺失、有歧义或陈旧的目标会失败，不会悄悄改选其他目录。
-- `create` 要求主题分支（如 `task/fix`），依次使用显式 `baseRef`、配置的 `origin/<prodBranch>` 或无歧义的 origin 默认分支，不隐式采用当前 `HEAD`。仅 `fetch: true` 会先获取 origin。可选 `slug` 指定 `containerDir` 下的目录名；否则由分支转小写、斜杠替换为连字符并截取至 64 字符。预留及未确认的创建记录保留在 `iolaus.db`。
+- `create` 要求主题分支（如 `task/fix`），依次使用显式 `baseRef`、配置的 `origin/<prodBranch>` 或无歧义的 origin 默认分支，不隐式采用当前 `HEAD`。仅 `fetch: true` 会先获取 origin。可选 `slug` 指定 `containerDir` 下的目录名；否则由分支转小写、斜杠替换为连字符并截取至 64 字符。传入 `hydrate: false` 可跳过单次 Worktrunk 加速。预留及未确认的创建记录保留在 `iolaus.db`。
+- `create_set` 为单个 `task` 按 `repos`（1–16 个）和/或配置的 `tag` 协同创建同级 worktree，并在 `includeDependents: true` 时沿反向 `dependsOn` 边自动扩展依赖方。它会在加速前原子激活任务绑定，并返回可直接传给 Flow 节点的 `flowTargets`（每项含 `directory`，匹配本地引用时附带 `reference`；传入 Flow 时省略 `worktree: true`）。创建失败时仅回滚经核实未改动的成员并报告 `unresolved` 路径。
 - `bind` 对同一检出目录幂等，改绑需要 `replace: true`；`unbind` 必须提供匹配的 `expectedPath` 和 `expectedBranch`。
+- `remove` 删除单个受管 linked worktree 或预检并移除整个 `task` 集合/绑定（`dryRun` 默认为 `false`，先用 `dryRun: true` 预览）。安全模式（`branchPolicy: "safe"`）仅在实时 `origin` 引用能证明提交可达时才删除未合并分支（因此即使 `dryRun: true` 也可能查询远端 `origin`）。`prune` 默认 `dryRun: true`，用于预览孤立凭证与陈旧绑定；批量清理已合并且超过 `minAgeHours`（默认 `24` 小时）的 worktree 需显式启用 `includeMerged: true`。主工作树、锁定、当前调用会话所在、集合准备中及计划占用的检出目录均不可删除；共置 `.jj` 仓库禁用 Git 创建与清理。
 - 会话目录之外的读取需要显式 `external_directory` 权限，变更还需检出目录的 `edit` 权限。规划会话、未绑定或协调态 Atlas、受调度 Flow 子节点及其后代不能变更 worktree 或绑定；规划会话也不能编排 `worktree: true` 节点。
 
-可在全局 `IOLAUS_HOME/iolaus.json` 配置可选仓库策略，通过 `homeRepo.homes[]` 按 Home Repo 分组：
+```javascript
+// 1. 获批后协同创建多仓集合，并按返回结果核对目标身份
+const set = await tools.homerepo.create_set({
+  task: "billing-v2", branch: "feat/billing-v2",
+  tag: "core", includeDependents: true, fetch: true
+})
+if (!set.ok) return set
+return { setID: set.setID, flowTargets: set.flowTargets }
+```
+
+```javascript
+// 2. 交付后单独调用预览清理（remove 的 dryRun 仍可能查询实时 origin）
+const taskPreview = await tools.homerepo.remove({ task: "billing-v2", dryRun: true })
+const prunePreview = await tools.homerepo.prune({ includeMerged: true }) // dryRun 默认为 true
+return { taskPreview, prunePreview }
+```
+
+可在全局 `IOLAUS_HOME/iolaus.json` 配置可选仓库策略与 Worktrunk 加速，通过 `homeRepo.homes[]` 按 Home Repo 分组：
 
 ```json
 {
   "homeRepo": {
     "enabled": true,
     "inheritSkills": true,
+    "worktrunk": { "mode": "copy-ignored", "requireInclude": true, "timeoutMs": 60000 },
     "homes": [
       {
         "root": "/abs/home-repo",
@@ -295,7 +315,15 @@ await tools.flow.start({
             "prodBranch": "main",
             "integrationBranch": "origin/dev",
             "containerDir": "../service-wt",
-            "guardIntegrationAncestry": true
+            "guardIntegrationAncestry": true,
+            "worktrunk": "copy-ignored",
+            "tags": ["core", "billing"]
+          },
+          {
+            "path": "../web",
+            "prodBranch": "main",
+            "tags": ["core"],
+            "dependsOn": ["service"]
           }
         ]
       }
@@ -304,7 +332,7 @@ await tools.flow.start({
 }
 ```
 
-每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`、`integrationBranch`、`containerDir`、`guardIntegrationAncestry` 均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
+每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`（短分支名）、`integrationBranch`（短分支名或 `origin/<branch>`）、`containerDir`、`guardIntegrationAncestry`、`worktrunk`（`false | "off" | "copy-ignored" | "hooks"`）、`tags` 与 `dependsOn`（别名或路径）均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。可选 `homeRepo.worktrunk` 仅在全新原生 Git 创建完成后执行（缺失 `wt`、超时或钩子失败均不影响 Git 创建结果），默认采用 `copy-ignored` 且 `requireInclude: true`（需要 `.worktreeinclude`），且绝不自动放行 Worktrunk 钩子审批。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
 
 ## 6. 内置代码工具与编辑后校验
 
@@ -341,7 +369,7 @@ await tools.flow.start({
 | `gh` | `boolean` | `true` | 当 `gh` 已认证登录时注册只读 GitHub 工具。`multimodal-looker` 无权使用。 |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
-| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo 同步/工具及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Home Repo 同步/工具、Worktrunk 加速及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |

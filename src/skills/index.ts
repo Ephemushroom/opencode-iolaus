@@ -10,7 +10,7 @@ export function homerepoSkill(): Skill.Info {
   return Skill.Info.make({
     id: Skill.ID.make(HOMEREPO_SKILL_ID),
     name: Skill.Name.make("Home Repo"),
-    description: "Bootstrap or audit a multi-repo Home Repo, with optional frontend/design and PostgreSQL/DBA setup.",
+    description: "Initialize, audit, or upgrade a multi-repo Home Repo (@homerepo init | audit | upgrade), covering native worktree governance, shared skills, and optional frontend/design or PostgreSQL/DBA setup.",
     autoinvoke: false,
     path: Skill.Info.fields.path.make("skill://homerepo/SKILL.md"),
     content: homerepoMd.trim(),
