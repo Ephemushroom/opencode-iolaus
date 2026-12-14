@@ -48,7 +48,8 @@ const capabilities = (protocol: "kitty" | "sixel" | "plain", tmux = false) => re
 }))
 const inspect = async (protocol: "kitty" | "sixel") => {
   const images = renderedImages()
-  assert.equal(images.length, badges().length + 2)
+  assert.equal(images.length, badges().length + 3)
+  assert.equal(images[badges().length + 1].width, 2, "Composer clock between kind and progress")
   for (const [index, image] of images.entries()) {
     await image.loadPromise
     assert.ok(image.source instanceof NativeImage)
@@ -132,7 +133,7 @@ try {
   broken.onError?.(new Error("QA image load failure"))
   await setup.flush()
   assert.match(setup.captureCharFrame(), /◈ Flow/, "image error restores text")
-  assert.equal(renderedImages().length, badges().length + 1)
+  assert.equal(renderedImages().length, badges().length + 2)
   capabilities("kitty", true)
   await setup.flush()
   assert.equal(renderedImages().length, 0)
@@ -152,7 +153,8 @@ try {
     assert.ok(images.slice(0, count).every((image) => image === images[0]), "large refreshes share identical badge images")
     listeners.push(events.map((event) => renderer.listenerCount(event)))
   }
-  assert.ok(listeners.every((counts) => counts.every((count, index) => count === before[index] + (index === 0 ? 2 : 1))), JSON.stringify(listeners))
+  // Capsule and clock geometry each have one shared subscription, plus rounded-cap detection.
+  assert.ok(listeners.every((counts) => counts.every((count, index) => count === before[index] + (index === 0 ? 3 : 2))), JSON.stringify(listeners))
   setShown(false)
   await setup.flush()
   await renderer.idle()

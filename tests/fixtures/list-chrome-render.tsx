@@ -185,6 +185,39 @@ try {
       }
     }
   }
+  setShortcuts(["alt+j z"])
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /▱ All flows .12. +alt\+j +z +›/)
+  setShortcuts(["ctrl+x d"])
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 17, height: renderer.terminalHeight * 44 }) })
+  renderer.emit("capabilities", renderer.capabilities)
+  await setup.flush()
+  await setup.mockMouse.moveTo(4, 10)
+  await setup.flush()
+  const idleNav = descendants(renderer.root).find((node): node is ImageRenderable => node instanceof ImageRenderable && node.y === 11)!
+  const idleBounds = [idleNav.x, idleNav.y, idleNav.width, idleNav.height]
+  await setup.mockMouse.moveTo(93, 11)
+  await setup.flush()
+  const nav = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable && node.y === 11)
+  assert.equal(nav.length, 1)
+  assert.deepEqual([nav[0].x, nav[0].y, nav[0].width, nav[0].height], idleBounds)
+  assert.equal(nav[0].x, 0)
+  assert.equal(nav[0].width, 94)
+  await nav[0].loadPromise
+  assert.equal(nav[0].image!.raw().width, 94 * 17)
+  await setup.mockMouse.click(93, 11, MouseButtons.RIGHT)
+  assert.equal(entryClicks, 1)
+  await setup.mockMouse.click(93, 11)
+  assert.equal(entryClicks, 2)
+  for (const image of nav) image.onError?.(new Error("QA navigation image failure"))
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /▱ All flows .12. +ctrl\+x +d +›/)
+  assert.ok(!descendants(renderer.root).some(node => node instanceof ImageRenderable && node.y === 11))
+  setWidth(34); setShortcuts(["ctrl+shift+中 z"])
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /All flows .12. +ctrl\+shift\+中 z +›/)
+  setWidth(94); setShortcuts(["ctrl+x d"])
+  await setup.flush()
   const brokenRow = renderer.root.findDescendantById("dag-list-run-flow")!
   const broken = descendants(brokenRow).find((node): node is ImageRenderable => node instanceof ImageRenderable)!
   broken.onError?.(new Error("QA image load failure"))

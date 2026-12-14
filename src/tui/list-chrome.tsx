@@ -1,4 +1,6 @@
 import type { Context } from "@opencode/plugin/tui/context"
+import { RGBA } from "@opentui/core"
+import { NavigationRow } from "./navigation-row"
 import { For, Show, createMemo, createSignal } from "solid-js"
 import { Capsule, roundedCapsuleSupport } from "./capsule"
 import { measureCellWidth } from "./measure"
@@ -133,22 +135,36 @@ export function HomeRepoEntry(props: {
 
 function NavigationEntry(props: {
   readonly context: Context; readonly theme: DagTheme; readonly onOpen: () => void
-  readonly icon: string; readonly label: string; readonly command: string; readonly count: number
+  readonly icon: string; readonly label: "All flows" | "Worktrees"; readonly command: string; readonly count: number
 }) {
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(0)
+  const [cols, setCols] = createSignal(0)
   const rounded = roundedCapsuleSupport(props.context.renderer)
-  const background = () => hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
+  const light = () => props.context.themeMode === "light"
+  const background = createMemo(() => hovered() ? RGBA.fromHex(light() ? "#e5e7e8" : "#303438") : props.theme.background?.base)
   const surface = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
+  const layers = () => props.icon === "▱"
+  const accent = createMemo(() => {
+    const colors = light() ? (hovered() ? ["#4b3187", "#145e91"] : ["#63518d", "#3e698a"])
+      : (hovered() ? ["#d8c5ff", "#b0dfff"] : ["#bdaee8", "#96c6e3"])
+    return calibrateColor(RGBA.fromHex(colors[layers() ? 0 : 1]), surface(), props.context.themeMode)
+  })
+  const count = createMemo(() => capsuleColors(surface(), props.context.themeMode, "neutral"))
   const shortcut = () => props.context.keymap.shortcuts(props.command).find(Boolean)
-  return <box width="100%" height={1} flexDirection="row" backgroundColor={background()}
+  return <box id={`nav-${props.command}`} width="100%" height={1} flexDirection="row" backgroundColor={background()} onSizeChange={function () { setCols(this.width) }}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) props.onOpen() }}>
-    <text flexShrink={0} fg={surface().text.muted}>{`${props.icon} `}</text>
-    <text flexShrink={0} fg={surface().text.base}>{`${props.label} `}</text>
-    <Capsule text={String(props.count)} rounded={rounded()} surface={background()} {...capsuleColors(surface(), props.context.themeMode, "neutral")} />
-    <box flexDirection="row" flexGrow={1} flexBasis={0} minWidth={0} marginLeft={1} justifyContent="flex-end" onSizeChange={function () { setWidth(this.width) }}>
-      <Show when={shortcut()}>{(keys) => <ShortcutKeys context={props.context} theme={surface()} shortcut={keys()} maxWidth={width()} />}</Show>
-    </box>
-    <text flexShrink={0} fg={surface().text.muted}> ›</text>
+    <NavigationRow renderer={props.context.renderer} mode={props.context.themeMode} label={props.label} count={props.count}
+      hovered={hovered()} panel={props.theme.background?.base} theme={surface()} accent={accent()} shortcut={shortcut()} cols={cols()}>
+      {plain => <>
+      <text flexShrink={0} fg={accent()}>{`${props.icon} `}</text>
+      <text flexShrink={0} fg={hovered() ? accent() : surface().text.base}>{`${props.label} `}</text>
+      <Capsule text={String(props.count)} rounded={rounded()} surface={background()} {...count()} />
+      <box flexDirection="row" flexGrow={1} flexBasis={0} minWidth={0} marginLeft={1} justifyContent="flex-end" onSizeChange={function () { setWidth(this.width) }}>
+        <Show when={shortcut()}>{(keys) => <ShortcutKeys context={props.context} theme={surface()} shortcut={keys()} maxWidth={width()} hovered={hovered()} plain={plain} />}</Show>
+      </box>
+      <text flexShrink={0} fg={hovered() ? accent() : surface().text.muted}> ›</text>
+      </>}
+    </NavigationRow>
   </box>
 }

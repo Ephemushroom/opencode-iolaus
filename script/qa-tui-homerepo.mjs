@@ -263,6 +263,7 @@ exec "$QA_GIT" "$@"
   const dialogText = pane(), dialogAnsi = ansiPane()
   assert.ok(!existsSync(`${gate}.timeout`), "navigation completed before the Git status gate timed out")
   assert.match(dialogText, /▌ .*task\/live/)
+  assert.match(dialogText, /2\/6 │ +↑ +↓ .*Esc +close/, "wide position sits before navigation, separate from the exit action")
   assert.equal(readFileSync(`${gate}.started`, "utf8"), "status\n", "one cold status scan of repo-a")
   results.push({ name: "Branches navigable while status is blocked, selection retained on completion", verdict: "PASS", previewMs })
   writeFileSync(join(evidence, "02-homerepo-dialog.txt"), dialogText)

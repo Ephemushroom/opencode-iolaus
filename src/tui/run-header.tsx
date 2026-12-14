@@ -4,6 +4,7 @@ import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
 import { pixelCapsuleCols } from "./capsule-raster"
 import { Progress, progressTextWidth } from "./progress"
+import { RunClock } from "./run-clock"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { inlinePartsText } from "./inline-markdown.ts"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
@@ -23,8 +24,9 @@ function headerLocation(run: DagViewRun) {
 export function measureRunHeader(run: DagViewRun, width: number, now: number, measure: (text: string) => number, kindWidth = run.observed ? 9 : 8) {
   const title = runHeaderTitle(run, width)
   const review = reviewPillWidth(run)
-  const clock = `${run.generation > 1 ? `gen ${run.generation}  ` : ""}◷ ${runDialogClock(run, now)}`
-  const metadata = measure(clock) + 1 + progressTextWidth(run, measure)
+  const prefix = run.generation > 1 ? `gen ${run.generation}  ` : ""
+  const clock = runDialogClock(run, now)
+  const metadata = measure(prefix + clock) + 2 + 1 + progressTextWidth(run, measure)
   const shared = headerLocation(run)
   const titleWidth = measure(`${runStatusGlyph(run)} `) + kindWidth + 1 + (review ? review + 1 : 0) + measure(inlinePartsText(title.parts, true) + title.suffix)
   const locationWidth = shared ? [shared.reference, shared.branch && `⎇ ${shared.branch}`].filter((s): s is string => !!s).reduce((w, s, i) => w + measure(s) + 2 + (i ? 1 : 0), 0) : 0
@@ -32,7 +34,7 @@ export function measureRunHeader(run: DagViewRun, width: number, now: number, me
   const expanded = runDialogHeaderLayout(width, titleWidth, metadata + 6, locationWidth)
   const bar = run.status === "running" && !hasActionableRun(run) && width >= metadata + 6 && expanded.singleRow === compact.singleRow ? 5 : 0
   const layout = bar ? expanded : compact
-  return { ...layout, suffix: title.suffix, clock, bar, review }
+  return { ...layout, suffix: title.suffix, prefix, clock, bar, review }
 }
 
 export function RunHeader(props: {
@@ -63,7 +65,7 @@ export function RunHeader(props: {
     </box>
   </box>
   const Metadata = () => <box flexDirection="row" height={1} flexShrink={1} minWidth={0}>
-    <text marginRight={1} flexShrink={1} minWidth={0} wrapMode="none" truncate fg={props.theme.text.muted}>{props.layout.clock}</text>
+    <RunClock context={props.context} theme={props.theme} prefix={props.layout.prefix} time={props.layout.clock} />
     <Progress run={props.run} context={props.context} theme={props.theme} width={props.layout.bar} />
   </box>
   const Capsules = () => <Show when={shared()}>{(location) => <Show when={props.layout.capsuleWidth}>

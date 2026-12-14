@@ -302,7 +302,7 @@ export function HomeRepoDialog(props: {
   const selectedRow = createMemo(() => selectableRows().find((row) => row.id === selectedID()))
   const position = createMemo(() => {
     const row = selectedRow()
-    return row ? `${selectableRows().indexOf(row) + 1} / ${selectableRows().length}` : ""
+    return row ? `${selectableRows().indexOf(row) + 1}/${selectableRows().length} │` : ""
   })
   const canUnbind = createMemo(() => !state().preview && !unbinding() && rowUnbindableBindings(selectedRow()).length > 0)
 
