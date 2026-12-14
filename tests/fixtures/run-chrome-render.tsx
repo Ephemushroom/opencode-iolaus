@@ -7,7 +7,6 @@ import { render } from "@opentui/solid"
 import { Show, createMemo, createSignal } from "solid-js"
 import { ComposerLine } from "../../src/tui/composer-line"
 import { RunHeader, measureRunHeader } from "../../src/tui/run-header"
-import { Progress } from "../../src/tui/progress"
 import { AllFlowsBack } from "../../src/tui/list-chrome"
 import { InlineMarkdownText } from "../../src/tui/inline-markdown.tsx"
 import { capsuleVerticalBounds, pixelCapsuleCols } from "../../src/tui/capsule-raster"
@@ -43,11 +42,7 @@ let layout: () => ReturnType<typeof measureRunHeader>
 const assertTitleWidth = (header: string) => {
   assert.doesNotMatch(header, /Flow ·|Calls ·/)
   assert.ok(measure(header.trimEnd()) <= width())
-  if (!layout().singleRow) return
-  const beforeProgress = header.slice(0, header.indexOf("━━━━━━"))
-  const measured = measure(beforeProgress.trimEnd())
-  assert.equal(measure(beforeProgress) - measured, 2, JSON.stringify({ header, layout: layout() }))
-  assert.equal(measured, layout().titleWidth)
+  if (layout().singleRow && header.includes("◷") && header.includes("/")) assert.ok(measure(header.trimEnd()) >= width() - 1, header)
 }
 const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
 const samples: string[] = []
@@ -67,7 +62,6 @@ try {
     <Show when={showRunDoingSummary(run())}><InlineMarkdownText theme={theme()} mode={mode()} semantic fg={runDialogAlertColor(run(), theme(), mode())} parts={runDoingSummaryParts(run())} /></Show>
     <text>BODY</text>
     <ComposerLine run={run()} context={context} theme={theme()} now={31000} width={width()} onOpen={() => {}} />
-    <Progress run={run()} context={context} theme={theme()} />
   </box>}, renderer)
   for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [180, 170, 74, 66, 62]) {
     setMode(nextMode)
@@ -80,20 +74,21 @@ try {
     assert.match(lines[0], /‹ All flows +✕/)
     assert.equal(lines[1].trimEnd(), "─".repeat(nextWidth))
     assert.deepEqual(setup.captureSpans().lines[1].spans[0].fg.toInts(), theme().border.base.toInts())
-    assert.match(lines[2], /⏸ +◈ Flow +Shared worktree header/)
+    assert.match(lines[2], /⏸ +◈ Flow +Review no verdict +Shared worktree header/)
     assertTitleWidth(lines[2])
-    assert.match(lines[metadataRow], /━━━━━━ 4\/5 · waiting approval · 20s · Review: no verdict/)
+    assert.match(lines[metadataRow], /◷ waiting approval · 20s +⏸ 4\/5 *$/)
+    assert.doesNotMatch(screen, /━/)
     assert.equal(lines[metadataRow].includes("⎇"), nextWidth >= 74)
     if (nextWidth >= 170) {
-      assert.match(lines[2], /Shared worktree header {2}━━━━━━/)
+      assert.match(lines[2], /Shared worktree header +@repo-a/)
       assert.match(lines[2], /@repo-a +⎇ iolaus\/12345678-a/)
-      assert.equal(lines[2].indexOf("@repo-a"), nextWidth - layout().capsuleWidth + 1)
+      assert.match(lines[2], /12345678-a +│ ◷/)
       assert.equal(measureEditText(lines[2].trimEnd(), { widthMethod: renderer.widthMethod }), nextWidth - 1)
     }
     if (nextWidth === 74) assert.equal(measureEditText(lines[3].trimEnd(), { widthMethod: renderer.widthMethod }), nextWidth - 1)
     assert.match(lines[metadataRow + 1], /Awaiting approval: accept/)
     assert.equal(lines[metadataRow + 2].trim(), "BODY")
-    assert.match(lines[metadataRow + 4], /━━━━━━━━━━━━ 4\/5/)
+    assert.match(lines[metadataRow + 3], /⏸ 4\/5 *$/)
     assert.doesNotMatch(screen, /Flow ·|Calls ·|running ·|ctrl\+x d|quick · gpt/)
     for (const line of lines) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth, JSON.stringify({ nextWidth, line }))
     samples.push(`${nextMode} ${nextWidth}\n${screen}`)
@@ -114,10 +109,10 @@ try {
   setWidth(150)
   await setup.flush()
   const lines = setup.captureCharFrame().split("\n")
-  assert.match(lines[2], /Migration {2}━━━━━━ 0\/1 · 30s/)
+  assert.match(lines[2], /Migration +◷ 30s ━━━━━ +▶ 0\/1 *$/)
   assert.equal(lines[3].trim(), "BODY")
-  assert.match(lines[4], /◈ Flow +Migration +▶ 0\/1 +Migrate PC \+ Mobile/)
-  assert.match(lines[4], /@repo-a +⎇ iolaus\/12345678-a +30s/)
+  assert.match(lines[4], /◈ Flow +Migration +Migrate PC \+ Mobile/)
+  assert.match(lines[4], /@repo-a +⎇ iolaus\/12345678-a +│ ◷ 30s +▶ 0\/1 *$/)
   assert.doesNotMatch(lines[4], /migrate ·|running|Flow ·|━|ctrl\+x d/)
   const spans = setup.captureSpans().lines[4].spans
   const color = (text: string) => spans.find((span) => span.text.includes(text))!.fg.toInts()
@@ -132,25 +127,34 @@ try {
   setRun(reviewing)
   await setup.flush()
   const pendingHeader = setup.captureCharFrame().split("\n")
-  assert.match(pendingHeader[2], /━━━━━━ 1\/2 · gen 2 · 30s/)
+  assert.match(pendingHeader[2], /gen 2  ◷ 30s ━━━━━ +▶ 1\/2/)
   assert.doesNotMatch(pendingHeader[2], /Awaiting review/)
   assert.equal(pendingHeader[3].trim(), "BODY")
   setRun({ ...reviewing, nodes: [reviewing.nodes[0], { ...reviewing.nodes[1], status: "running" }] })
   await setup.flush()
-  assert.match(setup.captureCharFrame().split("\n")[2], /Reviewing 1\/3/)
+  assert.match(setup.captureCharFrame().split("\n")[2], /Flow +R1 reviewing +Migration/)
   assert.equal(setup.captureCharFrame().split("\n")[3].trim(), "BODY")
   setRun({ ...reviewing, status: "completed", nodes: [reviewing.nodes[0], { ...reviewing.nodes[1], status: "completed", review: { round: 1, verdict: "pass" } }] })
   await setup.flush()
-  assert.match(setup.captureCharFrame().split("\n")[2], /Review passed 1\/3/)
+  assert.match(setup.captureCharFrame().split("\n")[2], /Flow +R1 pass +Migration +gen 2  ◷ 10s +2\/2 *$/)
+  assert.doesNotMatch(setup.captureCharFrame(), /done in|━|1\/3/)
   assert.equal(setup.captureCharFrame().split("\n")[3].trim(), "BODY")
+  setRun({ ...live, name: "数据库迁移", nodes: Array.from({ length: 12 }, (_, i) => ({ ...agent, id: `step${i}`, status: i < 10 ? "completed" : "running", branch: "feat/" + "long".repeat(30) })) })
+  for (const nextWidth of [88, 40]) {
+    setWidth(nextWidth)
+    await setup.flush()
+    const rows = setup.captureCharFrame().split("\n").filter(row => row.includes("10/12"))
+    assert.equal(rows.length, 2)
+    for (const row of rows) assert.equal(measure(row.trimEnd()), nextWidth - 1, row)
+  }
   for (const nextWidth of [70, 62, 40]) {
     setWidth(nextWidth)
     setRun({ ...live, name: "Migration ".repeat(12) })
     await setup.flush()
     const screen = setup.captureCharFrame()
-    const composer = screen.split("\n").find((line) => line.includes("▶ 0/1"))!
+    const composer = screen.split("\n").findLast((line) => line.includes("▶ 0/1"))!
     assert.ok(composer, screen)
-    assert.match(composer, /30s\s*$/)
+    assert.match(composer, /30s +▶ 0\/1\s*$/)
     assert.doesNotMatch(composer, /⎇|@repo/)
   }
   for (const nextMode of ["light", "dark"] as const) for (const nextWidth of [150, 99, 80]) for (const titled of [true, false]) {
@@ -179,9 +183,9 @@ try {
     assert.equal(screen.split("\n")[1].trimEnd(), "─".repeat(nextWidth))
     assert.match(screen.split("\n")[2], observed ? /↳ Calls/ : /◈ Flow/)
     assertTitleWidth(screen.split("\n")[2])
-    const composer = screen.split("\n").find((line) => line.includes("▶ 0/1"))!
+    const composer = screen.split("\n").findLast((line) => line.includes("▶ 0/1"))!
     assert.ok(composer, screen)
-    assert.match(composer, /30s\s*$/)
+    assert.match(composer, /30s +[ ]▶ 0\/1[ ]\s*$/)
     assert.ok(measureEditText(composer.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
     assert.equal(composer.includes("\uE0B6"), rounded)
     assert.match(composer, observed ? /↳ Calls/ : /◈ Flow/)
@@ -211,7 +215,7 @@ try {
   setRun({ ...live, name: "**Migration** `api_v1_test`", nodes: [{ ...live.nodes[0], title: "Migration api_v1_test" }] })
   await setup.flush()
   const markdownLines = setup.captureCharFrame().split("\n")
-  assert.match(markdownLines[2], /Migration api_v1_test {2}━━━━━━/)
+  assert.match(markdownLines[2], /Migration api_v1_test +◷ 30s ━━━━━/)
   assert.equal(markdownLines[4].match(/Migration api_v1_test/g)?.length, 1, "composer deduplicates visible text rather than syntax")
   assert.doesNotMatch(markdownLines[2] + markdownLines[4], /\*\*|`/)
   assert.deepEqual(layout(), measureRunHeader({ ...run(), name: "Migration api_v1_test" }, width(), 31000, (text) => measureEditText(text, { widthMethod: renderer.widthMethod })))
@@ -226,8 +230,10 @@ try {
     setMode(nextMode); setWidth(nextWidth); setRun({ ...live, observed, observedBatch: observed ? { kind: "request", id: "message-12345678" } : undefined })
     await setup.flush()
     const images = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-    assert.equal(images.length, 3, "header kind, composer kind and progress are the only pixel badges; worktrees stay text")
-    assert.deepEqual(images.map((image) => image.width), [6, 6, 5], "header and Composer use snug kind/progress columns")
+    assert.equal(images.length, 4, "header and composer kind and progress; worktrees stay text")
+    assert.deepEqual(images.map((image) => image.width), [6, 5, 6, 5], "header and Composer use snug kind/progress columns")
+    assert.equal(images[1].x + images[1].width, nextWidth)
+    assert.equal(images[3].x + images[3].width, nextWidth)
     assertTitleWidth(setup.captureCharFrame().split("\n")[2])
     for (const image of images) {
       await image.loadPromise
@@ -247,10 +253,10 @@ try {
     for (const image of images) image.onError?.(new Error("QA image load failure"))
     await setup.flush()
     const fallbackLines = setup.captureCharFrame().split("\n")
-    const fallback = fallbackLines.find((line) => line.includes("▶ 0/1"))!
+    const fallback = fallbackLines.findLast((line) => line.includes("▶ 0/1"))!
     assert.match(fallback, observed ? /↳ Calls/ : /◈ Flow/, `image failure restores full kind text: ${setup.captureCharFrame()}`)
     assert.match(fallbackLines[2], observed ? /↳ Calls/ : /◈ Flow/)
-    assert.match(fallback, /30s\s*$/)
+    assert.match(fallback, /30s +[ ]▶ 0\/1[ ]\s*$/)
     assert.ok(measure(fallback.trimEnd()) <= nextWidth)
     assert.ok(kindFailed())
     assert.deepEqual(layout(), measureRunHeader(run(), width(), 31000, measure, observed ? 9 : 8))
@@ -259,16 +265,43 @@ try {
     setMode(nextMode === "light" ? "dark" : "light")
     await setup.flush()
     const recovered = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
-    assert.deepEqual(recovered.map((image) => image.width), [6, 6, 5], "a fresh image restores snug budgets after fallback")
+    assert.deepEqual(recovered.map((image) => image.width), [6, 5, 6, 5], "a fresh image restores snug budgets after fallback")
     assert.equal(kindFailed(), false)
     assert.deepEqual(layout(), measureRunHeader(run(), width(), 31000, measure, 6))
     assertTitleWidth(setup.captureCharFrame().split("\n")[2])
+  }
+  setWidth(40)
+  const secondRound = { ...live, nodes: [
+    ...Array.from({ length: 11 }, (_, i) => ({ ...agent, id: `task-${i}` })),
+    { ...agent, id: "review", status: "running", review: { round: 2 } },
+  ] }
+  const noVerdict = { ...shared, nodes: shared.nodes.map(node => node.review ? { ...node, review: { round: 1 } } : node) }
+  const waitingReview = { ...secondRound, status: "paused", nodes: secondRound.nodes.map(node => node.id === "review" ? {
+    ...node, status: "waiting_input", question: { id: "q", text: "Pick?", phase: "awaiting_answer" as const, createdAt: 1 },
+  } : node) }
+  for (const [value, expected] of [
+    [shared, /Flow +no verdict +Sh.*er +⏸ 4\/5/],
+    [secondRound, /Flow +R2 live +Mi.*on +▶ 11\/12/],
+    [noVerdict, /Flow +R1 \? +Sh.*er +⏸ 4\/5/],
+    [waitingReview, /Flow +R2 wait +Mi.*on +\? 11\/12/],
+  ] as const) for (const kitty of [false, true]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "unknown" }, kitty_graphics: kitty, sixel: false }))
+    setRun(value); await setup.flush()
+    if (kitty) {
+      const images = descendants(renderer.root).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+      assert.equal(images.length, 6)
+      for (const image of images) image.onError?.(new Error("QA narrow image failure"))
+      await setup.flush()
+    }
+    const composer = setup.captureCharFrame().split("BODY").at(-1)!.trim()
+    assert.match(composer, expected)
+    assert.ok(measure(composer) <= 40)
   }
   if (evidence) {
     mkdirSync(evidence, { recursive: true })
     writeFileSync(`${evidence}/renderer-samples.txt`, samples.join("\n"))
   }
-  console.log("RUN_CHROME_RENDER_PASS: H2, ED2, C2 Flow/Calls light/dark rounded/flat 180/150/94/88/70/62/40, long titles, sidebar bar")
+  console.log("RUN_CHROME_RENDER_PASS: H2, ED2, C2 Flow/Calls light/dark rounded/flat 180/150/94/88/70/62/40, long titles, right-aligned progress")
 } finally {
   await setup.dispose()
 }

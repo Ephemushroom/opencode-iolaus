@@ -72,6 +72,11 @@ try {
     assert.equal(probe.truncate, true)
     samples.push(`${nextMode} wide\n${screen}`)
   }
+  const original = run()
+  setRun({ ...original, observed: false, reviewRounds: 3, nodes: [parent, { ...current(), status: "completed", review: { round: 2, verdict: "pass" } }] })
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Review passed · round 2 of 3/)
+  setRun(original)
   setToken("#007744")
   setBold(true)
   await setup.flush()

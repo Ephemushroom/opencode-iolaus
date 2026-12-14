@@ -6,6 +6,8 @@ import { trace } from "../shared/trace"
 import { useDagListData, useNow, useWideDialog } from "./hooks"
 import { dialogBodyHeight, revealScroll } from "./layout"
 import { IconButton } from "./icon-button"
+import { KeyHints } from "./keycaps"
+import { selectHint, pageHint } from "./keycap-layout"
 import { roundedCapsuleSupport } from "./capsule"
 import { RunFilters, RunListRow } from "./list-chrome"
 import {
@@ -227,16 +229,18 @@ export function DagListDialog(props: {
               flexShrink={0}
               fg={state().loadingOlder ? theme().text.muted : theme().text.action.primary.base}
               onMouseUp={(event) => { if (event.button === 0) void olderPage("row") }}
-            >{state().loadingOlder ? "Loading older runs..." : "Load older runs (m)"}</text>
+            >{state().loadingOlder ? "Loading older runs..." : "Load older runs"}</text>
           </Show>
         </scrollbox>
       </Show>
 
       <box flexDirection="row" width="100%" marginTop={1}>
-        <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>
-          {`↑/↓ j/k select · Enter/o open · f filter · PgUp/PgDn scroll${more() ? " · m older" : ""}`}
-        </text>
-        <text flexShrink={0} fg={theme().text.muted}> · Esc close</text>
+        <KeyHints context={context} theme={theme()} width={width()} exit="close" hints={[
+          ...(visible().length ? [selectHint(), { keys: ["Enter"], aliases: [["o"]], action: "open", priority: 1 }] : []),
+          { keys: ["f"], action: "filter", priority: 3 },
+          ...(visible().length ? [pageHint()] : []),
+          ...(more() ? [{ keys: ["m"], action: "older", priority: 2 }] : []),
+        ]} />
       </box>
     </box>
   )

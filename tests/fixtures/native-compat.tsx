@@ -97,7 +97,7 @@ const { ComposerLine, DagComposerStatus } = await import("../../src/tui/composer
 const { Capsule, CapsuleRow, roundedCapsuleSupport } = await import("../../src/tui/capsule")
 const { createSlotPresence } = await import("../../src/tui/presence")
 const { pixelCapsuleSupport } = await import("../../src/tui/pixel-capsule")
-assert.deepEqual(pixelCapsuleSupport(renderer as unknown as core.CliRenderer)(), { supported: false, cellWidth: 24, cellHeight: 48 })
+const pixel = pixelCapsuleSupport(renderer as unknown as core.CliRenderer)
 const savedEnv = {
   TERM_PROGRAM: process.env.TERM_PROGRAM,
   WEZTERM_EXECUTABLE: process.env.WEZTERM_EXECUTABLE,
@@ -113,8 +113,10 @@ try {
   delete process.env.KITTY_WINDOW_ID
   delete process.env.GHOSTTY_RESOURCES_DIR
   process.env.TERM_PROGRAM = "WezTerm"
+  assert.deepEqual(pixel(), { supported: false, rounded: true, cellWidth: 24, cellHeight: 48 })
   assert.equal(roundedCapsuleSupport(renderer as unknown as core.CliRenderer)(), true, "rounded capsules detect WezTerm via env when nativeScene is absent")
   process.env.TMUX = "/tmp/tmux-501/default,1,0"
+  assert.deepEqual(pixel(), { supported: false, rounded: false, cellWidth: 24, cellHeight: 48 })
   assert.equal(roundedCapsuleSupport(renderer as unknown as core.CliRenderer)(), false, "rounded capsules stay off inside tmux when nativeScene is absent")
   delete process.env.TMUX
   delete process.env.TERM_PROGRAM

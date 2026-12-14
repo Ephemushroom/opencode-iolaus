@@ -8,13 +8,14 @@ import { join, resolve } from "node:path"
 import http from "node:http"
 import { once } from "node:events"
 import { assertH2 } from "./qa-tui-header.mjs"
-import { cellStyle } from "./qa-tui-controls.mjs"
+import { cellStyle, tuiBuildHashes } from "./qa-tui-controls.mjs"
 
 // Live QA for controller recovery and the confirmed cancel keybind. A real standalone TUI runs a DAG whose first node
 // is still working when the plugin hot-reloads (the host re-imports a rewritten dist); the new controller must pick the
 // child up and finish the run. A second run is then cancelled from the details dialog with `c` and a confirmation.
 const root = resolve(new URL("..", import.meta.url).pathname)
 const packageRoot = resolve(process.env.IOLAUS_QA_PACKAGE_ROOT ?? root)
+const buildSha256 = tuiBuildHashes(packageRoot)
 const evidence = resolve(process.argv[2] ?? join(root, `.iolaus/evidence/${new Date().toISOString().replace(/[:.]/g, "-")}-dag-recover`))
 assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`) || evidence.startsWith(join(realpathSync(tmpdir()), "opencode", "qa-m5-")))
 mkdirSync(evidence, { recursive: false })
@@ -183,9 +184,9 @@ try {
   await waitFor(/iolaus\.dag\.node\.started.*"nodeID":"hang"/, 30000, "hang node start")
   await sleep(800)
   keys("C-x"); await sleep(150); keys("b"); await sleep(600)
-   const composer = capture("01-composer-running").split("\n").find((line) => /◈ Flow +QA cancel +▶ 0\/1/.test(line))
+   const composer = capture("01-composer-running").split("\n").find((line) => /◈ Flow +QA cancel .*▶ 0\/1/.test(line))
    assert.ok(composer, "running C2 appears with the sidebar hidden")
-   assert.match(composer, /QA cancel +▶ 0\/1 +Implement scoped change +(?:⎇ \S+ +)?\d+s\s*$/)
+   assert.match(composer, /QA cancel +Implement scoped change +(?:⎇ \S+ +│ +)?◷ \d+s +▶ 0\/1\s*$/)
   assert.doesNotMatch(composer, /Flow ·|running|\bhang\b|━|ctrl\+x d/i)
   const composerAnsi = readFileSync(join(evidence, "01-composer-running.ansi"), "utf8")
    const titleStyle = cellStyle(composerAnsi, "QA cancel")
@@ -193,13 +194,13 @@ try {
   assert.equal(titleStyle.bold, true)
   assert.notEqual(titleStyle.fg, countStyle.fg)
    assert.notEqual(cellStyle(composerAnsi, "Implement scoped change").bg, countStyle.bg)
-   assert.equal(cellStyle(composerAnsi, composer.match(/\d+s\s*$/)[0].trim()).fg, cellStyle(composerAnsi, "Implement scoped change").fg)
+   assert.equal(cellStyle(composerAnsi, composer.match(/\d+s +▶/)[0]).fg, cellStyle(composerAnsi, "Implement scoped change").fg)
    checks.push({ name: "running C2 kind/progress capsules, title-first activity and bare elapsed clock", verdict: "PASS" })
   keys("C-x"); await sleep(150); keys("b"); await sleep(600)
   keys("C-x"); await sleep(150); keys("d"); await sleep(800)
   capture("01-dialog-running")
   assertH2(screens["01-dialog-running"], "QA cancel", { singleRow: true })
-  assert.match(screens["01-dialog-running"], /c cancel/, "the footer must name the cancel keybind")
+  assert.match(screens["01-dialog-running"], /c +cancel/, "the footer must name the cancel keybind")
   assert.doesNotMatch(screens["01-dialog-running"], /\[Cancel (?:run|flow)\]/, "the clickable cancel text must be gone")
   keys("c"); await sleep(600)
   capture("02-confirm-shown")
@@ -224,7 +225,7 @@ try {
   assert.equal(runStatus("QA cancel"), "cancelled")
   const cancelled = capture("05-cancelled-header")
   assertH2(cancelled, "QA cancel", { singleRow: true })
-  assert.match(cancelled, /━{6} 0\/1 · cancelled in \d/)
+  assert.match(cancelled, /cancelled (?:in )?\d+s +✗ 0\/1/)
   checks.push({ name: "cancel keybind declines and confirms", verdict: "PASS" })
   // 3. Observed run: a native subagent call is running when the plugin reloads; its node must still settle.
   keys("Escape"); await sleep(300)
@@ -258,6 +259,7 @@ const cleanup = { sandboxRemoved: !existsSync(sandbox), mockClosed: !mock.listen
 if (!hostConfigUnchanged) failure ??= new Error("real host config changed during isolated QA")
 if (!cleanup.sandboxRemoved || !cleanup.mockClosed || !cleanup.tmuxStopped) failure ??= new Error("QA cleanup incomplete")
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
+  buildSha256,
   verdict: failure ? "FAIL" : "PASS", failure: failure ? String(failure.message) : undefined,
   binary, version: execFileSync(binary, ["--version"], { encoding: "utf8" }).trim(), packageRoot,
   checks, screens: Object.keys(screens), requestCount: requests.length, realBefore, realAfter, hostConfigUnchanged, realDatabaseDigestChanged: realAfter.database !== realBefore.database, isolation, cleanup,

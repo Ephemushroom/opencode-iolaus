@@ -7,6 +7,7 @@ import { render } from "@opentui/solid"
 import { For, Show, createSignal } from "solid-js"
 import { AllFlowsBack, AllFlowsEntry, RunFilters, RunListRow } from "../../src/tui/list-chrome"
 import { roundedCapsuleSupport } from "../../src/tui/capsule"
+import { failedReviewGate } from "./narrow-review"
 import { capsuleVerticalBounds } from "../../src/tui/capsule-raster"
 import { contrastRatio, detailMetaBackdrop, relativeLuminance, runListGroups, type DagViewRun, type RunListFilter, type ThemeMode } from "../../src/tui/view"
 
@@ -26,7 +27,8 @@ const theme = () => ({
     feedback: { success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } },
   },
 })
-const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: () => ["", "ctrl+x d", "f9"] } } as Context
+const [shortcuts, setShortcuts] = createSignal(["", "ctrl+x d", "f9"])
+const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts } } as Context
 const sidebarTheme = () => {
   const panel = RGBA.fromHex(mode() === "dark" ? "#141414" : "#f2f2f2")
   return { ...theme(), text: { ...theme().text, muted: RGBA.fromHex(mode() === "dark" ? "#aaaaaa" : "#808080") }, background: { base: panel, raised: { base: panel, high: RGBA.fromHex(mode() === "dark" ? "#202020" : "#ffffff") } } }
@@ -35,7 +37,7 @@ const worker = { id: "work", title: "Inspect migrations", kind: "agent", agent: 
 const flow: DagViewRun = { runID: "flow", name: "Migration", status: "running", generation: 1, createdAt: 1000, updatedAt: 11000, nodes: [worker] }
 const calls: DagViewRun = { ...flow, runID: "calls", observed: true, observedBatch: { kind: "request", id: "msg-12345678" }, status: "completed", nodes: [
   { ...worker, status: "completed" }, { ...worker, id: "other", status: "completed", model: "openai/gpt-5#low" },
-  { ...worker, id: "review", status: "completed", agent: "momus", model: "anthropic/claude-fable#high", review: { verdict: "pass" } },
+  { ...worker, id: "review", status: "completed", agent: "momus", model: "anthropic/claude-fable#high" },
 ] }
 const runs = [flow, calls, { ...flow, runID: "gate", name: "Approval", status: "paused", nodes: [{ ...worker, kind: "gate", status: "waiting_approval" }] }]
 const [viewRuns, setViewRuns] = createSignal(runs)
@@ -77,7 +79,9 @@ try {
     assert.match(screen, /human · gate/)
     assert.doesNotMatch(screen, /gpt-|claude-|Review passed|#high/)
     assert.match(screen, /‹ All flows/)
-    assert.match(screen, /◈ All flows 12 +ctrl\+x d ›/)
+    assert.match(screen, /▱ All flows .12. +ctrl\+x +d +›/)
+    assert.match(lines[3], /Migration +30s .▶ 0\/1./)
+    assert.equal(lines[3].indexOf("0/1") + 4, nextWidth)
     assert.doesNotMatch(screen, /f9/)
     assert.equal(lines.findIndex((line) => line.trim() === "END"), 12, "all chrome and rows keep fixed one/two-row heights")
     assert.equal(screen.includes("\uE0B6"), rounded)
@@ -87,7 +91,7 @@ try {
     const spans = setup.captureSpans().lines
     const entryBg = spans[11].spans.find((span) => span.text.includes("All flows"))!.bg
     const panelBg = spans[12].spans.find((span) => span.text.includes("END"))!.bg
-    assert.ok(contrastRatio(entryBg, panelBg) >= 1.05, "idle ES1 stays raised when the raised token equals the sidebar panel")
+    assert.deepEqual(entryBg.toInts(), panelBg.toInts())
     const chosenRow = nextSelected === "flow" ? 3 : 8
     const chosenBg = spans[chosenRow].spans.find((span) => span.text.includes("›"))!.bg
     assert.notDeepEqual(chosenBg.toInts(), theme().background.base.toInts())
@@ -116,11 +120,12 @@ try {
       if (state === "hover") { await setup.mockMouse.moveTo(4, 11); await setup.flush() }
       const spans = setup.captureSpans().lines[11].spans
       const background = spans.find((span) => span.text.includes("All flows"))!.bg
-      for (const label of ["◈", "All flows", "12", "ctrl+x d ›"]) {
+      for (const label of ["▱", "All flows", "12", "ctrl+x", " d ", "›"]) {
         const span = spans.find((span) => span.text.includes(label))!
         assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${state} ES1 ${label} meets AA`)
       }
       const previous = state === "idle" ? panelBg : entryIdleBg
+      if (state === "idle") { assert.deepEqual(background.toInts(), panelBg.toInts()); continue }
       assert.ok(contrastRatio(background, previous) >= 1.05, `${nextMode} ${state} ES1 surface separation`)
       assert.ok(nextMode === "dark" ? relativeLuminance(background) > relativeLuminance(previous) : relativeLuminance(background) < relativeLuminance(previous), `${nextMode} ${state} ES1 directional lift`)
       samples.push(`ES1 ${nextMode} ${state} panel=${panelBg.toInts()} background=${background.toInts()} contrast=${contrastRatio(background, previous)}\n${spans.map((span) => `${JSON.stringify(span.text)} fg=${span.fg.toInts()} contrast=${contrastRatio(span.fg, span.bg)}`).join("\n")}`)
@@ -187,6 +192,13 @@ try {
   assert.match(setup.captureCharFrame(), /◈ Flow/, "list image failure restores the full text badge")
   renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "kitty" }, multiplexer: "tmux" }))
   setWidth(40)
+  setShortcuts(["alt+j z"])
+  setViewRuns([{ ...flow, status: "completed", nodes: Array.from({ length: 12 }, (_, i) => ({ ...worker, id: String(i), status: "completed", ...(i === 11 ? { review: { round: 2, verdict: "fail" as const } } : {}) })) }])
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /◈ Flow +R2 fail +Mi.*on +✗ 12\/12/)
+  assert.match(setup.captureCharFrame(), /alt\+j +z +›/)
+  setShortcuts([]); await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /alt\+j|ctrl\+x/)
   setViewRuns([{ ...flow, name: "数据库迁移".repeat(20), nodes: Array.from({ length: 8 }, (_, index) => ({ ...worker, id: `${index}`, agent: `agent-${index}-with-a-very-long-name` })) }])
   await setup.flush()
   const overflow = setup.captureCharFrame()
@@ -204,16 +216,21 @@ try {
   assert.match(setup.captureCharFrame(), /Inspect model_api_selection \(\+2\)/)
   assert.doesNotMatch(setup.captureCharFrame(), /\*|`/)
   const listenerCounts: number[] = []
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "unknown" }, kitty_graphics: false, sixel: false }))
+  setWidth(40); setViewRuns([failedReviewGate(flow)])
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Flow +R fail +Mi.*on +⏸ 11\/12/)
+  setWidth(150)
   renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true }))
   for (const count of [12, 200, 200, 200, 200, 200]) {
     setViewRuns(Array.from({ length: count }, (_, index) => ({ ...flow, runID: `refresh-${index}` })))
     await setup.flush()
     listenerCounts.push(renderer.listenerCount("capabilities"))
   }
-  assert.deepEqual(listenerCounts, Array(6).fill(4), "list refreshes retain only shared list, back capsule, model-icon and pixel-capsule listeners")
+  assert.deepEqual(listenerCounts, Array(6).fill(5), "list refreshes retain only list, back and count capsules, model-icon and pixel-capsule listeners")
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/list-renderer-samples.txt`, samples.join("\n")) }
-  console.log("LIST_CHROME_RENDER_PASS: F2/K1/P1/grouped/H3/S1/ED2/ES1 dark/light rounded/flat 180/150/94/70/40; mouse clicks/hover/right-button refusal; Kitty/Sixel exact selected-row backdrop; ES1 directional panel/idle/hover contrast >=1.05 and every text segment AA >=4.5; first shortcut only; 12/200-row refresh capability listeners: " + listenerCounts.join(","))
+  console.log("LIST_CHROME_RENDER_PASS: dark/light rounded/flat 180/150/94/70/40; clicks, hover, Kitty/Sixel row backdrops, transparent navigation, AA text, remapped and absent shortcuts; 12/200-row refresh capability listeners: " + listenerCounts.join(","))
 } finally {
   await setup.dispose()
   assert.equal(renderer.listenerCount("capabilities"), 0, "all capability listeners retire on unmount")

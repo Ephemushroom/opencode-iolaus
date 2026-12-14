@@ -12,6 +12,8 @@ import { createWorktreeStrip } from "./worktree-strip"
 import { roundedCapsuleSupport } from "./capsule"
 import { useHomeRepoData, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
+import { KeyHints } from "./keycaps"
+import { selectHint, pageHint, type Hint } from "./keycap-layout"
 import { dialogBodyHeight, revealScroll, SPLIT_MIN_WIDTH } from "./layout"
 import { measureCellWidth } from "./measure"
 import {
@@ -540,13 +542,15 @@ export function HomeRepoDialog(props: {
   }))
 
   const hasRepos = () => Boolean(state().view?.isHomeRepo && state().view!.repositories.length > 0)
-  const shortcuts = createMemo(() => {
-    if (state().preview && width() < 48) return `${state().refreshing ? "Checking…" : "Unverified"} · r refresh`
-    const hints = ["d details", ...(canUnbind() ? ["u unbind"] : []), "f filter", "r refresh",
-      ...(details() ? ["[ ] scroll"] : []), "↑/↓ j/k select", "PgUp/PgDn page"]
-    const available = width() - 12 - (width() >= 104 && position() ? position().length + 1 : 0)
-    while (hints.length > 1 && measureCellWidth(hints.join(" · "), context.renderer) > available) hints.pop()
-    return hints.join(" · ")
+  const shortcuts = createMemo<Hint[]>(() => {
+    const refresh = { keys: ["r"], action: "refresh", priority: state().preview ? 0 : 3 }
+    const hints: Hint[] = []
+    if (selectedRow()) hints.push(selectHint(), { keys: ["d"], action: "details", priority: 1 })
+    if (canUnbind()) hints.push({ keys: ["u"], action: "unbind", priority: 1 })
+    hints.push({ keys: ["f"], action: "filter", priority: 3 }, refresh, { keys: ["?"], action: "legend", priority: 3 })
+    if (inspecting()) hints.push({ keys: ["[", "]"], action: "scroll", priority: 2 })
+    if (selectedRow()) hints.push(pageHint("page"))
+    return hints
   })
 
   return (
@@ -647,13 +651,9 @@ export function HomeRepoDialog(props: {
       </Show>
 
       <box flexDirection="row" width="100%" marginTop={1}>
-        <Show when={unbinding()} fallback={<>
-          <text flexShrink={1} wrapMode="none" truncate fg={theme().text.muted}>{shortcuts()}</text>
-          <text flexShrink={0} fg={theme().text.muted}> · Esc close</text>
-          <Show when={width() >= 104 && position()}>{label => <><box flexGrow={1} /><text flexShrink={0} fg={theme().text.muted}>{label()}</text></>}</Show>
-        </>}>
-          <text fg={theme().text.muted}>Unbinding...</text>
-        </Show>
+        <KeyHints context={context} theme={theme()} width={width()} exit="close" hints={unbinding() ? [] : shortcuts()}
+          note={unbinding() ? "Unbinding..." : state().preview && width() < 48 ? state().refreshing ? "Checking…" : "Unverified"
+            : width() >= 104 ? position() : undefined} />
       </box>
       </Show>
     </box>
