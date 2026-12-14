@@ -227,7 +227,7 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 | --- | --- | --- |
 | Global / Sidebar | `<leader>d` (or Palette) | Opens active/actionable Flow details, or the **All Flows** list (`Iolaus Flow: show details` / `Iolaus Flow: all flows`) |
 | Global / Sidebar | `<leader>h` (or Palette / Sidebar) | Opens on-demand **Home Repo Worktrees** dialog (`Iolaus Home Repo: worktrees`; sidebar `⎇ Worktrees` appears only when local references exist) |
-| Home Repo dialog | `j` / `k` (or `↑` / `↓`), `f`, `r`, `u` | Select worktree/stale binding, cycle filter (`All` / `Warnings` / `Bound`), refresh live Git + DB state (`r`), or unbind selected metadata (`u`, files untouched) |
+| Home Repo dialog | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn`, `d`, `[` / `]`, `f`, `r`, `u`, `?` | Select row, toggle details (`d`), scroll details (`[` / `]`), cycle filter (`All` / `Warnings` / `Bound`), refresh live Git + DB state (`r`), unbind metadata (`u`, files untouched), or open legend (`?`) |
 | Sidebar / Composer | Click run or node | Opens Flow dialog (clicking a sidebar node opens directly to its details) |
 | All Flows list | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn` | Navigate runs / jump half-page |
 | All Flows list | `Enter` / `o` | Open selected run |
@@ -266,26 +266,46 @@ Coordinate work across multiple local repositories from a single Home Repo works
   - All targets are preflighted before creation, claimed in `iolaus.db`, and revalidated against the persisted target manifest during execution. Ticket selectors enforce routing; `.iolaus/plans/<plan>/spec.md` records human context, not a checkout override.
   - `--make-pr` / `--ship` open and manage one PR per repository after the `accept` gate passes. Shipping preserves borrowed worktrees and removes only created delivery worktrees; multi-repository cleanup waits for all shipping steps.
 - **Reference MCPs & Structural Search**: Attaching a registered local reference automatically loads its `mcp.servers` from `opencode.json` / `opencode.jsonc` according to `referenceMcp` (`"remote-only"` default, `"all"` to allow local commands, or `false`). `ast_grep` tools also accept `reference: "<alias>"` (read-only/dry-run on Git references).
-- **Opt-In `@homerepo` Skill**: Attach `@homerepo` manually in a prompt to inventory and bootstrap/audit a Home Repo (including optional frontend/design and PostgreSQL/DBA baselines). Because `autoinvoke` is `false`, it adds zero ambient prompt overhead when unused.
+- **Opt-In `@homerepo` Skill**: Attach `@homerepo` manually with an intent cue—`@homerepo init`, `@homerepo audit`, or `@homerepo upgrade` (existing Home Repos default to read-only `audit`)—to set up, audit, or upgrade Home Repo governance, worktree policy, shared skills, and optional frontend/design or PostgreSQL/DBA baselines. Because `autoinvoke` is `false`, it adds zero ambient prompt overhead when unused.
 - **Shared project skills**: Put a skill in `<home>/.agents/skills/<id>/SKILL.md`. A Flow or `/start-work` child dispatched to a local reference or its linked worktree, including nested subagents, can call `skill({ id: "<id>" })` without changing directories. Home-local `.opencode/skills` and `.claude/skills` also qualify. Existing target IDs (including global skills) win. Manual-only skills stay out of the model's catalog. The target session's `skill` permissions apply; relative resources use the original skill directory and still require file access.
 
 Inheritance follows the dispatching session, not the checkout. Opening the same worktree independently does not import Home skills. Iolaus uses the active Home's OpenCode registry, not copies or a global installation. If it cannot verify the source or live local reference, only native skills remain. Set `homeRepo.inheritSkills` to `false` to disable inheritance without disabling Home Repo tools. This setting does not import Home instructions, environment variables or MCP configuration, or erase previously loaded content from session history.
 
-The built-in `tools.homerepo` Code Mode namespace provides `status`, `resolve`, `create`, `bind`, and `unbind` when enabled and the host reference registry is available. Repository identities, local references, task bindings and creation receipts persist in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown ledgers. Before writing to a reference, prefer `tools.homerepo.status` / `tools.homerepo.resolve`, or inspect `git -C <ref> worktree list` and plan context. Select a repository with `{ reference: "alias" }` or `{ self: true }`. Bindings use `{ task: "slug" }`, `{ session: true }`, or `{ plan: "slug" }` scopes; a plan binding requires a valid Home Repo plan. Manual bindings do not override explicit Flow targets or `/start-work` ticket selectors.
+The built-in `tools.homerepo` Code Mode namespace provides eight tools—`status`, `resolve`, `create`, `create_set`, `bind`, `unbind`, `remove`, and `prune`—when enabled and the host reference registry is available. Repository identities, local references, task bindings, worktree sets, and creation receipts persist in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown ledgers. Before writing to a reference, prefer `tools.homerepo.status` / `tools.homerepo.resolve`, or inspect `git -C <ref> worktree list` and plan context. Select a repository with `{ reference: "alias" }` or `{ self: true }`. Bindings use `{ task: "slug" }`, `{ session: true }`, or `{ plan: "slug" }` scopes; a plan binding requires a valid Home Repo plan. Manual bindings do not override explicit Flow targets or `/start-work` ticket selectors.
 
-- `status` returns a bounded `items` page of repository, worktree, and binding records, with `nextCursor` when more remain. Keep filters unchanged while paging; pages are live observations, not a frozen snapshot. Dirty counts are inspected only with `dirtyOnly: true`. Binding records always include `stale`.
+- `status` returns a bounded `items` page of repository, worktree, binding, and active `worktree_set` records, with `nextCursor` when more remain. Keep filters unchanged while paging; pages are live observations, not a frozen snapshot. Pass `includeHealth: true` for production drift, dirty counts, and Worktrunk readiness; `dirtyOnly: true` filters dirty checkouts only and omits baseline/Worktrunk health unless `includeHealth: true` is also set; `tag` filters by configured repository tag. Binding records always include `stale`.
 - `resolve` accepts a branch, absolute checkout path, or binding selector. Missing, ambiguous, and stale targets fail rather than silently selecting another checkout.
-- `create` requires a topic branch such as `task/fix`. Its base is an explicit `baseRef`, configured `origin/<prodBranch>`, or an unambiguous origin default, never an implicit current checkout HEAD. `fetch: true` fetches origin first; otherwise there is no fetch. A supplied `slug` names the directory under `containerDir`; otherwise the branch is lowercased, slashes become hyphens, and the name is capped at 64 characters. Reservations and unresolved creations remain in `iolaus.db`.
+- `create` requires a topic branch such as `task/fix`. Its base is an explicit `baseRef`, configured `origin/<prodBranch>`, or an unambiguous origin default, never an implicit current checkout HEAD. `fetch: true` fetches origin first; otherwise there is no fetch. A supplied `slug` names the directory under `containerDir`; otherwise the branch is lowercased, slashes become hyphens, and the name is capped at 64 characters. Pass `hydrate: false` to skip Worktrunk acceleration for one creation. Reservations and unresolved creations remain in `iolaus.db`.
+- `create_set` coordinates sibling worktrees for one `task` across `repos` (1–16) and/or a configured `tag`, optionally following reverse `dependsOn` edges (`includeDependents: true`). It activates task bindings together before hydration and returns ready-to-use `flowTargets` (each with `directory`, plus `reference` when matched to a local reference — pass them to Flow nodes without `worktree: true`). Failed creation rolls back verified unchanged members only and reports any `unresolved` paths.
 - `bind` is idempotent for the same checkout and requires `replace: true` for a different binding. `unbind` requires matching `expectedPath` and `expectedBranch`.
+- `remove` deletes one managed linked worktree or preflights and removes an entire `task` set/bindings (`dryRun` defaults to `false`; preview with `dryRun: true` first). Safe mode (`branchPolicy: "safe"`) keeps an unmerged branch unless live `origin` refs prove its tip is reachable (so even `dryRun: true` may query `origin`). `prune` defaults to `dryRun: true` to preview orphan receipts and stale bindings; opt in to merged checkout cleanup with `includeMerged: true` (respecting `minAgeHours`, default `24`). Main, locked, caller, preparing-set, and plan-claimed checkouts are never removable, and colocated `.jj` workspaces disable Git creation and cleanup.
 - Reads require explicit `external_directory` permission outside the session directory; mutations also require `edit` on the checkout. Planning sessions, unbound/orchestrating Atlas, and scheduled Flow children or their descendants cannot mutate worktrees or bindings. Planning sessions also cannot author `worktree: true` Flow nodes.
 
-Configure optional repository policy in global `IOLAUS_HOME/iolaus.json`, grouped by Home Repo in `homeRepo.homes[]`:
+```javascript
+// 1. After approval, create a coordinated multi-repo set and match targets by identity
+const set = await tools.homerepo.create_set({
+  task: "billing-v2", branch: "feat/billing-v2",
+  tag: "core", includeDependents: true, fetch: true
+})
+if (!set.ok) return set
+return { setID: set.setID, flowTargets: set.flowTargets }
+```
+
+```javascript
+// 2. Later, after delivery, preview cleanup in a separate call (remove dryRun may query live origin)
+const taskPreview = await tools.homerepo.remove({ task: "billing-v2", dryRun: true })
+const prunePreview = await tools.homerepo.prune({ includeMerged: true }) // dryRun defaults to true
+return { taskPreview, prunePreview }
+```
+
+Configure optional repository policy and Worktrunk acceleration in global `IOLAUS_HOME/iolaus.json`, grouped by Home Repo in `homeRepo.homes[]`:
 
 ```json
 {
   "homeRepo": {
     "enabled": true,
     "inheritSkills": true,
+    "worktrunk": { "mode": "copy-ignored", "requireInclude": true, "timeoutMs": 60000 },
     "homes": [
       {
         "root": "/abs/home-repo",
@@ -295,7 +315,15 @@ Configure optional repository policy in global `IOLAUS_HOME/iolaus.json`, groupe
             "prodBranch": "main",
             "integrationBranch": "origin/dev",
             "containerDir": "../service-wt",
-            "guardIntegrationAncestry": true
+            "guardIntegrationAncestry": true,
+            "worktrunk": "copy-ignored",
+            "tags": ["core", "billing"]
+          },
+          {
+            "path": "../web",
+            "prodBranch": "main",
+            "tags": ["core"],
+            "dependsOn": ["service"]
           }
         ]
       }
@@ -304,7 +332,7 @@ Configure optional repository policy in global `IOLAUS_HOME/iolaus.json`, groupe
 }
 ```
 
-Each home requires an absolute `root`; `repositories` is optional and defaults to `[]`. Each repository requires `path`; `prodBranch`, `integrationBranch`, `containerDir` and `guardIntegrationAncestry` are optional. Repository `path` and `containerDir` may be absolute or relative to the canonical `root`, not the current working directory. Paths are values, never JSON keys, and are canonicalized; duplicate home roots or duplicate repository paths within a home are rejected, including symlink aliases. Edit global policy only with explicit user approval. The ancestry guard requires the selected base to be an ancestor of production. Set `homeRepo: false` (or `{ enabled: false }`) to disable synchronization and tool registration; this does not change the legacy Flow HEAD default.
+Each home requires an absolute `root`; `repositories` is optional and defaults to `[]`. Each repository requires `path`; `prodBranch` (short branch name), `integrationBranch` (short name or `origin/<branch>`), `containerDir`, `guardIntegrationAncestry`, `worktrunk` (`false | "off" | "copy-ignored" | "hooks"`), `tags`, and `dependsOn` (aliases or paths) are optional. Repository `path` and `containerDir` may be absolute or relative to the canonical `root`, not the current working directory. Paths are values, never JSON keys, and are canonicalized; duplicate home roots or duplicate repository paths within a home are rejected, including symlink aliases. Edit global policy only with explicit user approval. The ancestry guard requires the selected base to be an ancestor of production. Optional `homeRepo.worktrunk` runs only after fresh native Git creation (never invalidating Git creation on missing `wt`, timeouts, or hook errors), defaults to `copy-ignored` with `requireInclude: true` (requiring `.worktreeinclude`), and never auto-approves Worktrunk hooks. Set `homeRepo: false` (or `{ enabled: false }`) to disable synchronization and tool registration; this does not change the legacy Flow HEAD default.
 
 ## 6. Built-in Code Tools & Post-Edit Verification
 
@@ -341,7 +369,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | `gh` | `boolean` | `true` | Register read-only GitHub tools when `gh` is authenticated. `multimodal-looker` has no access. |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
-| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [] }` | Home Repo synchronization/tools and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Home Repo synchronization/tools, Worktrunk acceleration, and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | Post-edit verification (`timeoutMs` default `120000`; `commentPattern: null` disables comment check). |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | Maximum concurrent nodes per DAG run (run `maxParallel` can lower but not exceed it). |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | Allow one final same-session continuation on the owner session's model after chain/retry exhaustion. |

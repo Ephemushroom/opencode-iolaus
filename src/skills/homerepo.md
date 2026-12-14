@@ -1,298 +1,188 @@
 # Home Repo
 
-Bootstrap or audit an independent Git repository for cross-repo navigation,
-`AGENTS.md`, OpenCode local `references`, shared docs, and cross-repo skills.
-Stay read-only until the user approves the full plan in Step 3. Gather facts
-from disk and Git; bring the user decisions, not discovery chores. For wide
-scans, use parallel read-only `explore` subagents when delegation is available.
-Present decisions in numbered rounds with a recommended default so "yes"
-accepts it. Defer questions whose answers depend on an earlier decision.
-Never read `.env` or secret files or collect credentials or connection strings.
+Initialize, audit, or upgrade a standalone Git Home Repo coordinating multiple local repositories via OpenCode `references`, `AGENTS.md`, shared skills, and Iolaus native worktree governance.
 
-## Step 1: Inventory and Choose the Boundary
+## Modes & Guardrails
 
-Inspect candidate directories, sizes, `git status`, `git remote -v`,
-`git worktree list`, and existing `AGENTS.md`, `CLAUDE.md`, and `README.md`.
-Record each repo's real path, origin, non-origin remotes, worktree layout,
-and instruction files. Flag misnamed remotes pointing at another repo and
-auth-gated corporate hosts such as Codeup; "clone if missing" is not a
-working onboarding plan without verified access. Redact credentials in remote URLs.
-For each Core candidate, audit the main checkout's branch and cleanliness:
-is it clean on its default release branch (`<prod>`, such as `main`/`master`),
-parked on a feature branch, at detached HEAD, or a dirty working tree?
-Inventory scattered worktrees outside `*-wt/` containers and flag `prunable`
-or stale `detached HEAD` entries. Local `references` resolve directly to their
-configured paths; by default `worktree: true` and `/start-work --worktree` cut new
-branches from that checkout's `HEAD`, not automatically from `origin/<prod>`.
-Dirty changes are not carried into a new worktree. Surface off-baseline or dirty
-main checkouts in Round 1: propose normalizing clean base checkouts or isolating
-active WIP, without silently moving/deleting worktrees or discarding changes.
-Identify frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI).
-Record existing `DESIGN.md`, `PRODUCT.md`, and shared design-system repos
-so later design setup builds on the project's established direction.
-Identify PostgreSQL-backed repos through migration/ORM folders (Prisma,
-Drizzle, Alembic, Flyway, Liquibase, SQL migrations), container/infra Postgres
-definitions, `DATABASE.md`, `SCHEMA.md`, `docs/database/`, and existing host
-or repo-level database MCP configs. Record PostgreSQL versions and non-sensitive
-structure only; inspect MCP names and capabilities without exposing secrets.
+Attach manually (`@homerepo`) with natural language or an intent cue (`@homerepo init`, `@homerepo audit`, `@homerepo upgrade` — intent cues, not parser subcommands):
 
-**Location and anti-pollution.** Keep `AGENTS.md`, `CLAUDE.md`, `opencode.json`,
-and `.agents/` out of a multi-repo umbrella such as `Workspace/`. OpenCode
-discovers ancestor guidance through `$HOME` (config and skill discovery may
-reach the filesystem root), so umbrella instructions contaminate single-repo
-sessions below it. A non-Git umbrella also loses `/undo` snapshots, worktree
-routing, and clean search boundaries. Choose a standalone Git repo inside a
-clean umbrella (`<workspace>/home` or preferably `<workspace>/<domain>-home`)
-or beside it. Inspect ancestors through `$HOME` for conflicting guidance,
-config (including JSONC and `.opencode` config), and `.agents` before creation.
-Distinguish intentional global skills from stray umbrella-level configuration;
-surface conflicts for a decision rather than deleting or moving them silently.
+- **`audit` (read-only):** Default on an existing Home Repo, and always read-only when explicitly requested even if no Home Repo exists yet. Finish Step 1, present findings and recommendations, then stop — no `init` jump, no file writes, no `git fetch`, no `remove` previews (which may query live `origin`).
+- **`init` (new Home Repo):** Run Step 1, confirm numbered rounds with recommended defaults ("yes" accepts), show the full plan (Step 3), wait for explicit approval, then apply and verify (Step 4).
+- **`upgrade` (existing Home Repo):** Run Step 1, compute a minimal delta preserving existing conventions, stop if already current, ask only about unresolved choices (skip settled Round 1 basics), wait for approval, then apply and verify.
 
-**Three tiers and progressive disclosure.** Classify every candidate:
+**Guardrails (all modes):**
+- Stay read-only until explicit Step 3 approval; earlier choices are not write approval.
+- Obtain **separate explicit approval** for: (1) global config (`IOLAUS_HOME/iolaus.json` per `<iolaus-home>`, `~/.claude-mem/settings.json`, `~/.config/opencode/`), (2) skill installs/moves (especially `~/.agents/skills/`), (3) destructive cleanup (`dryRun: false`, `force: true`, `branchPolicy: "force"`), and (4) commits, pushes, or `--make-pr`/`--ship`.
+- Respect caller permissions and role guards: approval never grants `planner`, `planning`, `atlas-unbound`, or `atlas-orchestrator` mutation rights.
+- Never read `.env`/secrets, store credentials/connection strings, or silently move/delete/prune worktrees or discard WIP. Redact credentials in remote URLs.
+- Use parallel read-only `explore` subagents for wide scans when delegation is available; defer dependent questions.
 
-- Core: keep roughly 8-12 active repos at most. Register each in both
-  `opencode.json` local `references` and grouped `AGENTS.md` tables. Prefer
-  relative paths (`../service`) and concise descriptions saying what to read
-  first. Iolaus Flow routing and `/start-work` Repo aliases require local
-  references, not Git-source references.
-- Secondary: omit from default `references`; inventory in
-  `docs/repos-secondary.md`, reached by one pointer line in `AGENTS.md`.
-- Excluded: explicitly list legacy/migrated repos, backups, huge data folders,
-  and unselected `*-wt/` containers in `AGENTS.md`; searching or modifying
-  them requires a specific user request.
+---
 
-**Memory disambiguation.** If `~/.claude-mem/settings.json` exists, inspect
-only the project naming settings. In default `path` mode a generic basename
-(`home`, `workspace`, `hub`) can collide with another project. Recommend a
-distinctive `<domain>-home` directory, or an approved targeted entry in
-`CLAUDE_MEM_PROJECT_ENVIRONMENTS`:
+## Step 1: Inspect Facts & Audit
 
-```json
-{ "name": "<domain>-home", "patterns": ["~/<relative-path>/**"] }
+Gather facts without fetching remotes. Skip deep-scanning obvious Excluded dirs (backups, huge data folders, legacy archives, unselected `*-wt/` containers); report uninspected states as unknown, never clean.
+
+### 1.1 Native Health & Fallback
+On an existing Home Repo, paginate `tools.homerepo.status` (keep filters identical across cursors; pages are live observations, not frozen snapshots):
+
+```javascript
+let cursor
+const items = []
+do {
+  const page = await tools.homerepo.status({ includeHealth: true, limit: 50, ...(cursor ? { cursor } : {}) })
+  if (!page.ok) return { complete: false, error: page.error, items }
+  items.push(...page.items)
+  cursor = page.nextCursor
+} while (cursor)
+return { complete: true, items }
 ```
 
-Preserve other entries and settings. Do not flip
-`CLAUDE_MEM_PROJECT_NAME_SOURCE` to `"git-remote"` on an existing database
-with path-named history: it splits existing project views/sidebars, breaks
-on remote renames or organization migrations, and is cached per Worker
-process until restart. Iolaus stores no cross-session memory itself.
+`includeHealth: true` adds production drift, dirty counts, and Worktrunk readiness; `dirtyOnly: true` filters dirty checkouts only and omits baseline/Worktrunk health unless `includeHealth: true` is also set. Inspect `binding` records for `stale: true` and active `worktree_set` records.
 
-**Round 1 decisions:** target path/name, personal versus team use, and
-Core/Secondary/Excluded membership, plus main-checkout baseline and active WIP
-handling. Done when every candidate has a verified identity and tier, Core
-baseline/worktree findings and ancestor conflicts are resolved in the proposal,
-and the user has chosen these boundaries. No files have changed.
+If `tools.homerepo` is disabled (`homeRepo: false`), unavailable, or returns `complete: false` (e.g. `REFERENCES_UNAVAILABLE`), fall back to `opencode.json(c)` / `.opencode/opencode.json(c)` plus `git -C <path> worktree list --porcelain` and `git -C <path> status --porcelain`. Report unavailable fields explicitly — never treat unknown as `0`.
 
-## Step 2: Reusable Guidance, Frontend Design, and PostgreSQL DBA Capabilities
+### 1.2 References, Git, Skills & Domain Audit
+- **References & policy:** verify every local `reference` alias in `opencode.json(c)` resolves on disk (flag broken paths or Git-source references used for execution); inspect only `homeRepo`/`referenceMcp` in `IOLAUS_HOME/iolaus.json` (from `<iolaus-home>`, default `~/.iolaus/iolaus.json`), read-only.
+- **Repos & baselines:** for inspected candidates, record real path, size, remotes (sanitize URLs; never print credentials), `git worktree list`, `git status`, and `AGENTS.md`/`CLAUDE.md`/`README.md`. Flag misnamed remotes, auth-gated hosts (e.g. Codeup — no "clone if missing" without verified access), off-`<prod>`/detached/dirty Core `@root`, out-of-container/`prunable`/`locked`/`detached HEAD` worktrees, and colocated `.jj` workspaces.
+- **Skills & links:** audit `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills`, `<home>/.{agents,opencode,claude}/skills`, and inspected repo `.agents/skills` for duplicate/shadowing IDs and broken relative sibling links (e.g. `../lark-shared/SKILL.md`). Respect pre-existing user overrides; report collisions instead of removing them.
+- **Domain signals:** detect frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI + `DESIGN.md`/`PRODUCT.md`/design systems) and PostgreSQL repos (Prisma, Drizzle, Alembic, Flyway, Liquibase, SQL migrations, Postgres infra defs, `DATABASE.md`/`SCHEMA.md`/`docs/database/`, existing DB MCPs — versions and non-sensitive structure only).
 
-Inspect existing skills, `AGENTS.md`/`CLAUDE.md`, and shared docs in selected
-repos and user-level folders. Bucket each artifact as shared, duplicate,
-repo-specific, or globally coupled. Keep repo-specific instructions at their
-source and link them instead of caching their contents.
+### 1.3 Anti-Pollution, Tiers & Memory Isolation
+- **Clean umbrella:** keep `AGENTS.md`, `CLAUDE.md`, `opencode.json(c)`, `.opencode/`, and `.agents/` out of a shared umbrella (e.g. `Workspace/`). OpenCode walks ancestors through `$HOME` for guidance and to filesystem root for config/skills, contaminating standalone single-repo sessions; non-Git umbrellas also lose `/undo` snapshots. Place Home Repo as a standalone Git repo inside a clean umbrella (`<workspace>/<domain>-home`, preferred over generic `home`) or beside it. Audit ancestors through `$HOME`; distinguish intentional global skills from stray umbrella files and surface conflicts.
+- **Three tiers:**
+  - **Core** (~8–12 active repos max): register in `opencode.json` local `references` (relative `path: "../service"` + concise read-first `description`) and grouped `AGENTS.md` tables. Flow and `/start-work` `**Repo:**` require local references, never Git-source references.
+  - **Secondary:** omit from `references`; list in `docs/repos-secondary.md` behind one `AGENTS.md` pointer.
+  - **Excluded:** list legacy repos, backups, large data dirs, and unselected `*-wt/` containers in `AGENTS.md`; inspect/edit only on explicit request.
+- **Memory (`claude-mem`):** Iolaus owns no cross-session memory. If `~/.claude-mem/settings.json` exists, inspect project-naming settings only. Generic basenames (`home`, `workspace`, `hub`) collide in `path` mode; prefer `<domain>-home` or a separately approved `CLAUDE_MEM_PROJECT_ENVIRONMENTS` entry preserving existing entries: `{ "name": "<domain>-home", "patterns": ["~/<relative-path>/**"] }`. Never flip `CLAUDE_MEM_PROJECT_NAME_SOURCE` to `"git-remote"` on an existing path-named DB (splits views/sidebars, breaks on remote/org renames, cached per Worker until restart).
 
-Use `.agents/skills/<skill-name>/SKILL.md` for shared cross-repo skills:
-OpenCode, Claude Code, and Codex recognize this convention. Use plural
-`.agents`, not `.agent` or harness-specific `.opencode/skills/`.
-Before any copy or move, inspect the entire skill for relative sibling links
-(for example `../lark-shared/SKILL.md`) and duplicate IDs across discovery
-roots. Leave globally coupled skills in place and point to them; copying a
-single skill can break its links or shadow the global definition.
-Verified cross-repo children can load Home skills by ID unless `homeRepo.inheritSkills`
-is off. Test from a dispatched child, not a standalone checkout session. Existing
-target IDs win, and loading a skill does not grant file access to its scripts.
+**Step 1 exit:**
+- **`audit`:** report reference reachability, health/stale bindings, policy gaps (Section 2.1), skill/link collisions, ancestor conflicts, and baseline/worktree findings — then **stop**.
+- **`init`:** confirm Round 1 boundaries (path/name, personal vs team, tiers, `@root`/WIP handling).
+- **`upgrade`:** proceed to Step 2 unless a Round 1 boundary is genuinely unresolved.
 
-**Worktree Governance & Tooling.** When Core/Secondary repos have active `*-wt/`
-worktrees, prefer Iolaus's native Code Mode `tools.homerepo.status`,
-`tools.homerepo.resolve`, `tools.homerepo.create`, `tools.homerepo.bind`, and
-`tools.homerepo.unbind` when available. Repository identities, bindings and
-creation receipts live in `IOLAUS_HOME/iolaus.db`, replacing ad-hoc local Markdown
-ledgers. Optional per-repository policy lives in global `IOLAUS_HOME/iolaus.json`
-under `homeRepo.homes[]`; edit it only with explicit user approval. Each home has
-an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
-Repository `path` and `containerDir` may be absolute or relative to `root`.
-For a cross-repo task, `tools.homerepo.create_set({ task, branch, tag, includeDependents: true })`
-selects repositories by configured `tags` and follows reverse `dependsOn` edges (aliases or paths).
-Each member stays under its own `containerDir`. Use the returned `flowTargets` as node targets;
-Flow cards retain each reference and the header/sidebar identify the shared set.
-Audit with `status({ includeHealth: true, tag })`. Preview all members with `remove({ task, dryRun: true })`.
-If creation rolls back, inspect any reported `unresolved` paths before retrying.
-Optional `homeRepo.worktrunk` defaults to `copy-ignored` with `--require-include`:
-only `.worktreeinclude`-selected ignored files copy into freshly created worktrees.
-Git and `iolaus.db` remain authoritative; missing `wt` or hydration failures are non-fatal.
-Use `false`/`"off"` to disable, or `"hooks"` to also run approval-respecting startup hooks
-(never auto-approve). Object settings are `{ mode?, requireInclude?, timeoutMs? }`;
-per-repository `worktrunk: false | "off" | "copy-ignored" | "hooks"` overrides the mode.
-`homerepo.create({ ..., hydrate: false })` skips acceleration for one creation.
-Flow details show pinned `Base` and meaningful `Hydrate` metadata, hiding no-op copies.
-For cleanup approval, preview one checkout with `tools.homerepo.remove({ ..., dryRun: true })`
-or a batch with `tools.homerepo.prune` (preview by default). Report checkout and branch outcomes
-separately: safe removal keeps an unmerged branch unless its tip is reachable on live origin.
-Batch removal of merged worktrees is opt-in with a 24-hour age floor by default. Leave colocated
-`.jj` workspaces to Jujutsu; Git worktree creation and cleanup are disabled there.
-Optionally propose Home Repo `scripts/`, a project-local `<home>/.agents/skills/`
-workflow after checking duplicate IDs, or a manual CLI fallback. Tooling should
-audit main-checkout baselines and, after fetching `origin`, create task worktrees
-from `origin/<prod>` instead of local `HEAD`. Keep human intent in
-`.iolaus/plans/<plan>/spec.md`; bindings alone do not override execution targets.
-Mutations require a permitted non-Flow implementation session: planning sessions,
-unbound/orchestrating Atlas, and scheduled Flow children cannot create or bind.
-Propose only here; apply tooling and worktree changes only after Step 3 approval.
+---
 
-**Frontend & Design Bootstrap.** Only when Core/Secondary includes frontend/UI
-repos, audit installed frontend/design skills in `~/.agents/skills`,
-`~/.claude/skills`, `~/.config/opencode/skills`, and repo `.agents/skills`.
-Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents.
+## Step 2: Governance, Skills & Optional Baselines (`init` / `upgrade`)
 
-- **Design baseline:** keep project-specific visual rules in the Home Repo's
-  `DESIGN.md` or `docs/design/DESIGN.md`, linked from `AGENTS.md`. Extract the
-  baseline from an existing frontend repo, or seed it from a design reference
-  such as a `DESIGN.md` template. Customize for the project's brand, product,
-  and existing design system rather than copying a template verbatim.
-- **External skills:** recommend a curated subset of `emilkowalski/skills`:
-  `emil-design-eng`, `animate`, `prototype`, `mobile-native`, `break-ui`,
-  `fix-layout-shift`, and `learn-taste`, selecting only capabilities needed.
-  Example core command: `npx skills@latest add emilkowalski/skills --skill emil-design-eng animate break-ui --agent opencode`.
-- **Personal Home Repo (default):** recommend general frontend skills globally
-  in `~/.agents/skills/`; add `--global` to the selected install command.
-  They then work in Home Repo sessions, standalone single-repo sessions, and
-  cross-repo Flow runs targeting sibling `reference` repos. A sibling
-  Home Repo's `.agents/skills/` is not discovered from sibling repos.
-- **Team-shared Home Repo:** offer versioned `<home>/.agents/skills/`; run the
-  selected command from `<home>` without `--global`. Single-repo sessions
-  outside the Home Repo do not inherit sibling `.agents/skills/` unless those
-  skills are also installed globally or in the frontend repo. Record this limit.
+### 2.1 Native Governance & Policy Matrix
+Runtime state lives in `IOLAUS_HOME/iolaus.db`, replacing Markdown ledgers. Propose optional global policy in `IOLAUS_HOME/iolaus.json` under `homeRepo.homes[]` only where facts justify it:
 
-**PostgreSQL & DBA Bootstrap.** Only when Core/Secondary includes PostgreSQL-backed
-repos, audit installed PostgreSQL/DBA skills in `~/.agents/skills`,
-`~/.claude/skills`, `~/.config/opencode/skills`, and repo `.agents/skills`.
-Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents.
+| Observed State | Recommended Policy |
+| --- | --- |
+| No `origin/HEAD`, or both `origin/main` & `origin/master` | Set `prodBranch` (short name, e.g. `"main"`, no `origin/`). |
+| Shared integration branch (`dev`); features cut from prod | Set `integrationBranch: "origin/dev"` + `guardIntegrationAncestry: true` (selected base must be a prod ancestor). |
+| Worktrees outside `<repo>-wt/` | Normalize to `<repo>-wt` or set `containerDir`. |
+| Coupled repos (`web` depends on `api`) | Set `tags` (≤16) + `dependsOn` (≤32 aliases/paths) for reverse `create_set` expansion. |
+| Fresh worktrees need non-secret ignored caches | Add `.worktreeinclude`; keep default `worktrunk` (`copy-ignored`, `requireInclude: true`, `timeoutMs: 60000`). Opt into `"hooks"` only if approved — never auto-approve hooks (`--yes`). |
+| Colocated `.jj` workspace | Leave creation/cleanup to Jujutsu (`tools.homerepo` disables both). |
+| Markdown worktree ledger | Use `tools.homerepo.*` (backed by `iolaus.db`); keep intent in `.iolaus/plans/<plan>/spec.md`. |
 
-- **DBA baseline:** keep project-specific PostgreSQL rules in the Home Repo's
-  `DATABASE.md` or `docs/database/DATABASE.md`, linked from `AGENTS.md`.
-  Record target PostgreSQL versions, migration tool, zero-downtime DDL rules,
-  lock/never-generate guardrails, environment boundaries (local/staging/prod),
-  and any configured read-only database MCP name. Keep credentials and
-  connection strings out of the Home Repo.
-- **External skills:** recommend a curated subset of `postgres-ai/postgresai`:
-  `postgres-migrations`, `postgres-query-tuning`, `postgres-schema-design`,
-  and `postgres-operations`. Add `postgres-testing` only for pre-deploy lock/plan
-  verification on clones or test DBs. Exclude the `postgresai` platform skill
-  and `postgres-hacking`; avoid `npx pgai skills`, which bundles `postgresai`.
-- **Home Repo only (default):** install into `<home>/.agents/skills/` by running
-  this command from `<home>` without `--global`:
-  `npx skills@latest add postgres-ai/postgresai --skill postgres-migrations postgres-query-tuning postgres-schema-design postgres-operations --agent opencode`.
-  Record in the proposal that standalone single-repo sessions outside the Home
-  Repo do not automatically discover a sibling Home Repo's `.agents/skills/`.
-  Install globally only if the user explicitly asks.
-- **Read-only MCP:** reuse an existing host/user database MCP with read-only
-  access. If none exists and live schema/`EXPLAIN` inspection is needed, propose
-  a read-only MCP such as `bytebase/dbhub`, with database-side least-privilege
-  read-only credentials, statement timeouts, and row limits. Never auto-approve
-  write tools or store credentials in the Home Repo. Iolaus's `referenceMcp`
-  defaults to `"remote-only"`: local MCP servers in sibling references are not
-  auto-executed.
+Global `iolaus.json` shape (`root` absolute; `path`/`containerDir` absolute or relative to `root`; values not keys; separate approval required):
 
-Done when every proposed reuse has a source, destination or retained-global
-pointer, dependency/link check, and duplicate-ID decision. Ask a later numbered
-round only for unresolved choices that affect the plan.
+```json
+{
+  "homeRepo": {
+    "enabled": true, "inheritSkills": true,
+    "worktrunk": { "mode": "copy-ignored", "requireInclude": true, "timeoutMs": 60000 },
+    "homes": [{
+      "root": "/abs/path/to/<domain>-home",
+      "repositories": [
+        { "path": "../api", "prodBranch": "main", "integrationBranch": "origin/dev", "guardIntegrationAncestry": true, "containerDir": "../api-wt", "worktrunk": "copy-ignored", "tags": ["core"] },
+        { "path": "../web", "prodBranch": "main", "tags": ["core"], "dependsOn": ["api"] }
+      ]
+    }]
+  }
+}
+```
 
-## Step 3: Present the Complete Plan and Wait
+### 2.2 Skill Placement, Inheritance & Reference MCP
+Bucket audited skills as shared, duplicate, repo-specific, or globally coupled:
+- **Global (`~/.agents/skills/<id>/SKILL.md`):** discovered in Home Repo, standalone repos, and worktrees. Best for personal general skills.
+- **Home Repo (`<home>/.agents/skills/<id>/SKILL.md`, plural `.agents`; `.opencode/skills` and `.claude/skills` also qualify):** discovered in Home Repo and inherited by verified Flow / `/start-work` children (and nested subagents) dispatched to local references or linked worktrees when `homeRepo.inheritSkills` is on. Standalone single-repo sessions do **not** inherit Home skills. Target-native/global IDs win; `autoinvoke: false` stays out of the model catalog; target `skill` permissions apply; inheritance never imports Home `AGENTS.md`, env vars, or MCPs, nor grants script file access. Test from a dispatched child, not a standalone checkout.
+- **Repo-local (`<repo>/.agents/skills/<id>/SKILL.md`):** keep at source; discovered only in checkouts whose branch contains that file, not worktrees lacking it.
+- **Coupled skills:** leave skills with relative sibling links in place and point to them.
+- **Reference MCP:** defaults to `referenceMcp: "remote-only"` in `IOLAUS_HOME/iolaus.json` (`"all"` allows local commands; `false` disables; existing names win). Separate approval required to change.
 
-Show the proposed file tree, local `references` entries, `AGENTS.md` outline,
-skill migration table, and optional memory-scoping snippet. For an audit,
-show the minimal delta and preserve existing user-owned content.
-If frontend repos were found and the user opted into design setup, include
-the `DESIGN.md` target path, exact skill install commands and destinations,
-and an `AGENTS.md` frontend pointer: read the Home Repo design baseline and
-use the installed design, motion, and QA skills. Make the path resolvable
-from each intended working directory, including sibling reference repos.
-Never install global skills or modify `~/.agents/skills/` without explicit
-approval in this step; opting into the proposal alone is not install approval.
-If PostgreSQL repos were found and the user opted into DBA setup, include the
-`DATABASE.md` target path, exact skill install command and `<home>/.agents/skills/`
-destination, and read-only MCP choice/guardrails without altering global
-`referenceMcp` or writing credentials. Include an `AGENTS.md` PostgreSQL pointer:
-read the Home Repo `DATABASE.md` baseline, apply installed `postgres-*` skills
-for migrations/queries/schema/ops, and inspect live schemas/`EXPLAIN` via read-only
-MCP before proposing changes. Keep the baseline path resolvable from each intended
-working directory; if live inspection is unavailable, report that boundary.
+### 2.3 Optional Baselines (only when matching repos exist)
+Reuse installed equivalents and verify additions introduce no unintended collisions:
+- **Frontend & Design:** baseline `<home>/DESIGN.md` (or `docs/design/DESIGN.md`), customized from existing design systems and linked from `AGENTS.md` (resolvable from sibling repos). Curated `emilkowalski/skills` subset (`emil-design-eng`, `animate`, `prototype`, `mobile-native`, `break-ui`, `fix-layout-shift`, `learn-taste`):
+  `npx skills@latest add emilkowalski/skills --skill emil-design-eng animate break-ui --agent opencode`
+  Personal default: `--global` (`~/.agents/skills/`). Team: run in `<home>` without `--global` (note standalone-session limit).
+- **PostgreSQL & DBA:** baseline `<home>/DATABASE.md` (or `docs/database/DATABASE.md`), linked from `AGENTS.md` (resolvable from sibling repos): versions, migration tool, zero-downtime DDL/lock guardrails, env boundaries, read-only MCP name (no credentials). Curated `postgres-ai/postgresai` subset (`postgres-migrations`, `postgres-query-tuning`, `postgres-schema-design`, `postgres-operations`; `postgres-testing` only for clone/test-DB checks; exclude `postgresai`, `postgres-hacking`, and `npx pgai skills`):
+  `npx skills@latest add postgres-ai/postgresai --skill postgres-migrations postgres-query-tuning postgres-schema-design postgres-operations --agent opencode`
+  Default: run in `<home>` without `--global` (global only if asked). Reuse existing read-only DB MCP or propose `bytebase/dbhub` with DB-side least-privilege read-only user, timeouts, and row limits; never auto-approve writes.
 
-The `AGENTS.md` outline must include the tiers/exclusions and a dual-track
-workflow: start in Home Repo for cross-repo planning (Prometheus `/hyperplan`),
-multi-repo `/start-work` tickets with `**Repo:** <alias>`, cross-repo
-Flow authoring via Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`,
-runtime inspection and operations via native `flow_inspect` / `flow_control`,
-protocol alignment, multi-repo PR/release checks, and
-cross-service debugging. Start in an individual repo or feature worktree
-for single-repo features and tests.
+---
 
-Include these worktree rules in the `AGENTS.md` outline:
+## Step 3: Present Plan / Delta and Wait (`init` / `upgrade`)
 
-- **Clean-Reference Rule:** keep `references` main checkouts on clean default
-  release branches as read-only base anchors. Route implementation into `*-wt/`
-  task worktrees rather than editing a shared/dirty main checkout.
-- **Worktree Resolution Order:** first use `tools.homerepo.status` and
-  `tools.homerepo.resolve` when available to resolve live worktrees and bindings,
-  alongside plan context; otherwise use `git -C <ref-path> worktree list`.
-  If none exists, fetch `origin` and use `tools.homerepo.create` with the intended
-  `baseRef` (or manual CLI fallback) to branch from `origin/<prod>` or an explicitly
-  approved integration line into `<repo>-wt/<topic>`. Use `tools.homerepo.bind`
-  to record the task's checkout in `iolaus.db`; preserve active WIP and leave
-  cleanup for approval. Explicit Flow targets and ticket selectors still govern routing.
+- **`init`:** show file tree, local `references`, `AGENTS.md` outline, skill table, optional `iolaus.json`/`claude-mem` snippets, and install commands/destinations.
+- **`upgrade`:** show minimal delta preserving conventions, plus proposed `iolaus.json` snippets and install commands/destinations; stop if current.
 
-Include Iolaus entry points: for an existing task worktree, pass BOTH
-`reference: "<alias>"` and `directory: "<abs-worktree-path>"` on the Flow target,
-omitting `worktree: true`. For a fresh branch with `worktree: true` (including
-`team`), set `baseRef` to the intended local ref, such as `origin/main`, or,
-if omitted, verify the effective base directory's `HEAD` matches the intended
-base branch. Include Prometheus `GLOSSARY.md`/`GLOSSARY-MAP.md`; for `/start-work`,
-document target worktrees and base branches in `.iolaus/plans/<plan>/spec.md`.
-The spec records intent, not a routing override: ticket selectors enforce checkout
-routing. Optional `**Worktree:** branch:<name> | path:<abs>` borrows an existing
-clean linked worktree, never removed on `--ship`. Alternatively, `**Base ref:** <ref>`
-or `--base-ref <ref>` (single-repository plans only) creates a worktree from a
-locally resolved pinned base. Worktree and base selectors are mutually exclusive
-per repository; its other tickets inherit the target. Without a selector,
-`/start-work --worktree` cuts from each reference checkout's `HEAD`, so verify
-those bases before launch. For external `**Repo:**` deliveries needing isolation, pass `--worktree` (or
-`--make-pr`/`--ship`, which imply it); keep these flags and `--parallel` as
-explicit user choices. `--ship` removes created worktrees only and preserves
-borrowed checkouts. Reference MCP attachment defaults to
-`referenceMcp: "remote-only"` in `~/.iolaus/iolaus.json`; any change to this
-global setting needs separate approval.
+Keep generated `AGENTS.md` lean and project-specific:
+1. **Tiers & exclusions:** Core alias/path/read-first table, Secondary pointer, Excluded list.
+2. **Domain pointers:** `GLOSSARY.md`/`GLOSSARY-MAP.md` (Prometheus/planning writable) and optional `DESIGN.md`/`DATABASE.md` resolvable from sibling repos (note live-DB limits).
+3. **Dual-track workflow:** Home Repo for cross-repo `/hyperplan`, `/start-work`, Flows, `create_set`, cross-service debugging; single repo/worktree for local work.
+4. **Worktree rules:** keep `@root` clean on `<prod>`, prefer `tools.homerepo.*`, pass `flowTargets` without `worktree: true`, approve before cleanup.
 
-Done only when the user explicitly approves the full plan, before installing
-skills, modifying `opencode.json`/MCP config, or writing files, including any
-global settings edits or skill moves. Earlier choices are not write approval.
-Respect the current agent's permissions; approval does not grant a planner
-implementation privileges.
+Wait for explicit full approval (plus separate approvals for global edits, installs, or cleanup).
 
-## Step 4: Apply and Verify
+---
 
-Apply only the approved delta. For a new Home Repo, run `git init -b main`
-inside the chosen directory, then write `.gitignore`, `opencode.json`,
-`AGENTS.md`, `docs/README.md`, optional `docs/repos-secondary.md`, and
-`.agents/skills/.gitkeep`. Add approved shared skills and, only if separately
-approved, the targeted claude-mem settings entry. Keep secrets, generated
-artifacts, and local runtime state out of Git; retain shared docs and skills.
-Apply only approved design additions: create or link `DESIGN.md`, run the
-approved skill installs, and add the `AGENTS.md` design baseline pointer.
-Verify the baseline and skill paths resolve from the intended sessions and
-that no duplicate skill IDs were introduced across the audited roots.
-Apply only approved DBA additions: create or link `DATABASE.md`, run the
-approved skill install inside `<home>` without modifying global skill roots,
-and add the `AGENTS.md` PostgreSQL pointer. Verify baseline and skill paths
-resolve, no duplicate skill IDs exist across the audited roots, and no `.env`,
-credentials, or database connection strings were introduced into the Home Repo.
+## Step 4: Apply and Verify (`init` / `upgrade`)
 
-Validate JSON with `jq .`, verify every local reference path exists relative
-to the Home Repo, and recheck skill links and duplicate IDs. Confirm the
-umbrella parent remains clean of newly introduced guidance/config/skills,
-and inspect `git status` in every touched repo. Report created/changed files,
-validation results, retained-global skills, exclusions, and how to enter
-each workflow. Alongside `git status`, report baseline/worktree audit findings:
-flag every Core `reference` main checkout still dirty, detached, or off its
-default release branch, plus `prunable`, `detached HEAD`, or out-of-container
-worktrees left for user cleanup. Do not silently move, delete, or prune them.
-Done when the approved tree and routing resolve on disk and
-all checks pass. Leave changes uncommitted; commit or push only when asked.
+Apply only the approved delta. For `init`, run `git init -b main` in `<home>`, then create `.gitignore` (no secrets/runtime state/build artifacts), `opencode.json` (`"$schema": "https://opencode.ai/config.json"` + relative local `references`), `AGENTS.md`, `docs/README.md`, optional `docs/repos-secondary.md`, and `.agents/skills/.gitkeep`. OpenCode reloads `opencode.json(c)` on save (or `/reload`); global `IOLAUS_HOME/iolaus.json` edits may need `/reload` or a fresh plugin load.
+
+**Verify and report every item (flag anything unverifiable):**
+1. Validate `opencode.json` (`jq empty`, no secret output) and verify every local `reference` resolves from `<home>`.
+2. Re-run `tools.homerepo.status({ includeHealth: true })` (if available) to verify live routing and health.
+3. Verify `AGENTS.md` pointers resolve from intended working directories.
+4. Recheck skill sibling links, confirm no unintended new collisions, and report pre-existing shadowing.
+5. Confirm umbrella parent stayed clean and no `.env`, credentials, or connection strings entered `<home>`.
+6. Run `git status` in touched repos (leave uncommitted unless asked) and report remaining `@root`/worktree findings.
+
+---
+
+## Reference: Eight Tools, Routing & Worktrees TUI
+
+### Eight `tools.homerepo.*` Tools (Code Mode)
+Repo: `{ reference: "<alias>" }` or `{ self: true }`. Scope: `{ task: "<slug>" }`, `{ session: true }`, or `{ plan: "<slug>" }`.
+
+- **`status`** (`grep`): `{ repo?, query?, dirtyOnly?, includeHealth?, tag?, limit?, cursor? }` — live paginated view (1–200, default 50).
+- **`resolve`** (`grep`): `{ repo, selector: { branch } | { path } | { binding: scope } }` — fails closed on missing, stale, detached (branch), prunable, or ambiguous targets.
+- **`create`** (`edit`): `{ repo, branch, slug?, baseRef?, fetch?, hydrate? }` — unprotected topic branch with `/`; `hydrate: false` skips Worktrunk.
+- **`create_set`** (`edit`): `{ task, branch, repos?, tag?, includeDependents?, baseRef?, fetch?, bind?, replaceBindings?, hydrate? }` — 1–16 repos via `repos`/`tag`, reverse `dependsOn` if `includeDependents: true`; binds task atomically before hydration; returns `items` + `flowTargets` (`directory`, optional `reference`).
+- **`bind`** (`edit`): `{ repo, scope, selector: { branch } | { path }, replace? }` — idempotent on same target; `replace: true` to switch; plan scope needs a valid Home Repo plan; metadata only.
+- **`unbind`** (`edit`): `{ repo, scope, expectedPath, expectedBranch }` — metadata-only; files untouched.
+- **`remove`** (`edit`): `{ repo, selector, ... }` or `{ task, ... }` — **`dryRun` defaults `false`** (preview with `dryRun: true` first); `deleteBranch` (default `true`); `branchPolicy`: `"safe"` (keeps unmerged branch unless live `origin` reaches tip — even `dryRun: true` may query `origin`) | `"merged-only"` | `"force"` (needs `force: true`); `allowUnmanaged`; `force` (dirty checkouts). Reports checkout and `branchAction` separately.
+- **`prune`** (`edit`): `{ repo?, dryRun? (default true), includeMerged? (default false), minAgeHours? (default 24), retireOrphanReceipts?, cleanStaleBindings? }` — merged cleanup needs `includeMerged: true` and `dryRun: false`.
+
+```javascript
+// After approval: create a multi-repo set and match returned flowTargets by identity
+const set = await tools.homerepo.create_set({
+  task: "billing-v2", branch: "feat/billing-v2", tag: "core", includeDependents: true, fetch: true
+})
+if (!set.ok) return set
+const apiTarget = set.flowTargets.find(t => t.reference === "api") ?? null // reference omitted if unmatched
+return { setID: set.setID, apiTarget, flowTargets: set.flowTargets }
+```
+
+```javascript
+// Separate call after delivery for cleanup approval (remove dryRun may query live origin):
+const taskPreview = await tools.homerepo.remove({ task: "billing-v2", dryRun: true })
+const prunePreview = await tools.homerepo.prune({ includeMerged: true }) // dryRun defaults true
+return { taskPreview, prunePreview }
+```
+
+**Guards & recovery:** External paths need explicit `external_directory` allows; mutations need `edit` and are blocked for `planner`, `planning`, `atlas-unbound`, `atlas-orchestrator`, and scheduled Flow children/descendants. Main, locked, **caller**, preparing-set, and plan-claimed checkouts are never removable; colocated `.jj` disables creation and cleanup (`JJ_COLOCATED_UNSUPPORTED`). `BRANCH_EXISTS` → `resolve`; `STALE_BINDING` → `status` then `unbind`/`prune`; `CREATION_UNRESOLVED` / `SET_CREATE_FAILED` (rolls back verified unchanged members only) → inspect `unresolved` paths/branches before retrying, then retire orphan receipts with `prune`.
+
+### Base & Routing Semantics
+- **`homerepo.create` / `create_set`:** base = explicit `baseRef` → `origin/<prodBranch>` → unambiguous origin default; never implicit `HEAD`; fetches only with `fetch: true`. Manual bindings never override Flow or `/start-work`.
+- **Flow (`tools.flow.start` / `template`):** for an existing worktree or `flowTargets`, pass returned `{ reference?, directory }` (both when an alias exists; targets must stay within registered Home, local reference, or worktree scope) and **omit `worktree: true`**. With `worktree: true` (including `/team`), set `baseRef` (pinned locally, no fetch); without it, branches cut from effective `HEAD` (verify first). Planners cannot author `worktree: true`.
+- **`/hyperplan` → `/start-work <plan>`:** `**Repo:** <alias>` (local reference; omit for Home Repo). `**Worktree:** branch:<name> | path:<abs>` borrows one clean, unlocked linked checkout on a symbolic branch (preserved on `--ship`). `**Base ref:** <ref>` (or single-repo `--base-ref <ref>`) pins a local ref (mutually exclusive with `**Worktree:**` per repo; sibling tickets inherit). Without a selector, `--worktree` cuts from each reference's `HEAD`. `spec.md` is context, not a routing override. `--parallel` runs ≥2 distinct repos concurrently while serializing same-repo tickets. `--make-pr`/`--ship` imply `--worktree` and run after `accept`; `--ship` removes only created worktrees.
+
+### Worktrees TUI (`<leader>h`)
+Open via `<leader>h`, palette `Iolaus Home Repo: worktrees`, or sidebar `Worktrees` (only when local references exist).
+- **Keys:** `j`/`k`/`↑`/`↓` select (or scroll legend), `PgUp`/`PgDn` page, `d` toggle details (collapsed keeps path), `[`/`]` scroll details, `f` filter (`All`/`Warnings`/`Bound`), `r` refresh, `u` unbind metadata only (`iolaus.db`; files/sets untouched), `?` legend, `Esc` close legend then dialog.
+- **Do not misread:** `checking…`, `unverified`, `?`, and `Unknown` ≠ `0`. `@root` = main checkout regardless of branch; bold = production branch. `HEAD included` = local `origin/<prod>` contains HEAD (no fetch), not PR merged or clean. Checked Worktrunk stack = ready (`wt` + enabled mode + `.worktreeinclude`), not copied. `Bound` includes bindings, active sets, plan claims, and stale bindings.

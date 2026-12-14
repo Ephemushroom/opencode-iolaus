@@ -44,7 +44,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   tables `home_repos`, `home_repositories`, `home_references`, `home_worktree_bindings`,
   `worktree_creations`, `dag_plan_targets`, `plan_target_claims` and `dag_worktree_sources` in the same database,
   not local Markdown ledgers. Optional `homeRepo: { enabled?, inheritSkills?, homes?, worktrunk? }` config groups policy in `homeRepo.homes[]`:
-  each home has an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry? }]`.
+  each home has an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }]`.
   Repository `path` and `containerDir` may be absolute or relative to `root`; defaults are enabled with no homes.
   Parsing flattens policy into canonical `homeRoot`/`repoRoot` records for runtime consumers.
   Global policy edits require explicit user approval.
@@ -60,7 +60,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 
 - `src/skills/index.ts` registers opt-in built-in skills through `ctx.skill.transform`, preserving pre-existing
   user-defined IDs and tracing registered/skipped IDs. `homerepo` uses `autoinvoke: false` and is explicitly
-  attached with `@homerepo` to bootstrap or audit a Home Repo, including optional frontend/design and PostgreSQL/DBA setup.
+  attached with `@homerepo` (`@homerepo init`, `@homerepo audit`, or `@homerepo upgrade` intent cues; defaults to
+  read-only `audit` on existing Home Repos) to initialize, audit, or upgrade Home Repo governance, shared skills,
+  and optional frontend/design or PostgreSQL/DBA setup.
   `composeContext` filters `autoinvoke === false` skills from ambient catalogs: no ambient context load.
   The Markdown body is bundled into `dist/index.js`, not written to a skills directory or exported by `dist/prompts.js`.
   Live QA: `node script/qa-homerepo-skill.mjs .iolaus/evidence/homerepo-skill` checks registration, attachment,

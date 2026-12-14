@@ -31,6 +31,7 @@ import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from ".
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
 import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/dynamic-agent-tool-categorization"
 import { homerepoSkill } from "../src/skills"
+import { HOMEREPO_MUTATION_TOOLS } from "../src/homerepo/schema"
 import { PLAN_FORMAT } from "../src/config/plan-format"
 import { ROLE_CONTRACTS } from "../src/roles/contract"
 import { MUTATION_TOOLS } from "../src/config/verification"
@@ -132,104 +133,68 @@ for (const model of CONTRACT_MODELS) {
   })
 }
 
-test("homerepo uses native contracts and gates frontend bootstrap on scope and approval", () => {
-  const content = homerepoSkill().content
+test("homerepo exposes all three intents on one manually attached skill", () => {
+  const { id, autoinvoke, content } = homerepoSkill()
+  expect(String(id)).toBe("homerepo")
+  expect(autoinvoke).toBe(false)
+  for (const intent of ["init", "audit", "upgrade"]) expect(content).toContain(`@${id} ${intent}`)
   expectNoAbsentTools(content, "homerepo")
-  expect(content).not.toMatch(/reference\/|omo-0p3nc0d32|task-tools|iolaus_dag/)
-  expect(content).toContain("DESIGN.md")
-  expect(content).toContain("PRODUCT.md")
-  expect(content).toMatch(/Only when Core\/Secondary includes frontend\/UI/)
-  for (const root of ["~/.agents/skills", "~/.claude/skills", "~/.config/opencode/skills", "repo `.agents/skills`"]) expect(content).toContain(root)
-  expect(content).toMatch(/Home Repo's `\.agents\/skills\/` is not discovered from sibling repos/)
-  expect(content).toMatch(/Never install global skills or modify `~\/\.agents\/skills\/` without explicit\s+approval/)
-  expect(content).toMatch(/Apply only approved design additions/)
-  expect(content).toMatch(/no duplicate skill IDs were introduced/)
+  expect(content).not.toMatch(/omo-0p3nc0d32|task-tools|iolaus_dag|\.iolaus\/worktrees\.local\.md/)
 })
 
-test("homerepo scopes PostgreSQL DBA guidance and installs to the Home Repo", () => {
-  const content = homerepoSkill().content
-  const inventory = content.split("## Step 1:")[1].split("## Step 2:")[0]
-  for (const signal of ["Prisma", "Drizzle", "Alembic", "Flyway", "Liquibase", "SQL migrations", "container/infra Postgres", "DATABASE.md", "SCHEMA.md", "docs/database/", "database MCP configs"]) expect(inventory).toContain(signal)
-  expect(inventory).toMatch(/Record PostgreSQL versions and non-sensitive\s+structure only/)
-  expect(content).toMatch(/Never read `\.env` or secret files or collect credentials or connection strings/)
-  const bootstrap = content.split("**PostgreSQL & DBA Bootstrap.**")[1].split("## Step 3:")[0]
-  expect(bootstrap).toMatch(/Only when Core\/Secondary includes PostgreSQL-backed/)
-  for (const root of ["~/.agents/skills", "~/.claude/skills", "~/.config/opencode/skills", "repo `.agents/skills`"]) expect(bootstrap).toContain(root)
-  expect(bootstrap).toMatch(/Check duplicate IDs before proposing this opt-in setup; reuse installed equivalents/)
-  for (const baseline of ["DATABASE.md", "docs/database/DATABASE.md", "AGENTS.md", "PostgreSQL versions", "migration tool", "zero-downtime DDL", "lock/never-generate", "local/staging/prod", "read-only database MCP name"]) expect(bootstrap).toContain(baseline)
-  const command = bootstrap.match(/`(npx skills@latest add postgres-ai\/postgresai [^`]+)`/)?.[1]
-  expect(command).toBe("npx skills@latest add postgres-ai/postgresai --skill postgres-migrations postgres-query-tuning postgres-schema-design postgres-operations --agent opencode")
-  expect(command).not.toContain("--global")
-  expect(bootstrap).toMatch(/Add `postgres-testing` only for pre-deploy lock\/plan\s+verification on clones or test DBs/)
-  expect(bootstrap).toMatch(/Exclude the `postgresai` platform skill\s+and `postgres-hacking`; avoid `npx pgai skills`/)
-  expect(bootstrap).toMatch(/install into `<home>\/\.agents\/skills\/` by running\s+this command from `<home>` without `--global`/)
-  expect(bootstrap).toMatch(/standalone single-repo sessions outside the Home\s+Repo do not automatically discover a sibling Home Repo's `\.agents\/skills\/`/)
-  expect(bootstrap).toMatch(/Install globally only if the user explicitly asks/)
-  expect(bootstrap).toMatch(/reuse an existing host\/user database MCP with read-only\s+access/)
-  expect(bootstrap).toMatch(/If none exists and live schema\/`EXPLAIN` inspection is needed/)
-  for (const guardrail of ["bytebase/dbhub", "database-side least-privilege", "read-only credentials", "statement timeouts", "row limits"]) expect(bootstrap).toContain(guardrail)
-  expect(bootstrap).toMatch(/Never auto-approve\s+write tools or store credentials in the Home Repo/)
-  expect(bootstrap).toMatch(/`referenceMcp`\s+defaults to `"remote-only"`: local MCP servers in sibling references are not\s+auto-executed/)
+test("homerepo uses native worktree operations and routing selectors", () => {
+  const { content } = homerepoSkill()
+  const operations = ["status", "resolve", ...Array.from(HOMEREPO_MUTATION_TOOLS, name => name.slice("homerepo_".length))]
+  for (const [, name] of content.matchAll(/\btools\.homerepo\.(\w+)/g)) expect(operations).toContain(name)
+  for (const name of operations) expect(content).toMatch(new RegExp(`\\b${name}\\b`))
+  for (const key of ["includeHealth", "nextCursor", "baseRef", "includeDependents", "flowTargets", "dryRun",
+    "inheritSkills", "referenceMcp", "--base-ref", "--parallel", "--make-pr", "--ship"]) expect(content).toContain(key)
+  for (const field of ["Repo", "Worktree", "Base ref"]) expect(content).toContain(`**${field}:**`)
 })
 
-test("homerepo waits for explicit DBA approval and verifies only approved local additions", () => {
-  const content = homerepoSkill().content
-  const proposal = content.split("## Step 3:")[1].split("## Step 4:")[0]
-  expect(proposal).toMatch(/If PostgreSQL repos were found and the user opted into DBA setup/)
-  for (const target of ["`DATABASE.md` target path", "exact skill install command", "<home>/.agents/skills/", "read-only MCP choice/guardrails", "`AGENTS.md` PostgreSQL pointer", "installed `postgres-*` skills"]) expect(proposal).toContain(target)
-  expect(proposal).toMatch(/without altering global\s+`referenceMcp` or writing credentials/)
-  expect(proposal).toMatch(/inspect live schemas\/`EXPLAIN` via read-only\s+MCP before proposing changes/)
-  expect(proposal).toMatch(/baseline path resolvable from each intended\s+working directory/)
-  expect(proposal).toMatch(/user explicitly approves the full plan, before installing\s+skills, modifying `opencode.json`\/MCP config, or writing files/)
-  expect(proposal).toContain("Earlier choices are not write approval")
-  const apply = content.split("## Step 4:")[1]
-  expect(apply).toMatch(/Apply only approved DBA additions: create or link `DATABASE.md`/)
-  expect(apply).toMatch(/approved skill install inside `<home>` without modifying global skill roots/)
-  expect(apply).toContain("add the `AGENTS.md` PostgreSQL pointer")
-  expect(apply).toMatch(/Verify baseline and skill paths\s+resolve, no duplicate skill IDs exist across the audited roots/)
-  expect(apply).toMatch(/no `\.env`,\s+credentials, or database connection strings were introduced into the Home Repo/)
+test("homerepo policy examples parse as grouped global configuration", () => {
+  const examples = [...homerepoSkill().content.matchAll(/```json\s+([\s\S]*?)```/g)]
+    .map(([, json]) => JSON.parse(json)).filter(example => example.homeRepo)
+  expect(examples.length).toBeGreaterThan(0)
+  for (const example of examples) {
+    const { homeRepo } = parseOptions(example)
+    expect(homeRepo.repositories.length).toBeGreaterThan(0)
+  }
 })
 
-test("homerepo audits checkout baselines and plans task-owned worktree routing before writes", () => {
-  const content = homerepoSkill().content
-  const inventory = content.split("## Step 1:")[1].split("## Step 2:")[0]
-  expect(inventory).toMatch(/For each Core candidate, audit the main checkout's branch and cleanliness/)
-  for (const state of ["default release branch", "`main`/`master`", "feature branch", "detached HEAD", "dirty working tree", "`prunable`", "outside `*-wt/` containers"]) expect(inventory).toContain(state)
-  expect(inventory).toMatch(/Local `references` resolve directly to their\s+configured paths/)
-  expect(inventory).toMatch(/`worktree: true` and `\/start-work --worktree` cut new\s+branches from that checkout's `HEAD`/)
-  expect(inventory).toMatch(/Round 1: propose normalizing clean base checkouts or isolating\s+active WIP, without silently moving\/deleting worktrees or discarding changes/)
-  const tooling = content.split("**Worktree Governance & Tooling.**")[1].split("**Frontend & Design Bootstrap.**")[0]
-  expect(tooling).toMatch(/When Core\/Secondary repos have active `\*-wt\/`/)
-  for (const target of ["`scripts/`", "`<home>/.agents/skills/`", "checking duplicate IDs", ".iolaus/plans/<plan>/spec.md", "IOLAUS_HOME/iolaus.db", "IOLAUS_HOME/iolaus.json", "homeRepo.homes[]", "manual CLI fallback"]) expect(tooling).toContain(target)
-  for (const name of ["status", "resolve", "create", "bind", "unbind"]) expect(tooling).toContain(`tools.homerepo.${name}`)
-  expect(tooling).toMatch(/edit it only with explicit user approval/)
-  expect(tooling).toMatch(/replacing ad-hoc local Markdown\s+ledgers/)
-  expect(tooling).not.toContain(".iolaus/worktrees.local.md")
-  expect(tooling).toMatch(/bindings alone do not override execution targets/)
-  expect(tooling).toMatch(/audit main-checkout baselines.*after fetching `origin`, create task worktrees\s+from `origin\/<prod>` instead of local `HEAD`/)
-  expect(tooling).toContain("only after Step 3 approval")
-  const proposal = content.split("## Step 3:")[1].split("## Step 4:")[0]
-  expect(proposal).toMatch(/Clean-Reference Rule.*keep `references` main checkouts on clean default\s+release branches as read-only base anchors/)
-  expect(proposal).toMatch(/Route implementation into `\*-wt\/`\s+task worktrees rather than editing a shared\/dirty main checkout/)
-  const resolution = proposal.split("**Worktree Resolution Order:**")[1].split("Include Iolaus entry points:")[0]
-  for (const name of ["status", "resolve", "create", "bind"]) expect(resolution).toContain(`tools.homerepo.${name}`)
-  for (const option of ["git -C <ref-path> worktree list", "fetch `origin`", "origin/<prod>", "<repo>-wt/<topic>", "baseRef", "iolaus.db"]) expect(resolution).toContain(option)
-  expect(resolution).toMatch(/preserve active WIP and leave\s+cleanup for approval/)
-  expect(proposal).toMatch(/pass BOTH\s+`reference: "<alias>"` and `directory: "<abs-worktree-path>"`.*\s+omitting `worktree: true`/)
-  expect(proposal).toMatch(/verify the effective base directory's `HEAD` matches the intended\s+base branch/)
-  expect(proposal).toMatch(/document target worktrees and base branches in `\.iolaus\/plans\/<plan>\/spec.md`/)
-  expect(proposal).toContain("The spec records intent, not a routing override")
-  expect(proposal).toMatch(/ticket selectors enforce checkout\s+routing/)
-  for (const option of ["baseRef", "team", "**Worktree:** branch:<name> | path:<abs>", "**Base ref:** <ref>", "--base-ref <ref>"]) expect(proposal).toContain(option)
-  expect(proposal).toMatch(/clean linked worktree, never removed on `--ship`/)
-  expect(proposal).toContain("single-repository plans only")
-  expect(proposal).toMatch(/Worktree and base selectors are mutually exclusive\s+per repository/)
-  expect(proposal).toMatch(/external `\*\*Repo:\*\*` deliveries needing isolation, pass `--worktree` \(or\s+`--make-pr`\/`--ship`, which imply it\)/)
-  const apply = content.split("## Step 4:")[1]
-  expect(apply).toContain("Alongside `git status`, report baseline/worktree audit findings")
-  expect(apply).toMatch(/flag every Core `reference` main checkout still dirty, detached, or off its\s+default release branch/)
-  expect(apply).toMatch(/`prunable`, `detached HEAD`, or out-of-container\s+worktrees left for user cleanup/)
-  expect(apply).toContain("Do not silently move, delete, or prune them")
+test("homerepo health and cleanup examples cannot double as creation scripts", () => {
+  const scripts = [...homerepoSkill().content.matchAll(/```(?:javascript|js)\s+([\s\S]*?)```/g)].map(([, code]) => code)
+  const health = scripts.filter(code => code.includes("tools.homerepo.status("))
+  const cleanup = scripts.filter(code => /tools\.homerepo\.(remove|prune)\(/.test(code))
+  expect(health.length).toBeGreaterThan(0)
+  expect(cleanup.some(code => code.includes("tools.homerepo.remove("))).toBe(true)
+  for (const code of health) {
+    expect(code).toMatch(/includeHealth:\s*true/)
+    expect(code).toContain("nextCursor")
+    for (const name of HOMEREPO_MUTATION_TOOLS) expect(code).not.toContain(`tools.${name.replace("_", ".")}(`)
+  }
+  for (const code of cleanup) {
+    expect(code).not.toMatch(/tools\.homerepo\.create(?:_set)?\(/)
+    expect(code).not.toMatch(/dryRun:\s*false/)
+    if (code.includes("tools.homerepo.remove(")) expect(code).toMatch(/dryRun:\s*true/)
+  }
+})
+
+test("homerepo limits optional installs to specific skills and keeps DBA setup project-local", () => {
+  const { content } = homerepoSkill()
+  for (const path of ["AGENTS.md", "DESIGN.md", "DATABASE.md", ".agents/skills/", ".worktreeinclude", ".env"]) expect(content).toContain(path)
+  const installs = content.match(/npx skills(?:@latest)? add [^`\n]+/g) ?? []
+  expect(installs.some(command => command.includes("emilkowalski/skills"))).toBe(true)
+  for (const command of installs) {
+    expect(command).toContain("--skill ")
+    expect(command).toContain("--agent opencode")
+  }
+  const dba = installs.filter(command => command.includes("postgres-ai/postgresai"))
+  expect(dba.length).toBeGreaterThan(0)
+  for (const command of dba) {
+    expect(command).not.toMatch(/\s(?:--global|-g|postgresai|postgres-hacking|\*)(?:\s|$)/)
+    for (const id of ["postgres-migrations", "postgres-query-tuning", "postgres-schema-design", "postgres-operations"]) expect(command.split(/\s+/)).toContain(id)
+  }
 })
 
 test("tool display uses advertised native names without inventing tool families", () => {
