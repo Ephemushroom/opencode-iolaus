@@ -3,9 +3,9 @@ import guide from "./guide.md" with { type: "text" }
 import { pluginFiles, type PluginID } from "./plugins"
 import { templateFiles } from "./templates"
 import { settings } from "./plugin-settings"
+import { taskFilters } from "./task-filter"
 
 const taskOrder = ["file.name", "note.title", "note.status", "note.priority", "note.scheduled", "note.due", "note.projects", "note.planned_week"]
-const taskFilters = { and: ['file.folder == "work/tasks"', 'file.ext == "md"', 'note.type == "task"'] }
 const thisWeek = 'today().format("GGGG-[W]WW")'
 const open = ['note.status != "done"', 'note.status != "cancelled"']
 const scheduled = 'date(note.scheduled.toString().slice(0, 10))'
@@ -85,12 +85,8 @@ export function scaffold(names: string[], plugins: readonly PluginID[] = []): Re
     ] }, { aliasDuplicateObjects: false })
     links.push("[[views/Tasks.base#All tasks|All tasks]]", "[[views/Tasks.base#Overdue|Overdue]]", "[[views/Tasks.base#Blocked|Blocked]]")
     if (plugins.includes("tasknotes")) {
-      files["views/TaskNotes.base"] = stringify({ filters: taskFilters, views: [
-        { name: "Open work", type: "tasknotesTaskList", order: taskOrder, filters: { and: open } },
-        { name: "Calendar", type: "tasknotesCalendar", showScheduled: true, showDue: true, showTimeEntries: true,
-          showPropertyBasedEvents: false, calendarView: "timeGridWeek", firstDay: 1 },
-      ] })
-      links.push("[[views/TaskNotes.base#Open work|TaskNotes]]", "[[views/TaskNotes.base#Calendar|Calendar]]")
+      links.push("[[TaskNotes/Views/tasks-default.base#Inbox|Inbox]]", "[[TaskNotes/Views/kanban-default.base|Kanban]]",
+        "[[TaskNotes/Views/calendar-default.base|Calendar]]", "[[TaskNotes/Views/agenda-default.base|Agenda]]")
     }
     home.push("## Today\n\n![[views/Tasks.base#Today]]", "## This week\n\n![[views/Tasks.base#This week]]")
   }

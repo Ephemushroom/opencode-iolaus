@@ -117,8 +117,9 @@ test("offline profiles generate only requested settings, views and DQL; existing
   expect(parse(read("views/Journal.base")).views[0].filters.or.join(" ")).not.toContain("journal/notes")
   expect(read(path)).toBe('{"custom":true}')
   expect(JSON.parse(run(...recommended, "--show", path))).toMatchObject({ enableDataviewJs: false })
-  expect(run(...recommended, "--show", "Home.md")).toContain("TaskNotes.base#Calendar")
-  expect(parse(read("views/TaskNotes.base")).views.map((v: { type: string }) => v.type)).toEqual(["tasknotesTaskList", "tasknotesCalendar"])
+  const home = run(...recommended, "--show", "Home.md")
+  for (const name of ["tasks", "kanban", "agenda", "calendar"]) expect(home).toContain(`TaskNotes/Views/${name}-default.base`)
+  expect(readdirSync(join(root, "views"))).not.toContain("TaskNotes.base")
   expect(read("views/Tasks.base")).not.toContain("tasknotes")
   expect(run(...recommended, "--apply")).not.toContain("create:")
   const merge = [...recommended, "--merge-settings"]

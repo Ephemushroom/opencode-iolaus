@@ -404,8 +404,14 @@ iolaus-workspace init --profile recommended --apply         # missing files, not
 iolaus-workspace plugins 'My Vault' --profile recommended  # live inspection
 # Only after approving third-party code for this specific vault:
 iolaus-workspace plugins 'My Vault' --profile recommended --apply
+iolaus-workspace tasknotes-views                          # offline preview after TaskNotes startup
+iolaus-workspace tasknotes-views --apply                  # only after reviewing filter changes
 iolaus-workspace obsidian-check 'My Vault'
 ```
+
+TaskNotes supplies its own Kanban, Inbox, Agenda, calendars and relationships. New profiles let it create missing default files on startup. Use the same setting and reload if an older vault lacks them; **Update files** would replace existing files. The native `views/Tasks.base` tables still work offline. New setups no longer generate a second `views/TaskNotes.base`; existing copies and custom Home links remain untouched.
+
+`init` reports drift but does not rewrite existing Bases. `tasknotes-views --apply` backs up changed files in `.iolaus/tasknotes-view-backup.*` and aligns recognized task filters in the six stock `TaskNotes/Views/` files to direct `work/tasks/*.md` notes with `type: task`. It preserves archive and business filters, Projects and Pomodoro. Avoid concurrent edits. Review custom mappings or unsupported filters manually. `obsidian-check` also checks the live TaskNotes 5.2.0 index, statuses and query membership when configured. Calendar results describe input notes, not dated events. Inbox excludes scheduled or project-bound work; `/todo inbox` filters by status instead.
 
 Use the standard `.obsidian` config folder. For upgrades, compare `init --profile recommended --show views/Tasks.base` (also `Home.md` and `Workspace.md`) and merge intended changes manually. With the vault closed and settings backed up, preview `init --profile recommended --merge-settings` before adding `--apply` to fill missing plugin keys. Existing values and arrays win; review conflicts manually. Do not commit personal plugin settings, backups or binaries.
 

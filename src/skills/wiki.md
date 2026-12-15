@@ -10,6 +10,14 @@ Use the current Home Repo as the vault root. Run the trusted `iolaus-workspace` 
 4. Wait for explicit setup approval including project commands and selected configuration files. Run the same `init` with `--apply` in a writable top-level session. No plugin installation happens in this step. Verify files, paths and registrations.
 5. For live integration, confirm the exact open vault name/ID. The official CLI can launch Obsidian. Run `plugins VAULT` with the chosen profile and theme flags. Report installed versions, mismatches and missing plugins. Stop on restricted mode, unknown state or incompatible settings. Never change restricted mode, user HOME, Keychain or global settings. Only with **separate explicit approval to activate the theme and run third-party code**, repeat that plugins command with `--apply`. Recheck afterward, including on partial failure. Never update or remove other plugins or replace user settings.
 
+### TaskNotes defaults during init and upgrade
+
+TaskNotes owns its built-in Kanban, tasks, Agenda, calendars and relationships. Do not install a separate board plugin. Keep `views/Tasks.base` as the offline fallback. Older `views/TaskNotes.base` files and customized Home links are user-owned; offer links to the native files after confirming they exist.
+
+1. `init` with tasks reports drift without modifying existing Bases. After TaskNotes activation, run `tasknotes-views` from the Home root. Check property identification (`type: task`) and direct `work/tasks/*.md` scope. If defaults are missing, have TaskNotes create missing files on startup and recheck. Its bulk **Update files** action can overwrite manual edits; never invoke it automatically.
+2. Show affected files, counts and conflicts. Only on explicit approval run `tasknotes-views --apply` with no concurrent view edits. Report the backup directory and rerun preview. Custom mappings, ambiguous filters and incompatible settings require manual review. Never change task notes, dates or tags to mask a filter mismatch.
+3. With permission run `obsidian-check VAULT` after indexing. It compares `/todo` notes with the TaskNotes index and native view sources. Check both CLI-created and TaskNotes-created notes when present. Never seed test tasks in the user's vault. Distinguish no sample, inactive plugins, incomplete checks and actual mismatches. Undated tasks can appear in Inbox and Kanban without appearing on a calendar day.
+
 ## Use
 
 Templater executes code. Offer only reviewed `templates/templater/` files for manual use; keep automatic creation, startup templates, user scripts and system commands off. Its live check uses a fixed read-only CLI expression to verify device-local switches. Do not evaluate imported or agent-written notes. Use `templates/native/` for core Templates, `templates/tasknotes/Task-Body.md` only for TaskNotes. Journal notes, weekly plans and retrospective drafts are not report snapshots.

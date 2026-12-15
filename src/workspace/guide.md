@@ -37,7 +37,9 @@ Use the **trusted installed** `iolaus-workspace` CLI from this root. If not on P
 
 For Minimal with its native default palette in both modes, use `@wiki init` with `--theme minimal`. This is independent of the integration profile. Choose `--fonts-from NAME` only for an authorized font source; inspect it with `appearance inspect --from NAME`. Let the theme handle typography. Never copy an entire personal vault configuration or enable legacy snippets.
 
-Home uses native task tables. If available, open `views/TaskNotes.base` for Open work and Calendar, and `views/Insights.md` for read-only project totals, blockers and knowledge gaps. Homepage targets Home.md. These views are optional; CLI reports and saved notes work without any plugins. Use `@wiki init` for profile selection and a separate, approved plugin installation. If the desktop CLI is authorized, verify the named vault with `obsidian-check VAULT`. Never install plugins to fix a missing view implicitly.
+Home uses `views/Tasks.base` for native tables and weekly planning. TaskNotes owns the task list, Inbox, Kanban, Agenda and calendars in `TaskNotes/Views/`. Use TaskNotes commands to open them. Older `views/TaskNotes.base` files are preserved but not synchronized. `views/Insights.md` provides optional read-only project totals, blockers and knowledge gaps. CLI reports and saved notes work without plugins.
+
+If a task is missing, run `tasknotes-views` from this folder. New TaskNotes profiles create missing defaults on startup. If defaults are missing, enable that option in TaskNotes and reload; avoid bulk replacement. Review the preview before running `tasknotes-views --apply` to back up and align recognized filters. Recheck with `obsidian-check VAULT` after indexing. An unscheduled task can belong to Inbox without appearing on any day. TaskNotes Inbox also considers projects and deadlines; `/todo inbox` filters by status.
 
 ## Manual templates
 

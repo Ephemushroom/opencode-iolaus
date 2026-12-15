@@ -404,8 +404,14 @@ iolaus-workspace init --profile recommended --apply         # 只补缺失文件
 iolaus-workspace plugins '我的库' --profile recommended      # 实机检查
 # 单独确认允许在指定库中运行第三方代码后：
 iolaus-workspace plugins '我的库' --profile recommended --apply
+iolaus-workspace tasknotes-views                          # TaskNotes 启动后，离线预览过滤条件差异
+iolaus-workspace tasknotes-views --apply                  # 确认后备份并修复
 iolaus-workspace obsidian-check '我的库'
 ```
+
+使用 TaskNotes 自带的看板、Inbox、Agenda、日历和关系视图，不安装独立看板插件。新配置允许 TaskNotes 启动时补建缺失的默认文件；旧库若缺文件，开启该选项后重载，避免用会覆盖已有配置的「更新默认文件」。`views/Tasks.base` 仍可离线使用。新版不再生成第二套 `views/TaskNotes.base`，已有文件与首页链接保持不动。
+
+`init` 只报告视图差异。确认后，`tasknotes-views --apply` 将待修改文件备份至 `.iolaus/tasknotes-view-backup.*`，只调整 `TaskNotes/Views/` 六个标准文件中能识别的任务条件，统一读取 `work/tasks/` 直属、`type: task` 的 Markdown 笔记。保留归档和业务过滤，不修改 Projects 与番茄钟。操作时避免并发编辑；路径重映射或无法识别的规则需手工核对。配置了 TaskNotes 时，`obsidian-check` 同时核对 5.2.0 的实时任务索引、状态和查询结果。日历查询返回的是数据源，不代表未排期任务会出现在某天。TaskNotes Inbox 还会筛选项目和日期，不等同于按状态筛选的 `/todo inbox`。
 
 仅支持标准 `.obsidian` 配置目录。升级时用 `init --profile recommended --show views/Tasks.base` 查看新版内容，同样核对 `Home.md`、`Workspace.md`，保留自定义改动。关闭库并备份设置后，先运行 `init --profile recommended --merge-settings` 预览，再加 `--apply` 只补插件配置缺失的键；已有值和数组不替换，冲突需手工确认。不要提交个人插件设置、备份或二进制文件。
 

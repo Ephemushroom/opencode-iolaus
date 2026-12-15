@@ -7,6 +7,7 @@ import { serializeNote } from "./notes"
 import { checkViews, invoke, noteLinks } from "./obsidian"
 import { managePlugins, type PluginID } from "./plugins"
 import { fontHealth, readFonts } from "./fonts"
+import { syncTaskNotes } from "./tasknotes-views"
 
 const usage = `iolaus-workspace · run in the Home Repo root
   init [tasks reports knowledge lifecycle] [--profile minimal|recommended|custom] [--plugins IDS] [--theme minimal] [--fonts-from VAULT | --font-pack FILE] [--merge-settings] [--show PATH | --apply]
@@ -18,7 +19,8 @@ const usage = `iolaus-workspace · run in the Home Repo root
   todo schedule|defer ID YYYY-Www | plan ID SLUG
   daily|weekly|retro [plan|progress|risk|report] [DATE|WEEK] [--save]
   wiki lint | search TERM | explore ID | impact REPO
-  obsidian-check VAULT    compare native table paths (live commands may launch Obsidian)
+  tasknotes-views [--apply]   preview or back up and align existing TaskNotes default filters
+  obsidian-check VAULT    compare tables and TaskNotes paths (live commands may launch Obsidian)
   obsidian-links VAULT wiki/TOPIC.md    read native links and backlinks
 Use --preview immediately after todo to print a proposed task instead of writing.`
 
@@ -52,11 +54,19 @@ function setup(root: string, live: boolean, args: string[]) {
   if (source && (live || !theme || (options.has("--fonts-from") && options.has("--font-pack")))) throw new Error(usage)
   const merge = options.has("--merge-settings")
   if (merge && (live || !plugins.length || options.has("--show"))) throw new Error(usage)
-  if (!live) return initialize(root, positional, apply, plugins, options.get("--show"), merge,
-    source ? readFonts(source, options.has("--font-pack")) : undefined)
+  if (!live) {
+    const show = options.get("--show")
+    const tasks = !positional.length || positional.some(name => name === "tasks" || name === "reports")
+    const output = initialize(root, positional, apply, plugins, show, merge,
+      source ? readFonts(source, options.has("--font-pack")) : undefined)
+    if (show || !tasks) return output
+    const audit = syncTaskNotes(root, false)
+    return [output, audit || (plugins.includes("tasknotes") ? "TaskNotes: check native defaults after plugin activation with tasknotes-views" : "")].filter(Boolean).join("\n")
+  }
   if (positional.length !== 1 || !plugins.length || options.has("--show")) throw new Error(usage)
   requireWorkspace(root)
-  return managePlugins(root, positional[0], plugins, apply, invoke)
+  const output = managePlugins(root, positional[0], plugins, apply, invoke)
+  return [output, plugins.includes("tasknotes") && syncTaskNotes(root, false)].filter(Boolean).join("\n")
 }
 
 function run([action, ...args]: string[]) {
@@ -69,6 +79,11 @@ function run([action, ...args]: string[]) {
     return args[0] === "export" ? portable : `${portable}\n${fontHealth(fonts)}`
   }
   if (action === "init" || action === "plugins") return setup(root, action === "plugins", args)
+  if (action === "tasknotes-views") {
+    if (args.length > 1 || (args.length && args[0] !== "--apply")) throw new Error(usage)
+    requireWorkspace(root)
+    return syncTaskNotes(root, args.length === 1) || "No TaskNotes settings or native defaults detected."
+  }
   const now = new Date()
   const today = new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
   const { notes, originals } = readVault(root, action === "wiki" || action === "obsidian-links")

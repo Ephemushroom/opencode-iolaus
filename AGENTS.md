@@ -72,6 +72,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `@wiki`, `@ispec`, `@iticket` and `@iwiki` are manual like `@homerepo`. Lifecycle skills ship only in
   the plugin. `init lifecycle` preserves the knowledge selector without creating or modifying skill files.
   `init` previews missing project commands and views;
+  TaskNotes owns `TaskNotes/Views/`; `tasknotes-views` previews default filter alignment and only
+  `tasknotes-views --apply` backs up and edits those files. Do not overwrite plugin defaults or task notes.
+  `obsidian-check` verifies the live index and Base queries in a pinned vault; `views/Tasks.base` stays independent.
   `init --apply` creates only absent files unless `--merge-settings` adds missing plugin keys. Live plugin
   installation requires separate approval and a verified named vault. Keep task history distinct from external status, snapshots immutable,
   typed links distinct from evidence of truth, and planning permissions unchanged. Live QA:
