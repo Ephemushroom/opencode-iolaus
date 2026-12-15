@@ -5,7 +5,9 @@ import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
-import { PLAN_FORMAT } from "../config/plan-format"
+import { planFormat } from "../config/plan-format"
+import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
+import { PLAN_REPAIR } from "../config/home"
 
 export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "hyperplan", "team"] as const
 export type DagTemplateName = (typeof DAG_TEMPLATE_NAMES)[number]
@@ -48,7 +50,7 @@ const REVIEW_INSTRUCTIONS = `You are the reviewer node of an Iolaus DAG. The ups
  * FAIL with rounds left, the scheduler appends a fix and a fresh review (`loop`) and
  * rewires the tail (gate, executor) to it, so a passing first review costs nothing extra.
  */
-function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinition[]; readonly loop: DagLoop } {
+function planReview(input: DagTemplateInput, root: PlanRoot): { readonly nodes: DagNodeDefinition[]; readonly loop: DagLoop } {
   const attempts = input.maxAttempts ?? 2
   const reviewer = input.reviewer ?? "momus"
   const executor = input.executor ?? "sisyphus"
@@ -56,7 +58,7 @@ function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
   const standard = `A plan passes only if every step is verifiable, no step depends on unstated assumptions, and the plan covers the whole task.`
   const passed = reviewVerdictCondition("review", "pass")
   const nodes: DagNodeDefinition[] = [
-    { id: "plan", title: "Write the plan", agent: "prometheus", prompt: `Write the work plan for this task into .iolaus/plans/ and return the plan text in full.\n${PLAN_FORMAT}\n\nTASK:\n${input.task}`, dependsOn: [], maxAttempts: attempts },
+    { id: "plan", title: "Write the plan", agent: "prometheus", prompt: `Write the work plan for this task into ${root}/ and return the plan text in full.\n${planFormat(root)}\n\nTASK:\n${input.task}`, dependsOn: [], maxAttempts: attempts },
     { id: "review", title: "Review the plan", kind: "judge", agent: reviewer, prompt: `${REVIEW_INSTRUCTIONS}\n\n${standard}\n\nTASK:\n${input.task}`, dependsOn: ["plan"], inputs: [{ node: "plan" }], maxAttempts: attempts },
     ...(gate ? [{ id: "approve", title: "Approve the plan", kind: "gate" as const, prompt: `Plan for "${input.name ?? input.task.slice(0, 60)}" passed review. Approve to start execution or reject to stop.`, dependsOn: ["review"], when: passed }] : []),
     // Gated: runs only once the gate was approved (a skipped gate means the last review failed).
@@ -64,7 +66,7 @@ function planReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
   ]
   const loop: DagLoop = {
     review: "review", fix: "plan",
-    executorPrompt: `Round {round}: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in .iolaus/plans/, and return the revised plan in full.\n\nTASK:\n${input.task}`,
+    executorPrompt: `Round {round}: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in ${root}/, and return the revised plan in full.\n\nTASK:\n${input.task}`,
     reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the revised plan, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nTASK:\n${input.task}`,
     ...DEFAULT_VERDICT_TOKENS,
     maxRounds: input.iterations ?? MAX_LOOP_ROUNDS,
@@ -130,7 +132,7 @@ function ultrawork(input: DagTemplateInput): { readonly nodes: DagNodeDefinition
 const HYPERPLAN_MEMBERS = ["unspecified-low", "unspecified-high", "ultrabrain", "artistry"] as const
 
 /** Adversarial planning: independent analysis, cross-attack, defend, distill, then Prometheus plans and Momus reviews. */
-function hyperplan(input: DagTemplateInput): DagNodeDefinition[] {
+function hyperplan(input: DagTemplateInput, root: PlanRoot): DagNodeDefinition[] {
   const attempts = input.maxAttempts ?? 2
   const members = input.members ?? HYPERPLAN_MEMBERS
   const reviewer = input.reviewer ?? "momus"
@@ -156,8 +158,8 @@ ${input.task}`, dependsOn: attack, inputs: [{ node: "*" }], maxAttempts: attempt
 
 REQUEST:
 ${input.task}`, dependsOn: defend, inputs: [{ node: "*" }], maxAttempts: attempts },
-    { id: "plan", title: "Write the plan", agent: "prometheus", prompt: `Write the work plan for this request into .iolaus/plans/ using the distilled bundle in <iolaus-dag-inputs>. You own sequencing, parallelisation and verification gates. Return the plan text in full.
-${PLAN_FORMAT}
+    { id: "plan", title: "Write the plan", agent: "prometheus", prompt: `Write the work plan for this request into ${root}/ using the distilled bundle in <iolaus-dag-inputs>. You own sequencing, parallelisation and verification gates. Return the plan text in full.
+${planFormat(root)}
 
 REQUEST:
 ${input.task}`, dependsOn: ["distill"], inputs: [{ node: "distill" }], maxAttempts: attempts },
@@ -214,7 +216,7 @@ ${input.task}`, dependsOn: ["integrate"], inputs: [{ node: "split" }, { node: "i
 }
 
 /** Expands a named template into an ordinary definition; the caller may edit it before `create`. */
-export function expandTemplate(raw: unknown): DagDefinition {
+export function expandTemplate(raw: unknown, planningDirectory?: string): DagDefinition {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new DagValidationError("template input must be an object")
   const input = raw as Record<string, unknown>
   if (!DAG_TEMPLATE_NAMES.includes(input.template as DagTemplateName)) throw new DagValidationError(`Unknown DAG template: ${String(input.template)}; expected ${DAG_TEMPLATE_NAMES.join(" | ")}`)
@@ -233,7 +235,12 @@ export function expandTemplate(raw: unknown): DagDefinition {
   // Team members may repeat a lane (two deep-low workers); hyperplan members must differ, or the debate has one voice.
   if (input.members !== undefined && (!Array.isArray(input.members) || input.members.length < 2 || input.members.length > 8 || input.members.some((m) => typeof m !== "string" || !m.trim()) || (input.template !== "team" && new Set(input.members).size !== input.members.length))) throw new DagValidationError(input.template === "team" ? "template members must be two to eight lane names" : "template members must be at least two distinct lane names")
   const typed = input as unknown as DagTemplateInput
-  const built = typed.template === "plan-review" ? planReview(typed) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed) }
+  const directory = planningDirectory ?? typed.directory
+  let root: PlanRoot = HIDDEN_PLANS
+  if (directory && (typed.template === "plan-review" || typed.template === "hyperplan")) {
+    try { root = planRoot(directory) } catch { throw new DagValidationError(PLAN_REPAIR) }
+  }
+  const built = typed.template === "plan-review" ? planReview(typed, root) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed, root) }
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
   const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
   const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
@@ -244,9 +251,10 @@ export function expandTemplate(raw: unknown): DagDefinition {
   const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
     if (!enabled && (node.dependsOn.includes("review") || node.id === "execute")) {
       const { when, ...rest } = node
+      const verdict = node.kind === "gate" ? node.prompt.lastIndexOf("passed review") : -1
       return { ...rest, dependsOn: node.dependsOn.map((id) => id === "review" ? source : id),
         ...(node.inputs ? { inputs: node.inputs.filter((input) => input.node !== "review") } : {}),
-        prompt: node.prompt.replaceAll("passed review", "is ready for approval") }
+        prompt: verdict < 0 ? node.prompt : node.prompt.slice(0, verdict) + "is ready for approval" + node.prompt.slice(verdict + "passed review".length) }
     }
     if (node.id !== "review") return node
     const { kind, review, ...rest } = node
@@ -256,7 +264,7 @@ export function expandTemplate(raw: unknown): DagDefinition {
     ...(typed.baseRef !== undefined ? { baseRef: typed.baseRef } : {}),
     ...(typed.reference !== undefined ? { reference: typed.reference } : {}),
     ...(typed.directory !== undefined ? { directory: typed.directory } : {}),
-    ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: built.loop.reviewerPrompt.replaceAll("Review it fresh against the same standard; ", "") + instructions } } : {}) }
+    ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: built.loop.reviewerPrompt.replace("Review it fresh against the same standard; ", "") + instructions } } : {}) }
   validateDefinition(definition)
   return definition
 }

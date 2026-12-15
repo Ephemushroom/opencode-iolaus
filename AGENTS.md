@@ -38,7 +38,13 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Commands are `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work`; the old `/iolaus-*` forms are not recognised.
 - Iolaus reads config only from `IOLAUS_HOME/iolaus.json` (default `~/.iolaus/iolaus.json`).
   Legacy user/project config files and inline plugin options do not override it. Project layer `<project>/.iolaus`
-  owns `plans/` and QA `evidence/`, created only when written. Shared SQLite WAL state is
+  owns QA `evidence/` and default hidden plans. `src/config/plan-root.ts` selects the only active plan root:
+  absent marker → `.iolaus/plans`, `.iolaus/plan-root` containing `work/plans` with a regular `Workspace.md` → visible plans.
+  Never infer from folder existence, inherit a parent marker, or expand arbitrary paths. Render per session;
+  enforce through planner guards, native permissions and `/start-work` manifests (missing pin means legacy hidden).
+  The workspace CLI `plans visible|hidden` previews a switch; `--apply` backs up and moves originals. Frontmatter is
+  for display, never routing or execution authority. Run `qa-roles.mjs` and `qa-start-work-home-repo.mjs` with
+  an evidence directory and `--visible-plans` to exercise the opt-in path. Shared SQLite WAL state is
   `IOLAUS_HOME/iolaus.db` (default `~/.iolaus/iolaus.db`), with DAG runs scoped to
   canonical project directories and session roles/goals global by session ID. Home Repo state uses additive
   tables `home_repos`, `home_repositories`, `home_references`, `home_worktree_bindings`,
@@ -69,7 +75,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   user override precedence, ambient filtering, host isolation and cleanup.
 
 - `src/workspace/` owns the optional Markdown vault and standalone `dist/workspace.js` CLI, not runtime state.
-  `@wiki`, `@ispec`, `@iticket` and `@iwiki` are manual like `@homerepo`. Lifecycle skills ship only in
+  `@wiki`, `@i-spec`, `@i-ticket` and `@i-wiki` are manual like `@homerepo`. Lifecycle skills ship only in
   the plugin. `init lifecycle` preserves the knowledge selector without creating or modifying skill files.
   `init` previews missing project commands and views;
   TaskNotes owns `TaskNotes/Views/`; `tasknotes-views` previews default filter alignment and only
@@ -450,7 +456,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `--worktree` or a shared selector, differing working directories of that repository are refused.
   When creating, routed/selector-aware plans get one `<repo>-wt/iolaus-<plan>` worktree per repository on
   `iolaus/<plan>`, based on its first-mentioned target's HEAD unless explicitly pinned. Plans are never copied
-  into external repositories. Legacy plans without Repo or target selectors retain `<repo>-wt/<plan>`
+  into external repositories. Visible plans stay in the owner checkout. Legacy hidden plans without Repo or target selectors retain `<repo>-wt/<plan>`
   and their copied plan. Routed runs keep the owner as their default directory;
   targets live on nodes. Verified `lineage` exposes `atlasPlanDirectory` as the
   run directory or owner project, never an existence-based fallback. `tierSource`
@@ -705,7 +711,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Prometheus and Sisyphus, so every Iolaus primary is refused it.
 - `src/roles/` owns the four primaries' roles, enforced in code. `tool.hook("execute.before")`
   resolves a policy per call (`guard.ts`): Prometheus is `planner` (writes only
-  paths in `guard.ts`'s `PLANNER_WRITE_GLOBS`, shared with static edit rules: plans, root context/map,
+  paths in `guard.ts`'s `plannerWriteGlobs`, shared with native edit rules: active plans, root context/map,
   nested CONTEXT.md, root/nested glossary/map and docs/adr; no shell; only the
   `hyperplan` template), a session a planner started is `planning` (same, plus no
   applied codemods; recorded from the `<iolaus-planning>` notice the guard appends

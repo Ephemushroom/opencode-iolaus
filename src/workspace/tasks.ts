@@ -113,7 +113,7 @@ export function tasks(notes: Note[]) {
 const transitions = new Map(Object.entries({ start: "in-progress", done: "done", reopen: "ready", review: "review",
   block: "blocked", cancel: "cancelled", defer: "backlog" }))
 
-export function todo(notes: Note[], args: string[], today: string): string | Note {
+export function todo(notes: Note[], args: string[], today: string, visiblePlans = false): string | Note {
   const week = isoWeek(today)
   const all = tasks(notes)
   const [command = "list", target, ...rest] = args
@@ -149,6 +149,7 @@ export function todo(notes: Note[], args: string[], today: string): string | Not
   if (command === "plan") {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(detail)) throw new Error("Invalid plan slug")
     result.data.plan = detail
+    if (visiblePlans) result.data.spec = `[[work/plans/${detail}/spec]]`
     return result
   }
   const next = transitions.get(command) ?? status

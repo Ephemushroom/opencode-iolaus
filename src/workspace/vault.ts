@@ -5,6 +5,7 @@ import { scaffold } from "./scaffold"
 import type { PluginID } from "./plugins"
 import { appearanceFiles } from "./appearance"
 import type { FontPack } from "./fonts"
+import { planRoot, VISIBLE_PLANS } from "../config/plan-root"
 
 // Only fixed workspace roots and generated IDs become filenames. A vault may
 // contain symlinks to other repos; those are never part of a workspace scan.
@@ -23,7 +24,7 @@ export function inspect(root: string, path: string, directory = false) {
   }
 }
 
-function create(root: string, path: string, content: string) {
+export function create(root: string, path: string, content: string) {
   if (inspect(root, path)) throw new Error(`${path} already exists; refusing to overwrite`)
   const target = join(root, path)
   mkdirSync(dirname(target), { recursive: true })
@@ -56,7 +57,8 @@ function missingSettings(path: string, original: string, seed: string) {
 }
 
 export function initialize(root: string, modules: string[], apply: boolean, plugins: readonly PluginID[] = [], show?: string, merge = false, fonts?: FontPack) {
-  const files = scaffold(modules, plugins)
+  const visible = planRoot(root) === VISIBLE_PLANS
+  const files = scaffold(modules, plugins, visible)
   if (plugins.includes("obsidian-minimal-settings")) Object.assign(files, appearanceFiles(fonts?.appearance))
   if (show !== undefined) {
     if (apply || !Object.hasOwn(files, show)) throw new Error("--show requires one generated path without --apply")
@@ -86,6 +88,7 @@ export function initialize(root: string, modules: string[], apply: boolean, plug
     else if (row.original !== undefined) replaceUnchanged(root, row.path, row.original, row.content)
   }
   return [apply ? "Applied" : "Preview only", ...missing.map(folder => `create: ${folder}/`), ...rows.map(r => `${r.status}: ${r.path}`),
+    visible ? "Plans: work/plans (visible)" : "Plans: .iolaus/plans (hidden). After init, preview Obsidian integration with: plans visible",
     ...(plugins.length ? [`Selected: ${plugins.join(", ")}. No plugins installed by init. Check first: plugins VAULT with the same profile and theme flags.`] : []),
     ...(rows.some(r => r.status.startsWith("preserve")) ? ["Compare preserved files with init --show PATH using the same options. Merge only approved changes."] : [])].join("\n")
 }

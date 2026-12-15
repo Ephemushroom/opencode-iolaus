@@ -1,7 +1,7 @@
 import type { AgentName } from "../prompts/catalog"
 import { GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT } from "./goal"
-import { PLAN_FORMAT } from "../config/plan-format"
-import { PLANS_DIR } from "../config/home"
+import { planFormat } from "../config/plan-format"
+import { HIDDEN_PLANS, type PlanRoot } from "../config/plan-root"
 
 export function flowChildContract({ askAvailable, drainingQuestion, directoryDrift, deepLow }: {
   readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly directoryDrift?: string; readonly deepLow: boolean
@@ -24,11 +24,15 @@ ${next}${deepLow && !drainingQuestion && !directoryDrift ? '\nUse "ESCALATE: dee
  * Appended to a primary's rendered prompt to describe Iolaus's live role
  * boundaries. Enforcement lives in the guard and the prompt hook.
  */
+export function plannerContract(root: PlanRoot): string {
+  return `<iolaus-planner>
+Iolaus enforces the planner role in code: file writes are allowed only under ${root}/, in root CONTEXT-MAP.md, or in root or nested CONTEXT.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/; shell is off; the only template you may start is hyperplan. Delegate research as read-only. In hyperplan only the Prometheus plan node writes the plan. If a previous prompt names a different plan root, stop and report the mismatch. Always use the local plan format below, even without companion skills; never publish to an issue tracker. Execution starts when the user runs /start-work <plan>, which hands each ticket to Atlas in a fresh session.
+${planFormat(root)}
+</iolaus-planner>`
+}
+
 export const ROLE_CONTRACTS: Partial<Record<AgentName, string>> = {
-  prometheus: `<iolaus-planner>
-Iolaus enforces the planner role in code: file writes are allowed only under ${PLANS_DIR}/, in root CONTEXT-MAP.md, or in root or nested CONTEXT.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/; shell is off; subagents and DAG nodes you start run read-only; the only template you may start is hyperplan. Optional grilling and domain-modeling skills can inform planning. Follow @ispec and @iticket when attached. Always use the local plan format below, even without companion skills; never publish to an issue tracker. Execution starts when the user runs /start-work <plan>, which hands each ticket to Atlas in a fresh session.
-${PLAN_FORMAT}
-</iolaus-planner>`,
+  prometheus: plannerContract(HIDDEN_PLANS),
   atlas: `<iolaus-atlas>
 Iolaus gates Atlas in code. Without a plan Atlas only reads: edits, shell, delegation and new DAG runs are refused; tell the user to plan with Prometheus and run /start-work <plan>. /start-work compiles the plan's tickets into an Iolaus flow: each ticket runs in its own fresh Atlas session, then Momus reviews the Standards and Spec axes side by side, one fix pass runs when either fails, and an accept gate waits for the user.
 - In the session that ran /start-work report its run_id and remain available while it runs. Inspect updates with flow_inspect and optional node_id; use flow_control reply for a ticket's recorded question and approve or reject only on the user's word. Do not use wait:true when a gate or child question can need your attention. Live steering of Atlas or authorized-plan flows is not supported; a solicited reply does not authorize scope changes.

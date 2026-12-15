@@ -133,7 +133,8 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
 test("a planner's subagents and DAG nodes inherit the planning notice; gates and judges do not", () => {
   const sub = { agent: "explore", prompt: "look" }
   expect(inheritPlanning("subagent", sub)).toBe(true)
-  expect(sub.prompt.endsWith(PLANNING_MARKER + "\nThis session consults for a planning run and is read-only: Iolaus blocks file edits and shell here. Report findings and recommendations; do not implement.")).toBe(true)
+  expect(sub.prompt).toContain(PLANNING_MARKER)
+  expect(sub.prompt).toContain("read-only")
   inheritPlanning("subagent", sub)
   expect(sub.prompt.split(PLANNING_MARKER).length).toBe(2)
   const dag: Record<string, unknown> = { name: "planning", stages: [{ id: "work", agent: "quick", prompt: "Plan" }], review: true, gate: true }

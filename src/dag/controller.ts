@@ -17,7 +17,7 @@ import { activeExecution, activeQuestion, matchesQuestion, resumeQuestionNode as
 import { buildInputs } from "./inputs"
 import { closedRecovery, decideSettlement, executionRequests as requestsForExecution, replyText, ESCALATE_LINE, type RescueLookup, type SettlementOutcome } from "./settlement"
 import { createKeyedLock } from "../shared/keyed-lock"
-import { PLANS_DIR } from "../config/home"
+import { assertPlanPath, HIDDEN_PLANS, planRoot, planSlug } from "../config/plan-root"
 import { resolveDirectories, type DagReference } from "./directory"
 import type { DagNotifier } from "./notices"
 import { normalizedModel } from "./rescue"
@@ -163,6 +163,14 @@ function validated<A>(compute: () => A): Effect.Effect<A, DagValidationError> {
 export function createDagController(options: DagControllerOptions): DagController {
   const registry = controllerRegistry(options.directory, options.databasePath)
   const { databasePath, project } = registry
+  function checkPlanRoot(run: DagRunRecord, targets: readonly PlanTargetManifest[]) {
+    if (!run.authorizedPlan) return
+    const directory = run.definition.directory ?? project
+    const root = planRoot(directory)
+    if (!planSlug(run.authorizedPlan) || (targets.length ? targets.some((target) => (target.planRoot ?? HIDDEN_PLANS) !== root) : root !== HIDDEN_PLANS))
+      throw new DagValidationError("The authorized /start-work plan root is no longer valid")
+    assertPlanPath(directory, `${root}/${run.authorizedPlan}`)
+  }
   const existing = registry.acquire(options.replaceExisting)
   if (existing) return existing
   const store = new DagStore(databasePath, project)
@@ -288,6 +296,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const current = store.getRun(runID)
       const live = activeExecution(current, node)
       if (!current || !live) return
+      if (current.authorizedPlan && Exit.isSuccess(outcome)) {
+        const checked = yield* Effect.exit(validated(() => checkPlanRoot(current, store.planTargets(runID))))
+        if (Exit.isFailure(checked)) outcome = Exit.fail(new DagRunnerError({ message: errorMessage(Cause.squash(checked.cause)), nodeID, nonRetryable: true }))
+      }
       const requests = executionRequests(runID, live)
       if (requests.some((request) => request.state === "reserved" || request.state === "unresolved")) return
       if (live.execution && runner.verify && (!live.runtime || live.runtime.initial === "admitted")) {
@@ -340,7 +352,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
         const allowed = yield* options.reuseRoleAllowed(source.sessionID, node.definition, run).pipe(Effect.orElseSucceed(() => false))
         if (!allowed) { source = undefined; roleDenied = true }
       }
-      const planDirectory = run.authorizedPlan ? join(run.definition.directory ?? options.directory, PLANS_DIR, run.authorizedPlan) : undefined
+      const planDirectory = run.authorizedPlan ? join(run.definition.directory ?? project, store.planTargets(runID)[0]?.planRoot ?? HIDDEN_PLANS, run.authorizedPlan) : undefined
       const base = node.definition.directory ?? run.definition.directory ?? project
       const targetDirectory = source && node.definition.worktree ? nodeWorktree(base, runID, nodeID).path : base
       const handoff = source ? { sourceNodeID: fromNodeID!, sourceSessionID: source.sessionID, sourceToken: source.identity?.token,
@@ -650,6 +662,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     if (definition.directory !== run.definition.directory || definition.reference !== run.definition.reference)
       throw new DagValidationError("The authorized /start-work plan directory cannot be amended")
     const targets = store.planTargets(run.runID)
+    checkPlanRoot(run, targets)
     if (targets.length && !options.verifyPlanTargets?.(run.authorizedPlan, run.definition.directory ?? project, targets)) throw new DagValidationError("The authorized /start-work plan target is no longer valid")
     const planned = new Map(run.definition.nodes.map((node) => [node.id, node]))
     const proposed = new Map([...run.definition.nodes, ...definition.nodes].map((node) => [node.id, node]))
@@ -806,6 +819,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const runID = randomUUID()
       const fingerprints = fingerprintNodes(definition)
       const run: DagRunRecord = { runID, ownerSessionID, ...(authorizedPlan ? { authorizedPlan, authorizedAtlasNodes: Object.fromEntries(definition.nodes.filter((node) => node.agent === "atlas").map((node) => [node.id, nodeFingerprint(node)])) } : {}), name: definition.name, definition, fingerprint: graphFingerprint(definition), generation: 1, status: "running", nodes: definition.nodes.map((node) => ({ definition: node, fingerprint: fingerprints.get(node.id)!, status: "pending", attempt: 0, createdAt, updatedAt: createdAt })), createdAt, updatedAt: createdAt }
+      if (authorizedPlan) yield* validated(() => checkPlanRoot(run, planTargets?.manifests ?? []))
       if (authorizedPlan && planTargets?.manifests.length && !options.verifyPlanTargets?.(authorizedPlan, definition.directory ?? project, planTargets.manifests, true))
         return yield* Effect.fail(new DagValidationError("The authorized /start-work plan target is no longer valid"))
       yield* validated(() => createWithEvents(run, [{ type: "run.started" }], planTargets))
@@ -942,6 +956,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* locked(runID, questionWrite(() => {
         const run = writable(runID, ownerSessionID, expectedGeneration)
         const gate = gateNode(run, nodeID)
+        if (run.authorizedPlan) checkPlanRoot(run, store.planTargets(runID))
         const payload: JsonValue = { decision: "approved", ...(note === undefined ? {} : { note }) }
         const envelope: DagResultEnvelope = { runID, nodeID, generation: run.generation, attempt: gate.attempt, status: "completed", payload, provenance: { parentNodeIDs: gate.definition.dependsOn, agent: "human", model: "gate" }, createdAt: now() }
         const updated = updateNode(run, nodeID, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, updatedAt: now() }))

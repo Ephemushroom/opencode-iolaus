@@ -1,7 +1,7 @@
 import { relative, resolve, sep } from "node:path"
 import { canonicalTargetPath, relativeInside } from "../shared/paths"
 import { asRecord } from "../shared/record"
-import { PLANS_DIR } from "../config/home"
+import { assertPlanPath, HIDDEN_PLANS, planRoot, VISIBLE_PLANS } from "../config/plan-root"
 import { wildcardMatch } from "../ast-grep/permissions"
 import { MUTATION_TOOLS } from "../config/verification"
 import { mutatedPaths } from "../verify/run"
@@ -50,23 +50,31 @@ export function resolvePolicy(agent: string, role: RoleRecord | undefined, ticke
 /** Templates a planner may start: planning only, since every node it starts is read-only. */
 export const PLANNER_TEMPLATES: ReadonlySet<string> = new Set(["hyperplan"])
 
-export const PLANNER_WRITE_GLOBS = [
-  `${PLANS_DIR}/*`, "CONTEXT.md", "CONTEXT-MAP.md", "**/CONTEXT.md",
+const DOMAIN_GLOBS = [
+  "CONTEXT.md", "CONTEXT-MAP.md", "**/CONTEXT.md",
   "GLOSSARY.md", "GLOSSARY-MAP.md", "**/GLOSSARY.md", "**/GLOSSARY-MAP.md",
   "docs/adr/*", "**/docs/adr/*",
 ] as const
+
+export const PLANNER_WRITE_GLOBS = [`${HIDDEN_PLANS}/*`, ...DOMAIN_GLOBS] as const
+
+export function plannerWriteGlobs(directory: string): readonly string[] {
+  try { return [`${planRoot(directory)}/*`, ...DOMAIN_GLOBS] } catch { return [] }
+}
 
 function plannerPathAllowed(directory: string, target: string): boolean {
   const rel = relative(directory, target).split(sep).join("/")
   // wildcardMatch normalizes backslashes, but on POSIX they are filename characters.
   if (!rel || rel.includes("\\") || rel.startsWith("..") || !relativeInside(rel)) return false
-  return PLANNER_WRITE_GLOBS.some((pattern) => wildcardMatch(rel, pattern))
+  const root = planRoot(directory)
+  assertPlanPath(directory, rel)
+  if ([HIDDEN_PLANS, VISIBLE_PLANS].some((name) => rel.toLowerCase().startsWith(`${name}/`))) return rel.startsWith(`${root}/`)
+  return DOMAIN_GLOBS.some((pattern) => wildcardMatch(rel, pattern))
 }
 
 export function plannerWritable(directory: string, path: string): boolean {
   const target = resolve(directory, path)
-  if (!plannerPathAllowed(directory, target)) return false
-  try { return plannerPathAllowed(canonicalTargetPath(directory), canonicalTargetPath(target)) }
+  try { return plannerPathAllowed(directory, target) && plannerPathAllowed(canonicalTargetPath(directory), canonicalTargetPath(target)) }
   catch { return false }
 }
 
@@ -75,7 +83,7 @@ const startsWork = (tool: string) => FLOW_AUTHOR_TOOLS.has(tool)
 const steersWork = (tool: string, input: unknown) => tool === FLOW_CONTROL_TOOL && asRecord(input)?.action === "steer"
 const changes = (tool: string, input: unknown) => MUTATION_TOOLS.has(tool) || HOMEREPO_MUTATION_TOOLS.has(tool) || tool === "shell" || tool === "subagent" || tool === SESSION_INTERRUPT_TOOL || appliesCodemod(tool, input)
 
-export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan with Prometheus into .iolaus/plans/<plan>/, then run /start-work <plan>. Until then Atlas may read but not edit, run shell, delegate or start DAG runs."
+export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan with Prometheus in the active plan directory, then run /start-work <plan>. Until then Atlas may read but not edit, run shell, delegate or start DAG runs."
 export const ATLAS_ORCHESTRATOR = "This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
 
 export function denial(policy: Policy, tool: string, input: unknown, directory: string): string | undefined {
@@ -97,7 +105,7 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
     const paths = mutatedPaths(input, directory)
     if (!paths.length) return "Planning sessions may only write plan and domain files, and this edit names no file path."
     const blocked = paths.filter((path) => !plannerWritable(directory, path)).map((path) => relative(directory, path) || path)
-    if (blocked.length) return `Planning is read-only outside ${PLANS_DIR}/, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: ${blocked.join(", ")}. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.`
+    if (blocked.length) return `Planning is read-only outside the active plan directory, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: ${blocked.join(", ")}. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.`
     return undefined
   }
   if (tool === "shell") return "Planning sessions run no shell commands. Use read, grep, glob and ast_grep search to inspect the workspace."

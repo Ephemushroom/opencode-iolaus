@@ -17,7 +17,8 @@ import { ensureWorktree } from "../src/dag/worktree"
 import type { DagDefinition } from "../src/dag/types"
 import { parseOptions } from "../src/config/options"
 import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "../src/roles/authorization"
-import { loadPlan, type Plan } from "../src/roles/plan"
+import { listPlans, loadPlan, resolvePlan, type Plan } from "../src/roles/plan"
+import { plannerWritable, plannerWriteGlobs } from "../src/roles/guard"
 import { readRole, registerRoles } from "../src/roles/register"
 import { compilePlan, parseStartWork } from "../src/roles/startwork"
 import { prepareStartWork } from "../src/roles/targets"
@@ -80,6 +81,78 @@ function args(flags = "") {
   return parsed.args
 }
 const prepare = (fixture: Fixture, flags = "") => prepareStartWork(plan(fixture.home), fixture.home, args(flags), fixture.references)
+
+function visiblePlan(home: string) {
+  writePlan(home, [`---\nstatus: proposed\nrepo: ghost\nblocked_by: [99]\n---\n${ticketText()}`])
+  mkdirSync(join(home, "work"))
+  renameSync(join(home, ".iolaus/plans"), join(home, "work/plans"))
+  writeFileSync(join(home, "Workspace.md"), "# Workspace")
+  writeFileSync(join(home, ".iolaus/plan-root"), "work/plans\n")
+}
+
+test("only active plan bodies supply selectors; invalid markers and unsafe plan paths fail closed", () => {
+  const { home } = fixture()
+  visiblePlan(home)
+  writePlan(home, [ticketText()], "hidden")
+  expect(listPlans(home)).toEqual(["cross-sync"])
+  expect(loadPlan(home, "hidden").ok).toBe(false)
+  expect(plannerWriteGlobs(home)).toContain("work/plans/*")
+  expect(plannerWritable(home, "work/plans/new/spec.md")).toBe(true)
+  expect(plannerWritable(home, ".iolaus/plans/hidden/GLOSSARY.md")).toBe(false)
+  const ticket = join(home, "work/plans/cross-sync/tickets/01-slice.md")
+  const metadata = "\uFEFF---\r\nstatus: approved\r\n# Not a title\r\n**Repo:** ghost\r\n**Worktree:** branch:bad\r\n**Base ref:** bogus\r\n**Blocked by:** 99\r\n---\r\n"
+  writeFileSync(ticket, metadata + ticketText())
+  expect(plan(home).tickets).toEqual([{ id: "01", path: "work/plans/cross-sync/tickets/01-slice.md", title: "Slice", blockedBy: [] }])
+  writeFileSync(ticket, metadata)
+  expect(resolvePlan(home, "cross-sync").ok).toBe(false)
+  rmSync(ticket)
+  symlinkSync(join(home, ".iolaus/plans/hidden/tickets/01-slice.md"), ticket)
+  expect(plannerWritable(home, ticket)).toBe(false)
+  expect(resolvePlan(home, "").ok).toBe(false)
+  writeFileSync(join(home, ".iolaus/plan-root"), "../other")
+  expect(plannerWriteGlobs(home)).toEqual([])
+  expect(plannerWritable(home, "GLOSSARY.md")).toBe(false)
+  expect(listPlans(home)).toEqual([])
+  expect(resolvePlan(home, "").ok).toBe(false)
+  expect(loadPlan(home, "hidden").ok).toBe(false)
+})
+
+test("visible single-repo worktrees pin the owner across reload and revoke nested Atlas on identical-slug root switches", async () => {
+  const f = fixture()
+  visiblePlan(f.home)
+  writePlan(f.home, [ticketText()])
+  const prepared = prepare(f, "--worktree --no-review")
+  const external = prepared.deliveries[0].directory
+  expect(prepared.definition.directory).toBeUndefined()
+  expect(existsSync(join(external, "work/plans"))).toBe(false)
+  const planDirectory = join(f.home, "work/plans/cross-sync")
+  expect(node(prepared.definition, "t01").prompt).toContain(join(planDirectory, "spec.md"))
+  expect(verifyPlanTargets("cross-sync", f.home, prepared.manifests.map(({ planRoot, ...legacy }) => legacy))).toBe(false)
+  const paused = Promise.withResolvers<void>(), calls: DagRunnerStart[] = []
+  const host = controller(f, { runner: runnerFromPromise({
+    async start(input) { calls.push(input); return { nodeID: input.node.id, attempt: input.attempt, sessionID: "ses_t01", directory: external } },
+    async wait() { return { payload: { text: "done" } } }, async cancel() {},
+  }), onEvent: (event) => { if (event.type === "node.waiting") paused.resolve() } })
+  const run = await Effect.runPromise(host.create(prepared.definition, "owner", "cross-sync", prepared))
+  await paused.promise
+  expect(calls[0].planDirectory).toBe(planDirectory)
+  await Effect.runPromise(host.close)
+  const restored = controller(f, { directory: external })
+  const sessions: Record<string, TierSession> = { owner: { agent: "atlas" }, ses_t01: { agent: "atlas", metadata: { iolaus_dag_run: run.runID, iolaus_dag_node: "t01" } }, nested: { agent: "atlas", parentID: "ses_t01" } }
+  const source = (id: string) => tierSource(id, (key) => Effect.succeed(sessions[key]), restored.lineage)
+  const role = { role: "ticket", plan: "cross-sync" } as const
+  const nested = await Effect.runPromise(source("nested"))
+  expect(nested.atlasTargets?.[0].planRoot).toBe("work/plans")
+  expect(atlasTicketValid(role, nested)).toBe(true)
+  rmSync(join(f.home, ".iolaus/plan-root"))
+  expect(loadPlan(f.home, "cross-sync").ok).toBe(true)
+  expect(atlasTicketValid(role, nested)).toBe(false)
+  const owner = controller(f)
+  const record = await Effect.runPromise(owner.node(run.runID, "owner", "t01"))
+  await expect(Effect.runPromise(admitAtlasReply(run, record, () => role, source))).rejects.toThrow("authorization")
+  await expect(Effect.runPromise(owner.approve(run.runID, "owner", "accept"))).rejects.toThrow("no longer valid")
+  await expect(Effect.runPromise(owner.create(prepared.definition, "owner", "cross-sync", prepared))).rejects.toThrow("no longer valid")
+})
 const node = (definition: DagDefinition, id: string) => definition.nodes.find((item) => item.id === id)!
 function controller(fixture: Fixture, options: Partial<DagControllerOptions> = {}) {
   const controller = createDagController({ directory: fixture.home, databasePath: fixture.databasePath, defaultModel: () => "test/model",

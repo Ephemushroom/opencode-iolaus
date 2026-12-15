@@ -19,6 +19,7 @@ import { MASS_ULW_MODE_PROMPT, TEAM_DAG_MODE_PROMPT } from "./modes/mode-dag"
 
 export interface PromptContext {
   model: string
+  planRoot?: string
   agents?: AvailableAgent[]
   skills?: AvailableSkill[]
   tools?: AvailableTool[]
@@ -36,9 +37,9 @@ export function renderAgent(name: AgentName, context: PromptContext): string {
     case "librarian": return buildLibrarianPrompt()
     case "multimodal-looker": return MULTIMODAL_LOOKER_PROMPT
     case "metis": return getMetisPrompt(model)
-    case "momus": return getMomusPromptSelection(model).prompt
+    case "momus": return getMomusPromptSelection(model).prompt.replaceAll(".iolaus/plans", () => context.planRoot ?? ".iolaus/plans")
     case "oracle": return getOraclePromptSelection(model).prompt
-    case "prometheus": return prometheusPromptVariants.default
+    case "prometheus": return prometheusPromptVariants.default.replaceAll(".iolaus/plans", () => context.planRoot ?? ".iolaus/plans")
     case "atlas": {
       // Lane first (Opus 4.7 keeps its retained tuning), then idiom: Anthropic
       // models read the Anthropic body, and the GLM/Kimi/DeepSeek carriers that
@@ -72,8 +73,8 @@ export function renderCategory(name: CategoryName, model: string): string {
   return buildSisyphusJuniorPrompt(model, append)
 }
 
-export function renderMode(mode: ModeName, model: string, agent?: AgentName): string {
-  if (mode === "hyperplan") return hyperplanModePrompt.replace(/\r?\n$/, "")
+export function renderMode(mode: ModeName, model: string, agent?: AgentName, root = ".iolaus/plans"): string {
+  if (mode === "hyperplan") return hyperplanModePrompt.replace(/\r?\n$/, "").replaceAll(".iolaus/plans", () => root)
   if (mode === "team") return TEAM_DAG_MODE_PROMPT
   // mass-ulw is the same mode body as ultrawork plus an instruction to author the
   // graph itself, which modeDagInstruction appends.

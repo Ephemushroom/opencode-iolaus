@@ -1,5 +1,7 @@
 import { Effect } from "effect"
-import { isAbsolute } from "node:path"
+import { isAbsolute, join } from "node:path"
+import { homeContract, PLAN_REPAIR, type IolausHome } from "../config/home"
+import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { Options } from "../config/options"
@@ -18,7 +20,7 @@ import { type AgentPromptMetadata } from "../prompts/sections/metadata"
 import { trace } from "../shared/trace"
 import { canonicalProject, inside } from "../shared/paths"
 import { DAG_MODE_TEMPLATES, modeDagInstruction, parseUltraworkDirective } from "../prompts/modes/mode-dag"
-import { flowChildContract, ROLE_CONTRACTS } from "../roles/contract"
+import { flowChildContract, plannerContract, ROLE_CONTRACTS } from "../roles/contract"
 import { isTopLevel } from "../roles/tier"
 import { ASK_TOOL_NAME, type FlowChildContext } from "../dag/ask"
 import { FLOW_INSPECT_TOOL } from "../dag/tool"
@@ -76,10 +78,11 @@ export function composeContext(
   event: SessionContext,
   ctx: { agent: Pick<Context["agent"], "list">; skill: Pick<Context["skill"], "list">; session: Pick<Context["session"], "get">; flowChild?: FlowChildContext },
   options: Options,
-  homeText?: string,
+  home?: string | IolausHome,
+  planOwner?: (sessionID: string, runID?: string, nodeID?: string) => Effect.Effect<{ directory: string; root: PlanRoot } | undefined>,
 ): Effect.Effect<void> {
   return Effect.gen(function* () {
-  const session = ctx.flowChild?.scheduledChild ? undefined : yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => undefined))
+  const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => undefined))
   const metadata = session?.metadata
   const scheduledChild = ctx.flowChild?.scheduledChild ||
     (typeof metadata?.iolaus_dag_run === "string" && typeof metadata.iolaus_dag_node === "string")
@@ -98,6 +101,28 @@ export function composeContext(
   const mode = scheduledChild || (role && delegation !== "full") ? undefined : explicitMode(userText)
   const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
   if (index === -1 && !selectedMode && !scheduledChild) return
+  const appendChildContract = () => {
+    if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
+      askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, directoryDrift: ctx.flowChild?.directoryDrift, deepLow: category === "deep-low",
+    }) })
+  }
+  const owner = planOwner && typeof metadata?.iolaus_dag_run === "string" && typeof metadata.iolaus_dag_node === "string"
+    ? yield* planOwner(event.sessionID, metadata.iolaus_dag_run, metadata.iolaus_dag_node)
+    : planOwner && name === "atlas" && session?.parentID ? yield* planOwner(event.sessionID) : undefined
+  const directory = owner?.directory ?? session?.location?.directory
+  let root: PlanRoot | undefined
+  try { root = directory ? planRoot(directory) : typeof home === "object" ? undefined : HIDDEN_PLANS } catch { root = undefined }
+  if (owner && root !== owner.root) root = undefined
+  const homeText = typeof home === "object" ? homeContract(home, root && directory
+    ? `plans belong in ${join(directory, root)}.${owner ? " Read the owning plan paths in your task, not a checkout-local copy." : ""}`
+    : PLAN_REPAIR) : home
+  if (!root && (owner || selectedMode === "hyperplan" || role === "prometheus")) {
+    const stop = { type: "text" as const, text: `Stop and report the planning restriction.\n${homeText ?? PLAN_REPAIR}` }
+    if (index === -1) event.system.push(stop)
+    else event.system[index] = stop
+    appendChildContract()
+    return
+  }
   const model = `${event.model.providerID}/${event.model.id}`
   if (category && index !== -1) {
     event.system[index] = { type: "text", text: bindNative(renderCategory(category, model), homeText, { delegation, access: toolAccessFor(category) }) }
@@ -107,6 +132,7 @@ export function composeContext(
     const lanes = agents.data.filter((agent) => categoryName(String(agent.id)) !== undefined)
     const prompt = renderAgent(name, {
       model,
+      planRoot: root ?? "<unavailable plan directory>",
       agents: agents.data.filter((agent) => agent.mode !== "primary" && !agent.hidden && categoryName(String(agent.id)) === undefined).map((agent) => {
         const specialist = agentName(String(agent.id))
         return {
@@ -123,7 +149,7 @@ export function composeContext(
       })),
       tools: categorizeTools(Object.keys(event.tools)),
     })
-    const contract = ROLE_CONTRACTS[name]
+    const contract = name === "prometheus" && root ? plannerContract(root) : ROLE_CONTRACTS[name]
     const routing = name === "sisyphus" && !selectedMode && FLOW_INSPECT_TOOL in event.tools &&
       !scheduledChild && session !== undefined && isTopLevel(session)
     event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation, access: toolAccessFor(name) }) }
@@ -131,14 +157,12 @@ export function composeContext(
   }
   if (selectedMode) {
     const removed = dropNativeDefaultPrompt(event.system)
-    const instruction = modeDagInstruction(selectedMode, userText)
-    const prompt = `${renderMode(selectedMode, model, name)}${instruction ? `\n\n${instruction}` : ""}`
+    const instruction = modeDagInstruction(selectedMode, userText, root)
+    const prompt = `${renderMode(selectedMode, model, name, root)}${instruction ? `\n\n${instruction}` : ""}`
     event.system.push({ type: "text", text: index === -1 ? bindNative(prompt, homeText) : prompt })
     const directive = selectedMode === "ultrawork" ? parseUltraworkDirective(userText) : undefined
     trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   }
-  if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
-    askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, directoryDrift: ctx.flowChild?.directoryDrift, deepLow: category === "deep-low",
-  }) })
+  appendChildContract()
   })
 }

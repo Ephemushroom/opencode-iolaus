@@ -16,6 +16,12 @@ assert.ok(evidence.startsWith(`${join(root, ".iolaus/evidence")}/`))
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-roles-qa-")))
 const project = join(sandbox, "project"), home = join(sandbox, "home"), config = join(sandbox, "config")
+const planFolder = process.argv.includes("--visible-plans") ? "work/plans" : ".iolaus/plans"
+if (planFolder === "work/plans") {
+  mkdirSync(join(project, ".iolaus"), { recursive: true })
+  writeFileSync(join(project, "Workspace.md"), "# QA workspace\n")
+  writeFileSync(join(project, ".iolaus/plan-root"), `${planFolder}\n`)
+}
 for (const path of [join(project, "src"), home, join(config, "opencode")]) mkdirSync(path, { recursive: true })
 writeFileSync(join(project, "src/a.ts"), "const x = 1\nexport default x\n")
 writeFileSync(join(project, "fixture.txt"), "IOLAUS_FIXTURE\n")
@@ -177,7 +183,7 @@ async function reply(body, instructions, input, session) {
   }
   switch (active) {
     case "planner": return [
-      { call: { name: "patch", args: { patchText: PLAN.replace("*** End Patch", "*** Add File: src/domain/CONTEXT.md\n+# Domain context\n*** Add File: src/domain/docs/adr/0001.md\n+# Decision\n*** End Patch") } } },
+      { call: { name: "patch", args: { patchText: PLAN.replaceAll(".iolaus/plans", planFolder).replace("*** End Patch", "*** Add File: src/domain/CONTEXT.md\n+# Domain context\n*** Add File: src/domain/docs/adr/0001.md\n+# Decision\n*** End Patch") } } },
       { call: { name: "patch", args: { patchText: updateA(3) } } },
       { call: flowCommand({ action: "create", template: { template: "ultrawork", task: "implement it" } }) },
       { call: { name: "subagent", args: { agent: "explore", description: "consult", prompt: "IOLAUS_CONSULT look at src" } } },
@@ -186,7 +192,7 @@ async function reply(body, instructions, input, session) {
       { call: { name: "patch", args: { patchText: updateA(4) } } },
       { call: { name: "subagent", args: { agent: "general", description: "refused", prompt: "IOLAUS_REFUSED" } } },
     ][outs.length] ?? { text: "REFUSED" }
-    case "worker-plans": return outs.length ? { text: "REFUSED" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Update File: .iolaus/plans/cache/spec.md\n@@\n-# Cache\n+# Hacked\n*** End Patch" } } }
+    case "worker-plans": return outs.length ? { text: "REFUSED" } : { call: { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: ${planFolder}/cache/spec.md\n@@\n-# Cache\n+# Hacked\n*** End Patch` } } }
     case "start-work": {
       const runID = input.match(/started run ([0-9a-f-]{36})/)?.[1]
       if (!runID) return { text: "NO_RUN" }
@@ -252,7 +258,7 @@ const mock = http.createServer(async (req, res) => {
     const record = { scenario: active, session, model: body.model, tools: (body.tools ?? []).map((t) => t.name), call: result.call ?? null, text: result.text ?? null,
       outputs: (body.input ?? []).filter((i) => /^(function|custom_tool)_call_output$/.test(i?.type)).map((i) => String(i.output)),
       roles: ["<iolaus-planner>", "<iolaus-atlas>", "<iolaus-goal-loop>", "<iolaus-mode-dag template=\"ultrawork\">", "You are Hephaestus", "Sisyphus Junior"].filter((m) => instructions.includes(m)),
-      input }
+      planRoots: [".iolaus/plans", "work/plans"].filter(root => instructions.includes(root)), input }
     requests.push(record)
     appendFileSync(join(evidence, "requests.ndjson"), `${JSON.stringify({ ...record, input: undefined })}\n`)
     assert.ok(requests.length < 260, "Unexpected model loop")
@@ -337,7 +343,8 @@ try {
     await api("POST", `/api/session/${id}/prompt`, { text: "/hyperplan IOLAUS_HP plan the cache" })
     await finished(id, "PLANNED")
     assert.equal(await agentOf(id), "prometheus")
-    assert.ok(existsSync(join(project, ".iolaus/plans/cache/tickets/02-add-b.md")), "planner could not write the plan")
+    assert.deepEqual(of(id)[0].planRoots, [planFolder], "planner received a conflicting plan location")
+    assert.ok(existsSync(join(project, planFolder, "cache/tickets/02-add-b.md")), "planner could not write the plan")
     assert.equal(readFileSync(join(project, "src/domain/CONTEXT.md"), "utf8"), "# Domain context\n")
     assert.equal(readFileSync(join(project, "src/domain/docs/adr/0001.md"), "utf8"), "# Decision\n")
     assert.equal(readFileSync(join(project, "src/a.ts"), "utf8"), "const x = 1\nexport default x\n", "planner edited source")
@@ -453,9 +460,9 @@ try {
     await api("POST", `/api/session/${id}/prompt`, { text: "Edit the plan" })
     await finished(id, "REFUSED")
     assert.ok(!of(id).at(-1).outputs[0].includes("[iolaus"), `worker plan edit was refused: ${of(id).at(-1).outputs[0]}`)
-    assert.ok(readFileSync(join(project, ".iolaus/plans/cache/spec.md"), "utf8").startsWith("# Hacked"), "worker plan edit did not apply")
+    assert.ok(readFileSync(join(project, planFolder, "cache/spec.md"), "utf8").startsWith("# Hacked"), "worker plan edit did not apply")
     // Restore the planner's spec for the start-work scenarios below.
-    writeFileSync(join(project, ".iolaus/plans/cache/spec.md"), "# Cache\nProblem: x is wrong. Solution: set x to 2 and add b.\n")
+    writeFileSync(join(project, planFolder, "cache/spec.md"), "# Cache\nProblem: x is wrong. Solution: set x to 2 and add b.\n")
   })
 
   await check("start-work with an unknown plan starts nothing", async () => {

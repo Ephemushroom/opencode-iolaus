@@ -46,7 +46,7 @@ function applyModel(agent: { model?: unknown }, assignment: LaneAssignment | und
  * registered. Provider connectivity and subscription state are not consulted.
  */
 export function registerAgents(
-  ctx: { agent: Pick<Context["agent"], "transform"> },
+  ctx: { agent: Pick<Context["agent"], "transform">; location?: { directory: string } },
   options: Options,
   config: ModelsConfig = {},
 ): Effect.Effect<RegistrationPlan, never, Scope.Scope> {
@@ -65,14 +65,29 @@ export function registerAgents(
       }
       editor.update(id, (agent) => {
         applyModel(agent, assignment)
-        if (existing && !takeover) return
+        if (existing && !takeover) {
+          if (name === "prometheus" && ctx.location) {
+            // Refresh only our edit block on transform replay; keep later host rules intact.
+            const rules = agentPermissionRules(name, ctx.location.directory)
+            const suffix = rules.filter(rule => rule.action !== "edit")
+            const end = agent.permissions.findIndex((_, i) => suffix.every((rule, offset) => {
+              const current = agent.permissions[i + offset]
+              return current?.action === rule.action && current.resource === rule.resource && current.effect === rule.effect
+            }))
+            const start = agent.permissions.slice(0, end).findLastIndex(rule => rule.action === "edit" && rule.effect === "deny" && rule.resource === "*")
+            if (start >= 0 && end > start && agent.permissions.slice(start + 1, end).every(rule => rule.action === "edit" && rule.effect === "allow")) {
+              agent.permissions.splice(start, end - start, ...rules.filter(rule => rule.action === "edit"))
+            }
+          }
+          return
+        }
         // The host's explore rules would otherwise stay ahead of ours; start from the host's default rule list.
         if (takeover) agent.permissions.splice(0, agent.permissions.length, ...Agent.Info.default(Agent.ID.make(id)).permissions)
         agent.name = Agent.Name.make(displayName(name))
         agent.description = AGENT_DESCRIPTIONS[name]
         agent.mode = PRIMARY_AGENTS.has(name) ? "primary" : "subagent"
         agent.system = agentMarker(name)
-        agent.permissions.push(...agentPermissionRules(name))
+        agent.permissions.push(...agentPermissionRules(name, ctx.location?.directory))
       })
       if (takeover) trace("iolaus.agent.replaced", { agent: id, previous: String(existing.name) })
       trace("iolaus.agent.model", { agent: id, name: String(editor.get(id)?.name ?? id), model: assignment.model, variant: assignment.variant ?? null, source: assignment.source })

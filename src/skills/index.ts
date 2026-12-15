@@ -3,11 +3,14 @@ import { Skill } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import homerepoMd from "./homerepo.md" with { type: "text" }
 import wikiMd from "./wiki.md" with { type: "text" }
-import ispec from "./ispec.md" with { type: "text" }
-import iticket from "./iticket.md" with { type: "text" }
-import iwiki from "./iwiki.md" with { type: "text" }
+import iSpec from "./i-spec.md" with { type: "text" }
+import iTicket from "./i-ticket.md" with { type: "text" }
+import iWiki from "./i-wiki.md" with { type: "text" }
 import { fileURLToPath } from "node:url"
 import { trace } from "../shared/trace"
+import { BODY_AUTHORITY, SPEC_METADATA, TICKET_METADATA } from "../config/plan-format"
+
+const planLocation = `Resolve <plans> anew in the owning project on every invocation. The current iolaus-home contract supersedes examples, previous turns and older workspace guides. Without it, run iolaus-workspace plans. If the CLI is unavailable, check for .iolaus/plan-migration.lock and inspect .iolaus/plan-root: only an absent marker selects the hidden plans subdirectory of .iolaus; a regular marker containing exactly work/plans with Workspace.md selects that visible directory. Stop if the owner or root is unresolved, disabled, locked, unsafe, linked, changed or invalid. Never switch storage as part of planning, guess a fallback or write both roots.`
 
 export const HOMEREPO_SKILL_ID = "homerepo"
 
@@ -28,7 +31,7 @@ export function wikiSkill(): Skill.Info {
 export function homerepoSkill(): Skill.Info {
   return manual(HOMEREPO_SKILL_ID, "Home Repo",
     "Initialize, audit, or upgrade a multi-repo Home Repo (@homerepo init | audit | upgrade), covering native worktree governance, shared skills, and optional frontend/design or PostgreSQL/DBA setup.",
-    homerepoMd)
+    homerepoMd.replace("<plan-location>", planLocation))
 }
 
 export function registerSkills(ctx: { skill: Pick<Context["skill"], "transform"> }): Effect.Effect<void, never, Scope.Scope> {
@@ -36,9 +39,9 @@ export function registerSkills(ctx: { skill: Pick<Context["skill"], "transform">
     const registered: string[] = [], skipped: string[] = []
     for (const skill of [
       homerepoSkill(), wikiSkill(),
-      manual("ispec", "Iolaus Spec", "Synthesize agreed outcomes into a local Iolaus spec.", ispec),
-      manual("iticket", "Iolaus Tickets", "Slice an agreed spec into local Iolaus tickets.", iticket),
-      manual("iwiki", "Iolaus Wiki Sync", "Propose evidence-backed knowledge updates after delivery.", iwiki),
+      manual("i-spec", "Iolaus Spec", "Synthesize agreed outcomes into a local Iolaus spec.", iSpec.replace("<plan-location>", planLocation).replace("<spec-fields>", SPEC_METADATA)),
+      manual("i-ticket", "Iolaus Tickets", "Slice an agreed spec into local Iolaus tickets.", iTicket.replace("<plan-location>", planLocation).replace("<ticket-fields>", `${TICKET_METADATA} ${BODY_AUTHORITY}`)),
+      manual("i-wiki", "Iolaus Wiki Sync", "Propose evidence-backed knowledge updates after delivery.", iWiki.replace("<plan-location>", planLocation)),
     ]) {
       if (editor.get(skill.id)) skipped.push(skill.id)
       else { editor.add(skill); registered.push(skill.id) }

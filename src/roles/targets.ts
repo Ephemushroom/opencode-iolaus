@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { lstatSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { resolve } from "node:path"
-import { PLANS_DIR } from "../config/home"
+import { assertPlanPath, planRoot, planSlug, VISIBLE_PLANS } from "../config/plan-root"
 import type { HomeRepoRepositoryConfig } from "../config/options"
 import type { DagReference } from "../dag/directory"
 import type { DagBasePin, DagDefinition, DagPlanTargets, PlanTargetManifest } from "../dag/types"
@@ -144,8 +144,12 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
   readonly definition: DagDefinition; readonly deliveries: readonly Delivery[]; readonly releaseClaims: () => void
   readonly hydrations: ReadonlyMap<string, WorktreeHydrationResult>
 } {
-  const owner = canonicalProject(directory), groups = groupTickets(plan, owner, references)
-  const targetAware = Boolean(args.baseRef) || plan.tickets.some((ticket) => ticket.repo !== undefined || ticket.worktree !== undefined || ticket.baseRef !== undefined)
+  const owner = canonicalProject(directory), root = planRoot(owner)
+  if (!planSlug(plan.slug) || plan.spec !== `${root}/${plan.slug}/spec.md`) throw new Error("Plan root changed before /start-work")
+  assertPlanPath(owner, plan.spec)
+  for (const ticket of plan.tickets) assertPlanPath(owner, ticket.path)
+  const groups = groupTickets(plan, owner, references)
+  const targetAware = (root === VISIBLE_PLANS && args.worktree) || Boolean(args.baseRef) || plan.tickets.some((ticket) => ticket.repo !== undefined || ticket.worktree !== undefined || ticket.baseRef !== undefined)
   if (args.parallel && groups.length < 2) throw new Error("--parallel runs tickets in different repositories concurrently; single-repo /start-work shares one working tree. Use **Repo:** targets in two repositories, or /team for parallel worktrees in one repo")
   if (args.worktreePath && groups.length > 1) throw new Error("--worktree <path> applies to a single repository; omit the path for multi-repo plans")
   if (args.worktreePath && plan.tickets.some((ticket) => ticket.worktree)) throw new Error("--worktree <path> conflicts with **Worktree:**")
@@ -187,7 +191,11 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
         if (!live || live.role !== "linked" || live.commonDir !== group.identity || live.topLevel !== target.directory || live.branch !== delivery.branch || !live.headOid
           || live.worktreeGitDir !== ensured.worktreeGitDir || (target.basePin && live.headOid !== target.basePin.oid)) throw new Error(`Created worktree changed: ${target.directory}`)
         worktreeGitDir = live.worktreeGitDir
-        if (!targetAware && group.directory === owner) copyInto(owner, target.directory, `${PLANS_DIR}/${plan.slug}`)
+        if (!targetAware && group.directory === owner) {
+          if (planRoot(target.directory) !== root) throw new Error("Worktree uses a different plan root")
+          assertPlanPath(target.directory, `${root}/${plan.slug}`)
+          copyInto(owner, target.directory, `${root}/${plan.slug}`)
+        }
         delivery = { ...delivery, branch: live.branch, reviewBaseOid: live.headOid, ...(ensured.creationID ? { creationID: ensured.creationID } : {}) }
       }
       const reference = group.tickets[0].repo, label = reference ?? "home", stem = label.toLowerCase().replace(/[^a-z0-9-]/g, "-")
@@ -197,7 +205,7 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
       const repository = { identity: group.identity, id, label, reference, directory: target.directory, base, branch: target.branch, delivery }
       repositories.push(repository)
       for (const ticket of group.tickets) tickets.set(ticket.id, repository)
-      manifests.push({ commonDir: group.identity, directory: target.checkout, ...(target.branch ? { branch: target.branch } : {}), ...(worktreeGitDir ? { worktreeGitDir } : {}),
+      manifests.push({ planRoot: root, commonDir: group.identity, directory: target.checkout, ...(target.branch ? { branch: target.branch } : {}), ...(worktreeGitDir ? { worktreeGitDir } : {}),
         ...(store ? { claimID } : {}),
         ...(target.directory !== target.checkout ? { workingDirectory: target.directory } : {}),
         ownership: delivery?.ownership ?? "current", cleanupEligible: delivery?.cleanupEligible ?? false, ...(base ? { reviewBaseOid: base } : {}),

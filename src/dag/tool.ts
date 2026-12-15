@@ -25,6 +25,7 @@ export const FLOW_AUTHOR_TOOLS: ReadonlySet<string> = new Set([FLOW_START_TOOL, 
 export const FLOW_NAMESPACE_DESCRIPTION = "Author durable Iolaus flows with start, template and amend. Stages sequence work, arrays fan out, after orders and binds results, and review/gate add dynamic review and human approval. Use native flow_inspect and flow_control for runtime inspection and interaction; snapshot and node support batch reads here."
 
 export interface FlowToolOptions {
+  readonly planningDirectory?: (sessionID: string, target: Pick<DagDefinition, "reference" | "directory">) => Effect.Effect<string, DagValidationError>
   readonly transformDefinition?: (ownerSessionID: string, definition: DagDefinition, tool: string) => Effect.Effect<DagDefinition, DagValidationError>
 }
 
@@ -125,7 +126,9 @@ export function createFlowTools(controller: DagController, options: FlowToolOpti
       flowJsonSchema(flowTemplateSchema), flowJsonSchema(flowTemplateOutputSchema), true,
       (raw, sessionID) => {
         const { dryRun, ...input } = parseFlowSchema(flowTemplateSchema, raw)
-        return prepare(sessionID, expandTemplate(input), FLOW_TEMPLATE_TOOL).pipe(Effect.flatMap((definition): Effect.Effect<unknown, DagValidationError> =>
+        const directory: Effect.Effect<string | undefined, DagValidationError> = options.planningDirectory && (input.template === "hyperplan" || input.template === "plan-review")
+          ? options.planningDirectory(sessionID, { reference: input.reference, directory: input.directory }) : Effect.succeed(undefined)
+        return directory.pipe(Effect.flatMap((target) => prepare(sessionID, expandTemplate(input, target), FLOW_TEMPLATE_TOOL)), Effect.flatMap((definition): Effect.Effect<unknown, DagValidationError> =>
           dryRun ? Effect.succeed({ definition }) : controller.create(definition, sessionID).pipe(Effect.map((run) => summarizeFlow(run)))))
       }),
     codeTool("amend", "Amend an existing flow using the same stages/nodes DSL as start plus run_id. Preserves only eligible unchanged results; active executions and unresolved steering are refused.",

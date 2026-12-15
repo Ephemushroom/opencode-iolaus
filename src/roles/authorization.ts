@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { statSync } from "node:fs"
+import { HIDDEN_PLANS } from "../config/plan-root"
 import { DagValidationError } from "../dag/errors"
 import type { DagNodeRecord, DagRunRecord, PlanTargetManifest } from "../dag/types"
 import { inspectRepository, inspectWorktreeAt } from "../homerepo/git"
@@ -17,6 +18,7 @@ export function verifyPlanTargets(plan: string, directory: string, manifests: re
     if (!loaded.ok) return false
     const tickets = new Map(loaded.plan.tickets.map((ticket) => [ticket.id, ticket]))
     for (const manifest of manifests) {
+      if (loaded.plan.spec !== `${manifest.planRoot ?? HIDDEN_PLANS}/${plan}/spec.md`) return false
       for (const id of manifest.ticketIDs) {
         const expected = manifest.selectors[id], ticket = tickets.get(id)
         if (!ticket || ticket.repo !== expected?.repo || ticket.baseRef !== expected?.baseRef || ticket.worktree?.kind !== expected?.worktree?.kind || ticket.worktree?.value !== expected?.worktree?.value) return false
@@ -46,7 +48,8 @@ export function verifyPlanTargets(plan: string, directory: string, manifests: re
 export function atlasTicketValid(role: RoleRecord | undefined, source: TierSource | undefined, store?: HomeRepoStore): boolean {
   if (role?.role !== "ticket" || !role.plan || source?.atlasPlan !== role.plan || !source.atlasPlanDirectory) return false
   if (source.atlasTargets?.length) return verifyPlanTargets(role.plan, source.atlasPlanDirectory, source.atlasTargets, inspectWorktreeAt, store)
-  try { return loadPlan(source.atlasPlanDirectory, role.plan).ok } catch { return false }
+  const loaded = loadPlan(source.atlasPlanDirectory, role.plan)
+  return loaded.ok && loaded.plan.spec === `${HIDDEN_PLANS}/${role.plan}/spec.md`
 }
 
 export function admitAtlasReply(run: DagRunRecord, node: DagNodeRecord, role: (sessionID: string) => RoleRecord | undefined, source: (sessionID: string) => Effect.Effect<TierSource, DagValidationError>, store?: HomeRepoStore): Effect.Effect<void, DagValidationError> {

@@ -25,7 +25,9 @@ import type { PermissionRule } from "./ast-grep/permissions"
 import { resolveGhBinary } from "./gh/binary"
 import { GH_NAMESPACE, GH_NAMESPACE_DESCRIPTION, createGhTools } from "./gh/tools"
 import { effectTool } from "./host/effect-bridge"
-import { homeContract, provisionHome, resolveHome } from "./config/home"
+import { provisionHome, resolveHome } from "./config/home"
+import { HIDDEN_PLANS } from "./config/plan-root"
+import { resolveDirectories } from "./dag/directory"
 import { loadGlobalConfig } from "./config/global-config"
 import { SessionStateStore } from "./state/database"
 import { HomeRepoStore } from "./state/home-repo-store"
@@ -196,7 +198,16 @@ export default Plugin.define({
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
       const flowChild = yield* flowChildContext(controller, ctx.session, event)
       const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild }
-      yield* composeContext(event, renderHost, options, homeContract(home))
+      yield* composeContext(event, renderHost, options, home, (sessionID, runID, nodeID) => Effect.gen(function* () {
+        if (runID && nodeID) {
+          const run = yield* controller.lineage(runID, nodeID, sessionID)
+          if (run?.authorizedPlan && run.atlasPlanDirectory)
+            return { directory: run.atlasPlanDirectory, root: run.authorizedTargets?.[0]?.planRoot ?? HIDDEN_PLANS }
+          return undefined
+        }
+        const nested = yield* source(sessionID).pipe(Effect.orElseSucceed(() => undefined))
+        if (nested?.atlasPlanDirectory) return { directory: nested.atlasPlanDirectory, root: nested.atlasTargets?.[0]?.planRoot ?? HIDDEN_PLANS }
+      }))
       if (homeSkills) yield* homeSkills.supplement(event)
     }))
     // The host copies the parent's instruction entries into a fork, but the goal, role and runs they describe stay
@@ -205,12 +216,18 @@ export default Plugin.define({
     yield* ctx.tool.transform((editor) => {
       editor.namespace({ name: FLOW_NAMESPACE, description: FLOW_NAMESPACE_DESCRIPTION })
       for (const tool of createFlowTools(controller, {
+        planningDirectory: (sessionID, input) => Effect.gen(function* () {
+          const project = yield* sessionDirectory(ctx, sessionID)
+          if (!input.reference && !input.directory) return project
+          const refs = yield* ctx.reference.list().pipe(Effect.mapError(() => new DagValidationError("Reference registry is unavailable")))
+          return resolveDirectories({ ...input, name: "planning", nodes: [] }, project, refs.data).directory ?? project
+        }),
         transformDefinition: (sessionID, definition, tool) => Effect.gen(function* () {
           const session = yield* getTierSession(sessionID)
           const agent = String(session.agent ?? "")
           const policy = resolvePolicy(agent, readRole(state, sessionID), false)
           if (policy !== "planner" && policy !== "planning") return definition
-          const reason = denial(policy, tool, definition, String(ctx.location.directory))
+          const reason = denial(policy, tool, definition, yield* sessionDirectory(ctx, sessionID))
           if (reason) return yield* Effect.fail(new DagValidationError(reason))
           trace("iolaus.role.inherited", { sessionID, agent, tool })
           return applyPlanningNotice(definition)
