@@ -49,13 +49,13 @@ function fixture(afterInstall?: (file: string) => void) {
   return { root, run, path, mutations, replies, install, enabled }
 }
 
-test("only selected fresh settings; no auto-generated views, executable queries or startup commands", () => {
+test("only selected fresh settings; TaskNotes creates its native defaults, no executable queries or startup commands", () => {
   expect(pluginFiles([])).toEqual({})
   expect(() => pluginFiles(["../other" as PluginID])).toThrow()
   const data = (id: PluginID) => JSON.parse(pluginFiles([id])[`.obsidian/plugins/${id}/data.json`])
   const tasks = data("tasknotes")
   expect(tasks).toMatchObject({ tasksFolder: "work/tasks", taskIdentificationMethod: "property", taskPropertyName: "type",
-    taskPropertyValue: "task", storeTitleInFilename: false, autoCreateDefaultBasesFiles: false, enableMdbaseSpec: false })
+    taskPropertyValue: "task", storeTitleInFilename: false, autoCreateDefaultBasesFiles: true, enableMdbaseSpec: false })
   expect(tasks.customStatuses.map((row: { value: string }) => row.value)).toEqual(["inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled", "open"])
   expect(data("homepage").homepages["Main Homepage"]).toMatchObject({ value: "Home.md", openMode: "Keep open notes", commands: [] })
   expect(data("dataview")).toEqual({ enableDataviewJs: false, enableInlineDataviewJs: false })

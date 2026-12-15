@@ -51,7 +51,11 @@ function audit(root: string, state: PluginState) {
     if (!data) return "missing data.json; run workspace init with this plugin first"
     const bytes = readFileSync(join(root, dir, "data.json"))
     const actual = JSON.parse(bytes.toString("utf8"))
-    const keys = Object.keys(settings[id]).filter(key => !matches(actual, { [key]: Reflect.get(settings[id], key) }))
+    const keys = Object.keys(settings[id]).filter(key => {
+      // Older vaults may already have all defaults and intentionally opt out of regeneration.
+      if (id === "tasknotes" && key === "autoCreateDefaultBasesFiles" && actual?.[key] === false) return false
+      return !matches(actual, { [key]: Reflect.get(settings[id], key) })
+    })
     if (id === "templater-obsidian") {
       for (const key of ["trigger_on_file_creation", "enable_startup_templates", "enable_system_commands"]) {
         if (actual?.[key]) keys.push(key)

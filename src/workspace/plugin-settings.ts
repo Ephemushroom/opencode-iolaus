@@ -49,7 +49,7 @@ export const settings = {
     taskPropertyName: "type",
     taskPropertyValue: "task",
     storeTitleInFilename: false,
-    autoCreateDefaultBasesFiles: false,
+    autoCreateDefaultBasesFiles: true,
     enableMdbaseSpec: false,
     defaultTaskStatus: "inbox",
     defaultTaskPriority: "normal",

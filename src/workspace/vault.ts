@@ -126,7 +126,7 @@ export function saveTask(root: string, note: Note, originals: Map<string, string
   replaceUnchanged(root, note.path, old, text)
 }
 
-function replaceUnchanged(root: string, path: string, old: string, text: string) {
+export function replaceUnchanged(root: string, path: string, old: string, text: string) {
   const target = join(root, path)
   const stat = inspect(root, path)
   if (!stat) throw new Error(`${path} removed; reload first`)

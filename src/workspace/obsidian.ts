@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { isAbsolute } from "node:path"
-import { isoWeek, tasks } from "./tasks"
+import { parse } from "yaml"
+import { closed, isoWeek, tasks } from "./tasks"
 import type { Note } from "./notes"
+import { taskFilters } from "./task-filter"
+import { inspectTaskNotes } from "./tasknotes-views"
 
 export function invoke(args: string[]) {
   try {
@@ -32,21 +35,91 @@ export function noteLinks(root: string, notes: Note[], vault: string, name: stri
   return ["links", "backlinks"].map(command => `${command}:\n${run(command, `path=${note.path}`)}`).join("\n")
 }
 
+// Fixed read-only probe, never interpolate note content, view names or CLI input into code.
+const indexQuery = `code=JSON.stringify(await (async()=>{
+  const p=app.plugins.plugins.tasknotes
+  if(p?.manifest.version!=="5.2.0") return null
+  const paths=[...p.cacheManager.getAllTaskPaths()].filter(path=>/^work\\/tasks\\/[^/]+\\.md$/.test(path))
+  return Promise.all(paths.map(async path=>{
+    const task=await p.cacheManager.getTaskInfo(path)
+    return [path,task?.archived,task?.status]
+  }))
+})())`
+
+function taskIndex(output: string, all: ReturnType<typeof tasks>) {
+  const error = new Error("TaskNotes index differs from /todo or is unavailable; check plugin version, activation, properties and indexing")
+  let rows: unknown
+  try { rows = JSON.parse(output.replace(/^=> /, "")) } catch { throw error }
+  if (!Array.isArray(rows) || rows.length !== all.length) throw error
+  const remaining = new Map(all.map(t => [t.note.path, t.status]))
+  const archived = new Set<string>()
+  for (const row of rows) {
+    if (!Array.isArray(row) || typeof row[1] !== "boolean" || !remaining.has(row[0]) || remaining.get(row[0]) !== row[2]) throw error
+    if (row[1]) archived.add(row[0])
+    remaining.delete(row[0])
+  }
+  return all.filter(t => !archived.has(t.note.path))
+}
+
+// Additional business filters can narrow the stock source. Never interpret a
+// user expression, or count its omissions as verified matches.
+function hasExtraFilters(raw: string, view: string) {
+  const base = parse(raw)
+  const stock = [...taskFilters.and, 'file.inFolder("templates") != true', 'file.hasTag("archived") != true']
+  if (base.filters.and.some((filter: unknown) => typeof filter !== "string" || !stock.includes(filter))) return true
+  const filters = base.views.find((entry: { name: string }) => entry.name === view)?.filters
+  if (!filters) return false
+  if (view !== "Inbox") return true
+  // TaskNotes' stock Inbox has four predicates and a recurrence group.
+  return !Array.isArray(filters.and) || filters.and.length !== 5 || !Array.isArray(filters.and[4]?.or)
+}
+
 /** Explicit opt-in only: even a read-only Obsidian CLI call can launch the desktop app. */
 export function checkViews(root: string, notes: Note[], today: string, vault: string, cli = invoke) {
   const run = pinned(root, vault, cli)
   const all = tasks(notes)
   const week = isoWeek(today)
-  const checks = [["All tasks", all], ["This week", all.filter(task =>
-    task.week === week || (task.scheduled && isoWeek(task.scheduled) === week))]] as const
   const result: string[] = []
-  for (const [view, expected] of checks) {
-    const output = run("base:query", "path=views/Tasks.base", `view=${view}`, "format=paths")
-    const actual = output.split(/\r?\n/).filter(Boolean).sort()
+  function compare(path: string, view: string, expected: typeof all, raw?: string, skip = new Set<string>()) {
+    const output = run("base:query", `path=${path}`, `view=${view}`, "format=paths")
+    const actual = output.split(/\r?\n/).filter(name => name && !skip.has(name)).sort()
     const wanted = expected.map(t => t.note.path).sort()
-    if (actual.length !== wanted.length || actual.some((name, i) => name !== wanted[i]))
-      throw new Error(`${view}: Obsidian paths differ from local notes; check the view filters, index and CLI output`)
-    result.push(`${view}: ${actual.length} matching notes`)
+    if (actual.length !== wanted.length || actual.some((name, i) => name !== wanted[i])) {
+      const allowed = new Set(wanted)
+      if (raw && actual.length < wanted.length && actual.every(name => allowed.delete(name)) && hasExtraFilters(raw, view)) {
+        result.push(`${view}: ${actual.length}/${wanted.length} source notes; check additional filters manually`)
+        return
+      }
+      throw new Error(`${path} / ${view}: Obsidian paths differ from local notes; check the view filters, index and CLI output`)
+    }
+    result.push(`${view}: ${actual.length} matching notes${skip.size ? `; ${skip.size} recurring tasks require manual occurrence checks` : ""}`)
+  }
+  compare("views/Tasks.base", "All tasks", all)
+  compare("views/Tasks.base", "This week", all.filter(t => t.week === week || (t.scheduled && isoWeek(t.scheduled) === week)))
+  const native = inspectTaskNotes(root)
+  if (!native) return result.join("\n")
+  const drift = native.files.filter(file => file.changes).map(file => file.path)
+  if (native.problems.length || drift.length || native.missing.length) {
+    const issues = [...native.problems, ...drift, ...native.missing.map(path => `missing ${path}`)]
+    throw new Error(`TaskNotes: ${issues.join("; ")}. Preview tasknotes-views before repairing.`)
+  }
+  const active = taskIndex(run("eval", indexQuery), all)
+  result.push(`TaskNotes index: ${all.length} matching notes and statuses`)
+  for (const { kind, path, views, original } of native.files) {
+    if (kind === "relationships") {
+      result.push("Relationships: task filters aligned (membership depends on current note)")
+    } else if (kind === "tasks") {
+      const list = views.find(name => ["All Tasks", "所有任务"].includes(name))
+      if (!list || !views.includes("Inbox")) throw new Error(`${path}: cannot identify All Tasks or Inbox; check manually`)
+      compare(path, list, all, original)
+      const inbox = active.filter(t => !t.due && !t.scheduled && !closed(t.status) &&
+        !t.note.data.recurrence && !String(t.note.data.projects ?? "").trim())
+      // Recurring tasks have per-occurrence completion rules owned by TaskNotes.
+      compare(path, "Inbox", inbox, original, new Set(active.filter(t => t.note.data.recurrence).map(t => t.note.path)))
+    } else {
+      // Calendar views filter dates at render time; query the underlying Base, not the visible day.
+      for (const view of views) compare(path, view, active, original)
+    }
   }
   return result.join("\n")
 }
