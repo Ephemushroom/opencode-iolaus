@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
-import { matches, settings } from "./plugin-settings"
+import { matches, settings, sidebarIcons } from "./plugin-settings"
 
 export type PluginID = keyof typeof settings
 
@@ -10,7 +10,10 @@ function selected(plugins: readonly PluginID[]) {
 }
 
 export function pluginFiles(plugins: readonly PluginID[]): Record<string, string> {
-  return Object.fromEntries(selected(plugins).map(id => [`.obsidian/plugins/${id}/data.json`, JSON.stringify(settings[id], null, 2) + "\n"]))
+  return Object.fromEntries(selected(plugins).map(id => {
+    const data = id === "obsidian-icon-folder" ? { ...settings[id], ...sidebarIcons } : settings[id]
+    return [`.obsidian/plugins/${id}/data.json`, JSON.stringify(data, null, 2) + "\n"]
+  }))
 }
 
 function inspect(root: string, path: string) {
@@ -43,11 +46,19 @@ function audit(root: string, state: PluginState) {
       if (info.id !== id || typeof info.version !== "string" || !info.version) return "invalid manifest"
       state.version = info.version
       if (id === "tasknotes" && info.version !== "5.2.0") return "requires TaskNotes 5.2.0; review version manually"
+      if (id === "templater-obsidian" && info.version !== "2.27.0") return "requires Templater 2.27.0; review local security settings manually"
     }
     if (!data) return "missing data.json; run workspace init with this plugin first"
     const bytes = readFileSync(join(root, dir, "data.json"))
     const actual = JSON.parse(bytes.toString("utf8"))
     const keys = Object.keys(settings[id]).filter(key => !matches(actual, { [key]: Reflect.get(settings[id], key) }))
+    if (id === "templater-obsidian") {
+      for (const key of ["trigger_on_file_creation", "enable_startup_templates", "enable_system_commands"]) {
+        if (actual?.[key]) keys.push(key)
+      }
+      if (!inspect(root, "templates/templater/engineering/Meeting.md")) return "missing manual templates; run init first"
+    }
+    if (id === "tasknotes" && !inspect(root, settings.tasknotes.taskCreationDefaults.bodyTemplate)) return "missing TaskNotes body template; run init first"
     if (id === "tasknotes" && actual?.fieldMapping !== undefined) {
       for (const key of ["id", "title", "status", "priority", "due", "scheduled", "projects", "completedDate", "dateCreated", "timeEntries"]) {
         if (actual.fieldMapping?.[key] !== key) keys.push(`fieldMapping.${key}`)
@@ -103,12 +114,17 @@ export function managePlugins(root: string, vault: string, plugins: readonly Plu
   const version = run("version")
   const parsed = /^(?:Obsidian )?(\d+)\.(\d+)\.(\d+)(?: \(installer (\d+)\.(\d+)\.\d+\))?$/.exec(version)
   const minimal = ids.includes("obsidian-minimal-settings")
-  const minor = minimal ? 14 : ids.includes("tasknotes") || ids.includes("homepage") ? 13 : 12
+  const minor = minimal ? 14 : ids.some(id => ["tasknotes", "homepage", "templater-obsidian"].includes(id)) ? 13 : 12
   if (!parsed || parsed[1] !== "1" || +parsed[2] < minor || (ids.includes("tasknotes") && +parsed[2] === 13 && +parsed[3] < 1) ||
       (parsed[4] && (parsed[4] !== "1" || +parsed[5] < 12)))
     throw new Error(`Unsupported Obsidian version: ${version}`)
 
   function snapshot(restore?: { id: PluginID; seed: Buffer }) {
+    // Since Templater data v2 these three permissions are device-local, not in data.json.
+    if (ids.includes("templater-obsidian")) {
+      const local = run("eval", 'code=JSON.stringify(["trigger_on_file_creation","enable_startup_templates","enable_system_commands"].map(k=>(app.loadLocalStorage("templater-local-settings")??{})[k]??false))')
+      if (local !== "=> [false,false,false]") throw new Error("Templater: verify automatic creation, startup templates and system commands are off on this device")
+    }
     const installed = list(run("plugins", "filter=community", "format=json"))
     const enabled = list(run("plugins:enabled", "filter=community", "format=json"))
     for (const id of enabled) if (!installed.has(id)) throw new Error("Inconsistent enabled plugin list")
@@ -141,7 +157,7 @@ export function managePlugins(root: string, vault: string, plugins: readonly Plu
       return manifest
     }
     if (apply) {
-      if (!inspect(root, ".obsidian/appearance.json") || !inspect(root, ".obsidian/snippets/iolaus-typography.css"))
+      if (!inspect(root, ".obsidian/appearance.json"))
         throw new Error("Initialize --theme minimal first")
       if (!installedTheme()) {
         checkTarget()

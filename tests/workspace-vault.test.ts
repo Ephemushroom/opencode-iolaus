@@ -89,7 +89,7 @@ test("CLI edits preserve human notes, detect external drift and keep report snap
 test("offline profiles generate only requested settings, views and DQL; existing customizations survive", () => {
   const { root, read, run } = fixture()
   const recommended = ["init", "--profile", "recommended"]
-  expect(run(...recommended)).toContain("Selected: tasknotes, homepage, dataview")
+  expect(run(...recommended)).toContain("Selected: tasknotes, homepage, dataview, templater-obsidian")
   expect(readdirSync(root)).toEqual([])
   expect(() => run("init", "--profile", "custom", "--plugins", "homepage,other", "--apply")).toThrow()
   expect(() => run("init", "--plugins", "dataview", "--apply")).toThrow()
@@ -105,6 +105,16 @@ test("offline profiles generate only requested settings, views and DQL; existing
   const path = ".obsidian/plugins/dataview/data.json"
   writeFileSync(join(root, path), '{"custom":true}')
   run(...recommended, "--apply")
+  const task = JSON.parse(read(".obsidian/plugins/tasknotes/data.json")).taskCreationDefaults
+  expect(task.useBodyTemplate).toBe(true)
+  expect(read(task.bodyTemplate)).toContain("{{details}}")
+  expect(read(task.bodyTemplate)).not.toMatch(/<%|^---|T-001/)
+  expect(JSON.parse(read(".obsidian/daily-notes.json")).folder).toBe("journal/notes")
+  expect(readdirSync(join(root, "journal/notes"))).toEqual([])
+  expect(readdirSync(join(root, "journal"))).not.toContain("weekly")
+  expect(JSON.parse(read(".obsidian/templates.json")).folder).toBe("templates/native")
+  expect(read("templates/templater/knowledge/Concept.md")).toContain("type: knowledge")
+  expect(parse(read("views/Journal.base")).views[0].filters.or.join(" ")).not.toContain("journal/notes")
   expect(read(path)).toBe('{"custom":true}')
   expect(JSON.parse(run(...recommended, "--show", path))).toMatchObject({ enableDataviewJs: false })
   expect(run(...recommended, "--show", "Home.md")).toContain("TaskNotes.base#Calendar")
@@ -150,7 +160,7 @@ test("Minimal is independent from the integration profile; only portable fonts c
     "blue-topaz-theme@@h1-font": "Noto Serif SC Black", extra: "private",
   }))
   const pack = run("appearance", "export", "--from", source.root)
-  expect(pack).not.toMatch(/Other|secret|private/)
+  expect(pack).not.toMatch(/Other|secret|private|blue-topaz-theme|Noto Serif/)
   const path = join(source.root, "fonts.json")
   writeFileSync(path, pack)
   const flags = ["init", "--theme", "minimal", "--profile", "recommended"]
@@ -162,21 +172,41 @@ test("Minimal is independent from the integration profile; only portable fonts c
   writeFileSync(join(root, appearance), JSON.stringify({ showRibbon: false, enabledCssSnippets: ["local"] }))
   run(...flags, "--fonts-from", source.root, "--merge-settings", "--apply")
   expect(JSON.parse(read(appearance))).toMatchObject({ cssTheme: "Minimal", baseFontSize: 20, showRibbon: false,
-    interfaceFontFamily: "测试字体, Arial", enabledCssSnippets: ["local", "iolaus-typography"] })
-  expect(read(".obsidian/snippets/iolaus-typography.css")).toContain("Noto Serif SC Black")
-  expect(read("Home.md")).toContain("wide-page")
-  expect(read("templates/Knowledge.md")).toContain("engineering-document")
-  expect(read(".obsidian/plugins/obsidian-minimal-settings/data.json")).toContain("minimal-nord-dark")
-  expect(readdirSync(join(root, ".obsidian/plugins"))).toHaveLength(5)
+    interfaceFontFamily: "测试字体, Arial", enabledCssSnippets: ["local"] })
+  expect(readdirSync(join(root, ".obsidian"))).not.toContain("snippets")
+  expect(read("Home.md")).toContain("[wide, table-100]")
+  expect(read("templates/native/Knowledge.md")).not.toContain("cssclasses")
+  expect(read(".obsidian/plugins/obsidian-minimal-settings/data.json")).toContain("minimal-default-dark")
+  expect(readdirSync(join(root, ".obsidian/plugins"))).toHaveLength(7)
   expect(source.read(appearance)).toEqual(raw)
   expect(run(...flags, "--fonts-from", source.root, "--merge-settings")).not.toContain("add missing keys")
+})
+
+test("Iconize uses native Lucide and preserves custom file and folder assignments on upgrade", () => {
+  const { run, root, read } = fixture()
+  const file = ".obsidian/plugins/obsidian-icon-folder/data.json"
+  const args = ["init", "--profile", "custom", "--plugins", "obsidian-icon-folder"]
+  run(...args, "--apply")
+  const seed = JSON.parse(read(file))
+  expect(seed.settings).toEqual({ migrated: 6, lucideIconPackType: "native", fontSize: 16 })
+  expect(seed.wiki).toMatchObject({ iconName: "LiLibrary" })
+  expect(seed).toEqual(JSON.parse(run("init", "--profile", "recommended", "--show", file)))
+  const custom = { settings: { ...seed.settings, fontSize: 18 }, wiki: "LiStar", work: { iconName: "LiPen" }, "other.md": "LiBook" }
+  writeFileSync(join(root, file), JSON.stringify(custom))
+  run(...args, "--merge-settings", "--apply")
+  expect(JSON.parse(read(file))).toEqual({ ...seed, ...custom })
+  expect(run(...args, "--merge-settings")).not.toContain("add missing keys")
+  const previous = JSON.stringify({ settings: { migrated: 5 }, "Home.md": "LiStar" })
+  writeFileSync(join(root, file), previous)
+  expect(() => run(...args, "--merge-settings", "--apply")).toThrow("Review the existing Iconize")
+  expect(read(file)).toBe(previous)
 })
 
 test("wiki traverses vault-root wikilinks, reports incomplete provenance without mutating notes", () => {
   const { root, read, run } = fixture()
   run("init", "--apply")
   run("todo", "add", "Review")
-  const page = read("templates/Knowledge.md").replace("replace-with-stable-id", "refunds").replace("repos: []", "repos: [billing]")
+  const page = read("templates/native/Knowledge.md").replace(/^id: .*$/m, "id: refunds").replace("repos: []", "repos: [billing]")
   writeFileSync(join(root, "wiki/Refunds.md"), page)
   const task = "work/tasks/T-001.md"
   writeFileSync(join(root, task), read(task).replace("knowledge: []", 'knowledge: ["[[wiki/Refunds]]"]'))

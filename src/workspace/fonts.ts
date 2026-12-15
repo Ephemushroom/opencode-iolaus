@@ -5,7 +5,7 @@ import { basename, isAbsolute, join, resolve } from "node:path"
 import { inspect } from "./vault"
 
 type Fields = Record<string, unknown>
-export interface FontPack { version: 1; appearance: Fields; style: Fields }
+export interface FontPack { version: 1; appearance: Fields }
 
 function json(file: string): Fields {
   const stat = lstatSync(file)
@@ -31,21 +31,10 @@ export function readFonts(source: string, pack = false): FontPack {
   const root = pack ? "" : vaultPath(source)
   const data = pack ? json(resolve(source)) : undefined
   if (data && data.version !== 1) throw new Error("Unsupported font pack version")
-  function section(name: string, path: string): Fields {
-    if (data) {
-      const fields = data[name]
-      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw new Error(`Invalid font pack: ${name}`)
-      return fields as Fields
-    }
-    if (!lstatSync(root).isDirectory()) throw new Error("Expected a vault directory, not a symlink")
-    if (!inspect(root, path)) {
-      if (name === "style") return {}
-      throw new Error("Source vault has no appearance.json")
-    }
-    return json(join(root, path))
-  }
-  const appearance = section("appearance", ".obsidian/appearance.json")
-  const style = section("style", ".obsidian/plugins/obsidian-style-settings/data.json")
+  if (!data && (!lstatSync(root).isDirectory() || !inspect(root, ".obsidian/appearance.json")))
+    throw new Error("Expected a vault directory with appearance.json")
+  const appearance = data ? data.appearance : json(join(root, ".obsidian/appearance.json"))
+  if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) throw new Error("Invalid font pack: appearance")
   const pick = (obj: Fields, keys: string[]) => Object.fromEntries(keys.flatMap(key => {
     const value = obj[key]
     if (value === undefined) return []
@@ -54,12 +43,11 @@ export function readFonts(source: string, pack = false): FontPack {
       throw new Error(`Unsupported font setting: ${key}`)
     return [[key, value]]
   }))
-  return { version: 1, appearance: pick(appearance, ["baseFontSize", "interfaceFontFamily", "textFontFamily", "monospaceFontFamily"]),
-    style: pick(style, ["h1-font", "h2-font", "h3-font", "h4-font", "font-family-folder-file-title", "font-family-inline-code"].map(k => `blue-topaz-theme@@${k}`)) }
+  return { version: 1, appearance: pick(appearance as Fields, ["baseFontSize", "interfaceFontFamily", "textFontFamily", "monospaceFontFamily"]) }
 }
 
 export function fontHealth(pack: FontPack) {
-  const families = new Set([...Object.values(pack.appearance), ...Object.values(pack.style)]
+  const families = new Set(Object.values(pack.appearance)
     .flatMap(v => typeof v === "string" ? v.split(",") : []).map(s => s.trim().replace(/^['"]|['"]$/g, ""))
     .filter(s => s && !/^(?:sans-serif|serif|system-ui|monospace|ui-monospace)$/i.test(s)))
   let installed: Set<string> | undefined

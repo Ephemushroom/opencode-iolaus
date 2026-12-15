@@ -12,7 +12,7 @@ const usage = `iolaus-workspace · run in the Home Repo root
   init [tasks reports knowledge lifecycle] [--profile minimal|recommended|custom] [--plugins IDS] [--theme minimal] [--fonts-from VAULT | --font-pack FILE] [--merge-settings] [--show PATH | --apply]
   plugins VAULT [--profile recommended|custom] [--plugins IDS] [--theme minimal] [--apply]   live audit; --apply installs & enables
   appearance inspect|export --from VAULT    read local font settings; export writes JSON to stdout
-  IDS: comma-separated tasknotes,homepage,dataview. Default init is offline, minimal and preview-only.
+  IDS: comma-separated tasknotes,homepage,dataview,templater-obsidian,obsidian-icon-folder. Default init is offline, minimal and preview-only.
   todo [list [open|all|today|week|overdue|drift|STATUS]]
   todo add TITLE | start|review|block|done|cancel|reopen|reconcile ID [DETAIL]
   todo schedule|defer ID YYYY-Www | plan ID SLUG
@@ -22,7 +22,7 @@ const usage = `iolaus-workspace · run in the Home Repo root
   obsidian-links VAULT wiki/TOPIC.md    read native links and backlinks
 Use --preview immediately after todo to print a proposed task instead of writing.`
 
-const allowed: PluginID[] = ["tasknotes", "homepage", "dataview"]
+const allowed: PluginID[] = ["tasknotes", "homepage", "dataview", "templater-obsidian", "obsidian-icon-folder"]
 
 function setup(root: string, live: boolean, args: string[]) {
   const options = new Map<string, string>()

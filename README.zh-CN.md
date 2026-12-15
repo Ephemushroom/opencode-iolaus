@@ -338,15 +338,34 @@ return { taskPreview, prunePreview }
 
 在 Home Repo 根目录附加 **`@wiki init`** 预览。按需选择 `tasks`、`reports`（含 tasks）、`knowledge`、`lifecycle`（含 knowledge），不指定则包括全部模块。`@homerepo init` 和 `upgrade` 也可以接入，`audit` 只读。安装前检查同名命令和技能；初始化只补缺失文件，升级时已有的 `Home.md` 需手动补充新视图。用 Obsidian 把根目录作为单一 Vault 打开，从 `Home.md` 进入，也可直接编辑 Markdown。建议忽略个人布局 `.obsidian/workspace*.json`。
 
-| 初始化后在 OpenCode 中使用 | 作用 |
+**在 OpenCode 中**，`/` 命令是项目级提示模板，不直接执行 Shell。手动附加内置技能 `@wiki`，后面的词表达意图，并非 CLI 子命令。技能默认只读，修改前先提出建议并等待确认。
+
+| 入口 | 作用 |
 | --- | --- |
 | `/todo 核对退款规则`、`/todo schedule T-001 2026-W51`、`/todo start T-001`、`/todo done T-001 PR #21` | 每项工作对应 `work/tasks/` 下的一篇笔记，追加带日期的活动记录。它不是 worktree 绑定，也不是 Flow 节点。 |
 | `/todo week`、`/todo blocked`、`/todo drift` | 查看本周、阻塞和待核对事项。外部修改状态后，确认再用 `/todo reconcile T-001` 记录今天观察到的状态，不猜测完成时间。 |
 | `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
-| `@wiki ingest`、`ask`、`explore`、`refresh`、`lint` | 由 Agent 提炼、查询、增量核实知识，保留来源和各仓库版本。 |
-| `@to-spec`、`@to-tickets`、`@to-wiki` | 将已确认的决定写入 `.iolaus/plans/<slug>/`，交付后提出有证据的回写建议。不扩大规划者权限，不自动启动实施。 |
+| `@wiki ask` / `search`、`explore`、`impact`、`lint` | 核实来源后回答问题、追踪任务或主题的关联路径、反查受仓库影响的页面与任务，或检查知识质量。 |
+| `@wiki ingest` / `refresh` | 核实来源后提出带引用的新增或修订建议，确认后更新主题、索引和日志。 |
+| `@to-spec`、`@to-tickets`、`@to-wiki`（**仅 lifecycle 模块**） | 将已确认的决定写入 `.iolaus/plans/<slug>/`，交付后提出有证据的回写建议。不扩大规划者权限，不自动启动实施。 |
 
-斜杠命令是项目级提示模板，不直接执行 Shell。无需模型也可以在根目录运行 Node 22+ CLI：使用 PATH 上的 `iolaus-workspace`，或 `node /绝对路径/dist/workspace.js`（内置 wiki 技能给出实际位置）。`init` 预览，`init --apply` 创建。可试 `todo add '核对退款规则'`、`todo --preview start T-001`、`weekly report --save`、`wiki explore T-001`、`wiki impact api`。CLI 任务修改默认直接写入，快照拒绝覆盖。详见生成的 `Workspace.md`。
+**不使用模型时**，在 Home Repo 根目录运行确定性 CLI（Node 22+）。若 PATH 中没有 `iolaus-workspace`，请按 `@wiki` 给出的实际位置替换为 `node /绝对路径/dist/workspace.js`。
+
+```sh
+iolaus-workspace init                       # 预览全部模块
+iolaus-workspace init --apply               # 确认后执行，不安装插件
+iolaus-workspace todo add '核对退款规则'      # 立即写入
+iolaus-workspace todo list all              # 下一步使用实际 ID
+iolaus-workspace todo --preview start T-001 # 去掉 --preview 才写入
+iolaus-workspace weekly report              # 仅打印
+```
+
+`iolaus-workspace` 后的参数速查：
+
+- **任务：** `todo list today`（也可用 `week`、`overdue`、`drift` 或状态名）。`todo ACTION ID [DETAIL]` 追加带日期的活动：`start` → in-progress，`review` → review，`block` → blocked，`done` / `cancel` 关闭，`reopen` → ready。Agent 先预览，再用原生编辑工具修改。
+- **排期：** `todo schedule ID YYYY-Www` 设置 `planned_week`，不改变状态、日历日期（`scheduled`）或截止日期（`due`）；`todo defer ID YYYY-Www` 还会移回 backlog。`todo plan ID SLUG` 只关联计划，不执行。
+- **报告：** `daily`、`weekly` 或 `retro` 后可接 `plan`、`progress`、`risk` 或 `report`，再按需指定本地日期（周报和复盘也接受 ISO 周）。仅完整报告可在末尾加 `--save`，如 `weekly report 2026-W51 --save`。原始快照只创建、不覆盖：`journal/daily/YYYY-MM-DD.md`、`journal/weekly/YYYY-Www.md`、`journal/retrospectives/YYYY-Www.md`。
+- **知识（只读）：** `wiki search TERM`、`wiki explore ID`、`wiki impact REPO`、`wiki lint`。字段和示例见生成的 `Workspace.md` 或[仓库指南](src/workspace/guide.md)。
 
 知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
 
@@ -369,9 +388,17 @@ iolaus-workspace obsidian-check '我的库'
 
 任务以 `type: task` 直接放在 `work/tasks/` 下。用 `todo list all` 显示的 ID 操作，支持 UUID，无 ID 时使用文件名去掉扩展名。`scheduled` 是日历安排，与 `planned_week` 独立。报告按本地周期裁剪已结束的 `timeEntries`，重叠时段只计一次。当前属性不能代替缺失的历史活动。
 
+推荐预设包含 [Iconize](https://github.com/FlorianWoelki/obsidian-iconize)（`obsidian-icon-folder`）。一级入口使用彩色图标，子级图标跟随文字颜色，直接用 Obsidian 内置的 Lucide，无需下载图标包或自定义 CSS。兼容的原生图标配置可用 `--merge-settings` 补齐未分配项，保留已有选择。`--theme minimal` 将侧边栏等小号界面文字设为 14px，并在浅色/深色模式下保持 Minimal 原生默认配色。
+
+#### 手动模板库
+
+推荐预设还包含 [Templater](https://github.com/SilentVoid13/Templater) 2.27.0（自选 ID 为 `templater-obsidian`）。用 **Templater: Create new note from template** 创建后，给笔记命名并移入目标目录。完整版含 8 种知识、5 种工程、3 种工作草稿模板；知识条目自动生成 ID，提示填写领域与仓库，初始状态为待核实。模板可以运行 JavaScript，请先检查来源。CLI 通过固定的只读 `eval` 核对本机开关，要求关闭新文件自动触发、启动模板和系统命令，用户脚本目录留空。不要自动处理导入笔记。
+
+任务由 TaskNotes 创建。升级时核对 `taskCreationDefaults` 中的 `useBodyTemplate: true` 和 `bodyTemplate: templates/tasknotes/Task-Body.md`，已有值不会自动替换。原生 Templates 使用 `templates/native/`。日记、周计划和复盘草稿分别存入 `journal/notes/`、`journal/weekly-plans/`、`journal/drafts/`，不占用正式报告路径。初始化不会覆盖已有 Templater 配置或删除旧模板，具体操作见 Workspace.md。
+
 #### Minimal 主题与字体继承
 
-`--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项，提供 Nord 明暗配色、Minimal Theme Settings、Style Settings、局部 CSS、宽幅首页和 80ch 阅读宽度。可以指定已注册的库名或绝对目录。只读取选定的字体名和字号，不复制字体文件、个人 CSS、插件或同步配置。Fontconfig 检查仅供参考。
+`--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项。排版、布局和浅色/深色双模式原生默认配色交给 Minimal 及其设置插件。新建库界面优先使用霞鹜文楷屏幕阅读版，回退至苹方。可选字体导入只读取原生字体名和字号，不生成或启用 CSS。Fontconfig 检查仅供参考。
 
 ```sh
 iolaus-workspace appearance inspect --from Note
@@ -381,7 +408,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 # 另行确认允许切换主题并运行社区插件，再在上条 plugins 命令末尾追加 --apply。
 ```
 
-`appearance export --from Note` 向标准输出写入可移植 JSON，私下保存后可用 `--font-pack FILE` 代替 `--fonts-from`。升级时 `--merge-settings` 会在现有 CSS 启用列表末尾追加排版片段，不替换已有字体和自定义 CSS；可分别用 `--show .obsidian/appearance.json` 与 `--show .obsidian/snippets/iolaus-typography.css` 对比。主题激活需要 Obsidian 1.14+，会切换当前主题，不覆盖已安装主题的文件。
+`appearance export --from Note` 向标准输出写入可移植 JSON，私下保存后可用 `--font-pack FILE` 代替 `--fonts-from`。升级保留原有字体和片段。旧库可在外观设置中停用 `iolaus-typography`，让主题接管排版。主题激活需要 Obsidian 1.14+，不会覆盖已安装主题的文件。
 
 ## 6. 内置代码工具与编辑后校验
 

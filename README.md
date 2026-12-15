@@ -338,15 +338,34 @@ Each home requires an absolute `root`; `repositories` is optional and defaults t
 
 In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `reports` (includes tasks), `knowledge` or `lifecycle` (includes knowledge); no selection means all. `@homerepo init` and `upgrade` can include the same setup. Audit stays read-only. Check for command and skill name conflicts before approving project-local installation. Setup adds missing files only. If upgrading a customized Home.md, merge new view embeds manually. Open the root as **one** Obsidian vault at `Home.md`, or work in plain Markdown. Keep private `.obsidian/workspace*.json` out of Git.
 
-| In OpenCode (after setup) | Result |
+**In OpenCode**, `/` commands are project prompts, not shell commands. Attach the built-in `@wiki` skill manually; the words after it are intent cues, not CLI verbs. It defaults to reading and proposes edits for confirmation.
+
+| Entry point | Result |
 | --- | --- |
 | `/todo Review refunds`, `/todo schedule T-001 2026-W51`, `/todo start T-001`, `/todo done T-001 PR #21` | One note in `work/tasks/` with append-only dated activity. These are human tasks, not worktree bindings or Flow nodes. |
 | `/todo week`, `/todo blocked`, `/todo drift` | Filter tasks or check external changes. Confirm `/todo reconcile T-001` to record today's observation, not a guessed transition date. |
 | `/daily`, `/weekly plan`, `/weekly report`, `/retro` | Draft from recorded activity and available evidence; request a saved snapshot under `journal/` separately. No automatic publication. |
-| `@wiki ingest`, `ask`, `explore`, `refresh`, `lint` | Agent workflows over local topics, sources and per-repo revisions. Check current sources before relying on a note. |
-| `@to-spec`, `@to-tickets`, `@to-wiki` | Turn confirmed decisions into `.iolaus/plans/<slug>/` artifacts; propose cited wiki changes after verification. No new execution or planner permissions. |
+| `@wiki ask` / `search`, `explore`, `impact`, `lint` | Answer from checked sources, trace a task or topic, find dependents of a repo, or review knowledge quality. |
+| `@wiki ingest` / `refresh` | Propose cited additions or revisions after checking sources; on confirmation update topics, index and log. |
+| `@to-spec`, `@to-tickets`, `@to-wiki` (**lifecycle only**) | Turn confirmed decisions into `.iolaus/plans/<slug>/` artifacts; propose cited wiki changes after verification. No new execution or planner permissions. |
 
-Slash commands are project prompts, not shell substitutions. The bundled Node 22+ helper is also usable without a model: `iolaus-workspace` if on PATH, otherwise `node /absolute/path/to/dist/workspace.js` (the built-in wiki skill gives the path). Run `init` to preview and `init --apply` to create files. Try `todo add 'Review refunds'`, `todo --preview start T-001`, `weekly report --save`, `wiki explore T-001`, or `wiki impact api`. Direct task mutations write immediately unless previewed. Snapshot creation refuses replacement. See `Workspace.md` for fields and examples.
+**Without a model**, run the deterministic CLI from the Home Repo root (Node 22+). If `iolaus-workspace` isn't on PATH, substitute `node /absolute/path/to/dist/workspace.js` using the path from `@wiki`.
+
+```sh
+iolaus-workspace init                       # preview all modules
+iolaus-workspace init --apply               # after approval; no plugin installation
+iolaus-workspace todo add 'Review refunds'  # writes immediately
+iolaus-workspace todo list all              # use the actual ID below
+iolaus-workspace todo --preview start T-001 # omit --preview to write
+iolaus-workspace weekly report              # print only
+```
+
+Arguments after `iolaus-workspace`:
+
+- **Tasks:** `todo list today` (also `week`, `overdue`, `drift` or a status). `todo ACTION ID [DETAIL]` appends dated activity: `start` → in-progress, `review` → review, `block` → blocked, `done` / `cancel` close, `reopen` → ready. Agents preview changes before native edits.
+- **Scheduling:** `todo schedule ID YYYY-Www` sets `planned_week` without changing status, calendar date (`scheduled`) or deadline (`due`); `todo defer ID YYYY-Www` also moves to backlog. `todo plan ID SLUG` links a plan without executing it.
+- **Reports:** `daily`, `weekly` or `retro` accepts `plan`, `progress`, `risk` or `report` and an optional local date (weekly/retro also accept an ISO week). Only full reports accept trailing `--save`, e.g. `weekly report 2026-W51 --save`. Raw snapshots are create-only: `journal/daily/YYYY-MM-DD.md`, `journal/weekly/YYYY-Www.md`, `journal/retrospectives/YYYY-Www.md`.
+- **Knowledge (read-only):** `wiki search TERM`, `wiki explore ID`, `wiki impact REPO`, `wiki lint`. For fields and examples see the generated `Workspace.md` or its [source guide](src/workspace/guide.md).
 
 The knowledge schema uses a **path category**: task `knowledge` and topic `related` properties hold quoted vault-root links such as `"[[wiki/flows/Refunds]]"`. Topic `sources` terminate paths; `revisions` records `alias@commit` for each repo. Empty paths are identities, paths concatenate only at the same typed endpoint, and regrouping steps preserves provenance. Reverse impact follows incoming links, not logical inverses. Reachability never proves a claim or deployment. Lint checks structure, not external facts.
 
@@ -369,9 +388,17 @@ Live commands use the [official CLI](https://help.obsidian.md/cli), may start Ob
 
 Place `type: task` notes directly under `work/tasks/`. Use the ID shown by `todo list all` (UUIDs accepted, filename stem if absent). `scheduled` places a task on the calendar independently of `planned_week`. Reports clip finished `timeEntries` to the local reporting period and count overlapping time once. Current properties are not a substitute for missing activity history.
 
+The recommended profile includes [Iconize](https://github.com/FlorianWoelki/obsidian-iconize) (`obsidian-icon-folder`). Top-level entries use color, nested entries inherit text color, and icons use Obsidian’s built-in Lucide set. No download of icon packs or custom CSS. `--merge-settings` fills missing assignments on compatible native installations without replacing existing choices. `--theme minimal` sets the small UI font to 14px and keeps Minimal's default palette in both modes.
+
+#### Manual templates
+
+The recommended profile also includes [Templater](https://github.com/SilentVoid13/Templater) 2.27.0 (`templater-obsidian` for custom selection). Run **Templater: Create new note from template** and put the new note in its destination. The full library includes 8 knowledge templates with generated IDs and prompts for domain and repositories, 5 engineering templates and 3 journal drafts. New knowledge starts unverified. Manual templates can run JavaScript: review them before use. The CLI checks device-local creation, startup and system-command switches with a fixed read-only `eval`; all must be off. User script folders remain unset. Never auto-process imported notes.
+
+Use TaskNotes directly for tasks (`taskCreationDefaults.useBodyTemplate: true`, `bodyTemplate: templates/tasknotes/Task-Body.md`). On upgrades compare both values manually; existing values are preserved. Native Templates use `templates/native/`. Daily Notes go to `journal/notes/`, weekly plans to `journal/weekly-plans/` and retrospective drafts to `journal/drafts/`, separate from saved reports. The CLI never overwrites existing Templater settings or removes old templates. See Workspace.md for the directory map.
+
 #### Minimal appearance and portable typography
 
-The `minimal` integration profile means no productivity plugins; `--theme minimal` is a separate opt-in. It adds Minimal, Nord in both modes, Minimal Theme Settings and Style Settings, a scoped CSS snippet, wide dashboards and an 80ch reading width. Use a registered vault name or absolute directory. Only font names and size are imported. Fontconfig checks are advisory; no font binaries, personal snippets, plugins or sync settings are copied.
+The `minimal` integration profile means no productivity plugins; `--theme minimal` is a separate opt-in. Minimal and its settings plugins own typography, layout, and the native default palette in both modes. New interfaces prefer LXGW WenKai Screen with PingFang SC fallback. Optional font import reads native font names and size only. Fontconfig checks are advisory. No CSS is generated or enabled.
 
 ```sh
 iolaus-workspace appearance inspect --from Note
@@ -381,7 +408,7 @@ iolaus-workspace plugins 'My Vault' --profile recommended --theme minimal
 # Repeat the plugins command with --apply only after explicit approval.
 ```
 
-`appearance export --from Note` prints portable JSON to stdout; save it privately and use `--font-pack FILE` instead of `--fonts-from`. On upgrades `--merge-settings` appends the typography snippet to the enabled list, preserving existing snippets. Existing font values and modified CSS are preserved; compare with `--show .obsidian/appearance.json` and `--show .obsidian/snippets/iolaus-typography.css`. Live theme activation can switch the current theme, requires Obsidian 1.14+ and leaves existing theme files in place.
+`appearance export --from Note` prints portable JSON to stdout; use `--font-pack FILE` instead of `--fonts-from`. Existing fonts and snippets are preserved. On older vaults disable the legacy `iolaus-typography` snippet in Appearance to restore the theme defaults. Live theme activation requires Obsidian 1.14+ and leaves existing theme files in place.
 
 ## 6. Built-in Code Tools & Post-Edit Verification
 
