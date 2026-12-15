@@ -4,6 +4,10 @@
 
 Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的主代理（Primary Agent）、显式工作流模式、按模型家族路由的提示词、本地持久化 Flow DAG 运行时以及实时 TUI。上游来源归属与保留模块映射详见 [`NOTICE.md`](./NOTICE.md)（本仓库不分发上游历史源码快照）。
 
+[快速开始](#1-快速开始) · [命令与技能速查](#2-工作流与命令) · [多仓库协同](#5-多仓库协同home-repo) · [研发工作空间](#6-研发工作空间)
+
+**一个需求从提出到交付：** 查阅 Wiki → 澄清需求 → 编写规格 → 拆分工单 → 实施与审查 → 把验证结果写回 Wiki。
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/flow-graph-details-dark.png" />
@@ -57,6 +61,16 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 - **宿主隔离**：Iolaus 以裸通道 ID（`sisyphus`、`oracle`、`quick` 等）注册代理，且仅替换宿主的 `explore` 代理。OpenCode 原生的 `build`、`plan`、默认模型及原生工具均保持不变。在 `iolaus.json` 中设置 `{ "enabled": false }` 可全局禁用插件。
 
 ## 2. 工作流与命令
+
+| 想做什么 | 入口 | 什么时候可用 |
+| --- | --- | --- |
+| 管理多个仓库 | `@homerepo audit`、`@homerepo init`、`@homerepo upgrade` | 内置技能 |
+| 查询或维护知识 | `@wiki ask`、`@wiki ingest`、`@wiki lint` | 内置技能，新工作空间从 `@wiki init` 开始 |
+| 规划并交付需求 | `@ispec` → `@iticket` → `/start-work <plan>` → `@iwiki` | 内置技能与工作流命令，由你决定何时开始实施 |
+| 执行任务、推进目标或并行开发 | `/ultrawork`、`/goal`、`/team` | 工作流命令；需要协作规划时用 `/hyperplan` |
+| 跟踪待办、整理进展 | `/todo`、`/daily`、`/weekly`、`/retro` | 初始化[研发工作空间](#6-研发工作空间)对应模块后生成的项目命令 |
+
+### 工作流命令与别名
 
 Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行。在顶层会话中执行工作流命令时，会话会切换至对应主代理并保留当前模型；在子会话或子代理（subagent）会话中，斜杠命令仅作为普通提示词文本处理。
 
@@ -334,9 +348,15 @@ return { taskPreview, prunePreview }
 
 每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`（短分支名）、`integrationBranch`（短分支名或 `origin/<branch>`）、`containerDir`、`guardIntegrationAncestry`、`worktrunk`（`false | "off" | "copy-ignored" | "hooks"`）、`tags` 与 `dependsOn`（别名或路径）均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。可选 `homeRepo.worktrunk` 仅在全新原生 Git 创建完成后执行（缺失 `wt`、超时或钩子失败均不影响 Git 创建结果），默认采用 `copy-ignored` 且 `requireInclude: true`（需要 `.worktreeinclude`），且绝不自动放行 Worktrunk 钩子审批。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
 
-### 可选的 Markdown 研发工作空间
+## 6. 研发工作空间
+
+可选的 Markdown / Obsidian 研发工作流，用于在 Home Repo 根目录管理任务、报告与关联知识库。
+
+### 快速开始
 
 在 Home Repo 根目录附加 **`@wiki init`** 预览。按需选择 `tasks`、`reports`（含 tasks）或 `knowledge`，不指定则包括全部模块。旧参数 `lifecycle` 仍可初始化知识库，但不再写出技能文件。`@homerepo init` 和 `upgrade` 也可以接入，`audit` 只读。初始化默认只补缺失文件，升级时已有的 `Home.md` 需手动补充新视图。用 Obsidian 把根目录作为单一 Vault 打开，从 `Home.md` 进入，也可直接编辑 Markdown。建议忽略个人布局 `.obsidian/workspace*.json`。
+
+### OpenCode 命令与技能
 
 **在 OpenCode 中**，`/` 命令是项目级提示模板，不直接执行 Shell。手动附加内置技能 `@wiki`，后面的词表达意图，并非 CLI 子命令。技能默认只读，修改前先提出建议并等待确认。
 
@@ -351,6 +371,8 @@ return { taskPreview, prunePreview }
 | `@iwiki` | 根据交付证据提出知识回写建议。没有初始化知识库时只提供草稿。 |
 
 这三个技能随 Iolaus 内置，手动附加即可，无需先执行 `init`，不依赖 Matt Skills 或外部工单系统。升级不改动已有项目技能；请更新旧指南中的调用名，单独核对旧副本。Iolaus 不再注册旧名别名，也不接管用户已定义的同名技能。
+
+### 确定性 CLI
 
 **不使用模型时**，在 Home Repo 根目录运行确定性 CLI（Node 22+）。若 PATH 中没有 `iolaus-workspace`，请按 `@wiki` 给出的实际位置替换为 `node /绝对路径/dist/workspace.js`。
 
@@ -372,7 +394,7 @@ iolaus-workspace weekly report              # 仅打印
 
 知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
 
-#### Obsidian 集成预设
+### Obsidian 集成预设
 
 `minimal`（CLI 默认）提供今日、本周、全部、阻塞和逾期五张原生表格。`recommended` 增加 [TaskNotes](https://github.com/callumalpass/tasknotes) 列表和日历、[Homepage](https://github.com/mirnovov/obsidian-homepage) 自动打开 Home.md，以及 [Dataview](https://github.com/blacksmithgu/obsidian-dataview) 项目统计、阻塞和待核实知识查询（`views/Insights.md`，仅 DQL）。自选组合时两条命令都使用 `--profile custom --plugins homepage,dataview` 等参数。TaskNotes 需要 tasks 模块。所有预设均可脱离插件使用 Markdown。
 
@@ -393,13 +415,13 @@ iolaus-workspace obsidian-check '我的库'
 
 推荐预设包含 [Iconize](https://github.com/FlorianWoelki/obsidian-iconize)（`obsidian-icon-folder`）。一级入口使用彩色图标，子级图标跟随文字颜色，直接用 Obsidian 内置的 Lucide，无需下载图标包或自定义 CSS。兼容的原生图标配置可用 `--merge-settings` 补齐未分配项，保留已有选择。`--theme minimal` 将侧边栏等小号界面文字设为 14px，并在浅色/深色模式下保持 Minimal 原生默认配色。
 
-#### 手动模板库
+### 手动模板库
 
 推荐预设还包含 [Templater](https://github.com/SilentVoid13/Templater) 2.27.0（自选 ID 为 `templater-obsidian`）。用 **Templater: Create new note from template** 创建后，给笔记命名并移入目标目录。完整版含 8 种知识、5 种工程、3 种工作草稿模板；知识条目自动生成 ID，提示填写领域与仓库，初始状态为待核实。模板可以运行 JavaScript，请先检查来源。CLI 通过固定的只读 `eval` 核对本机开关，要求关闭新文件自动触发、启动模板和系统命令，用户脚本目录留空。不要自动处理导入笔记。
 
 任务由 TaskNotes 创建。升级时核对 `taskCreationDefaults` 中的 `useBodyTemplate: true` 和 `bodyTemplate: templates/tasknotes/Task-Body.md`，已有值不会自动替换。原生 Templates 使用 `templates/native/`。日记、周计划和复盘草稿分别存入 `journal/notes/`、`journal/weekly-plans/`、`journal/drafts/`，不占用正式报告路径。初始化不会覆盖已有 Templater 配置或删除旧模板，具体操作见 Workspace.md。
 
-#### Minimal 主题与字体继承
+### Minimal 主题与字体继承
 
 `--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项。排版、布局和浅色/深色双模式原生默认配色交给 Minimal 及其设置插件。新建库界面优先使用霞鹜文楷屏幕阅读版，回退至苹方。可选字体导入只读取原生字体名和字号，不生成或启用 CSS。Fontconfig 检查仅供参考。
 
@@ -413,7 +435,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 
 `appearance export --from Note` 向标准输出写入可移植 JSON，私下保存后可用 `--font-pack FILE` 代替 `--fonts-from`。升级保留原有字体和片段。旧库可在外观设置中停用 `iolaus-typography`，让主题接管排版。主题激活需要 Obsidian 1.14+，不会覆盖已安装主题的文件。
 
-## 6. 内置代码工具与编辑后校验
+## 7. 内置代码工具与编辑后校验
 
 | 工具 / 功能 | 暴露方式 | 行为与控制项 |
 | --- | --- | --- |
@@ -422,7 +444,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | **远程 MCP**（`context7`、`grep_app`） | Code Mode `tools.context7.*`、`tools.grep_app.searchGitHub` | 自动注册 `mcp.context7.com`（可选 `CONTEXT7_API_KEY`）与 `mcp.grep.app`，若用户已定义同名服务则跳过。查询请求会离开本机。可通过 `"mcps": [...]` 选择或设为 `[]` 禁用。 |
 | **编辑后 `verify`** | 挂载于 `edit`、`write`、`patch`、`apply_patch` 的钩子 | 从最近的标记文件目录自动探测 `tsc`（`tsconfig.json`）、`biome`、`eslint`、`ruff`、`cargo check` 与 `go vet`，并检测“复述请求式”冗余注释（如 "as requested by..."）。支持自定义无 Shell 的 `argv` / JSON 检查器，或通过 `"verify": false` 禁用。 |
 
-## 7. 配置参考
+## 8. 配置参考
 
 ### 文件位置
 
@@ -461,7 +483,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 - [`docs/flow-efficiency-design.md`](docs/flow-efficiency-design.md) — Flow 效率机制的架构设计规范。
 - [`NOTICE.md`](NOTICE.md) — 上游来源归属与第三方许可声明。
 
-## 8. 开发与许可协议
+## 9. 开发与许可协议
 
 ### 源码目录结构
 
