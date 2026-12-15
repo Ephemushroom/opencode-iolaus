@@ -336,7 +336,7 @@ return { taskPreview, prunePreview }
 
 ### 可选的 Markdown 研发工作空间
 
-在 Home Repo 根目录附加 **`@wiki init`** 预览。按需选择 `tasks`、`reports`（含 tasks）、`knowledge`、`lifecycle`（含 knowledge），不指定则包括全部模块。`@homerepo init` 和 `upgrade` 也可以接入，`audit` 只读。安装前检查同名命令和技能；初始化只补缺失文件，升级时已有的 `Home.md` 需手动补充新视图。用 Obsidian 把根目录作为单一 Vault 打开，从 `Home.md` 进入，也可直接编辑 Markdown。建议忽略个人布局 `.obsidian/workspace*.json`。
+在 Home Repo 根目录附加 **`@wiki init`** 预览。按需选择 `tasks`、`reports`（含 tasks）或 `knowledge`，不指定则包括全部模块。旧参数 `lifecycle` 仍可初始化知识库，但不再写出技能文件。`@homerepo init` 和 `upgrade` 也可以接入，`audit` 只读。初始化默认只补缺失文件，升级时已有的 `Home.md` 需手动补充新视图。用 Obsidian 把根目录作为单一 Vault 打开，从 `Home.md` 进入，也可直接编辑 Markdown。建议忽略个人布局 `.obsidian/workspace*.json`。
 
 **在 OpenCode 中**，`/` 命令是项目级提示模板，不直接执行 Shell。手动附加内置技能 `@wiki`，后面的词表达意图，并非 CLI 子命令。技能默认只读，修改前先提出建议并等待确认。
 
@@ -347,7 +347,10 @@ return { taskPreview, prunePreview }
 | `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
 | `@wiki ask` / `search`、`explore`、`impact`、`lint` | 核实来源后回答问题、追踪任务或主题的关联路径、反查受仓库影响的页面与任务，或检查知识质量。 |
 | `@wiki ingest` / `refresh` | 核实来源后提出带引用的新增或修订建议，确认后更新主题、索引和日志。 |
-| `@to-spec`、`@to-tickets`、`@to-wiki`（**仅 lifecycle 模块**） | 将已确认的决定写入 `.iolaus/plans/<slug>/`，交付后提出有证据的回写建议。不扩大规划者权限，不自动启动实施。 |
+| `@ispec` → `@iticket` | 将已确认的决定写入 `.iolaus/plans/<slug>/spec.md`，再拆分到 `tickets/`。由用户决定是否运行 `/start-work <slug>`。 |
+| `@iwiki` | 根据交付证据提出知识回写建议。没有初始化知识库时只提供草稿。 |
+
+这三个技能随 Iolaus 内置，手动附加即可，无需先执行 `init`，不依赖 Matt Skills 或外部工单系统。升级不改动已有项目技能；请更新旧指南中的调用名，单独核对旧副本。Iolaus 不再注册旧名别名，也不接管用户已定义的同名技能。
 
 **不使用模型时**，在 Home Repo 根目录运行确定性 CLI（Node 22+）。若 PATH 中没有 `iolaus-workspace`，请按 `@wiki` 给出的实际位置替换为 `node /绝对路径/dist/workspace.js`。
 
@@ -466,7 +469,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | --- | --- |
 | `src/config/` | 全局配置 Schema、模型通道解析、主目录与计划路径及检查器配置 |
 | `src/host/` | OpenCode 插件注册、MCP/引用仓库适配器及 Promise 到 Effect 的桥接层 |
-| `src/skills/` | 按需启用的内置技能（`@homerepo`）及宿主技能注册 |
+| `src/skills/` | 手动附加的内置技能（`@homerepo`、`@wiki`、`@ispec`、`@iticket`、`@iwiki`）及宿主注册 |
 | `src/state/` | 共享 SQLite WAL 表结构及 `iolaus.state` 指令状态同步 |
 | `src/shared/` | 路径边界校验、记录辅助函数、键控锁（keyed locks）与链路追踪 |
 | `src/prompts/` | 代理/模式提示词正文、共享片段及模型家族/变体路由 |
