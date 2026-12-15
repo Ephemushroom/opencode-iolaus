@@ -11,6 +11,10 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 function fixture(afterInstall?: (file: string) => void) {
   const root = mkdtempSync(join(tmpdir(), "workspace plugins-"))
   roots.push(root)
+  for (const path of ["templates/tasknotes/Task-Body.md", "templates/templater/engineering/Meeting.md"]) {
+    mkdirSync(join(root, dirname(path)), { recursive: true })
+    writeFileSync(join(root, path), "## Test")
+  }
   for (const [path, data] of Object.entries(pluginFiles(all))) {
     mkdirSync(join(root, dirname(path)), { recursive: true })
     writeFileSync(join(root, path), data)
@@ -34,7 +38,7 @@ function fixture(afterInstall?: (file: string) => void) {
     mutations.push([command, ...args])
     const id = args[0].slice(3)
     if (command === "plugin:install") {
-      install(id)
+      install(id, id === "templater-obsidian" ? "2.27.0" : "5.2.0")
       afterInstall?.(path(id))
     }
     else if (command === "plugin:enable") enabled.add(id)
@@ -117,8 +121,6 @@ test("explicit theme activation checks the vault and never reinstalls a local th
   const path = f.path(id)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, pluginFiles([id])[`.obsidian/plugins/${id}/data.json`])
-  mkdirSync(join(f.root, ".obsidian/snippets"))
-  writeFileSync(join(f.root, ".obsidian/snippets/iolaus-typography.css"), "")
   writeFileSync(join(f.root, ".obsidian/appearance.json"), "{}")
   f.replies.version = "1.15.1"
   expect(f.run(false, [id])).toContain("Minimal: not installed")
@@ -131,6 +133,27 @@ test("explicit theme activation checks the vault and never reinstalls a local th
   f.replies.theme = "Minimal"
   expect(f.run(true, [id])).toContain("Minimal: active")
   expect(f.mutations.map(m => m[0])).toEqual(["plugin:install", "plugin:enable"])
+})
+
+test("Templater requires both a manual-only configuration and safe local device permissions", () => {
+  const id = "templater-obsidian"
+  const f = fixture()
+  const file = f.path(id)
+  mkdirSync(dirname(file), { recursive: true })
+  const seed = pluginFiles([id])[`.obsidian/plugins/${id}/data.json`]
+  writeFileSync(file, seed)
+  for (const answer of ["=> [true,false,false]", "=> [false,true,false]", "=> [false,false,true]", "unknown"]) {
+    f.replies.eval = answer
+    expect(() => f.run(true, [id])).toThrow("Templater")
+  }
+  f.replies.eval = "=> [false,false,false]"
+  for (const bad of [{ startup_templates: ["unsafe"] }, { user_scripts_folder: "scripts" }, { templates_pairs: [["bad", "bad"]] }, { enable_system_commands: true }]) {
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(seed), ...bad }))
+    expect(() => f.run(true, [id])).toThrow("merge data.json manually")
+  }
+  expect(f.mutations).toEqual([])
+  writeFileSync(file, seed)
+  expect(f.run(true, [id])).toContain("enabled (2.27.0)")
 })
 
 test("restore only an exact installer backup before enable and preserve it across reruns", () => {
