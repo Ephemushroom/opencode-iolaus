@@ -191,6 +191,7 @@ test("Iconize uses native Lucide and preserves custom file and folder assignment
   const seed = JSON.parse(read(file))
   expect(seed.settings).toEqual({ migrated: 6, lucideIconPackType: "native", fontSize: 16 })
   expect(seed.wiki).toMatchObject({ iconName: "LiLibrary" })
+  expect(seed).toMatchObject({ "views/Specs.base": "LiFileText", "views/Tickets.base": "LiTickets", "work/plans": "LiClipboardList" })
   expect(seed).toEqual(JSON.parse(run("init", "--profile", "recommended", "--show", file)))
   const custom = { settings: { ...seed.settings, fontSize: 18 }, wiki: "LiStar", work: { iconName: "LiPen" }, "other.md": "LiBook" }
   writeFileSync(join(root, file), JSON.stringify(custom))

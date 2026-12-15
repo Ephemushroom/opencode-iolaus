@@ -21,9 +21,10 @@ export const sidebarIcons = {
   "templates/templater/journal": "LiNotebookPen",
   "wiki/Index.md": "LiBookMarked", "wiki/Log.md": "LiScrollText",
   "views/Tasks.base": "LiListChecks", "views/Journal.base": "LiCalendarDays",
+  "views/Specs.base": "LiFileText", "views/Tickets.base": "LiTickets",
   "views/Insights.md": "LiChartColumn", "views/Knowledge.base": "LiLibrary", "views/TaskNotes.base": "LiCalendarRange",
   "work/tasks": "LiSquareCheck", "work/meetings": "LiUsers", "work/projects": "LiFolderGit2",
-  "work/ideas": "LiLightbulb", "work/proposals": "LiFilePenLine",
+  "work/ideas": "LiLightbulb", "work/proposals": "LiFilePenLine", "work/plans": "LiClipboardList",
   "journal/notes": "LiNotebookPen", "journal/weekly-plans": "LiCalendarRange", "journal/drafts": "LiFilePenLine",
   "journal/daily": "LiCalendarCheck", "journal/weekly": "LiChartColumn", "journal/retrospectives": "LiClipboardList",
 }
