@@ -133,6 +133,20 @@ try {
   const builtin = await start()
   const normal = await prompt(builtin.api, "ambient-sisyphus", "sisyphus")
   const skills = (await builtin.api("GET", "/api/skill")).data
+  const legacy = ["to-spec", "to-tickets", "to-wiki"]
+  const lifecycle = ["ispec", "iticket", "iwiki"].map((id) => {
+    const skill = skills.find((item) => item.id === id)
+    assert.equal(skill?.path, `skill://${id}/SKILL.md`)
+    assert.equal(skill.autoinvoke, false)
+    assert.ok(skill.description.trim() && skill.content.trim())
+    assert.equal(skill.content, readFileSync(join(root, `src/skills/${id}.md`), "utf8").trim())
+    return skill
+  })
+  for (const { id, path, content } of lifecycle) {
+    const use = await prompt(builtin.api, `explicit-${id}`, "sisyphus", [{ id }])
+    assert.ok(use.all.includes(content), `${id} body missing before workspace init`)
+    checks.push({ name: `builtin ${id} before init`, verdict: "PASS", path, contentSha256: hash(content), session: use.session })
+  }
   const homerepo = skills.find((skill) => skill.id === "homerepo")
   const wiki = skills.find((skill) => skill.id === "wiki")
   assert.equal(wiki?.autoinvoke, false)
@@ -156,6 +170,10 @@ try {
     for (const id of ["homerepo", "demo-manual"]) assert.ok(!available?.includes(id), `${id} leaked into ${agent} <available_skills>`)
     const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "").replace(/^- homerepo \(\d+ tools,[^)]*\).*$/gm, "").replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")
     assert.ok(rendered.includes("demo-auto"))
+    for (const { id, description, content } of lifecycle) {
+      assert.ok(!available.includes(id) && !rendered.includes(id), `${id} listed for ${agent}`)
+      assert.ok(!request.all.includes(description) && !request.all.includes(content), `${id} loaded for ${agent}`)
+    }
     for (const id of ["homerepo", "demo-manual"]) assert.ok(!rendered.includes(id), `${id} leaked into ${agent}`)
     assert.ok(!request.instructions.includes(homerepo.description))
     assert.ok(!request.instructions.includes(homerepo.content))
@@ -174,20 +192,35 @@ try {
   workspace("init")
   assert.ok(!existsSync(join(project, "Workspace.md")))
   workspace("init", "--apply")
+  for (const id of [...legacy, ...lifecycle.map((skill) => skill.id)]) {
+    assert.ok(!existsSync(join(project, ".agents/skills", id, "SKILL.md")), `${id} was scaffolded`)
+  }
+  checks.push({ name: "no lifecycle skill scaffolding", verdict: "PASS" })
   workspace("todo", "add", "Review refunds")
   workspace("todo", "done", "T-001", "review confirmed")
   assert.match(workspace("weekly", "report"), /review confirmed/)
   assert.match(workspace("wiki", "lint"), /^OK/)
   checks.push({ name: "CLI preview, setup, task, weekly ledger and lint", verdict: "PASS", sha256: digest(helper) })
   userSkill(project, "homerepo", "disable-model-invocation: true", "USER_HOMEREPO_OVERRIDE")
+  userSkill(project, "ispec", "disable-model-invocation: true", "USER_ISPEC_OVERRIDE")
+  userSkill(project, "to-spec", "disable-model-invocation: true", "USER_LEGACY_SPEC")
   const override = await start()
   const invoked = await prompt(override.api, "explicit-user-override", "sisyphus", [{ id: "homerepo" }])
   const registry = (await override.api("GET", "/api/skill")).data
-  for (const id of ["to-spec", "to-tickets", "to-wiki"]) {
-    assert.equal(registry.find(s => s.id === id)?.autoinvoke, false, `${id}: ${registry.map(s => `${s.id}:${s.autoinvoke}`)}`)
-    const use = await prompt(override.api, id, "sisyphus", [{ id }])
-    assert.ok(use.all.includes(registry.find(s => s.id === id).content.trim()))
-    checks.push({ name: `local ${id} attachment`, verdict: "PASS", session: use.session })
+  for (const { id, path, content } of lifecycle) {
+    const selected = registry.find((skill) => skill.id === id)
+    const expected = id === "ispec" ? "USER_ISPEC_OVERRIDE" : content
+    assert.equal(selected?.path, id === "ispec" ? join(project, ".agents/skills/ispec/SKILL.md") : path)
+    assert.equal(selected.autoinvoke, false)
+    assert.equal(selected.content.trim(), expected)
+    const use = await prompt(override.api, `override-${id}`, "sisyphus", [{ id }])
+    assert.ok(use.all.includes(expected))
+    if (id === "ispec") assert.ok(!use.all.includes(content))
+    checks.push({ name: `${id} attachment with project override`, verdict: "PASS", session: use.session })
+  }
+  assert.equal(registry.find((skill) => skill.id === "to-spec")?.content.trim(), "USER_LEGACY_SPEC")
+  for (const skill of [...skills, ...registry]) {
+    if (legacy.includes(skill.id)) assert.notEqual(skill.path, `skill://${skill.id}/SKILL.md`)
   }
   for (const name of ["todo", "daily", "weekly", "retro"]) {
     active = name; captured = undefined
@@ -208,6 +241,8 @@ try {
   const registrations = traces.filter((entry) => entry.event === "iolaus.skills.registered")
   assert.ok(registrations.some((entry) => entry.registered.includes("homerepo")))
   assert.ok(registrations.every((entry) => Array.isArray(entry.registered) && Array.isArray(entry.skipped)))
+  for (const id of legacy) assert.ok(registrations.every((entry) => !entry.registered.includes(id) && !entry.skipped.includes(id)), `plugin claimed ${id}`)
+  checks.push({ name: "legacy IDs remain user-owned", verdict: "PASS" })
   checks.push({ name: "registration traces", verdict: "PASS", registrations,
     observation: "This host applies the project skill source after the plugin transform; the later user definition wins. Pre-existing ID skipping is covered by unit tests." })
   isolate(override.entry.server, "override")

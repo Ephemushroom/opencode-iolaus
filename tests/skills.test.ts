@@ -6,6 +6,9 @@ import { Effect } from "effect"
 import { Skill } from "@opencode/plugin/effect"
 import type { SkillEditor } from "@opencode/plugin/effect/skill"
 import { HOMEREPO_SKILL_ID, homerepoSkill, registerSkills } from "../src/skills"
+import { scaffold } from "../src/workspace/scaffold"
+
+const builtins = ["homerepo", "wiki", "ispec", "iticket", "iwiki"]
 
 function registry(initial: Skill.Info[] = []) {
   const skills = new Map(initial.map((skill) => [String(skill.id), { ...skill }]))
@@ -32,19 +35,31 @@ test("built-in skill registration is opt-in, bundled, and repeatable", async () 
   expect(skill.content.trim()).toBeTruthy()
   expect(skill.content).toBe(homerepoSkill().content)
   await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
-  expect(fixture.skills.get("wiki")).toMatchObject({ autoinvoke: false, path: "skill://wiki/SKILL.md" })
-  expect(fixture.skills.size).toBe(2)
-  expect(fixture.additions).toBe(2)
+  expect([...fixture.skills.keys()]).toEqual(builtins)
+  for (const id of builtins) {
+    expect(fixture.skills.get(id)).toMatchObject({ autoinvoke: false, path: `skill://${id}/SKILL.md` })
+    expect(fixture.skills.get(id)?.content.trim()).toBeTruthy()
+  }
+  expect(fixture.additions).toBe(builtins.length)
 })
 
-test("built-in skill registration preserves a user-owned ID unchanged", async () => {
-  const user = Skill.Info.make({ ...homerepoSkill(), name: Skill.Name.make("User Home"),
-    path: Skill.Info.fields.path.make("/user/.agents/skills/homerepo/SKILL.md"),
+test.each(builtins)("built-in skill registration preserves user-owned %s unchanged", async (id) => {
+  const user = Skill.Info.make({ ...homerepoSkill(), id: Skill.ID.make(id), name: Skill.Name.make("User Home"),
+    path: Skill.Info.fields.path.make(`/user/.agents/skills/${id}/SKILL.md`),
     autoinvoke: true, description: "User definition", content: "User workflow" })
   const fixture = registry([user])
   await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
-  expect(fixture.skills.get(HOMEREPO_SKILL_ID)).toEqual(user)
-  expect(fixture.additions).toBe(1)
+  expect(fixture.skills.get(id)).toEqual(user)
+  expect(fixture.additions).toBe(builtins.length - 1)
+})
+
+test("legacy lifecycle init selects knowledge without generating project skills", () => {
+  expect(scaffold(["lifecycle"])).toEqual(scaffold(["knowledge"]))
+  for (const args of [[], ["lifecycle"], ["reports", "lifecycle"]]) {
+    const files = scaffold(args)
+    expect(files["wiki/Index.md"]).toBeDefined()
+    expect(Object.keys(files).filter(path => path.includes("/skills/"))).toEqual([])
+  }
 })
 
 test("skill registration traces distinguish added and skipped IDs on each replay", async () => {
@@ -57,8 +72,8 @@ test("skill registration traces distinguish added and skipped IDs on each replay
     await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
     await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
     expect(readFileSync(path, "utf8").trim().split("\n").map((line) => JSON.parse(line))).toEqual([
-      { event: "iolaus.skills.registered", registered: ["homerepo", "wiki"], skipped: [] },
-      { event: "iolaus.skills.registered", registered: [], skipped: ["homerepo", "wiki"] },
+      { event: "iolaus.skills.registered", registered: builtins, skipped: [] },
+      { event: "iolaus.skills.registered", registered: [], skipped: builtins },
     ])
   } finally {
     if (previous === undefined) delete process.env.IOLAUS_TRACE

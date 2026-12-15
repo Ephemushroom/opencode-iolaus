@@ -336,7 +336,7 @@ Each home requires an absolute `root`; `repositories` is optional and defaults t
 
 ### Optional Markdown workspace
 
-In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `reports` (includes tasks), `knowledge` or `lifecycle` (includes knowledge); no selection means all. `@homerepo init` and `upgrade` can include the same setup. Audit stays read-only. Check for command and skill name conflicts before approving project-local installation. Setup adds missing files only. If upgrading a customized Home.md, merge new view embeds manually. Open the root as **one** Obsidian vault at `Home.md`, or work in plain Markdown. Keep private `.obsidian/workspace*.json` out of Git.
+In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `reports` (includes tasks) or `knowledge`; no selection means all. The legacy `lifecycle` argument still selects knowledge, but no longer installs skill files. `@homerepo init` and `upgrade` can include the same setup. Audit stays read-only. Setup adds missing files only by default. If upgrading a customized Home.md, merge new view embeds manually. Open the root as **one** Obsidian vault at `Home.md`, or work in plain Markdown. Keep private `.obsidian/workspace*.json` out of Git.
 
 **In OpenCode**, `/` commands are project prompts, not shell commands. Attach the built-in `@wiki` skill manually; the words after it are intent cues, not CLI verbs. It defaults to reading and proposes edits for confirmation.
 
@@ -347,7 +347,10 @@ In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `r
 | `/daily`, `/weekly plan`, `/weekly report`, `/retro` | Draft from recorded activity and available evidence; request a saved snapshot under `journal/` separately. No automatic publication. |
 | `@wiki ask` / `search`, `explore`, `impact`, `lint` | Answer from checked sources, trace a task or topic, find dependents of a repo, or review knowledge quality. |
 | `@wiki ingest` / `refresh` | Propose cited additions or revisions after checking sources; on confirmation update topics, index and log. |
-| `@to-spec`, `@to-tickets`, `@to-wiki` (**lifecycle only**) | Turn confirmed decisions into `.iolaus/plans/<slug>/` artifacts; propose cited wiki changes after verification. No new execution or planner permissions. |
+| `@ispec` → `@iticket` | Write an agreed `.iolaus/plans/<slug>/spec.md`, then split it into `tickets/`. Only the user starts execution via `/start-work <slug>`. |
+| `@iwiki` | After delivery, propose evidence-backed updates to the wiki. Without a knowledge workspace, return a draft. |
+
+These three manual skills ship with Iolaus, even before `init`. They require neither Matt Skills nor a tracker. Existing project skills remain untouched: update references in older guides, and review old copies separately. Iolaus does not register legacy IDs as aliases or replace a user-defined ID.
 
 **Without a model**, run the deterministic CLI from the Home Repo root (Node 22+). If `iolaus-workspace` isn't on PATH, substitute `node /absolute/path/to/dist/workspace.js` using the path from `@wiki`.
 
@@ -466,7 +469,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | --- | --- |
 | `src/config/` | Global config schema, model lane parsing, home/plan paths, and checker configuration |
 | `src/host/` | OpenCode plugin registration, MCP/reference adapters, and Promise-to-Effect bridge |
-| `src/skills/` | Opt-in built-in skills (`@homerepo`) and host skill registration |
+| `src/skills/` | Manual built-ins (`@homerepo`, `@wiki`, `@ispec`, `@iticket`, `@iwiki`) and host registration |
 | `src/state/` | Shared SQLite WAL schema and `iolaus.state` instruction synchronization |
 | `src/shared/` | Path containment, record helpers, keyed locks, and tracing |
 | `src/prompts/` | Agent/mode prompt bodies, shared sections, and model-family/variant routing |

@@ -13,7 +13,9 @@ Open this folder as one Obsidian vault, starting at [[Home]]. Use only modules i
 | Record what changed | OpenCode | `@wiki refresh Review the refund contract after this change; show the proposed diff first.` |
 | Add a topic yourself | Obsidian command palette | **Templater: Create new note from template** → `knowledge/Contract`. Name it and move it under `wiki/`. |
 
-`/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. `@wiki` is a manually attached skill; the next word describes the request. There is no `/wiki` command. A vault may have only some modules. The `lifecycle` module adds local `@to-spec`, `@to-tickets` and `@to-wiki`; verify the selected skill source before using a same-named global skill.
+`/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. `@wiki` is a manually attached skill; the next word describes the request. There is no `/wiki` command. A vault may have only some modules.
+
+For local delivery attach `@ispec` to capture an agreed spec and `@iticket` to split it into tickets. Review `.iolaus/plans/<slug>/` before deciding whether to run `/start-work <slug>`. After verification use `@iwiki` to propose updates to the knowledge workspace. These three skills ship with Iolaus, independent of workspace setup and external trackers.
 
 ### Wiki reference
 
@@ -55,7 +57,7 @@ The native Daily Notes command uses `templates/native/Daily.md` without Template
 - Free text: capture with `todo --preview add TITLE`. Extract explicit `due`, `scheduled`, priority, `projects` (link list), assignee, repos and context. Use local dates. Keep unknowns empty. `scheduled` is calendar placement, `due` a deadline and `planned_week` an independent weekly commitment. For additional sections use `templates/tasknotes/Task-Body.md`, replacing `{{details}}` with the actual description.
 - Use `/todo` or TaskNotes to create `type: task` notes directly under `work/tasks/`. Use the ID from `todo list all`, not a guessed filename. A UUID may differ from the file stem; an absent ID falls back to that stem. Keep plugin fields, recurrence, timers, body and filename intact. For recurring occurrences use TaskNotes rather than closing an entire series.
 - `start|review|block|done|cancel|reopen ID [detail]` records a dated action. Verify ambiguous targets before editing. Include delivery references when known. No Flow, merge or deploy automatically completes a task.
-- `schedule ID YYYY-Www` assigns the ISO week (Monday–Sunday). `defer ID YYYY-Www` moves to backlog and reschedules. Resolve “next week” from the local calendar. Use `plan ID SLUG` only to link an agreed plan. `plan ID` without slug: read the note and follow the local `to-spec` skill if present, otherwise hand off to Prometheus. Execution is separate.
+- `schedule ID YYYY-Www` assigns the ISO week (Monday–Sunday). `defer ID YYYY-Www` moves to backlog and reschedules. Resolve “next week” from the local calendar. Use `plan ID SLUG` only to link an agreed plan. `plan ID` without slug: read the note and offer `@ispec` or hand off to Prometheus. Execution is separate.
 - Inspect `todo drift` after editing status outside Iolaus. With human confirmation, `reconcile ID [detail]` records **today's observation**, not an inferred completion date. Keep `activity` append-only; never use mtime as a transition. TaskNotes notes without activity have no historical timeline. If an actual date is unknown, say so.
 
 ## /daily · /weekly · /retro
@@ -65,7 +67,7 @@ Use the matching CLI command with `progress`, `risk`, `plan` or `report` and an 
 - `plan`: check scheduled work, open, overdue, carry-over and blocked tasks. After confirmation use `todo schedule` per agreed task; do not silently roll unfinished tasks forward.
 - Include measured time only from finished `timeEntries` within the local reporting window. Overlaps count once. Surface open timers and missing history separately; time estimates are not actual work.
 - `report`: produce a draft in the requested language or audience format, citing task IDs and dated evidence. On explicit save, use native create-only edits for `journal/daily/YYYY-MM-DD.md`, `journal/weekly/YYYY-Www.md` or `journal/retrospectives/YYYY-Www.md`. Humans can use CLI `report --save` for the raw ledger. Existing snapshots are immutable; offer a separate correction. Sharing requires separate approval.
-- `retro`: identify lessons, evidence, remaining unknowns and proposed follow-ups; offer `@to-wiki` for durable findings and `/todo` for actions. No automatic writes.
+- `retro`: identify lessons, evidence, remaining unknowns and proposed follow-ups; offer `@iwiki` for durable findings and `/todo` for actions. No automatic writes.
 
 ## Knowledge
 
