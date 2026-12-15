@@ -1,5 +1,6 @@
 import type { NodeRecovery } from "./rescue"
 import type { NodeReceiptSummary } from "./receipts"
+import type { PlanRoot } from "../config/plan-root"
 
 export type JsonPrimitive = string | number | boolean | null
 export type JsonValue = JsonPrimitive | JsonValue[] | { readonly [key: string]: JsonValue }
@@ -16,6 +17,7 @@ export interface DagBasePin {
   readonly commonDir: string
 }
 export type PlanTargetManifest = {
+  readonly planRoot?: PlanRoot
   readonly commonDir: string
   readonly directory: string
   readonly workingDirectory?: string

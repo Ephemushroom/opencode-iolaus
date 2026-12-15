@@ -5,6 +5,8 @@ import { parse } from "yaml"
 import { closed, isoWeek, tasks } from "./tasks"
 import type { Note } from "./notes"
 import { taskFilters } from "./task-filter"
+import { planRoot, VISIBLE_PLANS } from "../config/plan-root"
+import { planDocuments } from "./plans"
 import { inspectTaskNotes } from "./tasknotes-views"
 
 export function invoke(args: string[]) {
@@ -96,6 +98,16 @@ export function checkViews(root: string, notes: Note[], today: string, vault: st
   }
   compare("views/Tasks.base", "All tasks", all)
   compare("views/Tasks.base", "This week", all.filter(t => t.week === week || (t.scheduled && isoWeek(t.scheduled) === week)))
+  if (planRoot(root) === VISIBLE_PLANS) {
+    const { specs, tickets } = planDocuments(root)
+    for (const [base, view, expected] of [["Specs", "All specs", specs], ["Tickets", "All tickets", tickets]] as const) {
+      const output = run("base:query", `path=views/${base}.base`, `view=${view}`, "format=paths")
+      const actual = output.split(/\r?\n/).filter(Boolean).sort()
+      if (actual.length !== expected.length || actual.some((path, i) => path !== expected[i]))
+        throw new Error(`${view}: Obsidian paths differ from work/plans; check frontmatter, views and indexing`)
+      result.push(`${view}: ${actual.length} matching notes`)
+    }
+  }
   const native = inspectTaskNotes(root)
   if (!native) return result.join("\n")
   const drift = native.files.filter(file => file.changes).map(file => file.path)

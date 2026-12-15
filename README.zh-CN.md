@@ -66,7 +66,7 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 | --- | --- | --- |
 | 管理多个仓库 | `@homerepo audit`、`@homerepo init`、`@homerepo upgrade` | 内置技能 |
 | 查询或维护知识 | `@wiki ask`、`@wiki ingest`、`@wiki lint` | 内置技能，新工作空间从 `@wiki init` 开始 |
-| 规划并交付需求 | `@ispec` → `@iticket` → `/start-work <plan>` → `@iwiki` | 内置技能与工作流命令，由你决定何时开始实施 |
+| 规划并交付需求 | `@i-spec` → `@i-ticket` → `/start-work <plan>` → `@i-wiki` | 内置技能与工作流命令，由你决定何时开始实施 |
 | 执行任务、推进目标或并行开发 | `/ultrawork`、`/goal`、`/team` | 工作流命令；需要协作规划时用 `/hyperplan` |
 | 跟踪待办、整理进展 | `/todo`、`/daily`、`/weekly`、`/retro` | 初始化[研发工作空间](#6-研发工作空间)对应模块后生成的项目命令 |
 
@@ -95,7 +95,7 @@ Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行�
 
 - **Sisyphus**：通用协调者，负责 `/ultrawork` 与 `/mass-ulw`。在 `/mass-ulw` 中，Sisyphus 通过 `tools.flow.start` 编排显式的多阶段依赖图，在前一阶段收敛后再依次启动下一阶段。
 - **Hephaestus**：适用于任意模型的自主目标循环代理。每次顶层请求都会在 `iolaus.db` 中创建或更新当前激活的目标；当会话即将进入空闲时自动续跑（最多 `50` 次续跑，连续 `3` 轮未调用工具则自动暂停）。其自身发起的活跃子代理、图像、Code Mode 及视频任务会在循环决策前先完成执行。内置 `get_goal`、`create_goal` 和 `update_goal`（`complete` / `paused` / `active`）。
-- **Prometheus**：负责 `/hyperplan` 的规划代理。仅允许写入当前项目的 `.iolaus/plans/`、根目录的 `CONTEXT-MAP.md`，以及根目录或子目录下的 `CONTEXT.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。应用 codemod 时也要检查上述范围。禁止 Shell 命令和非规划类 Flow 模板，规划子会话还禁止应用 codemod。计划遵循 `.iolaus/plans/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
+- **Prometheus**：负责 `/hyperplan` 的规划代理。仅允许写入当前项目选定的计划目录、根目录的 `CONTEXT-MAP.md`，以及根目录或子目录下的 `CONTEXT.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。应用 codemod 时也要检查上述范围。禁止 Shell 命令和非规划类 Flow 模板，规划子会话还禁止应用 codemod。计划遵循 `<计划目录>/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
 - **Atlas**：计划执行代理，负责 `/start-work <plan>`。在未授权的 `/start-work` 运行外保持只读。运行时会校验计划合法性，按 `Blocked by` 顺序为每个工单创建独立的全新 Atlas 会话，并行执行 Momus 的 Standards 与 Spec 审查；若审查失败则运行单次 `fix` 修复（单工单计划会复用原工单会话），最终停在 `accept` 人工关卡。支持的参数：
   - `--worktree [path]` — 在分支 `iolaus/<plan>` 上创建隔离 Git worktree，除非工单已选择现有 worktree。显式路径仅适用于单仓库计划，且与工单的 `**Worktree:**` 选择器冲突。
   - `--base-ref <ref>` — 从本地解析并锁定的基线提交创建 worktree（隐含 `--worktree`，仅限单仓库计划）；多仓库计划使用各工单的 `**Base ref:** <ref>`。
@@ -272,12 +272,12 @@ await tools.flow.start({
 
 - **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录。
 - **新建 Flow worktree**：在代理节点设置 `worktree: true, baseRef: "origin/main"`，也可以在含 worktree 节点的 Flow 或 `team` 模板设置默认 `baseRef`，由节点按需覆盖。Flow 在接收定义时将本地引用解析为固定提交，不执行 fetch，也不切换源检出目录。重试和后续修复轮次沿用该提交。显式指定基线时，不会接管缺少匹配创建记录的已有分支或目录；已创建 worktree 的节点即使移除后重新添加，也不能用原 ID 更换基线或源目录。省略 `baseRef` 时新分支仍从有效检出目录的 `HEAD` 切出，不会自动采用生产分支。
-- **跨仓库 `/start-work` 计划**：在 `.iolaus/plans/<slug>/tickets/NN-<name>.md` 的工单中添加 `**Repo:** <alias>`（省略则指向 Home Repo）。权威计划文件始终保留在 Home Repo 中，绝不会复制到外部仓库。
+- **跨仓库 `/start-work` 计划**：在 `<计划目录>/<slug>/tickets/NN-<name>.md` 的正文中添加 `**Repo:** <alias>`（省略则指向 Home Repo）。权威计划文件始终保留在 Home Repo 中，绝不会复制到外部仓库。
   - `--parallel` 并发执行不同仓库，同时按依赖顺序串行执行同一仓库内的工单。
   - 可选的 `**Worktree:** branch:<name> | path:<abs>` 借用该仓库中一个干净、未锁定且处于分支上的现有 linked worktree；拒绝 detached、缺失、prunable 或有歧义的目标。`--ship` 绝不删除借用的检出目录。
   - 或者使用 `**Base ref:** <ref>`，从本地解析并锁定的提交创建 worktree。`--base-ref <ref>` 是仅适用于单仓库计划的命令级基线。同一仓库内 worktree 与基线选择器互斥，其他工单继承该目标，冲突配置会被拒绝。
   - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree，除非借用已选择的检出目录。未指定基线时从有效检出目录的 `HEAD` 创建；显式基线要求分支和路径尚未占用，且不会自动 fetch。
-  - 创建前先预检所有目标，在 `iolaus.db` 中认领，并在执行期间依据持久化目标清单重新校验。工单选择器强制约束路由；`.iolaus/plans/<plan>/spec.md` 保留人类上下文，不覆盖检出目标。
+  - 创建前先预检所有目标，在 `iolaus.db` 中认领，并在执行期间依据持久化目标清单重新校验。工单选择器强制约束路由；`spec.md` 保留人类上下文，不覆盖检出目标。
   - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各仓库创建并管理 PR。交付保留借用的 worktree，仅移除创建的交付 worktree；多仓库清理等待所有交付步骤完成。
 - **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
 - **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 并附带意图提示——`@homerepo init`、`@homerepo audit` 或 `@homerepo upgrade`（已有 Home Repo 默认走只读 `audit`）——即可初始化、审计或升级 Home Repo 治理、worktree 策略、共享技能以及可选的前端/设计与 PostgreSQL/DBA 基线。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
@@ -367,10 +367,27 @@ return { taskPreview, prunePreview }
 | `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
 | `@wiki ask` / `search`、`explore`、`impact`、`lint` | 核实来源后回答问题、追踪任务或主题的关联路径、反查受仓库影响的页面与任务，或检查知识质量。 |
 | `@wiki ingest` / `refresh` | 核实来源后提出带引用的新增或修订建议，确认后更新主题、索引和日志。 |
-| `@ispec` → `@iticket` | 将已确认的决定写入 `.iolaus/plans/<slug>/spec.md`，再拆分到 `tickets/`。由用户决定是否运行 `/start-work <slug>`。 |
-| `@iwiki` | 根据交付证据提出知识回写建议。没有初始化知识库时只提供草稿。 |
+| `@i-spec` → `@i-ticket` | 规格写入 `<计划目录>/<slug>/spec.md`，确认后拆分到 `tickets/`，由用户决定是否运行 `/start-work <slug>`。 |
+| `@i-wiki` | 根据交付证据提出知识回写建议。没有初始化知识库时只提供草稿。 |
 
 这三个技能随 Iolaus 内置，手动附加即可，无需先执行 `init`，不依赖 Matt Skills 或外部工单系统。升级不改动已有项目技能；请更新旧指南中的调用名，单独核对旧副本。Iolaus 不再注册旧名别名，也不接管用户已定义的同名技能。
+
+### 让 Obsidian 直接查看和编辑计划
+
+在已执行 `init --apply` 的工作空间根目录运行：
+
+```sh
+iolaus-workspace plans                  # 当前权威目录；默认 .iolaus/plans
+iolaus-workspace plans visible          # 仅预览，包括旧计划与导航变更
+iolaus-workspace plans visible --apply  # 确认后备份、迁移并切换至 work/plans
+iolaus-workspace obsidian-check '我的库' # 命名库索引完成后核对实际查询
+```
+
+先停止规划和交付，检查 Git 忽略规则和同步范围：原先隐藏的内容现在会被索引。切换后用 `/reload` 刷新 OpenCode 注册，复查 `plans`。Home → **All specs / All tickets** 打开的是原文，不是副本。已有 Base 保留；缺少的入口追加到 Home 和已有的 Insights。没有任务或工单也可以先写提案。`/todo plan ID SLUG` 为现有任务添加规格链接，规格可通过反向链接找到任务。创建规格或拆工单不自动增加 TODO。
+
+仅该检出目录的 `.iolaus/plan-root` 可选择固定位置 `work/plans`，不接受任意路径。缺省使用 `.iolaus/plans`，不搜索父目录或另一个根。提示词随当前工作空间生成，跨仓执行仍读取 Home 的计划。标记损坏、链接不安全或执行时目录发生变化均拒绝继续。规格状态包括 `draft`、`proposed`、`approved`、`planned`、`in-progress`、`delivered`、`rejected`、`archived`，旧文档不能判断时记为 `unknown`。状态只供展示，执行依据仍是用户的 `/start-work` 和工单正文。
+
+`plans hidden` 预览迁回隐藏目录；加 `--apply` 执行并保留元数据，原有视图和任务链接需人工核对。迁移冲突不覆盖，根目录的独立研究笔记不搬移。保留 `.iolaus/plan-backup-*` 和导航备份；意外中断先核对原件、目标和 `plan-migration.lock`，不要直接重试。
 
 ### 确定性 CLI
 
@@ -458,7 +475,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | --- | --- |
 | `$IOLAUS_HOME/iolaus.json` *（默认 `~/.iolaus/iolaus.json`）* | 全局配置（功能开关、模型分配、校验规则）。缺失时自动初始化为 `{}`，绝不覆盖现有文件，启用严格 Schema 校验。 |
 | `$IOLAUS_HOME/iolaus.db` *（默认 `~/.iolaus/iolaus.db`）* | 共享 SQLite WAL 存储，用于持久化 DAG 运行、会话角色、Hephaestus 目标、验证凭证，以及 Home Repo 身份、绑定、创建凭证、计划目标/认领和 Flow worktree 来源。 |
-| `<project>/.iolaus/plans/` | 由 Prometheus 编写并由 `/start-work` 执行的权威计划目录（仅在写入时创建）。 |
+| `<project>/.iolaus/plans/` 或 `<project>/work/plans/` | 默认使用前者；可见模式下 `.iolaus/plan-root` 选择后者。每个检出目录只有一个权威位置。 |
 | `<project>/.iolaus/evidence/` | 隔离环境 QA 验收凭证与证据产物目录（仅在写入时创建）。 |
 
 旧版按项目存放的配置/状态文件以及 `~/.iolaus/state.db` 均会被忽略。用户技能与跨会话记忆仍由 OpenCode 及你配置的记忆插件负责。
@@ -497,7 +514,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | --- | --- |
 | `src/config/` | 全局配置 Schema、模型通道解析、主目录与计划路径及检查器配置 |
 | `src/host/` | OpenCode 插件注册、MCP/引用仓库适配器及 Promise 到 Effect 的桥接层 |
-| `src/skills/` | 手动附加的内置技能（`@homerepo`、`@wiki`、`@ispec`、`@iticket`、`@iwiki`）及宿主注册 |
+| `src/skills/` | 手动附加的内置技能（`@homerepo`、`@wiki`、`@i-spec`、`@i-ticket`、`@i-wiki`）及宿主注册 |
 | `src/state/` | 共享 SQLite WAL 表结构及 `iolaus.state` 指令状态同步 |
 | `src/shared/` | 路径边界校验、记录辅助函数、键控锁（keyed locks）与链路追踪 |
 | `src/prompts/` | 代理/模式提示词正文、共享片段及模型家族/变体路由 |

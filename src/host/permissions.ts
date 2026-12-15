@@ -3,7 +3,7 @@ import { FLOW_PERMISSION } from "../dag/tool"
 import { ghCloneDirectoryPatterns, GH_PERMISSION } from "../gh/tools"
 import type { AgentName, CategoryName } from "../prompts/catalog"
 import { GOAL_TOOL_NAMES } from "../roles/goal"
-import { PLANNER_WRITE_GLOBS } from "../roles/guard"
+import { PLANNER_WRITE_GLOBS, plannerWriteGlobs } from "../roles/guard"
 import { SESSION_INTERRUPT_TOOL } from "./session-tools"
 
 const PROFILES = {
@@ -41,7 +41,7 @@ export function toolAccessFor(id: AgentName | CategoryName) {
   return PROFILES[capabilityProfile(id)].access
 }
 
-function permissionRules(id: AgentName | CategoryName): PermissionRule[] {
+function permissionRules(id: AgentName | CategoryName, directory?: string): PermissionRule[] {
   const profile = capabilityProfile(id)
   const capabilities = PROFILES[profile]
   const rule = (action: string, effect: PermissionRule["effect"], resource = "*"): PermissionRule => ({ action, resource, effect })
@@ -50,7 +50,10 @@ function permissionRules(id: AgentName | CategoryName): PermissionRule[] {
   const rules: PermissionRule[] = []
   if (capabilities.edit === "deny") {
     rules.push(rule("edit", "deny"))
-    if (profile === "planner") rules.push(...PLANNER_WRITE_GLOBS.map((pattern) => rule("edit", "allow", pattern)))
+    if (profile === "planner") {
+      const globs = directory ? plannerWriteGlobs(directory) : PLANNER_WRITE_GLOBS
+      rules.push(...globs.map((pattern) => rule("edit", "allow", pattern)))
+    }
   }
   if (capabilities.shell === "deny") rules.push(rule("shell", "deny"))
   if (capabilities.delegation === "none") rules.push(rule("subagent", "deny"))
@@ -62,8 +65,8 @@ function permissionRules(id: AgentName | CategoryName): PermissionRule[] {
   return rules
 }
 
-export function agentPermissionRules(name: AgentName): PermissionRule[] {
-  return permissionRules(name)
+export function agentPermissionRules(name: AgentName, directory?: string): PermissionRule[] {
+  return permissionRules(name, directory)
 }
 
 export function categoryPermissionRules(name: CategoryName): PermissionRule[] {

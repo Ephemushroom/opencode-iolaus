@@ -8,7 +8,7 @@ import type { SkillEditor } from "@opencode/plugin/effect/skill"
 import { HOMEREPO_SKILL_ID, homerepoSkill, registerSkills } from "../src/skills"
 import { scaffold } from "../src/workspace/scaffold"
 
-const builtins = ["homerepo", "wiki", "ispec", "iticket", "iwiki"]
+const builtins = ["homerepo", "wiki", "i-spec", "i-ticket", "i-wiki"]
 
 function registry(initial: Skill.Info[] = []) {
   const skills = new Map(initial.map((skill) => [String(skill.id), { ...skill }]))

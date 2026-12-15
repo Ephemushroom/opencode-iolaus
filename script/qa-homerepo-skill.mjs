@@ -84,7 +84,7 @@ try {
   userSkill(home, "demo-manual", "disable-model-invocation: true", "MANUAL_BODY")
   mock.listen(0, "127.0.0.1"); await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false,
-    models: { agents: { sisyphus: "openai/gpt-5.5", hephaestus: "openai/gpt-5.5" } } }))
+    models: { agents: { sisyphus: "openai/gpt-5.5", hephaestus: "openai/gpt-5.5", prometheus: "openai/gpt-5.5", momus: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(plugin, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
     update: "disable", permissions: [{ action: "*", resource: "*", effect: "allow" }],
     policies: [{ action: "provider.use", resource: "*", effect: "deny" }, { action: "provider.use", resource: "openai", effect: "allow" }],
@@ -131,15 +131,26 @@ try {
     checks.push({ name: `${phase} database isolation`, verdict: "PASS", databases: databases.map((path) => relative(sandbox, path)) })
   }
   const builtin = await start()
+  function checkBundledBody(skill) {
+    const source = readFileSync(join(root, `src/skills/${skill.id}.md`), "utf8").trim()
+    const placeholders = /<(?:plan-location|spec-fields|ticket-fields)>/g
+    assert.doesNotMatch(skill.content, placeholders)
+    let offset = 0
+    for (const part of source.split(placeholders)) {
+      const index = skill.content.indexOf(part, offset)
+      assert.ok(index >= offset, `missing bundled ${skill.id} content`)
+      offset = index + part.length
+    }
+  }
   const normal = await prompt(builtin.api, "ambient-sisyphus", "sisyphus")
   const skills = (await builtin.api("GET", "/api/skill")).data
-  const legacy = ["to-spec", "to-tickets", "to-wiki"]
-  const lifecycle = ["ispec", "iticket", "iwiki"].map((id) => {
+  const legacy = ["to-spec", "to-tickets", "to-wiki", "ispec", "iticket", "iwiki"]
+  const lifecycle = ["i-spec", "i-ticket", "i-wiki"].map((id) => {
     const skill = skills.find((item) => item.id === id)
     assert.equal(skill?.path, `skill://${id}/SKILL.md`)
     assert.equal(skill.autoinvoke, false)
     assert.ok(skill.description.trim() && skill.content.trim())
-    assert.equal(skill.content, readFileSync(join(root, `src/skills/${id}.md`), "utf8").trim())
+    checkBundledBody(skill)
     return skill
   })
   for (const { id, path, content } of lifecycle) {
@@ -159,7 +170,7 @@ try {
   assert.equal(homerepo?.autoinvoke, false)
   assert.equal(homerepo.path, "skill://homerepo/SKILL.md")
   assert.ok(homerepo.description.trim())
-  assert.equal(homerepo.content, readFileSync(join(root, "src/skills/homerepo.md"), "utf8").trim())
+  checkBundledBody(homerepo)
   assert.equal(skills.find((skill) => skill.id === "demo-auto")?.autoinvoke, true)
   assert.equal(skills.find((skill) => skill.id === "demo-manual")?.autoinvoke, false)
   checks.push({ name: "registry and bundled content", verdict: "PASS", id: homerepo.id, path: homerepo.path, autoinvoke: homerepo.autoinvoke, contentSha256: hash(homerepo.content) })
@@ -171,7 +182,10 @@ try {
     const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "").replace(/^- homerepo \(\d+ tools,[^)]*\).*$/gm, "").replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")
     assert.ok(rendered.includes("demo-auto"))
     for (const { id, description, content } of lifecycle) {
-      assert.ok(!available.includes(id) && !rendered.includes(id), `${id} listed for ${agent}`)
+      // Match the ID, not incidental prose such as "multi-ticket".
+      const token = new RegExp(`\\b${id}\\b`)
+      assert.doesNotMatch(available, token, `${id} listed in ${agent} skill catalog`)
+      assert.doesNotMatch(rendered, token, `${id} listed in ${agent} prompt`)
       assert.ok(!request.all.includes(description) && !request.all.includes(content), `${id} loaded for ${agent}`)
     }
     for (const id of ["homerepo", "demo-manual"]) assert.ok(!rendered.includes(id), `${id} leaked into ${agent}`)
@@ -186,8 +200,6 @@ try {
     assert.ok(explicit.all.includes(homerepo.content))
     checks.push({ name: "explicit skill attachment", intent, verdict: "PASS", session: explicit.session, completeBodyDelivered: true })
   }
-  isolate(builtin.entry.server, "builtin")
-  await stop(builtin.entry)
   const workspace = (...args) => execFileSync(process.execPath, [helper, ...args], { env, cwd: project, encoding: "utf8" })
   workspace("init")
   assert.ok(!existsSync(join(project, "Workspace.md")))
@@ -201,27 +213,49 @@ try {
   assert.match(workspace("weekly", "report"), /review confirmed/)
   assert.match(workspace("wiki", "lint"), /^OK/)
   checks.push({ name: "CLI preview, setup, task, weekly ledger and lint", verdict: "PASS", sha256: digest(helper) })
+  const assertRoot = (instructions, expected, inactive) => {
+    assert.ok(instructions.includes(join(project, expected)), `no active ${expected} in host prompt`)
+    assert.ok(!instructions.includes(inactive), `inactive ${inactive} in host prompt`)
+  }
+  assertRoot(normal.instructions, ".iolaus/plans", "work/plans")
+  workspace("plans", "visible", "--apply")
+  assert.equal(workspace("plans").trim(), "work/plans")
+  for (const agent of ["prometheus", "momus", "sisyphus"]) {
+    const use = await prompt(builtin.api, `visible-${agent}`, agent, agent === "sisyphus" ? [{ id: "i-spec" }] : undefined)
+    assertRoot(use.instructions, "work/plans", ".iolaus/plans")
+    if (agent === "prometheus") assert.ok(use.instructions.includes("work/plans/<plan>/spec.md"))
+    checks.push({ name: `visible plan root in ${agent} context`, verdict: "PASS" })
+  }
+  active = "reused-after-switch"; captured = undefined
+  await builtin.api("POST", `/api/session/${normal.session}/prompt`, { text: "Locate my plan.", delivery: "queue" })
+  await builtin.api("POST", `/api/experimental/session/${normal.session}/wait`)
+  const reused = await until(() => captured?.name === active && captured, active)
+  assertRoot(reused.instructions, "work/plans", ".iolaus/plans")
+  checks.push({ name: "existing session receives the selected root after CLI switch", verdict: "PASS" })
+  isolate(builtin.entry.server, "builtin")
+  await stop(builtin.entry)
   userSkill(project, "homerepo", "disable-model-invocation: true", "USER_HOMEREPO_OVERRIDE")
-  userSkill(project, "ispec", "disable-model-invocation: true", "USER_ISPEC_OVERRIDE")
+  userSkill(project, "i-spec", "disable-model-invocation: true", "USER_I_SPEC_OVERRIDE")
   userSkill(project, "to-spec", "disable-model-invocation: true", "USER_LEGACY_SPEC")
   const override = await start()
   const invoked = await prompt(override.api, "explicit-user-override", "sisyphus", [{ id: "homerepo" }])
   const registry = (await override.api("GET", "/api/skill")).data
   for (const { id, path, content } of lifecycle) {
     const selected = registry.find((skill) => skill.id === id)
-    const expected = id === "ispec" ? "USER_ISPEC_OVERRIDE" : content
-    assert.equal(selected?.path, id === "ispec" ? join(project, ".agents/skills/ispec/SKILL.md") : path)
+    const expected = id === "i-spec" ? "USER_I_SPEC_OVERRIDE" : content
+    assert.equal(selected?.path, id === "i-spec" ? join(project, ".agents/skills/i-spec/SKILL.md") : path)
     assert.equal(selected.autoinvoke, false)
     assert.equal(selected.content.trim(), expected)
     const use = await prompt(override.api, `override-${id}`, "sisyphus", [{ id }])
     assert.ok(use.all.includes(expected))
-    if (id === "ispec") assert.ok(!use.all.includes(content))
+    if (id === "i-spec") assert.ok(!use.all.includes(content))
     checks.push({ name: `${id} attachment with project override`, verdict: "PASS", session: use.session })
   }
   assert.equal(registry.find((skill) => skill.id === "to-spec")?.content.trim(), "USER_LEGACY_SPEC")
   for (const skill of [...skills, ...registry]) {
     if (legacy.includes(skill.id)) assert.notEqual(skill.path, `skill://${skill.id}/SKILL.md`)
   }
+  checks.push({ name: "no legacy lifecycle builtins", verdict: "PASS", ids: legacy })
   for (const name of ["todo", "daily", "weekly", "retro"]) {
     active = name; captured = undefined
     const session = (await override.api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id

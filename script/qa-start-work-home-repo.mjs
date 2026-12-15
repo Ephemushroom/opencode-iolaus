@@ -16,7 +16,9 @@ mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const project = join(sandbox, "project"), repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b")
 const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
-const selected = process.argv[3] === "--targets"
+const selected = process.argv.includes("--targets")
+const visiblePlans = process.argv.includes("--visible-plans")
+const planFolder = visiblePlans ? "work/plans" : ".iolaus/plans"
 const treeA = selected ? join(sandbox, "existing topic") : `${repoA}-wt/iolaus-cross-sync`, treeB = `${repoB}-wt/iolaus-cross-sync`
 const binary = process.env.QA_OPENCODE_BIN ?? process.env.QA_0P3NC0D3_BIN ?? "/opt/homebrew/bin/opencode"
 const trace = join(evidence, "trace.ndjson")
@@ -50,9 +52,12 @@ function reply(body) {
   const pr = first.match(/<iolaus-plan-ticket plan="cross-sync" ticket="(pr-[^"]+)"/)?.[1]
   const ship = first.match(/<iolaus-plan-ticket plan="cross-sync" ticket="(ship-[^"]+)"/)?.[1]
   if (ticket) {
-    const spec = join(project, ".iolaus/plans/cross-sync/spec.md")
-    const file = join(project, `.iolaus/plans/cross-sync/tickets/${ticket}-${ticket === "01" ? "api" : ticket === "02" ? "web" : "wire"}.md`)
+    const spec = join(project, planFolder, "cross-sync/spec.md")
+    const file = join(project, planFolder, `cross-sync/tickets/${ticket}-${ticket === "01" ? "api" : ticket === "02" ? "web" : "wire"}.md`)
     assert.ok(first.includes(spec) && first.includes(file), "Foreign ticket received relative plan paths")
+    const instructions = [body.instructions, ...body.input.filter(item => item.role === "developer" || item.role === "system").map(item => JSON.stringify(item.content))].join("\n")
+    assert.ok(instructions.includes(join(project, planFolder)), "Foreign prompt lost its Home plan root")
+    if (visiblePlans) assert.ok(!instructions.includes(".iolaus/plans"), "Foreign prompt leaked the target checkout default")
     if (ticket === "03") assert.ok(traces().some((item) => item.event === "iolaus.dag.node.completed" && item.nodeID === "t01"), "t03 started before t01 completed")
     if (!outputs.length) return { barrier: ticket !== "03" ? ticket : undefined, call: { name: "read", args: { path: spec } } }
     if (outputs.length === 1) return { call: { name: "read", args: { path: file } } }
@@ -172,6 +177,15 @@ try {
   }))
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: trace,
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"), OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
+  if (visiblePlans) {
+    const workspace = (...args) => execFileSync(process.execPath, [join(root, "dist/workspace.js"), ...args], { env, cwd: project, encoding: "utf8" })
+    workspace("init", "--apply")
+    workspace("plans", "visible", "--apply")
+    assert.equal(workspace("plans").trim(), planFolder)
+    assert.ok(!existsSync(join(project, ".iolaus/plans/cross-sync")))
+    assert.match(readFileSync(join(project, planFolder, "cross-sync/tickets/01-api.md"), "utf8"), /^---\n/)
+    results.push({ name: "visible plans: offline CLI migrated the authoritative Home specs and ticket bodies", verdict: "PASS" })
+  }
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   closed = once(server, "close")
   processes.push({ pid: server.pid })
@@ -210,8 +224,8 @@ try {
     for (const directory of [repoA, repoB]) git(directory, "update-ref", "refs/remotes/origin/main", "HEAD")
     git(repoA, "worktree", "add", "-qb", "feat/existing", treeA)
     git(treeA, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "pre-existing topic commit")
-    appendFileSync(join(project, ".iolaus/plans/cross-sync/tickets/01-api.md"), "**Worktree:** branch:feat/existing\n")
-    appendFileSync(join(project, ".iolaus/plans/cross-sync/tickets/02-web.md"), "**Base ref:** origin/main\n")
+    appendFileSync(join(project, planFolder, "cross-sync/tickets/01-api.md"), "**Worktree:** branch:feat/existing\n")
+    appendFileSync(join(project, planFolder, "cross-sync/tickets/02-web.md"), "**Base ref:** origin/main\n")
   }
   const owner = await create()
   await prompt(owner, `/start-work cross-sync --worktree --parallel ${selected ? "--ship" : "--make-pr"}`)
@@ -229,6 +243,7 @@ try {
     assert.equal(child.directory, target)
     assert.equal(git(target, "branch", "--show-current"), selected && target === treeA ? "feat/existing" : "iolaus/cross-sync")
     assert.equal(existsSync(join(target, ".iolaus")), false)
+    assert.equal(existsSync(join(target, "work/plans")), false)
     assert.match(child.result, /TICKET_\d+_DONE/)
   }
   assert.equal(readFileSync(join(treeA, "file.txt"), "utf8"), "wired-done\n")

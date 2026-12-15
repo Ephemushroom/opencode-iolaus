@@ -57,6 +57,10 @@ If `tools.homerepo` is disabled (`homeRepo: false`), unavailable, or returns `co
 - **Memory (`claude-mem`):** Iolaus owns no cross-session memory. If `~/.claude-mem/settings.json` exists, inspect project-naming settings only. Generic basenames (`home`, `workspace`, `hub`) collide in `path` mode; prefer `<domain>-home` or a separately approved `CLAUDE_MEM_PROJECT_ENVIRONMENTS` entry preserving existing entries: `{ "name": "<domain>-home", "patterns": ["~/<relative-path>/**"] }`. Never flip `CLAUDE_MEM_PROJECT_NAME_SOURCE` to `"git-remote"` on an existing path-named DB (splits views/sidebars, breaks on remote/org renames, cached per Worker until restart).
 
 ### 1.4 Optional knowledge workspace
+<plan-location>
+
+Report the active root in workspace audits. For an opted-in workspace, preview `iolaus-workspace plans visible` to expose the original specs and tickets in Obsidian or `plans hidden` to return to editor-only plans. Include skipped files, Git/sync exposure, backup and navigation changes in Step 3. Only migrate after explicit approval with active planning and delivery stopped; follow `@wiki` to verify. Do not create tasks to expose specs.
+
 Inspect `Workspace.md`, `Home.md`, `views/*.base`, `.opencode/commands/`, `.agents/skills/` and existing vault boundaries. In an opted-in workspace include read-only `wiki lint`, `todo drift` and `tasknotes-views` findings when available. Check existing `TaskNotes/Views` files even if plugin settings look correct. Report missing or unrecognized views separately. Never initialize, install plugins or repair files during audit.
 
 **Step 1 exit:**
@@ -79,7 +83,7 @@ Runtime state lives in `IOLAUS_HOME/iolaus.db`, replacing Markdown ledgers. Prop
 | Coupled repos (`web` depends on `api`) | Set `tags` (≤16) + `dependsOn` (≤32 aliases/paths) for reverse `create_set` expansion. |
 | Fresh worktrees need non-secret ignored caches | Add `.worktreeinclude`; keep default `worktrunk` (`copy-ignored`, `requireInclude: true`, `timeoutMs: 60000`). Opt into `"hooks"` only if approved — never auto-approve hooks (`--yes`). |
 | Colocated `.jj` workspace | Leave creation/cleanup to Jujutsu (`tools.homerepo` disables both). |
-| Markdown worktree ledger | Use `tools.homerepo.*` (backed by `iolaus.db`); keep intent in `.iolaus/plans/<plan>/spec.md`. |
+| Markdown worktree ledger | Use `tools.homerepo.*` (backed by `iolaus.db`); keep intent in `<plans>/<plan>/spec.md`. |
 
 Global `iolaus.json` shape (`root` absolute; `path`/`containerDir` absolute or relative to `root`; values not keys; separate approval required):
 
@@ -112,7 +116,7 @@ For TaskNotes upgrades, include the `tasknotes-views` preview in Step 3. After a
 
 For workspace appearance offer Minimal with its native default palette in both modes (`--theme minimal`), and optional typography from an explicitly named vault (`--fonts-from NAME`). Follow `@wiki` for font checks, theme installation, backup and separate activation approval. Keep appearance independent of the `minimal` plugin profile.
 
-Offer one Markdown/Obsidian vault at the Home root. Attach `@wiki init` (or load `wiki` by ID if allowed). Include its preview, command and skill collisions, and `.obsidian/workspace*.json` exclusions in Step 3. Choose `knowledge`, `tasks`, `reports` (includes tasks); `lifecycle` remains an alias for knowledge. Profiles: `minimal`, `recommended` (TaskNotes, Homepage, Dataview, manual Templater, Iconize) or `custom`. Let the theme own presentation. Follow the wiki workflow for named-vault diagnostics, template review and separate third-party code approval. Never change restricted mode. Apply only approved changes in Step 4; preserve user definitions. Verify `Workspace.md`, views, local commands and lint/drift checks. In approved Home guidance, point to built-in `@ispec` and `@iticket` for local plans and `@iwiki` for verified delivery notes. Don't install project copies. Markdown needs no desktop app.
+Offer one Markdown/Obsidian vault at the Home root. Attach `@wiki init` (or load `wiki` by ID if allowed). Include its preview, command and skill collisions, and `.obsidian/workspace*.json` exclusions in Step 3. Choose `knowledge`, `tasks`, `reports` (includes tasks); `lifecycle` remains an alias for knowledge. Profiles: `minimal`, `recommended` (TaskNotes, Homepage, Dataview, manual Templater, Iconize) or `custom`. Let the theme own presentation. Follow the wiki workflow for named-vault diagnostics, template review and separate third-party code approval. Never change restricted mode. Apply only approved changes in Step 4; preserve user definitions. Verify `Workspace.md`, views, local commands and lint/drift checks. In approved Home guidance, point to built-in `@i-spec` and `@i-ticket` for local plans and `@i-wiki` for verified delivery notes. Don't install project copies. Markdown needs no desktop app.
 
 Reuse installed equivalents and verify additions introduce no unintended collisions:
 - **Frontend & Design:** baseline `<home>/DESIGN.md` (or `docs/design/DESIGN.md`), customized from existing design systems and linked from `AGENTS.md` (resolvable from sibling repos). Curated `emilkowalski/skills` subset (`emil-design-eng`, `animate`, `prototype`, `mobile-native`, `break-ui`, `fix-layout-shift`, `learn-taste`):

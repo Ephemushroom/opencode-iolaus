@@ -1,16 +1,22 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
-import { PLANS_DIR } from "../config/home"
+import { assertPlanPath, planRoot, planSlug } from "../config/plan-root"
 import { validateBaseRef, validateBranchName } from "../homerepo/git"
 
 /**
- * A plan is the hand-off from Prometheus to Atlas: `.iolaus/plans/<slug>/spec.md`
+ * A plan is the hand-off from Prometheus to Atlas: `<root>/<slug>/spec.md`
  * plus `tickets/NN-<name>.md`, one tracer-bullet slice per ticket, each naming the
  * tickets that block it on a `**Blocked by:**` line (Matt Pocock's local ticket
  * template). Paths returned here are relative to the project directory so they can
  * be pasted into child prompts as context pointers.
  */
-const SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/
+function body(text: string): string {
+  const content = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+  if (!/^---[ \t]*(?:\n|$)/.test(content)) return content
+  const header = content.match(/^---[ \t]*\n[\s\S]*?^(?:---|\.\.\.)[ \t]*(?:\n|$)/m)
+  if (!header) throw new Error("Unterminated plan frontmatter")
+  return content.slice(header[0].length)
+}
 const TICKET_FILE = /^(\d{2,3})-.+\.md$/
 
 /**
@@ -20,7 +26,7 @@ const TICKET_FILE = /^(\d{2,3})-.+\.md$/
  */
 export const PLANNING_MARKER = "<iolaus-planning>"
 export const PLANNING_NOTICE = `${PLANNING_MARKER}
-This session consults for a planning run and is read-only: Iolaus blocks file edits and shell here. Report findings and recommendations; do not implement.`
+Only the Prometheus plan node in hyperplan may write the plan under the planner contract. All consultants and reviewers are read-only: report findings and recommendations. No shell or implementation.`
 
 export function ticketMarker(plan: string, ticket: string): string {
   return `<iolaus-plan-ticket plan="${plan}" ticket="${ticket}">`
@@ -58,25 +64,42 @@ export interface Plan {
 export type PlanResult = { readonly ok: true; readonly plan: Plan } | { readonly ok: false; readonly errors: readonly string[] }
 
 export function listPlans(directory: string): string[] {
-  const root = join(directory, PLANS_DIR)
+  try { return plansIn(directory, planRoot(directory)) } catch { return [] }
+}
+
+function plansIn(directory: string, selected: string): string[] {
+  assertPlanPath(directory, selected)
+  const root = join(directory, selected)
   if (!existsSync(root)) return []
-  return readdirSync(root).filter((name) => SLUG.test(name) && statSync(join(root, name)).isDirectory()).sort()
+  return readdirSync(root).filter((name) => {
+    if (!planSlug(name)) return false
+    assertPlanPath(directory, `${selected}/${name}`)
+    return statSync(join(root, name)).isDirectory()
+  }).sort()
 }
 
 export function loadPlan(directory: string, slug: string): PlanResult {
-  if (!SLUG.test(slug)) return { ok: false, errors: [`"${slug}" is not a plan name (lowercase letters, digits, ".", "_", "-")`] }
+  try { return readPlan(directory, slug, planRoot(directory)) }
+  catch (error) { return { ok: false, errors: [String(error)] } }
+}
+
+function readPlan(directory: string, slug: string, root: string): PlanResult {
+  if (!planSlug(slug)) return { ok: false, errors: [`"${slug}" is not a plan name (lowercase letters, digits, ".", "_", "-")`] }
   const errors: string[] = []
-  const spec = `${PLANS_DIR}/${slug}/spec.md`
-  if (!existsSync(join(directory, spec)) || !readFileSync(join(directory, spec), "utf8").trim()) errors.push(`${spec} is missing or empty`)
-  const ticketDir = join(directory, PLANS_DIR, slug, "tickets")
+  const spec = `${root}/${slug}/spec.md`
+  assertPlanPath(directory, spec)
+  if (!existsSync(join(directory, spec)) || !body(readFileSync(join(directory, spec), "utf8")).trim()) errors.push(`${spec} is missing or empty`)
+  assertPlanPath(directory, `${root}/${slug}/tickets`)
+  const ticketDir = join(directory, root, slug, "tickets")
   const files = existsSync(ticketDir) ? readdirSync(ticketDir).filter((file) => file.endsWith(".md")).sort() : []
-  if (!files.length) errors.push(`${PLANS_DIR}/${slug}/tickets/ has no NN-<name>.md ticket`)
+  if (!files.length) errors.push(`${root}/${slug}/tickets/ has no NN-<name>.md ticket`)
   const tickets: PlanTicket[] = []
   for (const file of files) {
-    const path = `${PLANS_DIR}/${slug}/tickets/${file}`
+    const path = `${root}/${slug}/tickets/${file}`
+    assertPlanPath(directory, path)
     const id = file.match(TICKET_FILE)?.[1]
     if (!id) { errors.push(`${path}: ticket files are named NN-<name>.md`); continue }
-    const text = readFileSync(join(ticketDir, file), "utf8")
+    const text = body(readFileSync(join(ticketDir, file), "utf8"))
     const repoLines = [...text.matchAll(/^\*\*Repo:\*\*(.*)$/gm)]
     const repo = repoLines[0]?.[1].trim()
     if (repo !== undefined && (repoLines.length !== 1 || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(repo))) {
@@ -124,7 +147,7 @@ export function loadPlan(directory: string, slug: string): PlanResult {
     state.set(id, "done")
     return cyclic
   }
-  if (resolved.some((ticket) => visit(ticket.id))) errors.push(`${PLANS_DIR}/${slug}/tickets/: the "Blocked by" edges form a cycle`)
+  if (resolved.some((ticket) => visit(ticket.id))) errors.push(`${root}/${slug}/tickets/: the "Blocked by" edges form a cycle`)
   return errors.length ? { ok: false, errors } : { ok: true, plan: { slug, spec, tickets: resolved } }
 }
 
@@ -132,8 +155,10 @@ export function loadPlan(directory: string, slug: string): PlanResult {
 export function resolvePlan(directory: string, argument: string): PlanResult {
   const name = argument.trim().split(/\s+/)[0] ?? ""
   if (name) return loadPlan(directory, name)
-  const plans = listPlans(directory)
+  let root: string, plans: string[]
+  try { root = planRoot(directory); plans = plansIn(directory, root) }
+  catch (error) { return { ok: false, errors: [String(error)] } }
   const valid = plans.map((slug) => loadPlan(directory, slug)).filter((result): result is Extract<PlanResult, { ok: true }> => result.ok)
   if (valid.length === 1) return valid[0]
-  return { ok: false, errors: [plans.length ? `name the plan: /start-work <plan> (in ${PLANS_DIR}: ${plans.join(", ")})` : `no plan in ${PLANS_DIR}/; plan it with Prometheus first`] }
+  return { ok: false, errors: [plans.length ? `name the plan: /start-work <plan> (in ${root}: ${plans.join(", ")})` : `no plan in ${root}/; plan it with Prometheus first`] }
 }

@@ -18,7 +18,7 @@ export const PRIMARY_AGENTS: ReadonlySet<AgentName> = new Set<AgentName>(["sisyp
 export const AGENT_DESCRIPTIONS: Record<AgentName, string> = {
   sisyphus: "Coordinates work through native OpenCode delegation.",
   hephaestus: "Autonomous goal loop on any model: keeps working until the session goal is met (/goal).",
-  prometheus: "Plans only: writes spec and tickets under .iolaus/plans/, never implements (/hyperplan).",
+  prometheus: "Plans only: writes spec and tickets in the active plan directory, never implements (/hyperplan).",
   atlas: "Implements a Prometheus plan through /start-work, one fresh session per ticket; read-only until then.",
   "sisyphus-junior": "Implements a focused task without further delegation.",
   oracle: "Read-only architectural advice and difficult debugging.",

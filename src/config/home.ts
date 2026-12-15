@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
+import { HIDDEN_PLANS, planRoot } from "./plan-root"
 
 /**
  * Iolaus reads configuration only from `IOLAUS_HOME/iolaus.json` (default
@@ -16,19 +17,20 @@ export interface IolausHome {
 }
 
 export const HOME_ENV = "IOLAUS_HOME"
-export const PLANS_DIR = ".iolaus/plans"
+export const PLANS_DIR = HIDDEN_PLANS
+export const PLAN_REPAIR = "Planning disabled. Check the owner checkout with iolaus-workspace plans. Wait for any migration to finish or ask the owner to review the lock, .iolaus/plan-root, Workspace.md and unsafe paths. Do not fall back to another root."
 
 export function resolveHome(projectDirectory: string, env: NodeJS.ProcessEnv = process.env): IolausHome {
   const user = resolve(env[HOME_ENV] ?? join(homedir(), ".iolaus"))
-  const project = join(resolve(projectDirectory), ".iolaus")
-  return { user, project, projectPlans: join(project, "plans"), database: join(user, "iolaus.db") }
+  const directory = resolve(projectDirectory)
+  return { user, project: join(directory, ".iolaus"), get projectPlans() { return join(directory, planRoot(directory)) }, database: join(user, "iolaus.db") }
 }
 
 const USER_README = `# Iolaus home
 
 Shared across projects. iolaus.json configures features, models and verification;
-iolaus.db stores DAG runs and session state. Project-level .iolaus/plans/ holds
-plans and .iolaus/evidence/ holds QA evidence, not configuration overrides or
+iolaus.db stores DAG runs and session state. Run iolaus-workspace plans for the
+active plan directory. .iolaus/evidence/ holds QA evidence, not configuration overrides or
 runtime state. Legacy state files are ignored.
 `
 
@@ -53,6 +55,10 @@ export function provisionHome(home: IolausHome): ProvisionResult {
 }
 
 /** Sentence appended to every rendered prompt so agents write to the right place. */
-export function homeContract(home: IolausHome): string {
-  return `<iolaus-home>Iolaus config: ${home.user}/iolaus.json. DAG and session state: ${home.database}; plans belong in ${home.projectPlans}. User skills and cross-session memory come from the host and its plugins; Iolaus owns no skills directory or memory store.</iolaus-home>`
+export function homeContract(home: IolausHome, plans?: string): string {
+  if (!plans) {
+    try { plans = `plans belong in ${home.projectPlans}.` }
+    catch { plans = PLAN_REPAIR }
+  }
+  return `<iolaus-home>Iolaus config: ${home.user}/iolaus.json. DAG and session state: ${home.database}; ${plans} User skills and cross-session memory come from the host and its plugins; Iolaus owns no skills directory or memory store.</iolaus-home>`
 }

@@ -325,5 +325,5 @@ export const momusPromptMetadata: AgentPromptMetadata = {
     "For trivial plans that don't need formal review",
   ],
   keyTrigger:
-    "Plan saved to `.iolaus/plans/<plan>/spec.md` → invoke Momus with the plan path (or its directory) as the prompt (e.g. `prompt=\".iolaus/plans/my-plan/spec.md\"`) for a plan review, or with a diff/repo path/upstream DAG results and no plan path for a general implementation review.",
+    "Plan saved → invoke Momus with the active plan's spec.md path (or its directory) for a plan review, or with a diff/repo path/upstream DAG results and no plan path for a general implementation review.",
 };

@@ -12,6 +12,8 @@ import { evaluate } from "../src/ast-grep/permissions"
 import { FLOW_PERMISSION } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
+import { resolveHome } from "../src/config/home"
+import { expandTemplate } from "../src/dag/templates"
 import { composeContext, NATIVE_DEFAULT_PROMPT_PREFIX, skillLocation } from "../src/host/context"
 import { agentID, modeMarker, explicitMode, AGENT_NAMES, CATEGORY_NAMES, type AgentName } from "../src/prompts/catalog"
 import { ALL_LANES } from "./lanes"
@@ -147,6 +149,61 @@ function context(agent: "build" | AgentName = "sisyphus", model = "openai/gpt-5.
     messages: [], tools: { read: { description: "native read", input: { type: "object" } } }, options: {},
   }
 }
+
+test("planning prompts, native grants and templates follow the active checkout without rewriting input", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "iolaus-plan-prompts-"))
+  try {
+    const home = resolveHome(directory)
+    mkdirSync(join(directory, ".iolaus"))
+    const marker = join(directory, ".iolaus/plan-root")
+    writeFileSync(join(directory, "Workspace.md"), "# Workspace")
+    const render = async (name: AgentName, owner?: string) => {
+      const event = context(name)
+      if (name === "prometheus") event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("hyperplan")}\nAudit` }] }]
+      const session = { get: () => Effect.succeed({ location: { directory: owner ? "/foreign" : directory },
+        metadata: owner ? { iolaus_dag_run: "run", iolaus_dag_node: "ticket" } : {} }) } as never
+      await Effect.runPromise(composeContext(event, { ...catalogs, session }, parseOptions({}), home, () => Effect.succeed(owner ? { directory: owner, root: "work/plans" as const } : undefined)))
+      return event.system.map(part => part.text).join("\n")
+    }
+    expect(await render("prometheus")).toContain(".iolaus/plans/<plan>/spec.md")
+    writeFileSync(marker, "work/plans\n")
+    const fixture = registry()
+    await Effect.runPromise(Effect.scoped(registerAgents({ ...fixture.ctx, location: { directory } }, parseOptions({}), ALL_LANES)))
+    const rules = fixture.agents.get("prometheus")!.permissions
+    expect(evaluate("edit", "work/plans/demo/spec.md", rules)).toBe("allow")
+    expect(evaluate("edit", ".iolaus/plans/demo/spec.md", rules)).toBe("deny")
+    for (const name of ["prometheus", "momus", "sisyphus"] as const) {
+      const text = await render(name)
+      expect(text).toContain(join(directory, "work/plans"))
+      expect(text).not.toContain(".iolaus/plans")
+      if (name === "prometheus") expect(text).toContain("blocked_by")
+    }
+    expect(await render("atlas", directory)).toContain(join(directory, "work/plans"))
+    rmSync(marker)
+    expect(await render("atlas", directory)).toContain("Planning disabled")
+    writeFileSync(marker, "work/plans\n")
+    for (const template of ["hyperplan", "plan-review"]) {
+      const task = "Preserve .iolaus/plans/literal passed review"
+      const definition = expandTemplate({ template, task, directory })
+      const prompt = definition.nodes.find(node => node.id === "plan")!.prompt
+      expect(prompt).toContain(task)
+      expect(prompt).toContain("work/plans/<plan>/spec.md")
+      if (definition.loop) expect(definition.loop.executorPrompt).toContain("work/plans/")
+      const unreviewed = expandTemplate({ template, task, directory, review: false })
+      expect(unreviewed.nodes.find(node => node.kind === "gate")!.prompt).toContain(task)
+    }
+    writeFileSync(marker, "invalid")
+    await Effect.runPromise(Effect.scoped(registerAgents({ ...fixture.ctx, location: { directory } }, parseOptions({}), ALL_LANES)))
+    expect(evaluate("edit", "work/plans/demo/spec.md", rules)).toBe("deny")
+    expect(await render("prometheus")).toContain("Planning disabled")
+    expect(await render("momus")).not.toContain(".iolaus/plans")
+    expect(() => expandTemplate({ template: "hyperplan", task: "Audit", directory })).toThrow("Planning disabled")
+    rules.push({ action: "edit", effect: "deny", resource: "*" }, { action: "shell", effect: "deny", resource: "*" })
+    writeFileSync(marker, "work/plans\n")
+    await Effect.runPromise(Effect.scoped(registerAgents({ ...fixture.ctx, location: { directory } }, parseOptions({}), ALL_LANES)))
+    expect(evaluate("edit", "work/plans/demo/spec.md", rules)).toBe("deny")
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
 
 test("request model selects prompt while tools, model and other system parts are preserved", async () => {
   for (const model of ["openai/gpt-5.5", "anthropic/claude-opus-4-8", "zai/glm-5.2"]) {

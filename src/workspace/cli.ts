@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { initialize, readVault, requireWorkspace, saveSnapshot, saveTask } from "./vault"
+import { initialize, inspect, readVault, requireWorkspace, saveSnapshot, saveTask } from "./vault"
+import { planRoot, VISIBLE_PLANS } from "../config/plan-root"
+import { plans } from "./plans"
 import { isoWeek, todo } from "./tasks"
 import { report } from "./reports"
 import { knowledge } from "./knowledge"
@@ -19,6 +21,7 @@ const usage = `iolaus-workspace · run in the Home Repo root
   todo schedule|defer ID YYYY-Www | plan ID SLUG
   daily|weekly|retro [plan|progress|risk|report] [DATE|WEEK] [--save]
   wiki lint | search TERM | explore ID | impact REPO
+  plans [visible|hidden [--apply]]   show the active root or preview a backed-up workspace migration
   tasknotes-views [--apply]   preview or back up and align existing TaskNotes default filters
   obsidian-check VAULT    compare tables and TaskNotes paths (live commands may launch Obsidian)
   obsidian-links VAULT wiki/TOPIC.md    read native links and backlinks
@@ -79,6 +82,7 @@ function run([action, ...args]: string[]) {
     return args[0] === "export" ? portable : `${portable}\n${fontHealth(fonts)}`
   }
   if (action === "init" || action === "plugins") return setup(root, action === "plugins", args)
+  if (action === "plans") return plans(root, args)
   if (action === "tasknotes-views") {
     if (args.length > 1 || (args.length && args[0] !== "--apply")) throw new Error(usage)
     requireWorkspace(root)
@@ -98,8 +102,11 @@ function run([action, ...args]: string[]) {
   }
   if (action === "todo") {
     const preview = args[0] === "--preview"
-    const result = todo(notes, preview ? args.slice(1) : args, today)
+    const input = preview ? args.slice(1) : args
+    const visible = input[0] === "plan" && planRoot(root) === VISIBLE_PLANS
+    const result = todo(notes, input, today, visible)
     if (typeof result === "string") return result
+    if (visible && !inspect(root, `${VISIBLE_PLANS}/${result.data.plan}/spec.md`)) throw new Error("Missing visible spec; check the plan slug first")
     if (preview) return `${result.path}\n${serializeNote(result, originals.get(result.path))}`
     saveTask(root, result, originals)
     return `${result.path} · ${result.data.status} · ${result.data.title || result.path.slice(11, -3)}`

@@ -15,7 +15,13 @@ Open this folder as one Obsidian vault, starting at [[Home]]. Use only modules i
 
 `/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. `@wiki` is a manually attached skill; the next word describes the request. There is no `/wiki` command. A vault may have only some modules.
 
-For local delivery attach `@ispec` to capture an agreed spec and `@iticket` to split it into tickets. Review `.iolaus/plans/<slug>/` before deciding whether to run `/start-work <slug>`. After verification use `@iwiki` to propose updates to the knowledge workspace. These three skills ship with Iolaus, independent of workspace setup and external trackers.
+For local delivery attach `@i-spec` to write a spec. Once agreed, use `@i-ticket` to split it into tickets. Review them before deciding whether to run `/start-work <slug>`. After verification use `@i-wiki` to propose knowledge updates. These skills ship with Iolaus, not the vault.
+
+### Where to read specs and tickets
+
+Run `iolaus-workspace plans` in the owning checkout to locate `<slug>/spec.md` and its sibling `tickets/`. Editor-only plans are hidden by default. With visible plans enabled, open the original document from Home → All specs or All tickets. A proposal needs neither a task nor a ticket. `/todo plan ID SLUG` links an existing task to the spec in visible mode; backlinks provide the reverse path. Edit the Markdown ticket body for routing or dependencies: frontmatter and views never grant execution permission or prove release.
+
+`plans visible` or `plans hidden` previews a switch. Stop writers and active runs, check Git and vault sync exposure, then repeat with `--apply` only after approval. Keep the reported backups. Reload OpenCode, confirm `plans`, and verify the named vault after indexing. Do not maintain a second copy. When returning to hidden plans, review links manually; existing dashboards are retained.
 
 ### Wiki reference
 
@@ -59,7 +65,7 @@ The native Daily Notes command uses `templates/native/Daily.md` without Template
 - Free text: capture with `todo --preview add TITLE`. Extract explicit `due`, `scheduled`, priority, `projects` (link list), assignee, repos and context. Use local dates. Keep unknowns empty. `scheduled` is calendar placement, `due` a deadline and `planned_week` an independent weekly commitment. For additional sections use `templates/tasknotes/Task-Body.md`, replacing `{{details}}` with the actual description.
 - Use `/todo` or TaskNotes to create `type: task` notes directly under `work/tasks/`. Use the ID from `todo list all`, not a guessed filename. A UUID may differ from the file stem; an absent ID falls back to that stem. Keep plugin fields, recurrence, timers, body and filename intact. For recurring occurrences use TaskNotes rather than closing an entire series.
 - `start|review|block|done|cancel|reopen ID [detail]` records a dated action. Verify ambiguous targets before editing. Include delivery references when known. No Flow, merge or deploy automatically completes a task.
-- `schedule ID YYYY-Www` assigns the ISO week (Monday–Sunday). `defer ID YYYY-Www` moves to backlog and reschedules. Resolve “next week” from the local calendar. Use `plan ID SLUG` only to link an agreed plan. `plan ID` without slug: read the note and offer `@ispec` or hand off to Prometheus. Execution is separate.
+- `schedule ID YYYY-Www` assigns the ISO week (Monday–Sunday). `defer ID YYYY-Www` moves to backlog and reschedules. Resolve “next week” from the local calendar. Use `plan ID SLUG` only to link an agreed plan. `plan ID` without slug: read the note and offer `@i-spec` or hand off to Prometheus. Execution is separate.
 - Inspect `todo drift` after editing status outside Iolaus. With human confirmation, `reconcile ID [detail]` records **today's observation**, not an inferred completion date. Keep `activity` append-only; never use mtime as a transition. TaskNotes notes without activity have no historical timeline. If an actual date is unknown, say so.
 
 ## /daily · /weekly · /retro
@@ -69,7 +75,7 @@ Use the matching CLI command with `progress`, `risk`, `plan` or `report` and an 
 - `plan`: check scheduled work, open, overdue, carry-over and blocked tasks. After confirmation use `todo schedule` per agreed task; do not silently roll unfinished tasks forward.
 - Include measured time only from finished `timeEntries` within the local reporting window. Overlaps count once. Surface open timers and missing history separately; time estimates are not actual work.
 - `report`: produce a draft in the requested language or audience format, citing task IDs and dated evidence. On explicit save, use native create-only edits for `journal/daily/YYYY-MM-DD.md`, `journal/weekly/YYYY-Www.md` or `journal/retrospectives/YYYY-Www.md`. Humans can use CLI `report --save` for the raw ledger. Existing snapshots are immutable; offer a separate correction. Sharing requires separate approval.
-- `retro`: identify lessons, evidence, remaining unknowns and proposed follow-ups; offer `@iwiki` for durable findings and `/todo` for actions. No automatic writes.
+- `retro`: identify lessons, evidence, remaining unknowns and proposed follow-ups; offer `@i-wiki` for durable findings and `/todo` for actions. No automatic writes.
 
 ## Knowledge
 
