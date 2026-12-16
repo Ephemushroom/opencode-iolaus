@@ -146,8 +146,8 @@ const mock = http.createServer(async (req, res) => {
         id: "check", agent: "quick", title: "Check history", prompt: "IOLAUS_TUI_HISTORY_WORK",
       }],
     } })
-  } else if (messageText.includes("You are the reviewer node")) {
-    const revised = /this is the revised plan/i.test(messageText)
+  } else if (messageText.includes("<iolaus-review-verdict>")) {
+    const revised = messageText.includes("Round 2:")
     if (!revised) await firstReview.promise
     text = revised ? "Looks right.\nVERDICT: PASS" : firstReviewReply
   } else if (messageText.includes("Write the work plan")) { await new Promise((done) => setTimeout(done, 4500)); text = "IOLAUS_TUI_PLAN_V1" }
@@ -639,7 +639,7 @@ try {
   keys("t"); await sleep(350)
   screens.clickedReviewTask = capture("03-clicked-first-review-task")
   assert.match(screens.clickedReviewTask, /Result +Task/, "t must retain the clean tab bar")
-  assert.match(screens.clickedReviewTask, /You are the reviewer node/, "Task tab must render the reviewer task prompt")
+  assert.match(screens.clickedReviewTask, /Review intent: plan/, "Task tab must render the reviewer task prompt")
   keys("t"); await sleep(350)
   assert.match(capture("03-clicked-first-review-result"), /Result +Task/, "t must retain the clean tab bar")
   keys("Escape"); await sleep(200)

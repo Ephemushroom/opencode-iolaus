@@ -88,6 +88,7 @@ export function checkReuseContextBudget(messages: readonly ReuseMessage[], reuse
 
 /** Executes one DAG node. Every method is an Effect so the scheduler can compose, interrupt and retry it. */
 export interface DagRunner {
+  correctVerdict?(node: DagNodeDefinition, prompt: string): Effect.Effect<string, DagRunnerError>
   /** True when `start` honours `continueFrom` (same-session model switch); otherwise a retry is a new session. */
   readonly continues?: boolean
   /** The owner session's current model ("provider/model[#variant]"), for the one owner-model rescue. */
@@ -110,6 +111,7 @@ export interface DagRunner {
 
 /** Promise-shaped runner, used by tests and by hosts that are not Effect-native. */
 export interface DagRunnerPromise {
+  correctVerdict?(node: DagNodeDefinition, prompt: string): Promise<string>
   readonly continues?: boolean
   ownerModel?(ownerSessionID: string): Promise<string>
   start(input: DagRunnerStart): Promise<DagExecutionRef>
@@ -160,6 +162,7 @@ export function formatFlowSessionTitle(node: Pick<DagNodeDefinition, "id" | "tit
 export function runnerFromPromise(runner: DagRunnerPromise): DagRunner {
   return {
     ...(runner.continues ? { continues: true } : {}),
+    ...(runner.correctVerdict ? { correctVerdict: (node: DagNodeDefinition, prompt: string) => lift(node.id, () => runner.correctVerdict!(node, prompt)) } : {}),
     ...(runner.ownerModel ? { ownerModel: (owner: string) => lift(undefined, () => runner.ownerModel!(owner)) } : {}),
     start: (input) => lift(input.node.id, () => runner.start(input)),
     wait: (ref, requests) => lift(ref.nodeID, () => runner.wait(ref, requests)),
@@ -379,7 +382,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     if (inputs?.startsWith("<iolaus-dag-inputs>") && !messages.some((message) => message.type === "compaction" && message.status === "completed")) {
       const resolved = JSON.parse(inputs.slice("<iolaus-dag-inputs>".length, -"</iolaus-dag-inputs>".length)) as DagResolvedInput[]
       const retained = resolved.filter((entry) => entry.node !== reuse.fromNodeID || (entry.field !== undefined && entry.field !== "payload"))
-      inputs = retained.length ? `<iolaus-dag-inputs>${JSON.stringify(retained)}</iolaus-dag-inputs>` : undefined
+      inputs = retained.length ? `<iolaus-dag-inputs>${JSON.stringify(retained).replaceAll("<", "\\u003c")}</iolaus-dag-inputs>` : undefined
     }
     const entry = inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(inputs)).length <= ENTRY_MAX_BYTES
     const prompt = needsMove
@@ -478,6 +481,11 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
         metadata: { iolaus_steer_request: request.requestID, iolaus_execution_token: ref.identity!.token, iolaus_input_revision: request.revision },
       }).pipe(Effect.mapError(runnerError(ref.nodeID)))
       return { messageID: String(receipt.id) }
+    }),
+    correctVerdict: (node, prompt) => Effect.gen(function* () {
+      const model = Model.Ref.parse(node.model!)
+      const reply = yield* ctx.experimental.generate.text({ prompt, model }).pipe(Effect.mapError(runnerError(node.id)))
+      return reply.text
     }),
     start: (input) => Effect.gen(function* () {
       if (input.node.kind === "judge") {

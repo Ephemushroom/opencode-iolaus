@@ -91,6 +91,8 @@ Iolaus 将顶层任务组织为三大工作流，由四个主代理分别执行�
 
 裸关键词 `heavy` / `light` 仅在紧跟模式前缀且后面接任务内容时生效；类似 `ulw fix heavy query` 的表述会完整保留这些词作为任务文本。
 
+`/ulw plan <需求>` 和 `ulw plan <需求>` 都进入 Hyperplan。裸命令 `ulw-execute` 需要指定计划名。模式命令缺少任务时会先询问。长目标会保留原始要求和历次补充；续跑时若只显示摘要，可用 `get_goal` 读取完整目标。
+
 ### 角色边界（代码级强制执行）
 
 - **Sisyphus**：通用协调者，负责 `/ultrawork` 与 `/mass-ulw`。在 `/mass-ulw` 中，Sisyphus 通过 `tools.flow.start` 编排显式的多阶段依赖图，在前一阶段收敛后再依次启动下一阶段。
@@ -167,13 +169,14 @@ await tools.flow.start({
 
 ### 可靠性、审阅与效率机制
 
-- **动态审阅循环**：启用审阅的运行从第 1 轮审阅开始，一旦出现 `VERDICT: FAIL`，即动态追加修复（fix）+ 审阅（review）轮次（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名（blocker signature），会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点（continuation judge）输出 `DECISION: CONTINUE`（而非 `DECISION: STOP`）才能解锁第 3 轮；后续审阅仅接收增量复审指令（Delta-only）与 Git 状态锚点。
+- **审阅结论**：新建模板、快捷审阅和 `/start-work` 要求在末尾单独一行输出 `VERDICT: PASS` 或 `VERDICT: FAIL`。明确但格式有误的结论最多可通过一次纯文本调用确认。结论缺失或含糊时，节点以 `invalid_verdict` 失败，不进入验收。历史运行和自定义循环标记沿用原规则。
+- **动态审阅循环**：启用循环后，`VERDICT: FAIL` 会触发修复和复审（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名，会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点输出 `DECISION: CONTINUE` 才能解锁第 3 轮。复审只检查上轮阻塞项和新增回归；仅能检查工作树的审阅者会收到 Git 检查指令。
 - **子会话标题**：例如 Flow UUID 以 `ca3` 结尾，子会话标题就以 `↳ᶜᵃ³` 开头。同一 Flow 的不同步骤和重试共用角标，手机上标题被截断时也能看到。不同 Flow 可能重号，操作时仍需使用完整的运行 ID。
 - **同会话复用（`sessionFrom`）**：Agent 类型审阅节点默认采用 `"same-session"` 复用模式（延续执行者的子会话，并在需要时切换代理/模型及刷新元数据，权限允许时亦支持跨目录 `session.move`）。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭。上下文预算、压缩次数与可用性安全阀会在变更前自动回退为全新会话。
 - **模型回退、身份校验与救援机制**：
   - `verify` 始终校验代理身份、执行令牌（execution token）与工作目录；仅当显式覆盖了节点 `model` 时才校验模型身份（若仅发生纯模型漂移，会切回对应通道配置的模型链以新会话重试）。
   - 若在 `iolaus.json` 中配置了回退链，当发生提供商失败或空回复时，会在**同一子会话**内通过 `session.switchModel` 沿回退链继续执行，完整保留任务历史、补充指令（steer）与已完成的工具副作用。
-  - 当 `deep-low` 节点无法依据现有证据敲定核心决策时，可在回复末尾输出 `ESCALATE: deep-high`，携带已收集的发现升级至 `deep-high` 重新运行。
+  - 当 `deep-low` 无法依据证据敲定核心决策时，可在末尾单独一行输出 `ESCALATE: deep-high`。只有已配置 `deep-high` 模型、未收到 steering 或问题答复、未处于 owner rescue 的调度节点才会自动重跑。原生子代理由调用者决定是否接力。
   - 启用 `"rescue": { "ownerModel": true }`（默认关闭）后，当节点耗尽回退链与重试次数时，每个节点生命周期可获得最后一次使用属主会话当前模型的同会话续跑机会（绝不用于 `judge`、`gate`、观察态调用、规划运行或 `/start-work`）。
 - **零 Token `claimReceipt` 校验**：在 SQLite（`session_receipts`，保留 30 天）中记录文件变更与验证命令，并在代理节点收敛时核查完成声明（默认 `"nudge"` 模式，`maxNudges` 为 `1` 或 `2`；也可设为 `"shadow"` 仅记录未验证声明，或 `"off"` / `false` 关闭）。
 - **实时会话状态（`iolaus.state`）**：将活跃或暂停的目标、会话角色以及未完结的 Flow 运行/节点同步至会话指令条目，并在压缩（compaction）与回退（revert）后保持有效。

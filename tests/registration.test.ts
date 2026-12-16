@@ -230,8 +230,10 @@ test("composed delegation guidance follows registered permissions, even for mode
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
     const text = event.system.map((part) => part.text).join("\n")
     const binding = text.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)![1]
-    expect({ name, canFlow: binding.includes("tools.flow.start") }).toEqual({ name, canFlow })
-    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(canSubagent)
+    // The static permissions are an upper bound; goal and unbound Atlas sessions
+    // do not own a new Flow, and unbound Atlas cannot delegate.
+    expect({ name, canFlow: binding.includes("tools.flow.start") }).toEqual({ name, canFlow: canFlow && (name === "sisyphus" || name === "prometheus") })
+    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(canSubagent && name !== "atlas")
     if (!canFlow) expect(text).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|<iolaus-mode-dag/)
     if (!canSubagent) expect(text).not.toMatch(/\bsubagent\b/i)
     if (evaluate(SESSION_INTERRUPT_TOOL, "*", agent.permissions) === "deny") expect(text).not.toContain("tools.opencode.session.interrupt")
@@ -479,6 +481,7 @@ test("ultrawork context pins explicit tier and review flags from the latest real
     ["ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
     ["ulw --heavy fix auth", { tier: "heavy", task: "fix auth" }],
     ["/ultrawork --heavy fix auth", { tier: "heavy", task: "fix auth" }],
+    ['"/ultra --heavy fix auth"', { tier: "heavy", task: "fix auth" }],
     ["/ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
     [`${modeMarker("ultrawork")}\n--heavy fix auth`, { tier: "heavy", task: "fix auth" }],
     [`${modeMarker("ultrawork")}\nheavy fix auth`, { tier: "heavy", task: "fix auth" }],
@@ -493,8 +496,32 @@ test("ultrawork context pins explicit tier and review flags from the latest real
       { role: "user", content: [{ type: "text", text: "Flow completed" }], metadata: { iolaus_flow_notice: "notice" } },
     ]
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
-    const template = event.system.at(-1)!.text.match(/tools\.flow\.template\((\{.*\})\); do not start/)![1]
-    expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
+    const { task, ...options } = expected
+    expect(event.messages[0].content).toEqual([{ type: "text", text }])
+    const instruction = event.system.at(-1)!.text
+    expect(instruction).not.toContain(task)
+    for (const [key, value] of Object.entries(options)) expect(instruction).toContain(`"${key}": ${JSON.stringify(value)}`)
+  }
+})
+
+test("native children and unreadable sessions never receive mode prompts", async () => {
+  for (const agent of ["sisyphus", "build", "general"] as const) {
+    for (const get of [() => Effect.succeed({ parentID: "parent" }), () => Effect.fail("missing")]) {
+      const event = { ...context(agent === "general" ? "build" : agent), agent: Agent.ID.make(agent) }
+      event.messages = [{ role: "user", content: [{ type: "text", text: "/ultra --heavy fix" }] }]
+      await Effect.runPromise(composeContext(event, { ...catalogs, session: { get } as never }, parseOptions({})))
+      expect(event.system.some((part) => part.text.includes("<iolaus-mode-dag"))).toBe(false)
+    }
+  }
+})
+
+test("empty mode requests ask for a task instead of starting a template", async () => {
+  for (const text of ["/ultra --heavy --no-review", "ulw plan", "/team", "<iolaus-mode:ultrawork>\n"]) {
+    const event = context("build")
+    event.messages = [{ role: "user", content: [{ type: "text", text }] }]
+    await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
+    expect(event.system.at(-1)?.text).toMatch(/ask .*task/i)
+    expect(event.system.at(-1)?.text).not.toContain("<iolaus-mode-dag")
   }
 })
 
@@ -569,7 +596,7 @@ test("outside a scheduled Flow, native question survives and a pasted marker doe
     await Effect.runPromise(composeContext(event, { ...catalogs, session }, parseOptions({})))
     expect(Object.keys(event.tools).sort()).toEqual(["question", "read"])
     expect(event.system.some((part) => part.text.includes("<iolaus-flow-child>"))).toBe(false)
-    expect(event.system.at(-1)?.text).toContain('<iolaus-mode-dag template="ultrawork">')
+    expect(event.system.some((part) => part.text.includes("<iolaus-mode-dag"))).toBe(false)
   }
 })
 
@@ -579,7 +606,7 @@ test("each deep-low Flow turn distinguishes external questions, escalation and a
     const event = { ...context(), agent: Agent.ID.make("deep-low"), system: [{ type: "text" as const, text: categoryMarker("deep-low") }] }
     event.messages = [{ role: "user", content: [{ type: "text", text: "<iolaus-input-reply>Continue the original task</iolaus-input-reply>" }] }]
     if (askAvailable) event.tools.iolaus_ask = event.tools.read
-    await Effect.runPromise(composeContext(event, { ...catalogs, flowChild: { scheduledChild: true, askAvailable, drainingQuestion } }, options))
+    await Effect.runPromise(composeContext(event, { ...catalogs, flowChild: { scheduledChild: true, askAvailable, drainingQuestion, canEscalate: true } }, options))
     const contract = event.system.at(-1)?.text
     expect(contract).toContain("<iolaus-flow-child>")
     if (drainingQuestion) {

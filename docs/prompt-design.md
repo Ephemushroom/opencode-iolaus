@@ -58,7 +58,9 @@ Replacing it with "the flow is your checklist" is the same mistake under a new n
 
 It is worth its coordination cost only when one of those is load-bearing: a part that consumes another part's output, parallel work that materially shortens the job, a step likely to need a rerun, or a decision only the user can make. Otherwise one `subagent` call, or do the work.
 
-Workers (Hephaestus, category lanes) get the completion contract instead: finish your part, run what you changed, report what you observed, do not create a flow of your own.
+Workers (including delegated Sisyphus, Hephaestus and category lanes) get the completion contract instead: finish your part, run what you changed, report what you observed, do not create a flow of your own. A successful check covers only its own criteria. Repeat affected checks after edits, not unchanged checks by habit.
+
+The review subject is explicit. A plan review checks executability; an implementation review uses plan paths as acceptance criteria. A fresh reviewer needs the target task as well as the report. Hyperplan defenders receive their original analysis alongside the attacks; `inputs: [{node: "*"}]` alone binds only direct dependencies. Keep generated loop variables separate from literal user text and give text-only judges evidence, not shell instructions.
 
 Cut X separates authoring from runtime interaction. In Code Mode, pinned `tools.flow.start`, `tools.flow.template`, and `tools.flow.amend` author graphs; non-pinned `tools.flow.snapshot` and `tools.flow.node` provide read-only batch inspection. Native `flow_inspect` returns a summary, full node (`node_id`), full snapshot (`verbose: true`), or optional blocking `wait: true`. Native `flow_control` handles `reply`, `approve`, `reject`, `steer`, `retry`, `cancel`, and `resume`. All seven tools use the unchanged permission `"iolaus_flow"`; the legacy tool is not registered or aliased.
 
@@ -71,7 +73,7 @@ A leading keyword selects a mode, the same way the slash command does, and hands
 | You type | Mode | What it mandates |
 | --- | --- | --- |
 | `ulw <task>`, `ultrawork <task>` | `ultrawork` | Call Code Mode `tools.flow.template` with the `ultrawork` template, report the run ID and remain available |
-| `ulw plan <req>`, `ulw-plan <req>` | `hyperplan` | Adversarial planning through the `hyperplan` template; the plan lands in `.iolaus/plans/<plan>/` |
+| `ulw plan <req>`, `/ulw plan <req>`, `ulw-plan <req>` | `hyperplan` | Adversarial planning through the `hyperplan` template; the plan lands in the active plan directory |
 | `ulw-execute <plan>` | `start-work` | Atlas runs the plan, one fresh session per ticket |
 | `mass-ulw <task>`, `/mass-ulw` | `mass-ulw` | The agent writes the dependency graph itself and starts it via Code Mode `tools.flow.start`, one run per phase |
 
@@ -91,7 +93,7 @@ A prompt that tells the model to call a missing tool is a defect, not a stylisti
 
 `todowrite`, `task_create`, `TaskCreate`, `TaskUpdate`, `task_update`, `TODO CONTINUATION`, `TASK CONTINUATION`, `background_output`, `background_cancel`, `load_skills`, `run_in_background`, `subagent_type`, `call_omo_agent`, `delegate_task`, `team_create` (and the rest of the `team_*` set), `update_plan`, `oh-my-opencode`, and the `ulw-plan` skill.
 
-The same [capability profile](../src/host/permissions.ts) selects the delegation contract and registers the role's tools. `full` includes native delegation and Flow. `subagent-only` gives Metis and Momus native delegation without Flow. `none` omits both for Junior, categories, read-only specialists and the media reader. Host-independent prompt helpers receive the access level, not the host registry.
+The [capability profile](../src/host/permissions.ts) is the upper bound on delegation. The [execution profile](../src/host/execution-profile.ts) selects the instructions relevant to this turn without changing grants. Only the owner needs the full Flow cookbook. Separate goal control, planning, consultation, review, and Atlas operation from ticket execution. Use verified plan ownership and recorded roles, not user-written labels. Host-independent prompt helpers receive the profile, not the host registry.
 
 Test the entire composed prompt, not just its final binding. A legacy worker body or a mode keyword must not restore instructions for denied tools. Scheduled workers still receive the question contract when `iolaus_ask` is available; this is not permission to create a Flow.
 

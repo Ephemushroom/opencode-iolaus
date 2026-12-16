@@ -126,6 +126,18 @@ test("a deep-low node that ends with ESCALATE: deep-high reruns on deep-high wit
   expect(renderCategory("quick", "openai/gpt-5.5")).not.toContain("ESCALATE: deep-high")
 })
 
+test("a quoted or split escalation example cannot move a completed result to another lane", async () => {
+  const messages = ["Example:\n```\nESCALATE: deep-high\n```\nFinished.", "ESCALATE:\ndeep-high", "Not ESCALATE: deep-high"]
+  const { runner: r, calls } = runner((call) => messages[Number(call.id.slice(1))])
+  const controller = controllerOf({ directory: temp(), runner: r, defaultModel: () => "o/model" })
+  try {
+    const run = await controller.create(def(messages.map((_, i) => ({ id: `n${i}`, agent: "deep-low", prompt: "Explain the protocol", dependsOn: [] }))), "owner")
+    const done = await controller.wait(run.runID, "owner")
+    expect(done.status).toBe("completed")
+    expect(calls.map(call => call.agent)).toEqual(messages.map(() => "deep-low"))
+  } finally { await controller.close() }
+})
+
 test("worktree nodes get their own branch and directory; a run directory must be a worktree of this repository", async () => {
   const root = temp()
   const repo = join(root, "repo")

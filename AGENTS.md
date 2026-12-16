@@ -25,6 +25,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
   `native-bindings.ts` is the complete runtime contract; `sections/iolaus-flow-section.ts` is a concise
   authoring cookbook, not a second copy of runtime operations. Keep its worker completion branch separate.
+  `src/host/execution-profile.ts` selects the relevant instructions from session ancestry, recorded roles,
+  plan ownership and the active Flow node. Profiles narrow guidance, never grant tools or authorize work.
+  Keep mode dispatch at the top level and user task text out of the system instructions.
   Shorthand Kimi K2/K3 IDs identify as Moonshot and borrow the Anthropic idiom; Metis retains its K2-code variant.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
   pattern hints and search/rewrite/scan executors, without the MCP protocol layer. Its upstream commit
@@ -369,10 +372,11 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `fallbackModels` and the effective model
   live on the node record; Atlas authorization is checked against the planned
   node in `run.definition`, and `retry` restores the planned model.
-- A `deep-low` node whose reply has the line `ESCALATE: deep-high` is rewritten
+- A scheduled `deep-low` node whose last nonempty line is `ESCALATE: deep-high` is rewritten
   in place to `deep-high` (lane model and fallbacks), its findings appended in
   `<iolaus-escalation>`, and rerun (`node.escalated`). Only when deep-high
-  resolves to a model; admission re-checks the new agent at launch.
+  resolves to a model and the node was not steered, answered or running an owner rescue;
+  admission re-checks the new agent at launch. Native children return the request to their caller instead.
 - Same-session continuation (`src/dag/rescue.ts`, `continueFrom` in `src/dag/runner.ts`): a session-backed
   agent node's model failure (failed child session or empty reply after its prompt was admitted) records the child
   session as `recovery.continueFrom` (SQLite `dag_node_recovery`). The next attempt, on the next fallback model or a
@@ -685,9 +689,11 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   shrinks stale grown rounds and judges. Retrying a judge keeps it and drops later
   rounds, restoring the tail's dependencies on both the prior review and that judge.
   Actual node failures do not emit `loop.exhausted`.
-  Loop growth, new verdict conditions and review
-  display match literal tokens on the last non-empty reply line; PASS wins if
-  both match. A loop that could not grow (an empty token or prompt) is refused
+  Generated reviews (templates, shorthand review and `/start-work`) start with the strict verdict contract.
+  Require one standalone final verdict; at most one tools-free formatting call may confirm an explicit
+  decision, never choose a missing or ambiguous verdict. `invalid_verdict` fails the node before routing.
+  Historical and custom token conditions still match literal tokens on the last nonempty reply line;
+  PASS wins if both match there. A loop that could not grow (an empty token or prompt) is refused
   at create/amend, and a loop stored before that check neither throws nor grows.
   The scheduler keeps the released round reading (`review01` counts as a round);
   only the view's round numbers are canonical. The newest review is the one
@@ -743,7 +749,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   same name (the later registration wins). It operates on Iolaus state, not the host's
   goal store; without Hephaestus in `agents` the host's command is untouched. Clear
   deletes the goal. Only a paused goal can resume. Failed continuation admission pauses
-  the goal without spending a round.
+  the goal without spending a round. Keep the full objective and user updates; bound only the previews
+  in the state entry and continuation. `get_goal` provides the unabridged goal when a preview omits data.
   `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but
   Hephaestus. Hephaestus renders tuned GPT variants on GPT models, a dedicated Markdown worker body
   on Gemini, and the Claude-style worker body on all Anthropic and other non-GPT carriers with their own
@@ -778,7 +785,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   with remaining task text; repeated tier flags use the last value. Cleaned task
   text is passed verbatim. No flags preserves the existing light-default risk
   classification; scheduled children skip mode injection. `iolaus.mode.rendered`
-  records the explicit tier or null.
+  records the explicit tier or null. `parseCommand` shares `parseMode` with the rendered request;
+  `/ulw plan` selects Hyperplan and bare `ulw-execute` requires a named plan. Missing tasks prompt for input.
 - Read [DESIGN.md](DESIGN.md) before changing TUI layouts, review/clock/progress displays, keyboard hints or renderer fallbacks.
   The DAG TUI (`src/tui.tsx`, dialogs in `src/tui/list.tsx` and `src/tui/dialog.tsx`, layout helpers in `src/tui/layout.ts`, shared hooks in
   `src/tui/hooks.ts`) distinguishes scheduled `Flow · <name>` from observed `Calls` batches.

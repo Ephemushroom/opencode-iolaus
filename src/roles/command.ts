@@ -1,4 +1,6 @@
-import { MODE_NAMES, type AgentName, type ModeName } from "../prompts/catalog"
+import { MODE_NAMES, directiveText, parseMode, type AgentName, type ModeName } from "../prompts/catalog"
+import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
+import { PLANNING_MARKER } from "./plan"
 
 /**
  * Commands that belong to one primary agent. When one arrives in a session running
@@ -38,26 +40,20 @@ export function commandMarker(name: RoleCommandName): string {
   return `<iolaus-command:${name}>`
 }
 
-const MARKED = /^<iolaus-(mode|command):([a-z-]+)>\n/
-const SLASH = /^"?\/(ultrawork|hyperplan|team|mass-ulw|ulw|ultra|ulw-plan|ulw-execute|goal|start-work)(?=\s|"|$)/
+const ROLE = /^(?:<iolaus-command:(goal|start-work)>(?:\n|$)|\/(goal|start-work|ulw-execute)(?=\s|$))/
 
 /**
  * Reads the command from a prompt: the marker a registered command's execute adds,
  * or the bare `/name args` text `opencode run` sends (sometimes quoted).
  */
-export function parseCommand(text: string): { readonly name: CommandName; readonly args: string } | undefined {
-  const marked = text.match(MARKED)
-  if (marked) {
-    const name = marked[2]
-    const known = marked[1] === "mode" ? (MODE_NAMES as readonly string[]).includes(name) : (ROLE_COMMAND_NAMES as readonly string[]).includes(name)
-    return known ? { name: name as CommandName, args: text.slice(marked[0].length).trim() } : undefined
-  }
-  const slash = text.match(SLASH)
-  if (!slash) return undefined
-  let args = text.slice(slash[0].length).trim()
-  if (text.startsWith('"') && args.endsWith('"')) args = args.slice(0, -1).trim()
-  const name = canonicalCommand(slash[1])
-  return name ? { name, args } : undefined
+export function parseCommand(text: string, modes?: readonly ModeName[]): { readonly name: CommandName; readonly args: string } | undefined {
+  if (text.includes(PLANNING_MARKER) || text.includes(DAG_CHILD_MARKER)) return undefined
+  const head = directiveText(text)
+  const role = head.match(ROLE)
+  if (role) return { name: (role[1] ?? role[2]) === "goal" ? "goal" : "start-work", args: head.slice(role[0].length).trimStart() }
+  const execute = head.match(/^ulw-execute\s+(?!-)(\S[\s\S]*)$/i)
+  if (execute) return { name: "start-work", args: execute[1] }
+  return parseMode(text, modes)
 }
 
 /** The owner a prompt hands the session to: a slash command, or a leading `ulw` keyword. */

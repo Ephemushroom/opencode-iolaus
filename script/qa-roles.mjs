@@ -60,6 +60,11 @@ async function reply(body, instructions, input, session) {
   const last = items.at(-1)
   const lastOut = String(outs.at(-1)?.output ?? "")
   const first = JSON.stringify(items.find((item) => item?.type === "message" && item.role === "user") ?? "")
+  if (active === "cutx-invalid" && first.includes("QA_INVALID_REVIEW")) {
+    if (first.includes("Format only.")) return { text: "VERDICT: PASS" }
+    if (first.includes("<iolaus-review-verdict>")) return { text: "QA_INVALID_REVIEW: cannot issue VERDICT: PASS" }
+    return { text: "QA_WORK_RESULT" }
+  }
   if (active.startsWith("cutx-")) {
     const turn = items.findLastIndex((item) => item?.type === "message" && item.role === "user" && JSON.stringify(item).includes("QA_FLOW_COMMAND:"))
     if (turn >= 0) {
@@ -75,7 +80,13 @@ async function reply(body, instructions, input, session) {
     if (outs.length) return { text: `TICKET_${ticket}_DONE` }
     return { call: { name: "patch", args: { patchText: ticket === "01" ? updateA(2) : "*** Begin Patch\n*** Add File: src/b.ts\n+export const b = 1\n*** End Patch" } } }
   }
-  if (active === "tier-hyperplan" && first.includes("TIER_HP_PLAN")) return { text: "TIER_HP_PLAN_DONE" }
+  if (active === "tier-hyperplan") {
+    // Review can reuse the plan session: route on the current task, not the first turn.
+    const task = JSON.stringify(items.findLast(item => item?.type === "message" && item.role === "user") ?? "")
+    if (task.includes("Format only.") && task.includes("QA_REVIEW_EVIDENCE")) return { text: "VERDICT: PASS" }
+    if (task.includes("<iolaus-review-verdict>")) return { text: "QA_REVIEW_EVIDENCE\n**VERDICT: PASS**" }
+    if (first.includes("TIER_HP_PLAN")) return { text: "TIER_HP_PLAN_DONE" }
+  }
   if (first.includes("<iolaus-planning>") && !instructions.includes("<iolaus-planner>")) {
     return outs.length ? { text: "CONSULT_DONE" } : { call: { name: "shell", args: { command: "ls", description: "consult" } } }
   }
@@ -138,7 +149,6 @@ async function reply(body, instructions, input, session) {
     if (first.includes("TIER_FORGED_CHILD")) {
       return outs.length ? { text: "TIER_FORGED_DONE" } : { call: { name: "patch", args: { patchText: updateA(8) } } }
     }
-    if (first.includes("You are the reviewer node") && active === "tier-hyperplan") return { text: "Planning reviewed.\nVERDICT: PASS" }
     if (first.includes("TIER_HP_PLAN")) return { text: "TIER_HP_PLAN_DONE" }
     if (first.includes("TIER_NATIVE_CHILD")) return { text: "TIER_NATIVE_DONE" }
     if (first.includes("TIER_ALLOWED_CHILD")) return { text: "TIER_ALLOWED_DONE" }
@@ -209,6 +219,11 @@ async function reply(body, instructions, input, session) {
       const rounds = input.split("Continue working toward the active session goal").length - 1
       if (rounds === 0) return outs.length ? { text: "STEP_ONE" } : { call: { name: "read", args: { path: "fixture.txt" } } }
       return /^(function|custom_tool)_call_output$/.test(last?.type) ? { text: "GOAL_DONE" } : { call: { name: "update_goal", args: { status: "complete" } } }
+    }
+    case "goal-long": {
+      if (!outs.length) return { call: { name: "get_goal", args: {} } }
+      if (outs.length === 1) return { call: { name: "update_goal", args: { status: "complete" } } }
+      return { text: "GOAL_LONG_DONE" }
     }
     case "goal-control": {
       // One tool call, then one reply, per turn: every round counts as progress, so only the user's commands change the goal.
@@ -525,6 +540,14 @@ try {
     assert.equal(mine.at(-1).text, "GOAL_DONE")
   })
 
+  await check("get_goal recovers the entire long goal, including the final constraint", async () => {
+    active = "goal-long"
+    const id = await create("hephaestus")
+    const original = `QA_LONG_START ${"复杂约束".repeat(600)} QA_ORIGINAL_END 禁止提交`
+    await api("POST", `/api/session/${id}/command`, { name: "goal", text: original })
+    const result = await finished(id, "GOAL_LONG_DONE")
+    assert.equal(JSON.parse(result.outputs[0]).goal.objective, original)
+  })
   await check("the goal loop waits for a running subagent and continues after its report, counting the delegating turn's tool call", async () => {
     active = "goal-wait"
     const id = await create("build")
@@ -721,6 +744,10 @@ try {
     assert.equal(run.status, "completed", JSON.stringify(run))
     assert.ok(run.nodes.every((node) => node.status === "completed"), JSON.stringify(run.nodes))
     assert.ok(run.nodes.some((node) => node.agent === "prometheus"))
+    const review = run.nodes.find(node => node.id === "review")
+    assert.equal(review.review.verdict, "pass")
+    assert.equal(JSON.parse(review.result).text, "QA_REVIEW_EVIDENCE\nVERDICT: PASS")
+    assert.equal(requests.filter(r => r.scenario === active && r.text === "VERDICT: PASS" && !r.tools.length).length, 1)
     assert.ok(requests.some((r) => r.scenario === active && r.text === "TIER_HP_PLAN_DONE"))
   })
   await check("tier: amendment cannot insert a forbidden primary", async () => {
@@ -744,6 +771,22 @@ try {
     const output = done.outputs.at(-1)
     try { return JSON.parse(output) } catch { return { error: output } }
   }
+  await check("a formatter cannot convert a negated verdict into approval", async () => {
+    active = "cutx-invalid"
+    const id = await create("sisyphus")
+    const created = await cutxCommand(id, { action: "create", definition: { name: "Strict review", stages: [
+      { id: "work", agent: "quick", prompt: "QA_INVALID_REVIEW" },
+    ], review: { mode: "judge" }, gate: true } })
+    assert.ok(created.runID)
+    const run = await until(async () => {
+      const snapshot = (await api("POST", `/api/rpc/iolaus-dag/snapshot?location[directory]=${encodeURIComponent(project)}`, { input: { sessionID: id } })).output
+      const record = snapshot.runs.find(item => item.runID === created.runID)
+      return record && record.status !== "running" ? record : undefined
+    }, "invalid verdict settlement")
+    assert.equal(run.status, "failed")
+    assert.deepEqual(run.nodes.map(node => node.status), ["completed", "failed", "blocked"])
+    assert.match(run.nodes[1].error, /^invalid_verdict/)
+  })
   await check("Cut X Code Mode start/amend inherit planning, template expansion is guarded, and native control cancels", async () => {
     active = "cutx-planning"
     const id = await create("prometheus")

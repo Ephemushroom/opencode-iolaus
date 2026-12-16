@@ -1,4 +1,4 @@
-import type { ModeName } from "../catalog"
+import { parseMode, type ModeName } from "../catalog"
 
 /** Modes that run as a DAG template rather than as a prompt alone. */
 export const DAG_MODE_TEMPLATES: Partial<Record<ModeName, "ultrawork" | "hyperplan" | "team">> = { ultrawork: "ultrawork", hyperplan: "hyperplan", team: "team" }
@@ -17,12 +17,8 @@ export type UltraworkTierOption = "light" | "heavy"
 export type UltraworkDirective = { readonly tier?: UltraworkTierOption; readonly review?: false; readonly task: string }
 
 export function parseUltraworkDirective(text: string): UltraworkDirective {
-  let task = text.trim()
-  const prefix = task.match(/^(?:<iolaus-mode:ultrawork>\n|"?(?:\/(?:ultrawork|ulw|ultra)|ultrawork|ulw)(?=\s|"|$))/i)
-  if (prefix) {
-    task = task.slice(prefix[0].length).trim()
-    if (prefix[0].startsWith('"') && task.endsWith('"')) task = task.slice(0, -1).trim()
-  }
+  const prefix = parseMode(text, ["ultrawork"])
+  let task = prefix?.args ?? text.trim()
   let tier: UltraworkTierOption | undefined
   let review: false | undefined
   const bare = prefix && task.match(/^(heavy|light)\s+(?=\S)/i)
@@ -58,6 +54,9 @@ Mass ultrawork: the task is large enough that its parts must be ordered. You def
 
 /** Appended to a mode prompt: what the first tool call must be, per mode. */
 export function modeDagInstruction(mode: ModeName, userText?: string, root = ".iolaus/plans"): string | undefined {
+  const directive = mode === "ultrawork" && userText !== undefined ? parseUltraworkDirective(userText) : undefined
+  const args = userText === undefined ? undefined : parseMode(userText)?.args ?? userText.trim()
+  if ((directive?.task ?? args) === "") return "Ask the user for the missing task and stop. Do not start a Flow."
   if (mode === "mass-ulw") {
     return `<iolaus-mode-dag mode="mass-ulw">
 This mode runs through Flow. Write the dependency graph first and start it via Code Mode \`tools.flow.start(...)\`: one run per phase, edges expressed with \`stages\` / \`after\` or raw \`dependsOn\` + \`inputs\`, every node's completion condition in the node that consumes its result. Start the first phase, report its run_id, and end the turn rather than blocking on wait. On a wake notice, inspect the existing run with native \`flow_inspect\`; handle gates and child questions with \`flow_control\` as described in the native contract. Start the next phase only after verifying the previous phase's committed success; carry the needed results and provenance into its task prompts (\`inputs\` binds only within a run). Do not start implementing inside this turn before the first run exists.
@@ -68,17 +67,16 @@ This mode runs through Flow. Write the dependency graph first and start it via C
   let tierInstruction = template === "ultrawork"
     ? ` Classify the task before creating the run: light is the default for known patterns and routine local changes, with no extra reviewer. Choose heavy only for new abstractions, security/auth, schema migrations, concurrency/state machines, cross-domain refactors, or an explicit user review request. Pass tier: "light" | "heavy" in the template object with the selected value. Light work still requires the implementer's real checks and evidence; heavy work earns review, same-session fixes and Delta-only re-review. Honor an explicit skip with review: false.`
     : ""
-  let taskInstruction = "<the user's task, verbatim>"
+  const taskInstruction = "<verbatim user task without the mode prefix (including plan in ulw plan), marker, enclosing command quotes or consumed options>"
   let optionsInstruction = template === "ultrawork" ? ', "tier": <"light" or "heavy", as classified above>' : ""
-  const directive = template === "ultrawork" && userText !== undefined ? parseUltraworkDirective(userText) : undefined
   if (directive && (directive.tier !== undefined || directive.review === false)) {
     tierInstruction = directive.review === false
       ? ' The user explicitly requested no review. Pass "review": false and omit reviewKind; this overrides tier-based review.'
       : directive.tier === "heavy"
         ? ' The user explicitly pinned heavy tier. Pass "tier": "heavy"; do not downgrade to light.'
         : ' The user explicitly pinned light tier. Pass "tier": "light" with no extra reviewer; omit review and reviewKind.'
-    tierInstruction += " Pass the cleaned task below verbatim, without the mode prefix or option tokens. The implementer still runs real checks and reports evidence."
-    taskInstruction = JSON.stringify(directive.task)
+    const count = args!.slice(0, -directive.task.length).trim().split(/\s+/).length
+    tierInstruction += ` After the mode prefix or marker, skip exactly ${count} leading option token(s) and surrounding whitespace. Pass the remaining user task verbatim, preserving internal whitespace and quotes. The implementer still runs real checks and reports evidence.`
     optionsInstruction = `${directive.tier ? `, "tier": "${directive.tier}"` : ""}${directive.review === false ? ', "review": false' : ""}`
   }
   return `<iolaus-mode-dag template="${template}">

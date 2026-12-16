@@ -79,23 +79,33 @@ export function modeMarker(mode: ModeName): string {
  */
 const MODE_ALIASES: ReadonlyArray<readonly [RegExp, ModeName]> = [
   [/^(?:mass[-\s]?ulw)(?=\s|$)/i, "mass-ulw"],
-  [/^(?:ulw[-\s]?plan)(?=\s|$)/i, "hyperplan"],
+  [/^ulw(?:-|\s+)?plan(?=\s|$)/i, "hyperplan"],
   [/^(?:ultrawork|ulw)(?=\s|$)/i, "ultrawork"],
 ]
 
-/** The mode a prompt's leading keyword selects, without the marker or command form. */
-export function modeKeyword(text: string): ModeName | undefined {
-  const head = text.trimStart().replace(/^"/, "").replace(/^\//, "")
-  for (const [pattern, mode] of MODE_ALIASES) {
-    if (pattern.test(head)) return mode
+export function directiveText(text: string): string {
+  const head = text.trim()
+  return head.startsWith('"') && head.endsWith('"') ? head.slice(1, -1).trim() : head
+}
+
+export function parseMode(text: string, enabled: readonly ModeName[] = MODE_NAMES) {
+  const head = directiveText(text)
+  const match = (name: ModeName, length: number) => enabled.includes(name)
+    ? { name, args: head.slice(length).trimStart() } : undefined
+  for (const mode of MODE_NAMES) {
+    const marker = modeMarker(mode)
+    if (head === marker || head.startsWith(`${marker}\n`)) return match(mode, marker.length)
+    if (head.startsWith(`/${mode}`) && (head.length === mode.length + 1 || /\s/.test(head[mode.length + 1]))) return match(mode, mode.length + 1)
   }
-  return undefined
+  const ultra = head.match(/^\/ultra(?=\s|$)/i)
+  if (ultra) return match("ultrawork", ultra[0].length)
+  const slash = head.startsWith("/") ? 1 : 0
+  for (const [pattern, mode] of MODE_ALIASES) {
+    const prefix = head.slice(slash).match(pattern)
+    if (prefix) return match(mode, slash + prefix[0].length)
+  }
 }
 
 export function explicitMode(text: string): ModeName | undefined {
-  const marker = MODE_NAMES.find((mode) => text.startsWith(`${modeMarker(mode)}\n`))
-  if (marker) return marker
-  const command = text.match(/^"?\/(ultrawork|hyperplan|team|mass-ulw)(?:\s|"|$)/)
-  if (command) return command[1] as ModeName
-  return modeKeyword(text)
+  return parseMode(text)?.name
 }

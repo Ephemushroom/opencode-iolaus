@@ -2,7 +2,7 @@ import { DagValidationError } from "./graph-error"
 import { validateDefinition } from "./graph"
 import { MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
-import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
+import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { planFormat } from "../config/plan-format"
@@ -43,7 +43,7 @@ export interface DagTemplateInput {
 
 export { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "./verdict"
 
-const REVIEW_INSTRUCTIONS = `You are the reviewer node of an Iolaus DAG. The upstream result is in <iolaus-dag-inputs>. Judge it against the task below. Be concrete: name each defect with where it is and what would fix it. End your reply with exactly one line, either "${REVIEW_VERDICT_PASS}" or "${REVIEW_VERDICT_FAIL}", followed by nothing else.`
+const REVIEW_INSTRUCTIONS = `Judge the upstream result against the task below. Name each defect with evidence, location and required fix.`
 
 /**
  * plan-review and goal-review start with one review. When the newest review settles
@@ -67,7 +67,7 @@ function planReview(input: DagTemplateInput, root: PlanRoot): { readonly nodes: 
   const loop: DagLoop = {
     review: "review", fix: "plan",
     executorPrompt: `Round {round}: the reviewer rejected the plan. Address every defect named in the review, rewrite the plan in ${root}/, and return the revised plan in full.\n\nTASK:\n${input.task}`,
-    reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the revised plan, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nTASK:\n${input.task}`,
+    reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: check the revised plan against each blocker the previous review cited.\n${standard}\n\nTASK:\n${input.task}`,
     ...DEFAULT_VERDICT_TOKENS,
     maxRounds: input.iterations ?? MAX_LOOP_ROUNDS,
     tail: gate ? ["approve", "execute"] : ["execute"],
@@ -89,7 +89,7 @@ function goalReview(input: DagTemplateInput): { readonly nodes: DagNodeDefinitio
   const loop: DagLoop = {
     review: "review", fix: "work",
     executorPrompt: `Round {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the verification again.\n\nGOAL:\n${input.task}`,
-    reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: this is the fixed work, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n${standard}\n\nGOAL:\n${input.task}`,
+    reviewerPrompt: `${REVIEW_INSTRUCTIONS}\n\nRound {round}: check the fixed work against each blocker the previous review cited.\n${standard}\n\nGOAL:\n${input.task}`,
     ...DEFAULT_VERDICT_TOKENS,
     maxRounds: input.iterations ?? MAX_LOOP_ROUNDS,
     ...(gate ? { tail: ["accept"] } : {}),
@@ -121,7 +121,7 @@ function ultrawork(input: DagTemplateInput): { readonly nodes: DagNodeDefinition
   const loop: DagLoop = {
     review: "review", fix: "work",
     executorPrompt: `${marker}\nRound {round}: the reviewer rejected the work. Fix every defect named in the review that lies inside this change's blast radius, re-run what the fix affected, and report the evidence again.\n\nGOAL:\n${input.task}`,
-    reviewerPrompt: reviewerPrompt("Round {round}: this is the fixed work, and the previous review is in the inputs. Review it fresh against the same standard; check each blocker the previous review cited.\n\n"),
+    reviewerPrompt: reviewerPrompt("Round {round}: check the fixed work against each blocker the previous review cited.\n\n"),
     ...DEFAULT_VERDICT_TOKENS,
     maxRounds: rounds,
     ...(gate ? { tail: ["accept"] } : {}),
@@ -146,14 +146,14 @@ function hyperplan(input: DagTemplateInput, root: PlanRoot): DagNodeDefinition[]
 
 REQUEST:
 ${input.task}`, dependsOn: [], maxAttempts: attempts })),
-    ...members.map((lane, i) => ({ id: attack[i], title: `Attack the others (${short(lane)})`, agent: lane, prompt: `Round 2. The other members' analyses are in <iolaus-dag-inputs>. Attack them ruthlessly: name every weak claim, missing risk, and unverified assumption, with the reason. Do not defend your own analysis here.
+    ...members.map((lane, i) => ({ id: attack[i], title: `Attack the others (${short(lane)})`, agent: lane, prompt: `Round 2. You are ${lane}, author of ${analyze[i]}. Critique only ${analyze.filter((_, j) => j !== i).join(", ")} in <iolaus-dag-inputs>. Label each criticism with its target analysis ID, weak claim, missing risk or unverified assumption, and reason.
 
 REQUEST:
 ${input.task}`, dependsOn: analyze, inputs: [{ node: "*" }], maxAttempts: attempts })),
-    ...members.map((lane, i) => ({ id: defend[i], title: `Defend the position (${short(lane)})`, agent: lane, prompt: `Round 3. The attacks are in <iolaus-dag-inputs>. For each attack on your position: defend it with evidence, refine it, or concede. End with the claims you still stand behind.
+    ...members.map((lane, i) => ({ id: defend[i], title: `Defend the position (${short(lane)})`, agent: lane, prompt: `Round 3. You are ${lane}. Your original position is ${analyze[i]} in <iolaus-dag-inputs>. For each attack targeting ${analyze[i]}: defend it with evidence, refine it, or concede. End with the claims you still stand behind.
 
 REQUEST:
-${input.task}`, dependsOn: attack, inputs: [{ node: "*" }], maxAttempts: attempts })),
+${input.task}`, dependsOn: attack, inputs: [{ node: analyze[i] }, { node: "*" }], maxAttempts: attempts })),
     { id: "distill", title: "Distill the positions", agent: "metis", prompt: `Distill the defended positions in <iolaus-dag-inputs> into a structured bundle for the planner: agreed facts, surviving risks, rejected approaches with reasons, open questions. Do not write the plan.
 
 REQUEST:
@@ -245,8 +245,12 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
   const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
   const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
   const reviewSessionMode = typed.reviewSessionMode ?? "same-session"
-  const instructions = reviewKind === "agent" ? "\nInspect actual files and diffs and run relevant checks rather than trusting the report alone."
-    + (typed.template === "team" ? " The integrate node built the integrated branch in its own worktree, named in its result. Inspect that integration branch/worktree rather than assuming the project root has uncommitted diffs." : "") : ""
+  const planning = typed.template === "plan-review" || typed.template === "hyperplan"
+  const instructions = reviewKind === "judge" ? "Judge only the supplied evidence." : planning
+    ? "Verify plan references with read-only file inspection. Do not run shell commands."
+    : "Inspect actual files and diffs and run relevant checks rather than trusting the report alone."
+    + (typed.template === "team" ? " The integrate node built the integrated branch in its own worktree, named in its result. Inspect that integration branch/worktree rather than assuming the project root has uncommitted diffs." : "")
+  const reviewPrompt = (body: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: ${planning ? "plan" : "implementation"}\n${instructions}\n${body}`
   const source = built.nodes.find((node) => node.id === "review")!.dependsOn[0]!
   const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
     if (!enabled && (node.dependsOn.includes("review") || node.id === "execute")) {
@@ -258,13 +262,13 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
     }
     if (node.id !== "review") return node
     const { kind, review, ...rest } = node
-    return { ...rest, ...(reviewKind === "agent" ? { review: true, sessionFrom: reviewSessionMode === "same-session" ? source : false } : { kind: "judge" }), prompt: node.prompt + instructions }
+    return { ...rest, ...(reviewKind === "agent" ? { review: true, sessionFrom: reviewSessionMode === "same-session" ? source : false } : { kind: "judge" }), prompt: reviewPrompt(node.prompt) }
   })
   const definition = { name: typed.name ?? `${typed.template}: ${typed.task.slice(0, 60)}`, maxParallel, nodes,
     ...(typed.baseRef !== undefined ? { baseRef: typed.baseRef } : {}),
     ...(typed.reference !== undefined ? { reference: typed.reference } : {}),
     ...(typed.directory !== undefined ? { directory: typed.directory } : {}),
-    ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: built.loop.reviewerPrompt.replace("Review it fresh against the same standard; ", "") + instructions } } : {}) }
+    ...(enabled && "loop" in built ? { loop: { ...built.loop, reuseSession: typed.fixSessionReuse !== false, deltaReview: true, stopOnRepeat: true, reviewerPrompt: reviewPrompt(built.loop.reviewerPrompt) } } : {}) }
   validateDefinition(definition)
   return definition
 }

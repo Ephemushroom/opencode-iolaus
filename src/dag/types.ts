@@ -262,6 +262,7 @@ export interface DagExecutionState {
   readonly turnMessageID?: string
   readonly receiptWatermark?: number
   readonly claimNudges?: number
+  readonly verdictCorrectionReserved?: true
   readonly claimNudge?: { readonly messageID: string; readonly phase: "reserved" | "admitted" | "unresolved" }
   readonly handoff?: {
     readonly sourceNodeID: string

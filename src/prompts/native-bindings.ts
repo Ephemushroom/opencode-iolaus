@@ -11,9 +11,10 @@ export const FLOW_OWNER_NOTICES = `Completion, failure, gates (\`waiting_approva
 
 On a child question, inspect it with \`flow_inspect({run_id, node_id})\` first. If already answered, do nothing. Otherwise use \`flow_control\` with \`action: "reply"\`, \`run_id\`, \`node_id\`, \`question_id\`, and \`answer\`. Answer from established context when possible; otherwise prefer the native \`question\` tool (when available) over plain-text prose to ask the user, then relay their answer via \`flow_control\` with \`action: "reply"\`. The user can also answer directly in the TUI. A reply resumes the same child session; it is not steering or a retry.`
 
-const DELEGATION = `Use the task ladder: L0 Trivial stays direct; L1 Light defaults to one subagent or a review-free Flow when coordination pays; L2 Heavy earns opt-in review and a Delta-only fix loop; L3 Spec / Multi-repo uses the user's /start-work or /team with integrated review and human acceptance. Templates accept review: false to omit review and its loop, or tier: "light" | "heavy" to select review-free versus reviewed work. Honor an explicit request to skip review. Automatic verification and the implementer's actual tests are the default evidence for light work.
+const DEFAULT_LADDER = `Use the task ladder: L0 Trivial stays direct; L1 Light defaults to one subagent or a review-free Flow when coordination pays; L2 Heavy earns opt-in review and a Delta-only fix loop; L3 Spec / Multi-repo uses the user's /start-work or /team with integrated review and human acceptance. Templates accept review: false to omit review and its loop, or tier: "light" | "heavy" to select review-free versus reviewed work. Honor an explicit request to skip review. Automatic verification and the implementer's actual tests are the default evidence for light work.
 
-Call subagent({agent, description, prompt, sessionID?}) for a standalone delegation. Choose an advertised agent by its description, supply a self-contained brief, and ask it to load relevant skills with native skill({id}); listing a skill does not load it. Continue only your native child with its returned sessionID, never a scheduler-owned Flow session. Planned Flow follow-ups may set sessionFrom to a settled upstream agent node, with dependsOn ordering; keep consumers sequential and inspect provenance for reuse or fresh fallback. For unrelated work, start a new Flow or native child with complete context.
+`
+const DELEGATION = `Call subagent({agent, description, prompt, sessionID?}) for a standalone delegation. Choose an advertised agent by its description, supply a self-contained brief, and ask it to load relevant skills with native skill({id}); listing a skill does not load it. Continue only your native child with its returned sessionID, never a scheduler-owned Flow session. Planned Flow follow-ups may set sessionFrom to a settled upstream agent node, with dependsOn ordering; keep consumers sequential and inspect provenance for reuse or fresh fallback. For unrelated work, start a new Flow or native child with complete context.
 
 Agent review nodes (review: true or loop.review) default to unambiguous upstream agent session reuse. All template agent reviews default to reviewSessionMode: "same-session", including tier: "heavy", hyperplan and team. Set sessionFrom: false on a custom node or reviewSessionMode: "fresh" on a template to force an independent fresh review. Cross-directory reuse uses host session.move; tools run in the target directory, while worktree: true targets stay isolated/fresh. Parallel fan-in and conflicting inferred borrowers remain fresh; explicit sources must be ordered. Reuse may fall back to a fresh session when context limits are hit or the host cannot safely reuse it; inspect provenance. Scheduled Flow children cannot call session.move themselves: use absolute paths, shell workdir, or authored node directory/reference.
 
@@ -23,7 +24,7 @@ Use native subagent for a self-contained task or parallel independent lookups re
 
 Use exact advertised agent IDs. A primary may target its own primary or lower-tier agents; lower-tier children cannot invoke a primary. Atlas tickets require the user's top-level /start-work and validated plan. Omit model to inherit a configured lane and fallback chain; unconfigured lanes fail admission. Explicit model overrides use provider/model[#variant], never an authored fallbackModels field. Model-only drift may retry fresh on the lane, but steered, answered, rescued or ambiguously admitted work is not replayed that way.
 
-Prefer \`stages\`: nested arrays run in parallel; later stages depend on and bind the preceding stage unless they supply \`after\` or \`dependsOn\` (gates do not auto-bind). \`after\` adds order and result bindings; \`dependsOn\` sets order only. Explicit \`inputs\` overrides auto-binding; \`inputs: false\` suppresses it. Bind one upstream with \`inputs: [{"node": "<id>"}]\`, or all upstream producers with \`inputs: [{"node": "*"}]\`. Results arrive in \`<iolaus-dag-inputs>\` with producer, agent, model, attempt and child sessionID provenance.
+Prefer \`stages\`: nested arrays run in parallel; later stages depend on and bind the preceding stage unless they supply \`after\` or \`dependsOn\` (gates do not auto-bind). \`after\` adds order and result bindings; \`dependsOn\` sets order only. Explicit \`inputs\` overrides auto-binding; \`inputs: false\` suppresses it. Bind one upstream with \`inputs: [{"node": "<id>"}]\`, or all direct dependencies with \`inputs: [{"node": "*"}]\`. Results arrive in \`<iolaus-dag-inputs>\` with producer, agent, model, attempt and child sessionID provenance.
 
 For conditional branches, \`when\` tests settled upstream payloads, e.g. \`{"node": "<dependency>", "field": "text", "includes": "PASS"}\`; it also accepts \`equals\`, \`matches\`, \`exists\` and \`all\`/\`any\`/\`not\`. False skips the node without blocking dependents; bound input is null with status skipped. Ask producers for stable verdict tokens. Insert a human checkpoint with shorthand \`gate\` or a raw \`kind: "gate"\` node with its prompt and dependencies.
 
@@ -53,19 +54,31 @@ const SUBAGENT_ONLY = `Call subagent({agent, description, prompt, sessionID?}) f
 
 `
 
-export type ToolAccess = "standard" | "planner" | "read-only" | "media"
+export type ToolAccess = "standard" | "planner" | "read-only" | "media" | "planning" | "atlas-read"
 
-export function nativeBindings(delegate: DelegationContract = true, access: ToolAccess = "standard"): string {
+export type ExecutionProfile = "owner" | "flow-worker" | "native-worker" | "goal-owner" | "planner" | "planning-consult" | "reviewer" | "atlas-ticket" | "atlas-orchestrator" | "atlas-unbound" | "specialist"
+
+export function nativeBindings(delegate: DelegationContract = true, access: ToolAccess = "standard", profile?: ExecutionProfile, routing = false): string {
   if (access === "media") return `<iolaus-native-contract>
 Use only native \`read\` for files. Report unsupported formats and unavailable inputs to your caller.
 </iolaus-native-contract>`
   const interrupt = access === "standard" ? "For your own unneeded native subagent, use `tools.opencode.session.interrupt({sessionID})` only when exposed and permitted.\n\n" : ""
-  const delegation = delegate === true || delegate === "full" ? DELEGATION + interrupt : delegate === "subagent-only" ? SUBAGENT_ONLY : ""
+  if (access === "atlas-read") return `<iolaus-native-contract>
+Use read/glob/grep for inspection. Do not edit, run shell, delegate, start another run or steer work here.${profile === "atlas-orchestrator" ? `\n${FLOW_OWNER_NOTICES}` : ""}
+</iolaus-native-contract>`
+  const full = delegate === true || delegate === "full"
+  const delegation = !full && delegate !== "subagent-only" ? ""
+    : full && (!profile || profile === "owner") ? (routing ? "" : DEFAULT_LADDER) + DELEGATION + interrupt
+    : delegate === "subagent-only" || access !== "standard" ? SUBAGENT_ONLY
+    : `Use subagent({agent, description, prompt, sessionID?}) only for independent scoped work. Include constraints and evidence needed, collect the result, and continue only your own native child by sessionID. A deep-low escalation request needs your decision; native calls never rerun automatically.\n\n${interrupt}`
+  if (access === "planning") return `<iolaus-native-contract>
+${delegation}Research only: use read/glob/grep, advertised read-only search tools and applicable skills. Return evidence without editing or running shell commands.
+</iolaus-native-contract>`
   if (access === "read-only") return `<iolaus-native-contract>
 ${delegation}Use native read/glob/grep and read-only shell inspection. Discover available tools through execute. When listed, use tools.ast_grep.search for code structure, tools.gh for read-only repository research and tools.context7 for library documentation. Use skill({id}) for applicable installed guidance. Report missing access rather than changing files or remote state.
 </iolaus-native-contract>`
   if (access === "planner") return `<iolaus-native-contract>
-${delegation}Use native read/glob/grep, advertised Code Mode search tools and installed skills for research. Use the available edit tools only for the planning artifacts allowed by your role. The planning contract limits the general Flow guidance above.
+${delegation}Use native read/glob/grep, advertised Code Mode search tools and installed skills for research. Use the available edit tools only for the planning artifacts allowed by your role.${profile === "planner" ? `\nUse tools.flow.template for hyperplan or tools.flow.start for read-only research with dependencies. Report the run_id and remain available.\n${FLOW_OWNER_NOTICES}` : ""}
 </iolaus-native-contract>`
   return `<iolaus-native-contract>
 This is Iolaus on OpenCode 2. Follow your assigned role and use tools according to the current host schemas and this contract.

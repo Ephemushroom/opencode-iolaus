@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { Cause, Deferred, Effect, Exit, Scope } from "effect"
 import { DagRunnerError, DagValidationError, errorMessage } from "./errors"
 import { clearInferredSessionReuse, isGate, resolveDefaultSessionReuse, validateDefinition } from "./graph"
-import { growLoop, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
+import { classifyReview, growLoop, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
+import { correctionPrompt, STRICT_REVIEW_MARKER, strictReviewText } from "./verdict"
 import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
 import { DagStore, sameRunRevision, type ListRunsOptions, type QuestionMutation } from "./store"
@@ -15,7 +16,7 @@ import { createRunCommit, type RunEvent } from "./commit"
 import { acceptGrowth, activeCount, advanceFrontier, blockDownstream, proposeGrowth, statusChange } from "./frontier"
 import { activeExecution, activeQuestion, matchesQuestion, resumeQuestionNode as resumeQuestion, sameExecution, terminal, updateNode as changeNode } from "./execution-state"
 import { buildInputs } from "./inputs"
-import { closedRecovery, decideSettlement, executionRequests as requestsForExecution, replyText, ESCALATE_LINE, type RescueLookup, type SettlementOutcome } from "./settlement"
+import { closedRecovery, decideSettlement, executionRequests as requestsForExecution, replayRestrictions, replyText, ESCALATE_LINE, type RescueLookup, type SettlementOutcome } from "./settlement"
 import { createKeyedLock } from "../shared/keyed-lock"
 import { assertPlanPath, HIDDEN_PLANS, planRoot, planSlug } from "../config/plan-root"
 import { resolveDirectories, type DagReference } from "./directory"
@@ -43,7 +44,7 @@ export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string; 
 export interface DagController {
   planTargets?(runID: string): readonly PlanTargetManifest[]
   readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>
-  readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; ownerProject: string; owned: boolean; directoryDrift?: string } | undefined>
+  readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; ownerProject: string; owned: boolean; directoryDrift?: string; canEscalate?: boolean } | undefined>
   readonly recordTurnDelivery: (identity: DagChildIdentity, messageID: string, deliveredAt: number) => Effect.Effect<void>
   readonly turnDeliveredAt: (turn: DagTurnIdentity) => number | undefined
   readonly ask: (input: DagAsk) => Effect.Effect<DagQuestion, DagValidationError>
@@ -520,6 +521,33 @@ export function createDagController(options: DagControllerOptions): DagControlle
       }
       outcome = Exit.succeed({ ...value, ...(summary ? { receipt: summary } : {}), git: gitSnapshot(value.ref.directory ?? node.definition.directory ?? current.definition.directory ?? options.directory) })
     }
+    if (Exit.isSuccess(outcome) && live.definition.prompt.startsWith(STRICT_REVIEW_MARKER)
+      && classifyReview(live, current.definition) && !questionFor(runID, live)) {
+      const value = outcome.value
+      const text = replyText(value.payload)
+      // Empty model replies retain the normal fallback/continuation path.
+      if (value.payload !== null && text?.trim() !== "" && !strictReviewText(text ?? "")) {
+        let corrected: string | undefined
+        const escalationRequested = live.definition.agent === "deep-low" && text && ESCALATE_LINE.test(text)
+        if (!escalationRequested && runner.correctVerdict && text && text.length <= 16_384) {
+          // Reserve before I/O so recovery never replays a formatter call.
+          const reserved = yield* locked(runID, Effect.sync(() => retryConflict(() => {
+            const latest = store.getRun(runID)
+            const target = activeExecution(latest, node)
+            if (!latest || !target?.runtime || target.runtime.verdictCorrectionReserved || questionFor(runID, target)) return false
+            if (executionRequests(runID, target).some((request) => request.state === "reserved" || request.state === "unresolved")) return false
+            save(updateNode(latest, nodeID, (record) => ({ ...record, runtime: { ...target.runtime!, verdictCorrectionReserved: true } })))
+            return true
+          })))
+          if (reserved) {
+            const answer = yield* Effect.exit(runner.correctVerdict(live.definition, correctionPrompt(text)).pipe(Effect.timeoutOption("30 seconds")))
+            if (Exit.isSuccess(answer) && answer.value._tag === "Some") corrected = strictReviewText(text, answer.value.value)
+          }
+        }
+        outcome = Exit.succeed(corrected ? { ...value, payload: typeof value.payload === "object" && !Array.isArray(value.payload) ? { ...value.payload, text: corrected } : corrected }
+          : { ...value, invalidVerdict: true })
+      }
+    }
     yield* settle(runID, nodeID, node, outcome)
     yield* schedule(runID)
   })
@@ -719,8 +747,11 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const found = activeChild(identity)
       if (!found) return Effect.succeed(undefined)
       const owned = found.ownerProject === project
-      const question = store.questions(identity.runID, identity.nodeID, !owned).findLast((item) => matchesQuestion(found.node, item))
-      return Effect.succeed({ ...found, node: question ? { ...found.node, question } : found.node, owned })
+      const questions = store.questions(identity.runID, identity.nodeID, !owned)
+      const question = questions.findLast((item) => matchesQuestion(found.node, item))
+      const canEscalate = found.node.definition.agent === "deep-low" && Boolean(options.defaultModel?.("deep-high")) &&
+        replayRestrictions(found.node, store.steering(identity.runID, !owned), questions).canEscalate
+      return Effect.succeed({ ...found, node: question ? { ...found.node, question } : found.node, owned, canEscalate })
     }),
     guardChildTool: (identity, messageID, tool, callID) => Effect.suspend(() => {
       const owner = ownerController(identity)

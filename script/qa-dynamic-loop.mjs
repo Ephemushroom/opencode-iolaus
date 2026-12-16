@@ -59,14 +59,14 @@ const mock = http.createServer(async (request, response) => {
     const outputs = input.filter((entry) => /^(function|custom_tool)_call_output$/.test(entry.type ?? "")).map((entry) => entry.output)
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
     const first = users[0] ?? ""
-    const task = users.findLast((text) => /QA_LOOP_CHILD:|You are the reviewer node|Inspect the work and review history across rounds/.test(text)) ?? first
+    const task = users.findLast((text) => /QA_LOOP_CHILD:|<iolaus-review-verdict>|Inspect the work and review history across rounds/.test(text)) ?? first
     // A session child's inputs arrive as the iolaus.dag.inputs instruction entry in the system context, not in its task.
     const system = input.filter((entry) => entry.role === "developer" || entry.role === "system").map((entry) => typeof entry.content === "string" ? entry.content : entry.content.map((part) => part.text).join("\n")).join("\n")
     const inputsContext = [...system.matchAll(/<context key="iolaus\.dag\.inputs">\n<iolaus-dag-inputs>\[[\s\S]*?<\/iolaus-dag-inputs>\n<\/context>/g)].at(-1)?.[0]
     if (inputsContext && !inputsSample) inputsSample = inputsContext
     const owner = first.includes("QA_LOOP_OWNER") && !first.includes("Here is the first message")
     const marker = task.match(/QA_LOOP_CHILD:([a-z-]+)/)?.[1]
-    const reviewer = marker?.startsWith("review-") || task.includes("You are the reviewer node")
+    const reviewer = marker?.startsWith("review-") || task.includes("<iolaus-review-verdict>")
     const notice = owner && users.findLast((text) => /^Iolaus Flow notice /.test(text))
     const continuation = task.includes("Inspect the work and review history across rounds")
     const record = { scenario: active?.name, owner, marker, reviewer, continuation, tools, outputs, notice,

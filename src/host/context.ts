@@ -5,9 +5,12 @@ import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { Options } from "../config/options"
-import { CATEGORY_DESCRIPTIONS, agentName, categoryName, explicitMode, type AgentName } from "../prompts/catalog"
+import { CATEGORY_DESCRIPTIONS, agentName, categoryName, type AgentName } from "../prompts/catalog"
+import { parseCommand } from "../roles/command"
 import { agentMarker, categoryMarker } from "./registration"
 import { delegationContractFor, toolAccessFor } from "./permissions"
+import { executionProfile } from "./execution-profile"
+import type { RoleRecord } from "../roles/guard"
 import { bindNative, renderAgent, renderCategory, renderMode } from "../prompts/render"
 import { EXPLORE_PROMPT_METADATA } from "../prompts/agents/specialists/explore"
 import { LIBRARIAN_PROMPT_METADATA } from "../prompts/agents/specialists/librarian"
@@ -76,7 +79,7 @@ const SPECIALIST_METADATA: Partial<Record<AgentName, AgentPromptMetadata>> = {
 
 export function composeContext(
   event: SessionContext,
-  ctx: { agent: Pick<Context["agent"], "list">; skill: Pick<Context["skill"], "list">; session: Pick<Context["session"], "get">; flowChild?: FlowChildContext },
+  ctx: { agent: Pick<Context["agent"], "list">; skill: Pick<Context["skill"], "list">; session: Pick<Context["session"], "get">; flowChild?: FlowChildContext; role?: RoleRecord },
   options: Options,
   home?: string | IolausHome,
   planOwner?: (sessionID: string, runID?: string, nodeID?: string) => Effect.Effect<{ directory: string; root: PlanRoot } | undefined>,
@@ -98,12 +101,14 @@ export function composeContext(
   const role = index === -1 ? undefined : name ?? category
   const delegation = role && delegationContractFor(role)
   // A native child's task can begin with a mode keyword, even without scheduler metadata.
-  const mode = scheduledChild || (role && delegation !== "full") ? undefined : explicitMode(userText)
-  const selectedMode = mode && options.modes.includes(mode) ? mode : undefined
+  const command = session && isTopLevel(session) && !scheduledChild && (!role || delegation === "full")
+    ? parseCommand(userText, options.modes) : undefined
+  const selectedMode = command?.name === "goal" || command?.name === "start-work" ? undefined : command?.name
   if (index === -1 && !selectedMode && !scheduledChild) return
   const appendChildContract = () => {
     if (scheduledChild) event.system.push({ type: "text", text: flowChildContract({
       askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion, directoryDrift: ctx.flowChild?.directoryDrift, deepLow: category === "deep-low",
+      canEscalate: ctx.flowChild?.canEscalate,
     }) })
   }
   const owner = planOwner && typeof metadata?.iolaus_dag_run === "string" && typeof metadata.iolaus_dag_node === "string"
@@ -124,16 +129,23 @@ export function composeContext(
     return
   }
   const model = `${event.model.providerID}/${event.model.id}`
+  const profile = role && executionProfile(role, session, ctx.role, scheduledChild, !!owner, !!ctx.flowChild?.review)
+  const access = profile === "atlas-unbound" || profile === "atlas-orchestrator" ? "atlas-read"
+    : role === "multimodal-looker" ? "media" : profile === "planning-consult" ? "planning"
+    : profile === "reviewer" ? "read-only" : role && toolAccessFor(role)
   if (category && index !== -1) {
-    event.system[index] = { type: "text", text: bindNative(renderCategory(category, model), homeText, { delegation, access: toolAccessFor(category) }) }
-    trace("iolaus.agent.rendered", { agent: category, kind: "category", model, sessionID: event.sessionID })
+    event.system[index] = { type: "text", text: bindNative(renderCategory(category, model, scheduledChild, profile), homeText, { delegation, access, profile }) }
+    trace("iolaus.agent.rendered", { agent: category, kind: "category", model, profile, sessionID: event.sessionID })
   } else if (name && index !== -1) {
-    const [agents, skills] = yield* Effect.all([ctx.agent.list(), ctx.skill.list()], { concurrency: 2 }).pipe(Effect.orDie)
-    const lanes = agents.data.filter((agent) => categoryName(String(agent.id)) !== undefined)
+    const catalogs = name === "sisyphus" || name === "hephaestus"
+      ? yield* Effect.all([ctx.agent.list(), ctx.skill.list()], { concurrency: 2 }).pipe(Effect.orDie) : undefined
+    const agents = catalogs?.[0].data ?? []
+    const skills = catalogs?.[1]
+    const lanes = agents.filter((agent) => !agent.hidden && agent.mode !== "primary" && categoryName(String(agent.id)) !== undefined)
     const prompt = renderAgent(name, {
-      model,
+      model, profile, atlasNode: typeof metadata?.iolaus_dag_node === "string" ? metadata.iolaus_dag_node : undefined,
       planRoot: root ?? "<unavailable plan directory>",
-      agents: agents.data.filter((agent) => agent.mode !== "primary" && !agent.hidden && categoryName(String(agent.id)) === undefined).map((agent) => {
+      agents: agents.filter((agent) => agent.mode !== "primary" && !agent.hidden && categoryName(String(agent.id)) === undefined).map((agent) => {
         const specialist = agentName(String(agent.id))
         return {
           name: String(agent.id), description: agent.description ?? "",
@@ -144,24 +156,26 @@ export function composeContext(
         const lane = categoryName(String(agent.id))!
         return { name: lane, description: CATEGORY_DESCRIPTIONS[lane], ...(agent.model ? { model: `${agent.model.providerID}/${agent.model.id}` } : {}) }
       }),
-      skills: skills.data.filter((skill) => skill.autoinvoke !== false).map((skill) => ({
+      skills: skills?.data.filter((skill) => skill.autoinvoke !== false).map((skill) => ({
         name: skill.id, description: skill.description ?? "", location: skillLocation(skill.path, skills.location.directory),
       })),
       tools: categorizeTools(Object.keys(event.tools)),
     })
-    const contract = name === "prometheus" && root ? plannerContract(root) : ROLE_CONTRACTS[name]
-    const routing = name === "sisyphus" && !selectedMode && FLOW_INSPECT_TOOL in event.tools &&
-      !scheduledChild && session !== undefined && isTopLevel(session)
-    event.system[index] = { type: "text", text: bindNative(contract ? `${prompt}\n\n${contract}` : prompt, homeText, { routing, delegation, access: toolAccessFor(name) }) }
-    trace("iolaus.agent.rendered", { agent: name, model, sessionID: event.sessionID })
+    const contract = name === "prometheus" && root ? plannerContract(root, profile !== "planner")
+      : profile === "goal-owner" || profile === "atlas-orchestrator" ? ROLE_CONTRACTS[name] : undefined
+    const body = name === "atlas" && !contract ? `<iolaus-atlas>\n${prompt}\n</iolaus-atlas>` : prompt
+    const routing = profile === "owner" && !selectedMode && FLOW_INSPECT_TOOL in event.tools
+    event.system[index] = { type: "text", text: bindNative(contract ? `${body}\n\n${contract}` : body, homeText, { routing, delegation, access, profile }) }
+    trace("iolaus.agent.rendered", { agent: name, model, profile, sessionID: event.sessionID })
   }
   if (selectedMode) {
     const removed = dropNativeDefaultPrompt(event.system)
     const instruction = modeDagInstruction(selectedMode, userText, root)
-    const prompt = `${renderMode(selectedMode, model, name, root)}${instruction ? `\n\n${instruction}` : ""}`
-    event.system.push({ type: "text", text: index === -1 ? bindNative(prompt, homeText) : prompt })
     const directive = selectedMode === "ultrawork" ? parseUltraworkDirective(userText) : undefined
-    trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
+    const empty = !(directive?.task ?? command?.args)
+    const prompt = empty ? instruction! : `${renderMode(selectedMode, model, name, root)}${instruction ? `\n\n${instruction}` : ""}`
+    event.system.push({ type: "text", text: index === -1 ? bindNative(prompt, homeText) : prompt })
+    trace("iolaus.mode.rendered", { mode: selectedMode, model, sessionID: event.sessionID, nativePromptRemoved: removed, dag: !empty && instruction ? DAG_MODE_TEMPLATES[selectedMode] : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   }
   appendChildContract()
   })

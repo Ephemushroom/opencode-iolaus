@@ -240,6 +240,7 @@ export function buildGpt55HephaestusPrompt(
   const categorySkillsGuide = buildCategorySkillsDelegationGuide(
     availableCategories,
     availableSkills,
+    { worker: true },
   )
   const delegationTable = buildDelegationTable(
     availableAgents.filter((agent) =>

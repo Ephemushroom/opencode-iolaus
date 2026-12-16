@@ -92,16 +92,16 @@ const server = http.createServer(async (req, res) => {
      let text = "IOLAUS_QA_DONE"
      if (active.template === "ultrawork" && messageText.includes("Inspect the work and review history across rounds")) {
        text = "Focus the final fix on scenario 3 evidence.\nDECISION: CONTINUE"
-     } else if (active.template === "ultrawork" && messageText.includes("You are the reviewer node")) {
-       // Scripted loop: round 0 and round 1 fail, round 2 passes.
+     } else if (active.template === "ultrawork" && messageText.includes("<iolaus-review-verdict>")) {
+       // Scripted loop: rounds 1 and 2 fail, round 3 passes.
        call = undefined
-        text = messageText.includes("Round 2:") ? "All scenarios verified.\nVERDICT: PASS" : messageText.includes("Round 1:") ? "Scenario 3 lacks evidence.\nVERDICT: FAIL" : "Scenario 2 lacks evidence.\nVERDICT: FAIL"
+        text = messageText.includes("Round 3:") ? "All scenarios verified.\nVERDICT: PASS" : messageText.includes("Round 2:") ? "Scenario 3 lacks evidence.\nVERDICT: FAIL" : "Scenario 2 lacks evidence.\nVERDICT: FAIL"
      } else if (active.template === "ultrawork" && (messageText.includes("Achieve this goal end to end") || messageText.includes("the reviewer rejected the work"))) {
-       call = undefined; text = messageText.includes("Round 2:") ? "IOLAUS_ULTRAWORK_FIX2" : messageText.includes("Round 1:") ? "IOLAUS_ULTRAWORK_FIX1" : "IOLAUS_ULTRAWORK_WORK"
-     } else if (active.template && messageText.includes("You are the reviewer node")) {
+       call = undefined; text = messageText.includes("Round 3:") ? "IOLAUS_ULTRAWORK_FIX2" : messageText.includes("Round 2:") ? "IOLAUS_ULTRAWORK_FIX1" : "IOLAUS_ULTRAWORK_WORK"
+     } else if (active.template && messageText.includes("<iolaus-review-verdict>")) {
        // Scripted reviewer: first review fails, the re-review passes.
        call = undefined
-       text = /this is the revised plan/i.test(messageText) ? "Looks right.\nVERDICT: PASS" : "Step 2 has no verification.\nVERDICT: FAIL"
+       text = messageText.includes("Round 2:") ? "Looks right.\nVERDICT: PASS" : "Step 2 has no verification.\nVERDICT: FAIL"
      } else if (active.template && (messageText.includes("Write the work plan") || /the reviewer rejected the plan/i.test(messageText))) {
        call = undefined; text = /the reviewer rejected the plan/i.test(messageText) ? "IOLAUS_PLAN_V2" : "IOLAUS_PLAN_V1"
      } else if (active.template && messageText.includes("Execute the approved plan")) {
@@ -531,7 +531,7 @@ try {
          assert.ok(commanding, "commanding session's system prompt lacks the mode DAG instruction")
          const children = captured.filter((r) => JSON.parse(r.input).some((item) => item?.type === "message" && JSON.stringify(item).includes("<iolaus-dag-child>")))
          assert.ok(children.length >= 3, `DAG worker children were not prompted with the child marker (${children.length})`)
-         assert.ok(children.every((r) => !r.instructions.includes("<iolaus-mode-dag")), "a DAG worker child was told to create another run")
+         assert.ok(children.every((r) => !/<iolaus-mode-dag|<Iolaus_Flow>|tools\.flow\.start\(/.test(r.instructions.split("# Code Mode")[0])), "a DAG worker child was told to create another run")
           assert.ok(children.every((r) => !r.instructions.includes("<ultrawork-mode>") && r.instructions.includes("<iolaus-flow-child>")), "DAG worker children inherited the owner mode or lacked the child contract")
          const order = traces.filter((t) => t.event === "iolaus.dag.node.completed").map((t) => t.nodeID)
           assert.deepEqual(order, ["work", "review", "work1", "review1", "review-judge", "work2", "review2"], `loop rounds ran out of order: ${order}`)
@@ -548,7 +548,7 @@ try {
           const work = texts.find((t) => t.includes("Achieve this goal end to end"))
          assert.ok((work ?? "").includes("<iolaus-mode:ultrawork>"), "work child prompt lacks the ultrawork marker")
          assert.ok(traces.some((t) => t.event === "iolaus.mode.rendered" && t.dag === "ultrawork"), "commanding session did not render the DAG instruction")
-         const fix2 = texts.find((t) => t.includes("Round 2: the reviewer rejected"))
+         const fix2 = texts.find((t) => t.includes("Round 3: the reviewer rejected"))
           assert.ok(fix2 && fix2.includes("IOLAUS_ULTRAWORK_FIX1") && fix2.includes("Scenario 3 lacks evidence"), "work2 prompt lacks the previous fix and review inputs")
           assert.ok(fix2.includes("Focus the final fix on scenario 3 evidence"), "work2 lacks continuation judge guidance")
          if (scenario.gateless) {

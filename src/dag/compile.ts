@@ -2,10 +2,9 @@ import { DagValidationError, validateDefinition } from "./graph"
 import { MAX_LOOP_ROUNDS } from "./loop"
 import { flowInputSchema, parseFlowSchema } from "./flow-schema"
 import type { DagDefinition, DagNodeDefinition } from "./types"
-import { DEFAULT_VERDICT_TOKENS, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "./verdict"
+import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "./verdict"
 
-const verdictContract = `End with exactly one final line: "${REVIEW_VERDICT_PASS}" or "${REVIEW_VERDICT_FAIL}".`
-const inspection = "Inspect actual files and diffs and run relevant checks rather than trusting the report alone."
+const inspection = "Inspect actual files rather than trusting the report alone. In planning sessions use read-only inspection without shell commands; otherwise inspect diffs and run relevant checks."
 
 export function compileFlowInput(raw: unknown): DagDefinition {
   const input = parseFlowSchema(flowInputSchema, raw)
@@ -53,9 +52,10 @@ export function compileFlowInput(raw: unknown): DagDefinition {
     const dependencies = review.target !== undefined ? [review.target] : candidates
     if (!dependencies.length) throw new DagValidationError("Review requires a non-gate target")
     reviewID = review.id ?? "review"
-    let prompt = review.prompt ?? `Review the upstream work against its task. Report blockers first, with concrete evidence and required fixes. ${verdictContract}`
-    if (!prompt.includes(REVIEW_VERDICT_PASS) || !prompt.includes(REVIEW_VERDICT_FAIL)) prompt += `\n\n${verdictContract}`
-    if (mode === "agent") prompt += `\n\n${inspection}`
+    const tasks = dependencies.map((id) => `Target ${id}:\n${nodes.find((node) => node.id === id)!.prompt}`).join("\n\n")
+    const header = `${STRICT_REVIEW_CONTRACT}\nReview intent: general work`
+    const criteria = `Check the upstream results against the original tasks below, including scope and acceptance criteria. Report blockers first, with concrete evidence and required fixes. ${mode === "agent" ? inspection : "Judge only the supplied evidence."}\n\n${review.prompt ? review.prompt + "\n\n" : ""}${tasks}`
+    const prompt = `${header}\n${criteria}`
     nodes.push({ id: reviewID, title: review.title ?? "Review", agent: review.agent ?? "momus", prompt,
       dependsOn: dependencies, inputs: [{ node: "*" }],
       ...(mode === "judge" ? { kind: "judge" } : { review: true, ...(review.session === "fresh" ? { sessionFrom: false } : {}) }),
@@ -66,8 +66,8 @@ export function compileFlowInput(raw: unknown): DagDefinition {
     })
     if (rounds > 1) definition = { ...definition, loop: {
       review: reviewID, fix: target!, maxRounds: rounds, ...DEFAULT_VERDICT_TOKENS,
-      executorPrompt: review.fixPrompt ?? "Round {round}: fix every in-scope blocker from the previous review, run affected checks, and report the evidence.",
-      reviewerPrompt: `Round {round}: inspect the prior blockers and the changed work only.\n\n${prompt}`,
+      executorPrompt: `Round {round}: ${review.fixPrompt ?? (nodes.find((node) => node.id === target)?.kind === "judge" ? "Revise the answer using the supplied evidence and prior blockers." : "Fix every in-scope blocker from the previous review, run affected checks, and report the evidence.")}\n\n${tasks}`,
+      reviewerPrompt: `${header}\nRound {round}: reassess the revised work and prior blockers.\n${criteria}`,
       reuseSession: true, deltaReview: review.deltaReview !== false, stopOnRepeat: review.stopOnRepeat !== false,
       ...(review.fixModel !== undefined ? { fixModel: review.fixModel } : {}),
     } }

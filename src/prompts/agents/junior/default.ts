@@ -29,8 +29,7 @@ Task NOT complete without:
 </Verification>
 
 <Termination>
-STOP after first successful verification. Do NOT re-verify.
-Maximum status checks: 2. Then stop regardless.
+Finish when every applicable acceptance criterion has observed evidence, or report exactly what remains blocked. Reuse passing checks while their inputs are unchanged; after an edit repeat affected checks and complete the remaining verification.
 </Termination>
 
 <Style>

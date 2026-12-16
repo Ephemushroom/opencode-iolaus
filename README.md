@@ -91,6 +91,8 @@ Iolaus organizes top-level work into three workflows executed by four primary ag
 
 Bare `heavy` / `light` only apply immediately after the mode prefix when followed by a task; phrases like `ulw fix heavy query` preserve those words as task text.
 
+`/ulw plan <request>` selects Hyperplan, like `ulw plan <request>`. Supply a plan name with bare `ulw-execute`. A mode without a task asks for one. Long goals retain the original and all subsequent updates; if a continuation shows a shortened preview, `get_goal` returns the full objective.
+
 ### Role Boundaries (Enforced in Code)
 
 - **Sisyphus**: General coordinator owning `/ultrawork` and `/mass-ulw`. In `/mass-ulw`, Sisyphus authors explicit multi-phase dependency graphs via `tools.flow.start`, starting one phase at a time after prior phases settle.
@@ -167,13 +169,14 @@ await tools.flow.start({
 
 ### Reliability, Reviews & Efficiency
 
-- **Dynamic Review Loops**: Reviewed runs start with one review and dynamically append fix + review rounds on `VERDICT: FAIL` (1–3 rounds via `iterations` / `maxRounds`). Consecutive identical blocker signatures stop early (`same_failure_signature`). After round 2 fails, a lightweight continuation judge must emit `DECISION: CONTINUE` (rather than `DECISION: STOP`) to unlock round 3; later reviews receive Delta-only re-review instructions and git state anchors.
+- **Review decisions**: New template, shorthand and `/start-work` reviews require a standalone final `VERDICT: PASS` or `VERDICT: FAIL`. A single text-only formatting pass can confirm an explicit decision. Missing or ambiguous decisions fail the node with `invalid_verdict` instead of advancing to a gate. Historical runs and custom loop tokens retain their existing rules.
+- **Dynamic Review Loops**: Reviewed runs start with one review and dynamically append fix + review rounds on `VERDICT: FAIL` (1–3 rounds via `iterations` / `maxRounds`). Consecutive identical blocker signatures stop early (`same_failure_signature`). After round 2 fails, a lightweight continuation judge must emit `DECISION: CONTINUE` (rather than `DECISION: STOP`) to unlock round 3. Later reviews check prior blockers and regressions in the delta. Only reviewers able to inspect a working tree receive Git inspection instructions.
 - **Child session titles**: `↳ᶜᵃ³` marks children of a Flow whose UUID ends in `ca3`. The marker stays the same across steps and retries, even when a narrow screen cuts off the title. Different runs can share a suffix; use the full run ID for Flow commands.
 - **Same-Session Reuse (`sessionFrom`)**: Agent reviewers default to `"same-session"` reuse (continuing the worker's child session with agent/model switches and refreshed metadata, including cross-directory `session.move` when permitted). Opt out with `sessionFrom: false` or `reviewSessionMode: "fresh"`. Context budget, compaction, and availability safety valves automatically fall back to a fresh session before mutation.
 - **Model Fallback, Identity Verification & Rescue**:
   - `verify` always checks agent, execution token, and directory; model identity is checked only when an explicit `model` override is set (pure model drift on an override falls back fresh to the lane's configured chain).
   - Provider failures or empty replies continue the **same child session** along the lane's `iolaus.json` fallback chain via `session.switchModel`, preserving task history, supplements, and tool effects.
-  - `deep-low` nodes that cannot settle a central decision from evidence can end with `ESCALATE: deep-high` to rerun on `deep-high` with accumulated findings.
+  - A final standalone `ESCALATE: deep-high` requests a handoff. Only scheduled `deep-low` nodes with a configured `deep-high` model rerun automatically, excluding steered, answered and owner-rescued work. Native children return the request to their caller.
   - Enabling `"rescue": { "ownerModel": true }` (off by default) grants one final same-session continuation on the owner session's current model per node lifetime after chain and retry attempts are exhausted (never used for judges, gates, observed calls, planning runs, or `/start-work`).
 - **0-Token `claimReceipt` Verification**: Tracks file mutations and verification commands in SQLite (`session_receipts`, 30-day retention) and checks completion claims at agent node settlement (`"nudge"` by default with `maxNudges: 1` or `2`, `"shadow"` to log unverified claims, or `"off"` / `false`).
 - **Live Session State (`iolaus.state`)**: Syncs active/paused goals, session role, and open Flow runs/nodes into a session instruction entry preserved across compaction and revert.

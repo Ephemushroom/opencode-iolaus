@@ -1,4 +1,4 @@
-import { DEFAULT_VERDICT_TOKENS, lastLineHasToken, reviewVerdict, reviewVerdictCondition, testsReviewVerdict } from "./verdict"
+import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, STRICT_REVIEW_MARKER, lastLineHasToken, reviewVerdict, reviewVerdictCondition, testsReviewVerdict } from "./verdict"
 import type { DagCondition, DagDefinition, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord, JsonValue } from "./types"
 
 export const MAX_LOOP_ROUNDS = 3
@@ -171,7 +171,7 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   if (reviewVerdict(record.result?.payload, loop) !== "fail") return undefined
   if (repeatedFailure(run, record)) return undefined
   if (state.rounds >= loop.maxRounds) return undefined
-  // `round` is the budget and the number the prompts name. The id suffix only has to be free, so a stored node that
+  // `round` counts consumed rounds. The id suffix only has to be free, so a stored node that
   // already carries the canonical name (`review1` beside `review`) is never duplicated.
   const round = state.rounds
   const taken = new Set(run.definition.nodes.map((node) => node.id))
@@ -216,13 +216,18 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   // The work this review judged: the fix it depends on, which is `fix<round - 1>` whenever the names are canonical.
   const previousWork = record.definition.dependsOn.find((id) => scheduledRound(id, loop.fix) !== undefined)
     ?? (round === 1 ? loop.fix : `${loop.fix}${round - 1}`)
-  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${round}`, prompt: loop.executorPrompt.replaceAll("{round}", String(round)), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined,
+  const displayed = suffix + 1
+  // Generated prompts reserve the first placeholder; later occurrences belong to user data.
+  const interpolate = (prompt: string) => loop.reviewerPrompt.startsWith(STRICT_REVIEW_MARKER)
+    ? prompt.replace("{round}", String(displayed)) : prompt.replaceAll("{round}", String(displayed))
+  const fix: DagNodeDefinition = { ...executor, id: fixID, title: `Fix round ${displayed}`, prompt: interpolate(loop.executorPrompt), dependsOn: [existingJudge?.id ?? settled], inputs: [{ node: previousWork }, { node: settled }, ...(existingJudge ? [{ node: existingJudge.id }] : [])], when: undefined,
     sessionFrom: loop.reuseSession !== false && (executor.kind ?? "agent") === "agent" ? previousWork : undefined, sessionFromInferred: undefined,
     ...(loop.fixModel ? { model: loop.fixModel, modelFromLane: undefined } : {}) }
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
-  const git = record.result?.provenance.git
+  const git = reviewer.kind === "judge" || reviewer.prompt.startsWith(`${STRICT_REVIEW_CONTRACT}\nReview intent: plan\n`) || reviewer.prompt.includes("<iolaus-planning>")
+    ? undefined : record.result?.provenance.git
   const delta = loop.deltaReview !== false ? `\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.${git?.head ? ` Previous review HEAD: ${git.head}; inspect git diff ${git.head} and the current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""
-  const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${round}`, prompt: loop.reviewerPrompt.replaceAll("{round}", String(round)) + delta, dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined,
+  const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${displayed}`, prompt: interpolate(loop.reviewerPrompt) + delta, dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined,
     ...((reviewer.kind ?? "agent") === "agent" ? { review: true,
       sessionFrom: reviewer.sessionFrom === false ? false : (executor.kind ?? "agent") === "agent" ? fixID : undefined,
       sessionFromInferred: (executor.kind ?? "agent") === "agent" ? reviewer.sessionFromInferred : undefined }
