@@ -28,6 +28,9 @@ export type WorktreeIconKind =
   | "commit"
   | "error"
   | "help"
+  | "check-circle"
+  | "wrench"
+  | "refresh"
 
 export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> = {
   repo: "▣",
@@ -45,6 +48,9 @@ export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> 
   commit: "○",
   error: "×",
   help: "?",
+  "check-circle": "✓",
+  wrench: "!",
+  refresh: "↻",
 }
 
 export const worktreeIconCanvas = modelIconCanvas
@@ -227,6 +233,25 @@ function baseDistance(kind: WorktreeIconKind, x: number, y: number): number {
       return Math.min(
         segmentDistance(x, y, 5, 5, 19, 19),
         segmentDistance(x, y, 5, 19, 19, 5),
+      )
+    case "check-circle":
+      return Math.min(
+        ringDistance(x, y, 12, 12, 9.5),
+        polylineDistance(x, y, [[8.2, 12.2], [10.8, 14.8], [16.0, 9.4]]),
+      )
+    case "wrench":
+      return Math.min(
+        arcDistance(x, y, 15.2, 8.8, 4.5, 1.175 * PI, 0.295 * PI),
+        arcDistance(x, y, 15.2, 8.8, 4.5, 0.325 * PI, 0.295 * PI),
+        polylineDistance(x, y, [[14.81, 4.32], [14.3, 7.6], [16.4, 9.7], [19.68, 9.19]]),
+        segmentDistance(x, y, 11.03, 10.49, 4.56, 16.96),
+        segmentDistance(x, y, 13.51, 12.97, 7.04, 19.44),
+        arcDistance(x, y, 5.8, 18.2, 1.75, 3 * QUARTER_PI, HALF_PI),
+      )
+    case "refresh":
+      return Math.min(
+        arcDistance(x, y, 12, 12, 8.2, 0.925 * PI, 0.825 * PI),
+        polylineDistance(x, y, [[17.8, 2.6], [17.8, 6.2], [14.2, 6.2]]),
       )
   }
 }

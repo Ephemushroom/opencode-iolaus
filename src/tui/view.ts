@@ -260,7 +260,7 @@ export function supportsRoundedCapsules(
     Boolean(env.WEZTERM_EXECUTABLE || env.KITTY_WINDOW_ID || env.GHOSTTY_RESOURCES_DIR)
 }
 
-export type CapsuleTone = "worktree" | "reference" | "neutral" | "flow" | "calls" | "warning" | "error" | "info"
+export type CapsuleTone = "worktree" | "reference" | "neutral" | "flow" | "calls" | "success" | "warning" | "error" | "info"
 
 function calibrateCapsuleFill(base: RGBA, surface: RGBA, mode: ThemeMode, minContrast: number): RGBA {
   const [red, green, blue] = surface.toInts()
@@ -287,15 +287,16 @@ export function capsuleColors(theme: DagTheme, mode: ThemeMode, tone: CapsuleTon
   const tint = {
     flow: ["#e9e6f3", "#282436", "#504273", "#beb0dc", "#655392", "#a995d8"],
     calls: ["#e8ecea", "#1e2928", "#455852", "#9fc2b9", "#386b5c", "#6eb5a2"],
+    success: ["#d7e9de", "#253f34", "#226140", "#a0dfb7"],
     warning: ["#f6ebd8", "#2e2618"], error: ["#f7e2e2", "#321c1d"], info: ["#e1eef6", "#182733"],
   }
-  if (tone === "flow" || tone === "calls" || tone === "warning" || tone === "error" || tone === "info") {
+  if (tone === "flow" || tone === "calls" || tone === "success" || tone === "warning" || tone === "error" || tone === "info") {
     const colors = tint[tone]
     const surface = { text: theme.text, background: { base: resolveBackdrop(theme, mode)! } }
     const bg = calibrateCapsuleFill(RGBA.fromHex(colors[light ? 0 : 1]), surface.background.base, mode, 1.08)
     const filled = { ...surface, background: { base: bg } }
     const kind = tone === "flow" || tone === "calls"
-    const fg = kind ? RGBA.fromHex(colors[light ? 2 : 3]) : theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
+    const fg = kind || tone === "success" ? RGBA.fromHex(colors[light ? 2 : 3]) : theme.text.feedback[tone]?.base ?? theme.text.action.primary.base
     return { bg, fg: calibrateColor(fg, filled, mode), ...(kind ? { iconFg: calibrateColor(RGBA.fromHex(colors[light ? 4 : 5]), filled, mode) } : {}) }
   }
   const bg = RGBA.fromHex(tone === "worktree" ? light ? "#ecece8" : "#24242c"
@@ -1457,26 +1458,77 @@ export function nodeSessionReuseLabel(node: Pick<DagViewNode, "sessionReusedFrom
   return parts.join(" · ")
 }
 
+export interface NodeReceiptPill {
+  readonly tone: "success" | "warning"
+  readonly icon: "check-circle" | "warn" | "wrench" | "help"
+  readonly text: string
+}
+
+export interface NodeReceiptView {
+  readonly pills: readonly NodeReceiptPill[]
+  readonly rechecked?: string
+}
+
 export interface NodeReceiptDisplay {
   readonly text: string
   readonly tone: "success" | "warning"
 }
 
-export function nodeReceiptSummary(node: Pick<DagViewNode, "receipt">): NodeReceiptDisplay | undefined {
+export function nodeReceiptDisplay(node: Pick<DagViewNode, "receipt">): NodeReceiptView | undefined {
   const receipt = node.receipt
   if (!receipt) return undefined
-  const nudges = receipt.nudges && receipt.nudges > 0 ? `${receipt.nudges} ${receipt.nudges === 1 ? "nudge" : "nudges"}` : undefined
-  if (receipt.status === "unverified") {
-    const issues: string[] = []
-    if (receipt.unverifiedClaims?.length) issues.push(`unverified: ${receipt.unverifiedClaims.join(", ")}`)
-    if (receipt.unresolvedVerifyIssues && receipt.unresolvedVerifyIssues > 0) {
-      issues.push(`${receipt.unresolvedVerifyIssues} verify ${receipt.unresolvedVerifyIssues === 1 ? "issue" : "issues"}`)
-    }
-    const lead = issues.length ? issues.join(" · ") : "unverified"
-    return { text: `⚠ ${[lead, nudges].filter(Boolean).join(" · ")}`, tone: "warning" }
+  const pills: NodeReceiptPill[] = []
+  if (receipt.checksPassed.length > 0) {
+    pills.push({ tone: "success", icon: "check-circle", text: receipt.checksPassed.join(" · ") })
   }
-  if (receipt.checksPassed.length === 0) return undefined
-  return { text: `✓ ${[receipt.checksPassed.join(", "), nudges].filter(Boolean).join(" · ")}`, tone: "success" }
+  if (receipt.status === "unverified") {
+    const warnBefore = pills.length
+    if (receipt.unverifiedClaims?.length) {
+      pills.push({ tone: "warning", icon: "help", text: `missing ${receipt.unverifiedClaims.join(", ")}` })
+    }
+    if (receipt.unresolvedVerifyDetails?.length) {
+      for (const detail of receipt.unresolvedVerifyDetails) {
+        if (detail.kind === "failed") {
+          pills.push({
+            tone: "warning",
+            icon: "wrench",
+            text: detail.count > 1 ? `${detail.checker} failed (${detail.count})` : `${detail.checker} failed`,
+          })
+        } else {
+          pills.push({
+            tone: "warning",
+            icon: "warn",
+            text: `${detail.count} ${detail.checker} ${detail.count === 1 ? "issue" : "issues"}`,
+          })
+        }
+      }
+    } else if (receipt.unresolvedVerifyIssues && receipt.unresolvedVerifyIssues > 0) {
+      pills.push({
+        tone: "warning",
+        icon: "warn",
+        text: `${receipt.unresolvedVerifyIssues} verify ${receipt.unresolvedVerifyIssues === 1 ? "issue" : "issues"}`,
+      })
+    }
+    if (pills.length === warnBefore) {
+      pills.push({ tone: "warning", icon: "warn", text: "unverified" })
+    }
+  }
+  if (pills.length === 0) return undefined
+  const rechecked = receipt.status === "unverified" && receipt.nudges && receipt.nudges > 0
+    ? receipt.nudges === 1 ? "rechecked" : `rechecked ×${receipt.nudges}`
+    : undefined
+  return { pills, ...(rechecked ? { rechecked } : {}) }
+}
+
+export function nodeReceiptSummary(node: Pick<DagViewNode, "receipt">): NodeReceiptDisplay | undefined {
+  const display = nodeReceiptDisplay(node)
+  if (!display) return undefined
+  const parts = display.pills.map((pill) => `${pill.tone === "success" ? "✓" : "⚠"} ${pill.text}`)
+  if (display.rechecked) parts.push(`↻ ${display.rechecked}`)
+  return {
+    text: parts.join(" · "),
+    tone: display.pills.some((pill) => pill.tone === "warning") ? "warning" : "success",
+  }
 }
 
 export function displayNodeName(
@@ -1538,11 +1590,10 @@ function joinInlineParts(groups: readonly (readonly InlineMarkdownPart[])[], sep
 }
 
 export function nodeRelationsParts(node: DagViewNode, run: DagViewRun, options?: { narrow?: boolean }): InlineMarkdownPart[] | undefined {
+  if (!options?.narrow) return undefined
   const parents = node.dependsOn
   const children = run.nodes.filter((candidate) => candidate.dependsOn.includes(node.id)).map((candidate) => candidate.id)
   if (!parents.length && !children.length) return undefined
-  const complex = parents.length > 1 || children.length > 1
-  if (!options?.narrow && !complex) return undefined
   const name = (id: string) => {
     const related = run.nodes.find((candidate) => candidate.id === id)
     return run.observed && related ? nodeDisplayParts(related, true).heading : [{ text: id }]

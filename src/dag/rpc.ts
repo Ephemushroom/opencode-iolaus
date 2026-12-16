@@ -46,6 +46,11 @@ const node = z.object({
     checksPassed: z.array(z.string()),
     unverifiedClaims: z.array(z.string()).optional(),
     unresolvedVerifyIssues: z.number().int().nonnegative().optional(),
+    unresolvedVerifyDetails: z.array(z.object({
+      checker: z.string(),
+      kind: z.enum(["failed", "issues"]),
+      count: z.number().int().positive(),
+    })).optional(),
     nudges: z.number().int().nonnegative().optional(),
   }).optional(),
 })

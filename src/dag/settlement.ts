@@ -79,7 +79,21 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
       const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), status: "needs_retry", error: undefined, updatedAt: at }))
       return transition(updated, "node.escalated", { from: "deep-low", to: "deep-high", model: escalated.model })
     }
-    if (outcome.value.receipt?.status === "unverified") events.push({ type: "node.claim_unverified", nodeID, payload: { ...outcome.value.receipt, mutatedFiles: [...outcome.value.receipt.mutatedFiles], checksPassed: [...outcome.value.receipt.checksPassed], unverifiedClaims: [...outcome.value.receipt.unverifiedClaims ?? []] } })
+    if (outcome.value.receipt?.status === "unverified") {
+      const { unresolvedVerifyDetails, ...receiptRest } = outcome.value.receipt
+      events.push({
+        type: "node.claim_unverified", nodeID,
+        payload: {
+          ...receiptRest,
+          mutatedFiles: [...outcome.value.receipt.mutatedFiles],
+          checksPassed: [...outcome.value.receipt.checksPassed],
+          unverifiedClaims: [...outcome.value.receipt.unverifiedClaims ?? []],
+          ...(unresolvedVerifyDetails?.length
+            ? { unresolvedVerifyDetails: unresolvedVerifyDetails.map(({ checker, kind, count }) => ({ checker, kind, count })) }
+            : {}),
+        },
+      })
+    }
     const envelope: DagResultEnvelope = { runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "",
       ...(ref.reusedFrom ? { sessionReusedFrom: ref.reusedFrom } : {}), ...(ref.reuseFallback ? { sessionReuseFallback: ref.reuseFallback } : {}),
       ...(outcome.value.receipt ? { receipt: outcome.value.receipt } : {}), ...(outcome.value.git ? { git: outcome.value.git } : {}),

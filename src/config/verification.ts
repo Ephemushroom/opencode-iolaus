@@ -91,7 +91,7 @@ export function detectCheckers(directory: string, boundaryRoot = directory): Che
   const checkers: Checker[] = []
   if (has("tsconfig.json")) checkers.push({ name: "tsc", argv: [bin(directory, "tsc", boundaryRoot), "--noEmit", "--pretty", "false"], extensions: [".ts", ".tsx", ".mts", ".cts"] })
   if (has("biome.json", "biome.jsonc")) checkers.push({ name: "biome", argv: [bin(directory, "biome", boundaryRoot), "lint", "--reporter=github", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".json", ".css"] })
-  else if (has("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", ".eslintrc.json", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc")) checkers.push({ name: "eslint", argv: [bin(directory, "eslint", boundaryRoot), "--format", "unix", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"] })
+  else if (has("eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", ".eslintrc.json", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc")) checkers.push({ name: "eslint", argv: [bin(directory, "eslint", boundaryRoot), "--format", "json", "."], extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"], format: "json" })
   if (has("pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py", "requirements.txt")) checkers.push({ name: "ruff", argv: ["ruff", "check", "--output-format", "concise", "--no-fix", "."], extensions: [".py", ".pyi"] })
   if (has("Cargo.toml")) checkers.push({ name: "cargo", argv: ["cargo", "check", "--quiet", "--message-format=short"], extensions: [".rs"] })
   if (has("go.mod")) checkers.push({ name: "go vet", argv: ["go", "vet", "./..."], extensions: [".go"] })

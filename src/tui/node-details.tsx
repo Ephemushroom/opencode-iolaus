@@ -9,9 +9,10 @@ import { IconButton, iconButtonPixelSupport } from "./icon-button"
 import type { DetailLayout } from "./layout"
 import { ModelIcon } from "./model-icon"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
+import { WorktreeIcon } from "./worktree-icon"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
-  nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptSummary, nodeRelationsParts,
+  nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptDisplay, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, nodeWorktreeProvenance, parseQuestionOptions, questionPhaseLabel, resultLabel,
   nodeVcsLabel, nodeWorktreeHydrationSummary,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
@@ -85,6 +86,10 @@ export function NodeDetails(props: {
   const rounded = roundedCapsuleSupport(context.renderer)
   const pixelButtons = iconButtonPixelSupport(context.renderer)
   const detailCapsule = createMemo(() => capsuleColors(metaTheme(), context.themeMode, "neutral"))
+  const receiptPills = createMemo(() => ({
+    success: capsuleColors(metaTheme(), context.themeMode, "success"),
+    warning: capsuleColors(metaTheme(), context.themeMode, "warning"),
+  }))
   const chips = createMemo(() => ({
     primary: detailChipColors(theme(), context.themeMode, "primary"),
     success: detailChipColors(theme(), context.themeMode, "success"),
@@ -274,12 +279,26 @@ export function NodeDetails(props: {
                   <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Session</text>
                   <text flexGrow={1} flexShrink={1} fg={theme().text.muted}>{label()}</text>
                 </box>}</Show>
-                <Show when={nodeReceiptSummary(node())}>{(summary) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Receipt</text>
-                  <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
+                <Show when={nodeReceiptDisplay(node())}>{(receipt) => <box flexDirection="row">
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Checks</text>
+                  <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
+                    <For each={receipt().pills}>{(pill) => {
+                      const colors = () => receiptPills()[pill.tone]
+                      return <box height={1} flexDirection="row" flexShrink={1} minWidth={3}>
+                        <text width={1} flexShrink={0} bg={rounded() ? metaBg() : colors().bg} fg={colors().bg}>{rounded() ? "\uE0B6" : " "}</text>
+                        <WorktreeIcon kind={pill.icon} renderer={context.renderer} mode={context.themeMode} fg={colors().fg} bg={colors().bg} />
+                        <text flexShrink={1} wrapMode="none" truncate bg={colors().bg} fg={colors().fg}>{pill.text}</text>
+                        <text width={1} flexShrink={0} bg={rounded() ? metaBg() : colors().bg} fg={colors().bg}>{rounded() ? "\uE0B4" : " "}</text>
+                      </box>
+                    }}</For>
+                    <Show when={receipt().rechecked}>{(label) => <box height={1} flexDirection="row" flexShrink={0}>
+                      <WorktreeIcon kind="refresh" renderer={context.renderer} mode={context.themeMode} fg={metaTheme().text.muted} bg={metaBg()} />
+                      <text flexShrink={0} fg={metaTheme().text.muted}>{label()}</text>
+                    </box>}</Show>
+                  </box>
                 </box>}</Show>
                 <Show when={nodeRelationsParts(node(), run(), { narrow: layout().mode === "page" })}>{(parts) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{run().observed ? "Calls" : "Flow"}</text>
+                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{run().observed ? "Calls" : "Deps"}</text>
                   <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} fg={theme().text.base} theme={metaTheme()} mode={context.themeMode} parts={parts()} />
                 </box>}</Show>
               </box>

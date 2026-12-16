@@ -133,8 +133,11 @@ function locatedJson(output: string, directory: string): Located[] | undefined {
 }
 
 function inChanged(all: readonly Located[], directory: string, changed: readonly string[]): Diagnostic[] {
-  const wanted = new Set(changed.map((path) => resolve(directory, path)))
-  return all.filter((item) => wanted.has(item.path)).map((item) => ({ ...item, path: relative(directory, item.path) }))
+  const root = canonicalProject(directory)
+  const wanted = new Set(changed.map((path) => canonicalProject(resolve(directory, path))))
+  return all
+    .filter((item) => wanted.has(canonicalProject(item.path)))
+    .map((item) => ({ ...item, path: relative(root, canonicalProject(item.path)) }))
 }
 
 /** Keep lines that locate a diagnostic in one of the changed files. */

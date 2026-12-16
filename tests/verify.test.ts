@@ -72,6 +72,10 @@ test("diagnostics preserve spaces in relative and absolute paths", () => {
 test("config: detection, global section, disabled and validation", () => {
   const dir = project({ "tsconfig.json": "{}" })
   expect(detectCheckers(dir)[0]?.argv.slice(1)).toEqual(["--noEmit", "--pretty", "false"])
+  writeFileSync(join(dir, "eslint.config.mjs"), "export default []\n")
+  const eslintChecker = detectCheckers(dir).find((checker) => checker.name === "eslint")
+  expect(eslintChecker?.argv.slice(1)).toEqual(["--format", "json", "."])
+  expect(eslintChecker?.format).toBe("json")
   expect(loadVerifyConfig(dir).source).toBe("detected")
   mkdirSync(join(dir, ".iolaus"))
   writeFileSync(join(dir, ".iolaus", "verify.json"), JSON.stringify({ checkers: [{ argv: ["old-check"] }] }))
@@ -406,6 +410,47 @@ test("verify refuses an already cancelled signal before accessing checker config
     get checkers(): never { throw new Error("checker configuration accessed after cancellation") },
     timeoutMs: 1000, commentPattern: "(", source: "config",
   }, "/p", [], controller.signal)).rejects.toBe(reason)
+})
+
+test("ESLint JSON checker handles clean exit, per-file diagnostics, and exit-2 tool failures", async () => {
+  const dir = project({
+    "eslint.config.mjs": "export default []\n",
+    "a.ts": "const x = 1\n",
+    "mock-eslint.mjs": `
+const mode = process.env.MOCK_ESLINT_MODE
+if (mode === "clean") {
+  console.log(JSON.stringify([{ filePath: process.cwd() + "/a.ts", messages: [], errorCount: 0 }]))
+  process.exit(0)
+}
+if (mode === "diag") {
+  console.log(JSON.stringify([{ filePath: process.cwd() + "/a.ts", messages: [{ line: 1, message: "'x' is assigned a value but never used.", ruleId: "no-unused-vars" }], errorCount: 1 }]))
+  process.exit(1)
+}
+console.error("Oops! Something went wrong!")
+process.exit(2)
+`,
+  })
+  try {
+    const checker = { name: "eslint", argv: [process.execPath, join(dir, "mock-eslint.mjs")], extensions: [".ts"], format: "json" as const }
+    const cfg = { checkers: [checker], timeoutMs: 5000, commentPattern: null, source: "config" as const }
+    process.env.MOCK_ESLINT_MODE = "clean"
+    const clean = await verify(cfg, dir, [join(dir, "a.ts")])
+    expect(clean.checkers[0]?.ok).toBe(true)
+    expect(clean.checkers[0]?.diagnostics).toEqual([])
+    process.env.MOCK_ESLINT_MODE = "diag"
+    const diag = await verify(cfg, dir, [join(dir, "a.ts")])
+    expect(diag.checkers[0]?.ok).toBe(false)
+    expect(diag.checkers[0]?.error).toBeUndefined()
+    expect(diag.checkers[0]?.diagnostics).toEqual([{ path: "a.ts", line: 1, message: "'x' is assigned a value but never used." }])
+    process.env.MOCK_ESLINT_MODE = "crash"
+    const crash = await verify(cfg, dir, [join(dir, "a.ts")])
+    expect(crash.checkers[0]?.ok).toBe(false)
+    expect(crash.checkers[0]?.diagnostics).toEqual([])
+    expect(crash.checkers[0]?.error).toContain("exit code 2")
+  } finally {
+    delete process.env.MOCK_ESLINT_MODE
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("project roots use the nearest checker marker without crossing the reference boundary", () => {

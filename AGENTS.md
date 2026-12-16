@@ -550,7 +550,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   section (`checkers[].argv` run via execFile, no shell; `timeoutMs`; `commentPattern`
   or `null`), or, when absent, from project marker files: `tsconfig.json` → `tsc --noEmit`,
   `biome.json` → `biome lint --reporter=github` (else an eslint config →
-  `eslint --format unix`), `pyproject.toml`/`ruff.toml` → `ruff check
+  `eslint --format json` with `format: "json"`), `pyproject.toml`/`ruff.toml` → `ruff check
   --output-format concise --no-fix`, `Cargo.toml` → `cargo check
   --message-format=short`, `go.mod` → `go vet ./...`. Output is parsed as
   `file(line,col)`, `file:line:col`, `./file:line:col` or GitHub-reporter
@@ -871,8 +871,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Markdown and resets on node/tab changes. Status retains the full execution model; the unified Fallback chain uses short
   model labels with full-ID icons: struck-through failed attempts, active/completed current model (tagged for rescue),
   then pending models. It appears only after model failure/rescue; starting a retry clears stale errors. Session shows
-  reuse switches or `fresh (reason)` when reuse falls back. Dependencies show only fan-in/fan-out in
-  split mode, all nonempty edges on narrow pages, and never empty endpoints. Metadata icons composite onto the exact
+  reuse switches or `fresh (reason)` when reuse falls back. Checks show grouped semantic capsules (soft green passed checks, soft amber checker-named failures/issues or missing claims, with muted `rechecked` only when unverified) using surface-composited pixel icons and tmux fallbacks. Dependencies (`Deps` / `Calls`) hide in split mode and show all nonempty edges on narrow pages, never empty endpoints. Metadata icons composite onto the exact
   raised card backdrop; graph icons retain the dialog backdrop. `model-icon.tsx` shares renderer-owned native images,
   retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching
   the 2x1 cell pixel geometry (48x48 until resolution arrives), preventing transparent background holes and aspect distortion.
