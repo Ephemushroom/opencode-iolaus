@@ -29,7 +29,7 @@ Execute directly by default. Use available specialists for bounded research or c
 
 ${buildDelegationTable(availableAgents)}
 
-${buildCategorySkillsDelegationGuide(availableCategories, availableSkills)}
+${buildCategorySkillsDelegationGuide(availableCategories, availableSkills, { worker: true })}
 
 # Verification and recovery
 

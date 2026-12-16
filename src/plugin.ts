@@ -197,13 +197,13 @@ export default Plugin.define({
       : undefined
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
       const flowChild = yield* flowChildContext(controller, ctx.session, event)
-      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild }
+      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild, role: readRole(state, event.sessionID) }
       yield* composeContext(event, renderHost, options, home, (sessionID, runID, nodeID) => Effect.gen(function* () {
         if (runID && nodeID) {
           const run = yield* controller.lineage(runID, nodeID, sessionID)
           if (run?.authorizedPlan && run.atlasPlanDirectory)
             return { directory: run.atlasPlanDirectory, root: run.authorizedTargets?.[0]?.planRoot ?? HIDDEN_PLANS }
-          return undefined
+          if (event.agent !== "atlas" || renderHost.role?.role !== "ticket") return undefined
         }
         const nested = yield* source(sessionID).pipe(Effect.orElseSucceed(() => undefined))
         if (nested?.atlasPlanDirectory) return { directory: nested.atlasPlanDirectory, root: nested.atlasTargets?.[0]?.planRoot ?? HIDDEN_PLANS }

@@ -27,5 +27,5 @@ export function conditionSource(run: DagRunRecord): Map<string, JsonValue | null
 
 export function buildInputs(node: DagNodeRecord, run: DagRunRecord): string | undefined {
   const inputs = resolveInputs(node, run)
-  return inputs.length === 0 ? undefined : `<iolaus-dag-inputs>${JSON.stringify(inputs)}</iolaus-dag-inputs>`
+  return inputs.length === 0 ? undefined : `<iolaus-dag-inputs>${JSON.stringify(inputs).replaceAll("<", "\\u003c")}</iolaus-dag-inputs>`
 }

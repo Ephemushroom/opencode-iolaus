@@ -19,7 +19,7 @@ await tools.flow.start({
 export function buildIolausFlowSection(options: IolausFlowSectionOptions = {}): string {
   if (options.worker) {
     return `<completion>
-Work one part of a larger flow. Your prompt carries what done means for that part; finish it, including running the code you changed and reporting what you observed. If a real blocker stops you - a missing credential, a failing dependency outside your scope - say which one in a line and stop. Do not create a flow of your own.
+Finish the assigned work, including running the code you changed and reporting what you observed. If a real blocker stops you - a missing credential, a failing dependency outside your scope - name it and report the remaining gap. Do not create a flow of your own.
 </completion>`;
   }
 
@@ -55,7 +55,7 @@ Use an advertised category lane such as \`quick\`, \`deep-low\`, \`deep-high\`, 
 - \`explore\` gathers repository facts; \`librarian\` gathers external references; \`oracle\` advises. These are read-only, not implementers.
 - \`metis\` analyses planning risks; \`momus\` reviews; \`multimodal-looker\` only reads.
 - Category lanes and \`sisyphus-junior\` own scoped deliverables. Their prompts should specify what done means for that step.
-- Start with \`deep-low\` when the decision can be settled from files and execution. If its central decision cannot be settled from what it can read and run, it ends with \`ESCALATE: deep-high\`; the runtime reruns that node on \`deep-high\` with the findings attached. Reserve \`deep-high\` for that case.
+- Start with \`deep-low\` for decisions grounded in files and execution. A final \`ESCALATE: deep-high\` requests help with an unresolved trade-off. For a native child, assess its findings and delegate explicitly if needed. Only eligible scheduled nodes rerun automatically on a configured \`deep-high\` lane, never after steering, an answered question or owner rescue.
 
 ## Choose the review surface
 

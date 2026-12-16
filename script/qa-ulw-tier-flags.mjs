@@ -39,7 +39,10 @@ const mock = http.createServer(async (request, response) => {
       .map((item) => typeof item.content === "string" ? item.content : item.content.map((part) => part.text ?? "").join("\n"))].filter(Boolean).join("\n")
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
     if (tools.length) requests.push({ name: active.name, instruction: instructions.match(/<iolaus-mode-dag[\s\S]*?<\/iolaus-mode-dag>/)?.[0] ?? null,
-      child: instructions.includes("<iolaus-flow-child>"), tools })
+      child: instructions.includes("<iolaus-flow-child>"), cookbook: instructions.includes("<Iolaus_Flow>"),
+      requestedTask: active.task ? JSON.stringify(body.input.filter(item => item.role === "user")).includes(active.task) : undefined,
+      duplicatedTask: active.task ? instructions.includes(active.task) : undefined,
+      missingTask: instructions.includes("Ask the user for the missing task"), tools })
     const id = `qa_${requests.length}_${Date.now()}`
     const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
     response.writeHead(200, { "content-type": "text/event-stream" })
@@ -64,7 +67,7 @@ try {
   writeFileSync(join(plugin, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", main: "./dist/index.js" }))
   mock.listen(0, "127.0.0.1"); await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false,
-    models: { agents: { sisyphus: "openai/gpt-5.5" } } }))
+    models: { agents: { sisyphus: "openai/gpt-5.5", prometheus: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(plugin, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
     permissions: [{ action: "*", resource: "*", effect: "allow" }], provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
       models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
@@ -84,6 +87,9 @@ try {
     { name: "flag-heavy", text: "ulw --heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "slash-long", text: "/ultrawork --heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "slash-short", text: "/ulw heavy fix auth", tier: "heavy", task: "fix auth" },
+    { name: "slash-ultra", text: "/ultra --heavy QA_keep_task_in_user_role", tier: "heavy", task: "QA_keep_task_in_user_role" },
+    { name: "slash-plan", text: "/ulw plan QA_plan", planning: true },
+    { name: "flags-only", text: "/ulw --heavy", tier: "heavy", empty: true },
     { name: "marker-heavy", text: "<iolaus-mode:ultrawork>\n--heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "marker-bare", text: "<iolaus-mode:ultrawork>\nheavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "bare-light", text: "ulw light fix typo", tier: "light", task: "fix typo" },
@@ -106,9 +112,19 @@ try {
     if (scenario.child) {
       assert.equal(request.instruction, null)
       assert.equal(request.child, true)
+      assert.equal(request.cookbook, false)
+    } else if (scenario.empty) {
+      assert.equal(request.instruction, null)
+      assert.equal(request.missingTask, true)
+    } else if (scenario.planning) {
+      assert.match(request.instruction, /template="hyperplan"/)
+      assert.equal(request.cookbook, false)
     } else if (scenario.task) {
-      const template = JSON.parse(request.instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)[1])
-      assert.deepEqual(template, { template: "ultrawork", task: scenario.task, ...(scenario.tier ? { tier: scenario.tier } : {}), ...(scenario.review === false ? { review: false } : {}) })
+      assert.equal(request.requestedTask, true)
+      assert.equal(request.duplicatedTask, false)
+      const call = request.instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)[1]
+      const template = JSON.parse(call.replace(/"task": <[^>]*>/, '"task": null'))
+      assert.deepEqual(template, { template: "ultrawork", task: null, ...(scenario.tier ? { tier: scenario.tier } : {}), ...(scenario.review === false ? { review: false } : {}) })
     } else {
       assert.ok(request.instruction.includes('"tier": <"light" or "heavy", as classified above>'))
       assert.ok(request.instruction.includes("light is the default"))
@@ -116,6 +132,7 @@ try {
     const traces = readFileSync(join(evidence, "trace.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line))
       .filter((entry) => entry.event === "iolaus.mode.rendered" && entry.sessionID === session)
     if (scenario.child) assert.equal(traces.length, 0)
+    else if (scenario.planning) assert.deepEqual(traces.map(entry => entry.mode), ["hyperplan"])
     else { assert.ok(traces.length > 0); assert.ok(traces.every((entry) => entry.tier === (scenario.tier ?? null))) }
     checks.push({ name: scenario.name, verdict: "PASS", session, tier: scenario.tier ?? null })
   }

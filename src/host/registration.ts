@@ -4,7 +4,7 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import type { Options } from "../config/options"
 import {
   AGENT_DESCRIPTIONS, CATEGORY_DESCRIPTIONS, MODE_NAMES, PRIMARY_AGENTS, agentID, categoryID, displayName, modeMarker,
-  type AgentName, type CategoryName, type ModeName,
+  parseMode, type AgentName, type CategoryName, type ModeName,
 } from "../prompts/catalog"
 import { modelString, resolveLane, type LaneAssignment, type ModelsConfig } from "../config/models"
 import { DAG_MODE_TEMPLATES } from "../prompts/modes/mode-dag"
@@ -143,19 +143,19 @@ export function registerModes(ctx: {
     // path as the long one.
     for (const [alias, canonical] of Object.entries(COMMAND_ALIASES)) {
       const isMode = (MODE_NAMES as readonly string[]).includes(canonical)
-      if (isMode && !options.modes.includes(canonical as ModeName)) continue
+      if (isMode && !options.modes.includes(canonical as ModeName) && !(alias === "ulw" && options.modes.includes("hyperplan"))) continue
       if (!isMode && !options.agents.includes(COMMAND_OWNERS[canonical as keyof typeof COMMAND_OWNERS])) continue
       editor.add({
         name: alias,
         description: isMode
           ? `Alias for /${canonical}: ${DAG_MODE_TEMPLATES[canonical as ModeName] ? "run the task as its DAG template" : "apply its mode prompt"}.`
           : `Alias for /${canonical}.`,
-        execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({
-          ...prompt,
-          sessionID,
-          text: isMode ? modeDispatchText(canonical as ModeName, prompt.text ?? "") : `${commandMarker(canonical as "goal" | "start-work")}\n${prompt.text ?? ""}`,
-          delivery,
-        }).pipe(Effect.asVoid),
+        execute: ({ sessionID, prompt, delivery }) => {
+          const args = prompt.text ?? ""
+          const mode = isMode && parseMode(`/${alias} ${args}`)
+          const text = mode ? modeDispatchText(mode.name, mode.args) : `${commandMarker(canonical as "goal" | "start-work")}\n${args}`
+          return ctx.session.prompt({ ...prompt, sessionID, text, delivery }).pipe(Effect.asVoid)
+        },
       })
     }
     // Role commands: the prompt hook switches the session to the owner and acts on the marker.

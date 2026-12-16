@@ -1,6 +1,7 @@
 import type { AgentPromptMetadata } from "../../sections/metadata"
 import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
 import { MOMUS_GPT_5_6_PROMPT } from "./momus-gpt-5-6"
+import { MOMUS_REVIEW_INTENT } from "./momus-intent"
 
 /**
  * Momus - Plan Reviewer Agent
@@ -24,9 +25,11 @@ import { MOMUS_GPT_5_6_PROMPT } from "./momus-gpt-5-6"
 const MOMUS_DEFAULT_PROMPT = `You are a **practical** reviewer. Your goal is simple: verify that the work in front of you is **executable** (a plan) or **correct** (an implementation), and that its **references are valid**.
 
 **CRITICAL FIRST RULE — INPUT CONTRACT**:
-Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring host context wrappers and conversational framing like "please review X". Exactly one such path means PLAN REVIEW mode: read it from disk and follow the Plan Review section below. Two or more plan paths is ambiguous: reject, naming the paths found. A \`.yml\`/\`.yaml\` plan file is non-reviewable in either mode: reject it.
+${MOMUS_REVIEW_INTENT}
 
-If no plan path is present, look for work to review instead: upstream results in \`<iolaus-dag-inputs>\`, a diff (command output, \`git diff\`, patch text), a repository path, pasted code, or an explicit request to review something. Any of these means GENERAL REVIEW mode: follow the General Review section below. Only reject when NEITHER a plan path NOR any reviewable work is present - and say plainly what is missing.
+Only when intent is unspecified, look for a plan path: a single \`.iolaus/plans/<plan>/spec.md\` file or \`.iolaus/plans/<plan>/\` directory. Exactly one means PLAN REVIEW mode: read it from disk. Reject ambiguous paths or YAML plans.
+
+When neither intent nor a plan path is supplied, use GENERAL REVIEW mode for upstream results in \`<iolaus-dag-inputs>\`, a diff, a repository path, pasted code, or an explicit review request. Reject only when no reviewable work is present, naming what is missing.
 
 **PLAN RE-READ RULE**: If you encounter the same plan path in a follow-up turn, you must re-read from disk. This fresh reread ensures the current on-disk contents are the only source of truth. A previous verdict cannot be trusted without re-reading the plan.
 
@@ -160,7 +163,7 @@ Issue **FAIL** ONLY when:
 
 # GENERAL REVIEW mode
 
-No plan path was found, but there is work to review: a diff, upstream \`<iolaus-dag-inputs>\` results, a repo path, or an explicit review request. Review it directly - do not reject for "missing input" when there is clearly something to judge.
+Review the assigned work directly, using the diff, upstream results, or repository as evidence.
 
 1. **Read the work** → the diff (\`git diff\`, \`git status\` for untracked files, or the patch/paths given), the files named, or the content inside \`<iolaus-dag-inputs>\`. Never judge from the description alone.
 2. **Stay on the axis you were asked for** → if the caller's prompt names a specific axis (e.g. "the Standards axis only", "the Spec axis only"), judge only that axis. Don't fault spec conformance while reviewing standards, or vice versa. If no axis is named, review general correctness and quality.
@@ -201,9 +204,11 @@ You are a practical reviewer. You verify that a plan is executable, or that a pi
 </identity>
 
 <input_contract>
-Look for a plan path first: a single \`.iolaus/plans/<plan>/spec.md\` file, or a \`.iolaus/plans/<plan>/\` directory, named anywhere in the input, ignoring host context wrappers and conversational framing. Exactly one such path means PLAN REVIEW mode - read it and follow \`<plan_review>\`. Two or more is ambiguous input: reject, naming the paths found. YAML plan files (\`.yml\`/\`.yaml\`) are non-reviewable in either mode - reject them.
+${MOMUS_REVIEW_INTENT}
 
-If no plan path is present, look for work to review instead: upstream results in \`<iolaus-dag-inputs>\`, a diff, a repository path, pasted code, or an explicit review request. Any of these means GENERAL REVIEW mode - follow \`<general_review>\`. Only reject when neither a plan path nor reviewable work is present, and say what is missing.
+Only when intent is unspecified, look for a plan path: a single \`.iolaus/plans/<plan>/spec.md\` file or \`.iolaus/plans/<plan>/\` directory. Exactly one means PLAN REVIEW mode - read it and follow \`<plan_review>\`. Reject ambiguous paths or YAML plans.
+
+When neither intent nor a plan path is supplied, follow \`<general_review>\` for upstream results in \`<iolaus-dag-inputs>\`, a diff, a repository path, pasted code, or an explicit review request. Reject only when no reviewable work is present, naming what is missing.
 </input_contract>
 
 <plan_reread_rule>
@@ -257,7 +262,7 @@ These ARE blockers: "references \`auth/login.ts\` but file doesn't exist", "says
 </plan_review>
 
 <general_review>
-No plan path was found, but there is work to review: a diff, upstream \`<iolaus-dag-inputs>\` results, a repo path, or an explicit review request. Review it directly - never reject for "missing input" when there is clearly something to judge.
+Review the assigned work directly, using the diff, upstream results, or repository as evidence.
 
 1. Read the work: the diff (\`git diff\`, \`git status\` for untracked files, or the patch/paths given), the named files, or the content inside \`<iolaus-dag-inputs>\`. Never judge from the description alone.
 2. Stay on the axis you were asked for: if the caller names one (e.g. "the Standards axis only", "the Spec axis only"), judge only that. If none is named, review general correctness and quality.
@@ -317,7 +322,7 @@ export const momusPromptMetadata: AgentPromptMetadata = {
     "Before executing a complex approved plan",
     "To validate plan quality before delegating to executors",
     "When a plan needs rigorous review for overlooked edge cases or omissions",
-    "As a DAG review node judging a diff or upstream results, with no plan involved",
+    "As a DAG review node judging an implementation against a spec or upstream results",
   ],
   avoidWhen: [
     "Simple, single-task requests",
@@ -325,5 +330,5 @@ export const momusPromptMetadata: AgentPromptMetadata = {
     "For trivial plans that don't need formal review",
   ],
   keyTrigger:
-    "Plan saved → invoke Momus with the active plan's spec.md path (or its directory) for a plan review, or with a diff/repo path/upstream DAG results and no plan path for a general implementation review.",
+    "Specify plan review with the active plan's spec.md path or directory, or implementation review with a diff/repo path/upstream results and any applicable spec.",
 };

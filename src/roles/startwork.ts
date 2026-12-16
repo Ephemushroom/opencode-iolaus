@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import type { DagDefinition, DagNodeDefinition } from "../dag/types"
-import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../dag/verdict"
+import { STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "../dag/verdict"
 import { ticketMarker, type Plan } from "./plan"
 import type { PlanTargets } from "./targets"
 import { validateBaseRef } from "../homerepo/git"
@@ -13,7 +13,7 @@ import { validateBaseRef } from "../homerepo/git"
  */
 const SMELL_BASELINE = `Smell baseline (judgement calls; a documented repo standard overrides any of them): Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest.`
 
-const VERDICT = `End your reply with exactly one line, "${REVIEW_VERDICT_PASS}" or "${REVIEW_VERDICT_FAIL}". FAIL only for findings that must be fixed before the work can be accepted; list those first.`
+const implementationReview = (axis: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: implementation (${axis})\nFAIL only for findings that must be fixed before the work can be accepted.`
 const REVIEW_BOUNDARY = `Use at most 400 words, blockers first. Skip rules already enforced by tooling. If git diff and git status show no substantive changes, immediately return VERDICT: PASS.`
 
 export function gitHead(directory: string): string | undefined {
@@ -184,16 +184,14 @@ Report the merge commit and checkout disposition.` }] : [])
     ...(delivery ? { directory: delivery.directory } : {}),
     nodes: [
       ...tickets,
-      ...(!reviewed ? [] : options.light ? [{ id: "review", title: "Review standards and spec", agent: "momus", review: true as const, ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review plan "${plan.slug}" against repository standards and ${spec}, including all ticket acceptance criteria. Read ${diff}. Use the ticket reports in <iolaus-dag-inputs>. Report only blocking defects, with file and requirement evidence. ${targets ? `Inspect every target:\n${repositories}\n` : ""}${REVIEW_BOUNDARY}\n${VERDICT}` }] : [
-      { id: "review-standards", title: "Review against the standards", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review the implementation of plan "${plan.slug}" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
+      ...(!reviewed ? [] : options.light ? [{ id: "review", title: "Review standards and spec", agent: "momus", review: true as const, ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Standards and Spec")}\nReview the implementation of plan "${plan.slug}" against repository standards and ${spec}, including all ticket acceptance criteria (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}). Read ${diff}. Use the ticket reports in <iolaus-dag-inputs>. Report only blocking defects, with file and requirement evidence. ${targets ? `Inspect every target:\n${repositories}\n` : ""}${REVIEW_BOUNDARY}` }] : [
+      { id: "review-standards", title: "Review against the standards", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Standards only")}\nReview the implementation of plan "${plan.slug}" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
 ${targets ? `Review every touched repository against its own standards:\n${repositories}\n` : ""}Report each violation with file, hunk and the rule it breaks; name baseline smells as judgement calls. Skip anything tooling already enforces. Do not judge whether the spec was met.
 ${SMELL_BASELINE}
-${REVIEW_BOUNDARY}
-${VERDICT}` },
-      { id: "review-spec", title: "Review against the spec", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `Review the implementation of plan "${plan.slug}" on the Spec axis only: does the change do what ${spec} and the tickets (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}) ask? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
+${REVIEW_BOUNDARY}` },
+      { id: "review-spec", title: "Review against the spec", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Spec only")}\nReview the implementation of plan "${plan.slug}" on the Spec axis only: does the change do what ${spec} and the tickets (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}) ask? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
 ${targets ? `Inspect the coordinated change in every target:\n${repositories}\n` : ""}Report (a) requirements missing or partial, (b) behaviour that was not asked for, (c) requirements that look implemented but wrong, quoting the spec or ticket line for each. Do not judge code style.
-${REVIEW_BOUNDARY}
-${VERDICT}` }]),
+${REVIEW_BOUNDARY}` }]),
       ...(reviewed ? [{ id: "fix", title: "Fix the review findings", agent: "atlas", ...location(reviewTarget), dependsOn: reviewIDs, inputs: [...(tickets.length === 1 ? all : []), ...reviewIDs].map((node) => ({ node })), ...(tickets.length === 1 ? { sessionFrom: all[0] } : {}), when: failed, maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "review")}
 The reviews of plan "${plan.slug}" are in <iolaus-dag-inputs>. Fix every finding marked as blocking, within the plan's scope (${spec}), then re-run the affected tests and the full suite. Report each finding with what you changed and the evidence.${targets ? `\nApply fixes only in the exact target directories/worktrees, using absolute paths or git -C:\n${repositories}` : ""}` }] : []),
       { id: "accept", title: "Accept the plan's work", kind: "gate", dependsOn: reviewed ? reports : all, inputs: (reviewed ? reports : all).map((node) => ({ node })), prompt: `Plan "${plan.slug}" is implemented (${plan.tickets.length} tickets${delivery ? `; ${describeDelivery(delivery)}` : ""}) ${reviewSummary}. ${ship.length ? "Approve to open the PR and merge it once CI passes" : pr.length ? "Approve to open the PR" : "Approve to accept the work"} or reject to stop.${targets ? `\nRepositories:\n${repositories}` : ""}` },

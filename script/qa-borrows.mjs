@@ -79,7 +79,7 @@ function reply(body, instructions) {
   if (first.includes("QA_FALLBACK_EMPTY")) return primary ? { text: "" } : { text: "FALLBACK_EMPTY_OK" }
   if (first.includes("QA_FALLBACK_PINNED")) return { status: 400 }
   if (first.includes("QA_ESCALATE")) return first.includes("iolaus-escalation") ? { text: "ESCALATED_SETTLED" } : { text: "Two designs fit; evidence cannot pick.\nESCALATE: deep-high" }
-  if (first.includes("You are the reviewer node")) return { text: "All good.\nVERDICT: PASS" }
+  if (first.includes("<iolaus-review-verdict>")) return { text: "All good.\nVERDICT: PASS" }
   if (first.includes("Review the implementation of plan")) return { text: "Nothing blocking.\nVERDICT: PASS" }
   if (first.includes("split the task into exactly")) return { text: "## Assignment 1\nm1.txt\n## Assignment 2\nm2.txt\n## Integration\nmerge 1 then 2" }
   const branch = first.match(/iolaus-worktree branch=\\"(iolaus\/[a-z0-9._-]+)\\"/)?.[1]

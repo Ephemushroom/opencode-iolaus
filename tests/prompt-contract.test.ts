@@ -101,7 +101,7 @@ for (const model of CONTRACT_MODELS) {
           .map((name) => [name, { description: name, input: { type: "object" as const } }])), options: {},
       }
       await Effect.runPromise(composeContext(event, {
-        ...catalogs, flowChild: { scheduledChild, askAvailable: scheduledChild, drainingQuestion: false },
+        ...catalogs, flowChild: { scheduledChild, askAvailable: scheduledChild, drainingQuestion: false, canEscalate: scheduledChild },
       }, options))
       const text = event.system.map((part) => part.text).join("\n")
       expect(text).toContain("<iolaus-native-contract>")
@@ -414,7 +414,7 @@ test("Gemini Hephaestus receives the native worker body and shared capabilities"
     expect(getHephaestusPromptSource(model)).toBe("gemini")
     const prompt = renderAgent("hephaestus", { model, agents, categories, skills })
     expect(prompt).toEndWith(body)
-    expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills))
+    expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills, { worker: true }))
     expect(prompt).toContain(buildDelegationTable(agents))
     expect(prompt).toContain(buildIolausFlowSection({ worker: true }))
     expectNoAbsentTools(prompt, `Gemini Hephaestus ${model}`)
@@ -686,7 +686,7 @@ test("ultrawork directives consume only leading options and preserve task text",
   expect(parseUltraworkDirective(`${modeMarker("ultrawork")}\n${DAG_CHILD_MARKER}\n--heavy fix auth`)).toEqual({ task: `${DAG_CHILD_MARKER}\n--heavy fix auth` })
 })
 
-test("explicit ultrawork options pin template fields and encode the cleaned task verbatim", () => {
+test("explicit ultrawork options pin template fields without promoting task text to system", () => {
   for (const [text, expected] of [
     ["ulw heavy fix auth", { tier: "heavy", task: "fix auth" }],
     ["ulw --heavy fix auth", { tier: "heavy", task: "fix auth" }],
@@ -698,8 +698,10 @@ test("explicit ultrawork options pin template fields and encode the cleaned task
     ['ulw --heavy fix  "auth"\nkeep\tspacing', { tier: "heavy", task: 'fix  "auth"\nkeep\tspacing' }],
   ] as const) {
     const instruction = modeDagInstruction("ultrawork", text)!
-    const template = instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)![1]
-    expect(JSON.parse(template)).toEqual({ template: "ultrawork", ...expected })
+    const { task, ...options } = expected
+    expect(instruction).not.toContain(task)
+    expect(instruction).not.toContain(JSON.stringify(task))
+    for (const [key, value] of Object.entries(options)) expect(instruction).toContain(`"${key}": ${JSON.stringify(value)}`)
     expect(instruction).not.toContain('"tier": <')
   }
   for (const text of ["ulw fix typo", "ulw fix heavy query", "ulw heavy", `${modeMarker("ultrawork")}\nDo the work`]) {

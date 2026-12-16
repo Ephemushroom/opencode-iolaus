@@ -23,7 +23,6 @@ import type {
   AvailableCategory,
 } from "../../sections/dynamic-agent-prompt-builder"
 import { buildCategorySkillsDelegationGuide, buildDelegationTable, buildOracleSection } from "../../sections/dynamic-agent-prompt-builder"
-import { buildAgentIdentitySection } from "../../sections/dynamic-agent-prompt-builder"
 import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
 import { identifyModel } from "../../routing/lanes"
 
@@ -106,15 +105,10 @@ export function buildClaudeHephaestusPrompt(
   availableSkills: AvailableSkill[] = [],
   availableCategories: AvailableCategory[] = [],
 ): string {
-  const agentIdentity = buildAgentIdentitySection(
-    "Hephaestus",
-    "Autonomous deep worker for software engineering",
-  )
-  const body = CLAUDE_HEPHAESTUS_TEMPLATE
+  return CLAUDE_HEPHAESTUS_TEMPLATE
     .replace("{{ model }}", modelLabel(model))
-    .replace("{{ categorySkillsGuide }}", buildCategorySkillsDelegationGuide(availableCategories, availableSkills))
+    .replace("{{ categorySkillsGuide }}", () => buildCategorySkillsDelegationGuide(availableCategories, availableSkills, { worker: true }))
     .replace("{{ iolausFlowSection }}", buildIolausFlowSection({ worker: true }))
     .replace("{{ delegationTable }}", buildDelegationTable(availableAgents))
     .replace("{{ oracleSection }}", buildOracleSection(availableAgents))
-  return `${agentIdentity}\n${body}`
 }

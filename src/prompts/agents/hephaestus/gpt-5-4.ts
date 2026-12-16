@@ -64,6 +64,7 @@ export function buildHephaestusPrompt(
   const categorySkillsGuide = buildCategorySkillsDelegationGuide(
     availableCategories,
     availableSkills,
+    { worker: true },
   );
   const delegationTable = buildDelegationTable(availableAgents);
   const hasOracle = availableAgents.some((agent) => agent.name === "oracle");

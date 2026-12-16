@@ -5,7 +5,7 @@
  * model-specific variants.
  */
 
-import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel, isGeminiModel } from "../../routing/detectors"
+import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
 import { resolvePromptLane, resolvePromptIdiom } from "../../routing/lanes"
 
 import { buildDefaultSisyphusJuniorPrompt } from "./default"
@@ -29,7 +29,9 @@ export function getSisyphusJuniorPromptSource(model?: string): SisyphusJuniorPro
   // GLM, Kimi and DeepSeek borrow the Anthropic idiom: their retained bodies
   // were tuned for a harness this one replaced, so they read the Claude-idiom
   // default body. GPT and Gemini keep their own variants.
-  if (model && resolvePromptIdiom(model) === "anthropic") return "default"
+  const idiom = model && resolvePromptIdiom(model)
+  if (idiom === "google") return "gemini"
+  if (idiom === "anthropic") return "default"
   const lane = model && resolvePromptLane(model)?.lane
   if (lane === "gpt-6-astra" || lane === "gpt-6-3-astra") return lane
   if (model && isGptModel(model)) {
@@ -37,9 +39,6 @@ export function getSisyphusJuniorPromptSource(model?: string): SisyphusJuniorPro
     const lower = model.toLowerCase()
     if (lower.includes("gpt-5.4") || lower.includes("gpt-5-4")) return "gpt-5-4"
     return "gpt"
-  }
-  if (model && isGeminiModel(model)) {
-    return "gemini"
   }
   return "default"
 }
