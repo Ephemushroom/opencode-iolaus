@@ -60,6 +60,16 @@ async function reply(body, instructions, input, session) {
   const last = items.at(-1)
   const lastOut = String(outs.at(-1)?.output ?? "")
   const first = JSON.stringify(items.find((item) => item?.type === "message" && item.role === "user") ?? "")
+  if (active === "post-ticket") return { text: "HISTORICAL_ONLY" }
+  if (active === "team-restricted") return { text: "RESTRICTION_OBSERVED" }
+  if (active === "goal-away") return { text: "NO_GOAL_CONTROLS" }
+  if (active === "goal-return") {
+    const turn = items.findLastIndex(item => item.role === "user")
+    const count = items.slice(turn + 1).filter(item => /^(function|custom_tool)_call_output$/.test(item?.type)).length
+    if (!count) return { call: { name: "get_goal", args: {} } }
+    if (count === 1) return { call: { name: "update_goal", args: { status: "complete" } } }
+    return { text: "GOAL_RESTORED" }
+  }
   if (active === "cutx-invalid" && first.includes("QA_INVALID_REVIEW")) {
     if (first.includes("Format only.")) return { text: "VERDICT: PASS" }
     if (first.includes("<iolaus-review-verdict>")) return { text: "QA_INVALID_REVIEW: cannot issue VERDICT: PASS" }
@@ -222,7 +232,7 @@ async function reply(body, instructions, input, session) {
     }
     case "goal-long": {
       if (!outs.length) return { call: { name: "get_goal", args: {} } }
-      if (outs.length === 1) return { call: { name: "update_goal", args: { status: "complete" } } }
+      if (outs.length === 1) return { call: { name: "update_goal", args: { status: "paused", reason: "waiting for fixture" } } }
       return { text: "GOAL_LONG_DONE" }
     }
     case "goal-control": {
@@ -272,7 +282,9 @@ const mock = http.createServer(async (req, res) => {
     const result = await reply(body, instructions, input, session)
     const record = { scenario: active, session, model: body.model, tools: (body.tools ?? []).map((t) => t.name), call: result.call ?? null, text: result.text ?? null,
       outputs: (body.input ?? []).filter((i) => /^(function|custom_tool)_call_output$/.test(i?.type)).map((i) => String(i.output)),
-      roles: ["<iolaus-planner>", "<iolaus-atlas>", "<iolaus-goal-loop>", "<iolaus-mode-dag template=\"ultrawork\">", "You are Hephaestus", "Sisyphus Junior"].filter((m) => instructions.includes(m)),
+      roles: ["<iolaus-planner>", "<iolaus-atlas>", "<ticket_work>", "<iolaus-flow-child>", "<iolaus-goal-loop>", "<iolaus-mode-dag", "<iolaus-mode-dag template=\"ultrawork\">", "You are Hephaestus", "Sisyphus Junior"].filter((m) => instructions.includes(m)),
+      goalAdvice: /\b(?:get_goal|update_goal)\b/.test(instructions.split("# Code Mode")[0]),
+      restricted: /role does not allow this workflow|execution is no longer active|cannot be verified/.test(instructions),
       planRoots: [".iolaus/plans", "work/plans"].filter(root => instructions.includes(root)), input }
     requests.push(record)
     appendFileSync(join(evidence, "requests.ndjson"), `${JSON.stringify({ ...record, input: undefined })}\n`)
@@ -516,8 +528,20 @@ try {
     const tickets = ["01", "02"].map((n) => requests.find((r) => r.text === `TICKET_${n}_DONE`))
     assert.ok(tickets.every((r) => r && r.session !== id), "a ticket ran in the orchestrator session")
     assert.notEqual(tickets[0].session, tickets[1].session, "tickets shared a session")
-    assert.ok(tickets.every((r) => r.roles.includes("<iolaus-atlas>")), "ticket sessions did not run Atlas")
+    assert.ok(tickets.every((r) => r.roles.includes("<ticket_work>") && r.roles.includes("<iolaus-flow-child>")), "live Atlas ticket contract missing")
     assert.ok(tickets.every((r) => !r.input.includes("IOLAUS_HP")), "planning context leaked into a ticket session")
+    active = "post-ticket"
+    await api("POST", `/api/session/${tickets[0].session}/prompt`, { text: "Report historical status only." })
+    const past = await finished(tickets[0].session, "HISTORICAL_ONLY")
+    assert.ok(past.restricted && !past.roles.includes("<ticket_work>") && !past.roles.includes("<iolaus-flow-child>") && !past.tools.includes("iolaus_ask"), "settled ticket recovered execution guidance")
+    active = "team-restricted"
+    const before = traces().filter(t => t.event === "iolaus.dag.run.started").length
+    for (const owner of [id, await create("atlas"), await create("prometheus")]) {
+      await api("POST", `/api/session/${owner}/prompt`, { text: "/team inspect the fixture" })
+      const turn = await finished(owner, "RESTRICTION_OBSERVED")
+      assert.ok(turn.restricted && !turn.roles.includes("<iolaus-mode-dag"), "restricted Team advertised a launch")
+    }
+    assert.equal(traces().filter(t => t.event === "iolaus.dag.run.started").length, before)
   })
 
   await check("/goal switches to Hephaestus, keeps the session's non-GPT model, and loops until update_goal complete", async () => {
@@ -540,13 +564,32 @@ try {
     assert.equal(mine.at(-1).text, "GOAL_DONE")
   })
 
-  await check("get_goal recovers the entire long goal, including the final constraint", async () => {
+  await check("long goal: suppress action guidance on pause and switch, restore the original plus update on return", async () => {
     active = "goal-long"
     const id = await create("hephaestus")
     const original = `QA_LONG_START ${"复杂约束".repeat(600)} QA_ORIGINAL_END 禁止提交`
     await api("POST", `/api/session/${id}/command`, { name: "goal", text: original })
     const result = await finished(id, "GOAL_LONG_DONE")
     assert.equal(JSON.parse(result.outputs[0]).goal.objective, original)
+    const reading = of(id).find(turn => turn.call?.name === "get_goal")
+    assert.ok(reading?.goalAdvice && reading.tools.includes("get_goal"), "active goal lacks retrieval advice")
+    assert.ok(!result.goalAdvice && !result.roles.includes("<iolaus-goal-loop>"), "pause retained active goal guidance")
+    await api("POST", `/api/experimental/session/${id}/wait`)
+    active = "goal-away"
+    await api("POST", `/api/session/${id}/agent`, { agent: "sisyphus" })
+    await api("POST", `/api/session/${id}/prompt`, { text: "Inspect only. Do not pursue the earlier goal." })
+    const away = await finished(id, "NO_GOAL_CONTROLS")
+    assert.ok(!away.goalAdvice && !away.tools.includes("get_goal") && !away.roles.includes("<iolaus-goal-loop>"))
+    await api("POST", `/api/experimental/session/${id}/wait`)
+    active = "goal-return"
+    await api("POST", `/api/session/${id}/agent`, { agent: "hephaestus" })
+    const update = "QA_UPDATE preserve the fixture"
+    await api("POST", `/api/session/${id}/prompt`, { text: update })
+    const restored = await finished(id, "GOAL_RESTORED")
+    const full = JSON.parse(restored.outputs.at(-2)).goal
+    assert.equal(full.original, original)
+    assert.deepEqual(full.updates, [update])
+    assert.ok(restored.goalAdvice && restored.tools.includes("get_goal"))
   })
   await check("the goal loop waits for a running subagent and continues after its report, counting the delegating turn's tool call", async () => {
     active = "goal-wait"

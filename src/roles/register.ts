@@ -86,11 +86,19 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       let agent = String(session.agent ?? "")
       const command = parseCommand(text, options.modes)
       const owner = commandOwner(command?.name)
+      if (owner && !options.agents.includes(owner)) {
+        event.metadata = { ...event.metadata, iolaus_switch_failed: owner }
+        return
+      }
       if (owner && options.agents.includes(owner) && agent !== owner) {
         const switched = yield* Effect.exit(ctx.session.switchAgent({ sessionID: event.sessionID, agent: Agent.ID.make(owner) }))
         // Only the agent changes: the session keeps the model the user chose, whatever the owner's pinned lane model.
         trace("iolaus.command.agent", { sessionID, command: command?.name, from: agent || null, to: owner, ok: Exit.isSuccess(switched) })
         if (Exit.isSuccess(switched)) agent = owner
+        else {
+          event.metadata = { ...event.metadata, iolaus_switch_failed: owner }
+          return
+        }
       }
       if (command?.name === "start-work" && agent === "atlas") {
         const directory = yield* host.directory(sessionID)
@@ -153,7 +161,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         if (control === "resume") {
           const goal = resumeGoal(state, sessionID)
           trace("iolaus.goal.set", { sessionID, via: "command", active: goal?.status === "active" })
-          event.prompt.text = `${commandMarker("goal")}\n${goal ? 'The user resumed the goal. Continue working toward it until update_goal reports it complete.' : 'There is no goal to resume. Say so and stop.'}`
+          event.prompt.text = `${commandMarker("goal")}\n${goal ? 'The user resumed the goal. Continue working toward it.' : 'There is no goal to resume. Say so and stop.'}`
           return
         }
         const current = readGoal(state, sessionID)

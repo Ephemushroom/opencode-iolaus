@@ -1,90 +1,98 @@
-export const NATIVE_ROUTING_GATE = `<iolaus-delegation-routing>
-Before the first delegation, classify the whole deliverable using the task ladder:
-- L0 Trivial: a typo, tiny single-file edit or local question. Finish directly in this session; use automatic verification plus a direct check when changing code. No delegation or Flow.
-- L1 Light (default): a known pattern, local bugfix or routine 1-2 file change. Use one native subagent (prefer quick/deep-low), or a review-free Flow via Code Mode tools.flow.start or tools.flow.template only for real dependencies, parallel fan-in, worktree isolation, recovery or a human gate. Use template review: false or tier: "light"; the implementer runs the checks and reports evidence, without an extra reviewer.
-- L2 Heavy: new abstractions, security/auth, schema migrations, concurrency/state machines, cross-domain refactors or an explicit user review request. Opt into review with tier: "heavy" or review: "agent"; use Flow for coordinated delivery and any review/fix loop, reusing the work session with sessionFrom and doing Delta-only re-review.
-- L3 Spec / Multi-repo: a Prometheus multi-ticket plan uses the user's /start-work; parallel branch integration uses /team. Review the combined result after all tickets/branches finish, then a focused fix and the user's accept gate rather than a reviewer per ticket.
-Choose the smallest sufficient tier from the actual scope. A review request alone does not require a Flow: a self-contained review can be one native subagent. In a Flow, use stages (arrays for parallel nodes) or after for order and result bindings, or raw dependsOn with inputs. Author revisions with tools.flow.amend; inspect with native flow_inspect and operate with native flow_control. Use 0-token claim-receipt verification for recorded check evidence, not an extra reviewer to confirm commands ran.
-</iolaus-delegation-routing>`
-
-export const FLOW_OWNER_NOTICES = `Completion, failure, gates (\`waiting_approval\`), and child questions (\`waiting_input\`) automatically wake the Flow owner; if busy, the notice queues until the session can process it. Cancellation and owner-model rescue notices queue without waking the owner. On completion or failure, inspect the committed status and results with \`flow_inspect\` before reporting. Gates automatically open a native approval form on the owner session when supported by the host. Present a concise summary of upstream results for the user's decision in the form or TUI; do not open a duplicate question prompt or decide autonomously. Call \`flow_control\` with \`action: "approve"\`/\`"reject"\` only if the user explicitly answers in chat instead.
-
-On a child question, inspect it with \`flow_inspect({run_id, node_id})\` first. If already answered, do nothing. Otherwise use \`flow_control\` with \`action: "reply"\`, \`run_id\`, \`node_id\`, \`question_id\`, and \`answer\`. Answer from established context when possible; otherwise prefer the native \`question\` tool (when available) over plain-text prose to ask the user, then relay their answer via \`flow_control\` with \`action: "reply"\`. The user can also answer directly in the TUI. A reply resumes the same child session; it is not steering or a retry.`
-
-const DEFAULT_LADDER = `Use the task ladder: L0 Trivial stays direct; L1 Light defaults to one subagent or a review-free Flow when coordination pays; L2 Heavy earns opt-in review and a Delta-only fix loop; L3 Spec / Multi-repo uses the user's /start-work or /team with integrated review and human acceptance. Templates accept review: false to omit review and its loop, or tier: "light" | "heavy" to select review-free versus reviewed work. Honor an explicit request to skip review. Automatic verification and the implementer's actual tests are the default evidence for light work.
-
-`
-const DELEGATION = `Call subagent({agent, description, prompt, sessionID?}) for a standalone delegation. Choose an advertised agent by its description, supply a self-contained brief, and ask it to load relevant skills with native skill({id}); listing a skill does not load it. Continue only your native child with its returned sessionID, never a scheduler-owned Flow session. Planned Flow follow-ups may set sessionFrom to a settled upstream agent node, with dependsOn ordering; keep consumers sequential and inspect provenance for reuse or fresh fallback. For unrelated work, start a new Flow or native child with complete context.
-
-Agent review nodes (review: true or loop.review) default to unambiguous upstream agent session reuse. All template agent reviews default to reviewSessionMode: "same-session", including tier: "heavy", hyperplan and team. Set sessionFrom: false on a custom node or reviewSessionMode: "fresh" on a template to force an independent fresh review. Cross-directory reuse uses host session.move; tools run in the target directory, while worktree: true targets stay isolated/fresh. Parallel fan-in and conflicting inferred borrowers remain fresh; explicit sources must be ordered. Reuse may fall back to a fresh session when context limits are hit or the host cannot safely reuse it; inspect provenance. Scheduled Flow children cannot call session.move themselves: use absolute paths, shell workdir, or authored node directory/reference.
-
-Delta-only re-review (round 2+) checks the previous blockers and regressions introduced by the incremental diff, not already-passed areas or new nonblocking style preferences. Reuse the implementation session for fixes instead of rebuilding its context. The 0-token claim-receipt check compares claims against recorded mutation, verification and command receipts; it is deterministic evidence checking, not a correctness review. Run checks after the latest edit, report actual results, and inspect receipt provenance rather than treating a missing receipt as proof of success.
-
-Use native subagent for a self-contained task or parallel independent lookups returning to you. Its sessionID returns immediately and its completion notice delivers the result; its observed record is not a scheduled graph. Use Code Mode \`tools.flow.start\` or \`tools.flow.template\` for result dependencies, coordinated fan-in, isolation, recovery, gates or branches. Revise an eligible graph with \`tools.flow.amend({run_id, ...spec})\`. These authoring tools are pinned; \`tools.flow.snapshot\` and \`tools.flow.node\` are read-only batch helpers. Templates start by default; \`dryRun: true\` returns the expanded definition for editing and passing to \`tools.flow.start\`.
-
-Use exact advertised agent IDs. A primary may target its own primary or lower-tier agents; lower-tier children cannot invoke a primary. Atlas tickets require the user's top-level /start-work and validated plan. Omit model to inherit a configured lane and fallback chain; unconfigured lanes fail admission. Explicit model overrides use provider/model[#variant], never an authored fallbackModels field. Model-only drift may retry fresh on the lane, but steered, answered, rescued or ambiguously admitted work is not replayed that way.
-
-Prefer \`stages\`: nested arrays run in parallel; later stages depend on and bind the preceding stage unless they supply \`after\` or \`dependsOn\` (gates do not auto-bind). \`after\` adds order and result bindings; \`dependsOn\` sets order only. Explicit \`inputs\` overrides auto-binding; \`inputs: false\` suppresses it. Bind one upstream with \`inputs: [{"node": "<id>"}]\`, or all direct dependencies with \`inputs: [{"node": "*"}]\`. Results arrive in \`<iolaus-dag-inputs>\` with producer, agent, model, attempt and child sessionID provenance.
-
-For conditional branches, \`when\` tests settled upstream payloads, e.g. \`{"node": "<dependency>", "field": "text", "includes": "PASS"}\`; it also accepts \`equals\`, \`matches\`, \`exists\` and \`all\`/\`any\`/\`not\`. False skips the node without blocking dependents; bound input is null with status skipped. Ask producers for stable verdict tokens. Insert a human checkpoint with shorthand \`gate\` or a raw \`kind: "gate"\` node with its prompt and dependencies.
-
-Operate an existing run with native \`flow_control\`, run_id and action: \`"retry"\` for eligible failed/interrupted work (optionally node_id), or \`"resume"\` for eligible paused/interrupted runs. Cancel the run through \`flow_control\` with \`action: "cancel"\`, never by interrupting Flow children directly. There is no todo tool or background-output poller. Flow and session state live in \`IOLAUS_HOME/iolaus.db\` (default \`~/.iolaus/iolaus.db\`); project \`.iolaus/evidence/\` holds QA evidence.
-
-Supply exactly one of \`stages\` or \`nodes\`. Shorthand \`review\` appends an agent review and dynamic fix loop; \`mode: "judge"\` selects text-only review, \`session: "fresh"\` forces independence, and \`maxRounds: 1\` disables fixes. A parallel final stage needs \`target\` for multi-round fixes. Shorthand \`review\` cannot accompany a custom \`loop\`. For a custom loop, name its review/fix nodes, prompts, verdict tokens and maxRounds. \`when\` is for conditional branches, not statically pre-unrolled review/fix chains: define only the first round plus \`loop\` (compiled as \`definition.loop\`, max 3 rounds). Round 1 \`VERDICT: FAIL\` grows round 2 automatically. Round 2 FAIL with a 3-round cap inserts a lightweight continuation judge: \`DECISION: CONTINUE\` enters final round 3; \`DECISION: STOP\` or missing/ambiguous tokens stops immediately (STOP wins on the last non-empty line). Judge stop, repeated consecutive blockers or round 3 FAIL terminates as failed (\`loop.exhausted\` then \`run.failed\`) and wakes the owner: inspect the results and judge guidance, stop patching, do not launch another fix loop, and rethink the approach with the user.
-
-Flow creation is nonblocking. Report the run_id and remain available; native flow_inspect({run_id}) returns a summary, node_id selects full node details, and verbose: true returns the full snapshot. Optional wait: true blocks until terminal, including across gates and child questions, and cannot be combined with node_id. Do not use it when you need to handle either: a queued wake does not interrupt a blocked wait.
-
-Home Repo flows can route each agent node with \`reference: "local-alias"\` or an absolute \`directory\`; the definition can set the default. Targets must belong to this project's repository or a registered local reference (including their worktrees), never a Git-source reference. Resolved directories stay pinned with their alias labels. Before writing to a referenced repository, prefer \`tools.homerepo.resolve\` / \`tools.homerepo.status\` when \`tools.homerepo\` is available in Code Mode; otherwise check \`git -C <ref> worktree list\` or task/plan context rather than assuming its main checkout is the active task branch. Use \`tools.homerepo.create\` / \`tools.homerepo.bind\` to isolate or bind task worktrees in \`iolaus.db\` from a permitted non-Flow implementation session; bindings do not override Flow targets. To target an existing task worktree, pass \`directory: "<abs-worktree-path>"\` (optionally paired with \`reference: "<alias>"\`) and omit \`worktree: true\`. For new worktrees, set \`baseRef: "origin/main"\` (or the intended local ref) on the Flow, team template, or individual worktree node to pin its starting commit. Before setting \`worktree: true\` or using \`team\`, verify the effective directory's \`HEAD\` matches the intended base branch if omitting \`baseRef\`: by default \`worktree: true\` cuts from \`HEAD\`, not automatically from the default release branch.
-
-For a multi-repo task, use \`tools.homerepo.create_set\` from a permitted non-Flow session; select repos or a configured tag, optionally expanding dependents. Use its \`flowTargets\` directly on agent nodes. Inspect production drift with \`tools.homerepo.status({ includeHealth: true, tag })\`. For approved cleanup, preview one checkout or a task set with \`tools.homerepo.remove\` (\`dryRun: true\`, or \`{ task, dryRun: true }\`), or preview stale records with \`tools.homerepo.prune\`. Colocated \`.jj\` workspaces do not support Git worktree creation or cleanup.
-
-${FLOW_OWNER_NOTICES}
-
-To supplement active work, the owner calls native flow_control with action: "steer", run_id, node_id, text and a unique request_id, preserving the child's agent and model. Reuse that request_id only with identical node/text to inspect its receipt, never to resend. Only running scheduled session-backed agent nodes with admitted initial prompts are eligible, not pending/starting/settled nodes, observed calls, judges, gates, planning sessions or Atlas/authorized-plan flows. Identity drift or ambiguous delivery fails closed; inspect the receipt and child rather than replaying input. A model failure may continue in the same child session on the next configured fallback, retaining the task, delivered supplements and completed tool effects. An explicit retry starts fresh and resets downstream results and approvals; it is refused for a steered node, so give a new flow the complete task instead. Native observed calls cannot be retried, resumed, amended or rescued by Flow. tools.flow.amend is refused while executions or unresolved deliveries remain live.
-
-Only the global rescue.ownerModel opt-in adds one final continuation on the owner's model after model fallbacks and attempts are spent. It preserves the child's agent and excludes judges, gates, observed calls, planning/Atlas work and non-model failures. There is no per-flow rescue flag; changing global configuration requires user authorization. A spent rescue never rearms on retry, reload or amend; inspect provenance.rescue and node.rescued/node.rescue-skipped.
-
-Use the current plan directory. For /start-work children the owning plan paths supplied in the task take precedence over the execution checkout. Coordinate execution in Flow graphs authored through Code Mode and operated through native \`flow_inspect\`/\`flow_control\`, not a separate todo list.
-
-`
+import type { ModeName } from "./catalog"
 
 export type DelegationContract = boolean | "full" | "subagent-only" | "none"
-
-const SUBAGENT_ONLY = `Call subagent({agent, description, prompt, sessionID?}) for a self-contained research or review task. Choose an advertised agent, supply a self-contained brief, and ask it to load relevant skills with skill({id}). Continue only your own direct native child via its returned sessionID. Respect agent tier boundaries: lower-tier agents cannot invoke a primary. Collect the child's result before relying on it.
-
-`
-
 export type ToolAccess = "standard" | "planner" | "read-only" | "media" | "planning" | "atlas-read"
+export type ExecutionProfile = "owner" | "flow-worker" | "native-worker" | "goal-owner" | "planner" | "planning-consult" | "reviewer" | "atlas-ticket" | "atlas-orchestrator" | "atlas-unbound" | "specialist" | "inactive"
 
-export type ExecutionProfile = "owner" | "flow-worker" | "native-worker" | "goal-owner" | "planner" | "planning-consult" | "reviewer" | "atlas-ticket" | "atlas-orchestrator" | "atlas-unbound" | "specialist"
+export interface PromptCapabilities {
+  readonly tools: ReadonlySet<string>
+  readonly access: ToolAccess
+  readonly delegate: boolean
+  readonly author: boolean
+  readonly inspect: boolean
+  readonly operate: boolean
+  readonly homeRepo: boolean
+  readonly profile: ExecutionProfile
+}
 
+export interface RunGuidance {
+  readonly active?: boolean
+  readonly gate?: boolean
+  readonly question?: boolean
+  readonly review?: boolean
+  readonly steer?: boolean
+  readonly rescue?: boolean
+  readonly recovery?: boolean
+}
+
+export const NATIVE_ROUTING_GATE = `<iolaus-delegation-routing>
+Choose the smallest sufficient route. L0 Trivial: handle a typo or local question directly. L1 Light: one focused assignment or a review-free Flow for real dependencies; use tier: "light" or review: false. L2 Heavy: new abstractions, security, migrations, concurrency, cross-domain changes or requested review merit tier: "heavy" or agent review. L3 Spec / Multi-repo: the user starts approved plans with /start-work; /team integrates parallel branches. Respect explicit review skips. Check recorded evidence (0-token claim-receipt), not a second reviewer just to confirm commands ran.
+</iolaus-delegation-routing>`
+
+const DELEGATE = `Call subagent with agent, description and prompt for independent work. Include goal, inputs, scope limits and verification. A fresh child needs a self-contained brief; to continue your own native child include its returned sessionID and new requirements. Respect agent tier boundaries. Continue unrelated work, then use the completion notice; never poll or resume scheduler-owned sessions yourself. A native deep-low escalation needs your decision, not an automatic retry.`
+const AUTHOR = `Only use advertised lanes and current Code Mode schemas. Omit model to inherit the lane and fallback chain. A primary can target itself or lower agents, not a different primary. Use tools.flow.template for named workflows (dryRun: true previews), tools.flow.start for a graph and tools.flow.amend only on eligible inactive runs. Report the run_id; don't start another run on a wake notice.`
+const BASE = `Before worktree: true or team, verify the intended baseRef or the effective checkout's HEAD. For an existing checkout supply its absolute directory without worktree: true.`
+const HOME = `For local references verify the actual worktree first. Discover tools.homerepo.status and tools.homerepo.resolve in Code Mode before use; otherwise check the task's target or local Git worktrees. Bindings never override node targets. Only authorized implementation sessions may create or bind worktrees. Use returned flowTargets for coordinated sets. Preview removal or pruning before approved cleanup.`
+const INSPECT = `Inspect committed results with flow_inspect and run_id, optionally node_id for details. Never combine node_id with wait: true; blocking waits cannot handle a gate or question.`
+const CONTROL = `Only the user decides gates. Use flow_control for an existing scheduled run, never to operate observed native calls. Cancel a run with action: "cancel", not by interrupting its children.`
+const GATE = `For waiting_approval, present a concise summary of upstream results and leave the decision to the native approval form or TUI. Do not open a duplicate question prompt. Only if the user explicitly answers in chat use action: "approve" or "reject".`
+const QUESTION = `For waiting_input, confirm the question is still open; answer from established context or ask the user. Use action: "reply" with run_id, node_id, question_id and answer. The same child session resumes. Do not reply twice or steer instead.`
+const STEER = `For a necessary unsolicited supplement to an admitted running agent, use action: "steer" with run_id, node_id, text and a unique request_id. Reuse the ID only for an identical request. Never steer to report elapsed time, change models or replay ambiguous input. Steered work cannot be manually retried.`
+const REVIEW = `Agent review may reuse the unique upstream session. Use sessionFrom: false or template reviewSessionMode: "fresh" for independence. Verify actual provenance and directory after handoff. A multi-round parallel review needs a target. Stop on loop exhaustion; inspect the failed review and judge guidance before discussing alternatives with the user.`
+const RECOVERY = `Inspect the failure first. Resume eligible interrupted work or retry a failed node only when safe: a fresh retry resets downstream results and approvals. Never replay unresolved input or retry exhausted loops implicitly.`
+
+export function capabilityContract(c: PromptCapabilities, runs: RunGuidance = {}, mode?: ModeName): string {
+  const { tools, access, profile } = c
+  const lines: string[] = []
+  const files = ["read", "glob", "grep"].filter(tool => tools.has(tool) && (access !== "media" || tool === "read"))
+  if (files.length) lines.push(`Use native ${files.join("/")} for available file inspection.`)
+  if (tools.has("read")) lines.push("Native read supports images and PDFs, and audio or video on models that accept them.")
+  if (access === "media") return wrap(lines)
+  if (tools.has("execute")) {
+    lines.push("Discover Code Mode tools through execute before use. Batch independent reads and return only relevant evidence and failures. Use tools.ast_grep.search for code structure when listed; confirm actual callers. Use MCP and repository tools only when listed, not from memory.")
+    if (tools.has("grep")) lines.push("Use native grep for text, not command-line substitutes.")
+    if (access === "standard" && ["patch", "edit", "write"].some(tool => tools.has(tool))) lines.push("Preview structural rewrites before applying authorized edits; verify renames by compilation.")
+  }
+  if (tools.has("skill")) lines.push("Load matching installed guidance with skill({id}); listing a skill does not load it.")
+  if (tools.has("shell") && (access === "standard" || access === "read-only"))
+    lines.push(access === "standard" ? "Use shell for project checks; read exit status and diagnostics." : "Limit shell to read-only inspection and permitted verification.")
+  if (!mode && (access === "standard" || access === "planner")) {
+    const edits = ["patch", "edit", "write"].filter(tool => tools.has(tool))
+    if (edits.length) lines.push(`Use ${edits.map(t => `\`${t}\``).join(" or ")} for file edits within authorized scope. Preserve others' work.`)
+    else lines.push("No direct file editor is available. Report missing access instead of bypassing restrictions.")
+  }
+  if (c.delegate && !mode) lines.push(DELEGATE)
+  if (c.author) {
+    if (!mode) lines.push(profile === "planner" ? "Use tools.flow.template only for hyperplan, or tools.flow.start for read-only research dependencies. Report the run_id." : AUTHOR)
+    if (profile !== "planner" && mode !== "hyperplan") lines.push(BASE)
+    if (c.homeRepo && profile === "owner") lines.push(HOME)
+  }
+  if (c.inspect) lines.push(INSPECT)
+  if (c.operate) {
+    lines.push(CONTROL)
+    if (runs.active) lines.push("Completion, failure, gates and child questions wake the owner. Cancellation and rescue notices queue without waking it. Continue independent work; otherwise remain available.")
+    if (runs.gate) lines.push(GATE)
+    if (runs.question) lines.push(QUESTION, ...(tools.has("question") ? ["Prefer native question for a missing user decision."] : []))
+    if (runs.steer && profile === "owner") lines.push(STEER)
+    if (runs.recovery) lines.push(RECOVERY)
+    if (runs.rescue) lines.push("Owner-model rescue is an opt-in, one-time continuation. Check provenance; never change global settings to rearm it.")
+  }
+  if (runs.review && c.inspect && c.author) lines.push(REVIEW)
+  return wrap(lines)
+}
+
+function wrap(lines: string[]): string {
+  return `<iolaus-native-contract>\n${lines.join("\n")}\nRespect project instructions and actual permissions. Report missing access rather than calling unavailable tools.\n</iolaus-native-contract>`
+}
+
+/** Standalone prompt-library callers have no host snapshot. Live requests supply one instead. */
 export function nativeBindings(delegate: DelegationContract = true, access: ToolAccess = "standard", profile?: ExecutionProfile, routing = false): string {
-  if (access === "media") return `<iolaus-native-contract>
-Use only native \`read\` for files. Report unsupported formats and unavailable inputs to your caller.
-</iolaus-native-contract>`
-  const interrupt = access === "standard" ? "For your own unneeded native subagent, use `tools.opencode.session.interrupt({sessionID})` only when exposed and permitted.\n\n" : ""
-  if (access === "atlas-read") return `<iolaus-native-contract>
-Use read/glob/grep for inspection. Do not edit, run shell, delegate, start another run or steer work here.${profile === "atlas-orchestrator" ? `\n${FLOW_OWNER_NOTICES}` : ""}
-</iolaus-native-contract>`
   const full = delegate === true || delegate === "full"
-  const delegation = !full && delegate !== "subagent-only" ? ""
-    : full && (!profile || profile === "owner") ? (routing ? "" : DEFAULT_LADDER) + DELEGATION + interrupt
-    : delegate === "subagent-only" || access !== "standard" ? SUBAGENT_ONLY
-    : `Use subagent({agent, description, prompt, sessionID?}) only for independent scoped work. Include constraints and evidence needed, collect the result, and continue only your own native child by sessionID. A deep-low escalation request needs your decision; native calls never rerun automatically.\n\n${interrupt}`
-  if (access === "planning") return `<iolaus-native-contract>
-${delegation}Research only: use read/glob/grep, advertised read-only search tools and applicable skills. Return evidence without editing or running shell commands.
-</iolaus-native-contract>`
-  if (access === "read-only") return `<iolaus-native-contract>
-${delegation}Use native read/glob/grep and read-only shell inspection. Discover available tools through execute. When listed, use tools.ast_grep.search for code structure, tools.gh for read-only repository research and tools.context7 for library documentation. Use skill({id}) for applicable installed guidance. Report missing access rather than changing files or remote state.
-</iolaus-native-contract>`
-  if (access === "planner") return `<iolaus-native-contract>
-${delegation}Use native read/glob/grep, advertised Code Mode search tools and installed skills for research. Use the available edit tools only for the planning artifacts allowed by your role.${profile === "planner" ? `\nUse tools.flow.template for hyperplan or tools.flow.start for read-only research with dependencies. Report the run_id and remain available.\n${FLOW_OWNER_NOTICES}` : ""}
-</iolaus-native-contract>`
-  return `<iolaus-native-contract>
-This is Iolaus on OpenCode 2. Follow your assigned role and use tools according to the current host schemas and this contract.
-
-${delegation}Use native read/glob/grep, shell, and the advertised edit/write/patch tools. Native read handles supported images, PDFs, and (on models that accept them) audio and video files. Discover Code Mode tools through execute and its actual catalog. When the catalog lists \`ast_grep\`, use \`tools.ast_grep.search\` for questions about code shape (calls, declarations, imports, class members, JSX) instead of grep, \`tools.ast_grep.rewrite\` for codemods (dry-run first, then \`apply: true\`), and \`tools.ast_grep.scan\` for YAML rules; results are structured, so filter them inside the same execute call. Search text with the native grep tool (ripgrep) and find files with native glob; do not run \`grep\`, \`find\` or \`strings | grep\` through shell. Without \`ast_grep\`, use native grep and state that structural search was unavailable. For official library docs, discover \`tools.context7["resolve-library-id"]({libraryName, query})\` then \`tools.context7["query-docs"]({libraryId, query})\`; for public GitHub code, discover \`tools.grep_app.searchGitHub({query, useRegexp, repo, path, language})\`. Use native websearch for web research. Verify changes with the project's typechecker, linter and tests. Structural search and rewrite do not resolve symbol identity: inspect callers and run a compile check after renames. Use MCP tools only when the catalog lists them. Use native skill({id}) for installed skills. If a referenced skill is absent, follow the applicable method directly and report the limitation.
-
-Preserve the user's authorization and project instructions. New user messages refine ongoing work unless they explicitly pause or redirect it. Retained prompt policies are defaults, not permission grants: commits, pushes, publishing and destructive actions require authorization. Verify the requested result with the available tools and report real blockers instead of calling absent tools.
-</iolaus-native-contract>`
+  const owner = full && access === "standard" && (!profile || profile === "owner")
+  const author = owner || (full && access === "planner" && profile === "planner")
+  const manage = author || profile === "atlas-orchestrator"
+  const contract = capabilityContract({ profile: profile ?? "owner", access, tools: new Set(["read", "glob", "grep", "execute", "skill", "shell", "question", "patch", "edit", "write"]),
+    delegate: access !== "atlas-read" && access !== "media" && (full || delegate === "subagent-only"), author, inspect: manage, operate: manage, homeRepo: owner },
+    { active: true, gate: true, question: true, steer: true, review: true, recovery: true, rescue: true })
+  return owner && !routing ? `${NATIVE_ROUTING_GATE}\n\n${contract}` : contract
 }

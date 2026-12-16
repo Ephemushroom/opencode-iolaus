@@ -1,72 +1,26 @@
-/**
- * Sisyphus-Junior model-family prompt routing (pure).
- *
- * Anthropic-idiom carriers use the default body; GPT and Gemini keep their
- * model-specific variants.
- */
+import { resolvePromptModel, type PromptModel } from "../../routing/lanes"
+import { resolvePromptAppend } from "../../sections/prompt-append"
+import { publicWorker, workerEmphasis, workerIdentity } from "../hephaestus/worker"
 
-import { isGpt5_5Model, isGpt5_6Model, isGpt6Model, isGptModel } from "../../routing/detectors"
-import { resolvePromptLane, resolvePromptIdiom } from "../../routing/lanes"
+export type SisyphusJuniorPromptSource = "default" | "gpt" | "gpt-5-5" | "gpt-6-astra" | "gpt-6-3-astra" | "gpt-5-4" | "gemini"
 
-import { buildDefaultSisyphusJuniorPrompt } from "./default"
-import { buildGptSisyphusJuniorPrompt } from "./gpt"
-import { buildGpt54SisyphusJuniorPrompt } from "./gpt-5-4"
-import { buildGpt55SisyphusJuniorPrompt } from "./gpt-5-5"
-import { buildGpt6AstraSisyphusJuniorPrompt } from "./gpt-6-astra"
-import { buildGpt63AstraSisyphusJuniorPrompt } from "./gpt-6-3-astra"
-import { buildGeminiSisyphusJuniorPrompt } from "./gemini"
-
-export type SisyphusJuniorPromptSource =
-  | "default"
-  | "gpt"
-  | "gpt-5-5"
-  | "gpt-6-astra"
-  | "gpt-6-3-astra"
-  | "gpt-5-4"
-  | "gemini"
-
-export function getSisyphusJuniorPromptSource(model?: string): SisyphusJuniorPromptSource {
-  // GLM, Kimi and DeepSeek borrow the Anthropic idiom: their retained bodies
-  // were tuned for a harness this one replaced, so they read the Claude-idiom
-  // default body. GPT and Gemini keep their own variants.
-  const idiom = model && resolvePromptIdiom(model)
+export function getSisyphusJuniorPromptSource(model = ""): SisyphusJuniorPromptSource {
+  const { identity, lane, idiom } = resolvePromptModel(model)
   if (idiom === "google") return "gemini"
-  if (idiom === "anthropic") return "default"
-  const lane = model && resolvePromptLane(model)?.lane
-  if (lane === "gpt-6-astra" || lane === "gpt-6-3-astra") return lane
-  if (model && isGptModel(model)) {
-    if (isGpt5_5Model(model) || isGpt5_6Model(model) || isGpt6Model(model)) return "gpt-5-5"
-    const lower = model.toLowerCase()
-    if (lower.includes("gpt-5.4") || lower.includes("gpt-5-4")) return "gpt-5-4"
-    return "gpt"
-  }
-  return "default"
+  if (lane?.lane === "gpt-6-astra" || lane?.lane === "gpt-6-3-astra") return lane.lane
+  if (identity.vendor !== "openai" || !identity.className) return "default"
+  const [major, minor] = identity.version
+  if (major === 6 || (major === 5 && (minor === 5 || minor === 6))) return "gpt-5-5"
+  if (major === 5 && minor === 4) return "gpt-5-4"
+  return "gpt"
 }
 
-/**
- * Builds the appropriate Sisyphus-Junior prompt based on model.
- */
-export function buildSisyphusJuniorPrompt(
-  model: string | undefined,
-  promptAppend?: string,
-): string {
-  const source = getSisyphusJuniorPromptSource(model)
+export function juniorCalibration(model: PromptModel): string {
+  return [workerIdentity("Sisyphus-Junior", model), workerEmphasis(model, "Sisyphus-Junior")].filter(Boolean).join(" ")
+}
 
-  switch (source) {
-    case "gpt-6-3-astra":
-      return buildGpt63AstraSisyphusJuniorPrompt(promptAppend, model)
-    case "gpt-6-astra":
-      return buildGpt6AstraSisyphusJuniorPrompt(promptAppend, model)
-    case "gpt-5-5":
-      return buildGpt55SisyphusJuniorPrompt(promptAppend, model)
-    case "gpt-5-4":
-      return buildGpt54SisyphusJuniorPrompt(promptAppend)
-    case "gpt":
-      return buildGptSisyphusJuniorPrompt(promptAppend)
-    case "gemini":
-      return buildGeminiSisyphusJuniorPrompt(promptAppend)
-    case "default":
-    default:
-      return buildDefaultSisyphusJuniorPrompt(promptAppend)
-  }
+export function buildSisyphusJuniorPrompt(model: string | undefined, promptAppend?: string): string {
+  const resolved = resolvePromptModel(model ?? "")
+  const prompt = publicWorker(resolved, juniorCalibration(resolved))
+  return promptAppend ? `${prompt}\n\n${resolvePromptAppend(promptAppend)}` : prompt
 }

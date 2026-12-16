@@ -19,7 +19,7 @@ async function composed(agent: AgentName | CategoryName, model: string, options:
     metadata: options.node ? { iolaus_dag_run: "r", iolaus_dag_node: options.node } : {} }
   const event = { sessionID: "ses_profile", agent, model: { providerID, id },
     system: [{ type: "text", text: category ? categoryMarker(category) : agentMarker(agent as AgentName) }],
-    messages: [], tools: { read: {}, shell: {}, flow_inspect: {}, subagent: {}, iolaus_ask: {} }, options: {} }
+    messages: [], tools: { read: {}, shell: {}, skill: {}, execute: {}, flow_inspect: {}, flow_control: {}, subagent: {}, iolaus_ask: {}, get_goal: {}, update_goal: {}, patch: {} }, options: {} }
   const catalogs = { session: { get: () => Effect.succeed(session) }, role: options.role,
     agent: { list: () => Effect.succeed({ data: [{ id: "quick", mode: "subagent" }, { id: "artistry", hidden: true }], location }) },
     skill: { list: () => Effect.succeed({ data: [{ id: "test-skill" }], location }) },

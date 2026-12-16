@@ -23,10 +23,12 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `src/prompts/` owns prompt rendering: `agents/` and `modes/` contain live bodies, `sections/` shared composition,
   and `routing/` model identification, lanes and the public variant resolver. Preserve source attribution in `NOTICE.md`.
   Model-family detectors are inlined locally; Iolaus is config-first with no requirement tables or default chains.
-  `native-bindings.ts` is the complete runtime contract; `sections/iolaus-flow-section.ts` is a concise
-  authoring cookbook, not a second copy of runtime operations. Keep its worker completion branch separate.
-  `src/host/execution-profile.ts` selects the relevant instructions from session ancestry, recorded roles,
-  plan ownership and the active Flow node. Profiles narrow guidance, never grant tools or authorize work.
+  `src/host/context.ts` adapts the host snapshot; `src/host/execution-profile.ts` resolves current duties and
+  available actions. An inactive execution overrides historical metadata. Profiles narrow guidance, never grant tools.
+  `composer.ts` joins role, policy, calibration, capabilities and workflow. `native-bindings.ts` selects runtime
+  instructions on demand; `sections/iolaus-flow-section.ts` keeps authoring and worker completion separate.
+  Before changing a model calibration, check `docs/prompt-sources.md` and the applicable official guidance.
+  Use `docs/prompt-design.md` for the baseline comparison and isolated host matrix. Paid comparisons require approval.
   Keep mode dispatch at the top level and user task text out of the system instructions.
   Shorthand Kimi K2/K3 IDs identify as Moonshot and borrow the Anthropic idiom; Metis retains its K2-code variant.
 - `packages/ast-grep-core/` (`@iolaus/ast-grep-core`) is the locally owned copy of OMO's `ast-grep-mcp` runner,
@@ -477,8 +479,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Borrowed cleanliness and HEAD are rechecked before launch, not during edits. Changed selectors or checkout
   identity revoke authorization. `spec.md` is human context, not a routing override; manual bindings do not select targets.
   Reviews/fix inspect all targets from Home Repo, or run in the sole target.
-  Review prompts enforce a <=400-word blocker-first boundary and fail-fast
-  `VERDICT: PASS` on empty `git diff`/`git status`. `--no-review` skips all
+  Review prompts enforce a <=400-word blocker-first boundary. No changes can mean no Standards violations;
+  Spec and combined reviews require evidence for every requirement even on a clean checkout. `--no-review` skips all
   reviews and `fix`; `--light` skips independent review on single-ticket plans or
   merges Standards and Spec into one `review` node (`review: true`) on multi-ticket
   plans. Single-ticket `fix` nodes set `sessionFrom` to reuse that ticket's Atlas session.
@@ -751,13 +753,12 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   deletes the goal. Only a paused goal can resume. Failed continuation admission pauses
   the goal without spending a round. Keep the full objective and user updates; bound only the previews
   in the state entry and continuation. `get_goal` provides the unabridged goal when a preview omits data.
-  `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but
-  Hephaestus. Hephaestus renders tuned GPT variants on GPT models, a dedicated Markdown worker body
-  on Gemini, and the Claude-style worker body on all Anthropic and other non-GPT carriers with their own
-  model descriptors (including Sonnet/Haiku labels). `script/qa-roles.mjs` is the live QA.
+  `get_goal`/`create_goal`/`update_goal` are denied by name to every Iolaus lane but Hephaestus.
+  Keep state and objective previews tool-neutral. Only the capable top-level goal owner gets goal operations;
+  Hephaestus, Junior and Atlas share scoped worker calibrations. `script/qa-roles.mjs` is the live QA.
 - `ultrawork` and `hyperplan` are DAG modes (`src/prompts/modes/mode-dag.ts`). The
-  session that received `/ultrawork` or `/hyperplan` gets the OMO
-  mode prompt plus an `<iolaus-mode-dag>` block telling it to call Code Mode `tools.flow.template` with the
+  permitted owner that received `/ultrawork` or `/hyperplan` gets a coordination-only
+  mode prompt plus an initial `<iolaus-mode-dag>` block telling it to call Code Mode `tools.flow.template` with the
   matching template and remain available for user interaction (native `flow_inspect` with `wait: true`
   is optional and blocks until terminal state, including across gates); a
   paused gate is the user's decision. The

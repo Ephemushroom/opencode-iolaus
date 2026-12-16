@@ -3,8 +3,9 @@ import { MAX_LOOP_ROUNDS } from "./loop"
 import { flowInputSchema, parseFlowSchema } from "./flow-schema"
 import type { DagDefinition, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "./verdict"
+import { CORRECTNESS_REVIEW, SPEC_REVIEW, SUPPLIED_REVIEW } from "../prompts/agents/specialists/momus-intent"
 
-const inspection = "Inspect actual files rather than trusting the report alone. In planning sessions use read-only inspection without shell commands; otherwise inspect diffs and run relevant checks."
+const inspection = "Inspect actual files rather than trusting the report alone. In planning sessions use read-only inspection without shell commands; otherwise inspect diffs and run relevant checks where permitted."
 
 export function compileFlowInput(raw: unknown): DagDefinition {
   const input = parseFlowSchema(flowInputSchema, raw)
@@ -54,7 +55,7 @@ export function compileFlowInput(raw: unknown): DagDefinition {
     reviewID = review.id ?? "review"
     const tasks = dependencies.map((id) => `Target ${id}:\n${nodes.find((node) => node.id === id)!.prompt}`).join("\n\n")
     const header = `${STRICT_REVIEW_CONTRACT}\nReview intent: general work`
-    const criteria = `Check the upstream results against the original tasks below, including scope and acceptance criteria. Report blockers first, with concrete evidence and required fixes. ${mode === "agent" ? inspection : "Judge only the supplied evidence."}\n\n${review.prompt ? review.prompt + "\n\n" : ""}${tasks}`
+    const criteria = `${mode === "agent" ? inspection : SUPPLIED_REVIEW}\nCheck the upstream results against the original tasks below. Unless narrowed by the assigned axis, apply both rules:\n${CORRECTNESS_REVIEW}\n${SPEC_REVIEW}\n\n${review.prompt ? review.prompt + "\n\n" : ""}${tasks}`
     const prompt = `${header}\n${criteria}`
     nodes.push({ id: reviewID, title: review.title ?? "Review", agent: review.agent ?? "momus", prompt,
       dependsOn: dependencies, inputs: [{ node: "*" }],

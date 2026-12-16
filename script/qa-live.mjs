@@ -493,10 +493,9 @@ try {
        }
        if (scenario.momus) {
          assert.ok(traces.some((t) => t.event === "iolaus.agent.rendered" && t.agent === "momus"), "momus was not rendered as a DAG child")
-         // ".iolaus/plans/<plan>/spec.md" (literal placeholder) is shared verbatim by all three Momus prompt variants
-         // (default, GPT, GPT-5.6), so it both identifies the momus request and proves the Iolaus plan path is in it.
-         const momusRequest = captured.find((r) => r.instructions.includes(".iolaus/plans/<plan>/spec.md"))
-         assert.ok(momusRequest, "momus child session did not render the Iolaus plan-path input contract")
+         const momusRequest = captured.find((r) => r.instructions.includes("Review intent: general work"))
+         assert.ok(momusRequest?.instructions.includes(".iolaus/plans"), "missing current plan root in the reviewer session")
+         assert.ok(momusRequest.instructions.includes("Correctness:") && momusRequest.instructions.includes("Spec:") && !/80%|default to PASS/i.test(momusRequest.instructions), "incorrect review contract")
          assert.ok(!momusRequest.instructions.includes(".omo/plans"), "momus system prompt still references the OMO plan path")
          const messageText = (r) => JSON.parse(r.input).filter((item) => item?.type === "message").flatMap((item) => item.content ?? []).map((part) => part?.text ?? "").join("\n")
          const reviewed = captured.find((r) => messageText(r).includes("IOLAUS_DAG_NODE_MOMUS"))

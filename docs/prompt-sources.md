@@ -1,111 +1,43 @@
 # Prompt sources
 
-Where each Iolaus prompt rule comes from, and where to look when changing one. This is the reference `prompt-design.md` §8 ("read the vendor's current guidance for the model class before touching its prompt") points at.
+**Checked 2026-12-17** for Prompt Architecture V2 (D2/D2.1). This is the source index for [prompt design](prompt-design.md). Recheck the final page, section and applicable version before changing a primary **or fallback**. Start with the actual request model, not the gateway name or a borrowed template. If the version is unknown or the evidence covers only transport, keep the role contract without inventing a model identity or tuning rule.
 
-Two kinds of sources matter:
+Read down the evidence levels: vendor guidance → pinned product implementation → community observations. The decisions below are Iolaus adaptations to test, not vendor mandates or implementation results. User scope, permissions, stop states, required formats and human approval take precedence. No runtime network lookup, prompt import or upstream synchronization.
 
-1. **Vendor prompting guides** — the official docs each vendor publishes for a model family. A rule in an Iolaus prompt should trace to one of these, or to a measured failure this harness observed. Carrying a rule across generations without checking the new guide is how a 5.0 counter becomes a 5.5 overshoot.
-2. **Harness system prompts** — the leaked/published prompts from real shipping harnesses (Claude Code, Codex, Cursor, etc.). Iolaus is itself an orchestration harness, so its prompt shape, section ordering, and the kinds of rules worth writing are informed by how other harnesses structure theirs. This is design reference, not text to copy: a harness prompt is tuned to its host's tools, permissions, and session model, and Iolaus has its own.
+## Vendor guidance
 
-## 1. Vendor prompting guides
+| Topic and scope | Official source and section | Decision and counterexample | Checks |
+| --- | --- | --- | --- |
+| OAI-ASTRA · Sisyphus, Hephaestus, Junior and advisors | Original [Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) (decision boundaries, persistence); *Prompting best practices* in [Using GPT-6.2](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra#prompting-best-practices) and [Using GPT-6.3](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices) | Define completion for the role. Compare leaner instructions one change at a time, retaining scope, checks and output format. A worker can change a reversible method; Oracle finishes with advice. A progress example is not a timer. | T3, T4, T7, T8 |
+| ANT-OPUS · coordinators and workers | Cross-model [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) (tool use); [Prompting Claude Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5) (scope, over-verification); [Opus 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5) (unattended runs, progress) | Check unnecessary delegation on 5 separately from premature stops on 5.5. Continue owned work, but stop at a pending gate. Host time signals only; never steer for a clock update or let direct execution override an explicit mode. | T1–T4, T7 |
+| ANT-FABLE · Prometheus, Metis, Momus | [Prompting Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) (code ownership, task completion, subagents) | Name the owned deliverable to avoid accidental maintainer authority. Distill disagreements or assess evidence; neither role may implement the plan or approve a gate. | T2, T4–T6 |
+| ANT-SONNET · execution and fallback | [Prompting Claude Sonnet 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5) (initiative and scope, progress) | Apply compatible mid-task constraints and verify affected behavior. A model switch alone neither expands the assignment nor calls for another review. | T3, T4, T8 |
+| GOOG-G4 · coordination, planning, bounded execution | Cross-model [Overview of prompting strategies](https://docs.cloud.google.com/gemini/platform/models/prompts/prompt-design-strategies) (Prompt health checklist); *Developer's guide to Gemini 4* [Neon](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-neon), [Hydrogen](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-hydrogen), [Carbon](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-4-carbon) (capabilities, behavioral conventions) | Remove contradictory examples and artificial pressure. Test Neon coordination, Hydrogen execution and Carbon planning as cases, not mandatory assignments. Keep API rules out of agent prose. | T1, T4, T5, T7 |
+| DS-FLASH · Explore, Quick, Librarian fallback | [Tool Calls](https://api-docs.deepseek.com/guides/tool_calls/) (deferred loading), [Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode/) (tool turns), [Multi-round Conversation](https://api-docs.deepseek.com/guides/multi_round_chat/) | Interface evidence only. Check available tools and supplied history; API compatibility does not establish Flash-specific behavior or another vendor's prompting advice. | T3, T4, T8 |
+| KIMI · K2/K3-compatible workers | [Kimi API Tool Calling Best Practices](https://platform.kimi.ai/docs/guide/tool-calling-best-practices) | Check tool definitions against the live catalog. API examples do not establish a generation-specific delegation policy. | T4, T8 |
+| GLM · coding roles | Z.ai [Best Practice](https://docs.z.ai/devpack/resources/best-practice) (coding agents) | Use explicit task boundaries to distinguish planning from editing. General workflow examples do not require a plan for every GLM version or small edit. | T1, T4 |
+| GROK · reasoning and fallback | xAI [Best practices guide](https://docs.grok.com/developers/model-capabilities/text/best-practices) (reasoning requests, evaluation) | Compare like settings. Caching and reasoning transport belong to the adapter, not Grok-specific role instructions. | T4, T7 |
 
-Read the guide for the model class before changing its prompt. A rule that helped on the previous generation may be the one that hurts on the new one.
+## Product evidence and transfer limits
 
-### Anthropic (Opus, Fable/Mythos, Sonnet, Haiku)
+These pins establish what a product shipped at one revision, not how every request was served. Use the existing Iolaus mechanism first; test missing coverage before adding prose.
 
-| Document | URL |
-| --- | --- |
-| Prompting overview (all models) | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview |
-| Prompting best practices (cross-model) | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices |
-| **Prompting Claude Opus 5** | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5 |
-| **Prompting Claude Opus 5.5** | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5 |
-| Effort (Opus 5.5 default is `medium`) | https://platform.claude.com/docs/en/build-with-claude/effort |
-| Thinking (always on for 5.5, optional for 5.0) | https://platform.claude.com/docs/en/build-with-claude/thinking |
-| Refusals and fallback (`reasoning_extraction`, etc.) | https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback |
-| Migration guide (Opus 5 → 5.5 breaking changes) | https://platform.claude.com/docs/en/models/opus-5-5/migration-guide |
-| What's new in Opus 5.5 | https://platform.claude.com/docs/en/models/opus-5-5/whats-new-opus-5-5 |
+| Reference and applicable guidance | Candidate, prerequisite and negative case | Checks |
+| --- | --- | --- |
+| DS-HARNESS · DS-FLASH roles; [System Prompt Assembly](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/docs/subsystems/system-prompt.md), [admission](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/packages/core/system-prompt/src/admission.ts#L87), [provider-dependent child guidance](https://github.com/deepseek-ai/deepseek-harness/blob/d87fa15ef2c744cab21b4684eb7bd3d882c36a39/packages/subagent/tool-subagent/src/index.ts#L110-L145) | Use request scope, session entries and tool visibility to separate stable rules from changing facts and declarations. Give fresh children a self-contained task; omit only demonstrably visible context on reuse. Recover evidence, failures and open issues after compaction. Inherited history proves neither authority nor persistence of old system text. | T2–T4, T7, T8 |
+| OAI-CODEX · OAI-ASTRA roles; model catalog `instructions_template` for [6](https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/models-manager/models.json#L527-L599), [6.2](https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/models-manager/models.json#L362-L436), [6.3](https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/models-manager/models.json#L4-L85); [review rubric](https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/prompts/templates/review/rubric.md), [compact handoff](https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/prompts/templates/compact/prompt.md) | Compare versioned scope boundaries. Preserve decisions, constraints, remaining work and evidence through session state and bound inputs. Reviewers locate the trigger and impact; a text judge uses supplied evidence only. Diff-only review misses absent deliverables: require evidence even for no-change acceptance. Keep Iolaus verdicts and async notices, not Codex tools, waits or output protocols. | T3, T4, T6, T8 |
+| GOOG-AGY · **primary Gemini 4 product reference** under GOOG-G4; [Prompting and instructions](https://antigravity.google/docs/learn/prompting/), [Choose a model → Orchestrator](https://antigravity.google/docs/models/), [Choosing an agent pattern](https://antigravity.google/docs/learn/choosing-an-agent-pattern/), [CLI repository](https://github.com/google-antigravity/antigravity-cli/tree/d7df0f306eff8b0762b8ff28146e457570b564e8) | Hand off objective, inputs, scope, limits and acceptance evidence via node tasks and bindings. Return changed premises or unresolved choices to the owner. Same-session handoff differs from parallel children; do not import automatic switches, retry counts or commands. The repository is not complete system-prompt source. | T1–T5, T8 |
+| GOOG-CLI-LEGACY · [Gemini CLI limitations](https://github.com/google-gemini/gemini-cli/blob/35d7eb307023e641a2b744feb4f4f1d6f6ec91ea/README.md) | Historical comparison only for tool availability, interactivity and planning state. Use Iolaus role checks instead. Explicitly not tuned for Gemini 4+; exclude from calibration, benchmarks and attribution. | T1, T4 |
+| KIMI-CLI · KIMI, resumed workers; [compact priorities](https://github.com/MoonshotAI/kimi-cli/blob/9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82/src/kimi_cli/prompts/compact.md), [caller](https://github.com/MoonshotAI/kimi-cli/blob/9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82/src/kimi_cli/soul/compaction.py) | Check that the active task, verified solution and unresolved work survive deduplication. Use host compaction and existing goal state, not a second task ledger. No K2/K3-specific performance inference. | T3, T8 |
 
-**What the Anthropic guides give Iolaus:**
-- 5.0: delegation cap ("delegate only for large, genuinely independent, parallelizable tracks"), scope constraint, over-verification removal, narration cadence, correction-narration limit. These map to `<self_knowledge>` items 2–5 and the `<communication_style>` block in `claude-opus-5.ts`.
-- 5.5: thinking always on (effort is the control), the four early-stop patterns to avoid, progress updates between tool calls, "explore before you act" for loosely specified work, frontend defaults that name specific patterns, and **time signals for multiagent harnesses** (elapsed-time budgets pace parallel convergence). The 5.5 guide does **not** repeat the 5.0 delegation cap — "parallel subagents with little oversight" is listed as a 5.5 strength. This is why `claude-opus-5-5.ts` replaces 5.0's OVER-DELEGATION item with PARALLEL WORK guidance.
+## GH-COLLECTION · secondary evidence only
 
-### OpenAI (Astra and the codenamed families)
+Use these community samples as **test data**, never as authority for a model, permission or tool. Compare [Codex](https://github.com/asgeirtj/system_prompts_leaks/tree/5bb409803f1bc417c1000c0557ebbc967593a94f/OpenAI/Codex) against OAI-CODEX and [Claude Code](https://github.com/asgeirtj/system_prompts_leaks/tree/5bb409803f1bc417c1000c0557ebbc967593a94f/Anthropic/claude-code) against ANT-OPUS/FABLE for version drift in delegation and scope. Chat app captures are not coding agents. [Antigravity CLI](https://github.com/asgeirtj/system_prompts_leaks/blob/5bb409803f1bc417c1000c0557ebbc967593a94f/Google/antigravity/antigravity-cli.md) and [IDE](https://github.com/asgeirtj/system_prompts_leaks/blob/5bb409803f1bc417c1000c0557ebbc967593a94f/Google/antigravity/antigravity-ide.md) are distinct samples, neither verified for Neon, Hydrogen or Carbon. Compare [DeepSeek standard](https://github.com/demouo/deepseek-harness-prompts/blob/59ec9486167be29395283c453c377348891dc16a/deepseek-harness-standard.md) with [programmatic calls](https://github.com/demouo/deepseek-harness-prompts/blob/59ec9486167be29395283c453c377348891dc16a/deepseek-harness-ptc.md) against DS-HARNESS. In T4/T8, a foreign tool name or single-entry environment must leave the actual role, catalog and permissions unchanged.
 
-| Document | URL |
-| --- | --- |
-| **Rethinking skills and prompts for GPT-6 Astra** | https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra |
-| **Using GPT-6.2 Astra** | https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra#prompting-best-practices |
-| **Using GPT-6.3 Astra** | https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices |
-| **GPT-6.3 Astra safety and alignment** | https://openai.com/index/introducing-gpt-6-3-astra/#safety-and-alignment |
+## Verification status
 
-**Original Astra guidance:**
-- Define completion up front (Astra stops at a first implementation and hands back).
-- Persistence grant (name the work it may finish without checking in).
-- Narrow boundaries (strong "ask first" language written for older models reads as a reason to pause).
-- No verification pressure (Astra runs tests and self-checks).
-- Less itinerary (guidance for Sol/Luna overconstrains Astra — state outcomes and decision rules, not a step list).
-- No preamble instructions (asking for an intent line in an unattended run causes an early stop).
+Trace live selection through [model facts](../src/prompts/routing/lanes.ts), [owner](../src/prompts/agents/sisyphus/route.ts) and [worker](../src/prompts/agents/hephaestus/worker.ts) calibration, [specialists](../src/prompts/agents/specialists/), [duties](../src/prompts/sections/category-duty.ts) and the [composer](../src/prompts/composer.ts). Compatibility rendering is separate. The [test matrix](prompt-design.md#reproduce-the-checks) connects T1–T8 to drivers; the [V2 evidence](../.iolaus/evidence/prompt-architecture-v2/README.md) records results and limits.
 
-**6.3 guidance:** Compare the existing prompt and a leaner alternative on the same tasks and reasoning settings. Keep project constraints and required formats. The three independent role bodies apply the guide's judgment, scope, progress and completion advice to different jobs: integrating work, owning a goal and executing a bounded assignment. A change of method does not confer permission to change scope. The Codex progress interval is an example, not a timer in Iolaus.
-
-### Other carriers (Kimi, GLM, DeepSeek, Gemini, Grok)
-
-Their retained OMO bodies are tuned for an older harness. Iolaus currently borrows the Anthropic idiom for Kimi, GLM and DeepSeek (see `prompt-design.md` §2), and keeps the retained variants for Gemini and Grok. When a vendor publishes a prompting guide for a new release, read it before splitting the carrier off into its own idiom.
-
-## 2. Harness system prompts
-
-Iolaus is an orchestration harness — its prompt is structured like other harness prompts, not like a chatbot system prompt. Reading how other harnesses organize theirs is how we decide what a section is worth, what a harness rule looks like vs. a model rule, and where the orchestration-specific concerns (delegation, flow, verification, completion) belong in the prompt order.
-
-### Reference repository
-
-**[`asgeirtj/system_prompts_leaks`](https://github.com/asgeirtj/system_prompts_leaks)** — documented system prompts from shipping harnesses. CC0-1.0 licensed. The directories relevant to Iolaus:
-
-| Path | What it is |
-| --- | --- |
-| `Anthropic/claude-code/claude-code-opus-5.5.md` | **Primary reference** — Claude Code harness prompt for Opus 5.5 |
-| `Anthropic/claude-code/claude-code-fable-5.1.md` | Claude Code harness prompt for Fable 5.1 |
-| `Anthropic/claude-code/claude-code-opus-5.md` | Claude Code harness prompt for Opus 5.0 |
-| `Anthropic/claude-code/agents/` | Claude Code subagent prompts: `Plan.md`, `Explore.md`, `claude.md` (background job), `general-purpose.md` |
-| `Anthropic/claude-code/prompts/` | `plan-mode.md` (multi-phase planning loop), `advisor-tool.md` (reviewer pattern) |
-| `Anthropic/claude-opus-5.5.md`, `claude-opus-5.md` | claude.ai **app** system prompts — not harness prompts |
-| `Anthropic/official/` | Prompts Anthropic publishes themselves (release-notes versions, shorter than served) |
-| `OpenAI/Codex/gpt-6-astra.md` | **Primary reference** — GPT-6 Astra Codex harness prompt |
-| `OpenAI/Codex/gpt-6.1-sol.md` | GPT-6.1-Sol Codex harness prompt |
-| `Cursor/cursor.md` | Cursor agent system prompt |
-| `Misc/amp-code.md`, `Misc/devin-cli.md`, `Misc/warp-2.0-agent.md`, `Misc/zed.md` | Other coding harness prompts |
-
-**Important distinction:** the bare `claude-<model>.md` files at the Anthropic root are **claude.ai app** system prompts, not API prompts and not harness prompts. They show how Claude is prompted in a chat product, which is a different shape from how a coding harness prompts the same model. The harness prompts Iolaus should reference are in `Anthropic/claude-code/` and `OpenAI/Codex/`, not the root.
-
-### What to take from harness prompts
-
-- **Section shape**: how a harness separates identity, tool selection, delegation, verification, and completion. Iolaus's `<Role>` / `<self_knowledge>` / `<behavior_instructions>` / `<verification>` / `<Iolaus_Flow>` structure is the same kind of shape — compare it to `claude-code/` to see what a harness rule looks like vs. a chatbot rule.
-- **Delegation language**: how other orchestration harnesses phrase the "when to spawn a subagent" decision. Claude Code's per-model prompts show how Anthropic itself tunes the delegation cap across model releases — this is the reference for why 5.0 and 5.5 need different items.
-- **What not to copy**: a harness prompt is tuned to its host's tools, permissions, and session model. Host-specific bookkeeping tools, permission prompt shapes and subagent depth caps do not transfer. Iolaus has its own host (OpenCode 2), native `flow_inspect` / `flow_control`, Code Mode namespaces (`flow`, `ast_grep`, `gh`), and its own session model (fresh DAG sessions or guarded sequential reuse). Copying a rule that names a host tool Iolaus does not register is the defect `prompt-design.md` §6 warns about.
-
-### How to use the reference
-
-Before changing an Iolaus prompt section:
-1. Read the vendor guide for the model class (§1 above) — this is the authority on what the model does.
-2. Look at how the relevant harness prompt in `system_prompts_leaks` phrases the same concern — this is design reference for the shape a harness rule should take.
-3. Write the rule in Iolaus's own idiom (XML for Anthropic, markdown for OpenAI) and against Iolaus's own tools (Code Mode `tools.flow.start` / `tools.flow.template` / `tools.flow.amend`, native `flow_inspect` / `flow_control`, `subagent`, `skill`). Do not name a tool the host does not register.
-4. Add the negative assertion (`prompt-design.md` §5) so a missing tool name fails the test suite.
-
-## 3. Iolaus prompt files
-
-Where each rule lives in the source, for the next change:
-
-| File | What it owns |
-| --- | --- |
-| `src/prompts/routing/lanes.ts` | Model identity → lane routing (vendor → class → version) |
-| `src/prompts/agents/{sisyphus,hephaestus,junior}/route.ts` | Role-specific builder dispatch |
-| `src/omo/agents/sisyphus/claude-opus-5.ts` | Opus 5.0 body (delegation cap, scope, over-verification removal, narration) |
-| `src/omo/agents/sisyphus/claude-opus-5-5.ts` | Opus 5.5 delta (PARALLEL WORK replaces OVER-DELEGATION, time budget, early stops) |
-| `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-astra.ts` | Original Astra and 6.2 bodies |
-| `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-3-astra.ts` | Full 6.3 bodies, sharing only common sections and runtime contracts |
-| `src/omo/agents/sisyphus/default.ts` | Generic fallback body |
-| `src/omo/agents/sisyphus/gemini.ts`, `grok-4.ts`, `kimi-*.ts`, `glm-5-2.ts` | Carrier-specific retained variants |
-| `src/prompts/sections/iolaus-flow-section.ts` | The Flow capability section and Cut X tool split (shared across bodies) |
-| `src/prompts/native-bindings.ts` | The `<iolaus-native-contract>` appended to every rendered prompt |
-| `src/omo/agents/sisyphus-dynamic-prompt-*.ts` | Shared dynamic sections (key triggers, tool selection, delegation table, etc.) |
-
-Each file's JSDoc names the vendor guide it follows and the design decision each rule encodes. A change that does not trace back to a vendor guide or a measured failure is the kind of rule that drifts.
+- **OAI-ASTRA / ANT-OPUS / ANT-FABLE / ANT-SONNET / GOOG-G4:** checked identity and role boundaries offline and in local-provider host requests. Exercised an actual fallback between model IDs on the same mock transport. Antigravity handoff principles are applied to Iolaus roles, not by calling that product.
+- **DS-HARNESS / OAI-CODEX / KIMI-CLI:** checked task and evidence handling across reuse, compaction and fallback. The community counterexample is a synthetic foreign tool and identity, not a copied prompt. DS-FLASH, KIMI, GLM and GROK compatibility checks do not establish special behavior for an untested version.
+- The [separately authorized model comparison](../.iolaus/evidence/prompt-v2-ab/README.md) covers 12 paired synthetic tasks. It measures entire revisions, not the causal effect of shortening instructions or any individual rule. Costs use local rates, not provider invoices. Keep legacy Gemini CLI out of Gemini 4 evaluations.

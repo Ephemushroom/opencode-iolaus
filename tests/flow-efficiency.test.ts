@@ -495,7 +495,7 @@ test("scheduled children cannot move themselves, and drift fences tools without 
   expect(typeof context.directoryDrift).toBe("string")
   const contract = flowChildContract({ ...context, deepLow: true })
   expect(contract).toContain(context.directoryDrift!)
-  expect(contract).toContain("End this turn immediately without calling tools")
+  expect(contract).toMatch(/end this turn now without another tool call/i)
   expect(contract).not.toContain("Your question is pending")
   expect(contract).not.toContain("ESCALATE:")
 })

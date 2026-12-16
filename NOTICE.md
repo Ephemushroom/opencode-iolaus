@@ -34,7 +34,7 @@ Retained-module provenance at the source commit above, except where noted:
 | Upstream package | Retained module |
 | --- | --- |
 | `packages/agents-core` | `src/prompts/agents/`, `src/prompts/sections/`: agent prompt builders, specialist prompts and shared sections |
-| `packages/prompts-core` | `src/prompts/agents/{atlas,prometheus}/`, `src/prompts/modes/`, `src/prompts/routing/variant-resolver.ts`: bundled Markdown prompts and variant resolution |
+| `packages/prompts-core` | `src/prompts/agents/{atlas,prometheus}/`, `src/prompts/modes/`, `src/prompts/routing/variant-resolver.ts`: adapted role and mode prompts and variant resolution |
 | `packages/model-core` | `src/prompts/routing/detectors.ts`: retained model-family detectors, inlined without the workspace package |
 | `packages/omo-opencode2/src/agents/sisyphus-prompt.ts` | `src/prompts/agents/sisyphus/route.ts`: adapted prompt routing |
 | `oh-my-openagent@ed0fb0601:packages/ast-grep-mcp` | `packages/ast-grep-core/`: runner, pattern hints and executors without the MCP protocol layer |
@@ -43,11 +43,9 @@ These modules include Iolaus-authored modifications and additions, including the
 
 The prompt-module migration removed unused Kimi/GLM agent bodies and frontmatter loading. Bundled Markdown is plain text. Model identification now recognizes shorthand `k2p5` through `k2p8` (including dotted/hyphenated forms) and `k3` aliases as Moonshot, consistently borrowing the Anthropic idiom for Sisyphus, Hephaestus, Junior and Atlas, as named Kimi models already did. Metis retains its live K2-code variant. The public `resolveVariant` matcher order and caller-supplied variant keys remain unchanged.
 
-Atlas's default, GPT, Gemini and Opus 4.7 bodies and Ultrawork's GPT and Gemini bodies have been rewritten around native Iolaus ticket execution, Flow ownership, human gates and real-surface verification. Alongside these, Sisyphus's Gemini body has been rewritten around native Iolaus orchestration and Google's Gemini 4 guidance: internal intent classification, risk-calibrated tool use, specialist delegation and observable completion. Google-idiom models route directly to this standalone body, retiring the legacy OMO Gemini fallback overrides. Useful model-family calibration is retained; obsolete harness tools and workflow concepts are removed from live prompts rather than translated at runtime.
+Prompt Architecture V2 adds Iolaus-authored request composition (`src/prompts/composer.ts`), scoped execution profiles, category duties, Hyperplan perspectives and evidence-based review criteria. Atlas now uses named ticket, fix, delivery, coordination and unbound sections instead of separate full Markdown variants. Ultrawork mode bodies describe coordination; completion requirements belong to the assigned worker.
 
-The A/B/C prompt modernization makes native bindings the authoritative runtime contract and the shared Flow section an authoring cookbook. Explore no longer requests public reasoning blocks; Astra Junior and Gemini Hephaestus use dedicated completion-first bodies. Hephaestus routes all Anthropic classes and other non-GPT carriers through the Claude-style worker body with accurate labels, not GPT edit guidance. Oracle and Momus share modern GPT advisory/review bodies across supported GPT generations; model effort and verbosity remain configuration, not unused prompt-selection metadata. Obsolete tool aliases, task-management wrappers and forced delegation pressure have been removed.
-
-The GPT-6.3 Astra bodies in `src/prompts/agents/{sisyphus,hephaestus,junior}/gpt-6-3-astra.ts` are Iolaus-authored. They use the existing shared prompt components and apply [OpenAI's GPT-6.3 guidance](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra#prompting-best-practices) to Iolaus roles and permissions.
+Iolaus authored the GPT-6.3 Astra calibration in `src/prompts/agents/sisyphus/gpt-6-3-astra.ts` and shared worker adaptations in `src/prompts/agents/hephaestus/worker.ts`. The [source index](https://github.com/Ephemushroom/opencode-iolaus/blob/dev/docs/prompt-sources.md) distinguishes official guidance from implementation references (including Codex, DeepSeek Harness and Google Antigravity) and community examples. These are design references, not imported prompt sets, runtime dependencies or assertions of endorsement.
 
 There is no automatic upstream update mechanism. URLs here identify provenance, not synchronization endpoints.
 

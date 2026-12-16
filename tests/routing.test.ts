@@ -3,13 +3,12 @@ import { parseOptions } from "../src/config/options"
 import { resolveVariant } from "../src/prompts"
 import { getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
 import { getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
-import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
-import { buildGpt55SisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-5-5"
-import { buildClaudeOpus48SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-4-8"
+import { buildSisyphusPromptForModel, sisyphusCalibration } from "../src/prompts/agents/sisyphus/route"
+import { calibratedIdentity } from "../src/prompts/agents/sisyphus/standalone"
 import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
 import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
 import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
-import { identifyModel, resolvePromptIdiom, resolvePromptLane } from "../src/prompts/routing/lanes"
+import { identifyModel, resolvePromptIdiom, resolvePromptLane, resolvePromptModel } from "../src/prompts/routing/lanes"
 import { getMetisPrompt, METIS_K2_7_SYSTEM_PROMPT, METIS_SYSTEM_PROMPT } from "../src/prompts/agents/specialists/metis"
 import { renderAgent } from "../src/prompts"
 import { atlasPromptVariants } from "../src/prompts/agents/atlas"
@@ -25,22 +24,65 @@ test("variant precedence honors planner and specific family before fallback", ()
   expect(getHephaestusPromptSource("openai/gpt-6.1-sol")).toBe("gpt-5-6")
 })
 
+test("advisors select from the request model, not the carrier, reasoning suffix or a partial version", () => {
+  for (const role of ["momus", "oracle"] as const) {
+    const generic = renderAgent(role, { model: "custom/unknown" })
+    const gpt = renderAgent(role, { model: "openai/gpt-5.4" })
+    const modern = renderAgent(role, { model: "openai/gpt-6.3-astra" })
+    expect(generic).not.toBe(gpt)
+    expect(gpt).not.toBe(modern)
+    for (const model of ["openai/unknown", "custom/unknown#gpt-6.3-astra", "proxy/notgpt-6", "openai/claude-opus-5-5"]) {
+      expect(renderAgent(role, { model })).toBe(generic)
+    }
+    for (const model of ["custom/gpt-60", "custom/gpt-5.50", "custom/gpt-7-astra"]) {
+      expect(renderAgent(role, { model })).toBe(gpt)
+    }
+    expect(renderAgent(role, { model: "anthropic/us.openai.gpt-6.3-astra#high" })).toBe(modern)
+  }
+})
+
 test("Sisyphus selects retained family builders without asserting prose", () => {
   for (const [model, builder] of [
-    ["openai/gpt-5.5", buildGpt55SisyphusPrompt],
     ["openai/gpt-6-astra", buildGpt6AstraSisyphusPrompt],
     ["proxy-codex/gpt-6.2-astra", buildGpt6AstraSisyphusPrompt],
-    ["proxy-codex/gpt-6.2-sol", buildGpt55SisyphusPrompt],
-    ["anthropic/claude-opus-4-8", buildClaudeOpus48SisyphusPrompt],
     ["anthropic/claude-opus-5", buildClaudeOpus5SisyphusPrompt],
     ["anthropic/claude-opus-5-5", buildClaudeOpus55SisyphusPrompt],
-    // Kimi, GLM and DeepSeek borrow the Anthropic idiom: they get the Claude body,
-    // which names the model actually running, not the retained Kimi/GLM variants.
-    ["moonshot/kimi-k3", buildClaudeOpus5SisyphusPrompt],
-    ["zai/glm-5.2", buildClaudeOpus5SisyphusPrompt],
-    ["custom/deepseek-v4", buildClaudeOpus5SisyphusPrompt],
   ] as const) {
     expect(buildSisyphusPromptForModel(model, [], [], [], [])).toBe(builder(model, [], [], [], []))
+  }
+})
+
+test("live calibration separates actual identity from compatibility lanes and tool guidance", () => {
+  for (const [id, label] of [
+    ["azure/GPT-6-3-ASTRA-FAST", "GPT-6.3 Astra"], ["gateway/us.openai.gpt-6.4-astra#high", "GPT-6.4 Astra"],
+    ["openai/gpt-6.2-nova", "a GPT-family model"], ["openai/claude-opus-5-5", "Claude Opus 5.5"],
+    ["proxy-cc/claude-opus-5-6", "Claude Opus 5.6"],
+  ]) {
+    const facts = resolvePromptModel(id)
+    expect(facts.identity).toEqual(identifyModel(id))
+    expect(facts.lane).toEqual(resolvePromptLane(id))
+    expect(facts.idiom).toBe(resolvePromptIdiom(id))
+    const calibration = sisyphusCalibration(facts)
+    expect(calibration).toContain(label)
+    expect(calibration).not.toMatch(/flow_|tools\.|subagent|`patch`|skill\(/)
+    expect(renderAgent("sisyphus", { model: id })).toStartWith(calibration)
+  }
+  for (const id of ["moonshot/kimi-k3", "zai/glm-5.2", "custom/deepseek-v4", "claude-opus-5-5/unknown", "custom/claude-opuslike-5-5"]) {
+    expect(sisyphusCalibration(resolvePromptModel(id))).not.toMatch(/Claude|Opus|<opus_|GPT-/i)
+  }
+})
+
+test("future releases keep their identity without borrowing a prior release's live calibration", () => {
+  for (const [model, label] of [["gateway/gpt-7-astra#high", "GPT-7 Astra"], ["openai/claude-opus-5-50", "Claude Opus 5.50"]]) {
+    const facts = resolvePromptModel(model)
+    expect(facts.lane).toBeDefined()
+    expect(facts.identity.label).toBe(label)
+    expect(sisyphusCalibration(facts)).toBe(calibratedIdentity(facts, ""))
+    for (const role of ["sisyphus", "hephaestus", "sisyphus-junior", "atlas"] as const) {
+      const text = renderAgent(role, { model, profile: role === "atlas" ? "atlas-ticket" : undefined })
+      expect(text).toContain(label)
+      expect(text).not.toMatch(/<opus_5_5>|#high/)
+    }
   }
 })
 
@@ -67,12 +109,12 @@ test("Astra 6.3 uses the nearest class version across aliases without taking adj
     expect(getHephaestusPromptSource(model)).toBe("gpt-6-3-astra")
     expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-6-3-astra")
   }
-  for (const suffix of ["", "-sol", "-luna", "-terra", "-astral"]) {
+  for (const suffix of ["", "-sol", "-luna", "-terra", "-astral", "-astra2"]) {
     const model = `openai/gpt-6.3${suffix}`
     expect(resolvePromptLane(model)?.lane).toBe("gpt-5-5")
     expect(getHephaestusPromptSource(model)).toBe("gpt-5-6")
     expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-5-5")
-    expect(renderAgent("sisyphus", { model })).toBe(buildGpt55SisyphusPrompt(model, []))
+    expect(sisyphusCalibration(resolvePromptModel(model))).not.toContain("Astra")
   }
 })
 
@@ -134,12 +176,15 @@ test("Kimi shorthand and rolling coding IDs consistently borrow the Anthropic id
     expect(resolvePromptLane(model)).toBeUndefined()
     expect(getSisyphusJuniorPromptSource(model)).toBe("default")
     expect(getHephaestusPromptSource(model)).toBe("claude")
-    expect(renderAgent("sisyphus", { model })).toBe(buildClaudeOpus5SisyphusPrompt(model, [], [], [], []))
+    expect(renderAgent("sisyphus", { model })).not.toContain("Claude Opus")
     expect(renderAgent("atlas", { model })).toBe(atlasPromptVariants.anthropic)
   }
   expect(identifyModel("custom/K2.P7").vendor).toBe("moonshot")
   expect(identifyModel("custom/k2p4").vendor).toBe("other")
   expect(identifyModel("custom/k2p9").vendor).toBe("other")
+  expect(identifyModel("custom/k2p70").vendor).toBe("other")
+  expect(identifyModel("custom/k3#high").vendor).toBe("moonshot")
+  expect(identifyModel("custom/unknown#gpt-6.3-astra").vendor).toBe("other")
 })
 
 test("Metis retains its reachable K2-code variant independently of prompt idiom", () => {

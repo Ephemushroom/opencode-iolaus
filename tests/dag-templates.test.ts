@@ -11,6 +11,7 @@ import { evaluateCondition } from "../src/dag/condition"
 import { reviewVerdictCondition, STRICT_REVIEW_CONTRACT } from "../src/dag/verdict"
 import { compileFlowInput } from "../src/dag/compile"
 import { compilePlan } from "../src/roles/startwork"
+import { DELTA_REVIEW, PLAN_REVIEW, SPEC_REVIEW, SUPPLIED_REVIEW } from "../src/prompts/agents/specialists/momus-intent"
 import { growLoop, isLoopJudgeID, loopExhausted, loopJudgeDecision, LOOP_JUDGE_CONTINUE, LOOP_JUDGE_STOP, MAX_LOOP_ROUNDS, shrinkLoop } from "../src/dag/loop"
 import { createFlowTools, FLOW_TEMPLATE_TOOL } from "../src/dag/tool"
 import { DagStore } from "../src/dag/store"
@@ -427,6 +428,8 @@ test("built-in reviewers start with the verdict contract and identify the review
     const plan = template === "plan-review" || template === "hyperplan"
     for (const prompt of [def.nodes.find((n) => n.id === "review")!.prompt, ...(def.loop ? [def.loop.reviewerPrompt] : [])]) {
       expect(prompt.startsWith(`${STRICT_REVIEW_CONTRACT}\nReview intent: ${plan ? "plan" : "implementation"}`)).toBe(true)
+      expect(prompt).toContain(plan ? PLAN_REVIEW : SPEC_REVIEW)
+      expect(prompt.includes(SUPPLIED_REVIEW)).toBe(reviewKind === "judge")
       if (plan || reviewKind === "judge") expect(prompt).not.toContain("run relevant checks")
     }
   }
@@ -434,6 +437,30 @@ test("built-in reviewers start with the verdict contract and identify the review
   for (const light of [true, false]) {
     const reviews = compilePlan(plan, undefined, undefined, undefined, { light }).nodes.filter((n) => n.agent === "momus")
     expect(reviews.map((n) => n.prompt.split(STRICT_REVIEW_CONTRACT + "\n")[1]?.split("\n")[0])).toEqual((light ? ["Standards and Spec"] : ["Standards only", "Spec only"]).map((axis) => `Review intent: implementation (${axis})`))
+  }
+})
+
+test("hyperplan assigns independent, distinct lenses and carries them through the debate", () => {
+  const custom = ["quick", "artistry", "deep-low", "writing", "ultrabrain", "deep-high", "unspecified-high", "visual-engineering"]
+  for (const members of [undefined, ...custom.slice(1).map((_, i) => custom.slice(0, i + 2))]) {
+    const { nodes } = expandTemplate({ template: "hyperplan", task: "design", members })
+    const analyses = nodes.filter((n) => n.id.startsWith("analyze-"))
+    const prompts = new Set<string>()
+    for (const analysis of analyses) {
+      expect(analysis.dependsOn).toEqual([])
+      expect(analysis.inputs ?? []).toEqual([])
+      const normalized = analysis.prompt.replaceAll(analysis.agent!, "")
+      const lens = normalized.split("\n").find((line) => line.startsWith("Lens: "))
+      expect(lens).toBeTruthy()
+      prompts.add(lens!)
+      for (const phase of ["attack", "defend"]) {
+        const turn = nodes.find((n) => n.id === `${phase}-${analysis.agent}`)!
+        expect(turn.prompt).toContain(lens!)
+        expect(turn.prompt).toContain(analysis.id)
+      }
+    }
+    expect(prompts.size).toBe(members?.length ?? 4)
+    expect(nodes.find((n) => n.id === "distill")!.dependsOn).toEqual(analyses.map((n) => `defend-${n.agent}`))
   }
 })
 
@@ -473,6 +500,8 @@ test("review and fix rounds preserve original criteria and literal user placehol
         expect(prompt).toContain(task)
         if (id !== "review") expect(prompt).toContain("Round 2:")
         if (id === "work1") continue
+        expect(prompt.includes(DELTA_REVIEW)).toBe(id === "review1")
+        if (def.nodes.find((n) => n.id === "review")!.kind === "judge") expect(prompt).not.toMatch(/git diff|Previous review HEAD|run relevant checks/)
         expect(prompt.startsWith(STRICT_REVIEW_CONTRACT)).toBe(true)
         if (def.name === "test") expect(prompt).toContain(custom)
         expect(prompt).toContain(id === "review" ? "work done" : "work1 done")

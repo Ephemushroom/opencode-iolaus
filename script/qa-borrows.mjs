@@ -119,10 +119,12 @@ const mock = http.createServer(async (req, res) => {
   try {
     const chunks = []; for await (const chunk of req) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks).toString())
-    const instructions = body.instructions ?? ""
+    const instructions = [body.instructions, ...(body.input ?? []).filter(item => ["developer", "system"].includes(item.role))
+      .map(item => typeof item.content === "string" ? item.content : item.content.map(part => part.text ?? "").join("\n"))].filter(Boolean).join("\n")
     const result = reply(body, instructions)
     const record = { session: instructions.match(/session ID: (ses_\w+)/)?.[1] ?? null, model: body.model, call: result.call ?? null, text: result.text ?? null, status: result.status ?? 200,
       compaction: JSON.stringify(body.input ?? []).includes("You MUST use this format for your response"),
+      identity: instructions.match(/<agent-identity>You are Sisyphus-Junior, running on (GPT-5\.5|Claude Opus 5\.5)\./)?.[1],
       first: JSON.stringify((body.input ?? []).find((i) => i?.type === "message" && i.role === "user") ?? "").slice(0, 3000),
       last: JSON.stringify((body.input ?? []).findLast((i) => i?.type === "message" && i.role === "user") ?? "").slice(0, 3000),
       outputs: (body.input ?? []).filter((i) => /^(function|custom_tool)_call_output$/.test(i?.type ?? "")).map((i) => String(i.output).slice(0, 400)),
@@ -249,6 +251,11 @@ try {
     const fallbacks = traces().filter((t) => t.event === "iolaus.dag.node.fallback" && t.runID === run.runID).map((t) => t.nodeID).sort()
     assert.deepEqual(fallbacks, ["empty", "provider"])
     assert.ok(requests.some((r) => r.first.includes("QA_FALLBACK_PROVIDER") && r.model === PRIMARY && r.status === 400))
+    for (const scenario of ["PROVIDER", "EMPTY"]) {
+      const attempts = requests.filter(r => r.first.includes(`QA_FALLBACK_${scenario}`))
+      assert.ok(attempts.some(r => r.model === PRIMARY && r.identity === "GPT-5.5"))
+      assert.ok(attempts.some(r => r.model === FALLBACK && r.identity === "Claude Opus 5.5"), "stale role identity after model fallback")
+    }
     assert.ok(!requests.some((r) => r.first.includes("QA_FALLBACK_PINNED") && r.model === FALLBACK))
   })
 
@@ -325,7 +332,7 @@ try {
     assert.ok(orchestrator && startRun, "start-work run missing")
     await api("POST", `/api/session/${orchestrator}/prompt`, { text: "QA_STATE_PROBE" })
     const request = await until(() => requests.find((r) => !r.compaction && r.last.includes("QA_STATE_PROBE") && r.state?.includes(startRun.runID)), "state context")
-    assert.match(request.state, /Session role: orchestrator for plan "cache"/)
+    assert.match(request.state, /Recorded session role: orchestrator for plan "cache"/)
     assert.match(request.state, new RegExp(`DAG run ${startRun.runID} .* is paused in ${project}-wt/cache; open nodes: .*accept=waiting_approval`))
     assert.ok(!traces().some((t) => t.event === "iolaus.state.failed"), "a state entry write failed")
   })
@@ -333,7 +340,7 @@ try {
   await check("compaction keeps the session context in the summary request", async () => {
     await api("POST", `/api/session/${orchestrator}/compact`, {})
     const request = await until(() => requests.find((r) => r.compaction && r.state?.includes(startRun.runID)), "compaction request with state")
-    assert.match(request.state, /Session role: orchestrator for plan "cache"/)
+    assert.match(request.state, /Recorded session role: orchestrator for plan "cache"/)
   })
 
   await check("a fork does not inherit the parent's session state", async () => {

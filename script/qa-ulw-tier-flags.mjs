@@ -38,18 +38,32 @@ const mock = http.createServer(async (request, response) => {
     const instructions = [body.instructions, ...(body.input ?? []).filter((item) => item.role === "developer" || item.role === "system")
       .map((item) => typeof item.content === "string" ? item.content : item.content.map((part) => part.text ?? "").join("\n"))].filter(Boolean).join("\n")
     const tools = (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name)
-    if (tools.length) requests.push({ name: active.name, instruction: instructions.match(/<iolaus-mode-dag[\s\S]*?<\/iolaus-mode-dag>/)?.[0] ?? null,
+    const user = JSON.stringify((body.input ?? []).filter(item => item.role === "user"))
+    const launch = active?.live && tools.includes("execute") && instructions.includes("<iolaus-mode-dag") && !requests.some(item => item.launch)
+    if (tools.length || instructions.includes("<iolaus-home>")) requests.push({ name: active.name, instruction: instructions.match(/<iolaus-mode-dag[\s\S]*?<\/iolaus-mode-dag>/)?.[0] ?? null,
+      modes: instructions.match(/<iolaus-mode-dag\b/g)?.length ?? 0, routing: instructions.includes("<iolaus-delegation-routing>"),
+      launch, wake: JSON.stringify(body.input).includes("Iolaus Flow notice "), completed: JSON.stringify(body.input).includes("The run completed."), childTask: user.includes("<iolaus-dag-child>"),
+      roleLeak: /<agent-identity>|<iolaus-(?:mode-dag|native-contract|flow-child|planner|delegation-routing)\b/.test(user),
+      inactive: /no longer active|cannot be verified/i.test(instructions),
       child: instructions.includes("<iolaus-flow-child>"), cookbook: instructions.includes("<Iolaus_Flow>"),
-      requestedTask: active.task ? JSON.stringify(body.input.filter(item => item.role === "user")).includes(active.task) : undefined,
+      requestedTask: active.task ? user.includes(active.task) : undefined,
       duplicatedTask: active.task ? instructions.includes(active.task) : undefined,
-      missingTask: instructions.includes("Ask the user for the missing task"), tools })
+      missingTask: /missing task/i.test(instructions), tools })
     const id = `qa_${requests.length}_${Date.now()}`
     const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
     response.writeHead(200, { "content-type": "text/event-stream" })
     send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: body.model } })
-    send({ type: "response.output_item.added", output_index: 0, item: { type: "message", id } })
-    send({ type: "response.output_text.delta", item_id: id, output_index: 0, delta: "QA_CONTEXT_OBSERVED" })
-    send({ type: "response.output_item.done", output_index: 0, item: { type: "message", id } })
+    if (launch) {
+      const args = JSON.stringify({ code: `return await tools.flow.template({template:"ultrawork",tier:"light",gate:false,task:"QA_LIVE_WORK"})` })
+      const item = { type: "function_call", id, call_id: id, name: "execute" }
+      send({ type: "response.output_item.added", output_index: 0, item: { ...item, arguments: "" } })
+      send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
+      send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
+    } else {
+      send({ type: "response.output_item.added", output_index: 0, item: { type: "message", id } })
+      send({ type: "response.output_text.delta", item_id: id, output_index: 0, delta: "QA_CONTEXT_OBSERVED" })
+      send({ type: "response.output_item.done", output_index: 0, item: { type: "message", id } })
+    }
     send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
     response.end("data: [DONE]\n\n")
   } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
@@ -79,7 +93,7 @@ try {
   const password = await until(() => log.match(/server password (\S+)/)?.[1], "password")
   const api = async (method, path, body) => {
     const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(30000), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
-    const text = await response.text(); assert.ok(response.ok, `${method} ${path}: ${response.status} ${text}`)
+    const text = await response.text(); assert.ok(response.ok, `${method} ${path}: ${response.status}`)
     return text ? JSON.parse(text) : undefined
   }
   const scenarios = [
@@ -88,7 +102,7 @@ try {
     { name: "slash-long", text: "/ultrawork --heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "slash-short", text: "/ulw heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "slash-ultra", text: "/ultra --heavy QA_keep_task_in_user_role", tier: "heavy", task: "QA_keep_task_in_user_role" },
-    { name: "slash-plan", text: "/ulw plan QA_plan", planning: true },
+    { name: "slash-plan", text: "/ulw plan QA_plan", planning: true, task: "QA_plan" },
     { name: "flags-only", text: "/ulw --heavy", tier: "heavy", empty: true },
     { name: "marker-heavy", text: "<iolaus-mode:ultrawork>\n--heavy fix auth", tier: "heavy", task: "fix auth" },
     { name: "marker-bare", text: "<iolaus-mode:ultrawork>\nheavy fix auth", tier: "heavy", task: "fix auth" },
@@ -100,38 +114,52 @@ try {
     { name: "task-word", text: "ulw fix heavy query" },
     { name: "bare-only", text: "ulw heavy" },
     { name: "default", text: "ulw fix typo" },
-    { name: "scheduled-child", text: "<iolaus-mode:ultrawork>\n--heavy fix auth", child: true },
+    { name: "unverified-metadata", text: "<iolaus-mode:ultrawork>\n--heavy fix auth", stale: true },
+    { name: "scheduled-child-and-wake", text: "ulw light QA_LIVE_WORK", task: "QA_LIVE_WORK", tier: "light", live: true },
   ]
   for (const scenario of scenarios) {
     active = scenario
     const session = (await api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project },
-      ...(scenario.child ? { metadata: { iolaus_dag_run: "qa", iolaus_dag_node: "work" } } : {}) })).data.id
+      ...(scenario.stale ? { metadata: { iolaus_dag_run: "qa", iolaus_dag_node: "work" } } : {}) })).data.id
     await api("POST", `/api/session/${session}/prompt`, { text: scenario.text, delivery: "queue" })
     await api("POST", `/api/experimental/session/${session}/wait`)
     const request = await until(() => requests.find((item) => item.name === scenario.name), scenario.name)
-    if (scenario.child) {
-      assert.equal(request.instruction, null)
-      assert.equal(request.child, true)
-      assert.equal(request.cookbook, false)
+    assert.equal(request.modes, scenario.stale || scenario.empty ? 0 : 1, "unexpected initial mode count")
+    assert.equal(request.child || request.routing || request.cookbook || request.roleLeak, false, "initial owner/stop request leaked unrelated directives")
+    if (scenario.task) {
+      assert.equal(request.requestedTask, true, "task missing from user input")
+      assert.equal(request.duplicatedTask, false, "task copied into instructions")
+    }
+    if (scenario.stale) {
+      assert.equal(request.inactive, true, "unverified execution lacks stop guidance")
     } else if (scenario.empty) {
       assert.equal(request.instruction, null)
       assert.equal(request.missingTask, true)
     } else if (scenario.planning) {
-      assert.match(request.instruction, /template="hyperplan"/)
-      assert.equal(request.cookbook, false)
+      assert.ok(request.instruction?.includes('template="hyperplan"'), "missing hyperplan mandate")
     } else if (scenario.task) {
-      assert.equal(request.requestedTask, true)
-      assert.equal(request.duplicatedTask, false)
-      const call = request.instruction.match(/tools\.flow\.template\((\{.*\})\); do not start/)[1]
-      const template = JSON.parse(call.replace(/"task": <[^>]*>/, '"task": null'))
+      const call = request.instruction?.match(/tools\.flow\.template\(\s*(\{[^}]*\})\s*\)/)?.[1]
+      assert.ok(call && request.tools.includes("execute"), "missing executable template guidance")
+      const template = JSON.parse(call.replace(/"task":\s*<[^>]*>/, '"task": null'))
       assert.deepEqual(template, { template: "ultrawork", task: null, ...(scenario.tier ? { tier: scenario.tier } : {}), ...(scenario.review === false ? { review: false } : {}) })
     } else {
-      assert.ok(request.instruction.includes('"tier": <"light" or "heavy", as classified above>'))
-      assert.ok(request.instruction.includes("light is the default"))
+      assert.ok(/"tier":\s*<[^>]*light[^>]*heavy/.test(request.instruction), "expected classification, not a pinned tier")
+      assert.ok(/light.{0,20}default|default.{0,20}light/i.test(request.instruction), "missing light default")
+    }
+    if (scenario.live) {
+      assert.ok(request.launch, "no mock template launch")
+      const turns = () => requests.filter(item => item.name === scenario.name)
+      const child = await until(() => turns().find(item => item.childTask), "scheduled work request")
+      assert.ok(child.child && child.requestedTask && !child.tools.includes("question"), "active work lacks child contract/task or exposes native question")
+      assert.ok(!child.cookbook && !child.routing && !child.modes && !child.roleLeak, "child received owner or user-role directives")
+      const wake = await until(() => turns().find(item => item.wake), "owner completion notice")
+      assert.equal(turns().filter(item => item.modes).length, 1, "template mandate repeated after creation")
+      assert.ok(wake.completed, "scheduled work did not complete successfully")
+      assert.ok(!wake.child && !wake.modes && !wake.roleLeak && wake.tools.includes("flow_inspect"), "wake replayed creation or lost inspection")
     }
     const traces = readFileSync(join(evidence, "trace.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line))
       .filter((entry) => entry.event === "iolaus.mode.rendered" && entry.sessionID === session)
-    if (scenario.child) assert.equal(traces.length, 0)
+    if (scenario.stale) assert.equal(traces.length, 0)
     else if (scenario.planning) assert.deepEqual(traces.map(entry => entry.mode), ["hyperplan"])
     else { assert.ok(traces.length > 0); assert.ok(traces.every((entry) => entry.tier === (scenario.tier ?? null))) }
     checks.push({ name: scenario.name, verdict: "PASS", session, tier: scenario.tier ?? null })
@@ -147,7 +175,7 @@ try {
   assert.ok(databases.every((path) => path.startsWith(`${sandbox}/`)))
   checks.push({ name: "database isolation", verdict: "PASS", databases: databases.map((path) => relative(sandbox, path)) })
   assert.deepEqual(errors, [])
-} catch (error) { failure = String(error.stack ?? error) }
+} catch (error) { failure = `${active?.name ?? "setup"}: ${error.stack ?? error}` }
 finally {
   const signal = (name) => {
     if (!server?.pid) return false
@@ -165,7 +193,7 @@ finally {
   mock.closeAllConnections()
   if (mock.listening) await new Promise((done) => mock.close(done))
   cleanup.mockClosed = !mock.listening
-  save("requests.json", requests)
+  save("requests.json", requests.map(({ instruction, ...record }) => ({ ...record, mode: instruction?.split(">")[0] ?? null })))
   writeFileSync(join(evidence, "server.log"), log.replace(/server password \S+/g, "server password <REDACTED>"))
   if (sandbox) rmSync(sandbox, { recursive: true, force: true })
   cleanup.sandboxRemoved = !sandbox || !existsSync(sandbox)
@@ -175,7 +203,7 @@ cleanup.hostConfigUnchanged = Object.keys(before).every((path) => before[path] =
 save("host-state.json", { before, after })
 if (!Object.values(cleanup).every(Boolean)) failure ??= "sandbox cleanup or host config isolation failed"
 const receipt = { verdict: failure ? "FAIL" : "PASS", failure, version, checks, errors, cleanup, pluginSha256: digest(join(root, "dist/index.js")),
-  limitations: ["Local mock provider observes actual host-delivered instructions; it does not test an external model's compliance or launch a Flow."] }
+  limitations: ["Local mock provider observes host requests and scripts one light Flow; it does not test external model compliance."] }
 save("receipt.json", receipt)
 console.log(JSON.stringify(receipt, null, 2))
 process.exitCode = failure ? 1 : 0

@@ -1,0 +1,887 @@
+{
+  "builds": {
+    "index.js": "5000ff3218b649baf32618134ddfc333ed0e9c0d61fc5acbbcc6ba28c8165e7b",
+    "prompts.js": "c82320986e9b5cfa4cc62f7bb9fdebd0151ed377d348c950147ccb71d778ee83",
+    "tui.js": "6ec1566b932daf6532e34da8704dbaeff8bac12b0af6cff09f48b60e24af1cde",
+    "workspace.js": "eacd0a72fb112b52db7cd8ad15428412ee248db2c377bc67aa6844fe9ffcf106"
+  },
+  "comparisonSha256": "d7ccc6cb70d15db860c3b8080c1d8c312753bafacd726033031232c0953f3d20",
+  "unit": [
+    "1472 pass",
+    "0 fail",
+    "394112 expect() calls",
+    "Ran 1472 tests across 88 files. [215.75s]"
+  ],
+  "observations": {
+    "roles-recheck": [
+      {
+        "scenario": "start-work",
+        "roles": [
+          "<ticket_work>",
+          "<iolaus-flow-child>"
+        ],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "start-work",
+        "roles": [
+          "<ticket_work>",
+          "<iolaus-flow-child>"
+        ],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "post-ticket",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "get_goal"
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "update_goal"
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": true
+      },
+      {
+        "scenario": "goal-away",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "get_goal"
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "update_goal"
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true
+      }
+    ],
+    "roles-visible-recheck": [
+      {
+        "scenario": "start-work",
+        "roles": [
+          "<ticket_work>",
+          "<iolaus-flow-child>"
+        ],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "start-work",
+        "roles": [
+          "<ticket_work>",
+          "<iolaus-flow-child>"
+        ],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "post-ticket",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "team-restricted",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": true,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "get_goal"
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "update_goal"
+      },
+      {
+        "scenario": "goal-long",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": true
+      },
+      {
+        "scenario": "goal-away",
+        "roles": [],
+        "goalAdvice": false,
+        "restricted": false,
+        "readGoalTool": false
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "get_goal"
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true,
+        "call": "update_goal"
+      },
+      {
+        "scenario": "goal-return",
+        "roles": [
+          "<iolaus-goal-loop>",
+          "You are Hephaestus"
+        ],
+        "goalAdvice": true,
+        "restricted": false,
+        "readGoalTool": true
+      }
+    ],
+    "fallback": [
+      {
+        "model": "gpt-5.5",
+        "identity": "GPT-5.5",
+        "status": 400
+      },
+      {
+        "model": "claude-opus-5-5",
+        "identity": "Claude Opus 5.5",
+        "status": 200
+      }
+    ]
+  },
+  "results": [
+    {
+      "driver": "script/qa-prompt-lanes.mjs",
+      "flags": [
+        "--compact"
+      ],
+      "verdict": "PASS",
+      "count": 373,
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true
+      },
+      "requestCount": 134,
+      "rawReceiptSha256": "86fe1b12836524dd32a03321e51d6b9c165d075f579a82aa33f11f50fcea6433",
+      "checksPerScenario": {
+        "opus-5-5": 7,
+        "opus-4-8": 7,
+        "opus-4-8-gateway": 7,
+        "gpt-6-astra": 7,
+        "gpt-5-5": 8,
+        "hephaestus-astra": 7,
+        "junior-6-astra": 7,
+        "junior-6.2-astra": 7,
+        "junior-6.3-astra": 7,
+        "audit-astra-63-owner": 8,
+        "audit-astra-63-goal": 8,
+        "audit-astra-63-category": 6,
+        "sisyphus-6-2-astra": 7,
+        "sisyphus-6-2-sol": 7,
+        "hephaestus-6-2-astra": 7,
+        "hephaestus-6-2-sol": 7,
+        "hephaestus-opus": 7,
+        "hephaestus-sonnet": 7,
+        "hephaestus-haiku": 7,
+        "hephaestus-unknown": 7,
+        "prometheus-astra": 6,
+        "prometheus-opus": 6,
+        "ulw-opus": 7,
+        "mass-ulw-astra": 7,
+        "ulw-gpt": 7,
+        "ulw-gemini": 7,
+        "ulw-native-build": 6,
+        "non-delegating-explore": 7,
+        "non-delegating-librarian": 6,
+        "non-delegating-multimodal-looker": 6,
+        "atlas-gpt-5.5": 5,
+        "atlas-gemini-4": 5,
+        "atlas-unknown-model": 5,
+        "atlas-claude-opus-4-7": 5,
+        "atlas-claude-opus-5-5": 5,
+        "audit-astra-oracle": 6,
+        "audit-momus": 6,
+        "audit-metis": 6,
+        "audit-worker-gpt-5": 6,
+        "audit-worker-gpt-5.4": 6,
+        "audit-worker-gpt-5.5": 6,
+        "audit-worker-gpt-6.2-sol": 6,
+        "audit-worker-claude-opus-5-5": 6,
+        "audit-fable-owner": 8,
+        "audit-fable-planner": 6,
+        "audit-opus-owner": 8,
+        "audit-neon-owner": 8,
+        "audit-neon-hephaestus": 8,
+        "audit-hydrogen-explore": 7,
+        "audit-hydrogen-junior": 7,
+        "audit-hydrogen-visual-engineering": 6,
+        "audit-carbon-junior": 7,
+        "audit-carbon-quick": 6,
+        "audit-neon-junior": 7,
+        "audit-neon-deep-low": 6,
+        "audit-hydrogen-writing": 6,
+        "prometheus": 1,
+        "host state untouched": 1,
+        "mock protocol": 1
+      }
+    },
+    {
+      "driver": "script/qa-ulw-tier-flags.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 20,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "processGone": true,
+        "descendantsGone": true
+      },
+      "rawReceiptSha256": "ec090a43b5c6b405d459fc5a8517ecd91441f8624022ba217a8c8d4cd59e1bfa",
+      "checks": [
+        "bare-heavy",
+        "flag-heavy",
+        "slash-long",
+        "slash-short",
+        "slash-ultra",
+        "slash-plan",
+        "flags-only",
+        "marker-heavy",
+        "marker-bare",
+        "bare-light",
+        "flag-light",
+        "no-review",
+        "heavy-no-review",
+        "quoted",
+        "task-word",
+        "bare-only",
+        "default",
+        "unverified-metadata",
+        "scheduled-child-and-wake",
+        "database isolation"
+      ]
+    },
+    {
+      "driver": "script/qa-roles.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 52,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "serverExited": true,
+        "hostUnchanged": true,
+        "mockClosed": true
+      },
+      "requestCount": 238,
+      "rawReceiptSha256": "41aaa8bea58cdde8b53c4308d4fc486ee8d803ac7dac50281df9b7bc3bd48118",
+      "checks": [
+        "ultrawork from build switches the session to Sisyphus",
+        "hyperplan switches to Prometheus; planner writes the plan, is refused code edits and implementing runs, and its consult is read-only",
+        "Atlas without a plan is read-only",
+        "a subagent call inside a scheduled DAG node joins the owner's observed run, labelled with the node",
+        "cancelling a run stops the subagents its node left running",
+        "native subagent calls appear as an observed DAG run: parallel, nested, a follow-up and a refused call",
+        "other lanes may write plans",
+        "start-work with an unknown plan starts nothing",
+        "start-work switches to Atlas and runs each ticket in a fresh Atlas session, then both reviews and the accept gate",
+        "/goal switches to Hephaestus, keeps the session's non-GPT model, and loops until update_goal complete",
+        "long goal: suppress action guidance on pause and switch, restore the original plus update on return",
+        "the goal loop waits for a running subagent and continues after its report, counting the delegating turn's tool call",
+        "/goal accepts the host's pause, resume and clear",
+        "a goal that makes no progress pauses after three idle turns",
+        "tier: allowed",
+        "tier: nested",
+        "tier: nested same-primary DAG worker completes",
+        "tier: dag-lower",
+        "tier: DAG lower worker cannot launch a primary",
+        "tier: native-deny-hephaestus",
+        "tier: dag-hephaestus",
+        "tier: native-deny-prometheus",
+        "tier: dag-prometheus",
+        "tier: native-deny-atlas",
+        "tier: dag-atlas",
+        "tier: model",
+        "tier: judge",
+        "tier: executor",
+        "tier: reviewer",
+        "tier: member",
+        "tier: dag-sisyphus",
+        "tier: dag-hephaestus",
+        "tier: dag-atlas",
+        "tier: lower",
+        "tier: lower child cannot launch a primary",
+        "tier: command",
+        "tier: command-goal",
+        "tier: child command cannot switch or start work",
+        "tier: forge",
+        "tier: forged ticket marker leaves Atlas read-only",
+        "tier: native",
+        "tier: real continuation rejects stored primary and supplied primary mismatch",
+        "tier: native lower to general cannot launder a primary DAG",
+        "tier: dag lower to general cannot launder a primary DAG",
+        "tier: Prometheus hyperplan runs planning nodes",
+        "tier: amendment cannot insert a forbidden primary",
+        "a formatter cannot convert a negated verdict into approval",
+        "Cut X Code Mode start/amend inherit planning, template expansion is guarded, and native control cancels",
+        "Cut X Atlas refuses all three authoring methods inside real execute calls",
+        "host state isolation",
+        "cleanup",
+        "mock protocol"
+      ]
+    },
+    {
+      "driver": "script/qa-roles.mjs",
+      "flags": [
+        "--visible-plans"
+      ],
+      "verdict": "PASS",
+      "count": 52,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "serverExited": true,
+        "hostUnchanged": true,
+        "mockClosed": true
+      },
+      "requestCount": 238,
+      "rawReceiptSha256": "d350749f345331cd271a0cdcf491e44afdb219e478efec652d6ce73a862d0c41",
+      "checks": [
+        "ultrawork from build switches the session to Sisyphus",
+        "hyperplan switches to Prometheus; planner writes the plan, is refused code edits and implementing runs, and its consult is read-only",
+        "Atlas without a plan is read-only",
+        "a subagent call inside a scheduled DAG node joins the owner's observed run, labelled with the node",
+        "cancelling a run stops the subagents its node left running",
+        "native subagent calls appear as an observed DAG run: parallel, nested, a follow-up and a refused call",
+        "other lanes may write plans",
+        "start-work with an unknown plan starts nothing",
+        "start-work switches to Atlas and runs each ticket in a fresh Atlas session, then both reviews and the accept gate",
+        "/goal switches to Hephaestus, keeps the session's non-GPT model, and loops until update_goal complete",
+        "long goal: suppress action guidance on pause and switch, restore the original plus update on return",
+        "the goal loop waits for a running subagent and continues after its report, counting the delegating turn's tool call",
+        "/goal accepts the host's pause, resume and clear",
+        "a goal that makes no progress pauses after three idle turns",
+        "tier: allowed",
+        "tier: nested",
+        "tier: nested same-primary DAG worker completes",
+        "tier: dag-lower",
+        "tier: DAG lower worker cannot launch a primary",
+        "tier: native-deny-hephaestus",
+        "tier: dag-hephaestus",
+        "tier: native-deny-prometheus",
+        "tier: dag-prometheus",
+        "tier: native-deny-atlas",
+        "tier: dag-atlas",
+        "tier: model",
+        "tier: judge",
+        "tier: executor",
+        "tier: reviewer",
+        "tier: member",
+        "tier: dag-sisyphus",
+        "tier: dag-hephaestus",
+        "tier: dag-atlas",
+        "tier: lower",
+        "tier: lower child cannot launch a primary",
+        "tier: command",
+        "tier: command-goal",
+        "tier: child command cannot switch or start work",
+        "tier: forge",
+        "tier: forged ticket marker leaves Atlas read-only",
+        "tier: native",
+        "tier: real continuation rejects stored primary and supplied primary mismatch",
+        "tier: native lower to general cannot launder a primary DAG",
+        "tier: dag lower to general cannot launder a primary DAG",
+        "tier: Prometheus hyperplan runs planning nodes",
+        "tier: amendment cannot insert a forbidden primary",
+        "a formatter cannot convert a negated verdict into approval",
+        "Cut X Code Mode start/amend inherit planning, template expansion is guarded, and native control cancels",
+        "Cut X Atlas refuses all three authoring methods inside real execute calls",
+        "host state isolation",
+        "cleanup",
+        "mock protocol"
+      ]
+    },
+    {
+      "driver": "script/qa-start-work-home-repo.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 5,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "processGone": true
+      },
+      "requestCount": 37,
+      "rawReceiptSha256": "41f3de432f175d6184279e857987a78be988a5988c6e85e95541e456400be8d6",
+      "checks": [
+        "reject unknown --worktree before run/worktree creation",
+        "reject single --parallel --worktree before run/worktree creation",
+        "unbound Atlas still cannot edit",
+        "concurrent cross-repo edits, serialized repo-a wiring, readable Home Repo plan, reviews and accept gate",
+        "accept approval launches per-repo PR nodes with show-me tasks and real ticket/review inputs"
+      ]
+    },
+    {
+      "driver": "script/qa-start-work-home-repo.mjs",
+      "flags": [
+        "--visible-plans"
+      ],
+      "verdict": "PASS",
+      "count": 6,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "processGone": true
+      },
+      "requestCount": 37,
+      "rawReceiptSha256": "f3285bc787a28572f58c6ff6cf2bdb261b30a918dc54bafa16deef36f2a7ab5a",
+      "checks": [
+        "visible plans: offline CLI migrated the authoritative Home specs and ticket bodies",
+        "reject unknown --worktree before run/worktree creation",
+        "reject single --parallel --worktree before run/worktree creation",
+        "unbound Atlas still cannot edit",
+        "concurrent cross-repo edits, serialized repo-a wiring, readable Home Repo plan, reviews and accept gate",
+        "accept approval launches per-repo PR nodes with show-me tasks and real ticket/review inputs"
+      ]
+    },
+    {
+      "driver": "script/qa-live.mjs",
+      "flags": [],
+      "IOLAUS_QA_ONLY": "native,agent,disabled,mode,dag,fanin,fanin-serial,route,template,template-unavailable,ultrawork-dag,ultrawork-gateless,lanes,momus,astgrep-explore,astgrep-rewrite,astgrep-deny,user-prometheus,planner-adr,mcps-off,gh-off,explore-shell,looker-read-only,verify-edit,verify-off",
+      "verdict": "PASS",
+      "count": 30,
+      "host": "2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true
+      },
+      "requestCount": 133,
+      "rawReceiptSha256": "f950f4d601da3a6210f51d565476165438d21256b73d6ee0142852dc03c22044",
+      "checks": [
+        "host version",
+        "run help",
+        "native: live session",
+        "agent: live session",
+        "disabled: live session",
+        "mode: live session",
+        "dag: live session",
+        "fanin: live session",
+        "fanin-serial: live session",
+        "route: live session",
+        "template: live session",
+        "template-unavailable: live session",
+        "ultrawork-dag: live session",
+        "ultrawork-gateless: live session",
+        "lanes: live session",
+        "momus: live session",
+        "astgrep-explore: live session",
+        "astgrep-rewrite: live session",
+        "astgrep-deny: live session",
+        "user-prometheus: live session",
+        "planner-adr: live session",
+        "mcps-off: live session",
+        "gh-off: live session",
+        "explore-shell: live session",
+        "looker-read-only: live session",
+        "verify-edit: live session",
+        "verify-off: live session",
+        "host state isolation",
+        "cleanup",
+        "mock protocol"
+      ]
+    },
+    {
+      "driver": "script/qa-borrows.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 17,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true
+      },
+      "requestCount": 58,
+      "rawReceiptSha256": "f962b45cccb7e32253b0ff15a318c1bc6a787965f4b7765ff032dcab004b803f",
+      "checks": [
+        "explicitdrift: host model drift retries fresh on the configured lane",
+        "lanedrift: host model drift does not fail lane-only identity",
+        "scheduled child session.move is refused before its directory changes",
+        "host-normalized authoring cannot override the configured lane fallback chain",
+        "a node whose model fails (provider error or empty reply) moves to the lane's next configured model; a pinned model does not",
+        "a deep-low node ending with ESCALATE: deep-high is rerun on deep-high with its findings",
+        "team: members build in their own worktrees, the lead integrates on a branch, the user's tree is untouched",
+        "a run directory outside the project's repository is refused at create",
+        "/start-work rejects an unknown option",
+        "/start-work --make-pr works the tickets in a new worktree and opens the PR there after the accept gate",
+        "the orchestrator's requests carry its role and paused run as session context",
+        "compaction keeps the session context in the summary request",
+        "a fork does not inherit the parent's session state",
+        "approving the gate runs the PR node in the worktree",
+        "host state isolation",
+        "cleanup",
+        "mock protocol"
+      ]
+    },
+    {
+      "driver": "script/qa-flow-efficiency.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 16,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "processGone": true,
+        "descendantsGone": true
+      },
+      "rawReceiptSha256": "fa199eda115453dcfa0b55183d176f40dc8adf82e8b31021a6e4ce83ed8a1e8d",
+      "checks": [
+        "default Light ultrawork has one worker and zero reviews",
+        "database isolation start",
+        "routine agent review uses same-session default",
+        "heavy agent review uses same-session default",
+        "fresh agent review uses explicit fresh opt-out",
+        "custom-inferred custom review honors automatic reuse and explicit opt-out",
+        "custom-fresh custom review honors automatic reuse and explicit opt-out",
+        "138K real reported tokens reuse on 1M target window",
+        "138K real reported tokens fall back fresh on 200K target window",
+        "grown fix reuses exact child session, switches model and re-stamps metadata; delta review passes",
+        "Home Repo review infers maximal chained upstream, retains other bound input, and moves through fix/re-review",
+        "each handoff has exact permissions, distinct turn token, fresh receipt boundary and real cwd/test output",
+        "sticky planning role falls back fresh for a non-planning reviewer",
+        "identical substantive blockers stop before third round or continuation judge",
+        "unsupported test claim triggers one same-session nudge and real passing post-edit test receipt",
+        "database isolation end"
+      ]
+    },
+    {
+      "driver": "script/qa-flow-communication.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 18,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "processGone": true
+      },
+      "requestCount": 92,
+      "rawReceiptSha256": "817c1fb27536c82551d70516de2250aa998dc84a56d5e3e24063c151f4973335",
+      "checks": [
+        "owner catalog keeps native question and hides iolaus_ask",
+        "owner stays working while its flow runs; a user message is answered at once and the hold resumes",
+        "idle owner inspects committed completion; reload neither redelivers nor wakes again",
+        "provider failure wakes the idle owner to inspect failure",
+        "cancellation is queued without waking the owner, including across reload",
+        "native gate Form.Info and deterministic ID accepted; invalid answer rejected; reload preserves exactly one form; native approval resumes downstream without an owner tool call",
+        "RPC rejection blocks downstream and cancels its pending native form",
+        "native dismissal leaves gate waiting; later explicit RPC approval succeeds",
+        "native rejection blocks downstream without an owner tool call",
+        "scheduled ultrawork child has iolaus_ask but no native question or parent mode",
+        "RPC replies after waiting_input reload; same answer is idempotent, conflict loses, same child context and downstream succeed",
+        "question text wakes owner; its flow_control reply resumes child with prior tool history and unblocks successor",
+        "initial turn compaction evicts the marker; post-compaction ask is verified and parked",
+        "reply compaction evicts the exact reply marker; resumed read and result succeed in the same session",
+        "owner location eviction leaves child first: real read, question, single owner wake, park and same-session reply all succeed",
+        "native shell permission appears in DagView, stays silent, and Allow once resolves it",
+        "an owner moved to another worktree keeps the working hold and is released when its flow settles",
+        "sandbox host opened only sandbox databases; real config unchanged"
+      ]
+    },
+    {
+      "driver": "script/qa-flow-steering.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 37,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "mockClosed": true,
+        "processGone": true
+      },
+      "rawReceiptSha256": "d772fcc96dbed3e356cb8a077d1bf9179cbe956aeb1ab41e9092e47219f19e0e",
+      "checks": [
+        "owner turn ends, new turn is interactive, interruption leaves child running",
+        "request id cannot change text",
+        "same agent/model, one supplement, stale idle/result fenced from downstream",
+        "completion notice wakes the owner",
+        "settled target",
+        "gate notice wakes the owner once across reload and leaves the gate human-controlled",
+        "gate target",
+        "pending initial target",
+        "gate rejection blocks the transitive tail, settles the flow, and wakes the owner",
+        "foreign owner",
+        "sibling child cannot steer foreign flow",
+        "planning owner",
+        "inherited planning role survives switch to worker",
+        "observed native target",
+        "judge target",
+        "authorization refusals precede supplemental host/provider admission",
+        "lost Flow acknowledgement reconciles real host id after reload without replay",
+        "RPC cancellation queues exactly one notice without an owner wake, including across reload",
+        "steered execution cannot retry",
+        "steered execution cannot resume",
+        "cancel/admission race and reload cannot publish late result or retry supplement",
+        "Atlas-containing flow",
+        "authorized-plan owner",
+        "authorized plan survives owner agent switch",
+        "unsteered retry allocates a fresh child and execution token",
+        "lost notification acknowledgement reconciles stable host id and never approves gate",
+        "direct-child API typing does not change identity; screenshot trigger not reproduced",
+        "explicit child agent drift fails closed before supplemental admission and is not silently repaired",
+        "running child before initial host admission",
+        "pre-initial refusal does not enter host context",
+        "starting execution",
+        "cancel/retry fences late-created attempt before prompting",
+        "accepted supplement while old result captured at idle fences downstream",
+        "concurrent RPC cancellation serializes behind owner-mediated host admission",
+        "owner-before: owner tool interruption preserves admission and result tracking in the same controller",
+        "owner-after: owner tool interruption preserves admission and result tracking in the same controller",
+        "isolated live host only opened sandbox databases"
+      ]
+    },
+    {
+      "driver": "script/qa-dag-recover.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 5,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "tmuxStopped": true
+      },
+      "requestCount": 14,
+      "rawReceiptSha256": "b986a3d893084268656e890f6ed3e3d0a758148622b2724180359212811728b2",
+      "checks": [
+        "plugin reloaded mid-run",
+        "running node reattached and run completed",
+        "running C2 kind/progress capsules, title-first activity and bare elapsed clock",
+        "cancel keybind declines and confirms",
+        "observed subagent node reattached after reload"
+      ]
+    },
+    {
+      "driver": "script/qa-owner-rescue.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 4,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true
+      },
+      "rawReceiptSha256": "53540f3a6984faec74034510cf653a409c7362c993d08783286057a4463e5509",
+      "checks": [
+        "host version",
+        "running fallback and owner rescue clear stale errors and expose ordered failed models and rescue flag",
+        "fallback and owner rescue continue one child session after a real tool effect",
+        "a steered node falls back in the same session with its supplement delivered once"
+      ]
+    },
+    {
+      "driver": "script/qa-subagent-batches.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 10,
+      "host": "opencode v2.5.1",
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true
+      },
+      "rawReceiptSha256": "236bb41facefe6608c4b22770896855bbd2d642986d6aaea5f015228733013dd",
+      "checks": [
+        "One real user request: 2 parallel + 10 sequential calls share one request batch; next request isolates old failure/count/time; stable 1..12 definition order",
+        "Native nesting inherits exact observed run and local parent edge",
+        "Mixed root/child/root TUI: deduplicated chronological cards and j/j/k selection; actual working directory; parent/child identities; isolated dependencies hidden; o opens exact nested child",
+        "Two scheduled flows keep distinct observed batches, including nested descendants; scheduled definitions unchanged; no cross-group edges",
+        "Host restart/reload: later-request explicit native followup reopens original node, descendant inherits original batch, no new followup batch",
+        "Scheduled continuation guard still refuses before observation",
+        "Prompt admitted to queue during current execution does not steal its next sequential call; delivered queued user input creates a separate batch",
+        "Seeded isolated legacy unkeyed aggregate retained without reassignment or append",
+        "Real tool hooks expose current assistant in delivered context; persisted user IDs used instead of admission or assistant IDs",
+        "Real TUI shows the legacy title and request ID suffix, renders 1..12 order; o navigates exact direct child"
+      ]
+    },
+    {
+      "driver": "script/qa-tui.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "noSurvivors": true
+      },
+      "requestCount": 50,
+      "rawReceiptSha256": "f76fb839071259968506c89d249f1f18bc58c084cfb4fef6dd461f606adcf4f8",
+      "checks": []
+    },
+    {
+      "driver": "script/qa-tui-responsive.mjs",
+      "flags": [],
+      "verdict": "PASS",
+      "count": 17,
+      "host": "opencode v2.5.1",
+      "verifiedBuild": true,
+      "cleanup": {
+        "sandboxRemoved": true,
+        "hostUnchanged": true,
+        "mockClosed": true,
+        "tmuxStopped": true,
+        "noSurvivors": true
+      },
+      "rawReceiptSha256": "f69abea8f9573dabd3022edc315151268136939337efab35f5bc96c5d03bbcae",
+      "checks": [
+        "outer close: raised idle and error-tinted hover",
+        "wide graph-only: all seven cards visible with top/bottom breathing room",
+        "wide split: selected card and right detail drawer render side-by-side",
+        "118x45: selected last card survives resize (split mode)",
+        "100x45: selected last card survives resize (split mode)",
+        "94x30: selected last card survives resize (page mode)",
+        "80x30: selected last card survives resize (page mode)",
+        "160x24: selected last card survives resize (split mode)",
+        "160x45: selected last card survives resize (split mode)",
+        "detail polish: inverted tabs, raised metadata, close hover/out and reset on reopen",
+        "long result: Markdown concealed and styled from the host theme",
+        "Scheme A: metadata scrolls away under wheel/PgDn, title and tabs stay pinned without jitter; PgUp restores content",
+        "task tab: t switches Result/Task and renders Task as styled Markdown",
+        "narrow page mode: long result scrolls; changing selection resets details",
+        "two-stage Escape closes details then dialog and disposes bindings without mutations",
+        "fork/join: connectors meet card centres; ↑/↓ mark the selection's neighbours",
+        "isolation: the sandbox TUI opened no database outside the sandbox"
+      ]
+    }
+  ]
+}
