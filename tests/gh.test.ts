@@ -92,10 +92,11 @@ test("fixture dir cleanup guard", () => {
   expect(existsSync(dir)).toBe(false)
 })
 
-test("librarian prompt references gh only through tools.gh.* (no shell commands)", async () => {
+test("the researcher does not assume a GitHub installation or prescribe shell commands", async () => {
   const { buildLibrarianPrompt } = await import("../src/prompts/agents/specialists/librarian")
   const prompt = buildLibrarianPrompt()
   expect(prompt).not.toMatch(/\bgh (repo clone|search|api|issue view|pr view)\b/)
   expect(prompt).not.toMatch(/\bgit (log|blame|rev-parse|show)\b/)
-  for (const name of ["clone", "log", "blame", "show", "issues", "issue", "prs", "pr", "prDiff", "repo", "searchCode"]) expect(prompt).toContain(`tools.gh.${name}`)
+  expect(prompt).not.toContain("tools.gh.")
+  expect(prompt).toMatch(/source or tests.*relevant revision/)
 })

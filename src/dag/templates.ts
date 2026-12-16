@@ -4,6 +4,7 @@ import { MAX_LOOP_ROUNDS } from "./loop"
 import type { DagDefinition, DagLoop, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "./verdict"
 import { modeMarker } from "../prompts/catalog"
+import { PLAN_REVIEW, SPEC_REVIEW, SUPPLIED_REVIEW } from "../prompts/agents/specialists/momus-intent"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { planFormat } from "../config/plan-format"
 import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
@@ -130,6 +131,16 @@ function ultrawork(input: DagTemplateInput): { readonly nodes: DagNodeDefinition
 }
 
 const HYPERPLAN_MEMBERS = ["unspecified-low", "unspecified-high", "ultrabrain", "artistry"] as const
+const HYPERPLAN_LENSES = [
+  "Minimal delivery: identify reusable components and the smallest end-to-end change that meets the request.",
+  "System impact: trace affected consumers, ownership boundaries and long-term maintenance costs.",
+  "Correctness: state the invariants and construct counterexamples that would break them.",
+  "Alternatives: compare a different approach and identify complexity that can be removed.",
+  "Compatibility: examine existing data, older clients and migration or rollback constraints.",
+  "Trust boundaries: trace sensitive data and identify where authorization must hold.",
+  "Operations: examine failure recovery, resource limits and signals that distinguish failure modes.",
+  "Acceptance: map user-visible outcomes to discriminating checks and identify gaps in observability.",
+]
 
 /** Adversarial planning: independent analysis, cross-attack, defend, distill, then Prometheus plans and Momus reviews. */
 function hyperplan(input: DagTemplateInput, root: PlanRoot): DagNodeDefinition[] {
@@ -141,20 +152,24 @@ function hyperplan(input: DagTemplateInput, root: PlanRoot): DagNodeDefinition[]
   const analyze = members.map((lane) => `analyze-${short(lane)}`)
   const attack = members.map((lane) => `attack-${short(lane)}`)
   const defend = members.map((lane) => `defend-${short(lane)}`)
+  const preferred = members.map((lane) => HYPERPLAN_MEMBERS.findIndex((member) => member === short(lane)))
+  const remaining = HYPERPLAN_LENSES.filter((_, i) => !preferred.includes(i))
+  const lenses = preferred.map((i) => HYPERPLAN_LENSES[i] ?? remaining.shift())
+  const lens = (i: number) => `Read-only analysis; do not write the plan.\nLens: ${lenses[i]}\n`
   return [
-    ...members.map((lane, i) => ({ id: analyze[i], title: `Analyse (${short(lane)})`, agent: lane, prompt: `Round 1 of an adversarial planning session. Independently analyse this planning request: constraints, risks, hidden assumptions, and the approach you would take. Do not write the plan. Be specific and cite evidence from the codebase where relevant.
+    ...members.map((lane, i) => ({ id: analyze[i], title: `Analyse (${short(lane)})`, agent: lane, prompt: `Round 1 of an adversarial planning session. Independently analyse this planning request. ${lens(i)} Support claims with evidence and distinguish assumptions.
 
 REQUEST:
 ${input.task}`, dependsOn: [], maxAttempts: attempts })),
-    ...members.map((lane, i) => ({ id: attack[i], title: `Attack the others (${short(lane)})`, agent: lane, prompt: `Round 2. You are ${lane}, author of ${analyze[i]}. Critique only ${analyze.filter((_, j) => j !== i).join(", ")} in <iolaus-dag-inputs>. Label each criticism with its target analysis ID, weak claim, missing risk or unverified assumption, and reason.
+    ...members.map((lane, i) => ({ id: attack[i], title: `Attack the others (${short(lane)})`, agent: lane, prompt: `Round 2. You are ${lane}, author of ${analyze[i]}. ${lens(i)} Critique only ${analyze.filter((_, j) => j !== i).join(", ")} in <iolaus-dag-inputs>. Label each criticism with its target analysis ID, specific claim, counterevidence or unverified assumption, and consequence.
 
 REQUEST:
 ${input.task}`, dependsOn: analyze, inputs: [{ node: "*" }], maxAttempts: attempts })),
-    ...members.map((lane, i) => ({ id: defend[i], title: `Defend the position (${short(lane)})`, agent: lane, prompt: `Round 3. You are ${lane}. Your original position is ${analyze[i]} in <iolaus-dag-inputs>. For each attack targeting ${analyze[i]}: defend it with evidence, refine it, or concede. End with the claims you still stand behind.
+    ...members.map((lane, i) => ({ id: defend[i], title: `Defend the position (${short(lane)})`, agent: lane, prompt: `Round 3. You are ${lane}. ${lens(i)} Your original position is ${analyze[i]} in <iolaus-dag-inputs>. For each attack targeting ${analyze[i]}: identify the attack and claim, defend it with evidence, refine it, or concede. Preserve unresolved objections and the claims you still stand behind.
 
 REQUEST:
 ${input.task}`, dependsOn: attack, inputs: [{ node: analyze[i] }, { node: "*" }], maxAttempts: attempts })),
-    { id: "distill", title: "Distill the positions", agent: "metis", prompt: `Distill the defended positions in <iolaus-dag-inputs> into a structured bundle for the planner: agreed facts, surviving risks, rejected approaches with reasons, open questions. Do not write the plan.
+    { id: "distill", title: "Distill the positions", agent: "metis", prompt: `Distill the defended positions in <iolaus-dag-inputs> into a structured bundle for the planner: agreed facts, surviving risks, rejected approaches with reasons, open questions. Preserve unresolved disagreements with their source IDs, competing evidence, trade-offs and what would settle them. Do not write the plan.
 
 REQUEST:
 ${input.task}`, dependsOn: defend, inputs: [{ node: "*" }], maxAttempts: attempts },
@@ -246,11 +261,11 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
   const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
   const reviewSessionMode = typed.reviewSessionMode ?? "same-session"
   const planning = typed.template === "plan-review" || typed.template === "hyperplan"
-  const instructions = reviewKind === "judge" ? "Judge only the supplied evidence." : planning
+  const instructions = reviewKind === "judge" ? SUPPLIED_REVIEW : planning
     ? "Verify plan references with read-only file inspection. Do not run shell commands."
-    : "Inspect actual files and diffs and run relevant checks rather than trusting the report alone."
+    : "Inspect actual files and diffs and run relevant checks where permitted rather than trusting the report alone."
     + (typed.template === "team" ? " The integrate node built the integrated branch in its own worktree, named in its result. Inspect that integration branch/worktree rather than assuming the project root has uncommitted diffs." : "")
-  const reviewPrompt = (body: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: ${planning ? "plan" : "implementation"}\n${instructions}\n${body}`
+  const reviewPrompt = (body: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: ${planning ? "plan" : "implementation"}\n${instructions}\n${planning ? PLAN_REVIEW : SPEC_REVIEW}\n${body}`
   const source = built.nodes.find((node) => node.id === "review")!.dependsOn[0]!
   const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
     if (!enabled && (node.dependsOn.includes("review") || node.id === "execute")) {

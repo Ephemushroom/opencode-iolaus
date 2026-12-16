@@ -74,6 +74,8 @@ Create `~/.iolaus/iolaus.json` (or `$IOLAUS_HOME/iolaus.json`) to assign models 
 
 Iolaus organizes top-level work into three workflows executed by four primary agents. Running a workflow command in a top-level session switches the session to its owning agent while preserving your current model; inside child or subagent sessions, slash commands are treated as plain prompt text.
 
+Iolaus selects [instructions for each request](docs/prompt-design.md) from the actual model, current execution, role, plan and available tools. A finished ticket does not regain execution instructions from its history. If a mode is unavailable, the owner explains the restriction instead of proposing another workflow. Model guidance and adaptation limits are recorded in the [source index](docs/prompt-sources.md).
+
 | Workflow | Primary Agent | Slash Commands | Keyword Aliases |
 | --- | --- | --- | --- |
 | General execution | **Sisyphus** | `/ultrawork <task>`, `/mass-ulw <task>` | `ulw <task>`, `ultrawork <task>`, `mass-ulw <task>` |
@@ -170,6 +172,7 @@ await tools.flow.start({
 ### Reliability, Reviews & Efficiency
 
 - **Review decisions**: New template, shorthand and `/start-work` reviews require a standalone final `VERDICT: PASS` or `VERDICT: FAIL`. A single text-only formatting pass can confirm an explicit decision. Missing or ambiguous decisions fail the node with `invalid_verdict` instead of advancing to a gate. Historical runs and custom loop tokens retain their existing rules.
+- **Review evidence**: Plan reviews check executability. Standards reviews check applicable repository rules; Spec reviews check each requirement against the delivered behavior. A clean diff can establish no Standards violations, but a no-change delivery passes Spec only when evidence shows that existing behavior already meets the request. A combined review needs both. Only the user decides approval gates.
 - **Dynamic Review Loops**: Reviewed runs start with one review and dynamically append fix + review rounds on `VERDICT: FAIL` (1–3 rounds via `iterations` / `maxRounds`). Consecutive identical blocker signatures stop early (`same_failure_signature`). After round 2 fails, a lightweight continuation judge must emit `DECISION: CONTINUE` (rather than `DECISION: STOP`) to unlock round 3. Later reviews check prior blockers and regressions in the delta. Only reviewers able to inspect a working tree receive Git inspection instructions.
 - **Child session titles**: `↳ᶜᵃ³` marks children of a Flow whose UUID ends in `ca3`. The marker stays the same across steps and retries, even when a narrow screen cuts off the title. Different runs can share a suffix; use the full run ID for Flow commands.
 - **Same-Session Reuse (`sessionFrom`)**: Agent reviewers default to `"same-session"` reuse (continuing the worker's child session with agent/model switches and refreshed metadata, including cross-directory `session.move` when permitted). Opt out with `sessionFrom: false` or `reviewSessionMode: "fresh"`. Context budget, compaction, and availability safety valves automatically fall back to a fresh session before mutation.

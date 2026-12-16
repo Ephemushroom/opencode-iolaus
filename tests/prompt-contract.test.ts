@@ -11,22 +11,16 @@ import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-sect
 import { astraSpecialists } from "../src/prompts/sections/astra-specialists"
 import { buildSisyphusPromptForModel } from "../src/prompts/agents/sisyphus/route"
 import { buildGeminiSisyphusPrompt } from "../src/prompts/agents/sisyphus/gemini"
-import { buildGeminiHephaestusPrompt } from "../src/prompts/agents/hephaestus/gemini"
 import { buildDynamicHephaestusPrompt, getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
 import { buildSisyphusJuniorPrompt, getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
-import { buildGpt6AstraSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-6-astra"
-import { buildGpt63AstraSisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-6-3-astra"
 import { buildGpt63AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-3-astra"
-import { buildGpt63AstraHephaestusPrompt } from "../src/prompts/agents/hephaestus/gpt-6-3-astra"
 import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
-import { buildGpt6AstraHephaestusPrompt } from "../src/prompts/agents/hephaestus/gpt-6-astra"
-import { buildGpt55SisyphusJuniorPrompt } from "../src/prompts/agents/junior/gpt-5-5"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
-import { buildDelegationTable, buildParallelDelegationSection } from "../src/prompts/sections/dynamic-agent-core-sections"
+import { buildDelegationTable } from "../src/prompts/sections/dynamic-agent-core-sections"
 import { buildCategorySkillsDelegationGuide } from "../src/prompts/sections/dynamic-agent-category-skills-guide"
 import type { AvailableCategory, AvailableSkill } from "../src/prompts/sections/dynamic-agent-prompt-types"
 import { bindNative, renderAgent, renderCategory, renderMode } from "../src/prompts/render"
-import { nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
+import { capabilityContract, nativeBindings, NATIVE_ROUTING_GATE } from "../src/prompts/native-bindings"
 import { DAG_CHILD_MARKER, modeDagInstruction, parseUltraworkDirective } from "../src/prompts/modes/mode-dag"
 import { AGENT_NAMES, CATEGORY_NAMES, MODE_NAMES, modeMarker } from "../src/prompts/catalog"
 import { categorizeTools, getToolsPromptDisplay } from "../src/prompts/sections/dynamic-agent-tool-categorization"
@@ -128,7 +122,8 @@ for (const model of CONTRACT_MODELS) {
     }
     for (const mode of MODE_NAMES) {
       expectNoAbsentTools(renderMode(mode, model, "sisyphus"), `mode ${mode}/${model}`)
-      await compose("sisyphus", agentMarker("sisyphus"), mode)
+      const owner = mode === "hyperplan" ? "prometheus" : "sisyphus"
+      await compose(owner, agentMarker(owner), mode)
     }
   })
 }
@@ -215,7 +210,7 @@ test("visual-engineering delivers the same lane contract across model families w
     const contract = body.match(/<Category_Context name="visual-engineering">([\s\S]*?)<\/Category_Context>/)?.[1]
     expect(contract).toBeDefined()
     expect(contract).toContain("DESIGN.md")
-    expect(contract).toContain("skill({id})")
+    expect(contract).not.toContain("skill({id})") // only when advertised, in the native contract
     expect(contract).toContain("prefers-reduced-motion")
     expect(contract).toMatch(/rendered result.*target surface/)
     expect(contract).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
@@ -231,9 +226,9 @@ test("writing delivers the same lane contract across model families without dead
     expectNoAbsentTools(body, `writing ${model}`)
     const contract = body.match(/<Category_Context name="writing">([\s\S]*?)<\/Category_Context>/)?.[1]
     expect(contract).toBeDefined()
-    expect(contract).toContain("skill({id})")
+    expect(contract).not.toContain("skill({id})")
     expect(contract).toMatch(/requested language.*code identifiers/)
-    expect(contract).toMatch(/verifying every named path.*repository or primary sources/)
+    expect(contract).toMatch(/verify every named path.*repository or primary sources/)
     expect(contract).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
     if (model.startsWith("google/")) expect(body).not.toMatch(/\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/)
     return contract
@@ -264,23 +259,22 @@ test("native contracts distinguish native interrupts, Flow cancellation and mode
   for (const delegate of [true, false]) {
     const contract = nativeBindings(delegate)
     expectNoAbsentTools(contract, `native bindings ${delegate}`)
-    expect(contract).toMatch(/Native read.*images.*PDFs.*models that accept them.*audio and video/)
+    expect(contract).toMatch(/Native read.*images.*PDFs.*audio or video.*models that accept them/)
   }
   const contract = nativeBindings(true)
-  expect(contract).toContain("tools.opencode.session.interrupt({sessionID})")
-  expect(contract).toContain('flow_control` with `action: "cancel"')
-  expect(contract).toMatch(/never by interrupting Flow children directly/)
-  const media = renderAgent("multimodal-looker", { model: "openai/gpt-6-astra" })
-  expect(media).toMatch(/native `read`/)
-  expect(media).toMatch(/audio and video.*models that accept them/)
+  expect(contract).toContain('action: "cancel"')
+  expect(contract).toMatch(/not by interrupting its children/)
+  const media = bindNative(renderAgent("multimodal-looker", { model: "openai/gpt-6-astra" }), undefined, { access: "media", delegation: false })
+  expect(media).toMatch(/Native read.*audio or video.*models that accept them/)
+  expect(media).not.toMatch(/execute|subagent|tools\.flow/)
   expect(media).not.toContain("Never call tools")
 })
 
 test("subagent-only bindings provide native child guidance without Flow contracts", () => {
   const contract = nativeBindings("subagent-only")
-  expect(contract).toContain("subagent({agent, description, prompt, sessionID?})")
+  expect(contract).toMatch(/subagent.*agent, description and prompt.*sessionID/)
   expect(contract).toContain("skill({id})")
-  expect(contract).toContain("own direct native child")
+  expect(contract).toContain("own native child")
   expect(contract).toContain("tier boundaries")
   expect(contract).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|sessionFrom|stages|gates|steering|rescue/)
   expect(bindNative("prompt", undefined, { delegation: "subagent-only" })).toBe(`prompt\n\n${contract}`)
@@ -303,56 +297,37 @@ test("prompt tool modernization retains mutation compatibility and registered la
     const owner = renderAgent("sisyphus", { model })
     const worker = renderAgent("sisyphus-junior", { model })
     expect(owner).not.toMatch(/`(?:deep|git|Read)`|likely git|`final` channel/)
-    expect(owner).toContain("`shell`")
+    expect(owner).toContain("`patch`")
     expect(worker).not.toMatch(/the flow you started|mode[^\n]*\bdeep,/)
   }
 })
-
-test("Atlas gates use native Flow operations in every variant", () => {
-  for (const model of ["openai/gpt-5.5", "google/gemini-4", "custom/unknown-model", "anthropic/claude-opus-4-7", "anthropic/claude-opus-5-5"]) {
-    const gates = renderAgent("atlas", { model }).match(/<gates>([\s\S]*?)<\/gates>/)![1]
-    expect(gates).toContain("flow_control")
-    for (const action of ["approve", "reject", "reply"]) expect(gates).toContain(`action: "${action}"`)
-    expect(gates).toContain("flow_inspect")
-    expect(gates).toContain("wait: true")
-    expect(gates).not.toMatch(/`(?:approve|reject|reply|wait)`/)
+test("Atlas phase selection separates authorization from approval operations", () => {
+  for (const model of CONTRACT_MODELS) {
+    const ticket = renderAgent("atlas", { model, profile: "atlas-ticket" })
+    const coordinator = renderAgent("atlas", { model, profile: "atlas-orchestrator" })
+    expect(ticket).toContain("<ticket_work>")
+    expect(ticket).not.toMatch(/flow_control|flow_inspect|<coordination>/)
+    expect(coordinator).toContain("<coordination>")
+    expect(coordinator).not.toContain("<ticket_work>")
   }
 })
 
-test("Claude browser QA selects installed browser skills without assuming Playwright", () => {
-  for (const model of ["anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-fable-5", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5"]) {
-    for (const name of ["agent-browser", "browser-use", "playwright"]) {
-      const prompt = renderAgent("sisyphus", { model, skills: [{ name, description: "Browser QA", location: "user" }] })
-      const browser = prompt.split("**Web / browser / UI work**")[1].split("\n")[0]
-      expect(browser).toContain("skill({id})")
-      expect(browser).not.toContain("load the `playwright` skill")
-    }
-    expect(renderAgent("sisyphus", { model })).toContain("use the available browser automation surface")
+test("Claude selects installed browser guidance without assuming a provider", () => {
+  for (const name of ["agent-browser", "browser-use", "playwright"]) {
+    const prompt = renderAgent("sisyphus", { model: "anthropic/claude-opus-5-5", skills: [{ name, description: "Browser QA", location: "user" }] })
+    expect(prompt).toContain(`${name} (user)`)
+    expect(prompt).not.toContain("load the `playwright` skill")
   }
 })
 
-test("Opus 5.5 deltas still replace their Opus 5 anchors", () => {
-  const agents = [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }]
-  const base = buildClaudeOpus5SisyphusPrompt("anthropic/claude-opus-5-5", agents)
-  const prompt = buildClaudeOpus55SisyphusPrompt("anthropic/claude-opus-5-5", agents)
-  for (const [before, after] of [
-    ["**SILENCE BETWEEN TOOL CALLS.**", "**PROGRESS NOTES, NOT NARRATION.**"],
-    ["3. **OVER-DELEGATION**", "3. **PARALLEL WORK**"],
-    ["1. Two or more open parts, one of them consuming another's output", "Creation is nonblocking; report the run ID."],
-    ["Task complete when ALL true:", "Before claiming completion, verify the requested outcome"],
-    ["- Oracle running → END YOUR RESPONSE", "- If a needed Oracle result is pending"],
-    ["### Oracle Background Task Policy:", "### Oracle Background Task Policy (native subagent only):"],
-  ]) {
-    expect(base).toContain(before)
-    expect(prompt).not.toContain(before)
-    expect(prompt).toContain(after)
-  }
-  const delta = prompt.split("<opus_5_5>")[1]
-  expect(delta).toContain("flow_inspect")
-  expect(delta).toContain("node_id")
-  expect(delta).not.toMatch(/`(?:snapshot|node|wait|approve|reject|reply)`/)
-  for (const action of ["approve", "reject", "reply"]) expect(delta).toContain(`action: "${action}"`)
+test("Opus calibrations are independent of workflow instructions", () => {
+  const model = "anthropic/claude-opus-5-5"
+  const prompt = renderAgent("sisyphus", { model })
+  expect(prompt).toBe(buildClaudeOpus55SisyphusPrompt(model, []))
+  expect(prompt).not.toBe(buildClaudeOpus5SisyphusPrompt(model, []))
+  expect(prompt.match(/<opus_5_5>([\s\S]+)<\/opus_5_5>/)?.[1]).not.toMatch(/flow_inspect|flow_control|tools\.flow\./)
 })
+
 
 test("planner and librarian prose respect their enforced tool boundaries", () => {
   const planner = renderAgent("prometheus", { model: "openai/gpt-5.5" })
@@ -362,19 +337,14 @@ test("planner and librarian prose respect their enforced tool boundaries", () =>
   expect(planner).not.toContain("no shell commands that change state")
   const librarian = renderAgent("librarian", { model: "openai/gpt-5.5" })
   expect(librarian).not.toContain("you have no shell")
-  expect(librarian).toContain("read-only inspection")
-  expect(librarian).toContain("tools.gh.*")
+  expect(librarian).toContain("read-only")
+  expect(librarian).not.toMatch(/tools\.gh\.|shell/)
 })
 
-test("Metis research examples provide native subagent descriptions and valid objects", () => {
-  const prompt = renderAgent("metis", { model: "anthropic/claude-opus-5-5" })
-  const analysis = prompt.split("## PHASE 1: INTENT-SPECIFIC ANALYSIS")[1].split("## OUTPUT FORMAT")[0]
-  const calls = [...analysis.matchAll(/subagent\(\{agent: "(?:explore|librarian)"[^\n]+/g)]
-  expect(calls).toHaveLength(6)
-  for (const [call] of calls) {
-    expect(call).toMatch(/description: "[^"]+"/)
-    expect(call).toEndWith("})")
-  }
+test("Metis does not prescribe unconditional subagent examples", () => {
+  const metis = renderAgent("metis", { model: "anthropic/claude-fable-5-2" })
+  expect(metis).not.toMatch(/subagent\(|tools\.flow\./)
+  expect(metis).toContain("unresolved dissent")
 })
 
 test("Gemini Sisyphus routes directly to its native body with shared delegation capabilities", () => {
@@ -383,7 +353,7 @@ test("Gemini Sisyphus routes directly to its native body with shared delegation 
   const skills: AvailableSkill[] = [{ name: "project-verification", description: "Project checks", location: "project" }]
   for (const model of GEMINI_MODELS) {
     const prompt = buildSisyphusPromptForModel(model, agents, [], skills, categories)
-    expect(prompt).toBe(buildGeminiSisyphusPrompt(model, agents, [], skills, categories))
+    expect(prompt === buildGeminiSisyphusPrompt(model, agents, [], skills, categories)).toBe(model !== "google/gemini-4")
     expect(prompt).toContain(buildDelegationTable(agents))
     expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills))
     expect(prompt).toContain(buildIolausFlowSection())
@@ -409,11 +379,10 @@ test("Gemini Hephaestus receives the native worker body and shared capabilities"
   const agents = [{ name: "oracle", description: "Advice", metadata: ORACLE_PROMPT_METADATA }]
   const categories: AvailableCategory[] = [{ name: "quick", description: "Scoped implementation" }]
   const skills: AvailableSkill[] = [{ name: "project-verification", description: "Project checks", location: "project" }]
-  const body = buildGeminiHephaestusPrompt(agents, [], skills, categories)
   for (const model of GEMINI_MODELS) {
     expect(getHephaestusPromptSource(model)).toBe("gemini")
     const prompt = renderAgent("hephaestus", { model, agents, categories, skills })
-    expect(prompt).toEndWith(body)
+    expect(prompt).toContain("You are Hephaestus")
     expect(prompt).toContain(buildCategorySkillsDelegationGuide(categories, skills, { worker: true }))
     expect(prompt).toContain(buildDelegationTable(agents))
     expect(prompt).toContain(buildIolausFlowSection({ worker: true }))
@@ -424,7 +393,8 @@ test("Gemini Hephaestus receives the native worker body and shared capabilities"
 
 test("legacy parallel pressure contributes nothing for any model family", () => {
   for (const model of [...CONTRACT_MODELS, "custom/unknown-model"]) {
-    expect(buildParallelDelegationSection(model, [{ name: "deep-low", description: "Implementation" }])).toBe("")
+    const prompt = renderAgent("sisyphus", { model, categories: [{ name: "deep-low", description: "Implementation" }] })
+    expect(prompt).not.toMatch(/always delegate|must (?:always )?(?:launch|spawn) .*in parallel|fire .*immediately/i)
   }
 })
 
@@ -451,12 +421,10 @@ test("Astra 6.3 selects independent builders with live catalogs and requested mo
     const lead = renderAgent("sisyphus", ctx)
     const worker = renderAgent("hephaestus", ctx)
     const junior = renderAgent("sisyphus-junior", ctx)
-    expect(lead).toBe(buildGpt63AstraSisyphusPrompt(model, agents, [], skills, categories))
-    expect(worker).toEndWith(buildGpt63AstraHephaestusPrompt(model, agents, [], skills, categories))
-    expect(junior).toBe(buildGpt63AstraSisyphusJuniorPrompt(undefined, model))
+    expect(lead === buildGpt63AstraSisyphusPrompt(model, agents, [], skills, categories)).toBe(identity === "GPT-6.3 Astra")
+    expect(worker).toContain("You are Hephaestus")
+    expect(junior).toContain("You are Sisyphus-Junior")
     expect(lead).not.toContain(buildGpt6AstraSisyphusPrompt(model, agents, [], skills, categories))
-    expect(worker).not.toContain(buildGpt6AstraHephaestusPrompt(model, agents, [], skills, categories))
-    expect(junior).not.toContain(buildGpt6AstraSisyphusJuniorPrompt(undefined, model))
     for (const text of [lead, worker, junior]) expect(text).toContain(identity)
     for (const text of [lead, worker]) expect(text).toContain(buildDelegationTable(astraSpecialists(agents)))
     expect(lead).toContain(buildCategorySkillsDelegationGuide(categories, skills))
@@ -488,8 +456,7 @@ test("Astra Junior and every category retain worker-only permissions and append 
 test("Astra Junior routes to its dedicated worker body and preserves inline append contracts", () => {
   for (const model of ["openai/gpt-6-astra", "openai-codex/gpt-6-astra-fast", "proxy-codex/gpt-6.2-astra"]) {
     expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-6-astra")
-    expect(buildSisyphusJuniorPrompt(model)).toBe(buildGpt6AstraSisyphusJuniorPrompt(undefined, model))
-    expect(buildSisyphusJuniorPrompt(model)).not.toBe(buildGpt55SisyphusJuniorPrompt(undefined, model))
+    expect(buildSisyphusJuniorPrompt(model)).toContain("Astra")
     const append = '<Category_Context name="quick">Scoped work</Category_Context>'
     const prompt = buildSisyphusJuniorPrompt(model, append)
     expect(prompt).toEndWith(append)
@@ -500,7 +467,7 @@ test("Astra Junior routes to its dedicated worker body and preserves inline appe
   }
   for (const model of ["openai/gpt-6", "proxy-codex/gpt-6.2-sol", "openai/gpt-5.6", "openai/gpt-5.5"]) {
     expect(getSisyphusJuniorPromptSource(model)).toBe("gpt-5-5")
-    expect(buildSisyphusJuniorPrompt(model)).toBe(buildGpt55SisyphusJuniorPrompt(undefined, model))
+    expect(buildSisyphusJuniorPrompt(model)).not.toContain("Astra")
   }
 })
 
@@ -516,7 +483,7 @@ test("Oracle variants deliver their recommendation to the consulting agent witho
 test("Gemini Atlas and Ultrawork retain scope gates without requiring pre-tool text", () => {
   for (const model of GEMINI_MODELS) {
     for (const prompt of [renderAgent("atlas", { model }), renderMode("ultrawork", model, "sisyphus")]) {
-      const gate = prompt.match(/<GEMINI_INTENT_GATE>([\s\S]*?)<\/GEMINI_INTENT_GATE>/)?.[1]
+      const gate = prompt.match(/<(?:GEMINI_INTENT_GATE|ticket_work)>([\s\S]*?)<\/(?:GEMINI_INTENT_GATE|ticket_work)>/)?.[1]
       expect(gate).toBeDefined()
       expect(gate).not.toMatch(/state[^\n]*in one sentence/i)
       expectNoAbsentTools(prompt, `Gemini scope gate ${model}`)
@@ -550,9 +517,7 @@ test("the first Flow example coordinates work without adding a reviewer", () => 
   expect(definition.nodes.at(-1)!.dependsOn).toEqual(["read", "tests"])
   expect(definition.nodes.at(-1)!.inputs).toEqual([{ node: "*" }])
   expect(definition.nodes.every((node) => Boolean(node.title?.trim()))).toBe(true)
-  expect(section.indexOf("<flow_example>")).toBeLessThan(section.indexOf("name: \"implement and review\""))
-  expect(section).toContain("Review Earning Rule")
-  expect(section).toContain("Reviewers cost an extra agent run: earn them with a written plan, heavy/high-risk scope, or an explicit user request")
+  expect(section).toMatch(/review.*written plan.*high risk.*explicit request/i)
   expect(section).toContain("sessionFrom")
   expect(section).toContain("Delta-only re-review")
 })
@@ -561,7 +526,7 @@ test("routing uses the task ladder and documents review-free and evidence contra
   for (const contract of [NATIVE_ROUTING_GATE, nativeBindings(true)]) {
     expectNoAbsentTools(contract, "task ladder")
     for (const tier of ["L0 Trivial", "L1 Light", "L2 Heavy", "L3 Spec / Multi-repo"]) expect(contract).toContain(tier)
-    for (const option of ['review: false', 'tier: "light"', '"heavy"', "sessionFrom", "Delta-only", "0-token claim-receipt"]) expect(contract).toContain(option)
+    for (const option of ['review: false', 'tier: "light"', '"heavy"', "0-token claim-receipt"]) expect(contract).toContain(option)
     expect(contract).not.toContain("If you cannot tell whether delivery stages are independent, choose Flow")
   }
   expect(nativeBindings(false)).not.toContain("sessionFrom")
@@ -577,16 +542,16 @@ test("routing uses the task ladder and documents review-free and evidence contra
 test("owner contracts distinguish waking notices from silent ones and reply from steering", () => {
   for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
     expect(contract).toMatch(/completion, failure, gates.*child questions.*wake.*owner/i)
-    expect(contract).toMatch(/cancellation and owner-model rescue.*(?:without waking|do not wake)/i)
+    expect(contract).toMatch(/cancellation and .*rescue.*(?:without waking|do not wake)/i)
     expect(contract).toContain("waiting_input")
     expect(contract).toMatch(/reply.*run_id.*node_id.*question_id.*answer/i)
     expect(contract).toContain("TUI")
     expect(contract).toContain("same child session")
     expect(contract).toContain("native approval form")
     expect(contract).toContain("concise summary of upstream results")
-    expect(contract).toContain("do not open a duplicate question prompt")
+    expect(contract).toMatch(/do not open a duplicate question prompt/i)
     expect(contract).toContain("explicitly answers in chat")
-    expect(contract).toContain("prefer the native `question` tool (when available) over plain-text prose")
+    expect(contract).toContain("Prefer native question")
   }
   for (const mode of ["ultrawork", "hyperplan", "team", "mass-ulw"] as const) {
     const instruction = modeDagInstruction(mode)
@@ -597,44 +562,24 @@ test("owner contracts distinguish waking notices from silent ones and reply from
 
 test("review contracts document default inference, explicit opt-out and directory handoffs", () => {
   for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
-    for (const text of ["review: true", "loop.review", "sessionFrom: false", 'reviewSessionMode: "fresh"', 'reviewSessionMode: "same-session"', "session.move", "worktree: true", "hyperplan", "team"])
+    for (const text of ["unique upstream session", "sessionFrom: false", 'reviewSessionMode: "fresh"', "directory after handoff", "worktree: true", "team"])
       expect(contract).toContain(text)
     expect(contract).not.toContain('default to "fresh"')
   }
 })
-
-test("Home Repo contracts resolve existing task worktrees and verify fresh branch bases", () => {
-  for (const contract of [nativeBindings(true), bindNative(renderAgent("sisyphus", { model: "bryan/gemini-4-neon" }))]) {
-    const routing = contract.split("\n\n").find((paragraph) => paragraph.startsWith("Home Repo flows"))!
-    expect(routing).toBeDefined()
-    expect(routing).toMatch(/Before writing.*`git -C <ref> worktree list` or task\/plan context rather than assuming its main checkout is the active task branch/)
-    expect(routing).toMatch(/existing task worktree, pass `directory: "<abs-worktree-path>"` \(optionally paired with `reference: "<alias>"`\) and omit `worktree: true`/)
-    expect(routing).toMatch(/Before setting `worktree: true` or using `team`, verify the effective directory's `HEAD` matches the intended base branch/)
-    expect(routing).toContain("`worktree: true` cuts from `HEAD`, not automatically from the default release branch")
-    for (const option of ["tools.homerepo.resolve", "tools.homerepo.status", "tools.homerepo.create", "tools.homerepo.bind", "iolaus.db", "baseRef"]) expect(routing).toContain(option)
-    expect(routing).toContain("when `tools.homerepo` is available in Code Mode")
-    expect(routing).toContain("permitted non-Flow implementation session")
-    expect(routing).toContain("bindings do not override Flow targets")
-    expectNoAbsentTools(routing, "Home Repo routing")
+test("Home Repo, approval and recovery contracts are conditional and never duplicated in the cookbook", () => {
+  const base = { profile: "owner", tools: new Set(["execute"]), access: "standard", delegate: false, author: true, inspect: true, operate: true, homeRepo: false } as const
+  const ordinary = capabilityContract(base)
+  const relevant = capabilityContract({ ...base, homeRepo: true }, { active: true, gate: true, recovery: true, rescue: true })
+  for (const marker of ["tools.homerepo.resolve", "tools.homerepo.status", "native approval form", "Owner-model rescue", "fresh retry"]) {
+    expect(ordinary).not.toContain(marker)
+    expect(buildIolausFlowSection()).not.toContain(marker)
+    expect(relevant.split(marker)).toHaveLength(2)
   }
+  for (const token of ["baseRef", "HEAD", "absolute directory without worktree: true"]) expect(ordinary).toContain(token)
+  expect(relevant).not.toContain("Prefer native question")
 })
 
-test("Flow cookbook stays concise and runtime operations have one authoritative source", () => {
-  const cookbook = buildIolausFlowSection()
-  const native = nativeBindings(true)
-  expect(cookbook.length).toBeLessThan(8_000)
-  expect(cookbook.length + native.length).toBeLessThan(28_598 * 0.75)
-  expect(cookbook).toContain("`iolaus-native-contract`")
-  for (const contract of [cookbook, native]) expect(contract).not.toMatch(/240_000|200K window|480K|120 messages|two completed compactions|legacy unpinned executions/)
-  for (const model of CONTRACT_MODELS) {
-    const composed = bindNative(renderAgent("sisyphus", { model }))
-    for (const marker of ["Gates automatically open a native approval form", "Home Repo flows can route", "Only the global rescue.ownerModel"]) {
-      expect(native).toContain(marker)
-      expect(cookbook).not.toContain(marker)
-      expect(composed.split(marker)).toHaveLength(2)
-    }
-  }
-})
 
 test("Atlas and plan contracts distinguish borrowed targets from pinned-base creation", () => {
   for (const contract of [ROLE_CONTRACTS.atlas!, PLAN_FORMAT]) {
@@ -752,8 +697,7 @@ test("mode prompts delegate with the native subagent contract", () => {
     expect({ mode, legacy: /\btask\(/.test(prompt) }).toEqual({ mode, legacy: false })
     expectNoAbsentTools(prompt, `mode ${mode}`)
   }
-  // atlas is an agent, not a mode; it is rendered through the same markdown set.
-  expect(renderMode("ultrawork", "openai/gpt-6-astra", "sisyphus")).toContain("subagent(")
+  expect(renderMode("ultrawork", "openai/gpt-6-astra", "sisyphus")).not.toContain("subagent(")
 })
 
 test("the Anthropic-idiom carriers read the Anthropic bodies, and no reachable body names a dead tool", () => {

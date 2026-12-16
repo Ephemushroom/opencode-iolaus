@@ -43,7 +43,7 @@ export function parseUltraworkDirective(text: string): UltraworkDirective {
  * the settled results of the earlier one.
  */
 export const MASS_ULW_MODE_PROMPT = `<iolaus-mass-ulw-mode>
-Mass ultrawork: the task is large enough that its parts must be ordered. You define the dependency graph, then start each phase via Code Mode \`tools.flow.start(...)\` and inspect/operate it with native \`flow_inspect\` / \`flow_control\` - not through a prose plan and not through a single long turn.
+Mass ultrawork: order phases by their dependency on the previous result.
 
 - Split the task into phases where each phase's output is the next phase's input. Independent work inside a phase is one run with parallel nodes joined by a downstream node that binds \`inputs: [{"node": "*"}]\`.
 - One run per phase. A phase starts only after the previous run settled; inspect its committed results and include the needed evidence and provenance in the new run's task prompts. Within each run, use \`stages\` / \`after\` or explicit \`inputs\` for result bindings; bindings name upstream nodes in that run, not another run.
@@ -53,10 +53,11 @@ Mass ultrawork: the task is large enough that its parts must be ordered. You def
 </iolaus-mass-ulw-mode>`
 
 /** Appended to a mode prompt: what the first tool call must be, per mode. */
-export function modeDagInstruction(mode: ModeName, userText?: string, root = ".iolaus/plans"): string | undefined {
+export function modeDagInstruction(mode: ModeName, userText?: string, root = ".iolaus/plans", continued = false): string | undefined {
   const directive = mode === "ultrawork" && userText !== undefined ? parseUltraworkDirective(userText) : undefined
   const args = userText === undefined ? undefined : parseMode(userText)?.args ?? userText.trim()
   if ((directive?.task ?? args) === "") return "Ask the user for the missing task and stop. Do not start a Flow."
+  if (continued) return `Check the previous action before proceeding. If this request's ${mode} run started, report its run_id and use the existing run only. If delivery is uncertain, establish its status before doing anything else. Only if no run was created, finish the requested launch with the original options. Do not implement the task here.`
   if (mode === "mass-ulw") {
     return `<iolaus-mode-dag mode="mass-ulw">
 This mode runs through Flow. Write the dependency graph first and start it via Code Mode \`tools.flow.start(...)\`: one run per phase, edges expressed with \`stages\` / \`after\` or raw \`dependsOn\` + \`inputs\`, every node's completion condition in the node that consumes its result. Start the first phase, report its run_id, and end the turn rather than blocking on wait. On a wake notice, inspect the existing run with native \`flow_inspect\`; handle gates and child questions with \`flow_control\` as described in the native contract. Start the next phase only after verifying the previous phase's committed success; carry the needed results and provenance into its task prompts (\`inputs\` binds only within a run). Do not start implementing inside this turn before the first run exists.

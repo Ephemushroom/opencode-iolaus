@@ -1,3 +1,4 @@
+import { DELTA_REVIEW } from "../prompts/agents/specialists/momus-intent"
 import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, STRICT_REVIEW_MARKER, lastLineHasToken, reviewVerdict, reviewVerdictCondition, testsReviewVerdict } from "./verdict"
 import type { DagCondition, DagDefinition, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord, JsonValue } from "./types"
 
@@ -226,7 +227,7 @@ export function growLoop(run: DagRunRecord, settled: string): DagDefinition | un
   // A fresh judge call per round: it sees the fixed work and the blockers the previous review cited.
   const git = reviewer.kind === "judge" || reviewer.prompt.startsWith(`${STRICT_REVIEW_CONTRACT}\nReview intent: plan\n`) || reviewer.prompt.includes("<iolaus-planning>")
     ? undefined : record.result?.provenance.git
-  const delta = loop.deltaReview !== false ? `\n\nDelta-Only Re-Review: check only the prior review's blocking defects and regressions introduced by the new delta. Do not re-review already-approved areas or fail on new nonblocking style nitpicks.${git?.head ? ` Previous review HEAD: ${git.head}; inspect git diff ${git.head} and the current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""
+  const delta = loop.deltaReview !== false ? `\n\n${DELTA_REVIEW}${git?.head ? ` Previous review HEAD: ${git.head}; compare against that revision including current uncommitted changes.` : ""}${git?.dirtyHash ? ` Previous working-tree status hash: ${git.dirtyHash} (not a content diff; use the prior blockers and current diff as evidence).` : ""}` : ""
   const review: DagNodeDefinition = { ...reviewer, id: reviewID, title: `Review round ${displayed}`, prompt: interpolate(loop.reviewerPrompt) + delta, dependsOn: [fixID], inputs: [{ node: fixID }, { node: settled }], when: undefined,
     ...((reviewer.kind ?? "agent") === "agent" ? { review: true,
       sessionFrom: reviewer.sessionFrom === false ? false : (executor.kind ?? "agent") === "agent" ? fixID : undefined,

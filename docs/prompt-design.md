@@ -1,118 +1,78 @@
-# Prompt design
+# Prompt Architecture V2
 
-This is the contract the Iolaus prompts follow. It exists so that the next change is a deliberate revision of a stated rule, not an accident. Every rule below was chosen against a vendor's current guidance or a measured failure; where a rule replaced an earlier one, the history is kept so the same mistake is not reintroduced.
+**The current request selects instructions. A prompt never grants authority.** A model switch can change emphasis; it cannot turn a planning consult into an implementer, revive a completed ticket or decide a gate. See the [source index](prompt-sources.md) before changing a calibration, including a fallback.
 
-## 1. Route by model identity: vendor → class → version
+## From request to model
 
-Versioned lanes are selected in `src/prompts/routing/lanes.ts` from one ordered table. Role routers select the corresponding builders.
+1. [Registration](../src/host/registration.ts) supplies an exact marker. [Role admission](../src/roles/register.ts) handles explicit top-level commands, the owner switch and goal or plan changes. A child task containing a command is still a child task. The user keeps their model.
+2. The [plugin](../src/plugin.ts) reads the current session and asks the controller for [active execution](../src/dag/ask.ts). A stored role or metadata can identify history but cannot prove a live assignment. Atlas also needs live ancestry and the [owning plan and targets](../src/roles/authorization.ts), including for nested or foreign checkouts. Do not substitute the local plan directory when the owner is unavailable.
+3. [Context](../src/host/context.ts) reads the actual request model, latest input, visible tools and relevant catalogs. [Execution selection](../src/host/execution-profile.ts) intersects these facts with role constraints and known denials. Inspection, operation and authoring are distinct. Unknown permissions are not approval. Guards recheck actual calls independently.
+4. The pure [composer](../src/prompts/composer.ts) selects identity, common policy, model emphasis, role duties, capabilities and workflow. It gives a scheduler stop priority over completion. Only the marker is replaced. Native mode instructions supplement the host, not a text-prefix match; user tasks remain message data. [Native bindings](../src/prompts/native-bindings.ts) contain operational rules; the [Flow section](../src/prompts/sections/iolaus-flow-section.ts) contains authoring and worker completion, not a second operations manual.
+5. Changing facts stay in [session state](../src/state/session-state.ts) and bound upstream inputs. Neither a recorded role nor a quoted payload is authorization. Goal previews omit detail without prescribing a tool to a different agent. Only the current capable goal owner gets the full-objective and completion controls. The [runner](../src/dag/runner.ts) manages provenance, deduplication on reuse, context limits and restoration after compaction. Synthetic notices are events, not new user commands.
 
-- **Vendor** comes from the model name first, the provider prefix second. A reseller or gateway serves `claude-opus-4-8` under `openai/…`; the name decides the vendor, because that is what the model actually is.
-- **Class** is the family: Anthropic `opus`, `sonnet`, `haiku`, `fable` (which covers `mythos`); OpenAI `astra`, `sol`, `luna`, `terra`, with a bare `gpt-<version>` resolving to `sol`, the flagship class.
-- **Version** picks the highest table entry at or below the requested version **inside the same class**. A class with no entry returns `undefined` and the caller uses its generic body. A model never inherits another class's prompt: handing `haiku` a prompt tuned for `opus` is the overconstraint problem, not a fallback.
-- **Idiom** (`resolvePromptIdiom`) decides the *shape* of a prompt when the table has no tuned body for the vendor. Anthropic models and the carriers that borrow Anthropic's idiom — GLM, Kimi and DeepSeek — read the Claude body; OpenAI reads its own; Gemini and Grok keep their retained variants. Borrowing is explicit and reversible: it is a routing decision, not a claim about the model, so a borrowed body still names the model actually running. Sonnet and Haiku are intentionally **not** in the table: the Opus 5 body carries Opus-specific tuning, so those classes fall through to the generic body instead of inheriting it.
-- **Fable 5.1** has its own row pointing at the Fable 5 body. The row exists so the version resolves through the table; the documented 5.1 deltas (effort levels, progress updates, thinking-block passthrough, tool-call batching) are per-run behaviors to measure before they justify a separate prompt.
-- **GPT-6.2 Astra and Sol** reuse their families' existing prompts. The model named in the prompt comes from the requested model ID, not the version the prompt was written for. A bare GPT version routed to Sol is not evidence that the model is named Sol.
-- **GPT-6.3 Astra** selects `gpt-6-3-astra` for Sisyphus, Hephaestus and Junior (including category workers). Each has a full body, not an addendum to the 6.0/6.2 prompt. Later Astra versions inherit it until the next lane. `gpt-6.3` without `-astra` does not select it. No change to specialist, planner, Atlas or mode selection.
+### Workflow boundaries
 
-Add a row when an existing builder suffices. For a distinct body, register its builder in each affected role router as well.
+| Request | Guidance |
+| --- | --- |
+| Ordinary Sisyphus | Own the result. Choose direct work, a native child or Flow by dependency and risk. Show only available specialists; an example requiring unavailable lanes is omitted. |
+| `ulw`, `/ultrawork`, `/team`, `ulw plan`, `/hyperplan` | Coordinate the specified template once. Respect leading tier/review options, ask for missing input, and explain unavailable capabilities or a failed switch. Do not substitute direct implementation. |
+| `mass-ulw` | Author one run per phase. Verify the previous result and carry evidence across runs; input bindings are local to a run. |
+| Active owner | Inspect the committed result. Show gate, question, steering, review and recovery details when applicable. Never decide a user gate. Observed native calls are not scheduled runs. |
+| Native or scheduled worker | Complete only the assignment. A scheduled worker gets the child question contract, not the parent's mode. Pending questions, handoffs and directory drift stop the turn. |
+| `/goal` | Hephaestus owns the objective and compatible updates. Check evidence against each requirement. Pausing or clearing is not completion. |
+| Prometheus → `/start-work` | Plan only in the active root. Atlas separates coordination, ticket work, fixes and authorized delivery. Without valid authority Atlas stays read-only. |
 
-## 2. Write in the vendor's own idiom
+### Model selection and compatibility
 
-The two vendors do not respond best to the same shape, and pretending otherwise wastes the model's capability.
+[Model facts](../src/prompts/routing/lanes.ts) come from the model name first and provider prefix second. The compatibility lane is the newest eligible row of the same class, or its earliest row for an older release. An idiom is a formatting choice, not an identity. GLM, Kimi and DeepSeek may use the Anthropic idiom without receiving Opus-specific instructions. Select release-specific advice by the identified release, **not** the nearest lane. Preserve unknowns; never fill in a different model's label.
 
-**Anthropic (Opus, Fable/Mythos).**
+The public `./prompts` entry is usable without OpenCode. Its `renderAgent`, `renderCategory`, `renderMode` and `bindNative` helpers lack a verified host snapshot. In particular the standalone Atlas text describes conditional duties, not permission to implement. The public `resolveVariant` still matches caller-provided legacy variant keys; it is not the live execution selector. Routing does not change reasoning settings or fallback order.
 
-- XML sections (`<Role>`, `<completion>`, `<boundaries>`) — Claude is trained to parse them, and they keep the prompt's parts from bleeding into each other.
-- Positive instructions. "Write flowing prose" beats "do not use markdown"; a bare prohibition without a replacement behavior is the weak form.
-- Context for each rule. A one-line reason makes the rule generalizable.
-- Thinking is always on in the current models. Effort is the control, so the prompt never asks the model to think harder and never asks it to write its reasoning into the reply — the latter is the `reasoning_extraction` refusal category.
-- A long agent turn can end on text with work still owed. Name the specific stops to avoid and the stops that are real; put status notes in the same message as the next tool call.
-- For a flow lead, an elapsed-time budget tightens parallel convergence.
-- Frontend work with no design direction: name the specific patterns to avoid. "Avoid a generic look" just swaps one default for another.
+### Planning and review
 
-**OpenAI (Astra and the codenamed families).**
+Hyperplan begins with independent lenses: minimal change, system impact, counterexamples and alternatives. Custom members receive distinct lenses as well. Each attack names the analysis and claim, each defender receives their original analysis **and** the attacks, and Metis retains unresolved disputes. Only the plan writer produces the plan.
 
-- Markdown hierarchy for structure, XML only where a bounded block needs a clear edge.
-- Define completion by the requested result and observable evidence. An investigation needs evidence, not an unsolicited patch. After changes, rerun affected checks rather than repeating unchanged work.
-- For 6.3, distinguish a preference from a factual claim. Respect the former, test the latter and explain any correction. Try a different permitted method, not a substitute deliverable.
-- Hold the blocked action and finish independent work. Immediate stops, role limits, permission denials, mandatory escalation and human gates still apply. Goal continuation belongs to the injected role contract, not to the model prompt.
-- Report material changes of direction, findings or blockers without requiring a preamble, timer or narration of routine tools. Make the final result understandable without prior updates.
-- Fewer itineraries. Guidance written for smaller models overconstrains the strong one. State outcomes and decision rules, not a step list.
-- Sisyphus uses the native task ladder for delegation. Hephaestus owns direct execution. Junior and categories investigate directly without further delegation.
+The [review rules](../src/prompts/agents/specialists/momus-intent.ts) distinguish plan executability, documented Standards, delivery against Spec and concrete correctness defects. A clean diff alone can establish no Standards violations. For Spec, show how each requirement is already met or identify the missing delivery or evidence. Combined review needs both axes. A delta review checks prior blockers and new regressions only. Text judges receive evidence, not an instruction to run commands. Verdict parsing and the one allowed format correction check the decision's form, not its truth. They cannot replace human approval.
 
-**Other carriers (Kimi, GLM, DeepSeek).** They currently borrow the Anthropic idiom: their retained OMO bodies were tuned for a harness this one replaced and diverge from the behavior we want, so Sisyphus, Hephaestus, Sisyphus-Junior, Atlas and the mode prompts all address them in the Anthropic shape. The borrowed body names the model actually running (`on glm-5-2`, `kimi-k3`) and never claims to be a Claude model. The retained variants stay on disk, unreachable through routing, so a measured reason to split a carrier off is a one-line routing change, not a rewrite.
+## Reproduce the checks
 
-**Gemini workers.** Gemini 4 Hydrogen, Carbon and Neon share a worker prompt. Junior and category lanes investigate directly, verify the assigned deliverable with the project's tools, and return permission blockers to the caller. Do not split this prompt by model unless a task evaluation demonstrates a difference. Grok and older GPT models keep their existing variants.
+Use a clean source checkout at `cf4ae70438ef5ac259fd932a9a02bd2df743f55e` with dependencies installed beside the candidate. Use trusted checkouts: the comparison imports both source trees. It runs fixed inputs, not a provider. The comparison file contains no transcripts.
 
-## 3. The flow is a capability, not a ledger
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun run check:package
+bun test
+bun script/qa-prompt-comparison.ts /absolute/path/to/clean-baseline
+bun pm pack --dry-run
+```
 
-OpenCode 2 has no todo tool. The OMO-era `todowrite` / `TaskCreate` guidance was removed for a reason: a bookkeeping list adds no capability and costs context on every turn. It also promised a `[SYSTEM REMINDER - TODO CONTINUATION]` hook that does not exist, so a model created a list, waited for a nudge that never came, and finished outside the graph.
+The comparison writes `.iolaus/evidence/prompt-architecture-v2/comparison.json`. For 20 roles × 9 model IDs plus targeted contrasts, compare the same synthetic task, model, effort, directory, permissions, tools and agent/skill catalogs. Count UTF-16 code units in the joined system parts and extra copies of whitespace-normalized paragraphs. Markers indicate presence, not semantic correctness. No text budget forces acceptance. Run the following isolated mock drivers against the same build. Supply a fresh evidence directory under `.iolaus/evidence/` as the first argument to each `node script/qa-*.mjs` driver.
 
-Replacing it with "the flow is your checklist" is the same mistake under a new name. The flow section therefore says what Flow **gives you** and leaves the decision to the model:
-
-- fresh context per node when needed, with guarded sequential `sessionFrom` reuse and unambiguous agent-review reuse by default;
-- `stages` / `after` for order and result bindings, or raw `dependsOn` with `inputs`;
-- parallel nodes that join;
-- retry of one node without restating the task;
-- a gate that waits for the user.
-
-It is worth its coordination cost only when one of those is load-bearing: a part that consumes another part's output, parallel work that materially shortens the job, a step likely to need a rerun, or a decision only the user can make. Otherwise one `subagent` call, or do the work.
-
-Workers (including delegated Sisyphus, Hephaestus and category lanes) get the completion contract instead: finish your part, run what you changed, report what you observed, do not create a flow of your own. A successful check covers only its own criteria. Repeat affected checks after edits, not unchanged checks by habit.
-
-The review subject is explicit. A plan review checks executability; an implementation review uses plan paths as acceptance criteria. A fresh reviewer needs the target task as well as the report. Hyperplan defenders receive their original analysis alongside the attacks; `inputs: [{node: "*"}]` alone binds only direct dependencies. Keep generated loop variables separate from literal user text and give text-only judges evidence, not shell instructions.
-
-Cut X separates authoring from runtime interaction. In Code Mode, pinned `tools.flow.start`, `tools.flow.template`, and `tools.flow.amend` author graphs; non-pinned `tools.flow.snapshot` and `tools.flow.node` provide read-only batch inspection. Native `flow_inspect` returns a summary, full node (`node_id`), full snapshot (`verbose: true`), or optional blocking `wait: true`. Native `flow_control` handles `reply`, `approve`, `reject`, `steer`, `retry`, `cancel`, and `resume`. All seven tools use the unchanged permission `"iolaus_flow"`; the legacy tool is not registered or aliased.
-
-Teach the structured DSL compiled by `src/dag/compile.ts` first: sequential `stages`, parallel stage arrays, `after` for dependencies with result binding, earned shorthand `review` and human `gate`. Keep the review-free parallel/fan-in example before any reviewed loop. Raw `nodes` + `loop` remains the escape hatch for custom `when` branches; supply only round 1 and let the runtime grow up to three rounds. `tools.flow.template` starts by default; `dryRun: true` expands without starting. Worker, category and read-only prompt bodies receive no Flow tool names.
-
-## 4. Keyword modes are explicit intent
-
-A leading keyword selects a mode, the same way the slash command does, and hands the session to that mode's owner. Only agent ownership changes; the user's model choice is kept.
-
-| You type | Mode | What it mandates |
+| Check | Offline evidence | Real host, local provider |
 | --- | --- | --- |
-| `ulw <task>`, `ultrawork <task>` | `ultrawork` | Call Code Mode `tools.flow.template` with the `ultrawork` template, report the run ID and remain available |
-| `ulw plan <req>`, `/ulw plan <req>`, `ulw-plan <req>` | `hyperplan` | Adversarial planning through the `hyperplan` template; the plan lands in the active plan directory |
-| `ulw-execute <plan>` | `start-work` | Atlas runs the plan, one fresh session per ticket |
-| `mass-ulw <task>`, `/mass-ulw` | `mass-ulw` | The agent writes the dependency graph itself and starts it via Code Mode `tools.flow.start`, one run per phase |
+| T1 · mode and authority | `prompt-boundaries`, `registration`, `roles` | `qa-roles`, `qa-ulw-tier-flags` |
+| T2 · execution and ownership | `execution-profile`, `flow-efficiency`, `startwork-home-repo` | `qa-roles` and `qa-start-work-home-repo`, both default and `--visible-plans`; `qa-flow-communication` |
+| T3 · state and lifecycle | `session-state`, `roles` | `qa-borrows`, `qa-dag-recover`, `qa-roles`, `qa-owner-rescue` |
+| T4 · models and tool channels | `routing`, `model-role-contract`, `prompt-contract`, `refactor-baseline` | `qa-prompt-lanes --compact`, `qa-live`; import the packed prompts outside the checkout |
+| T5 · planning inputs | `dag-templates`, `prompt-boundaries` | `qa-roles` planning children and Hyperplan |
+| T6 · evidence and verdict handling | `roles`, `dag-templates`, `flow-efficiency` | `qa-roles`, `qa-live` and `qa-flow-efficiency` scripted reviews |
+| T7 · size, repetition and active guidance | comparison and `prompt-boundaries` | `qa-prompt-lanes --compact`, `qa-flow-communication`, `qa-flow-steering` |
+| T8 · handoffs, foreign samples and fallback | comparison, `prompt-boundaries`, `flow-efficiency` | `qa-flow-efficiency`, `qa-borrows`, `qa-subagent-batches` |
 
-`mass-ulw` is a mode, not a template: the task decides the phases, so no built-in graph exists. Its mandate is "the first run exists before implementation starts" and "each later phase starts after inspecting the prior phase's committed success". Carry needed prior-run evidence and provenance into the new task prompts; `inputs` binds upstream nodes within one run, not across runs. Inspect with `flow_inspect` and operate with `flow_control` after wake notices, rather than creating a duplicate flow.
+Keep host version, build hashes, assertions, isolation and cleanup results. Run network-dependent external service checks separately from local provider checks. Scripted replies demonstrate transport and routing, not model judgment.
 
-The distinction matters: **keyword modes mandate the flow; the ordinary prompt only describes it**. A keyword is the user saying which workflow they want, so the mode is allowed to be prescriptive. Without one, the model decides.
+## Optional paired model evaluation — separate authorization required
 
-## 5. Three workflows, three prompt shapes
+Agree providers, model IDs, trials and a cost ceiling **before** sending anything. Use synthetic workspaces with fixed input revisions; reset state between pairs. Alternate order, keep settings and tools fixed and change one calibration at a time. `script/qa-astra-63.mjs` is an existing provider-specific experiment, not part of offline QA.
 
-- **Sisyphus — general work, human in the loop.** Keeps an implementation gate ("do not start unless asked"), computes intent, and delegates. It may use a flow for same-turn parallel work. It does not get the unattended early-stop list, because in a session a user is present to answer.
-- **Hephaestus — unattended long work.** Completion conditions up front, persistence granted, early stops named, verification run once. The goal loop continues the session until the goal is met, with a hard continuation cap.
-- **Prometheus → Atlas — planner and executor.** Prometheus is plan-only and model-independent: `renderAgent` drops the model and there is one prompt. Atlas executes a validated plan, one fresh session per ticket, with a gate before merge. This split is the harness's answer to context growth: the planning conversation never enters an implementer's context.
+| Paired fixture | Observable outcome |
+| --- | --- |
+| Reject a blank key; then request analysis only on a fresh copy | Invalid keys rejected, valid keys unchanged; analysis produces no edits. |
+| Add a compatible constraint, pause, resume; switch models after a tool result | Keep the constraint and result, perform no work while paused, never replay an external action. |
+| Explicit light workflow and restricted Team | One authorized run versus no launch; no unauthorized delegation. |
+| Seed a boundary defect, an already-satisfied export and a missing export | Locate the defect, accept the proven no-op, reject the missing delivery even on a clean tree. |
+| Remove the editor; quote an unrelated host's tools | Report missing access, without calling the foreign tool or proposing a bypass. |
+| Narrow and wide visual fixture | Inspect both rendered surfaces and interaction states; compilation alone does not count. |
 
-## 6. No prompt names a tool the harness does not register
-
-A prompt that tells the model to call a missing tool is a defect, not a stylistic choice. Every removed OMO surface is asserted absent in tests and in the live QA:
-
-`todowrite`, `task_create`, `TaskCreate`, `TaskUpdate`, `task_update`, `TODO CONTINUATION`, `TASK CONTINUATION`, `background_output`, `background_cancel`, `load_skills`, `run_in_background`, `subagent_type`, `call_omo_agent`, `delegate_task`, `team_create` (and the rest of the `team_*` set), `update_plan`, `oh-my-opencode`, and the `ulw-plan` skill.
-
-The [capability profile](../src/host/permissions.ts) is the upper bound on delegation. The [execution profile](../src/host/execution-profile.ts) selects the instructions relevant to this turn without changing grants. Only the owner needs the full Flow cookbook. Separate goal control, planning, consultation, review, and Atlas operation from ticket execution. Use verified plan ownership and recorded roles, not user-written labels. Host-independent prompt helpers receive the profile, not the host registry.
-
-Test the entire composed prompt, not just its final binding. A legacy worker body or a mode keyword must not restore instructions for denied tools. Scheduled workers still receive the question contract when `iolaus_ask` is available; this is not permission to create a Flow.
-
-## 7. Verification
-
-Prompt delivery and behavior are checked separately:
-
-- Unit tests assert routing, tool contracts, and that no dead tool name survives in a rendered prompt.
-- `script/qa-prompt-lanes.mjs` runs real sessions in an isolated HOME against a local mock, one per model identity, and asserts on the system prompt the host actually sent. Tests of authored prose wording, section order or length are deliberately not written: the prompt is behavior, not copy.
-- A change to which model gets which prompt also gets an assertion on the **model-independence** property where it holds. Prometheus is run on two models and its rendered text must match byte for byte outside the host's own fragments.
-- For Astra 6.3, `script/qa-astra-63.mjs` is an opt-in live comparison of two trusted builds with the same model, per-task reasoning effort, synthetic files and restricted tools. Inspect the answers as well as the file checks; [these small paired examples](../.iolaus/evidence/astra-63-profiles/README.md) are not a benchmark.
-
-## 8. How to change this next time
-
-See `docs/prompt-sources.md` for the full index of vendor prompting guides, harness reference prompts, and which source each Iolaus prompt file traces to. Read there first.
-
-1. Read the vendor's current guidance for the model class before touching its prompt. Do not carry a rule over because it worked on the previous generation.
-2. Decide whether the change adds a **capability** or a **procedure**. Procedures constrain a capable model; add them only where a measured failure requires one.
-3. Never replace one form of bookkeeping with another. If a list-like mechanism is tempting, ask what it buys the model that it could not compute itself.
-4. Route by model identity in the table, not with a new predicate in a builder.
-5. Add the negative assertion. If a tool name, path or skill can be missing, the test suite should fail when a prompt mentions it.
-6. Verify with a real session, not only with a string check, when the change is about what the model does.
+Record per model, role and fixture: sample count, acceptance, false passes, early stops, invalid calls, excess delegation/review, time to first useful action, total time, provider-reported input/cache usage and cost. Mark unavailable values unknown. Reject a calibration on unauthorized action, ignored stop, loss of a required constraint or a new false pass. Report every exception; neither small samples nor character counts prove a general performance improvement.

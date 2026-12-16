@@ -83,6 +83,10 @@ for (const { name, variants } of variantTables) {
   for (const [variant, source] of Object.entries(variants)) {
     test(`bundled prompt ${name}/${variant} has no .omo/ path`, () => {
       expect(source).not.toContain(OMO_PATH)
+      if (name === "atlas") {
+        expect(source).toContain("<ticket_work>")
+        return
+      }
       const directory = name === "ultrawork" ? "modes" : "agents"
       expect(source).toBe(readFileSync(new URL(`../src/prompts/${directory}/${name}/${variant}.md`, import.meta.url), "utf8"))
     })

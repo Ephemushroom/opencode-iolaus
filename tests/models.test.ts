@@ -90,7 +90,8 @@ test("a lane whose chain names no model is hidden and a user-owned lane is left 
 
 test("category lanes render the model-routed junior prompt with a category context", () => {
   const prompt = renderCategory("quick", "openai/gpt-5.5")
-  expect(prompt).toBe(buildSisyphusJuniorPrompt("openai/gpt-5.5", `<Category_Context name="quick">\nTrivial tasks: single file changes, typo fixes, simple modifications.\n</Category_Context>`))
+  expect(prompt).toStartWith(`${buildSisyphusJuniorPrompt("openai/gpt-5.5")}\n\n<Category_Context name="quick">`)
+  expect(prompt).toEndWith("</Category_Context>")
   expect(bindNative(prompt).endsWith("</iolaus-native-contract>")).toBe(true)
 })
 

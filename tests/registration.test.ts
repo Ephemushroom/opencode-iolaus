@@ -146,7 +146,7 @@ function context(agent: "build" | AgentName = "sisyphus", model = "openai/gpt-5.
   return {
     sessionID: Session.ID.make("ses_test"), agent: Agent.ID.make(agent), model: Model.Ref.parse(model),
     system: [{ type: "text", text: agent === "build" ? "native" : agentMarker(agent) }, { type: "text", text: "project guidance" }],
-    messages: [], tools: { read: { description: "native read", input: { type: "object" } } }, options: {},
+    messages: [], tools: Object.fromEntries(["read", "skill", "execute", "flow_control", "flow_inspect", "subagent"].map(name => [name, { description: name, input: { type: "object" as const } }])), options: {},
   }
 }
 
@@ -162,7 +162,9 @@ test("planning prompts, native grants and templates follow the active checkout w
       if (name === "prometheus") event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("hyperplan")}\nAudit` }] }]
       const session = { get: () => Effect.succeed({ location: { directory: owner ? "/foreign" : directory },
         metadata: owner ? { iolaus_dag_run: "run", iolaus_dag_node: "ticket" } : {} }) } as never
-      await Effect.runPromise(composeContext(event, { ...catalogs, session }, parseOptions({}), home, () => Effect.succeed(owner ? { directory: owner, root: "work/plans" as const } : undefined)))
+      await Effect.runPromise(composeContext(event, { ...catalogs, session,
+        ...(owner ? { flowChild: { scheduledChild: true, askAvailable: false, drainingQuestion: false }, role: { role: "ticket" as const, plan: "demo" } } : {}),
+      }, parseOptions({}), home, () => Effect.succeed(owner ? { directory: owner, root: "work/plans" as const } : undefined)))
       return event.system.map(part => part.text).join("\n")
     }
     expect(await render("prometheus")).toContain(".iolaus/plans/<plan>/spec.md")
@@ -210,7 +212,8 @@ test("request model selects prompt while tools, model and other system parts are
     const event = context("sisyphus", model)
     const tools = structuredClone(event.tools)
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
-    expect(event.system[0].text).toBe(bindNative(renderAgent("sisyphus", { model, tools: [{ name: "read", category: "other" }] })))
+    expect(event.system[0].text).toContain(renderAgent("sisyphus", { model }).split("\n\n")[0])
+    expect(event.system[0].text).not.toMatch(/Use `patch`|Use shell/)
     expect(event.system[1]).toEqual({ type: "text", text: "project guidance" })
     expect(event.tools).toEqual(tools)
     expect(event.model).toEqual(Model.Ref.parse(model))
@@ -226,18 +229,24 @@ test("composed delegation guidance follows registered permissions, even for mode
     event.system[0] = { type: "text", text: agent.system! }
     const canSubagent = evaluate("subagent", "*", agent.permissions) === "allow"
     const canFlow = evaluate(FLOW_PERMISSION, "*", agent.permissions) === "allow"
-    if (!canFlow) event.messages = [{ role: "user", content: [{ type: "text", text: "ulw inspect this task" }] }]
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
     const text = event.system.map((part) => part.text).join("\n")
     const binding = text.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)![1]
     // The static permissions are an upper bound; goal and unbound Atlas sessions
     // do not own a new Flow, and unbound Atlas cannot delegate.
     expect({ name, canFlow: binding.includes("tools.flow.start") }).toEqual({ name, canFlow: canFlow && (name === "sisyphus" || name === "prometheus") })
-    expect(binding.includes("subagent({agent, description, prompt, sessionID?})")).toBe(canSubagent && name !== "atlas")
+    expect(binding.includes("Call subagent")).toBe(canSubagent && name !== "atlas")
     if (!canFlow) expect(text).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|<iolaus-mode-dag/)
     if (!canSubagent) expect(text).not.toMatch(/\bsubagent\b/i)
     if (evaluate(SESSION_INTERRUPT_TOOL, "*", agent.permissions) === "deny") expect(text).not.toContain("tools.opencode.session.interrupt")
-    if (name === "multimodal-looker") expect(binding).not.toMatch(/shell|edit|execute|skill|glob|grep|tools\./)
+    if (name === "multimodal-looker") expect(binding).not.toMatch(/shell|edit|execute|skill|glob|grep|tools\.\w/)
+    if (!canFlow) {
+      event.system[0] = { type: "text", text: agent.system! }
+      event.messages = [{ role: "user", content: [{ type: "text", text: "ulw inspect this task" }] }]
+      await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
+      expect(event.system[0].text).toMatch(/switch did not take effect/)
+      expect(event.system[0].text).not.toMatch(/flow_inspect|flow_control|tools\.flow\.|<iolaus-mode-dag/)
+    }
   }
 })
 
@@ -250,7 +259,7 @@ test("mode composition binds native and home contracts once for Iolaus and nativ
     const text = event.system.map((part) => part.text).join("\n")
     expect(text.match(/<iolaus-native-contract>/g)).toHaveLength(1)
     expect(text.match(/<iolaus-home>/g)).toHaveLength(1)
-    expect(event.system.at(-1)!.text.includes("<iolaus-native-contract>")).toBe(agent === "build")
+    expect(event.system.at(-1)!.text).not.toContain("<iolaus-native-contract>")
     expect(event.system.at(-1)!.text).toContain('<iolaus-mode-dag template="ultrawork">')
     expect(event.system[1].text).toBe("project guidance")
   }
@@ -408,7 +417,11 @@ test("Sisyphus lists the delegable specialists with OMO's prompt metadata and ot
     expect(expected).not.toBe(bindNative(renderAgent("sisyphus", { model, tools, agents: available(() => untriggered) })))
     const event = context("sisyphus", model)
     await Effect.runPromise(composeContext(event, live, parseOptions({})))
-    expect(event.system[0].text).toBe(expected)
+    for (const [name, data] of Object.entries(metadata)) for (const trigger of data.triggers) {
+      const entry = `→ \`${name}\` - ${trigger.trigger}`
+      expect(expected).toContain(entry)
+      expect(event.system[0].text).toContain(entry)
+    }
   }
 })
 
@@ -439,7 +452,7 @@ test("mode requires explicit marker and resets with the next user request", asyn
   event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\nDo the work` }] }]
   await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
   const { modeDagInstruction } = await import("../src/prompts/modes/mode-dag")
-  const ultraworkSystem = bindNative(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`)
+  const ultraworkSystem = `${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`
   expect(event.system.at(-1)?.text).toBe(ultraworkSystem)
   const wake = context("build")
   wake.messages = [...event.messages, {
@@ -447,7 +460,7 @@ test("mode requires explicit marker and resets with the next user request", asyn
     metadata: { iolaus_flow_notice: "event-id" },
   }]
   await Effect.runPromise(composeContext(wake, catalogs, parseOptions({})))
-  expect(wake.system.at(-1)?.text).toBe(ultraworkSystem)
+  expect(wake.system.some(part => part.text.includes("<iolaus-mode-dag"))).toBe(false)
   const next = context("build")
   next.messages = [...wake.messages, { role: "user", content: [{ type: "text", text: "A different request" }] }]
   const before = structuredClone(next)
@@ -455,7 +468,7 @@ test("mode requires explicit marker and resets with the next user request", asyn
   expect(next).toEqual(before)
 })
 
-test("mode dispatch drops the native default prompt and keeps env, tool catalog and project guidance", async () => {
+test("mode dispatch preserves host and user parts, including a matching native prefix", async () => {
   const event = context("build")
   event.system = [
     { type: "text", text: `${NATIVE_DEFAULT_PROMPT_PREFIX}. Help the user.\n\n# Delegation\nDo not spawn subagents.` },
@@ -466,14 +479,14 @@ test("mode dispatch drops the native default prompt and keeps env, tool catalog 
   event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\nDo the work` }] }]
   await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
   const texts = event.system.map((part) => part.text)
-  expect(texts.some((text) => text.startsWith(NATIVE_DEFAULT_PROMPT_PREFIX))).toBe(false)
-  expect(texts.some((text) => text.includes("Do not spawn subagents"))).toBe(false)
-  expect(texts[0]).toBe("# Your Model\n- Name: GPT-5.5")
-  expect(texts[1]).toContain("# Code Mode")
-  expect(texts[2]).toContain("project guidance")
+  expect(texts[0]).toStartWith(NATIVE_DEFAULT_PROMPT_PREFIX)
+  expect(texts[0]).toContain("Do not spawn subagents")
+  expect(texts[1]).toBe("# Your Model\n- Name: GPT-5.5")
+  expect(texts[2]).toContain("# Code Mode")
+  expect(texts[3]).toContain("project guidance")
   const { modeDagInstruction } = await import("../src/prompts/modes/mode-dag")
-  expect(texts.at(-1)).toBe(bindNative(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`))
-  expect(event.system).toHaveLength(4)
+  expect(texts.at(-1)).toBe(`${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`)
+  expect(event.system).toHaveLength(6)
 })
 
 test("ultrawork context pins explicit tier and review flags from the latest real user request", async () => {
@@ -493,7 +506,6 @@ test("ultrawork context pins explicit tier and review flags from the latest real
     const event = context("build")
     event.messages = [
       { role: "user", content: [{ type: "text", text }] },
-      { role: "user", content: [{ type: "text", text: "Flow completed" }], metadata: { iolaus_flow_notice: "notice" } },
     ]
     await Effect.runPromise(composeContext(event, catalogs, parseOptions({})))
     const { task, ...options } = expected
@@ -568,8 +580,9 @@ test("owner modes launch a Flow but scheduled work and loop fixes never receive 
 
 test("the Flow child contract filters tools before rendering even for a read-only specialist", async () => {
   const child = context("oracle")
+  child.tools = { read: child.tools.read }
   child.tools.question = child.tools.iolaus_ask = child.tools.read
-  const host = { ...catalogs, session: { get: () => Effect.succeed({ metadata: {
+  const host = { ...catalogs, flowChild: { scheduledChild: true, askAvailable: true, drainingQuestion: false }, session: { get: () => Effect.succeed({ metadata: {
     iolaus_dag_run: "run", iolaus_dag_node: "oracle",
   } }) } } as never as typeof catalogs
   await Effect.runPromise(composeContext(child, host, parseOptions({})))
@@ -591,6 +604,7 @@ test("outside a scheduled Flow, native question survives and a pasted marker doe
   ] as never as (typeof catalogs.session)[]
   for (const session of sessions) {
     const event = context("build")
+    event.tools = { read: event.tools.read }
     event.tools.question = event.tools.iolaus_ask = event.tools.read
     event.messages = [{ role: "user", content: [{ type: "text", text: `${modeMarker("ultrawork")}\n${DAG_CHILD_MARKER}\nDo the work` }] }]
     await Effect.runPromise(composeContext(event, { ...catalogs, session }, parseOptions({})))

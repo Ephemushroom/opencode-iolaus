@@ -37,7 +37,8 @@ import { hydrateWorktree, resolveWorktrunkBinary, type WorktrunkBinary } from ".
 import { inspectRepository } from "./homerepo/git"
 import { canonicalTargetPath } from "./shared/paths"
 import { readRole, registerRoles } from "./roles/register"
-import { admitAtlasReply, verifyPlanTargets } from "./roles/authorization"
+import { readGoal } from "./roles/goal"
+import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/authorization"
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./state/session-state"
@@ -196,17 +197,30 @@ export default Plugin.define({
         createHomeSkillCatalog((dir) => skillSource(dir)?.skill))
       : undefined
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
-      const flowChild = yield* flowChildContext(controller, ctx.session, event)
-      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, flowChild, role: readRole(state, event.sessionID) }
+      const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => null))
+      const flowChild = yield* flowChildContext(controller, ctx.session, event, session)
+      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, snapshot: session, flowChild,
+        goalStatus: event.agent === "hephaestus" ? readGoal(state, event.sessionID)?.status ?? null : undefined,
+        role: readRole(state, event.sessionID), openRuns: () => controller.list(event.sessionID, { open: true }),
+        homeRepo: event.agent === "sisyphus" && homeRepoSync?.listStatus === "ok" && (homeRepoStore.homeSummary(homeRoot)?.references ?? 0) > 0 }
       yield* composeContext(event, renderHost, options, home, (sessionID, runID, nodeID) => Effect.gen(function* () {
+        if (event.agent === "atlas") {
+          if (!session || renderHost.role?.role !== "ticket" || (nodeID && !flowChild.scheduledChild)) return undefined
+          // Historical lineage locates a plan but cannot establish an active assignment.
+          const caller = yield* tierSource(sessionID, id => id === sessionID ? Effect.succeed(session) : getTierSession(id),
+            (run, node, child) => controller.lineage(run, node, child).pipe(Effect.map(link => {
+              if (!link || !["running", "paused"].includes(link.status)) return undefined
+              const live = link.nodes.find(n => n.definition.id === node)
+              return live && ["starting", "running", "waiting_input"].includes(live.status) && live.execution?.sessionID === child ? link : undefined
+            }))).pipe(Effect.orElseSucceed(() => undefined))
+          if (!caller?.atlasPlanDirectory || !atlasTicketValid(renderHost.role, caller, homeRepoStore)) return undefined
+          return { directory: caller.atlasPlanDirectory, root: caller.atlasTargets?.[0]?.planRoot ?? HIDDEN_PLANS, node: caller.atlasNodeID }
+        }
         if (runID && nodeID) {
           const run = yield* controller.lineage(runID, nodeID, sessionID)
           if (run?.authorizedPlan && run.atlasPlanDirectory)
             return { directory: run.atlasPlanDirectory, root: run.authorizedTargets?.[0]?.planRoot ?? HIDDEN_PLANS }
-          if (event.agent !== "atlas" || renderHost.role?.role !== "ticket") return undefined
         }
-        const nested = yield* source(sessionID).pipe(Effect.orElseSucceed(() => undefined))
-        if (nested?.atlasPlanDirectory) return { directory: nested.atlasPlanDirectory, root: nested.atlasTargets?.[0]?.planRoot ?? HIDDEN_PLANS }
       }))
       if (homeSkills) yield* homeSkills.supplement(event)
     }))

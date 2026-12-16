@@ -5,16 +5,15 @@ import { STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "../dag/verdict"
 import { ticketMarker, type Plan } from "./plan"
 import type { PlanTargets } from "./targets"
 import { validateBaseRef } from "../homerepo/git"
+import { COMBINED_REVIEW, SPEC_REVIEW, STANDARDS_REVIEW } from "../prompts/agents/specialists/momus-intent"
 
-/**
- * Fowler's code smells (Refactoring, ch. 3) as the Standards reviewer's baseline,
- * after Matt Pocock's code-review skill: judgement calls, and a documented repo
- * standard always overrides them.
- */
-const SMELL_BASELINE = `Smell baseline (judgement calls; a documented repo standard overrides any of them): Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest.`
-
-const implementationReview = (axis: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: implementation (${axis})\nFAIL only for findings that must be fixed before the work can be accepted.`
-const REVIEW_BOUNDARY = `Use at most 400 words, blockers first. Skip rules already enforced by tooling. If git diff and git status show no substantive changes, immediately return VERDICT: PASS.`
+const reviewRules = {
+  "Standards only": STANDARDS_REVIEW,
+  "Spec only": SPEC_REVIEW,
+  "Standards and Spec": `${COMBINED_REVIEW}\n${STANDARDS_REVIEW}\n${SPEC_REVIEW}`,
+}
+const implementationReview = (axis: keyof typeof reviewRules) => `${STRICT_REVIEW_CONTRACT}\nReview intent: implementation (${axis})\n${reviewRules[axis]}`
+const REVIEW_BOUNDARY = `Use at most 400 words, blockers first. Verify reports against actual files and permitted checks, including untracked files. Distinguish missing evidence from observed failures.`
 
 export function gitHead(directory: string): string | undefined {
   try {
@@ -95,10 +94,10 @@ function describeDelivery(delivery: Delivery): string {
     delivery.ownership === "borrowed" ? "borrowed checkout will not be removed" : delivery.ship ? "created worktree removed after merge" : "created worktree retained"].join(", ")
 }
 
-function reviewCommands(directory: string, base?: string, delivery?: Delivery): string {
+function reviewScope(directory: string, base?: string, delivery?: Delivery): string {
   const git = `git -C ${quote(directory)}`
   const delta = `${git} diff ${delivery?.reviewBaseOid ?? base ?? "HEAD"}; ${git} status`
-  return delivery?.ownership === "borrowed" && delivery.prMergeBaseOid ? `plan delta: ${delta}; full proposed PR: ${git} diff ${delivery.prMergeBaseOid}. Inspect both diffs before deciding the verdict. Do not blame pre-existing topic commits as plan defects unless the PR fails standards/spec` : delta
+  return delivery?.ownership === "borrowed" && delivery.prMergeBaseOid ? `plan delta: ${delta}; full proposed PR: ${git} diff ${delivery.prMergeBaseOid}. Inspect both diffs before deciding the verdict. Distinguish pre-existing topic commits from plan changes and flag PR blockers on the assigned axis` : delta
 }
 
 const removeCommand = (delivery: Delivery) => `git -C ${shellPath(delivery.root)} worktree remove ${shellPath(delivery.directory)}`
@@ -116,8 +115,8 @@ export function compilePlan(plan: Plan, base?: string, input?: Delivery | Legacy
   const planPath = (path: string, directory = reviewTarget?.directory ?? targets?.planRoot) => targets && directory !== targets.planRoot ? join(targets.planRoot, path) : path
   const spec = planPath(plan.spec)
   const repositories = targets?.repositories.map((target) => `${target.label}: ${target.delivery ? describeDelivery(target.delivery) : `${target.directory}${target.branch ? ` on branch ${quote(target.branch)}` : ""}`} (base ${target.base ?? "HEAD"})`).join("\n")
-  const diff = targets ? targets.repositories.map((target) => reviewCommands(target.directory, target.base, target.delivery)).join("\n")
-    : delivery?.reviewBaseOid ? reviewCommands(delivery.directory, base, delivery) : base ? `git diff ${base}` : "git diff HEAD (and git status for new files)"
+  const diff = targets ? `the following scope (commands only if permitted):\n${targets.repositories.map((target) => reviewScope(target.directory, target.base, target.delivery)).join("\n")}`
+    : delivery?.reviewBaseOid ? `the following scope (commands only if permitted): ${reviewScope(delivery.directory, base, delivery)}` : `changes since ${base ?? "HEAD"}`
   const edges = new Map(plan.tickets.map((ticket) => [ticket.id, [...ticket.blockedBy]]))
   if (targets?.parallel) {
     const remaining = [...plan.tickets].sort((left, right) => Number(left.id) - Number(right.id))
@@ -185,11 +184,10 @@ Report the merge commit and checkout disposition.` }] : [])
     nodes: [
       ...tickets,
       ...(!reviewed ? [] : options.light ? [{ id: "review", title: "Review standards and spec", agent: "momus", review: true as const, ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Standards and Spec")}\nReview the implementation of plan "${plan.slug}" against repository standards and ${spec}, including all ticket acceptance criteria (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}). Read ${diff}. Use the ticket reports in <iolaus-dag-inputs>. Report only blocking defects, with file and requirement evidence. ${targets ? `Inspect every target:\n${repositories}\n` : ""}${REVIEW_BOUNDARY}` }] : [
-      { id: "review-standards", title: "Review against the standards", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Standards only")}\nReview the implementation of plan "${plan.slug}" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
-${targets ? `Review every touched repository against its own standards:\n${repositories}\n` : ""}Report each violation with file, hunk and the rule it breaks; name baseline smells as judgement calls. Skip anything tooling already enforces. Do not judge whether the spec was met.
-${SMELL_BASELINE}
+      { id: "review-standards", title: "Review against the standards", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Standards only")}\nReview the implementation of plan "${plan.slug}" on the Standards axis only: does the code follow this repository's documented standards (AGENTS.md, CLAUDE.md, CONTRIBUTING.md and similar, where present)? Inspect ${diff}. The ticket reports are in <iolaus-dag-inputs>.
+${targets ? `Review every touched repository against its own standards:\n${repositories}\n` : ""}Do not judge whether the spec was met.
 ${REVIEW_BOUNDARY}` },
-      { id: "review-spec", title: "Review against the spec", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Spec only")}\nReview the implementation of plan "${plan.slug}" on the Spec axis only: does the change do what ${spec} and the tickets (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}) ask? Read the change with ${diff}. The ticket reports are in <iolaus-dag-inputs>.
+      { id: "review-spec", title: "Review against the spec", agent: "momus", ...location(reviewTarget), dependsOn: all, inputs: [{ node: "*" }], maxAttempts: 2, prompt: `${implementationReview("Spec only")}\nReview the implementation of plan "${plan.slug}" on the Spec axis only: does the change do what ${spec} and the tickets (${plan.tickets.map((ticket) => planPath(ticket.path)).join(", ")}) ask? Inspect ${diff}. The ticket reports are in <iolaus-dag-inputs>.
 ${targets ? `Inspect the coordinated change in every target:\n${repositories}\n` : ""}Report (a) requirements missing or partial, (b) behaviour that was not asked for, (c) requirements that look implemented but wrong, quoting the spec or ticket line for each. Do not judge code style.
 ${REVIEW_BOUNDARY}` }]),
       ...(reviewed ? [{ id: "fix", title: "Fix the review findings", agent: "atlas", ...location(reviewTarget), dependsOn: reviewIDs, inputs: [...(tickets.length === 1 ? all : []), ...reviewIDs].map((node) => ({ node })), ...(tickets.length === 1 ? { sessionFrom: all[0] } : {}), when: failed, maxAttempts: 2, prompt: `${ticketMarker(plan.slug, "review")}

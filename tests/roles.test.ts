@@ -10,6 +10,8 @@ import type { SessionIdleBackground } from "@opencode/plugin/effect/session"
 import { Session } from "@opencode/schema/session"
 import { loadPlan, resolvePlan, PLANNING_MARKER, ticketMarker } from "../src/roles/plan"
 import { compilePlan } from "../src/roles/startwork"
+import { COMBINED_REVIEW, SPEC_REVIEW, STANDARDS_REVIEW } from "../src/prompts/agents/specialists/momus-intent"
+import { getMomusPromptSelection } from "../src/prompts/agents/specialists/momus"
 import { denial, inheritPlanning, resolvePolicy } from "../src/roles/guard"
 import { parseCommand, COMMAND_OWNERS } from "../src/roles/command"
 import { clearGoal, createGoalRuntime, extendGoal, readGoal, resumeGoal, saveGoal, setGoal, updateGoal, GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT, GOAL_TOOL_NAMES, type Goal } from "../src/roles/goal"
@@ -18,7 +20,7 @@ import { validateDefinition } from "../src/dag/graph"
 import { applyDefaultModels } from "../src/dag/controller"
 import { evaluateCondition } from "../src/dag/condition"
 import { classifyReview } from "../src/dag/loop"
-import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition } from "../src/dag/verdict"
+import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition, strictReviewText } from "../src/dag/verdict"
 import { registerAgents } from "../src/host/registration"
 import { FLOW_START_TOOL, FLOW_TEMPLATE_TOOL, FLOW_INSPECT_TOOL } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
@@ -32,6 +34,41 @@ import { ALL_LANES } from "./lanes"
 import { HOMEREPO_MUTATION_TOOLS } from "../src/homerepo/schema"
 
 let directory: string | undefined
+
+test("implementation review keeps no-change evidence on the requirements axis and preserves human acceptance", () => {
+  const plan = { slug: "example", spec: "example/spec.md", tickets: ["01", "02"].map((id) => ({ id, title: id, path: `example/${id}.md`, blockedBy: [] })) }
+  for (const light of [false, true]) {
+    const { nodes } = compilePlan(plan, "base-revision", undefined, undefined, { light })
+    for (const review of nodes.filter((n) => n.agent === "momus")) {
+      expect(review.prompt.includes(STANDARDS_REVIEW)).toBe(review.id !== "review-spec")
+      expect(review.prompt.includes(SPEC_REVIEW)).toBe(review.id !== "review-standards")
+      expect(review.prompt.includes(COMBINED_REVIEW)).toBe(light)
+      expect(review.prompt).toContain("base-revision")
+      expect(review.prompt).not.toMatch(/immediately return VERDICT: PASS|git diff|git status/)
+    }
+    expect(nodes.find((n) => n.id === "accept")?.kind).toBe("gate")
+    const fix = nodes.find((n) => n.id === "fix")!
+    for (const [report, needsFix] of [
+      ["No changes; export still missing.\nVERDICT: FAIL", true],
+      ["Export exists but no proof of required round trip.\nVERDICT: FAIL", true],
+      ["No changes; existing export round trip preserves both required fields in fixture A.\nVERDICT: PASS", false],
+    ] as const) {
+      const verdict = strictReviewText(report)!
+      const results = new Map(light ? [["review", verdict]] : [["review-standards", "No changed files.\nVERDICT: PASS"], ["review-spec", verdict]])
+      expect(evaluateCondition(fix.when!, results)).toBe(needsFix)
+    }
+  }
+  expect(strictReviewText("Missing export.\nFAIL", REVIEW_VERDICT_PASS)).toBeUndefined()
+  expect(strictReviewText("Missing export.\nFAIL", REVIEW_VERDICT_FAIL)).toContain(REVIEW_VERDICT_FAIL)
+  expect(strictReviewText("Missing export.\nPASS\nFAIL")).toBeUndefined()
+})
+
+test.each(["gpt-6.3-astra", "gpt-5.4", "claude-fable-5-2", "unknown"])("Momus %s preserves evidence thresholds without approval defaults", (model) => {
+  const { prompt } = getMomusPromptSelection(model)
+  expect(prompt).toContain(SPEC_REVIEW)
+  expect(prompt).toContain(STANDARDS_REVIEW)
+  expect(prompt).not.toMatch(/80%|default (?:to )?pass|approve by default|approval bias|when in doubt, approve|git diff/i)
+})
 afterEach(() => { if (directory) rmSync(directory, { recursive: true, force: true }); directory = undefined })
 
 function project(tickets: Record<string, string>, spec = "# Spec\nProblem and solution.\n"): string {
@@ -394,6 +431,36 @@ test("the goal waits for its own Code Mode and video jobs, not descendant jobs o
       expect(dispatched).toEqual([owner])
       expect(readGoal(state, owner)).toMatchObject({ continuations: 1, stagnant: 0 })
     }
+  } finally { state.close() }
+})
+
+test("command admission marks failed owner switches without changing the request or starting work", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-switch-failure-"))
+  const state = new SessionStateStore(join(directory, "iolaus.db"))
+  type Hook = (event: unknown) => Effect.Effect<unknown, unknown>
+  const hooks = new Map<string, Hook>()
+  const ctx = {
+    session: {
+      get: () => Effect.succeed({ agent: "build" }),
+      switchAgent: () => Effect.fail(new Error("no registered owner")),
+      hook: (name: string, hook: Hook) => Effect.sync(() => { hooks.set(name, hook) }),
+    },
+    tool: { hook: () => Effect.void },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerRoles(ctx, parseOptions({ agents: ["sisyphus", "atlas"] }), {
+        state, trace: () => {}, directory: () => Effect.die("no plan lookup"), controller: {} as never, source: () => Effect.die("no work"),
+      })
+      for (const [text, owner] of [["/ulw update the fixture", "sisyphus"], ["/start-work cache", "atlas"], ["/hyperplan plan the fixture", "prometheus"]]) {
+        const event = { sessionID: "s", prompt: { text }, metadata: { keep: true } as Record<string, unknown> }
+        yield* hooks.get("prompt")!(event)
+        expect(event.metadata).toEqual({ keep: true, iolaus_switch_failed: owner })
+        expect(event.prompt.text).toBe(text)
+        expect(readRole(state, "s")).toBeUndefined()
+        expect(readGoal(state, "s")).toBeNull()
+      }
+    })))
   } finally { state.close() }
 })
 

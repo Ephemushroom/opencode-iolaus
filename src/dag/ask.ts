@@ -31,9 +31,9 @@ export interface FlowChildContext {
   readonly directoryDrift?: string
 }
 
-export function flowChildContext(controller: DagController, session: SessionApi & Pick<Context["session"], "context">, event: SessionContext): Effect.Effect<FlowChildContext> {
+export function flowChildContext(controller: DagController, session: SessionApi & Pick<Context["session"], "context">, event: SessionContext, snapshot?: SessionInfo | null): Effect.Effect<FlowChildContext> {
   return Effect.gen(function* () {
-    const identity = yield* identityFor(session, String(event.sessionID))
+    const identity = snapshot === undefined ? yield* identityFor(session, String(event.sessionID)) : snapshot && flowChildIdentity(snapshot)
     const child = identity && (yield* controller.activeChild(identity))
     if (!child) {
       delete event.tools[ASK_TOOL_NAME]

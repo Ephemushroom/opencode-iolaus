@@ -1,3 +1,5 @@
+import { getGptPromptIdentity } from "../sections/gpt-prompt-identity"
+
 /**
  * Vendor → class → version prompt lanes.
  *
@@ -24,9 +26,7 @@ export type PromptVendor = "anthropic" | "openai" | "google" | "moonshot" | "xai
 /**
  * The prompt idiom a model is addressed in. Vendors without their own tuned
  * body borrow one: GLM, Kimi and DeepSeek currently borrow Anthropic's, so they
- * receive the same Claude-shaped prompt as an Opus or Fable model instead of
- * the generic fallback. Gemini uses native Iolaus bodies; Grok and unknown
- * carriers keep their adapted upstream variants.
+ * can share a writing style without inheriting Opus-specific instructions.
  */
 export type PromptIdiom = "anthropic" | "openai" | "google" | "xai" | "other";
 
@@ -41,6 +41,8 @@ export interface ModelIdentity {
   readonly version: readonly number[];
   /** The descriptor the table matched, e.g. `gpt-6-astra` or `claude-opus-5-5`. */
   readonly descriptor: string;
+  /** Safe self-description, never inferred from the fallback lane. */
+  readonly label?: string;
 }
 
 export interface PromptLane {
@@ -83,7 +85,7 @@ function providerOf(model: string): string {
 
 function nameOf(model: string): string {
   const name = model.includes("/") ? (model.split("/").pop() ?? model) : model
-  return name.toLowerCase().replaceAll(".", "-")
+  return name.split("#")[0].toLowerCase().replaceAll(".", "-")
 }
 
 function numbers(text: string): number[] {
@@ -92,20 +94,20 @@ function numbers(text: string): number[] {
 
 function parseOpenAi(name: string): { className: OpenAiClass; version: number[]; descriptor: string } | undefined {
   for (const codename of OPENAI_CODENAMES) {
-    const match = new RegExp(`gpt-(\\d+(?:-\\d+)*)-${codename}(?:$|[^a-z])`).exec(name)
+    const match = new RegExp(`(?:^|[^a-z0-9])gpt-(\\d+(?:-\\d+)*)-${codename}(?:$|[^a-z0-9])`).exec(name)
     if (match) return { className: codename, version: numbers(match[1] ?? ""), descriptor: `gpt-${match[1]}-${codename}` }
   }
   // A bare version with no codename is the flagship class. GPT-5.x predates
   // the codenames, so it resolves to `sol`, whose prompt is the retained body.
-  const bare = /gpt-(\d+(?:-\d+)*)(?:$|[^a-z])/.exec(name)
+  const bare = /(?:^|[^a-z0-9])gpt-(\d+(?:-\d+)*)(?:$|[^a-z0-9])/.exec(name)
   if (bare) return { className: "sol", version: numbers(bare[1] ?? ""), descriptor: `gpt-${bare[1]}` }
   return undefined
 }
 
 function parseAnthropic(name: string): { className: AnthropicClass; version: number[]; descriptor: string } | undefined {
-  const match = /claude-(opus|sonnet|haiku|fable|mythos)(?:-(\d+(?:-\d+)*))?/.exec(name)
+  const match = /(?:^|[^a-z0-9])claude-(opus|sonnet|haiku|fable|mythos)(?:-(\d+(?:-\d+)*))?(?=$|[^a-z0-9])/.exec(name)
   if (!match) return undefined
-  let className: AnthropicClass = (match[1] === "mythos" ? "fable" : match[1]) as AnthropicClass
+  const className: AnthropicClass = (match[1] === "mythos" ? "fable" : match[1]) as AnthropicClass
   const version = numbers(match[2] ?? "")
   return { className, version, descriptor: `claude-${match[1]}${match[2] ? `-${match[2]}` : ""}` }
 }
@@ -124,7 +126,7 @@ export function identifyModel(model: string): ModelIdentity {
     // name without a `claude-*` model id; the name still decides the vendor.
     : name.includes("anthropic") ? "anthropic"
     : name.includes("gemini") ? "google"
-    : name.includes("kimi") || name.includes("moonshot") || /k2-?p[5678]|k3-?p?\d*$/.test(name) ? "moonshot"
+    : name.includes("kimi") || name.includes("moonshot") || /^(?:k2-?p[5678]|k3(?:-?p?\d+)?)$/.test(name) ? "moonshot"
     : name.includes("grok") ? "xai"
     : name.includes("glm") ? "zhipu"
     : name.includes("deepseek") ? "deepseek"
@@ -132,26 +134,24 @@ export function identifyModel(model: string): ModelIdentity {
     : OPENAI_PROVIDERS.includes(provider) ? "openai"
     : "other"
   const matched = vendor === "anthropic" ? anthropic : vendor === "openai" ? openai : undefined
+  const modelID = model.split("#")[0].split("/").at(-1)?.toLowerCase() ?? ""
+  const opus = /^(?:[a-z0-9-]+\.)*claude-opus-(\d+(?:[.-]\d{1,2})?)(?:-\d{8})?$/.exec(modelID)
+  const label = openai && !anthropic ? getGptPromptIdentity(model) : opus ? `Claude Opus ${opus[1].replace("-", ".")}` : undefined
   return {
     vendor,
     className: matched?.className,
     version: matched?.version ?? [],
     descriptor: matched?.descriptor ?? name,
+    ...(label ? { label } : {}),
   }
 }
 
-/**
- * The idiom a model's prompt should be written in.
- *
- * Only Anthropic and OpenAI have a table of tuned bodies. GLM, Kimi and
- * DeepSeek borrow the Anthropic idiom deliberately: their own OMO bodies were
- * tuned for an older harness and diverged from the behavior we want, so until
- * there is a measured reason to split them they receive the Claude-shaped
- * prompt. That is a routing decision, not a claim that a Kimi model is Claude:
- * the body still names the model that is actually running.
- */
+/** Compatibility accessor for callers that only need the writing idiom. */
 export function resolvePromptIdiom(model: string): PromptIdiom {
-  const { vendor } = identifyModel(model)
+  return idiomFor(identifyModel(model).vendor)
+}
+
+function idiomFor(vendor: PromptVendor): PromptIdiom {
   switch (vendor) {
     case "anthropic": return "anthropic"
     case "openai": return "openai"
@@ -176,11 +176,14 @@ function compare(left: readonly number[], right: readonly number[]): number {
 }
 
 /**
- * The lane for a model, or `undefined` when the class has no entry. Resolution
- * never crosses classes and never guesses a version above the requested one.
+ * The lane for a model, or `undefined` when the class has no entry.
+ * Older models retain the earliest same-class compatibility fallback.
  */
 export function resolvePromptLane(model: string): PromptLane | undefined {
-  const identity = identifyModel(model)
+  return laneFor(identifyModel(model))
+}
+
+function laneFor(identity: ModelIdentity): PromptLane | undefined {
   if (!identity.className) return undefined
   const candidates = LANES
     .filter((lane) => lane.vendor === identity.vendor && lane.className === identity.className)
@@ -194,6 +197,29 @@ export function resolvePromptLane(model: string): PromptLane | undefined {
   }
   if (identity.version.length > 0 && compare(chosen.version, identity.version) > 0) chosen = candidates[0]
   return chosen
+}
+
+export interface PromptModel {
+  readonly identity: ModelIdentity
+  readonly idiom: PromptIdiom
+  readonly lane?: PromptLane
+}
+
+export function isGemini4Release(identity: ModelIdentity): boolean {
+  return identity.vendor === "google" && /(?:^|-)gemini-4-(?:hydrogen|carbon|neon)$/.test(identity.descriptor)
+}
+
+export function advisoryStyle({ identity }: PromptModel): "default" | "gpt" | "modern" {
+  if (identity.vendor !== "openai" || !identity.className) return "default"
+  const [major, minor] = identity.version
+  return major === 6 || (major === 5 && (minor === 5 || minor === 6)) ? "modern" : "gpt"
+}
+
+/** Runtime model facts. Public resolveVariant instead matches caller-ordered legacy keys. */
+export function resolvePromptModel(model: string): PromptModel {
+  const identity = identifyModel(model)
+  const lane = laneFor(identity)
+  return { identity, idiom: idiomFor(identity.vendor), ...(lane ? { lane } : {}) }
 }
 
 /** Every lane in the table, for tests and diagnostics. */

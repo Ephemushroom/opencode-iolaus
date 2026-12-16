@@ -116,7 +116,7 @@ export function goalPreview(goal: Goal): string {
   const latest = goal.updates?.at(-1)
   const original = excerpt(goal.original ?? goal.objective, latest === undefined ? 1800 : 850)
   const update = latest === undefined ? "" : ` | Latest update: ${excerpt(latest, 850)}`
-  return `[Content omitted; call get_goal for the full goal before acting or auditing] Original: ${escapeStateData(original + update)}`
+  return `[Content omitted; partial preview] Original: ${escapeStateData(original + update)}`
 }
 
 /** OMO's goal continuation prompt, with the loop counters Iolaus enforces. */
@@ -140,9 +140,7 @@ export function continuationPrompt(goal: Goal): string {
     "- Inspect the relevant files, command output, test results, PR state, or other real evidence.",
     "- Treat uncertainty as not achieved; do more verification or continue the work.",
     "",
-    'Only when that audit proves the objective is achieved, call update_goal with status "complete".',
-    'If you are blocked on something only the user can provide, call update_goal with status "paused" and say what you need.',
-    'Do not call update_goal with status "complete" merely because you are stopping work.',
+    "Follow the current role's goal controls. Stopping work does not establish completion.",
   ].join("\n")
 }
 

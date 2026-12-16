@@ -44,7 +44,7 @@ async function check(name, fn) {
   try { await fn(); results.push({ name, verdict: "PASS" }) }
   catch (error) { results.push({ name, verdict: "FAIL", error: String(error) }) }
   writeFileSync(join(evidence, "assertions.json"), JSON.stringify(results, null, 2))
-  console.error(`${results.at(-1).verdict} ${name}`)
+  console.error(`${results.at(-1).verdict} ${name}${results.at(-1).error ? `: ${results.at(-1).error}` : ""}`)
 }
 
 function events(text, model) {
@@ -90,6 +90,7 @@ const server = http.createServer(async (req, res) => {
       wire: anthropicWire ? "messages" : "responses",
       model: body.model,
       instructions: systemText,
+      user: JSON.stringify((body.messages ?? body.input ?? []).filter(item => item.role === "user")),
       tools: (body.tools ?? []).map((tool) => tool.name ?? tool.function?.name),
     }
     requests.push(record)
@@ -110,19 +111,19 @@ const server = http.createServer(async (req, res) => {
 async function run(name, args, fixture) {
   const child = spawn(binary, args, { cwd: fixture.project, env: fixture.env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   processes.push({ name, pid: child.pid })
-  let output = "", stdout = ""
+  let stdout = ""
   child.stdout.on("data", (data) => { stdout += data })
-  for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { output += data; if (!compact) appendFileSync(join(evidence, `${name}.log`), data) })
+  child.stderr.resume()
   const deadline = setTimeout(() => { try { process.kill(-child.pid, "SIGKILL") } catch {} }, 90000)
   try {
     const [code] = await once(child, "close")
-    return { code, output, stdout }
+    return { code, stdout }
   } finally { clearTimeout(deadline) }
 }
 
 /** Models, each with the lane config that makes the host route it to an Iolaus agent. */
 const SCENARIOS = [
-  { name: "opus-5-5", agent: "sisyphus", model: "anthropic/claude-opus-5-5", expectName: "claude-opus-5-5" },
+  { name: "opus-5-5", agent: "sisyphus", model: "anthropic/claude-opus-5-5", expectName: "Claude Opus 5.5" },
   { name: "opus-4-8", agent: "sisyphus", model: "anthropic/claude-opus-4-8", expectName: "Opus 4.8" },
   // Same model id behind an OpenAI-compatible gateway: the name must still decide
   // the vendor, class and version. This is the reseller case, not a protocol test.
@@ -153,7 +154,7 @@ const SCENARIOS = [
   { name: "prometheus-opus", agent: "prometheus", model: "anthropic/claude-opus-5-5", expectName: "Prometheus" },
   // OMO-style keywords. `ulw` must enter ultrawork and the run must be a flow;
   // `mass-ulw` must make the agent author the graph itself.
-  { name: "ulw-opus", agent: "sisyphus", model: "anthropic/claude-opus-5-5", expectName: "claude-opus-5-5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
+  { name: "ulw-opus", agent: "sisyphus", model: "anthropic/claude-opus-5-5", expectName: "Claude Opus 5.5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
   { name: "mass-ulw-astra", agent: "sisyphus", model: "openai/gpt-6-astra", expectName: "Astra", task: "mass-ulw Migrate every service.", keyword: "mass-ulw" },
   { name: "ulw-gpt", agent: "sisyphus", model: "openai/gpt-5.5", expectName: "GPT-5.5", task: "ulw Fix the failing build.", keyword: "ultrawork" },
   { name: "ulw-gemini", agent: "sisyphus", model: "openai/gemini-4", expectName: "Sisyphus", task: "ulw Fix the failing build.", keyword: "ultrawork" },
@@ -174,7 +175,7 @@ const SCENARIOS = [
   { name: "audit-opus-owner", agent: "sisyphus", model: "proxy-cc/claude-opus-5-5", audit: "owner", opus: true },
   { name: "audit-neon-owner", agent: "sisyphus", model: "bryan/gemini-4-neon", audit: "owner", gemini: true },
   { name: "audit-neon-hephaestus", agent: "hephaestus", model: "bryan/gemini-4-neon", audit: "autonomous-worker" },
-  { name: "audit-hydrogen-explore", agent: "explore", model: "bryan/gemini-4-hydrogen", expectName: "codebase search specialist", noDelegation: true },
+  { name: "audit-hydrogen-explore", agent: "explore", model: "bryan/gemini-4-hydrogen", expectName: "Explore", noDelegation: true },
   ...[["hydrogen", "visual-engineering"], ["carbon", "quick"], ["neon", "deep-low"]].flatMap(([model, category]) => [
     { name: `audit-${model}-junior`, agent: "sisyphus-junior", model: `bryan/gemini-4-${model}`, audit: "worker" },
     { name: `audit-${model}-${category}`, agent: category, model: `bryan/gemini-4-${model}`, audit: "worker", category },
@@ -185,13 +186,21 @@ const SCENARIOS = [
 const DEAD_TOOL = /todowrite|task_create|TaskCreate|TaskUpdate|task_update|TODO CONTINUATION|TASK CONTINUATION|background_output|background_cancel|load_skills|run_in_background|call_omo_agent|subagent_type|delegate_task|team_(?:create|task|send|shutdown|delete|approve|list)|update_plan|oh-my-opencode|interactive_bash|task_id|Final Verification Wave|DURABLE NOTEPAD|All todos marked completed|Manage todos|\blsp_\w+|LspDiagnostics|LspGotoDefinition|LspFindReferences|LspSymbols|AstGrepSearch|LINE#ID|\btask\(|context7_resolve-library-id|grep_app_searchGitHub|websearch_exa|\bapply_patch\b|\blsp\s+(?:clean|checks)\b|\bcreate todos\b|\bvia Bash\b|\bUse Bash\b/i
 const TOOL_EDITS = ["edit", "write", "patch"]
 const DELEGATION_TOOLS = ["subagent", "flow_inspect", "flow_control"]
+const identityOf = text => text.match(/<agent-identity>([\s\S]*?)<\/agent-identity>/)?.[1] ?? ""
+// Node's regexp assertions otherwise include the entire host request on failure.
+function excludes(text, pattern) {
+  assert.ok(!pattern.test(text), `unexpected instruction matching ${pattern}`)
+}
+function requires(text, pattern) {
+  assert.ok(pattern.test(text), `missing instruction matching ${pattern}`)
+}
 
 function checkAuditTurn(scenario, { tools, instructions }) {
   const body = instructions.split("<iolaus-native-contract>")[0]
   const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1] ?? ""
   if (scenario.astra63) {
     const role = scenario.category ? "sisyphus-junior" : scenario.agent
-    assert.ok(body.split("\n").some((line) => line.toLowerCase().startsWith(`you are ${role},`) && line.includes("GPT-6.3 Astra")), "wrong Astra role or identity")
+    assert.ok(identityOf(body).toLowerCase().includes(`you are ${role}, running on gpt-6.3 astra`), "wrong Astra role or identity")
     assert.ok(tools.includes("patch"), "GPT edit tool missing")
     if (scenario.category === "deep-low") assert.ok(body.includes("ESCALATE: deep-high"), "category escalation contract missing")
   }
@@ -202,69 +211,69 @@ function checkAuditTurn(scenario, { tools, instructions }) {
     case "delegating-advisor":
       assert.ok(tools.includes("subagent"), "advisor lacks native delegation")
       assert.ok(![...TOOL_EDITS, "flow_inspect", "flow_control"].some((tool) => tools.includes(tool)), "advisor advertised edits or Flow")
-      assert.ok(binding.includes("subagent({agent, description, prompt, sessionID?})"), "advisor lacks native child guidance")
-      assert.doesNotMatch(binding, /flow_inspect|flow_control|tools\.flow\.|sessionFrom|stages|gates|steering|rescue/)
-      assert.doesNotMatch(body, /flow_inspect|flow_control|tools\.flow\./)
-      assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
+      for (const key of ["subagent", "agent", "description", "prompt", "sessionID"]) requires(binding, new RegExp(`\\b${key}\\b`))
+      excludes(binding, /flow_inspect|flow_control|tools\.flow\.|sessionFrom|stages|gates|steering|rescue/)
+      excludes(body, /flow_inspect|flow_control|tools\.flow\./)
+      excludes(instructions, /- flow \(/)
       break
     case "goal":
       assert.ok(body.includes("<iolaus-goal-loop>"), "top-level goal contract missing")
       assert.ok(tools.includes("update_goal"), "goal completion tool missing")
-      assert.doesNotMatch(body, /<Iolaus_Flow>|<iolaus-delegation-routing>/)
+      excludes(body, /<Iolaus_Flow>|<iolaus-delegation-routing>/)
       break
     case "adviser":
-      assert.match(body, /\bYou are Oracle\b/i)
-      assert.doesNotMatch(body, /\bGPT[- ]\d/i)
+      requires(body, /\bYou are Oracle\b/i)
+      excludes(body, /\bGPT[- ]\d/i)
       assert.ok(![...TOOL_EDITS, ...DELEGATION_TOOLS].some((tool) => tools.includes(tool)), "Oracle was advertised an edit or delegation tool")
-       assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+      excludes(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
       break
     case "planner":
-      assert.match(body, /\bYou are Prometheus\b/i)
-      assert.doesNotMatch(body, /\bClaude[- ](?:Fable|Mythos)[- ]\d/i)
+      requires(body, /\bYou are Prometheus\b/i)
+      excludes(body, /\bClaude[- ](?:Fable|Mythos)[- ]\d/i)
       assert.ok(!tools.includes("shell"), "planner was advertised shell")
       assert.ok(TOOL_EDITS.some((tool) => tools.includes(tool)), "planner has no editing surface for plans")
       assert.ok(DELEGATION_TOOLS.every((tool) => tools.includes(tool)), "planner delegation surface is incomplete")
       break
     case "owner":
-      assert.match(body, /\bYou are \*{0,2}Sisyphus\b/i)
+      requires(identityOf(body), /\bYou are Sisyphus\b/i)
       if (scenario.opus) assert.ok(body.includes("<opus_5_5>"), "Opus 5.5 variant missing")
-      else assert.ok(!body.match(/\bYou are\b[^\n]*\bClaude[- ](?:Fable|Mythos)[- ]\d/i), "Fable owner hardcodes a model identity")
+      else if (!scenario.astra63) excludes(identityOf(body), /running on|<opus_5_5>/i)
       if (scenario.gemini) {
-        assert.doesNotMatch(body, /<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
-        assert.doesNotMatch(body, DEAD_TOOL)
-        for (const surface of ["tools.flow.start", "flow_inspect", "flow_control", "skill({id})", "sessionID"]) {
-          assert.ok(body.includes(surface), `Gemini Sisyphus missing ${surface} contract`)
-        }
+        excludes(body, /<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
+        requires(identityOf(body), /handoff.*scope.*evidence/i)
+        requires(identityOf(body), /conflict.*redirect/i)
+        if (tools.includes("skill")) requires(binding, /skill\(\{id\}\)/)
+        requires(binding, /sessionID/)
       }
       assert.ok(instructions.includes("<iolaus-delegation-routing>"), "owner delegation routing missing")
       assert.ok(DELEGATION_TOOLS.every((tool) => tools.includes(tool)), "owner delegation surface is incomplete")
       break
     case "worker":
-      assert.match(body, /\bSisyphus-Junior\b/i)
+      requires(body, /\bSisyphus-Junior\b/i)
       const category = body.match(/<Category_Context name="([^"]+)">/)?.[1]
       assert.equal(category, scenario.category)
       if (category === "visual-engineering") {
         const contract = body.match(/<Category_Context name="visual-engineering">([\s\S]*?)<\/Category_Context>/)?.[1]
-        assert.ok(contract?.includes("DESIGN.md") && contract.includes("skill({id})") && contract.includes("prefers-reduced-motion"), "visual-engineering contract missing")
-        assert.match(contract, /rendered result.*target surface/)
+        assert.ok(contract?.includes("DESIGN.md") && contract.includes("prefers-reduced-motion"), "visual-engineering contract missing")
+        requires(contract, /rendered result.*target surface/)
       }
       if (category === "writing") {
         const contract = body.match(/<Category_Context name="writing">([\s\S]*?)<\/Category_Context>/)?.[1]
-        assert.ok(contract?.includes("skill({id})"), "writing contract missing skill({id})")
-        assert.match(contract, /requested language.*code identifiers/)
-        assert.match(contract, /verifying every named path.*repository or primary sources/)
+        requires(contract, /requested language.*code identifiers/)
+        requires(contract, /named path.*repository or primary sources/)
       }
       assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "worker was advertised delegation")
-      assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
+      excludes(instructions, /- flow \(/)
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "worker execution surface is incomplete")
-      assert.doesNotMatch(body, /\b(?:sub-?agents?|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/i)
-      assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+      excludes(body, /\b(?:sub-?agents?|flow_inspect|flow_control|tools\.flow\.\w+|lsp_\w+)\b/i)
+      excludes(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+      if (tools.includes("skill")) requires(binding, /skill\(\{id\}\)/)
+      if (scenario.model.includes("gemini-4-")) requires(identityOf(body), /contradict.*discrepancy.*decisions/i)
       break
     case "autonomous-worker":
-      assert.match(body, /\bYou are Hephaestus\b/)
-      assert.ok(body.includes("# Completion") && body.includes("# Verification and recovery"), "Gemini worker body missing")
-      assert.ok(body.includes("Do not create a flow of your own"), "worker completion contract missing")
-      assert.doesNotMatch(body, /GPT|apply_patch|<Iolaus_Flow>|before the first tool/)
+      requires(identityOf(body), /\bYou are Hephaestus\b/)
+      requires(identityOf(body), /contradict.*discrepancy.*decisions/i)
+      excludes(body, /GPT|apply_patch|<Iolaus_Flow>|before the first tool/)
       assert.ok(tools.includes("shell") && TOOL_EDITS.some((tool) => tools.includes(tool)), "autonomous worker execution surface incomplete")
       break
   }
@@ -331,9 +340,9 @@ try {
     const agentTurns = () => requests.slice(startIndex).filter(isAgentTurn)
     await check(`${scenario.name}: real session renders a prompt`, async () => {
       const result = await run(scenario.name, ["run", "--standalone", "--print-logs", "--agent", scenario.agent, "--model", scenario.model, scenario.task ?? `Return ${MOCK_REPLY}.`], { project, env })
-      assert.equal(result.code, 0, result.output.slice(-2000))
+      assert.equal(result.code, 0, `host exited ${result.code}; mock requests: ${scenarioRequests}`)
       assert.ok(agentTurns().length, "the mock captured no Iolaus agent turn (host title requests do not count)")
-      assert.ok(result.stdout.includes(MOCK_REPLY), result.output.slice(-2000))
+      assert.ok(result.stdout.includes(MOCK_REPLY), "host did not print mock reply")
     })
 
     if (scenario.audit) {
@@ -355,16 +364,21 @@ try {
         assert.ok(turns.length, "no Iolaus agent turn to check")
         for (const turn of turns) checkAuditTurn(scenario, turn)
       })
-    } else await check(`${scenario.name}: names the model it runs on`, () => {
-      if (scenario.identity) {
-        // OpenCode also appends the model name. Check Iolaus's self-description, not the host footer.
-        const lines = agentTurns().filter((r) => r.model === served)
-          .flatMap((r) => r.instructions.split("\n")).filter((line) => line.toLowerCase().startsWith(`you are ${scenario.agent},`))
-        assert.ok(lines.length && lines.every((line) => line.includes(scenario.expectName)), `missing ${scenario.expectName} in ${JSON.stringify(lines)}`)
-        return
+    } else await check(`${scenario.name}: configured model and role reach the agent request`, () => {
+      assert.ok(agentTurns().length, "missing agent turn")
+      for (const { model, instructions } of agentTurns()) {
+        assert.equal(model, served)
+        if (scenario.agent === "build") continue
+        const identity = identityOf(instructions)
+        assert.ok(identity, "missing agent identity")
+        if (scenario.expectName !== "<iolaus-native-contract>") assert.ok(identity.includes(scenario.expectName), `identity lacks ${scenario.expectName}`)
+        if (scenario.identity) requires(identity, new RegExp(`You are ${scenario.agent}\\b`, "i"))
+        if (scenario.agent === "atlas") {
+          requires(identity, /<unbound>/)
+          excludes(instructions, /<ticket_work>|<fix_work>|<delivery>|<coordination>|<iolaus-mode-dag/)
+        }
+        if (scenario.agent === "sisyphus" && served.includes("gemini")) excludes(identity, /running on/i)
       }
-      const instructions = agentTurns().map((r) => r.instructions).join("\n")
-      assert.ok(instructions.includes(scenario.expectName), `prompt does not name ${scenario.expectName}`)
     })
 
     await check(`${scenario.name}: carries no tool this harness does not register`, () => {
@@ -379,7 +393,7 @@ try {
         assert.ok(turns.length, "no Iolaus agent turn to check")
         for (const { instructions } of turns) {
           const body = instructions.split("<iolaus-native-contract>")[0]
-          assert.doesNotMatch(body, /I detect\s*\[|I read this as\s*\[|<analysis>/i)
+          excludes(body, /I detect\s*\[|I read this as\s*\[|<analysis>/i)
         }
       })
     }
@@ -387,27 +401,28 @@ try {
     if (scenario.astraJunior) await check(`${scenario.name}: dedicated execution-only completion contract`, () => {
       for (const { instructions, tools } of agentTurns()) {
         const body = instructions.split("<iolaus-native-contract>")[0]
-        assert.ok(body.includes("Do not create a flow of your own"))
-        assert.ok(body.includes("Use `patch` for file edits"))
+        requires(body, /<completion>[\s\S]*not create a flow/i)
+        requires(instructions, /<iolaus-native-contract>[\s\S]*`patch`/)
         assert.ok(tools.includes("patch"))
         assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "Junior was advertised delegation")
-        assert.doesNotMatch(instructions.slice(instructions.indexOf("# Code Mode")), /- flow \(/)
-        assert.doesNotMatch(body, /\bsubagent\b|tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
+        excludes(instructions, /- flow \(/)
+        excludes(body, /\bsubagent\b|tools\.flow\.|flow_inspect|flow_control|before the first tool|intent line/i)
       }
     })
 
     await check(`${scenario.name}: prompts omit upstream branding`, () => {
       const turns = agentTurns()
       assert.ok(turns.length, "no request carried the Iolaus contract")
-      for (const turn of turns) assert.doesNotMatch(turn.instructions, /\bOMO\b|oh[\s_-]*my[\s_-]*open[\s_-]*code/i)
+      for (const turn of turns) excludes(turn.instructions, /\bOMO\b|oh[\s_-]*my[\s_-]*open[\s_-]*code/i)
     })
 
     await check(`${scenario.name}: native and home bindings appear once`, () => {
       const turns = agentTurns()
       assert.ok(turns.length, "no Iolaus agent turn to check")
-      for (const { instructions } of turns) {
+      for (const { instructions, user } of turns) {
         assert.equal((instructions.match(/<iolaus-native-contract>/g) ?? []).length, 1)
         assert.equal((instructions.match(/<iolaus-home>/g) ?? []).length, 1)
+        excludes(user, /<agent-identity>|<iolaus-(?:native-contract|planner|goal-loop|mode-dag|delegation-routing|flow-child)\b/)
       }
     })
 
@@ -417,7 +432,7 @@ try {
       for (const { instructions, tools } of turns) {
         const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1]
         assert.ok(binding, "native binding missing")
-        assert.doesNotMatch(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
+        excludes(binding, /\b(?:subagent|flow_inspect|flow_control|tools\.flow\.\w+)\b/)
         assert.ok(!DELEGATION_TOOLS.some((tool) => tools.includes(tool)), "non-delegating specialist advertised delegation tools")
       }
     })
@@ -427,49 +442,58 @@ try {
       assert.ok(turns.length, "no Iolaus agent turn to check")
       for (const { instructions } of turns) {
         const body = instructions.split("<iolaus-native-contract>")[0]
-        assert.match(body, /YOUR SKILLS \(PRIORITY\).*qa-project-layout \(project\)/)
-        assert.match(body, /YOUR SKILLS \(PRIORITY\).*qa-user-motion \(user\)/)
-        assert.match(body, /Built-in.*opencode/)
-        assert.doesNotMatch(body, /qa-manual-only/)
+        requires(body, /PRIORITY.*qa-project-layout \(project\)/)
+        requires(body, /PRIORITY.*qa-user-motion \(user\)/)
+        requires(body, /Built-in.*opencode/)
+        excludes(body, /qa-manual-only/)
       }
     })
 
-    if (!scenario.audit && scenario.agent === "sisyphus") {
-      await check(`${scenario.name}: ordinary owner gets delegation routing, explicit mode keeps its template`, () => {
-        const turns = agentTurns().filter((r) => r.model === served && r.tools.includes("flow_inspect"))
+    if (scenario.agent === "sisyphus" && !scenario.keyword) {
+      await check(`${scenario.name}: ordinary owner gets routing and compact Flow guidance`, () => {
+        const turns = agentTurns()
         assert.ok(turns.length)
-        for (const turn of turns) assert.equal(turn.instructions.includes("<iolaus-delegation-routing>"), !scenario.keyword)
-      })
-      await check(`${scenario.name}: carries the flow rule`, () => {
-        const instructions = agentTurns().map((r) => r.instructions).join("\n")
-        for (const surface of ["flow_inspect", "flow_control", "tools.flow.start"]) assert.ok(instructions.includes(surface), `no ${surface} rule in the rendered prompt`)
-        // The section is an orchestration capability, not a todo replacement: assert
-        // what it promises and that it does not turn itself into a ledger.
-        assert.ok(instructions.includes("Fresh context per node"), "flow section lacks its context rationale")
-        assert.ok(!/stays tracked/i.test(instructions), "flow section is framed as progress tracking")
-        assert.ok(!/multi-part work is tracked/i.test(instructions), "flow section is framed as progress tracking")
+        for (const { instructions, tools } of turns) {
+          assert.ok([...DELEGATION_TOOLS, "execute"].every(tool => tools.includes(tool)), "incomplete owner tools")
+          const contract = instructions.split("</iolaus-native-contract>")[0]
+          requires(contract, /<iolaus-delegation-routing>/)
+          requires(contract, /<Iolaus_Flow>/)
+          for (const surface of ["flow_inspect", "flow_control", "tools.flow.start", "baseRef"]) assert.ok(contract.includes(surface), `missing ${surface}`)
+          excludes(contract, /<flow_example>|<iolaus-mode-dag|waiting_approval|waiting_input|action: "steer"|stays tracked|multi-part work is tracked/i)
+        }
       })
     }
     if (scenario.keyword) {
       await check(`${scenario.name}: keyword "${scenario.keyword}" injects the flow mandate`, () => {
-        const instructions = agentTurns().map((r) => r.instructions).join("\n")
-        assert.ok(instructions.includes("tools.flow.template"), "keyword mode rendered without tools.flow.template")
+        const { instructions, tools, user } = agentTurns()[0]
+        assert.ok(tools.includes("execute"), "mode lacks Code Mode")
+        excludes(instructions, /<iolaus-delegation-routing>|<Iolaus_Flow>|<completion>/)
+        assert.equal(instructions.match(/<iolaus-mode-dag\b/g)?.length, 1)
+        const task = scenario.task.slice(scenario.task.indexOf(" ") + 1)
+        assert.ok(user.includes(task) && !instructions.includes(task), "task not confined to user message")
         const marker = scenario.keyword === "mass-ulw" ? 'mode="mass-ulw"' : 'template="ultrawork"'
         assert.ok(instructions.includes(marker), `keyword mode rendered without ${marker}`)
         if (scenario.keyword === "mass-ulw") {
-          assert.ok(instructions.includes("one run per phase"), "mass-ulw does not require a run per phase")
+          requires(instructions, /one run per phase/i)
+          requires(instructions, /tools\.flow\.start\(/)
           assert.ok(instructions.includes("dependency graph"), "mass-ulw does not ask for a graph")
         } else {
           const mode = instructions.match(/<iolaus-mode-dag template="ultrawork">([\s\S]*?)<\/iolaus-mode-dag>/)?.[1]
           assert.ok(mode, "ultrawork has no mode instruction")
-          assert.match(mode, /tools\.flow\.template\(\{"template": "ultrawork"/)
+          requires(mode, /tools\.flow\.template\(\{\s*"template":\s*"ultrawork"/)
         }
       })
     }
     if (scenario.agent === "hephaestus") {
       await check(`${scenario.name}: worker contract, not orchestration`, () => {
-        const instructions = agentTurns().map((r) => r.instructions).join("\n")
-        assert.ok(instructions.includes("Do not create a flow of your own"), "hephaestus got no worker contract")
+        for (const { instructions } of agentTurns()) {
+          // The host's Code Mode schema is present even when the role must not start a Flow.
+          const role = instructions.match(/<agent-identity>[\s\S]*?<\/iolaus-native-contract>/)?.[0]
+          assert.ok(role, "Hephaestus role and capabilities missing")
+          requires(role, /<iolaus-goal-loop>/)
+          excludes(role, /<Iolaus_Flow>|<iolaus-delegation-routing>|tools\.flow\./)
+          excludes(instructions, /<iolaus-mode-dag/)
+        }
       })
     }
     if (!scenario.audit && scenario.agent === "prometheus") {
@@ -482,23 +506,17 @@ try {
       })
     }
   }
-  await check("prometheus: the planner prompt is identical on every model", () => {
-    // renderAgent drops the model for Prometheus, so the part Iolaus renders must
-    // match byte for byte. The host appends its own fragments after the Iolaus
-    // contract (sandbox paths, "# Your Model", "<env>"); those are compared out.
-    const iolausPart = (text) => {
-      // The home contract names the sandbox path, which differs per scenario by
-      // construction; everything the renderer derives from the model is kept.
-      const start = text.indexOf("<iolaus-home>")
-      const end = text.indexOf("</iolaus-home>")
-      const withoutHome = start !== -1 && end !== -1 ? text.slice(0, start) + text.slice(end + "</iolaus-home>".length) : text
-      const model = withoutHome.indexOf("# Your Model")
-      return model === -1 ? withoutHome : withoutHome.slice(0, model)
+  await check("prometheus: model-independent planning limits with host-specific editors", () => {
+    for (const name of ["prometheus-astra", "prometheus-opus", "audit-fable-planner"]) {
+      const turns = requests.filter(r => r.scenario === name && isAgentTurn(r))
+      assert.ok(turns.length, `no planner request for ${name}`)
+      for (const { instructions, tools } of turns) {
+        const planner = instructions.match(/<iolaus-planner>([\s\S]*?)<\/iolaus-planner>/)?.[1] ?? ""
+        for (const term of [".iolaus/plans", "Blocked by", "/start-work"]) assert.ok(planner.includes(term), `${name}: missing ${term}`)
+        assert.ok(!tools.includes("shell") && TOOL_EDITS.some(t => tools.includes(t)), `${name}: invalid planner tools`)
+        excludes(instructions, /<iolaus-delegation-routing>|<Iolaus_Flow>/)
+      }
     }
-    const rendered = ["prometheus-astra", "prometheus-opus"].map((name) =>
-      requests.filter((r) => r.scenario === name && isAgentTurn(r)).map((r) => r.instructions).filter((text) => text.includes("You are Prometheus")).map(iolausPart))
-    assert.ok(rendered[0].length > 0 && rendered[1].length > 0, "one of the two models rendered no planner prompt")
-    assert.equal(rendered[0][0], rendered[1][0], "the Prometheus prompt differs by model")
   })
   after = hostState()
   await check("host state untouched", () => assert.deepEqual(after, before))
@@ -512,10 +530,8 @@ try {
     passed: results.filter(({ verdict }) => verdict === "PASS").length, failed: results.filter(({ verdict }) => verdict === "FAIL").length,
     hostStateUnchanged: !!after && JSON.stringify(before) === JSON.stringify(after), sandboxRemoved: !existsSync(sandbox), mockClosed: !server.listening,
     requestCount: requests.length, captures, ...(!compact && { results, before, after, processes }) }, null, 2))
-  // Keep the rendered prompts for review; they contain no credentials.
   if (!compact) {
     writeFileSync(join(evidence, "prompts.json"), JSON.stringify(requests.map((r) => ({ scenario: r.scenario, model: r.model, length: r.instructions.length, tools: r.tools })), null, 2))
-    writeFileSync(join(evidence, "full-prompts.txt"), requests.map((r) => `===== ${r.scenario} (${r.model}) =====\n${r.instructions}\n`).join("\n"))
   }
 }
 const failed = results.filter((r) => r.verdict === "FAIL")

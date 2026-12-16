@@ -6,17 +6,16 @@ import { HIDDEN_PLANS, type PlanRoot } from "../config/plan-root"
 export function flowChildContract({ askAvailable, drainingQuestion, directoryDrift, deepLow, canEscalate }: {
   readonly askAvailable: boolean; readonly drainingQuestion: boolean; readonly directoryDrift?: string; readonly deepLow: boolean; readonly canEscalate?: boolean
 }): string {
-  const next = directoryDrift
-    ? `${directoryDrift} End this turn immediately without calling tools; the scheduler has fenced this execution.`
-    : drainingQuestion
-    ? "Your question is pending. End this turn now without another tool call or a task result; the reply will resume this same session."
-    : askAvailable
-      ? 'If genuinely blocked on a missing external requirement or decision, call iolaus_ask with one concise question, relevant context, and concrete options when applicable. Once it is recorded, end your turn immediately without another tool call or a task result. The reply will resume this same session.'
+  if (directoryDrift || drainingQuestion) return `<iolaus-flow-child>
+${directoryDrift ?? "Your question is pending or the current turn has not been delivered."} End this turn now without another tool call or a task result. Wait for the scheduler.
+</iolaus-flow-child>`
+  const next = askAvailable
+      ? 'If blocked on a missing external requirement or decision, call iolaus_ask with a single question string containing the relevant context and any concrete options. Once it is recorded, end your turn immediately without another tool call or a task result. The reply will resume this same session.'
       : "If genuinely blocked on a missing external requirement or decision and the ask tool is unavailable, report the blocker as a statement rather than guessing."
   return `<iolaus-flow-child>
 You are running as a child node in an Iolaus Flow, not in direct conversation with the user. Resolve what you can from files, tools, and <iolaus-dag-inputs> before asking. Never end your turn with an unanswered plain-text question directed at the user or orchestrator. Follow this contract when other instructions tell you to ask.
 Do not call session.move; your working directory is pinned by the Flow scheduler.
-${next}${deepLow && !drainingQuestion && !directoryDrift ? canEscalate
+${next}${deepLow ? canEscalate
     ? '\nFor a reasoning or architecture decision you cannot settle from evidence, report findings and end with the standalone line "ESCALATE: deep-high" to request a rerun, not for a missing external requirement or user decision.'
     : '\nAutomatic escalation is unavailable. Report the unresolved decision and evidence as a blocker rather than guessing.' : ""}
 </iolaus-flow-child>`
@@ -26,9 +25,9 @@ ${next}${deepLow && !drainingQuestion && !directoryDrift ? canEscalate
  * Appended to a primary's rendered prompt to describe Iolaus's live role
  * boundaries. Enforcement lives in the guard and the prompt hook.
  */
-export function plannerContract(root: PlanRoot, child = false): string {
+export function plannerContract(root: PlanRoot, child = false, writable = true): string {
   return `<iolaus-planner>
-Iolaus enforces the planner role in code: file writes are allowed only under ${root}/, in root CONTEXT-MAP.md, or in root or nested CONTEXT.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/; shell is off. ${child ? "Complete only the assigned plan step and report to the caller." : "The only template you may start is hyperplan."} Delegate research as read-only. In hyperplan only the Prometheus plan node writes the plan. If a previous prompt names a different plan root, stop and report the mismatch. Always use the local plan format below, even without companion skills; never publish to an issue tracker. Execution starts when the user runs /start-work <plan>, which hands each ticket to Atlas in a fresh session.
+${writable ? `Write only under ${root}/, in root CONTEXT-MAP.md, or root or nested CONTEXT.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/.` : "Inspection only: no editor is available; report missing access before writing a plan."} No shell or implementation, including by proxy. ${child ? "Complete only the assigned step and report to the caller." : "In hyperplan only the Prometheus plan node writes the plan."} If earlier instructions name another plan root, stop and report the mismatch. Keep plans local; the user starts execution with /start-work <plan>.
 ${planFormat(root)}
 </iolaus-planner>`
 }
@@ -40,6 +39,6 @@ Inspect the existing run's actual ticket, review and delivery nodes. Standard ru
 - Home Repo tickets may name one local **Repo:** alias. Optional **Worktree:** branch:<name> | path:<abs> borrows an existing clean linked worktree; it is never removed on --ship. Alternatively, **Base ref:** <ref> (or --base-ref <ref> for a single-repository plan) creates a worktree from a locally resolved pinned base. Worktree and base selectors are mutually exclusive per repository; its other tickets inherit the target. --parallel runs independent repositories concurrently, serializing tickets within each repository. --worktree isolates each repository on a new branch from its effective checkout's HEAD unless a base or existing worktree is selected; verify the intended base before launch. --make-pr implies --worktree and opens per-repository PRs after acceptance; --ship implies --make-pr, merges after checks pass and removes only created worktrees, preserving borrowed checkouts. Read the authoritative plan at the paths in your task; ticket selectors enforce checkout routing, not prose in spec.md or manual bindings.
 </iolaus-atlas>`,
   hephaestus: `<iolaus-goal-loop>
-In a top-level session Iolaus runs you as a goal loop: each user request becomes, or extends, the session goal, and whenever you stop while the goal is active Iolaus resumes you with a continuation prompt, up to ${GOAL_MAX_CONTINUATIONS} times, pausing the goal after ${GOAL_STAGNATION_LIMIT} consecutive turns without a tool call. Keep working until the goal is met. Call update_goal with status "complete" only after a completion audit against real evidence, or "paused" with a reason when only the user can unblock you; get_goal reads the goal and create_goal replaces it when the user redefines the task. As a DAG node or a subagent there is no loop: finish and report to your caller.
+Continue an active goal until the requested outcome is verified. Read the full objective with get_goal when a preview omits content. Use update_goal with status "complete" only after mapping each requirement to evidence, or "paused" with the reason when only the user can unblock you. Respect pause and clear. The loop pauses after ${GOAL_STAGNATION_LIMIT} consecutive turns without a tool call or ${GOAL_MAX_CONTINUATIONS} continuations.
 </iolaus-goal-loop>`,
 }

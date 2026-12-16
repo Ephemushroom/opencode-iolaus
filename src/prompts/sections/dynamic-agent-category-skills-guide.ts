@@ -1,6 +1,6 @@
 import type { AvailableCategory, AvailableSkill } from "./dynamic-agent-prompt-types"
 
-function buildSkillsSection(skills: AvailableSkill[]): string {
+export function buildSkillsSection(skills: AvailableSkill[]): string {
   const builtinSkills = skills.filter((skill) => skill.location === "plugin")
   const customSkills = skills.filter((skill) => skill.location !== "plugin")
 
