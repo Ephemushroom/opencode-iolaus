@@ -53,6 +53,7 @@ import {
   nodeLabelColor,
   nodeLiveGlyph,
   nodeModelChain,
+  nodeReceiptDisplay,
   nodeReceiptSummary,
   nodeResult,
   nodeSessionReuseLabel,
@@ -571,19 +572,22 @@ test("detail metadata trims agent kind, first attempt and isolated relationships
   expect(nodeRelations(child, { ...calls, observed: false }, { narrow: true })).toBe("After: 1-parent")
 })
 
-test("smart dependencies show complex wide edges and all nonempty narrow edges", () => {
+test("dependencies hide in wide split mode and show all nonempty edges on narrow pages", () => {
   const source = node("source", "completed")
   const left = node("left", "completed", ["source"])
   const right = node("right", "completed", ["source"])
   const join = node("join", "completed", ["left", "right"])
   const tail = node("tail", "completed", ["join"])
   const graph = { ...run, nodes: [source, left, right, join, tail] }
-  expect(nodeRelations(source, graph)).toBe("Next: left, right")
-  expect(nodeRelations(join, graph)).toBe("After: left, right  ·  Next: tail")
-  expect(nodeRelations(left, graph)).toBeUndefined()
-  expect(nodeRelations(tail, graph)).toBeUndefined()
+  for (const selected of graph.nodes) {
+    expect(nodeRelations(selected, graph)).toBeUndefined()
+    expect(nodeRelations(selected, { ...graph, observed: true })).toBeUndefined()
+  }
+  expect(nodeRelations(source, graph, { narrow: true })).toBe("Next: left, right")
+  expect(nodeRelations(join, graph, { narrow: true })).toBe("After: left, right  ·  Next: tail")
   expect(nodeRelations(left, graph, { narrow: true })).toBe("After: source  ·  Next: join")
-  expect(nodeRelations(join, { ...graph, observed: true })).toBe("Parent: left, right  ·  Children: tail")
+  expect(nodeRelations(tail, graph, { narrow: true })).toBe("After: join")
+  expect(nodeRelations(join, { ...graph, observed: true }, { narrow: true })).toBe("Parent: left, right  ·  Children: tail")
   for (const selected of graph.nodes) for (const narrow of [true, false]) {
     expect(nodeRelations(selected, graph, { narrow }) ?? "").not.toMatch(/none|root/)
   }
@@ -1456,35 +1460,82 @@ test("session reuse and receipt formatters stay silent when absent or clean with
     },
   }))).toBe("reused from work · quick → deep-high · gpt-5.4 → claude-opus-4")
 
+  expect(nodeReceiptDisplay(node("work", "completed"))).toBeUndefined()
   expect(nodeReceiptSummary(node("work", "completed"))).toBeUndefined()
-  expect(nodeReceiptSummary(node("work", "completed", [], {
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
     receipt: { status: "clean", checksPassed: [] },
   }))).toBeUndefined()
-  expect(nodeReceiptSummary(node("work", "completed", [], {
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
     receipt: { status: "verified", checksPassed: [] },
   }))).toBeUndefined()
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
+    receipt: { status: "clean", checksPassed: ["test"] },
+  }))).toEqual({ pills: [{ tone: "success", icon: "check-circle", text: "test" }] })
   expect(nodeReceiptSummary(node("work", "completed", [], {
     receipt: { status: "clean", checksPassed: ["test"] },
   }))).toEqual({ text: "✓ test", tone: "success" })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: ["test", "typecheck"], nudges: 2 },
+  }))).toEqual({ pills: [{ tone: "success", icon: "check-circle", text: "test · typecheck" }] })
   expect(nodeReceiptSummary(node("work", "completed", [], {
-    receipt: { status: "verified", checksPassed: ["test", "typecheck"] },
-  }))).toEqual({ text: "✓ test, typecheck", tone: "success" })
-  expect(nodeReceiptSummary(node("work", "completed", [], {
-    receipt: { status: "verified", checksPassed: ["test"], nudges: 1 },
-  }))).toEqual({ text: "✓ test · 1 nudge", tone: "success" })
-  expect(nodeReceiptSummary(node("work", "completed", [], {
-    receipt: { status: "verified", checksPassed: ["test"], nudges: 2 },
-  }))).toEqual({ text: "✓ test · 2 nudges", tone: "success" })
-  expect(nodeReceiptSummary(node("work", "completed", [], {
+    receipt: { status: "verified", checksPassed: ["test", "typecheck"], nudges: 2 },
+  }))).toEqual({ text: "✓ test · typecheck", tone: "success" })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
     receipt: { status: "unverified", checksPassed: [], unverifiedClaims: ["test"] },
-  }))).toEqual({ text: "⚠ unverified: test", tone: "warning" })
-  expect(nodeReceiptSummary(node("work", "completed", [], {
+  }))).toEqual({ pills: [{ tone: "warning", icon: "help", text: "missing test" }] })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
     receipt: { status: "unverified", checksPassed: [], unresolvedVerifyIssues: 1 },
-  }))).toEqual({ text: "⚠ 1 verify issue", tone: "warning" })
+  }))).toEqual({ pills: [{ tone: "warning", icon: "warn", text: "1 verify issue" }] })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
+    receipt: {
+      status: "unverified",
+      checksPassed: ["test", "typecheck"],
+      unresolvedVerifyIssues: 3,
+      unresolvedVerifyDetails: [{ checker: "eslint", kind: "failed", count: 3 }],
+      nudges: 1,
+    },
+  }))).toEqual({
+    pills: [
+      { tone: "success", icon: "check-circle", text: "test · typecheck" },
+      { tone: "warning", icon: "wrench", text: "eslint failed (3)" },
+    ],
+    rechecked: "rechecked",
+  })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
+    receipt: {
+      status: "unverified",
+      checksPassed: ["lint"],
+      unverifiedClaims: ["test", "build"],
+      unresolvedVerifyIssues: 2,
+      unresolvedVerifyDetails: [
+        { checker: "tsc", kind: "issues", count: 2 },
+        { checker: "eslint", kind: "failed", count: 1 },
+      ],
+      nudges: 2,
+    },
+  }))).toEqual({
+    pills: [
+      { tone: "success", icon: "check-circle", text: "lint" },
+      { tone: "warning", icon: "help", text: "missing test, build" },
+      { tone: "warning", icon: "warn", text: "2 tsc issues" },
+      { tone: "warning", icon: "wrench", text: "eslint failed" },
+    ],
+    rechecked: "rechecked ×2",
+  })
   expect(nodeReceiptSummary(node("work", "completed", [], {
     receipt: { status: "unverified", checksPassed: ["lint"], unverifiedClaims: ["test", "build"], unresolvedVerifyIssues: 3, nudges: 1 },
-  }))).toEqual({ text: "⚠ unverified: test, build · 3 verify issues · 1 nudge", tone: "warning" })
-  expect(nodeReceiptSummary(node("work", "completed", [], {
+  }))).toEqual({ text: "✓ lint · ⚠ missing test, build · ⚠ 3 verify issues · ↻ rechecked", tone: "warning" })
+  expect(nodeReceiptDisplay(node("work", "completed", [], {
     receipt: { status: "unverified", checksPassed: [] },
-  }))).toEqual({ text: "⚠ unverified", tone: "warning" })
+  }))).toEqual({ pills: [{ tone: "warning", icon: "warn", text: "unverified" }] })
+
+  for (const mode of ["light", "dark"] as const) {
+    const metaBg = detailMetaBackdrop(theme, mode)
+    const metaTheme = { ...theme, background: { base: metaBg } }
+    for (const tone of ["success", "warning"] as const) {
+      const pill = capsuleColors(metaTheme, mode, tone)
+      expect(contrastRatio(pill.bg, metaBg)).toBeGreaterThanOrEqual(1.08)
+      expect(contrastRatio(pill.fg, pill.bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  }
 })

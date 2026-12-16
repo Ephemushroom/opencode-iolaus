@@ -1,15 +1,17 @@
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
-import { RGBA, TextAttributes, TextRenderable } from "@opentui/core"
-import { createTestRenderer } from "@opentui/core/testing"
+import { ImageRenderable, RGBA, TextAttributes, TextRenderable } from "@opentui/core"
+import { createTestRenderer, setRendererCapabilities } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { createMemo, createSignal } from "solid-js"
 import { InlineMarkdownText, inlineMarkdownChunks } from "../../src/tui/inline-markdown.tsx"
 import { NodeDetails } from "../../src/tui/node-details"
 import type { DialogActions } from "../../src/tui/dialog-actions"
 import { detailLayout } from "../../src/tui/layout"
-import { calibrateColor, contrastRatio, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+import { calibrateColor, contrastRatio, detailMetaBackdrop, type DagViewRun, type ThemeMode } from "../../src/tui/view"
+
+for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
 
 const setup = await createTestRenderer({ width: 160, height: 22 })
 const { renderer } = setup
@@ -150,9 +152,91 @@ try {
     }
     setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktreeState: undefined }] }))
   }
+  const fanNodes: DagViewRun["nodes"] = [
+    { id: "model", title: "Model", kind: "agent", agent: "deep-low", model: "openai/gpt-5.5", status: "completed", attempt: 1, dependsOn: [] },
+    { id: "integrate", title: "Integrate", kind: "agent", agent: "deep-low", model: "openai/gpt-5.5", status: "completed", attempt: 1, dependsOn: ["model", "edit", "read", "batch"],
+      receipt: {
+        status: "unverified",
+        checksPassed: ["test", "typecheck"],
+        unresolvedVerifyIssues: 3,
+        unresolvedVerifyDetails: [{ checker: "eslint", kind: "failed", count: 3 }],
+        nudges: 1,
+      } },
+    { id: "edit", title: "Edit", kind: "agent", agent: "deep-low", model: "openai/gpt-5.5", status: "completed", attempt: 1, dependsOn: [] },
+    { id: "read", title: "Read", kind: "agent", agent: "deep-low", model: "openai/gpt-5.5", status: "completed", attempt: 1, dependsOn: [] },
+    { id: "batch", title: "Batch", kind: "agent", agent: "deep-low", model: "openai/gpt-5.5", status: "completed", attempt: 1, dependsOn: [] },
+    { id: "review", title: "Review", kind: "agent", agent: "momus", model: "anthropic/claude-opus-4", status: "completed", attempt: 1, dependsOn: ["integrate"] },
+  ]
+  setRun({ runID: "checks-demo", name: "Canvas WebMCP", status: "completed", generation: 1, createdAt: 1, updatedAt: 2, observed: false, nodes: fanNodes })
+  for (const nextMode of ["dark", "light"] as const) {
+    setMode(nextMode)
+    // Plain / tmux mode: flat capsules, no Powerline caps, wide split hides Flow/Deps
+    setRendererCapabilities(renderer, { terminal: { name: "unknown" }, kitty_graphics: false })
+    renderer.emit("capabilities")
+    setWidth(150)
+    await setup.flush()
+    const widePlain = setup.captureCharFrame()
+    assert.match(widePlain, /Checks/)
+    assert.doesNotMatch(widePlain, /\bReceipt\b/)
+    assert.match(widePlain, /test · typecheck/)
+    assert.match(widePlain, /eslint failed \(3\)/)
+    assert.match(widePlain, /rechecked/)
+    assert.doesNotMatch(widePlain, /After:|Next:|\bDeps\b|\bFlow\b/)
+    assert.doesNotMatch(widePlain, /\uE0B6|\uE0B4/)
+    const metaBg = detailMetaBackdrop(theme(), nextMode)
+    for (const label of ["test · typecheck", "eslint failed (3)"]) {
+      const checksLine = setup.captureSpans().lines.find((line) => line.spans.some((item) => item.text.includes(label)))!
+      const span = checksLine.spans.find((item) => item.text.includes(label))!
+      assert.ok(span, `missing span for ${label}`)
+      assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${label} fg/bg AA`)
+      assert.ok(contrastRatio(span.bg, metaBg) >= 1.08, `${nextMode} ${label} pill/metaBg separation`)
+      // Icon cell inside the capsule must share the exact capsule background, never leaving a metaBg hole.
+      const iconChar = label.startsWith("test") ? "✓" : "!"
+      const iconSpan = checksLine.spans.find((item) => item.text.includes(iconChar))!
+      assert.ok(iconSpan, `missing fallback icon span for ${label}`)
+      assert.deepEqual(iconSpan.bg.toInts(), span.bg.toInts(), `${nextMode} ${label} icon bg matches pill bg`)
+    }
+    samples.push(`${nextMode} checks wide plain\n${widePlain}`)
+
+    // Kitty / WezTerm mode: rounded Powerline caps + pixel vector icons
+    setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true })
+    renderer.emit("capabilities")
+    await setup.flush()
+    const wideKitty = setup.captureCharFrame()
+    assert.match(wideKitty, /\uE0B6.*\uE0B4/)
+    const images: ImageRenderable[] = []
+    const walk = (node: unknown): void => {
+      if (!node || typeof node !== "object") return
+      if (node instanceof ImageRenderable) images.push(node)
+      for (const child of (node as { getChildren?: () => unknown[] }).getChildren?.() ?? []) walk(child)
+    }
+    walk(renderer.root)
+    assert.ok(images.length >= 3, `expected pixel icons for check-circle, wrench, refresh; got ${images.length}`)
+    samples.push(`${nextMode} checks wide kitty\n${wideKitty}`)
+
+    // Narrow page mode: Deps row appears (never Flow)
+    setWidth(70)
+    await setup.flush()
+    const narrowPage = setup.captureCharFrame()
+    assert.match(narrowPage, /Deps\s+After: model, edit, read, batch\s+·\s+Next: review/)
+    assert.doesNotMatch(narrowPage, /\bFlow\b/)
+    samples.push(`${nextMode} checks narrow page\n${narrowPage}`)
+  }
+  // Verified node with nudges hides rechecked
+  setWidth(150)
+  setRun((value) => ({
+    ...value,
+    nodes: value.nodes.map((item, idx) => idx === 1 ? { ...item, receipt: { status: "verified", checksPassed: ["test", "typecheck"], nudges: 1 } } : item),
+  }))
+  await setup.flush()
+  const verifiedFrame = setup.captureCharFrame()
+  assert.match(verifiedFrame, /Checks/)
+  assert.match(verifiedFrame, /test · typecheck/)
+  assert.doesNotMatch(verifiedFrame, /rechecked|nudge|eslint/)
+
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/inline-title-renderer-samples.txt`, samples.join("\n")) }
-  console.log("NODE_DETAILS_RENDER_PASS: reactive titles/theme/mode/width, base attributes, semantic colors, AA, OSC8 chunks, literal IDs, relations, narrow truncation, malformed input")
+  console.log("NODE_DETAILS_RENDER_PASS: reactive titles/theme/mode/width, base attributes, semantic colors, AA, OSC8 chunks, literal IDs, relations, narrow truncation, malformed input, checks pills")
 } finally {
   await setup.dispose()
 }

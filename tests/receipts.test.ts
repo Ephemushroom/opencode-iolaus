@@ -140,12 +140,24 @@ test("a post-edit passing test is verified; an unsupported or stale claim is unv
 test("latest verification resolves re-edits without hiding failures from other checkers or files", () => {
   const edited = record(1, "mutation", "patch", { summary: '["/p/a.ts","/p/b.ts"]' })
   const failed = record(2, "verify", "tsc", { ok: false, issueCount: 2, summary: edited.summary })
-  expect(evaluateReceipts([edited, failed], "")).toMatchObject({ status: "unverified", unresolvedVerifyIssues: 2 })
+  expect(evaluateReceipts([edited, failed], "")).toMatchObject({
+    status: "unverified",
+    unresolvedVerifyIssues: 2,
+    unresolvedVerifyDetails: [{ checker: "tsc", kind: "issues", count: 2 }],
+  })
   const reedited = record(3, "mutation", "edit"), passed = record(4, "verify", "tsc")
-  expect(evaluateReceipts([edited, failed, reedited, passed], "typecheck passed")).toMatchObject({ status: "unverified", unresolvedVerifyIssues: 2 })
+  expect(evaluateReceipts([edited, failed, reedited, passed], "typecheck passed")).toMatchObject({
+    status: "unverified",
+    unresolvedVerifyIssues: 2,
+    unresolvedVerifyDetails: [{ checker: "tsc", kind: "issues", count: 2 }],
+  })
   expect(evaluateReceipts([edited, failed, reedited, { ...passed, summary: edited.summary }], "typecheck passed")).toEqual({ status: "verified", mutatedFiles: ["/p/a.ts", "/p/b.ts"], checksPassed: ["typecheck"] })
   const lint = record(5, "verify", "eslint", { ok: false, issueCount: 1 })
-  expect(evaluateReceipts([edited, failed, reedited, passed, lint, record(6, "command", "typecheck")], "")).toMatchObject({ status: "unverified", unresolvedVerifyIssues: 1 })
+  expect(evaluateReceipts([edited, failed, reedited, passed, lint, record(6, "command", "typecheck")], "")).toMatchObject({
+    status: "unverified",
+    unresolvedVerifyIssues: 1,
+    unresolvedVerifyDetails: [{ checker: "eslint", kind: "issues", count: 1 }],
+  })
   expect(evaluateReceipts([edited, failed, reedited, passed, lint, record(6, "command", "typecheck"), record(7, "command", "lint")], "").status).toBe("verified")
 })
 
@@ -158,7 +170,28 @@ test.each(["tsc", "cargo", "eslint", "biome", "ruff"])("clean verify %s satisfie
 
 test("failed checker execution without diagnostics still remains unresolved and nudges explain the gaps", () => {
   const summary = evaluateReceipts([record(1, "mutation", "patch"), record(2, "verify", "tsc", { ok: false })], "Tests passed", 2)
-  expect(summary).toMatchObject({ status: "unverified", unresolvedVerifyIssues: 1, unverifiedClaims: ["test"], nudges: 2 })
+  expect(summary).toMatchObject({
+    status: "unverified",
+    unresolvedVerifyIssues: 1,
+    unresolvedVerifyDetails: [{ checker: "tsc", kind: "failed", count: 1 }],
+    unverifiedClaims: ["test"],
+    nudges: 2,
+  })
+  const grouped = evaluateReceipts([
+    record(1, "mutation", "edit", { summary: '["/p/a.ts"]' }),
+    record(2, "verify", "eslint", { ok: false, issueCount: 0, summary: '["/p/a.ts"]' }),
+    record(3, "mutation", "edit", { summary: '["/p/b.ts"]' }),
+    record(4, "verify", "eslint", { ok: false, issueCount: 0, summary: '["/p/b.ts"]' }),
+    record(5, "verify", "tsc", { ok: false, issueCount: 3, summary: '["/p/b.ts"]' }),
+  ], "")
+  expect(grouped).toMatchObject({
+    status: "unverified",
+    unresolvedVerifyIssues: 5,
+    unresolvedVerifyDetails: [
+      { checker: "eslint", kind: "failed", count: 2 },
+      { checker: "tsc", kind: "issues", count: 3 },
+    ],
+  })
   const nudge = buildClaimReceiptNudge(summary)
   expect(nudge).toContain("<iolaus-claim-receipt>")
   expect(nudge).toContain("test")

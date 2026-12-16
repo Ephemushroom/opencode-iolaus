@@ -569,6 +569,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
           checksPassed: ["typecheck"],
           unverifiedClaims: ["test"],
           unresolvedVerifyIssues: 2,
+          unresolvedVerifyDetails: [{ checker: "eslint", kind: "failed", count: 2 }],
           nudges: 1,
         },
       },
@@ -630,6 +631,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
       checksPassed: ["typecheck"],
       unverifiedClaims: ["test"],
       unresolvedVerifyIssues: 2,
+      unresolvedVerifyDetails: [{ checker: "eslint", kind: "failed", count: 2 }],
       nudges: 1,
     })
     expect(completedView.receipt).not.toHaveProperty("mutatedFiles")
@@ -641,6 +643,7 @@ test("RPC details project sessionReusedFrom and receipt without emitting undefin
     expect(minimalView.receipt).toStrictEqual({ status: "verified", checksPassed: ["test", "typecheck"] })
     expect(minimalView.receipt).not.toHaveProperty("unverifiedClaims")
     expect(minimalView.receipt).not.toHaveProperty("unresolvedVerifyIssues")
+    expect(minimalView.receipt).not.toHaveProperty("unresolvedVerifyDetails")
     expect(minimalView.receipt).not.toHaveProperty("nudges")
 
     expect(activeView.sessionReusedFrom).toStrictEqual({

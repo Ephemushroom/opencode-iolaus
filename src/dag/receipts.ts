@@ -25,12 +25,19 @@ export type ReceiptEntry = Omit<ReceiptRecord, "id" | "createdAt" | "issueCount"
   readonly issueCount?: number
 }
 
+export interface UnresolvedVerifyDetail {
+  readonly checker: string
+  readonly kind: "failed" | "issues"
+  readonly count: number
+}
+
 export interface NodeReceiptSummary {
   readonly status: "clean" | "verified" | "unverified"
   readonly mutatedFiles: readonly string[]
   readonly checksPassed: readonly string[]
   readonly unverifiedClaims?: readonly string[]
   readonly unresolvedVerifyIssues?: number
+  readonly unresolvedVerifyDetails?: readonly UnresolvedVerifyDetail[]
   readonly nudges?: number
 }
 
@@ -159,13 +166,25 @@ export function evaluateReceipts(records: readonly ReceiptRecord[], replyText: s
     if (category && ordered.some((command) => command.kind === "command" && command.id > record.id && command.ok && command.issueCount === 0 && command.category === category)) continue
     unresolved.set(record.id, record)
   }
-  const unresolvedVerifyIssues = [...unresolved.values()].reduce((count, record) => count + Math.max(1, record.issueCount), 0)
+  const unresolvedRecords = [...unresolved.values()]
+  const unresolvedVerifyIssues = unresolvedRecords.reduce((count, record) => count + Math.max(1, record.issueCount), 0)
+  const groupedDetails = new Map<string, { checker: string; kind: "failed" | "issues"; count: number }>()
+  for (const record of unresolvedRecords) {
+    const kind = record.issueCount > 0 ? "issues" : "failed"
+    const key = `${record.category}\0${kind}`
+    const existing = groupedDetails.get(key)
+    const delta = record.issueCount > 0 ? record.issueCount : 1
+    if (existing) existing.count += delta
+    else groupedDetails.set(key, { checker: record.category, kind, count: delta })
+  }
+  const unresolvedVerifyDetails: readonly UnresolvedVerifyDetail[] = [...groupedDetails.values()]
   const unverifiedClaims = detectPassedClaims(replyText).filter((category) => !checksPassed.includes(category))
   return {
     status: unverifiedClaims.length || unresolvedVerifyIssues ? "unverified" : "verified",
     ...base,
     ...(unverifiedClaims.length ? { unverifiedClaims } : {}),
     ...(unresolvedVerifyIssues ? { unresolvedVerifyIssues } : {}),
+    ...(unresolvedVerifyDetails.length ? { unresolvedVerifyDetails } : {}),
   }
 }
 

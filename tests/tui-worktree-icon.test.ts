@@ -28,6 +28,9 @@ const EXPECTED_FALLBACKS: readonly (readonly [WorktreeIconKind, string])[] = [
   ["commit", "○"],
   ["error", "×"],
   ["help", "?"],
+  ["check-circle", "✓"],
+  ["wrench", "!"],
+  ["refresh", "↻"],
 ]
 
 const ALL_KINDS = EXPECTED_FALLBACKS.map(([kind]) => kind)

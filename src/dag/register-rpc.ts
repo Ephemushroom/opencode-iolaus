@@ -149,6 +149,7 @@ function projectReceipt(node: DagNodeRecord): NodeView["receipt"] {
     checksPassed: [...receipt.checksPassed],
     ...(receipt.unverifiedClaims?.length ? { unverifiedClaims: [...receipt.unverifiedClaims] } : {}),
     ...(receipt.unresolvedVerifyIssues ? { unresolvedVerifyIssues: receipt.unresolvedVerifyIssues } : {}),
+    ...(receipt.unresolvedVerifyDetails?.length ? { unresolvedVerifyDetails: receipt.unresolvedVerifyDetails.map((detail) => ({ ...detail })) } : {}),
     ...(receipt.nudges ? { nudges: receipt.nudges } : {}),
   }
 }
