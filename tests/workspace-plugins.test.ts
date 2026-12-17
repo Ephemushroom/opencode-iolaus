@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { managePlugins, pluginFiles, type PluginID } from "../src/workspace/plugins"
 
-const all: PluginID[] = ["tasknotes", "homepage", "dataview"]
+const all: PluginID[] = ["tasknotes", "homepage", "dataview", "templater-obsidian", "obsidian-icon-folder", "obsidian-charts"]
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
 
@@ -22,7 +22,7 @@ function fixture(afterInstall?: (file: string) => void) {
   const path = (id: string, file = "data.json") => join(root, ".obsidian/plugins", id, file)
   const installed = new Set<string>(), enabled = new Set<string>()
   const mutations: string[][] = []
-  const replies: Record<string, string> = { vault: root, version: "1.13.1", "plugins:restrict": "Restricted mode: off" }
+  const replies: Record<string, string> = { vault: root, version: "1.13.1", "plugins:restrict": "Restricted mode: off", eval: "=> [false,false,false]" }
   function install(id: string, version = "5.2.0") {
     installed.add(id)
     writeFileSync(path(id, "manifest.json"), JSON.stringify({ id, version }))
@@ -38,7 +38,7 @@ function fixture(afterInstall?: (file: string) => void) {
     mutations.push([command, ...args])
     const id = args[0].slice(3)
     if (command === "plugin:install") {
-      install(id, id === "templater-obsidian" ? "2.27.0" : "5.2.0")
+      install(id, id === "templater-obsidian" ? "2.27.0" : id === "obsidian-charts" ? "3.9.0" : "5.2.0")
       afterInstall?.(path(id))
     }
     else if (command === "plugin:enable") enabled.add(id)
@@ -59,6 +59,23 @@ test("only selected fresh settings; TaskNotes creates its native defaults, no ex
   expect(tasks.customStatuses.map((row: { value: string }) => row.value)).toEqual(["inbox", "backlog", "ready", "in-progress", "blocked", "review", "done", "cancelled", "open"])
   expect(data("homepage").homepages["Main Homepage"]).toMatchObject({ value: "Home.md", openMode: "Keep open notes", commands: [] })
   expect(data("dataview")).toEqual({ enableDataviewJs: false, enableInlineDataviewJs: false })
+})
+
+test("Charts honors existing color preferences and verifies installation last", () => {
+  const id = "obsidian-charts"
+  for (const data of ['{"themeable":false}', '{}']) {
+    const f = fixture()
+    writeFileSync(f.path(id), data)
+    expect(f.run(false)).toContain(`${id}: not installed; settings OK`)
+    expect(f.mutations).toEqual([])
+    expect(f.run()).toContain(`${id}: enabled (3.9.0)`)
+    f.run(true, [id])
+    expect(f.mutations).toEqual(all.flatMap(name => [["plugin:install", `id=${name}`], ["plugin:enable", `id=${name}`, "filter=community"]]))
+    expect(readFileSync(f.path(id), "utf8")).toBe(data)
+  }
+  const partial = fixture(file => { if (file.includes(id)) writeFileSync(file, "{}") })
+  expect(() => partial.run()).toThrow("settings changed during installation")
+  expect([...partial.enabled]).toEqual(all.slice(0, -1))
 })
 
 test("preflight refuses remapped task history and time tracking fields without editing settings", () => {

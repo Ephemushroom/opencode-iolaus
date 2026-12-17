@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
-import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process"
+import { readdirSync, statSync } from "node:fs"
+import { weeklyPage, weeklyWorker } from "../tests/fixtures/weekly-worker.ts"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -264,6 +266,34 @@ try {
     const request = await until(() => captured?.name === name && captured, name)
     assert.ok(request.all.includes(`Request for /${name}: QA_WORKSPACE_ARGUMENT`))
     checks.push({ name: `project /${name} argument expansion`, verdict: "PASS", session })
+    if (name !== "weekly") continue
+    const fingerprint = () => hash(JSON.stringify([...readdirSync(project, { recursive: true, encoding: "utf8" })
+      .filter(path => !path.startsWith(".git/")).sort().map(path => [path, statSync(join(project, path)).isFile() ? digest(join(project, path)) : "dir"]),
+      digest(join(config, "opencode/opencode.json")), digest(join(iolaus, "iolaus.json"))]))
+    const baseline = fingerprint()
+    const worker = await weeklyWorker(url => weeklyPage(url, [{ id: 88, project: "fixture", created_at: "2025-01-02T12:00Z",
+      completed: "org/shop#88 refactor; PR checks passed; dev CI failed", title: "org/shop#88 paired evaluation" }]))
+    try {
+      for (const [step, text] of [["unconfirmed", "evidence"], ["confirmed", "evidence --project fixture"], ["withdrawn", "evidence without memory"], ["new-session", "progress"]]) {
+        active = `weekly-${step}`; captured = undefined
+        const target = step === "new-session" ? (await override.api("POST", "/api/session", { agent: "sisyphus", location: { directory: project } })).data.id : session
+        await override.api("POST", `/api/session/${target}/command`, { name, text })
+        await override.api("POST", `/api/experimental/session/${target}/wait`)
+        const expanded = await until(() => captured?.name === active && captured, active)
+        assert.ok(expanded.all.includes(`Request for /weekly: ${text}`))
+        const count = worker.requests.length
+        // The mock has no reasoning or tools. Exercise the corresponding explicit argv separately.
+        const args = step === "confirmed" ? ["--project", "fixture"] : []
+        const output = await new Promise((done, fail) => execFile(process.execPath, [helper, "weekly", "evidence", "2025-W01", ...args],
+          { cwd: project, env: { ...env, IOLAUS_WEEKLY_WORKER: worker.origin } }, (error, stdout) => error ? fail(error) : done(stdout)))
+        assert.equal(worker.requests.length - count, args.length ? 2 : 0)
+        assert.ok(worker.requests.every(url => url.searchParams.get("project") === "fixture"))
+        assert.match(output, args.length ? /dev CI failed/ : /disabled/)
+        if (args.length) { assert.match(output, /PR checks passed/); assert.equal(output.match(/org\/shop#88 →/g)?.length, 1) }
+        assert.equal(fingerprint(), baseline)
+        checks.push({ name: active, verdict: "PASS", session: target, requests: worker.requests.length - count, workspaceAndConfig: baseline })
+      }
+    } finally { await worker.close() }
   }
   const selected = registry.find((skill) => skill.id === "homerepo")
   assert.equal(selected.content.trim(), "USER_HOMEREPO_OVERRIDE")

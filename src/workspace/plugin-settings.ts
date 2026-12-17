@@ -33,6 +33,7 @@ export const sidebarIcons = {
 // Keep data.json authoritative rather than importing another collection's mappings.
 export const settings = {
   ...themeSettings,
+  "obsidian-charts": { themeable: true },
   "obsidian-icon-folder": { settings: { migrated: 6, lucideIconPackType: "native", fontSize: 16 } },
   "templater-obsidian": {
     data_version: 2,

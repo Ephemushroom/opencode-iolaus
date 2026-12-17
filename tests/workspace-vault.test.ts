@@ -20,6 +20,30 @@ function fixture() {
 }
 afterEach(() => { for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true }) })
 
+test("Charts alone prepares settings and a readable trend without activation or overwrites", () => {
+  const { root, run, read } = fixture()
+  const args = ["init", "reports", "--profile", "custom", "--plugins", "obsidian-charts"]
+  const file = ".obsidian/plugins/obsidian-charts/data.json"
+  expect(run("init")).not.toContain(file)
+  expect(run("init", "--theme", "minimal")).not.toContain(file)
+  expect(JSON.parse(run(...args, "--show", file))).toEqual({ themeable: true })
+  expect(readdirSync(root)).toEqual([])
+  run(...args, "--apply")
+  expect(readdirSync(join(root, ".obsidian/plugins"))).toEqual(["obsidian-charts"])
+  expect(readdirSync(join(root, ".obsidian/plugins/obsidian-charts"))).toEqual(["data.json"])
+  expect(readdirSync(join(root, ".obsidian"))).not.toContain("community-plugins.json")
+  const trend = "templates/native/Weekly-Trend.md"
+  expect(read(trend)).toContain("| 40 | 80 |\n^weekly-trend")
+  expect(read(trend)).toContain("id: weekly-trend\nlayout: rows")
+  expect(read("Home.md")).toContain("Weekly-Trend")
+  for (const marker of " /x->?!") expect(read("templates/native/Weekly-Checklist.md")).toContain(`- [${marker}] `)
+  writeFileSync(join(root, file), '{"themeable":false}')
+  writeFileSync(join(root, trend), "keep")
+  run(...args, "--apply", "--merge-settings")
+  expect(read(file)).toBe('{"themeable":false}')
+  expect(read(trend)).toBe("keep")
+})
+
 test("optional Obsidian queries pin the vault, reject other roots and check actual table membership", () => {
   const { root, run } = fixture()
   run("init", "tasks", "--apply")
@@ -89,7 +113,7 @@ test("CLI edits preserve human notes, detect external drift and keep report snap
 test("offline profiles generate only requested settings, views and DQL; existing customizations survive", () => {
   const { root, read, run } = fixture()
   const recommended = ["init", "--profile", "recommended"]
-  expect(run(...recommended)).toContain("Selected: tasknotes, homepage, dataview, templater-obsidian")
+  expect(run(...recommended)).toContain("Selected: tasknotes, homepage, dataview, templater-obsidian, obsidian-icon-folder, obsidian-charts.")
   expect(readdirSync(root)).toEqual([])
   expect(() => run("init", "--profile", "custom", "--plugins", "homepage,other", "--apply")).toThrow()
   expect(() => run("init", "--plugins", "dataview", "--apply")).toThrow()
@@ -178,7 +202,8 @@ test("Minimal is independent from the integration profile; only portable fonts c
   expect(read("Home.md")).toContain("[wide, table-100]")
   expect(read("templates/native/Knowledge.md")).not.toContain("cssclasses")
   expect(read(".obsidian/plugins/obsidian-minimal-settings/data.json")).toContain("minimal-default-dark")
-  expect(readdirSync(join(root, ".obsidian/plugins"))).toHaveLength(7)
+  expect(readdirSync(join(root, ".obsidian/plugins"))).toHaveLength(8)
+  expect(read("views/Insights.md")).toContain("Weekly-Trend")
   expect(source.read(appearance)).toEqual(raw)
   expect(run(...flags, "--fonts-from", source.root, "--merge-settings")).not.toContain("add missing keys")
 })
