@@ -109,6 +109,7 @@ test("all 20 roles follow the capability permission matrix", async () => {
     expect(rules.slice(-own.length)).toEqual(own)
     expect(capabilityProfile(id)).toBe(profile)
     expect(delegationContractFor(id)).toBe(delegation)
+    for (const action of ["opencode_session_create", "opencode_session_prompt"]) expect(evaluate(action, "*", rules)).toBe("deny")
     for (const [action, allowed] of [["edit", edit], ["shell", shell], ["subagent", subagent], [FLOW_PERMISSION, flow], ["gh", gh], [SESSION_INTERRUPT_TOOL, interrupt], ...GOAL_TOOL_NAMES.map((tool) => [tool, id === "hephaestus"] as const)] as const) {
       expect({ id, action, effect: evaluate(action, "*", rules) }).toEqual({ id, action, effect: allowed ? "allow" : "deny" })
     }
@@ -454,6 +455,11 @@ test("mode requires explicit marker and resets with the next user request", asyn
   const { modeDagInstruction } = await import("../src/prompts/modes/mode-dag")
   const ultraworkSystem = `${renderMode("ultrawork", "openai/gpt-5.5")}\n\n${modeDagInstruction("ultrawork")}`
   expect(event.system.at(-1)?.text).toBe(ultraworkSystem)
+  const forwarded = context("build")
+  forwarded.messages = [...event.messages, { role: "user", content: [{ type: "text", text: "/team work" }], metadata: { sessionOrigin: { sessionID: "ses_source" } } }]
+  const original = structuredClone(forwarded)
+  await Effect.runPromise(composeContext(forwarded, catalogs, parseOptions({})))
+  expect(forwarded).toEqual(original)
   const wake = context("build")
   wake.messages = [...event.messages, {
     role: "user", content: [{ type: "text", text: "Iolaus Flow notice: The run completed." }],

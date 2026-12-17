@@ -90,7 +90,16 @@ const server = http.createServer(async (req, res) => {
      const messageText = JSON.stringify((body.input ?? []).filter((item) => item?.type === "message" && item.role === "user").at(-1) ?? "")
      const childNode = active.dag ? (messageText.match(/IOLAUS_DAG_NODE(?:_([A-Z]+))?/) ?? undefined) : undefined
      let text = "IOLAUS_QA_DONE"
-     if (active.template === "ultrawork" && messageText.includes("Inspect the work and review history across rounds")) {
+     if (active.cross && tools.length) {
+       const first = JSON.stringify(body.input.find(item => item.role === "user"))
+       const outputs = body.input.filter(item => /^(function|custom_tool)_call_output$/.test(item.type))
+       const child = first.includes("QA_GENERAL_CHILD")
+       if (first.includes("QA_GENERAL_LEAF")) text = "QA_LEAF_OK"
+       else if (!outputs.length) call = { name: "execute", args: { code: sessionProbe(active.agent === "build") } }
+       else if (active.agent === "sisyphus" && outputs.length === 1 && tools.includes("subagent")) {
+         call = { name: "subagent", args: { agent: "general", description: "Nested general check", prompt: child ? "QA_GENERAL_LEAF" : "QA_GENERAL_CHILD" } }
+       }
+     } else if (active.template === "ultrawork" && messageText.includes("Inspect the work and review history across rounds")) {
        text = "Focus the final fix on scenario 3 evidence.\nDECISION: CONTINUE"
      } else if (active.template === "ultrawork" && messageText.includes("<iolaus-review-verdict>")) {
        // Scripted loop: rounds 1 and 2 fail, round 3 passes.
@@ -161,6 +170,13 @@ const server = http.createServer(async (req, res) => {
              ? flowCommand({ action: "create", definition: { name: "QA momus", maxParallel: 1, nodes: [
                  { id: "node", agent: "momus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE_MOMUS Review this diff for correctness; there is no plan involved:\ndiff --git a/src/a.ts b/src/a.ts\n+const x = 1\n+export default x", dependsOn: [] } ] } })
               : flowCommand({ action: "create", definition: { name: "QA DAG", maxParallel: 1, stages: [{ id: "node", agent: "sisyphus", model: "openai/gpt-5.5", prompt: "IOLAUS_DAG_NODE" }], gate: "Accept DSL result?" } })
+       if (call?.name === "execute") {
+         call.args.code = `const paths = search({ namespace: "flow" }).items.map(item => item.path);
+           for (const method of ["start", "template", "amend", "snapshot", "node"]) {
+             if (!paths.includes("tools.flow." + method)) throw new Error("Missing Flow method: " + method);
+           }
+           ${call.args.code}`
+       }
      } else if ((active.astGrep || active.code) && tools.includes("execute")) {
        const outputs = (body.input ?? []).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type))
        // Remote MCP servers connect asynchronously after startup; retry until their tools are in the catalog.
@@ -170,7 +186,7 @@ const server = http.createServer(async (req, res) => {
      } else if (active.verify && (tools.includes("patch") || tools.includes("edit"))) {
        // GPT model IDs get apply_patch (`patch`) instead of edit/write; drive whichever the host offers.
        const done = (body.input ?? []).some((item) => /^(function|custom_tool)_call_output$/.test(item?.type))
-       const replacement = "const x: number = \"one\" // changed as requested by the user"
+       const replacement = ['const x: number = "one"', "changed as requested by the user"].join(" // ")
        call = done ? undefined : tools.includes("patch")
          ? { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: src/a.ts\n@@\n-const x = 1\n+${replacement}\n*** End Patch` } }
          : { name: "edit", args: { filePath: "src/a.ts", oldString: "const x = 1", newString: replacement } }
@@ -184,9 +200,17 @@ const server = http.createServer(async (req, res) => {
   } catch (error) { errors.push(String(error)); res.writeHead(500).end("mock error") }
 })
 const TSC_BIN = join(root, "node_modules", ".bin", "tsc")
+// IOLAUS_QA_ONLY=native,cross-session,fanin. No create prompt; prompt attempts only name a nonexistent session.
+const sessionProbe = (native) => `
+  const paths = search({ namespace: "opencode", limit: 100 }).items.map(i => i.path)
+  const result = { paths, keys: Object.keys(tools.opencode?.session ?? {}) }
+  try { result.created = (await tools.opencode.session.create({ title: "Empty QA control" })).sessionID }
+  catch (e) { result.createError = String(e) }
+  ${native ? "" : `try { result.delivered = await tools.opencode.session.prompt({ sessionID: "ses_nonexistentqa", text: "QA" }) }
+  catch (e) { result.promptError = String(e) }`}
+  return result`
 const IOLAUS_AGENT_IDS = new Set(["sisyphus", "hephaestus", "prometheus", "atlas", "sisyphus-junior", "oracle", "librarian", "explore", "metis", "momus", "multimodal-looker"])
 let GH_TOKEN
-try { GH_TOKEN = execFileSync("gh", ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined } catch {}
 const AST_GREP_FIXTURE = "console.log(add(1, 2))\nconsole.log(\"hello\")\nconst x = 1\n"
 let after
 try {
@@ -197,6 +221,9 @@ try {
   const DEFAULT_MODELS = { agents: Object.fromEntries(["sisyphus", "hephaestus", "prometheus", "atlas", "sisyphus-junior", "oracle", "librarian", "explore", "metis", "momus", "multimodal-looker"].map((name) => [name, "openai/gpt-5.5"])),
     categories: Object.fromEntries(["visual-engineering", "ultrabrain", "deep-low", "deep-high", "artistry", "quick", "unspecified-low", "unspecified-high", "writing"].map((name) => [name, "openai/gpt-5.5"])) }
   for (const scenario of [
+    ...["build", "sisyphus", "prometheus", "atlas", "explore", "quick", "momus"].map(agent => ({
+      name: `cross-${agent}`, enabled: true, agent, agentPermissions: true, cross: true, ghOption: false,
+    })),
     { name: "native", enabled: true, agent: "build", nativeRead: true },
     { name: "agent", enabled: true, agent: "sisyphus", nativeRead: true },
     { name: "disabled", enabled: false, agent: "build", nativeRead: true },
@@ -218,11 +245,11 @@ try {
      // (general review mode) instead of rejecting for missing input, and must carry the Iolaus `.iolaus/plans` layout.
      { name: "momus", enabled: true, agent: "build", dag: true, momus: true },
      { name: "astgrep-explore", enabled: true, agent: "explore", agentPermissions: true,
-       astGrep: 'const r = await tools.ast_grep.search({ pattern: "console.log($A)", language: "typescript", paths: ["src"] }); return { ok: r.ok, count: r.matches.length, lines: r.matches.map((m) => m.path + ":" + m.range.start.line), first: r.matches[0].metavariables.single.A }' },
+       astGrep: 'const r = await tools.ast_grep.search({ pattern: "console.log($A)", language: "typescript", paths: ["src"] }); return { tools: Object.keys(tools.ast_grep).sort(), ok: r.ok, count: r.matches.length, lines: r.matches.map((m) => m.path + ":" + m.range.start.line), first: r.matches[0].metavariables.single.A }' },
      { name: "astgrep-rewrite", enabled: true, agent: "build",
        astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { ok: r.ok, applied: r.applied, planned: r.counts ? r.counts.plannedMatches : null, code: r.error ? r.error.code : null }' },
      { name: "astgrep-deny", enabled: true, agent: "prometheus", agentPermissions: true,
-       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { ok: r.ok, applied: r.applied === true, code: r.error ? r.error.code : null }' },
+       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { tools: Object.keys(tools.ast_grep).sort(), ok: r.ok, applied: r.applied === true, code: r.error ? r.error.code : null }' },
      { name: "user-prometheus", enabled: true, agent: "prometheus", userOwned: true, agentPermissions: true,
        astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { applied: r.applied === true, code: r.error?.code, message: r.error?.message }' },
      { name: "planner-adr", enabled: true, agent: "prometheus", agentPermissions: true,
@@ -243,13 +270,16 @@ try {
      { name: "verify-edit", enabled: true, agent: "sisyphus", verify: "tsc" },
      { name: "verify-off", enabled: true, agent: "sisyphus", verify: "off", verifyOption: false },
   ]) {
-    if (only && !only.has(scenario.name)) continue
+    if (only && !only.has(scenario.name) && !(scenario.cross && only.has("cross-session"))) continue
     active = scenario
     const home = join(sandbox, scenario.name, "home"), project = join(home, "project")
     mkdirSync(project, { recursive: true })
     const config = join(sandbox, scenario.name, "config")
     mkdirSync(join(config, "opencode"), { recursive: true })
     const trace = join(evidence, `${scenario.name}-trace.ndjson`)
+    if (scenario.gh && !GH_TOKEN) {
+      try { GH_TOKEN = execFileSync("gh", ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined } catch {}
+    }
     const env = { PATH: process.env.PATH, TMPDIR: sandbox, HOME: home, USERPROFILE: home, PWD: project,
       XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(home,"data"), XDG_CACHE_HOME: join(home,"cache"), XDG_STATE_HOME: join(home,"state"),
       OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1", IOLAUS_TRACE: trace, OPENAI_API_KEY: "fake-key",
@@ -266,6 +296,7 @@ try {
     env.IOLAUS_HOME = iolausHome
     writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: scenario.enabled, mcps: scenario.mcps ?? [], ...(scenario.ghOption === undefined ? {} : { gh: scenario.ghOption }), ...(scenario.verifyOption === undefined ? {} : { verify: scenario.verifyOption }), models: scenario.models ?? DEFAULT_MODELS, ...(scenario.concurrency ? { background_task: { defaultConcurrency: scenario.concurrency } } : {}) }))
     const settings = { plugins: [{ package: join(root,"dist") }],
+      ...(scenario.cross ? { experimental: { subagent_depth: 2 } } : {}),
       model: "openai/gpt-5.5", default_agent: "build", ...(scenario.agentPermissions ? {} : { permissions: [{ action: "*", resource: "*", effect: "allow" }] }),
       provider: { openai: { options: { apiKey: "fake-key", baseURL: mockURL }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }
     if (scenario.userOwned) settings.agents = { prometheus: {
@@ -291,7 +322,7 @@ try {
     }
     const fixture = { project, env }
     writeFileSync(join(evidence, `${scenario.name}-isolation.json`), JSON.stringify({ project, env: Object.fromEntries(Object.entries(env).filter(([k]) => k !== "PATH" && k !== "OPENAI_API_KEY" && k !== "GH_TOKEN")), ghTokenPassed: Boolean(env.GH_TOKEN) },null,2))
-    if (scenario.name === "native") {
+    if ((scenario.name === "native" || scenario.cross) && !hostVersion) {
        // The host updates often: accept any release on the plugin SDK's major line that is not older than the SDK pin.
        await check("host version", async () => {
          const r = await run("version", ["--version"], fixture); assert.equal(r.code,0)
@@ -317,7 +348,7 @@ try {
       assert.ok(traces.some((t) => t.event === "iolaus.loaded" && t.enabled === scenario.enabled), "Plugin did not load")
        // /ultrawork and /hyperplan switch the session to their owning agent (Sisyphus, Prometheus), which then renders.
        const owned = scenario.mode === "ultrawork" || scenario.mode === "hyperplan"
-       assert.equal(traces.some((t) => t.event === "iolaus.agent.rendered"), (!scenario.userOwned && IOLAUS_AGENT_IDS.has(scenario.agent)) || owned || (Boolean(scenario.dag) && scenario.template !== "unavailable"))
+       assert.equal(traces.some((t) => t.event === "iolaus.agent.rendered"), (!scenario.userOwned && (IOLAUS_AGENT_IDS.has(scenario.agent) || scenario.agent === "quick")) || owned || (Boolean(scenario.dag) && scenario.template !== "unavailable"))
        if (owned && scenario.enabled) assert.ok(traces.some((t) => t.event === "iolaus.command.agent" && t.to === (scenario.mode === "ultrawork" ? "sisyphus" : "prometheus") && t.ok), "mode command did not switch to its owning agent")
        if (scenario.enabled) {
          // Display names drop the namespace; ids keep it; the host's own Explore keeps ours distinguishable.
@@ -347,14 +378,39 @@ try {
        }
       const captured = requests.filter((r) => r.scenario === scenario.name)
       assert.ok(captured.length)
+      if (scenario.cross) {
+        const owner = captured.find(r => r.tools.includes("execute"))
+        assert.ok(owner, "missing Code Mode control")
+        const outputs = captured.flatMap(r => JSON.parse(r.input).filter(item => /^(function|custom_tool)_call_output$/.test(item.type)).map(item => String(item.output)))
+        const probe = JSON.parse(outputs[0])
+        const native = scenario.agent === "build"
+        for (const method of ["create", "prompt"]) {
+          assert.equal(probe.paths.includes(`tools.opencode.session.${method}`), native)
+          assert.equal(probe.keys.includes(method), native)
+          assert.ok(captured.every(r => !r.tools.includes(`opencode_session_${method}`)))
+          if (!native) {
+            assert.ok(!owner.instructions.includes(`tools.opencode.session.${method}(`))
+            assert.match(probe[`${method}Error`], /not a function|undefined|Unknown tool/i)
+          }
+        }
+        if (native) assert.match(probe.created, /^ses_/)
+        if (scenario.agent === "sisyphus") {
+          const child = outputs.find(output => output.includes("[iolaus session]"))
+          const denied = JSON.parse(child)
+          for (const method of ["create", "prompt"]) assert.match(denied[`${method}Error`], /verified native caller ancestry/)
+          assert.ok(traces.some(t => t.event === "iolaus.subagent.observed" && t.agent === "general" && t.nested))
+          assert.ok(captured.some(r => r.input.includes("QA_LEAF_OK")), "nested general did not return")
+        }
+      }
        assert.ok(captured.every((r) => !r.tools.some((t) => ["task","workflow","hashline_edit","background_output","todowrite","iolaus_dag"].includes(t) || t?.startsWith("team_"))))
         assert.ok(captured.every((record) => !record.tools.includes("iolaus_flow")), "legacy Flow tool was exposed")
         if (scenario.dag) {
           const owner = captured.find((record) => record.tools.includes("flow_inspect") && record.tools.includes("flow_control"))
           assert.ok(owner, "native Flow tools were not exposed")
           const catalog = owner.instructions.slice(owner.instructions.indexOf("# Code Mode"))
-          assert.match(catalog, /- flow \(5 tools, 3 shown\)/)
+          assert.match(catalog, /^- flow\b/m)
           for (const method of ["start", "template", "amend"]) assert.ok(catalog.includes(`tools.flow.${method}(`), `missing pinned ${method}`)
+          for (const method of ["snapshot", "node"]) assert.ok(!catalog.includes(`tools.flow.${method}(`), `unexpected pinned ${method}`)
         }
        // Sisyphus lists the specialists with OMO's prompt metadata, so their delegation triggers reach its prompt; the native agent's prompt has none.
        if (scenario.name === "agent") {
@@ -389,7 +445,7 @@ try {
          const calls = traces.filter((t) => t.event === "iolaus.ast_grep.call")
          const source = readFileSync(join(fixture.project, "src", "a.ts"), "utf8")
          if (scenario.name === "astgrep-explore") {
-            assert.match(catalog, /- ast_grep \(2 tools(?:, \d+ shown)?\)/, "read-only explore must see only search and scan")
+           assert.deepEqual(JSON.parse(out).tools, ["scan", "search"])
            assert.ok(!catalog.includes("tools.ast_grep.rewrite("), "read-only explore must not see ast_grep.rewrite")
            assert.match(out, /"count": 2/, `structured search result missing: ${out}`)
            assert.ok(out.includes("src/a.ts:1") && out.includes("src/a.ts:2"), `match locations missing: ${out}`)
@@ -411,7 +467,7 @@ try {
            assert.equal(readFileSync(join(project, "src/docs/adr/example.ts"), "utf8"), "logger.info(1)\n")
          }
          if (scenario.name === "astgrep-deny") {
-           assert.match(catalog, /- ast_grep \(3 tools/, "prometheus may edit plans, so rewrite stays visible")
+           assert.deepEqual(JSON.parse(out).tools, ["rewrite", "scan", "search"])
            assert.ok(catalog.includes("tools.ast_grep.rewrite("), "pinned rewrite signature missing for a writer")
            assert.match(out, /"code": "PERMISSION_DENIED"/, `planner write outside plans was not denied: ${out}`)
            assert.equal(source, AST_GREP_FIXTURE, "denied rewrite modified the file")
@@ -440,7 +496,7 @@ try {
          }
          if (scenario.name === "gh-librarian") {
            assert.ok(traces.some((t) => t.event === "iolaus.gh.registered" && t.authenticated), "gh tools were not registered")
-           assert.match(catalog, /- gh \(12 tools/, `gh namespace missing from librarian catalog: ${catalog.slice(0, 400)}`)
+           assert.match(catalog, /^- gh\b/m, `gh namespace missing from librarian catalog: ${catalog.slice(0, 400)}`)
            assert.match(out, /"name": "cli"/, `gh.repo did not return cli/cli: ${out}`)
            assert.match(out, /"cloned": true/, `gh.clone failed: ${out}`)
            assert.match(out, /"cloneRead": true/, `realpath clone search was denied: ${out}`)
@@ -455,7 +511,7 @@ try {
            assert.ok(traces.filter((t) => t.event === "iolaus.gh.call" && t.ok).map((t) => t.tool).includes("clone"), "gh.call trace missing")
          }
          if (scenario.name === "gh-explore") {
-           assert.ok(catalog.includes("- gh ("), "read-only explore lacks the gh namespace")
+           assert.match(catalog, /^- gh\b/m, "read-only explore lacks the gh namespace")
            assert.match(out, /"name": "cli"/, `explore could not call gh.repo: ${out}`)
            assert.ok(traces.some((t) => t.event === "iolaus.gh.call" && t.agent === "explore" && t.tool === "repo" && t.ok), "gh.repo did not run for explore")
          }
@@ -590,7 +646,7 @@ try {
         const offered = captured.find((r) => r.tools.length)?.tools ?? []
         assert.ok(offered.includes("shell") && offered.includes("read"), `explore lacks shell/read: ${offered}`)
          for (const denied of ["edit", "write", "patch", "subagent", "flow_inspect", "flow_control", "iolaus_flow"]) assert.ok(!offered.includes(denied), `explore was offered ${denied}: ${offered}`)
-         for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /- flow \(/)
+         for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /^- flow\b/m)
         const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output)))
         assert.ok(outputs.some((o) => o.includes("fixture.txt") && o.includes("git version")), `shell output missing: ${outputs}`)
       }
@@ -599,7 +655,7 @@ try {
         assert.ok(offered.includes("read"), `looker lacks read: ${offered}`)
         for (const denied of ["shell", "edit", "write", "patch", "grep", "subagent", "execute"]) assert.ok(!offered.includes(denied), `looker was offered ${denied}: ${offered}`)
         assert.ok(traces.some((t) => t.event === "iolaus.gh.registered" && t.authenticated), "negative gh test requires registered gh tools")
-        for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /- gh \(|tools\.gh\./)
+        for (const record of captured) assert.doesNotMatch(record.instructions.slice(record.instructions.indexOf("# Code Mode")), /^- gh\b|tools\.gh\./m)
         assert.ok(!traces.some((t) => t.event === "iolaus.gh.call"), "media reader executed gh")
       }
       if (scenario.nativeRead) assert.ok(captured.some((r) => r.input.includes("IOLAUS_QA_NATIVE_READ_RESULT")), "Native read result missing")

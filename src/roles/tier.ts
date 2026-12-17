@@ -21,6 +21,23 @@ export interface TierSource {
   readonly native: boolean
 }
 
+/** Independent session tools bypass subagent admission. Both endpoints must be native all the way to the root. */
+export function nativeSessionTree(id: unknown, get: (id: string) => Effect.Effect<TierSession | undefined>, hasRole: (id: string) => boolean) {
+  return Effect.gen(function* () {
+    const seen = new Set<string>()
+    for (let depth = 0; depth <= 8; depth++) {
+      if (typeof id !== "string" || !id.trim() || seen.has(id) || hasRole(id)) return false
+      seen.add(id)
+      const session = yield* get(id)
+      if (typeof session?.agent !== "string" || !session.agent.trim() || agentName(session.agent) || categoryName(session.agent)) return false
+      if (session.metadata?.iolaus_dag_run !== undefined || session.metadata?.iolaus_dag_node !== undefined) return false
+      if (session.parentID === undefined) return true
+      id = session.parentID
+    }
+    return false
+  })
+}
+
 export function isTopLevel(session: TierSession): boolean {
   return session.parentID === undefined && session.metadata?.iolaus_dag_node === undefined
 }

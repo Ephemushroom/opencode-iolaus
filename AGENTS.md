@@ -93,7 +93,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 
 - `homeRepo.inheritSkills` defaults on for verified dispatches to local references and linked worktrees.
   Keep `homerepo/skill-scope.ts` (execution, ancestry and live reference checks) separate from `skill-catalog.ts`
-  (Home-local sources, target-native IDs win). OpenCode 2.5.1 ignores plugin skill/reference list location overrides;
+  (Home-local sources, target-native IDs win). OpenCode 2.5.1 and 2.6.0 ignore plugin skill/reference list location overrides;
   `host/home-skill-sources.ts` shares scoped readers, not grants. `host/home-skills.ts` supplements session context
   and wraps native `skill` with permission checks. Never register inherited IDs location-wide or retry a denied native call.
   Live QA: `node script/qa-homerepo-skills.mjs --probe` and `node script/qa-homerepo-skills.mjs`.
@@ -151,8 +151,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   member (or task binding) before cleanup. `status({ tag, includeHealth: true })` includes production drift and Worktrunk health.
   Multi-repo Flow headers and sidebar show `set:<task>` without hiding node references. QA: `node script/qa-homerepo-sets.mjs`.
 
-- Iolaus 0.2.0 is written against `@opencode/plugin/effect`, built and live-tested on OpenCode 2.4.6
-  (`@opencode/plugin` peer `^2.4.3`, SDK/schema/theme development pins `2.4.6`). The entry is
+- Iolaus uses `@opencode/plugin/effect`. `package.json` distinguishes the supported host peer range
+  from the SDK/schema/theme versions pinned for development and live QA. The entry is
   `Plugin.define({ id, effect })`; every registration (`agent.transform`,
   `command.transform`, `skill.transform`, `mcp.transform`, `tool.transform`, `session.hook`,
   `tool.hook`, `rpc.register`) is an Effect in the plugin's `Scope`, and the
@@ -183,6 +183,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   outside them. Copy persisted runs with object spreads to retain their revision symbol. Publish only
   after the write succeeds and outside the conflict catch. Recovery receives the construction-time
   open-run snapshot and waits for readiness; it never reads a fresh startup set or resends prompts.
+- OpenCode 2.6 exposes `opencode_session_create` and `opencode_session_prompt` separately from `subagent`.
+  Guard these tool calls by caller ancestry and protect scheduled targets; keep the scheduler's internal
+  `ctx.session` calls distinct. Messages marked `sessionOrigin` are forwarded instructions, not user-issued
+  Iolaus commands. Use `subagent` for native delegation and `flow_control` for live Flow work.
 - `opencode_session_interrupt` (`tools.opencode.session.interrupt` in Code Mode) is denied to
   read-only specialists, Prometheus, Sisyphus Junior and category lanes. Role guards also refuse
   planning sessions and unbound/orchestrating Atlas. `registerFlowContinuationGuard` refuses
@@ -727,8 +731,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `/start-work` makes it `atlas-orchestrator` (operates the run, changes nothing) or it
   descends from an authorized `/start-work` Atlas node (`atlasPlan`) whose plan still
   validates, which makes it a `worker`; the `<iolaus-plan-ticket>` marker is
-  informational only. Other Iolaus
-  lanes are `worker` (unrestricted by role); host agents are untouched.
+  informational only. Other Iolaus lanes are `worker`; the independent-session guard still applies.
   Refusals are `Tool.Error`s prefixed `[iolaus <policy>]`. Session roles persist in
   `IOLAUS_HOME/iolaus.db`. `session.hook("prompt")` acts on commands only in
   top-level sessions (no `parentID`, no DAG node metadata); in a child, command text is
