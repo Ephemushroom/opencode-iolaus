@@ -46,7 +46,7 @@ type PlanOwner = (sessionID: string, runID?: string, nodeID?: string) => Effect.
 function request(messages: SessionContext["messages"]) {
   const index = messages.findLastIndex(message => message.role === "user")
   const last = messages[index]
-  if (!last) return {}
+  if (!last || last.metadata?.sessionOrigin !== undefined) return {}
   if (typeof last.metadata?.iolaus_flow_notice === "string") return { notice: true }
   const text = typeof last.content === "string" ? last.content : last.content.filter(part => part.type === "text").map(part => part.text).join("\n")
   return { text, switchFailed: typeof last.metadata?.iolaus_switch_failed === "string",

@@ -22,7 +22,7 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 
 ### 环境要求
 
-- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（已在 `2.4.6` / `2.5.0` 验证；TUI 同时支持 `opencode-native` 预览宿主）
+- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（已在 `2.4.6` / `2.5.0` / `2.6.0` 验证；TUI 同时支持 `opencode-native` 预览宿主）
 - **运行时 Peer 依赖**：`effect` `4.1.0`、`@opentui/core` `>=0.9.9`、`@opentui/solid` `>=0.9.9`
 
 ### 在 OpenCode 中安装
@@ -168,6 +168,7 @@ await tools.flow.start({
      - `steer` — 向正在运行的会话型代理节点发送实时补充指令（`node_id`、`text` 及持久化 `request_id`），且不改变其代理或模型。使用相同的 `request_id`、`node_id` 和 `text` 重发具有幂等性；参数不一致则会校验失败。对未入队完成、已收敛、`gate`/`judge`、观察态批次、规划会话或 Atlas `/start-work` 运行均会拒绝。
      - `retry` / `cancel` / `resume` — 从头重试失败或中断的节点（会重置下游结果）、取消活跃运行及其子会话树，或恢复已暂停的运行。
    - **锁定子节点目录**：受调度执行的 Flow 子节点拥有调度器锁定的工作目录，禁止调用 `opencode_session_move`；请改用绝对路径、Shell `workdir` 或在节点上配置 `directory` / `reference`。
+   - **跨会话工具（OpenCode 2.6）**：Iolaus 代理及其后代通过 `subagent` 或 Flow 委派任务，不能调用 `tools.opencode.session.create` 或 `tools.opencode.session.prompt`。要向运行中的 Flow 节点补充指令，请在所属会话中使用 `flow_control` 的 `steer` 操作。独立的原生会话之间仍可按宿主权限使用跨会话工具。
 
 ### 可靠性、审阅与效率机制
 

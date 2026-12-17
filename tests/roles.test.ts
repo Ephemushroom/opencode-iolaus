@@ -16,6 +16,8 @@ import { denial, inheritPlanning, resolvePolicy } from "../src/roles/guard"
 import { parseCommand, COMMAND_OWNERS } from "../src/roles/command"
 import { clearGoal, createGoalRuntime, extendGoal, readGoal, resumeGoal, saveGoal, setGoal, updateGoal, GOAL_MAX_CONTINUATIONS, GOAL_STAGNATION_LIMIT, GOAL_TOOL_NAMES, type Goal } from "../src/roles/goal"
 import { isGoalSessionInfo, registerRoles } from "../src/roles/register"
+import { tierSource, type TierSession } from "../src/roles/tier"
+import { DagValidationError } from "../src/dag/errors"
 import { validateDefinition } from "../src/dag/graph"
 import { applyDefaultModels } from "../src/dag/controller"
 import { evaluateCondition } from "../src/dag/condition"
@@ -223,6 +225,55 @@ test("Home Repo execute.before denies Flow descendants and unknown ancestry even
       sessions.set("owner", { agent: "build", metadata: { iolaus_dag_node: "work" } })
       expect((yield* Effect.exit(call("homerepo_bind")))._tag).toBe("Failure")
       expect((yield* Effect.exit(call("homerepo_status")))._tag).toBe("Success")
+    })))
+  } finally { state.close() }
+})
+
+test("independent session tools require native ancestry at both endpoints without changing subagent tiers", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-session-hook-"))
+  const state = new SessionStateStore(join(directory, "iolaus.db"))
+  const sessions: Record<string, TierSession> = {
+    root: { agent: "build" }, peer: { agent: "build" }, child: { agent: "general", parentID: "root" },
+    nested: { agent: "general", parentID: "child" }, missing: { agent: "general", parentID: "gone" },
+    cycle: { agent: "general", parentID: "cycle" }, unknown: {}, sticky: { agent: "build" },
+  }
+  const get = (id: string) => sessions[id] ? Effect.succeed(sessions[id]) : Effect.fail(new DagValidationError("unavailable"))
+  let before!: (event: unknown) => Effect.Effect<unknown, unknown>
+  const ctx = {
+    session: { get: ({ sessionID }: { sessionID: string }) => get(sessionID), hook: () => Effect.void },
+    tool: { hook: (_: string, hook: typeof before) => Effect.sync(() => { before = hook }) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerRoles(ctx, parseOptions({ agents: [] }), { state, trace: () => {}, directory: () => Effect.succeed(directory!), controller: {} as never,
+        source: (id) => tierSource(id, get, () => Effect.succeed(undefined)) })
+      const call = (sessionID: string, tool: string, input: unknown) => Effect.exit(before({ sessionID, agent: sessions[sessionID]?.agent, tool, input })).pipe(Effect.map((exit) => exit._tag))
+      const create = "opencode_session_create", prompt = "opencode_session_prompt"
+      expect(yield* call("child", create, { prompt: "start" })).toBe("Success")
+      expect(yield* call("child", prompt, { sessionID: "peer", text: "hello" })).toBe("Success")
+      for (const input of [{}, { agent: "build" }, { agent: "atlas" }]) expect(yield* call("peer", create, input)).toBe("Success")
+      expect(yield* call("peer", prompt, {})).toBe("Failure")
+      for (const id of ["missing", "cycle", "unknown", "gone"]) {
+        expect(yield* call(id, create, {})).toBe("Failure")
+        expect(yield* call("peer", prompt, { sessionID: id })).toBe("Failure")
+      }
+      for (const role of ["planning", "orchestrator", "ticket"] as const) {
+        saveRole(state, "sticky", { role })
+        expect(yield* call("sticky", create, {})).toBe("Failure")
+        expect(yield* call("peer", prompt, { sessionID: "sticky" })).toBe("Failure")
+      }
+      for (const root of [{ agent: "build", metadata: { iolaus_dag_run: "run", iolaus_dag_node: "work" } },
+        { agent: "general", metadata: { iolaus_dag_run: "stale" } }, { agent: "general", parentID: "sticky" },
+        ...["quick", "oracle", "prometheus", "atlas", "sisyphus"].map((agent) => ({ agent }))]) {
+        sessions.root = root
+        for (const id of ["root", "child", "nested"]) {
+          expect(yield* call(id, create, { agent: "build" })).toBe("Failure")
+          expect(yield* call(id, prompt, { sessionID: "peer" })).toBe("Failure")
+          for (const queue of [true, false]) expect(yield* call("peer", prompt, { sessionID: id, queue })).toBe("Failure")
+        }
+      }
+      expect(yield* call("child", "subagent", { agent: "general" })).toBe("Success")
+      expect(yield* call("child", "subagent", { agent: "atlas" })).toBe("Failure")
     })))
   } finally { state.close() }
 })
@@ -453,6 +504,10 @@ test("command admission marks failed owner switches without changing the request
         state, trace: () => {}, directory: () => Effect.die("no plan lookup"), controller: {} as never, source: () => Effect.die("no work"),
       })
       for (const [text, owner] of [["/ulw update the fixture", "sisyphus"], ["/start-work cache", "atlas"], ["/hyperplan plan the fixture", "prometheus"]]) {
+        const forwarded = { sessionID: "s", prompt: { text }, metadata: { sessionOrigin: { sessionID: "ses_source" } } }
+        const original = structuredClone(forwarded)
+        yield* hooks.get("prompt")!(forwarded)
+        expect(forwarded).toEqual(original)
         const event = { sessionID: "s", prompt: { text }, metadata: { keep: true } as Record<string, unknown> }
         yield* hooks.get("prompt")!(event)
         expect(event.metadata).toEqual({ keep: true, iolaus_switch_failed: owner })
@@ -496,6 +551,11 @@ test("goal hooks remove cleared goals and discard failed or interrupted round ac
         expect(readGoal(state, "s")?.stagnant).toBe(1)
       }
       for (const text of ["/goal clear", "/goal resume", "/goal", "<iolaus-command:goal>\nresume", "<iolaus-command:goal>\n"]) {
+        setGoal(state, "s", "original")
+        const prior = readGoal(state, "s")
+        yield* hooks.get("prompt")!({ sessionID: "s", prompt: { text }, metadata: { sessionOrigin: { sessionID: "ses_source" } } })
+        expect(readGoal(state, "s")).toEqual(prior)
+        clearGoal(state, "s")
         yield* hooks.get("prompt")!({ sessionID: "s", prompt: { text } })
         expect(readGoal(state, "s")).toBeNull()
       }

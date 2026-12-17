@@ -126,7 +126,7 @@ async function reply(body, instructions, input, session) {
       return { text: reported("OBS_NESTED_DONE") ? "OBS_CHECK_DONE" : "OBS_CHECK_WAITING" }
     }
     if (first.includes("OBS_REFUSED")) {
-      return outs.length ? { text: "OBS_REFUSED_DONE" } : { call: { name: "subagent", args: { agent: "general", description: "no tool", prompt: "OBS_NEVER" } } }
+      return outs.length ? { text: "OBS_REFUSED_DONE" } : { call: { name: "subagent", args: { agent: "qa-missing-agent", description: "no tool", prompt: "OBS_NEVER" } } }
     }
     const check = outs[1] ? String(outs[1].output).match(/\(sessionID: (ses_\w+)\)/)?.[1] : undefined
     if (outs.length === 0) return { call: { name: "subagent", args: { agent: "general", description: "scan", prompt: "OBS_SCAN" } } }
@@ -455,7 +455,7 @@ try {
     assert.deepEqual(Object.keys(nodes).sort(), ["1-scan", "2-check", "3-nested", "4-refused-nest", "5-no-tool"], `observed nodes: ${Object.keys(nodes)}`)
     const ran = ["1-scan", "2-check", "3-nested", "4-refused-nest"].map((n) => nodes[n])
     assert.ok(ran.every((n) => n.status === "completed" && n.sessionID?.startsWith("ses_") && n.model === model), JSON.stringify(run.nodes.map((n) => [n.id, n.status, n.sessionID, n.model])))
-    // `general` has no subagent tool here, so the host refuses its nested call before running it: recorded as failed, not left running.
+    // At depth two general may delegate. An unknown lane still produces a refused call, not a running child.
     assert.equal(nodes["5-no-tool"].status, "failed", `refused call: ${JSON.stringify(nodes["5-no-tool"])}`)
     assert.deepEqual(nodes["5-no-tool"].dependsOn, ["4-refused-nest"])
     assert.equal(run.status, "failed")

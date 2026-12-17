@@ -117,10 +117,13 @@ test("steering QA version sanity accepts supported branding and rejects incompat
   expect(start).toBeGreaterThan(0)
   expect(end).toBeGreaterThan(start)
   const checkVersion = new Function("version", "root", "readFileSync", "join", "assert", `let sdk;\n${source.slice(start, end)}`)
-  for (const version of ["opencode v2.4.6", "0p3nc0d3 v2.4.6", "opencode v2.5.0"]) {
+  const sdk = JSON.parse(packageJSON).devDependencies["@opencode/plugin"]
+  const [major, minor, patch] = sdk.split(".").map(Number)
+  for (const version of [`opencode v${sdk}`, `0p3nc0d3 v${sdk}`, `opencode v${major}.${minor}.${patch + 1}`, `opencode v${major}.${minor + 1}.0`]) {
     expect(() => checkVersion(version, root, readFileSync, join, assert)).not.toThrow()
   }
-  for (const version of ["opencode v2.4.3", "opencode v1.9.0", "opencode v3.0.0", "unversioned"]) {
+  const older = patch ? `${major}.${minor}.${patch - 1}` : `${major}.${minor - 1}.99`
+  for (const version of [`opencode v${older}`, `opencode v${major - 1}.9.0`, `opencode v${major + 1}.0.0`, "unversioned"]) {
     expect(() => checkVersion(version, root, readFileSync, join, assert)).toThrow()
   }
 })

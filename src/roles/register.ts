@@ -15,7 +15,9 @@ import { parseStartWork } from "./startwork"
 import { prepareStartWork } from "./targets"
 import { atlasTicketValid } from "./authorization"
 import type { DagReference } from "../dag/directory"
-import { isTopLevel, subagentTargets, tierDenial, type TierSource } from "./tier"
+import { isTopLevel, nativeSessionTree, subagentTargets, tierDenial, type TierSource } from "./tier"
+import { INDEPENDENT_SESSION_TOOLS, SESSION_PROMPT_TOOL } from "../host/session-tools"
+import { asRecord } from "../shared/record"
 import { DagValidationError } from "../dag/errors"
 import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
 import { homeRepoMutationAncestry } from "../homerepo/ancestry"
@@ -67,6 +69,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       : Effect.succeed(false)
 
     yield* ctx.session.hook("prompt", (event) => Effect.gen(function* () {
+      if (event.metadata?.sessionOrigin !== undefined) return
       const text = event.prompt.text ?? ""
       const sessionID = String(event.sessionID)
       const session = yield* sessionInfo(sessionID)
@@ -188,6 +191,16 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       yield* runtime.toolCalled(sessionID)
       const agent = String(event.agent)
       const role = readRole(state, sessionID)
+      const independent = INDEPENDENT_SESSION_TOOLS.has(event.tool)
+      if (independent && !role && !agentName(agent) && !categoryName(agent)) {
+        const native = (id: unknown) => nativeSessionTree(id, sessionInfo, (key) => !!readRole(state, key))
+        if (!(yield* native(sessionID))) return yield* Effect.fail(new Tool.Error({ message: "[iolaus session] Independent session tools require verified native caller ancestry." }))
+        // Create has no existing target. Leave explicit and default agent selection to the host.
+        if (event.tool === SESSION_PROMPT_TOOL && !(yield* native(asRecord(event.input)?.sessionID))) {
+          return yield* Effect.fail(new Tool.Error({ message: "[iolaus session] Independent session target is not verified native. Scheduled Flow tasks require the owner's flow_control, not direct prompting." }))
+        }
+        return
+      }
       if (HOMEREPO_MUTATION_TOOLS.has(event.tool)) {
         yield* Effect.tryPromise({
           try: () => homeRepoMutationAncestry(sessionID, (id) => Effect.runPromise(ctx.session.get({ sessionID: id as never }))),
@@ -204,7 +217,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
         const reason = targets.map((target) => tierDenial(caller, target)).find(Boolean)
         if (reason) return yield* Effect.fail(new Tool.Error({ message: `[iolaus tier] ${reason}` }))
       }
-      if (role?.role !== "planning" && !agentName(agent) && !categoryName(agent)) return
+      if (!independent && role?.role !== "planning" && !agentName(agent) && !categoryName(agent)) return
       const directory = yield* host.directory(sessionID)
       const source = role?.role === "ticket" ? yield* host.source(sessionID).pipe(Effect.catch(() => Effect.succeed(undefined))) : undefined
       const policy = resolvePolicy(agent, role, atlasTicketValid(role, source, host.homeRepoStore))

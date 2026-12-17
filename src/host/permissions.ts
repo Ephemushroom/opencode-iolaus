@@ -4,7 +4,7 @@ import { ghCloneDirectoryPatterns, GH_PERMISSION } from "../gh/tools"
 import type { AgentName, CategoryName } from "../prompts/catalog"
 import { GOAL_TOOL_NAMES } from "../roles/goal"
 import { PLANNER_WRITE_GLOBS, plannerWriteGlobs } from "../roles/guard"
-import { SESSION_INTERRUPT_TOOL } from "./session-tools"
+import { INDEPENDENT_SESSION_TOOLS, SESSION_INTERRUPT_TOOL } from "./session-tools"
 
 const PROFILES = {
   orchestrator: { edit: "allow", shell: "allow", interrupt: "allow", delegation: "full", access: "standard" },
@@ -61,6 +61,7 @@ function permissionRules(id: AgentName | CategoryName, directory?: string): Perm
   rules.push(rule(GH_PERMISSION, "allow"))
   for (const pattern of ghCloneDirectoryPatterns()) rules.push(rule("external_directory", "allow", pattern))
   if (capabilities.interrupt === "deny") rules.push(rule(SESSION_INTERRUPT_TOOL, "deny"))
+  for (const tool of INDEPENDENT_SESSION_TOOLS) rules.push(rule(tool, "deny"))
   rules.push(...deniedGoals)
   return rules
 }

@@ -22,7 +22,7 @@ Iolaus is an independently maintained OpenCode 2 plugin providing role-enforced 
 
 ### Requirements
 
-- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (tested on `2.4.6` / `2.5.0`; the TUI also supports the `opencode-native` preview host)
+- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (tested on `2.4.6` / `2.5.0` / `2.6.0`; the TUI also supports the `opencode-native` preview host)
 - **Runtime peer dependencies**: `effect` `4.1.0`, `@opentui/core` `>=0.9.9`, `@opentui/solid` `>=0.9.9`
 
 ### Install in OpenCode
@@ -168,6 +168,7 @@ await tools.flow.start({
      - `steer` — sends a live supplement (`node_id`, `text`, durable `request_id`) to a running session-backed agent node without changing its agent or model. Reusing `request_id` with identical `node_id` and `text` is idempotent; differing inputs fail validation. Refused on un-admitted, settled, gate/judge, observed, planning, or Atlas `/start-work` runs.
      - `retry` / `cancel` / `resume` — retries failed/interrupted work fresh (resetting downstream results), cancels active runs and child subtrees, or resumes paused runs.
    - **Pinned child directories**: Scheduled Flow children have scheduler-pinned directories and cannot call `opencode_session_move`; use absolute paths, shell `workdir`, or node-level `directory` / `reference` instead.
+   - **Cross-session tools (OpenCode 2.6)**: Iolaus agents and their descendants delegate through `subagent` or Flow, not `tools.opencode.session.create` or `tools.opencode.session.prompt`. To supplement a running Flow node, use `flow_control` with `steer` from the owning session. Independent native sessions can still use the host tools with each other, subject to host permissions.
 
 ### Reliability, Reviews & Efficiency
 
