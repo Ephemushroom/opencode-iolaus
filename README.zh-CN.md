@@ -417,7 +417,11 @@ iolaus-workspace weekly report              # 仅打印
 
 知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
 
+**增强周报：** `/weekly report` 由 Agent 编排五章草稿，`/weekly progress`、`risk`、`evidence` 使用同一核验范围。CLI `iolaus-workspace weekly evidence 2025-W01` 默认离线只读；仅按用户在当前会话明确选择的项目追加 `--project demo --project demo/topic`，撤回或新会话即省略，笔记不能授权。用 `--page 2` 翻页、`--filter 'org/shop#88'` 筛选、`--git OWNER/REPO BRANCH FULL_SHA` 可选核对本地可达性。一次性范围与回执用 `--reviewed-stdin`，静态进度表用 `--obsidian`，见[合成示例](src/workspace/guide.md#one-off-reviewed-progress-synthetic-example)。旧 Home 用 `init --show Workspace.md` 对比手工合并。原 `weekly report --save` 仍是离线台账快照。
+
 ### Obsidian 集成预设
+
+推荐预设包含 Charts（单选 `--profile custom --plugins obsidian-charts`）。报告模块提供可编辑清单，选择 Charts 后另附多周数字趋势表模板。静态进度条和表格不依赖 Charts 或 Minimal，保留已有配色偏好，安装启用需另行确认具体库。
 
 `minimal`（CLI 默认）提供今日、本周、全部、阻塞和逾期五张原生表格。`recommended` 增加 [TaskNotes](https://github.com/callumalpass/tasknotes) 列表和日历、[Homepage](https://github.com/mirnovov/obsidian-homepage) 自动打开 Home.md，以及 [Dataview](https://github.com/blacksmithgu/obsidian-dataview) 项目统计、阻塞和待核实知识查询（`views/Insights.md`，仅 DQL）。自选组合时两条命令都使用 `--profile custom --plugins homepage,dataview` 等参数。TaskNotes 需要 tasks 模块。所有预设均可脱离插件使用 Markdown。
 

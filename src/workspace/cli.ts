@@ -4,6 +4,7 @@ import { planRoot, VISIBLE_PLANS } from "../config/plan-root"
 import { plans } from "./plans"
 import { isoWeek, todo } from "./tasks"
 import { report } from "./reports"
+import { weeklyEvidence, evidenceUsage } from "./weekly-evidence"
 import { knowledge } from "./knowledge"
 import { serializeNote } from "./notes"
 import { checkViews, invoke, noteLinks } from "./obsidian"
@@ -15,11 +16,12 @@ const usage = `iolaus-workspace · run in the Home Repo root
   init [tasks reports knowledge lifecycle] [--profile minimal|recommended|custom] [--plugins IDS] [--theme minimal] [--fonts-from VAULT | --font-pack FILE] [--merge-settings] [--show PATH | --apply]
   plugins VAULT [--profile recommended|custom] [--plugins IDS] [--theme minimal] [--apply]   live audit; --apply installs & enables
   appearance inspect|export --from VAULT    read local font settings; export writes JSON to stdout
-  IDS: comma-separated tasknotes,homepage,dataview,templater-obsidian,obsidian-icon-folder. Default init is offline, minimal and preview-only.
+  IDS: comma-separated tasknotes,homepage,dataview,templater-obsidian,obsidian-icon-folder,obsidian-charts. Default init is offline, minimal and preview-only.
   todo [list [open|all|today|week|overdue|drift|STATUS]]
   todo add TITLE | start|review|block|done|cancel|reopen|reconcile ID [DETAIL]
   todo schedule|defer ID YYYY-Www | plan ID SLUG
   daily|weekly|retro [plan|progress|risk|report] [DATE|WEEK] [--save]
+  ${evidenceUsage}
   wiki lint | search TERM | explore ID | impact REPO
   plans [visible|hidden [--apply]]   show the active root or preview a backed-up workspace migration
   tasknotes-views [--apply]   preview or back up and align existing TaskNotes default filters
@@ -27,7 +29,7 @@ const usage = `iolaus-workspace · run in the Home Repo root
   obsidian-links VAULT wiki/TOPIC.md    read native links and backlinks
 Use --preview immediately after todo to print a proposed task instead of writing.`
 
-const allowed: PluginID[] = ["tasknotes", "homepage", "dataview", "templater-obsidian", "obsidian-icon-folder"]
+const allowed: PluginID[] = ["tasknotes", "homepage", "dataview", "templater-obsidian", "obsidian-icon-folder", "obsidian-charts"]
 
 function setup(root: string, live: boolean, args: string[]) {
   const options = new Map<string, string>()
@@ -111,6 +113,7 @@ function run([action, ...args]: string[]) {
     saveTask(root, result, originals)
     return `${result.path} · ${result.data.status} · ${result.data.title || result.path.slice(11, -3)}`
   }
+  if (action === "weekly" && args[0] === "evidence") return weeklyEvidence(root, notes, args.slice(1), now)
   if (action === "daily" || action === "weekly" || action === "retro") {
     const save = args.at(-1) === "--save"
     if (save) args.pop()
@@ -123,7 +126,7 @@ function run([action, ...args]: string[]) {
   throw new Error(usage)
 }
 
-try { console.log(run(process.argv.slice(2))) }
+try { console.log(await run(process.argv.slice(2))) }
 catch (error) {
   console.error(error instanceof Error ? error.message : String(error))
   process.exitCode = 1

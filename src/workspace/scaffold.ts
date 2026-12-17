@@ -1,7 +1,7 @@
 import { stringify } from "yaml"
 import guide from "./guide.md" with { type: "text" }
 import { pluginFiles, type PluginID } from "./plugins"
-import { templateFiles } from "./templates"
+import { templateFiles, weeklyChecklist, weeklyTrend } from "./templates"
 import { settings } from "./plugin-settings"
 import { taskFilters } from "./task-filter"
 import { planHomeSection, planInsightsSection, planViewFiles } from "./plan-views"
@@ -93,6 +93,14 @@ export function scaffold(names: string[], plugins: readonly PluginID[] = [], vis
     home.push("## Today\n\n![[views/Tasks.base#Today]]", "## This week\n\n![[views/Tasks.base#This week]]")
   }
   if (enabled.has("reports")) {
+    files["templates/native/Weekly-Checklist.md"] = weeklyChecklist
+    links.push("[[templates/native/Weekly-Checklist|迭代清单示例]]")
+    if (plugins.includes("obsidian-charts")) {
+      files["templates/native/Weekly-Trend.md"] = weeklyTrend
+      const trend = "[[templates/native/Weekly-Trend|周末进度趋势示例]]"
+      if (files["views/Insights.md"]) files["views/Insights.md"] += `\n${trend}\n`
+      else links.push(trend)
+    }
     files["templates/native/Daily.md"] = `[[Home|工作台]] · {{date:YYYY-MM-DD}}
 
 ## 今日重点

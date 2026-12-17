@@ -51,7 +51,10 @@ function audit(root: string, state: PluginState) {
     if (!data) return "missing data.json; run workspace init with this plugin first"
     const bytes = readFileSync(join(root, dir, "data.json"))
     const actual = JSON.parse(bytes.toString("utf8"))
+    if (!actual || typeof actual !== "object" || Array.isArray(actual)) return "invalid data.json"
     const keys = Object.keys(settings[id]).filter(key => {
+      // Charts 3.9.0: Enable Theme Colors is a preference, not a requirement.
+      if (id === "obsidian-charts" && key === "themeable") return false
       // Older vaults may already have all defaults and intentionally opt out of regeneration.
       if (id === "tasknotes" && key === "autoCreateDefaultBasesFiles" && actual?.[key] === false) return false
       return !matches(actual, { [key]: Reflect.get(settings[id], key) })

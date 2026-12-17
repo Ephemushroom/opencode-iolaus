@@ -417,7 +417,11 @@ Arguments after `iolaus-workspace`:
 
 The knowledge schema uses a **path category**: task `knowledge` and topic `related` properties hold quoted vault-root links such as `"[[wiki/flows/Refunds]]"`. Topic `sources` terminate paths; `revisions` records `alias@commit` for each repo. Empty paths are identities, paths concatenate only at the same typed endpoint, and regrouping steps preserves provenance. Reverse impact follows incoming links, not logical inverses. Reachability never proves a claim or deployment. Lint checks structure, not external facts.
 
+**Weekly evidence:** `/weekly report` is a five-section agent draft; `/weekly progress`, `/weekly risk` and `/weekly evidence` use the same reviewed scope. `iolaus-workspace weekly evidence 2025-W01` is a read-only index, offline unless you select exact local Worker projects (`--project demo --project demo/topic`). Use `--page 2`, `--filter 'org/shop#88'` or optional local `--git OWNER/REPO BRANCH FULL_SHA`. Only current-session user consent counts; omit selections to opt out. See the [one-off scope and receipt example](src/workspace/guide.md#one-off-reviewed-progress-synthetic-example) for `--reviewed-stdin` and `--obsidian`. Old Homes can compare `init --show Workspace.md` and merge manually. The ledger and immutable `weekly report --save` remain offline.
+
 ### Obsidian profiles
+
+Recommended includes Charts (`--profile custom --plugins obsidian-charts` for Charts alone). Reports include an editable checklist and, with Charts, a numeric multi-week trend example. Static progress and tables require neither Charts nor Minimal. Preserve existing color preferences; installation needs separate named-vault approval.
 
 `minimal` (CLI default) uses native tables for Today, This week, All tasks, Blocked and Overdue. `recommended` adds [TaskNotes](https://github.com/callumalpass/tasknotes) lists and calendar, [Homepage](https://github.com/mirnovov/obsidian-homepage) targeting Home.md, and [Dataview](https://github.com/blacksmithgu/obsidian-dataview) queries for projects, blockers and knowledge gaps in `views/Insights.md` (DQL only). Or use `--profile custom --plugins homepage,dataview` on both commands. TaskNotes requires the tasks module. All profiles keep Markdown usable offline.
 

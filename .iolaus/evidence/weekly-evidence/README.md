@@ -1,0 +1,9 @@
+# Weekly Evidence verification
+
+Base: `fb89c74`, Bun 1.4.5. `receipt.json` records the isolated OpenCode 2.5.1 checks, including the plugin and Workspace CLI hashes. No user notes or memory records are test fixtures.
+
+- `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, `git diff --check` passed. `bun test tests/workspace-*.test.ts`: 97 tests across 21 files, 1,810 assertions, no failures.
+- `bun test`: 1,503 passed, 0 failed across 95 files (394,702 assertions, 283.54 s). The first invocation exceeded the 240 s shell budget; only the shell budget was raised for the rerun.
+- `node script/qa-homerepo-skill.mjs .iolaus/evidence/weekly-evidence`: PASS, 33 checks. A real host with a mock provider exercises command expansion, not model judgment. The packaged CLI is separately invoked against a loopback fixture. No project / explicit project / withdrawn / new-session invocations made 0 / 2 / 0 / 0 requests. Project and configuration fingerprints were unchanged. The mock, descendants and sandbox were cleaned up.
+- `bun pm pack --dry-run` and `bun pm pack --destination <temporary-directory>` passed. SHA-256 `2b50d909556fdb7992877c25028c7919a30a44d8dcc0b54f9e23f71cde5e2ab5`. Extracted outside the workspace with no node_modules and NODE_PATH unset: 15 standalone prompt exports; `init reports --profile recommended --apply` created checklist, trend template, Charts preferences and URI guidance without plugin code or activation. `weekly evidence` stayed offline. The disposable package and test Home were removed.
+- A local read-only walkthrough of an explicitly selected week checked grouped PR references, task links, partial coverage on withheld content and a one-off reviewed two-environment comparison. Private results were not saved to this repository. No live Obsidian plugin installation, desktop rendering, paid model comparison, publication or deployment was performed.
