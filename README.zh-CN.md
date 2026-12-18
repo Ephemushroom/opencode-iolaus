@@ -66,7 +66,7 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 | --- | --- | --- |
 | 管理多个仓库 | `@homerepo audit`、`@homerepo init`、`@homerepo upgrade` | 内置技能 |
 | 查询或维护知识 | `@wiki ask`、`@wiki ingest`、`@wiki lint` | 内置技能，新工作空间从 `@wiki init` 开始 |
-| 规划并交付需求 | `@i-spec` → `@i-ticket` → `/start-work <plan>` → `@i-wiki` | 内置技能与工作流命令，由你决定何时开始实施 |
+| [规划并交付需求](docs/knowledge-workflow.zh-CN.md) | `@i-spec` → `@i-ticket` → `/start-work <plan>` → `@i-wiki` | 内置技能与工作流命令，由你决定何时开始实施 |
 | 执行任务、推进目标或并行开发 | `/ultrawork`、`/goal`、`/team` | 工作流命令；需要协作规划时用 `/hyperplan` |
 | 跟踪待办、整理进展 | `/todo`、`/daily`、`/weekly`、`/retro` | 初始化[研发工作空间](#6-研发工作空间)对应模块后生成的项目命令 |
 
@@ -275,7 +275,27 @@ await tools.flow.start({
 
 ## 5. 多仓库协同（Home Repo）
 
-在单一 Home Repo 工作区内协调多个本地仓库的工作：
+在 **Home Repo 根目录**打开 OpenCode。跨仓库需求的规格、工单和知识笔记留在 Home，工单正文用 `**Repo:** <alias>` 指定在哪个本地引用仓库改代码。
+
+### 知识与交付：从哪一步开始？
+
+| 你现在要做什么？ | 在 Home 中使用 | 什么时候可以停？ |
+| --- | --- | --- |
+| 接手已有项目 | `@homerepo audit` 检查仓库配置；`@wiki init knowledge` 预览知识库 | 只想检查配置就停在审计，不必初始化 |
+| 查清现有行为 | `@wiki ask` 提问；`@wiki ingest` 整理新主题，`@wiki refresh` 修订旧主题 | 只需要答案时，查到依据即可 |
+| 记录待办或修个小问题 | `/todo` 跟踪进度；明确的小改动可直接用 `/ultrawork` | 两者都不要求先写规格或拆工单 |
+| 定义需求 | 方向明确用 `@i-spec`；关键方案还要比较时用 `/hyperplan` | 可以只保留提案；已有完整计划就不必重复拆分 |
+| 准备开发 | `@i-ticket` 把已确认的规格拆成工单 | 检查目标仓库、依赖和验收条件后，再决定是否运行 `/start-work <slug>` |
+| 记录交付结果 | `@i-wiki` 对照实际改动和测试提出更新 | 确认后才写 Wiki；复盘和周报另用 `/retro`、`/weekly report` |
+
+```text
+规划  @wiki ask → @i-spec → 确认规格 → @i-ticket → 审阅工单
+交付  /start-work <slug> → 验证结果 → @i-wiki → 确认回写
+```
+
+看[《Home Repo 知识与交付指南》](docs/knowledge-workflow.zh-CN.md)，跟着“模板批量上下架”示例从查资料走到跨仓验收。`/todo`、`/retro` 和 `/weekly` 需先启用[研发工作空间](#6-研发工作空间)的相应模块。
+
+### 仓库路由与工作树
 
 - **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录。
 - **新建 Flow worktree**：在代理节点设置 `worktree: true, baseRef: "origin/main"`，也可以在含 worktree 节点的 Flow 或 `team` 模板设置默认 `baseRef`，由节点按需覆盖。Flow 在接收定义时将本地引用解析为固定提交，不执行 fetch，也不切换源检出目录。重试和后续修复轮次沿用该提交。显式指定基线时，不会接管缺少匹配创建记录的已有分支或目录；已创建 worktree 的节点即使移除后重新添加，也不能用原 ID 更换基线或源目录。省略 `baseRef` 时新分支仍从有效检出目录的 `HEAD` 切出，不会自动采用生产分支。
@@ -365,7 +385,7 @@ return { taskPreview, prunePreview }
 
 ### OpenCode 命令与技能
 
-**在 OpenCode 中**，`/` 命令是项目级提示模板，不直接执行 Shell。手动附加内置技能 `@wiki`，后面的词表达意图，并非 CLI 子命令。技能默认只读，修改前先提出建议并等待确认。
+**在 OpenCode 中**，`/todo` 等是工作空间生成的项目命令，`/start-work` 是 Iolaus 工作流命令。手动附加 `@wiki`（不是 `/wiki`），后面的词表达意图，并非 CLI 子命令。它默认只读，修改前先提出建议并等待确认。参见[Home Repo 实战示例](docs/knowledge-workflow.zh-CN.md)。
 
 | 入口 | 作用 |
 | --- | --- |
