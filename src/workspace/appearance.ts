@@ -34,7 +34,7 @@ export function appearanceFiles(appearance: Record<string, unknown> = {}): Recor
     ".obsidian/appearance.json": json({
       theme: "system", cssTheme: "Minimal",
       baseFontSize: typeof size === "number" && Number.isInteger(size) && size >= 12 && size <= 32 ? size : 19,
-      interfaceFontFamily: stack(appearance.interfaceFontFamily, "LXGW WenKai Screen, PingFang SC"),
+      interfaceFontFamily: stack(appearance.interfaceFontFamily, "iA Writer Duo V, LXGW ZhenKai GB, PingFang SC"),
       textFontFamily: stack(appearance.textFontFamily, ""),
       monospaceFontFamily: stack(appearance.monospaceFontFamily, ""),
     }),

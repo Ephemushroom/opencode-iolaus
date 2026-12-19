@@ -510,7 +510,7 @@ iolaus-workspace obsidian-check '我的库'
 
 ### Minimal 主题与字体继承
 
-`--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项。排版、布局和浅色/深色双模式原生默认配色交给 Minimal 及其设置插件。新建库界面优先使用霞鹜文楷屏幕阅读版，回退至苹方。可选字体导入只读取原生字体名和字号，不生成或启用 CSS。Fontconfig 检查仅供参考。
+`--profile minimal` 表示不安装效率插件；`--theme minimal` 是独立的外观选项。排版、布局和浅色/深色双模式原生默认配色交给 Minimal 及其设置插件。新建库的界面字体按顺序使用 `iA Writer Duo V`、`LXGW ZhenKai GB`（霞鹜臻楷 GB）、`PingFang SC`（苹方）。可选字体导入只读取原生字体名和字号，不生成或启用 CSS。Fontconfig 检查仅供参考。
 
 ```sh
 iolaus-workspace appearance inspect --from Note
