@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
+import { localPackage } from "../script/desktop-package"
 import * as prompts from "../src/prompts"
 
 const root = resolve(import.meta.dir, "..")
@@ -16,11 +17,16 @@ function fixture() {
   mkdirSync(join(directory, "dist"))
   const files: Record<string, string> = {
     "package.json": packageJSON,
+    "dist/package.json": JSON.stringify(localPackage),
     "README.md": "readme", "LICENSE.md": "license", "NOTICE.md": "notice",
     "dist/index.js": 'export default {}; const metadataKey = "iolaus_dag_run"',
     "dist/workspace.js": '#!/usr/bin/env node\n',
     "dist/tui.js": 'import { Rpc } from "@opencode/plugin/rpc"; export default {}',
     "dist/prompts.js": Object.keys(prompts).map((name) => `export const ${name} = true`).join("\n"),
+  }
+  for (const dir of ["gui", "dist/gui"]) {
+    files[`${dir}/plugin.toml`] = 'id="iolaus"\nentry="init.ts"\ncontract="1.22"\ncapabilities=["server-rpc"]\n'
+    files[`${dir}/init.ts`] = 'export default {}'
   }
   const metadata = [
     ["index.js", "src/index.ts"], ["prompts.js", "src/prompts/index.ts"], ["tui.js", "src/tui.tsx"],
@@ -37,7 +43,10 @@ function check(mutate?: (value: ReturnType<typeof fixture>) => void) {
   const value = fixture()
   try {
     mutate?.(value)
-    for (const [path, content] of Object.entries(value.files)) writeFileSync(join(value.directory, path), content)
+    for (const [path, content] of Object.entries(value.files)) {
+      mkdirSync(dirname(join(value.directory, path)), { recursive: true })
+      writeFileSync(join(value.directory, path), content)
+    }
     return execFileSync(process.execPath, [checker], { cwd: value.directory, encoding: "utf8", stdio: "pipe" })
   } finally {
     rmSync(value.directory, { recursive: true, force: true })
@@ -60,9 +69,20 @@ test("release checker enforces compat-safe TUI imports", () => {
   }
 })
 
+test("Desktop package rejects permission drift, missing source, stale assets and broken local exports", () => {
+  expect(() => check(({ files }) => {
+    for (const dir of ["gui", "dist/gui"]) files[`${dir}/plugin.toml`] = files[`${dir}/plugin.toml`].replace("server-rpc", "server-write")
+  })).toThrow("Unexpected Desktop permissions")
+  expect(() => check(({ files }) => { delete files["dist/gui/init.ts"] })).toThrow("Unexpected or missing Desktop assets")
+  expect(() => check(({ files }) => { files["dist/gui/retired.ts"] = "" })).toThrow("Unexpected or missing Desktop assets")
+  expect(() => check(({ files }) => { files["dist/package.json"] = "{}" })).toThrow("Invalid local dist exports")
+})
+
 for (const path of [...JSON.parse(packageJSON).files, "dist/metafile.json"]) {
   test(`release checker rejects missing ${path}`, () => {
-    expect(() => check(({ files }) => { delete files[path] })).toThrow(`Missing package file: ${path}`)
+    expect(() => check(({ files }) => {
+      for (const name of Object.keys(files)) if (name === path || name.startsWith(path + "/")) delete files[name]
+    })).toThrow(`Missing package file: ${path}`)
   })
 }
 

@@ -1,13 +1,14 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
 import { evaluateCondition } from "../src/dag/condition"
+import { buildGateForm } from "../src/dag/gate-forms"
 import { createDagController as createEffectController } from "../src/dag/controller"
 import { classifyReview, growLoop, loopState } from "../src/dag/loop"
-import { dagListView, dagView, nodeSummary, resultExcerpt, viewNodeStatus } from "../src/dag/register-rpc"
-import { DagListViewSchema, DagViewSchema, type DagListCursor } from "../src/dag/rpc"
+import { dagListView, dagView, nodeSummary, registerDagRpc, resultExcerpt, viewNodeStatus } from "../src/dag/register-rpc"
+import { DagListViewSchema, DagViewSchema, IOLAUS_DAG_RPC, type DagListCursor, type DagView } from "../src/dag/rpc"
 import { DagStore } from "../src/dag/store"
 import { expandTemplate, REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS } from "../src/dag/templates"
 import type { DagExecutionRef, DagLoop, DagNodeDefinition, DagNodeRecord, DagRunRecord, JsonValue } from "../src/dag/types"
@@ -155,6 +156,129 @@ const viewRunner = runnerFromPromise({
   async start() { throw new Error("This fixture has no runnable nodes") },
   async wait() { throw new Error("This fixture has no running nodes") },
   async cancel() {},
+})
+
+async function rpcClient(controller: ReturnType<typeof createDagController>, ownerDirectory = directory, forms: ReturnType<typeof buildGateForm>[] = []) {
+  const { detail, action } = IOLAUS_DAG_RPC.methods
+  type Handlers = {
+    detail(input: ReturnType<typeof detail.input.parse>): Effect.Effect<DagView>
+    action(input: ReturnType<typeof action.input.parse>, call: { error(code: string, reason: string): Error }): Effect.Effect<DagView, Error>
+  }
+  let handlers!: Handlers
+  const rpc = { register: (_schema: unknown, methods: Handlers) => { handlers = methods; return Effect.void } }
+  const session = { get: ({ sessionID }: { sessionID: string }) => Effect.succeed({ id: sessionID, location: { directory: ownerDirectory } }), form: { list: () => Effect.succeed(forms) } }
+  await Effect.runPromise(Effect.scoped(registerDagRpc({ rpc, session, location: { directory } } as never, controller)))
+  return {
+    detail: async (input: unknown) => detail.output.parse(await Effect.runPromise(handlers.detail(detail.input.parse(input)))),
+    action: async (input: unknown) => action.output.parse(await Effect.runPromise(handlers.action(action.input.parse(input), { error: (_, reason) => new Error(reason) }))),
+  }
+}
+
+test("detail reads only the requested owned run and bounds task and result separately", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-detail-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const task = "t".repeat(32000), text = "r".repeat(64000)
+  store.createRun(runOf("flow", [answered(record("exact", { prompt: task }), { text }),
+    answered(record("long", { prompt: task + "!" }), { text: text + "!" }),
+    answered(record("structured"), [text]), answered(record("mixed"), { text: "ok", extra: text })]), [
+    ...Array.from({ length: 201 }, (_, i) => ({ runID: "flow", generation: 1, nodeID: "exact", type: "node.started" as const, createdAt: i, payload: { text: "private-event-data" } })),
+    { runID: "flow", generation: 0, nodeID: "exact", type: "node.failed", createdAt: 999 },
+  ])
+  store.createRun(runOf("other", [record("private")], { owner: "another" }))
+  store.createRun(runOf("recent", [record("new")], { updatedAt: 2 }))
+  store.close()
+  const elsewhere = join(directory, "elsewhere")
+  mkdirSync(elsewhere)
+  const foreign = new DagStore(join(directory, "iolaus.db"), elsewhere)
+  foreign.createRun(runOf("foreign", [record("hidden")]))
+  foreign.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    const snapshot = await Effect.runPromise(dagView(controller, "owner"))
+    expect(snapshot.runs.find(r => r.runID === "flow")!.nodes[0]).toMatchObject({ truncatedTask: true, truncatedResult: true })
+    const rpc = await rpcClient({ ...controller, list: () => { throw new Error("detail scanned history") } })
+    const input = { sessionID: "owner", runID: "flow" }
+    const view = await rpc.detail(input)
+    expect(view.total).toBe(2)
+    expect(view.runs.map(r => r.runID)).toEqual(["flow"])
+    const [exact, long, structured, mixed] = view.runs[0].nodes
+    expect(exact.timeline).toHaveLength(200)
+    expect(exact.timeline![0]).toEqual({ type: "node.started", createdAt: 1 })
+    expect(exact.timeline!.at(-1)).toEqual({ type: "node.started", createdAt: 200 })
+    expect(long.timeline).toBeUndefined()
+    expect(JSON.stringify(view)).not.toContain("private-event-data")
+    expect(snapshot.runs[0].nodes[0].timeline).toBeUndefined()
+    expect(exact).toMatchObject({ task, result: JSON.stringify({ text }), truncatedTask: false, truncatedResult: false, resultAttempt: 1 })
+    expect(long).toMatchObject({ truncatedTask: true, truncatedResult: true })
+    expect(long.task).toHaveLength(32000)
+    expect(JSON.parse(long.result!).text).toBe(text + "…")
+    expect(structured.truncatedResult).toBe(true)
+    expect(structured.result).toHaveLength(64000)
+    expect(mixed).toMatchObject({ result: '{"text":"ok"}', truncatedResult: true })
+    for (const runID of ["other", "unknown", "foreign"]) expect(await rpc.detail({ ...input, runID })).toEqual({ total: 2, runs: [] })
+    await expect(rpc.detail({ ...input, directory })).rejects.toThrow()
+  } finally { await Effect.runPromise(controller.close) }
+})
+
+test.each(["approve", "reject"])("%s rechecks the gate attempt after a same-generation write conflict", async action => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-rpc-conflict-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const gate = record("accept", { kind: "gate" }, { status: "waiting_approval", attempt: 1 })
+  store.createRun({ ...runOf("flow", [gate]), status: "paused" })
+  let intervene = false
+  const controller = createDagController({ directory, runner: viewRunner, now: () => {
+    // The decision timestamps its update after reading the gate but before saving it.
+    if (intervene) {
+      intervene = false
+      const run = store.getRun("flow")!
+      store.saveRun({ ...run, nodes: [{ ...run.nodes[0], attempt: 2 }] })
+    }
+    return Date.now()
+  } })
+  try {
+    const rpc = await rpcClient(controller)
+    intervene = true
+    await expect(rpc.action({ sessionID: "owner", runID: "flow", nodeID: "accept", generation: 1, attempt: 1, action })).rejects.toThrow("stale_attempt")
+    expect(store.getRun("flow")!.nodes[0]).toMatchObject({ status: "waiting_approval", attempt: 2 })
+  } finally { await Effect.runPromise(controller.close); store.close() }
+})
+
+test("gate RPC fences both decisions, permits one competing window and accepts legacy inputs", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-rpc-gate-"))
+  const store = new DagStore(join(directory, "iolaus.db"), directory)
+  const gate = record("accept", { kind: "gate" }, { status: "waiting_approval", attempt: 2 })
+  for (const id of ["flow", "legacy"]) store.createRun({ ...runOf(id, [gate]), status: "paused" })
+  store.close()
+  const controller = createDagController({ directory, runner: viewRunner })
+  try {
+    const rpc = await rpcClient(controller)
+    const input = { sessionID: "owner", runID: "flow", nodeID: "accept", generation: 1, attempt: 2, note: "checked" }
+    const pending = [buildGateForm(runOf("flow", [gate]), gate)]
+    const native = await rpcClient(controller, directory, pending)
+    const selection = { sessionID: "owner", runID: "flow" }
+    expect((await native.detail(selection)).runs[0].nodes[0].nativeGatePending).toBe(true)
+    expect((await native.detail({ ...selection, runID: "legacy" })).runs[0].nodes[0].nativeGatePending).toBeUndefined()
+    pending.pop()
+    expect((await native.detail(selection)).runs[0].nodes[0].nativeGatePending).toBeUndefined()
+    mkdirSync(join(directory, "other"))
+    const moved = await rpcClient(controller, join(directory, "other"))
+    symlinkSync(directory, join(directory, "alias"), "junction")
+    const alias = await rpcClient(controller, join(directory, "alias"))
+    for (const action of ["approve", "reject"]) {
+      await expect(moved.action({ ...input, action })).rejects.toThrow("owner_moved")
+      await expect(alias.action({ ...input, action, attempt: 1 })).rejects.toThrow("stale_attempt")
+      await expect(rpc.action({ ...input, action, attempt: 1 })).rejects.toThrow("stale_attempt")
+      await expect(rpc.action({ ...input, action, attempt: 0 })).rejects.toThrow()
+      await expect(rpc.action({ ...input, action, generation: 2 })).rejects.toThrow("generation")
+      await expect(rpc.action({ ...input, action, sessionID: "foreign" })).rejects.toThrow("another session")
+      await expect(rpc.action({ ...input, action, nodeID: "other" })).rejects.toThrow("Not a gate")
+    }
+    const results = await Promise.allSettled(["approve", "reject"].map(action => rpc.action({ ...input, action })))
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1)
+    await expect(rpc.action({ ...input, action: "approve" })).rejects.toThrow("not waiting")
+    const legacy = await rpc.action({ ...input, action: "reject", runID: "legacy", attempt: undefined })
+    expect(legacy.runs.find(r => r.runID === "legacy")!.nodes[0]).toMatchObject({ status: "failed", error: "Rejected by approver: checked" })
+  } finally { await Effect.runPromise(controller.close) }
 })
 
 test("RPC projects execution then provenance then target directory, worktree metadata and clean optional fields", async () => {

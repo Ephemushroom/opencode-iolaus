@@ -367,6 +367,17 @@ export class DagStore {
     return rows.map((row) => ({ eventID: row.event_id, runID: row.run_id, sequence: row.sequence, type: row.event_type, generation: row.generation, createdAt: row.created_at, ...(row.node_id ? { nodeID: row.node_id } : {}), ...(row.payload_json ? { payload: parse<JsonValue>(row.payload_json) } : {}) }))
   }
 
+  /** Detail readers need ordering and times, never event payloads (e.g. a private reply). */
+  recentNodeEvents(run: DagRunRecord) {
+    type Row = Pick<DagEvent, "type" | "createdAt"> & { nodeID: string }
+    const rows = this.db.query<Row, [string, string, string, number]>(`
+      SELECT e.node_id AS nodeID, e.event_type AS type, e.created_at AS createdAt
+      FROM dag_events e JOIN dag_runs r ON r.run_id = e.run_id AND r.generation = e.generation
+      WHERE r.project = ? AND r.owner_session_id = ? AND e.run_id = ? AND e.generation = ? AND e.node_id IS NOT NULL
+      ORDER BY e.sequence DESC LIMIT 200`).all(this.project, run.ownerSessionID, run.runID, run.generation)
+    return rows.reverse()
+  }
+
   private owns(runID: string): boolean {
     return this.db.query("SELECT 1 FROM dag_runs WHERE run_id = ? AND project = ?").get(runID, this.project) !== null
   }

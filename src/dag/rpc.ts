@@ -21,7 +21,10 @@ export const DagQuestionSummarySchema = z.object({ id, text: z.string(), phase: 
 const node = z.object({
   id, title: z.string().optional(), status: z.string(), kind: z.string(), agent: z.string(), model: z.string(), attempt: z.number(),
   dependsOn: z.array(z.string()), error: z.string().optional(), prompt: z.string().optional(),
-  task: z.string().max(4000).optional(), fallbackModels: z.array(z.string()).optional(), failedModels: z.array(z.string()).optional(),
+  task: z.string().max(32000).optional(), fallbackModels: z.array(z.string()).optional(), failedModels: z.array(z.string()).optional(),
+  truncatedTask: z.boolean().optional(), truncatedResult: z.boolean().optional(),
+  timeline: z.array(z.object({ type: z.string(), createdAt: z.number() }).strict()).max(200).optional(),
+  nativeGatePending: z.boolean().optional(),
   rescued: z.boolean().optional(),
   sessionReuseFallback: z.enum(["missing_source", "context_budget_exceeded", "host_unsupported", "session_unavailable", "different_directory"]).optional(),
   review: z.object({ verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional() }).optional(),
@@ -113,6 +116,7 @@ export const IOLAUS_DAG_RPC = Rpc.define({
   id: "iolaus-dag",
   methods: {
     snapshot: { input: session.extend({ runID: id.optional() }), output: DagViewSchema },
+    detail: { input: session.extend({ runID: id }).strict(), output: DagViewSchema },
     list: { input: session.extend({ cursor: cursor.optional() }), output: DagListViewSchema },
     homeRepo: { input: session.extend({ includeDirty: z.boolean().optional(), preview: z.boolean().optional(), cachedRegistry: z.boolean().optional() }).strict(), output: HomeRepoViewSchema },
     homeRepoUnbind: {
@@ -122,7 +126,8 @@ export const IOLAUS_DAG_RPC = Rpc.define({
     },
     action: {
       input: z.discriminatedUnion("action", [
-        target.extend({ action: z.enum(["cancel", "retry", "approve", "reject"]), nodeID: id.optional(), note: z.string().max(4000).optional() }).strict(),
+        target.extend({ action: z.enum(["cancel", "retry"]), nodeID: id.optional(), note: z.string().max(4000).optional() }).strict(),
+        target.extend({ action: z.enum(["approve", "reject"]), nodeID: id.optional(), attempt: z.number().int().positive().optional(), note: z.string().max(4000).optional() }).strict(),
         target.extend({ action: z.literal("reply"), nodeID: id, questionID: id, answer: z.string().trim().min(1).max(4000) }).strict(),
         target.extend({ action: z.literal("permissionReply"), nodeID: id, promptSessionID: id, requestID: id, decision: z.enum(["once", "reject"]) }).strict(),
       ]),

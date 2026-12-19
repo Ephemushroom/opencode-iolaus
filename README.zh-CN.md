@@ -27,14 +27,22 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 
 ### 在 OpenCode 中安装
 
-将 `opencode-iolaus`（如需 Flow 侧边栏、输入框状态栏及交互弹窗，可一并添加 `opencode-iolaus/tui`）写入 `opencode.json` 或 `opencode.jsonc`：
+在 OpenCode 2.6.4 中，将插件包写入 `opencode.json` 或 `opencode.jsonc` 一次即可。宿主通过同一包发现服务端、终端和桌面端入口：
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-iolaus", "opencode-iolaus/tui"]
+  "plugins": ["opencode-iolaus"]
 }
 ```
+
+### 桌面端（实验性）
+
+目标是 OpenCode Desktop 2.6.4、GUI 合约 1.22，仅申请 `server-rpc`。本地配置可选包根目录或构建后的 `dist` 绝对目录，不要重复添加。选中本地服务器，在 **设置 → 扩展 → 插件** 核对并启用 Iolaus。GUI 文件更新后可能需要重新确认。仅关闭 GUI 不会禁用服务端和 TUI。
+
+从会话面板选择 Iolaus。Flows 展示调度运行，Calls 只记录原生委派，不能当作可重跑任务。选择节点可看任务、结果、检查和近期事件。详情仅返回当前所有者的运行：任务最多 3.2 万字符，回复正文最多 6.4 万字符，每次运行的当前代次最多展示最近 200 条节点事件。截断和缺失的证据都不代表检查已通过。通过评审不代替用户审批。Worktrees 只读展示 Home Repo。面板摆放由宿主控制，不要求安装 Memory。
+
+本地开发运行 `bun install --frozen-lockfile`、`bun run typecheck` 和 `bun run check:package`。调整终端的模型图标或匹配规则后，运行 `bun run script/sync-gui.ts` 同步桌面端离线素材，并保留 `NOTICE.md` 中的 LobeHub 许可。
 
 ### 配置模型通道（Model Lanes）
 

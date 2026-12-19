@@ -1,0 +1,12 @@
+{
+  "version": "opencode v2.6.4",
+  "checks": [
+    "server, TUI and GUI discovered",
+    "native form, scoped detail and event timeline",
+    "Desktop rendered the real Flow via RPC and switched to the selected node's task via T",
+    "stale approval rejected, exactly one concurrent decision committed"
+  ],
+  "passed": true,
+  "manifest": "a51d90a6fa49b05eee1ab8fa2776a6c26a151994897e1a3584368c94a99175d7",
+  "server": "0506ac2b7021385ab4935d23708d6ca3d2a7850dde5e18a51db30635cda41ac0"
+}

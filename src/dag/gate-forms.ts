@@ -13,6 +13,18 @@ const formID = (binding: Binding) => Form.ID.make(`frm_iolaus_gate_${fingerprint
 const bindingFor = (run: DagRunRecord, node: DagNodeRecord): Binding => ({ ownerSessionID: run.ownerSessionID, runID: run.runID,
   nodeID: node.definition.id, generation: run.generation, attempt: node.attempt })
 
+/** Only expose presence to the GUI, never the form's fields or a user's reply. */
+export function pendingGateNodes(run: DagRunRecord, forms: readonly Form.Info[]): Set<string> {
+  const pending = new Set<string>()
+  for (const form of forms) {
+    const binding = readBinding(form)
+    if (binding && binding.ownerSessionID === run.ownerSessionID && binding.runID === run.runID && waiting(run, binding)) {
+      pending.add(binding.nodeID)
+    }
+  }
+  return pending
+}
+
 export function buildGateForm(run: DagRunRecord, node: DagNodeRecord): Form.Info {
   return {
     id: formID(bindingFor(run, node)), sessionID: run.ownerSessionID,
@@ -67,7 +79,7 @@ export function createGateFormBridge(ctx: Host, controller: DagController, trace
       return
     }
     const note = typeof answer.note === "string" && answer.note.trim() ? answer.note.trim() : undefined
-    yield* controller[decision](binding.runID, binding.ownerSessionID, binding.nodeID, note, binding.generation).pipe(
+    yield* controller[decision](binding.runID, binding.ownerSessionID, binding.nodeID, note, binding.generation, binding.attempt).pipe(
       Effect.catch((error) => Effect.sync(() => trace?.("iolaus.dag.gate-form.stale", { formID: id, runID: binding.runID, error: error.message }))))
     bindings.delete(id)
   })

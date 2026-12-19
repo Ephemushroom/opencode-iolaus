@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "iolaus"
+name = "Iolaus"
+version = "0.2.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Inspect Iolaus Flows, Calls, Worktrees, verification receipts, and review gates in OpenCode Desktop."
+capabilities = ["server-rpc"]
