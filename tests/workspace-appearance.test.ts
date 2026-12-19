@@ -12,7 +12,7 @@ test("Minimal owns layout, headings and code without any custom CSS", () => {
   expect(Object.keys(files).sort()).toEqual([".obsidian/app.json", appearance])
   expect(JSON.parse(files[appearance])).toEqual({
     theme: "system", cssTheme: "Minimal", baseFontSize: 19,
-    interfaceFontFamily: "LXGW WenKai Screen, PingFang SC", textFontFamily: "", monospaceFontFamily: "",
+    interfaceFontFamily: "iA Writer Duo V, LXGW ZhenKai GB, PingFang SC", textFontFamily: "", monospaceFontFamily: "",
   })
   expect(JSON.parse(files[".obsidian/app.json"])).toEqual({ defaultViewMode: "preview", readableLineLength: true })
 })

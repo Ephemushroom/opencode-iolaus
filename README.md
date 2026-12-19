@@ -510,7 +510,7 @@ Use TaskNotes directly for tasks (`taskCreationDefaults.useBodyTemplate: true`, 
 
 ### Minimal appearance and portable typography
 
-The `minimal` integration profile means no productivity plugins; `--theme minimal` is a separate opt-in. Minimal and its settings plugins own typography, layout, and the native default palette in both modes. New interfaces prefer LXGW WenKai Screen with PingFang SC fallback. Optional font import reads native font names and size only. Fontconfig checks are advisory. No CSS is generated or enabled.
+The `minimal` integration profile means no productivity plugins; `--theme minimal` is a separate opt-in. Minimal and its settings plugins own typography, layout, and the native default palette in both modes. New vaults use `iA Writer Duo V`, `LXGW ZhenKai GB`, then `PingFang SC` for the interface, in that order. Optional font import reads native font names and size only. Fontconfig checks are advisory. No CSS is generated or enabled.
 
 ```sh
 iolaus-workspace appearance inspect --from Note
