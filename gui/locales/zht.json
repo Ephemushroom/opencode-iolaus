@@ -1,4 +1,6 @@
 {
+  "worktrees.expandAll": "全部展開",
+  "worktrees.collapseAll": "全部摺疊",
   "plugin.name": "Iolaus",
   "plugin.title": "Iolaus",
   "plugin.description": "在 OpenCode Desktop 中檢視 Iolaus 的 Flows、Calls、Worktrees、驗證回執與人工驗收。",
@@ -141,6 +143,12 @@
 
   "inspector.title": "節點檢查器",
   "inspector.path": "執行路徑",
+  "graph.parallel": "{{count}} 個並行任務",
+  "graph.fit": "符合畫布",
+  "graph.in": "放大",
+  "graph.out": "縮小",
+  "graph.hide": "收合執行路徑，專注閱讀",
+  "graph.show": "展開執行路徑",
   "inspector.relations": "上下游",
   "inspector.upstream": "上游",
   "inspector.downstream": "下游",

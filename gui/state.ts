@@ -50,6 +50,7 @@ export interface ScopeState {
   tab: PanelTab
   flowMode: FlowDisplayMode
   worktreeFilter: WorktreeFilter
+  readonly collapsedWorktreeRepos: Set<string>
   selectedRunId?: string
   selectedNodeByRun: Map<string, string>
   panelVisible: boolean
@@ -120,6 +121,7 @@ function createEmptyScopeState(scope: ScopeTarget, defaults: HotPluginState): Sc
     tab: defaults.tab ?? "flows",
     flowMode: defaults.flowMode ?? "graph",
     worktreeFilter: defaults.worktreeFilter ?? "all",
+    collapsedWorktreeRepos: new Set(),
     selectedRunId: defaults.selectedRunByScope?.[key],
     selectedNodeByRun,
     panelVisible: false,
@@ -137,6 +139,7 @@ export interface IolausController {
   readonly setTab: (scope: ScopeTarget, tab: PanelTab) => void
   readonly setFlowMode: (scope: ScopeTarget, mode: FlowDisplayMode) => void
   readonly setWorktreeFilter: (scope: ScopeTarget, filter: WorktreeFilter) => void
+  readonly setWorktreeReposCollapsed: (scope: ScopeTarget, dirs: readonly string[], collapsed: boolean) => void
   readonly selectRun: (scope: ScopeTarget, runID: string) => void
   readonly selectNode: (scope: ScopeTarget, runID: string, nodeID: string) => void
   readonly refreshList: (scope: ScopeTarget, opts?: { readonly force?: boolean }) => Promise<void>
@@ -987,6 +990,14 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     setTab,
     setFlowMode,
     setWorktreeFilter,
+    setWorktreeReposCollapsed(scope, dirs, collapsed) {
+      const repos = getScope(scope).collapsedWorktreeRepos
+      for (const dir of dirs) {
+        if (collapsed) repos.add(dir)
+        else repos.delete(dir)
+      }
+      emit()
+    },
     selectRun,
     selectNode,
     refreshList,

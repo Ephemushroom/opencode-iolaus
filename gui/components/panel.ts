@@ -2,14 +2,10 @@ import ui from "@opencode/ui"
 import type { TranslateFn } from "../i18n"
 import type { ModelIconRenderer } from "../model-icons"
 import type { IolausController, ScopeState } from "../state"
-import type { DagViewNode, DagViewRun, PanelTab, ScopeTarget, WorktreeFilter } from "../types"
+import type { DagViewNode, DagViewRun, PanelTab, ScopeTarget } from "../types"
 import {
-  driftDisplay,
-  formatDisplayPath,
   hasHostPrompts,
   hasPendingQuestion,
-  homeRepoCounts,
-  homeRepoSections,
   isActiveRun,
   pendingGateCount,
   pendingQuestionCount,
@@ -18,9 +14,6 @@ import {
   runReviewSummary,
   settledCount,
   splitFlowsAndCalls,
-  worktreeChangeCount,
-  worktreeRowTitle,
-  type HomeRepoRow,
 } from "../view-model"
 import {
   renderNoticeBanner,
@@ -29,8 +22,11 @@ import {
   renderStatusPill,
 } from "./common"
 import { renderDagGraph, renderNodeList } from "./graph"
+import { renderWorktreesContent } from "./worktrees"
+import type { GraphControls } from "../graph-layout"
 
 export interface PanelRenderDeps {
+  readonly graph: GraphControls
   readonly controller: IolausController
   readonly icons: ModelIconRenderer
   readonly t: TranslateFn
@@ -60,10 +56,9 @@ function renderPendingGateCard(
       px: compact ? 10 : 12,
       py: compact ? 10 : 12,
       gap: 8,
-      radius: 10,
-      fill: "status-warning-bg",
-      border: "status-warning",
-      borderWidth: 1,
+      fill: "bg-base",
+      border: "border-weak",
+      borderSides: [1, 0, 0, 0],
     },
     [
       ui.row({ w: "full", gap: 6, align: "center", justify: "between" }, [
@@ -77,7 +72,6 @@ function renderPendingGateCard(
             noWrap: true,
           }),
         ]),
-        renderStatusPill("waiting_approval", "gate", t, { onTintedSurface: true }),
       ]),
       promptPreview
         ? ui.text(promptPreview, {
@@ -91,7 +85,7 @@ function renderPendingGateCard(
         ? ui.text(t("gate.hostFormNotice"), {
             size: 12,
             weight: "medium",
-            color: "status-warning",
+            color: "text-base",
             wrap: true,
           })
         : ui.text(t("gate.disclaimer"), {
@@ -251,7 +245,7 @@ function renderFlowsContent(
   const pendingGate = resolvedRun.nodes.find((n) => n.status === "waiting_approval")
   const pendingQuestion = resolvedRun.nodes.find((n) => n.status === "waiting_input" || hasPendingQuestion(n))
   const pendingHostNode = resolvedRun.nodes.find(hasHostPrompts)
-  const autoList = compact || width < 360
+  const autoList = compact
   const showGraph = !autoList && state.flowMode === "graph"
 
   const modeSwitch = autoList
@@ -293,7 +287,8 @@ function renderFlowsContent(
     showGraph
       ? renderDagGraph(resolvedRun, selectedNode?.id, scope.directory, icons, dark, t, openNode, {
           keyPrefix: `panel:${resolvedRun.runID}`,
-          availableWidth: Math.max(240, width - 28),
+          availableWidth: Math.max(180, width - 30),
+          now, ...deps.graph,
         })
       : renderNodeList(resolvedRun, selectedNode?.id, scope.directory, icons, dark, t, openNode, {
           keyPrefix: `panel:${resolvedRun.runID}`,
@@ -383,266 +378,6 @@ function renderCallsContent(
     renderNodeList(activeCall, selectedNode?.id, scope.directory, icons, dark, t, openNode, {
       keyPrefix: `calls:${activeCall.runID}`,
     }),
-  ])
-}
-
-function renderWorktreeRow(
-  scope: ScopeTarget,
-  row: HomeRepoRow,
-  preview: boolean,
-  controller: IolausController,
-  t: TranslateFn,
-): UiNode {
-  const title = worktreeRowTitle(row)
-  if (row.kind === "stale") {
-    return ui.frame(
-      {
-        key: row.id,
-        direction: "row",
-        w: "full",
-        px: 10,
-        py: 8,
-        gap: 8,
-        radius: 8,
-        fill: "status-danger-bg",
-        hover: "surface-hover",
-        border: "status-danger",
-        borderWidth: 1,
-        align: "center",
-        focusable: true,
-        cursor: "pointer",
-        onPress: () => controller.openWorktreeModal(scope, row.id),
-      },
-      [
-        ui.icon("circle-exclamation", { size: 14, color: "status-danger", shrink: false }),
-        ui.col({ grow: 1, shrink: true, gap: 2 }, [
-          ui.text(title, { size: 12, weight: "medium", color: "status-danger", truncate: true, noWrap: true }),
-          ui.text(formatDisplayPath(row.binding.boundPath), {
-            size: 11,
-            mono: true,
-            color: "text-weak",
-            truncate: true,
-            noWrap: true,
-          }),
-        ]),
-        ui.badge({ text: t("worktrees.staleBinding"), variant: "danger" }),
-        ui.icon("chevron-right", { size: 12, color: "icon-weak" }),
-      ],
-    )
-  }
-
-  const wt = row.worktree
-  const isRoot = wt.role === "main"
-  const changes = worktreeChangeCount(row)
-  const changeBadge = preview
-    ? ui.badge({ text: "?", variant: "subtle", help: t("worktrees.unverified") })
-    : changes === undefined
-      ? ui.badge({ text: "?", variant: "subtle", help: t("worktrees.changesUnknown") })
-      : changes > 0
-        ? ui.badge({ text: `±${changes}`, variant: "warning", help: t("worktrees.changes", { count: changes }) })
-        : null
-
-  const ahead = driftDisplay(wt, "ahead")
-  const behind = driftDisplay(wt, "behind")
-  const driftKnown = !(wt.ahead === undefined && wt.behind === undefined && wt.mergedInProd === undefined)
-  const driftLabel = !row.repo.prodBranch
-    ? ""
-    : preview || !driftKnown
-      ? "↑? ↓?"
-      : wt.ahead || wt.behind
-        ? `↑${ahead} ↓${behind}`
-        : "="
-
-  return ui.frame(
-    {
-      key: row.id,
-      direction: "row",
-      w: "full",
-      px: 10,
-      py: 8,
-      gap: 8,
-      radius: 8,
-      fill: "surface-1",
-      hover: "surface-hover",
-      press: "surface-press",
-      border: row.warning ? "status-warning" : "border-weak",
-      borderWidth: 1,
-      align: "center",
-      focusable: true,
-      cursor: "pointer",
-      onPress: () => controller.openWorktreeModal(scope, row.id),
-    },
-    [
-      ui.icon(
-        wt.missing || wt.prunable ? "circle-exclamation" : row.warning ? "warning" : isRoot ? "folder" : "branch",
-        {
-          size: 14,
-          color: wt.missing || wt.prunable ? "status-danger" : row.warning ? "status-warning" : isRoot ? "accent" : "icon-base",
-          shrink: false,
-        },
-      ),
-      ui.col({ grow: 1, shrink: true, gap: 2 }, [
-        ui.row({ gap: 6, align: "center" }, [
-          isRoot
-            ? ui.badge({ text: t("worktrees.root"), variant: "accent", mono: true })
-            : null,
-          ui.text(title, {
-            size: 12,
-            weight: isRoot || wt.branch === row.repo.prodBranch ? "semibold" : "medium",
-            color: "text-strong",
-            truncate: true,
-            noWrap: true,
-            shrink: true,
-          }),
-        ]),
-        ui.row({ gap: 6, align: "center", wrap: true }, [
-          wt.worktreeSet ? ui.badge({ text: `set:${wt.worktreeSet}`, variant: "subtle", mono: true }) : null,
-          wt.bindings.length > 0
-            ? ui.badge({
-                text: wt.bindings.length === 1 ? `${wt.bindings[0].scopeKind}:${wt.bindings[0].scopeKey}` : `${wt.bindings.length} bindings`,
-                variant: wt.bindings.some((b) => b.stale) ? "danger" : "neutral",
-              })
-            : null,
-          wt.claims.length > 0
-            ? ui.badge({ text: `plan:${wt.claims[0].plan}`, variant: "accent" })
-            : null,
-          wt.role === "linked" && wt.mergedInProd && !wt.ahead
-            ? ui.badge({
-                text: "HEAD✓",
-                variant: "subtle",
-                help: t("worktrees.headIncludedNote", { ref: `origin/${row.repo.prodBranch ?? "main"}` }),
-              })
-            : null,
-        ]),
-      ]),
-      ui.row({ gap: 6, align: "center", shrink: false }, [
-        changeBadge,
-        driftLabel
-          ? ui.text(driftLabel, {
-              size: 11,
-              mono: true,
-              tabular: true,
-              color: driftLabel.includes("?") ? "text-weaker" : "text-weak",
-              noWrap: true,
-            })
-          : null,
-        ui.icon("chevron-right", { size: 12, color: "icon-weak" }),
-      ]),
-    ],
-  )
-}
-
-function renderWorktreesContent(
-  scope: ScopeTarget,
-  state: ScopeState,
-  deps: PanelRenderDeps,
-): UiNode {
-  const { controller, t } = deps
-  const view = state.homeRepoView
-
-  if (state.homeRepoStatus === "loading" && !view) {
-    return ui.col({ w: "full", pad: 20, gap: 8, align: "center" }, [
-      ui.loader({ size: 18 }),
-      ui.text(t("worktrees.loading"), { size: 12, color: "text-weak" }),
-    ])
-  }
-
-  if (state.homeRepoStatus === "error" && !view) {
-    return ui.col({ w: "full", pad: 12, gap: 10 }, [
-      renderNoticeBanner("danger", "circle-exclamation", state.homeRepoError || t("worktrees.unavailable")),
-      ui.button({
-        text: t("view.refresh"),
-        icon: "refresh",
-        size: "small",
-        variant: "outline",
-        onPress: () => {
-          void controller.refreshHomeRepo(scope, { force: true })
-        },
-      }),
-    ])
-  }
-
-  if (view && view.syncStatus !== "ok") {
-    return ui.col({ w: "full", pad: 12, gap: 8 }, [
-      renderNoticeBanner(
-        "warning",
-        "warning",
-        view.syncStatus === "disabled" ? t("worktrees.disabled") : t("worktrees.unavailable"),
-      ),
-    ])
-  }
-
-  const counts = homeRepoCounts(view)
-  const sections = homeRepoSections(view, state.worktreeFilter)
-
-  const filterBar = ui.tabs({
-    key: "worktrees:filter",
-    value: state.worktreeFilter,
-    variant: "pill",
-    size: "small",
-    items: [
-      { id: "all", label: t("worktrees.filter.all", { count: counts.all }) },
-      { id: "warnings", label: t("worktrees.filter.warnings", { count: counts.warnings }) },
-      { id: "bound", label: t("worktrees.filter.bound", { count: counts.bound }) },
-    ],
-    onChange: (ev) => {
-      if (ev.value === "all" || ev.value === "warnings" || ev.value === "bound") {
-        controller.setWorktreeFilter(scope, ev.value as WorktreeFilter)
-      }
-    },
-  })
-
-  return ui.col({ w: "full", gap: 10 }, [
-    ui.row({ w: "full", gap: 6, align: "center", justify: "between" }, [
-      ui.text(t("worktrees.readonlyBanner"), { size: 11, color: "text-weak", wrap: true, grow: 1, shrink: true }),
-      state.homeRepoRefreshing
-        ? ui.loader({ size: 12 })
-        : ui.iconButton({
-            icon: "refresh",
-            size: "small",
-            label: t("view.refresh"),
-            help: t("view.refresh"),
-            onPress: () => {
-              void controller.refreshHomeRepo(scope, { force: true })
-            },
-          }),
-    ]),
-    filterBar,
-    state.homeRepoError
-      ? renderNoticeBanner("warning", "warning", state.homeRepoError)
-      : null,
-    sections.length === 0
-      ? ui.col({ w: "full", py: 20, align: "center" }, [
-          ui.text(t("worktrees.empty"), { size: 12, color: "text-weak" }),
-        ])
-      : ui.col(
-          { w: "full", gap: 12 },
-          sections.map((section) =>
-            ui.col({ key: `repo:${section.commonDir}`, w: "full", gap: 5 }, [
-              ui.row({ w: "full", gap: 6, align: "center", justify: "between" }, [
-                ui.row({ gap: 5, align: "center", shrink: true }, [
-                  ui.icon("folder", { size: 12, color: "icon-weak" }),
-                  ui.text(section.label, { size: 12, weight: "semibold", color: "text-strong", noWrap: true }),
-                  ui.text(`(${section.rows.length})`, { size: 11, mono: true, color: "text-weaker", noWrap: true }),
-                ]),
-                ui.row({ gap: 5, align: "center", shrink: false }, [
-                  section.repo.worktrunkReady
-                    ? ui.badge({ text: "wt", variant: "subtle", mono: true, help: t("worktrees.ready") })
-                    : null,
-                  section.repo.colocatedJj
-                    ? ui.badge({ text: "jj", variant: "subtle", mono: true })
-                    : null,
-                ]),
-              ]),
-              section.errorText
-                ? ui.text(section.errorText, { size: 11, color: "status-danger", wrap: true })
-                : section.warningText
-                  ? ui.text(section.warningText, { size: 11, color: "status-warning", wrap: true })
-                  : null,
-              ...section.rows.map((row) => renderWorktreeRow(scope, row, state.homeRepoPreview, controller, t)),
-            ]),
-          ),
-        ),
   ])
 }
 

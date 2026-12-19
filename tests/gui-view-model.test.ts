@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
+import { graphLayout, inspectorLayout, nodeDuration } from "../gui/graph-layout"
 import type { DagViewNode, DagViewRun, HomeRepoView } from "../gui/types"
 import {
   breakableDisplayPath,
   changeLabel,
-  computeWaveConnectorShapes,
   describeNodeReview,
   driftDisplay,
   homeRepoCounts,
@@ -269,12 +269,42 @@ describe("GUI view-model semantics", () => {
       ["review"],
       ["accept"],
     ])
-    const fanOut = computeWaveConnectorShapes(layers[0], layers[1], "plugin", 28)
-    expect(fanOut.length).toBeGreaterThanOrEqual(4)
-    expect(fanOut.some((s) => s.color === "accent")).toBe(true)
+    const layout = graphLayout(run, 530, 0, "plugin")
+    expect(layout.wires).toHaveLength(5)
+    expect(layout.wires.filter(w => w.active)).toHaveLength(2)
+    expect(layout.wires.filter(w => w.d.includes(" Q"))).toHaveLength(4)
+    expect(layout.wires.find(w => w.to === "accept")?.waiting).toBe(true)
+    expect(layout.spacing).toBeGreaterThanOrEqual(48)
+  })
 
-    const toGate = computeWaveConnectorShapes(layers[2], layers[3], undefined, 28)
-    expect(toGate.some((s) => s.color === "status-warning" && Array.isArray(s.dash))).toBe(true)
+  test("five parallel tasks wrap without false dependencies, and three parents never become a list", () => {
+    const nodes = Array.from({length: 5}, (_, i) => makeNode({ id: String(i) }))
+    const parallel = graphLayout(makeRun({ nodes }), 764, 0)
+    expect(parallel.rows.map(row => row.nodes.length)).toEqual([3, 2])
+    expect(parallel.card).toBeGreaterThanOrEqual(200)
+    expect(parallel.wires).toEqual([])
+    const run = makeRun({nodes: [...nodes.slice(0,3), makeNode({ id: "audit", dependsOn: ["0", "1", "2"] })]})
+    for (const width of [290, 380, 560, 800, 1600]) {
+      const layout = graphLayout(run, width, 0)
+      expect(layout.rows.map(row => row.nodes.length)).toEqual([3, 1])
+      expect(layout.wires.map(w => w.from)).toEqual(["0", "1", "2"])
+      expect(layout.width).toBeGreaterThanOrEqual(Math.max(width, layout.card * 3 + layout.gap * 2))
+    }
+    expect(graphLayout(run, 580, 1.3).card).toBeGreaterThan(graphLayout(run, 580, .8).card)
+    expect(inspectorLayout(1920, .4).size).toBe(755)
+    expect(inspectorLayout(980, .9).size).toBe(528)
+  })
+
+  test("a skip edge uses a gutter, and elapsed times are never invented", () => {
+    const run = makeRun({ nodes: [makeNode({ id: "a" }), makeNode({ id: "b", dependsOn: ["a"] }), makeNode({ id: "c", dependsOn: ["a", "b"] })] })
+    const layout = graphLayout(run, 500, 0)
+    expect(layout.wires.map(w => `${w.from}:${w.to}`)).toEqual(["a:b", "a:c", "b:c"])
+    expect(layout.wires[1].d).toContain(" Q")
+    expect(nodeDuration(run.nodes[0], 20000)).toBeUndefined()
+    const node = makeNode({ id: "a", status: "completed", timeline: [{ type: "node.started", createdAt: 1000 }, { type: "node.completed", createdAt: 19000 }] })
+    expect(nodeDuration(node, 30000)).toBe("18s")
+    expect(nodeDuration({ ...node, kind: "gate" }, 30000)).toBeUndefined()
+    expect(nodeDuration({ ...node, timeline: node.timeline?.slice(1) }, 30000)).toBeUndefined()
   })
 
   test("Inspector keyboard state machine respects focus, session availability, native gate blocking, and confirmation", () => {
