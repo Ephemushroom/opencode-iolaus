@@ -12,6 +12,7 @@ export type JsonValue = JsonPrimitive | JsonValue[] | { readonly [key: string]: 
  */
 export type DagNodeKind = "agent" | "judge" | "gate"
 export interface DagBasePin {
+  readonly implicit?: true
   readonly ref: string
   readonly oid: string
   readonly commonDir: string

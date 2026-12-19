@@ -21,7 +21,8 @@ import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./co
 import { agentName, categoryName } from "./prompts/catalog"
 import { resolveAstGrepBinary } from "./ast-grep/binary"
 import { AST_GREP_NAMESPACE, AST_GREP_NAMESPACE_DESCRIPTION, createAstGrepTools, type AstGrepPermissions } from "./ast-grep/tools"
-import type { PermissionRule } from "./ast-grep/permissions"
+import { evaluate, type PermissionRule } from "./ast-grep/permissions"
+import { relative } from "node:path"
 import { resolveGhBinary } from "./gh/binary"
 import { GH_NAMESPACE, GH_NAMESPACE_DESCRIPTION, createGhTools } from "./gh/tools"
 import { effectTool } from "./host/effect-bridge"
@@ -35,7 +36,7 @@ import { registerHomeRepoSync, type HomeRepoSync } from "./homerepo/sync"
 import { createHomeRepoTools, HOMEREPO_NAMESPACE, HOMEREPO_NAMESPACE_DESCRIPTION } from "./homerepo/tools"
 import { hydrateWorktree, resolveWorktrunkBinary, type WorktrunkBinary } from "./homerepo/worktrunk"
 import { inspectRepository } from "./homerepo/git"
-import { canonicalTargetPath } from "./shared/paths"
+import { canonicalTargetPath, inside } from "./shared/paths"
 import { readRole, registerRoles } from "./roles/register"
 import { readGoal } from "./roles/goal"
 import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/authorization"
@@ -128,10 +129,22 @@ export default Plugin.define({
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
     const recoveryReady = yield* Deferred.make<void>()
+    const baselineAccess = (owner: string) => Effect.gen(function* () {
+      const session = yield* ctx.session.get({ sessionID: owner as never }).pipe(Effect.mapError(() => new DagValidationError("Baseline owner is unavailable")))
+      if (!session.agent || !session.location?.directory) return yield* Effect.fail(new DagValidationError("Baseline owner identity is unavailable"))
+      const directory = canonicalTargetPath(String(session.location.directory))
+      const { rules } = yield* astGrepPermissions(ctx, owner, String(session.agent))
+      return (path: string) => {
+        const target = canonicalTargetPath(path), local = inside(directory, target)
+        return (local || evaluate("external_directory", target, rules) === "allow") && evaluate("edit", local ? relative(directory, target) || "." : target, rules) === "allow"
+      }
+    })
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
       homeRepoStore,
+      baselineRepositories: options.homeRepo.enabled ? homeRepositories : undefined,
+      baselineAccess,
       verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
       runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor }),
       replaceExisting: true,
@@ -251,7 +264,7 @@ export default Plugin.define({
       homeSkills?.wrap(editor)
     })
     yield* registerDagQuestionGuard(ctx, controller)
-    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, hydrateWorktree: hydrateWorktreeFor })
+    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, hydrateWorktree: hydrateWorktreeFor })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or

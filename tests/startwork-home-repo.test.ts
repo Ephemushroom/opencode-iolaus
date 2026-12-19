@@ -21,7 +21,7 @@ import { listPlans, loadPlan, resolvePlan, type Plan } from "../src/roles/plan"
 import { plannerWritable, plannerWriteGlobs } from "../src/roles/guard"
 import { readRole, registerRoles } from "../src/roles/register"
 import { compilePlan, parseStartWork } from "../src/roles/startwork"
-import { prepareStartWork } from "../src/roles/targets"
+import { prepareStartWork, prepareStartWorkWithBaselines } from "../src/roles/targets"
 import { tierSource, type TierSession, type TierSource } from "../src/roles/tier"
 
 const cleanup: (() => void)[] = []
@@ -81,6 +81,27 @@ function args(flags = "") {
   return parsed.args
 }
 const prepare = (fixture: Fixture, flags = "") => prepareStartWork(plan(fixture.home), fixture.home, args(flags), fixture.references)
+
+for (const flags of ["--worktree", "--base-ref origin/main"]) test(`strict start-work ${flags} verifies before pinning and authorizes its exact receipt`, async () => {
+  const f = fixture(), store = new HomeRepoStore(f.databasePath), remote = join(f.root, "origin.git")
+  cleanup.push(() => store.close())
+  writePlan(f.home, [ticketText("repo-a")])
+  git(f.root, "clone", "--bare", f.repoA, remote)
+  git(f.repoA, "remote", "add", "origin", remote)
+  git(f.repoA, "switch", "-c", "feature/current")
+  git(f.repoA, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "commit", "--allow-empty", "-qm", "not production")
+  const prod = git(remote, "rev-parse", "main")
+  const { repositories } = parseOptions({ homeRepo: { baseline: true, homes: [{ root: f.home, repositories: [{ path: f.repoA, prodBranch: "main" }] }] } }).homeRepo
+  await expect(prepareStartWorkWithBaselines(plan(f.home), f.home, args(flags), f.references, { store, repositories, baselineAccess: () => false })).rejects.toThrow("edit permission")
+  expect(store.listActiveClaims()).toHaveLength(0)
+  expect(store.listActiveCreations()).toHaveLength(0)
+  const result = await prepareStartWorkWithBaselines(plan(f.home), f.home, args(flags), f.references, { store, repositories })
+  expect(result.manifests[0].reviewBaseOid).toBe(prod)
+  expect(result.manifests[0].creationID).toBeTruthy()
+  expect(git(result.deliveries[0].directory, "rev-parse", "HEAD")).toBe(prod)
+  expect(verifyPlanTargets("cross-sync", f.home, result.manifests, undefined, store, true)).toBe(true)
+  result.releaseClaims()
+}, 15000)
 
 function visiblePlan(home: string) {
   writePlan(home, [`---\nstatus: proposed\nrepo: ghost\nblocked_by: [99]\n---\n${ticketText()}`])

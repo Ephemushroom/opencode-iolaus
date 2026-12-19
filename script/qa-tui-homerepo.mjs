@@ -95,6 +95,9 @@ try {
   initRepo(single, "single")
   const oidA = initRepo(repoA, "repo-a")
   const oidB = initRepo(repoB, "repo-b")
+  const localOrigin = join(sandbox, "origin.git")
+  git(sandbox, "clone", "--bare", repoB, localOrigin)
+  git(repoB, "remote", "add", "origin", localOrigin)
   // Make repo-a main off-prod and dirty, plus add a linked worktree and a stale binding
   git(repoA, "switch", "-c", "feat/wip-main")
   git(repoA, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "ahead")
@@ -123,7 +126,7 @@ try {
   writeFileSync(join(localPackage, "package.json"), JSON.stringify({ name: "opencode-iolaus", type: "module", exports: { ".": "./dist/index.js", "./tui": "./dist/tui.js" } }))
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({
     mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false, referenceMcp: false,
-    homeRepo: { homes: [{ root: project, repositories: [{ path: repoA, prodBranch: "main", tags: ["api"] }, { path: repoB, prodBranch: "main" }] }] },
+    homeRepo: { homes: [{ root: project, repositories: [{ path: repoA, prodBranch: "main", tags: ["api"] }, { path: repoB, prodBranch: "main", baseline: true }] }] },
     models: { agents: { sisyphus: "openai/gpt-5.5" }, categories: { quick: "openai/gpt-5.5" } },
   }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
@@ -187,6 +190,10 @@ try {
   const homeView = (await api("POST", "/api/rpc/iolaus-dag/homeRepo", { input: { sessionID: owner } })).output
   assert.deepEqual(homeView.repositories.find(repo => repo.alias === "repo-a").tags, ["api"])
   assert.equal(homeView.repositories.find(repo => repo.alias === "repo-a").worktrunkReady, true, "real Worktrunk binary is available")
+  const baselineRepo = homeView.repositories.find(repo => repo.alias === "repo-b")
+  assert.equal(baselineRepo.baseline.freshness, "stale")
+  assert.equal(baselineRepo.baseline.remoteOid, oidB)
+  assert.equal(baselineRepo.worktrees.find(tree => tree.createdFrom)?.createdFrom.oid, oidB)
   const rootView = homeView.repositories.find(repo => repo.alias === "repo-a").worktrees.find(tree => tree.role === "main")
   assert.equal(rootView.commitSubject, "ahead")
   assert.ok(rootView.commitTime > 0)
@@ -393,6 +400,10 @@ exec "$QA_GIT" "$@"
   assert.doesNotMatch(pane(), /feat\/wip-main|off-prod|≠/)
   writeFileSync(join(evidence, "04-root-production.txt"), pane())
   results.push({ name: "@root and the bold branch sit together after switching back to production", verdict: "PASS" })
+  keys("j")
+  await until(() => /Baseline +stale/.test(pane()) && pane().includes(oidB.slice(0, 10)), "last verification differs from moved tracking ref")
+  writeFileSync(join(evidence, "04-baseline.txt"), pane())
+  results.push({ name: "Worktrees distinguishes a stale verified baseline from the local comparison", verdict: "PASS" })
   keys("Escape")
   await until(() => !pane().includes("Warnings") && entry.test(pane()), "HomeRepoDialog closed via Esc")
   results.push({ name: "Filter cycling and Escape close restore session cleanly", verdict: "PASS" })

@@ -199,9 +199,9 @@ function countChanges(output: string, changes?: ViewChange[]): number {
   return count
 }
 
-function readGit(cwd: string, args: string[]): Promise<string> {
+function readGit(cwd: string, args: string[], timeout = 10000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("git", args, { cwd, encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024,
+    execFile("git", args, { cwd, encoding: "utf8", timeout, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024,
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" } }, (error, stdout) => error ? reject(error) : resolve(stdout.replace(/\n$/, "")))
   })
 }
@@ -211,6 +211,7 @@ export async function viewCommonDir(directory: string) {
 }
 
 export type ViewWorktree = WorktreeInfo & {
+  productionOid?: string
   ahead?: number; behind?: number; changes?: ViewChange[]; commitSubject?: string; commitTime?: number
 }
 
@@ -263,6 +264,7 @@ export async function listViewWorktrees(repo: { mainRoot: string; commonDir: str
   if (options.prodBranch) {
     try { base = await readGit(mainRoot, ["rev-parse", "--verify", "--end-of-options", `${exactRef(`origin/${options.prodBranch}`)}^{commit}`]) } catch {}
   }
+  if (base && trees[0]) trees[0].productionOid = base
   const pending = trees.values()
   async function worker() {
     for (const tree of pending) {
@@ -366,6 +368,48 @@ export function fetchOrigin(repoDir: string): void {
   try { git(repoDir, ["fetch", "origin"], 30000) } catch (cause) { throw new Error("git fetch origin failed", { cause }) }
 }
 
+export async function remoteDefaultBranch(directory: string): Promise<string> {
+  const output = await readGit(directory, ["ls-remote", "--symref", "origin", "HEAD"]).catch(() => "")
+  const branch = /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(output)?.[1]
+  if (!branch) throw new Error("Cannot verify origin default branch; configure prodBranch")
+  validateBranchName(branch, "select")
+  return branch
+}
+
+export class RemoteRewrite extends Error {}
+
+// Fetch only the requested head. Never let a configured refspec, prune, or a
+// rejected rewrite change the caller's tracking refs before validation.
+export async function fetchVerifiedHead(info: RepositoryInfo, branch: string, verified?: string): Promise<string> {
+  validateBranchName(branch, "select")
+  if (branch === "HEAD") throw new Error("Expected a concrete origin branch")
+  const directory = info.mainRoot, tracking = `refs/remotes/origin/${branch}`
+  const scratch = `refs/iolaus/verify/${crypto.randomUUID()}`
+  const prior = optional(directory, ["rev-parse", "--verify", "--quiet", tracking])
+  try {
+    await readGit(directory, ["-c", "core.hooksPath=/dev/null", "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=",
+      "origin", `refs/heads/${branch}:${scratch}`], 30000)
+  } catch { throw new Error(`git fetch origin failed: cannot verify refs/heads/${branch}`) }
+  if (inspectRepository(directory)?.commonDir !== info.commonDir) throw new Error("Repository identity changed during fetch")
+  const oid = scalar(directory, ["rev-parse", "--verify", `${scratch}^{commit}`])
+  try {
+    if (optional(directory, ["symbolic-ref", "-q", tracking])) throw new Error(`Refusing symbolic tracking ref ${tracking}`)
+    for (const old of new Set([verified, prior])) {
+      if (!old || old === oid) continue
+      const acknowledgement = `refs/iolaus/accepted/${old}/${branch}`
+      if (prior === oid && optional(directory, ["rev-parse", "--verify", "--quiet", acknowledgement]) === oid) continue
+      if (optional(directory, ["--no-replace-objects", "merge-base", "--is-ancestor", old, oid]) === undefined)
+        throw new RemoteRewrite(`origin/${branch} history rewritten or ancestry unknown (${old} -> ${oid}); inspect both commits before accepting`)
+    }
+    const current = optional(directory, ["rev-parse", "--verify", "--quiet", tracking])
+    if (current !== oid) {
+      if (current !== prior) throw new Error(`Concurrent change to ${tracking}`)
+      git(directory, ["-c", "core.hooksPath=/dev/null", "update-ref", "--no-deref", "-m", "Iolaus verified fetch", tracking, oid, prior ?? "0".repeat(oid.length)])
+    }
+    return oid
+  } finally { git(directory, ["-c", "core.hooksPath=/dev/null", "update-ref", "--no-deref", "-d", scratch, oid]) }
+}
+
 const oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 
 export function lsRemoteRefs(repoDir: string, remote = "origin", timeout = 10_000): { ok: true; refs: ReadonlyMap<string, string> } | { ok: false; error: string } {
@@ -427,6 +471,7 @@ export function createWorktreeFromOid(repoDir: string, targetPath: string, branc
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
   }
   const target = canonicalTargetPath(targetPath)
+  if (expectedCommonDir !== undefined && (target !== targetPath || inspectRepository(repoDir)?.commonDir !== expectedCommonDir)) throw new Error("Worktree path or repository changed before creation")
   if (localBranchExists(repoDir, branch)) throw new Error(`Branch already exists: ${branch}`)
   mkdirSync(dirname(target), { recursive: true })
   git(repoDir, ["worktree", "add", "-b", branch, target, headOid], 30000)

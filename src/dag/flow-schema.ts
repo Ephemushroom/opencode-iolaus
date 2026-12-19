@@ -6,7 +6,7 @@ import { DAG_TEMPLATE_NAMES } from "./templates"
 import type { DagCondition } from "./types"
 
 const text = z.string().min(1).regex(/\S/, "Must not be blank")
-const baseRefSchema = baseRef.describe("Local Git base ref (e.g. origin/main) to pin for new worktree nodes. A node overrides the Flow default; no fetch is performed.")
+const baseRefSchema = baseRef.describe("Git ref to pin for new worktrees. A node overrides the Flow default. Opt-in Home Repo baseline sync verifies origin refs; otherwise resolution is local.")
 const positive = z.number().int().min(1)
 const strings = z.array(text)
 const condition: z.ZodType<DagCondition> = z.lazy(() => z.union([
@@ -98,7 +98,7 @@ export const flowControlSchema = z.strictObject({
 export const flowDefinitionSchema = z.strictObject({
   baseRef: baseRefSchema.optional(),
   name: text, nodes: z.array(z.strictObject({
-    basePin: z.strictObject({ ref: baseRefSchema, oid: z.string().regex(/^(?:[\da-f]{40}|[\da-f]{64})$/i), commonDir: absPath }).optional(),
+    basePin: z.strictObject({ ref: baseRefSchema, oid: z.string().regex(/^(?:[\da-f]{40}|[\da-f]{64})$/i), commonDir: absPath, implicit: z.literal(true).optional() }).optional(),
     ...flowNodeSchema.omit({ after: true, inputs: true }).shape,
     dependsOn: strings, inputs: bindings.optional(), fallbackModels: strings.optional(), modelFromLane: z.literal(true).optional(),
   })),

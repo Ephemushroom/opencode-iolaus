@@ -181,7 +181,9 @@ try {
     const available = request.instructions.match(/<available_skills>[\s\S]*?<\/available_skills>/)?.[0]
     assert.ok(available?.includes("demo-auto"))
     for (const id of ["homerepo", "demo-manual"]) assert.ok(!available?.includes(id), `${id} leaked into ${agent} <available_skills>`)
-    const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "").replace(/^- homerepo \(\d+ tools,[^)]*\).*$/gm, "").replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")
+    const rendered = request.instructions.replace(/<available_skills>[\s\S]*?<\/available_skills>/g, "")
+      .replace(/^- homerepo (?:\(\d+ tools,[^)]*\)|\/\/ Inspect, create, bind, and clean up task worktrees).*$/gm, "")
+      .replaceAll(/tools\.homerepo(?:\.\w+)?/g, "")
     assert.ok(rendered.includes("demo-auto"))
     for (const { id, description, content } of lifecycle) {
       // Match the ID, not incidental prose such as "multi-ticket".

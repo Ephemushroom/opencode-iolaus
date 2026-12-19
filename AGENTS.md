@@ -126,6 +126,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Git-source references and unrelated directories are refused.
   Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
 
+- `homerepo/baseline.ts` overrides the local defaults below for listed repositories opting into `baseline` at global, Home or repository level. New worktrees use verified production by default. Preserve explicit local overrides, remote rewrite refusal, deduplication per admission, and durable implicit pins across growth, retry and recovery. `local-sync.ts` fast-forwards only opt-in eligible long-lived branches. `tools.homerepo.refresh` verifies production without syncing local branches; reads and the Worktrees dialog stay offline. QA: `node script/qa-baseline-sync.mjs <fresh-evidence-dir>`.
 - `tools.homerepo.status` / `resolve` inspect live repositories, worktrees and bindings before writes;
   `create` / `bind` / `unbind` create topic worktrees and manage task/session/valid-plan bindings in `iolaus.db`.
   Manual bindings do not override Flow directories or ticket selectors. `status` is paginated and checks dirtiness

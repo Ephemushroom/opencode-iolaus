@@ -6,6 +6,7 @@ import type { HomeRepoBindingView, HomeRepoRepoView, HomeRepoView } from "../dag
 import { canonicalTargetPath } from "../shared/paths"
 import type { BindingScope, HomeRepoStore, WorktreeBinding } from "../state/home-repo-store"
 import { listViewWorktrees, viewCommonDir, type ViewWorktree, type WorktreeInfo } from "./git"
+import { baselineHealth } from "./baseline"
 import { resolveEffectiveWorktrunkMode, type WorktrunkBinary } from "./worktrunk"
 import type { HomeRepoSync } from "./sync"
 
@@ -65,7 +66,9 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
         trees = await listViewWorktrees(repo, { prodBranch, preview: options.preview, includeDirty: options.includeDirty })
       } catch (cause) { error = cause instanceof Error ? cause.message : String(cause) }
       const main = trees.find((tree) => tree.role === "main")
+      const health = !options.preview && prodBranch ? baselineHealth(store, repo.commonDir, prodBranch, main?.productionOid, config) : undefined
       return {
+        ...(health ? { baseline: health } : {}),
         ...(alias !== undefined ? { alias } : {}), commonDir: repo.commonDir, mainRoot: repo.mainRoot, containerDir: repo.containerDir,
         ...(prodBranch !== undefined ? { prodBranch } : {}),
         ...(repo.integrationBranch !== undefined ? { integrationBranch: repo.integrationBranch } : {}),
@@ -79,7 +82,10 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
         worktrees: trees.map((tree) => {
           const path = tree.canonicalPath ?? tree.path
           const worktreeSet = options.preview ? undefined : store.findActiveSetForPath(path)?.taskKey
+          const receipt = tree.accessible && tree.branch && tree.worktreeGitDir ? store.getCreationByBranch(repo.commonDir, tree.branch) : undefined
           return {
+          ...(receipt?.phase === "created" && receipt.targetPath === path && receipt.worktreeGitDir === tree.worktreeGitDir
+            ? { createdFrom: { ref: receipt.requestedBaseRef, oid: receipt.baseOid } } : {}),
           path: tree.canonicalPath ?? tree.path, role: tree.role, detached: tree.detached, missing: tree.missing, outsideContainer: tree.outsideContainer,
           ...(tree.branch !== undefined ? { branch: tree.branch } : {}), ...(tree.headOid !== undefined ? { headOid: tree.headOid } : {}),
           ...(tree.locked !== undefined ? { locked: tree.locked } : {}), ...(tree.prunable !== undefined ? { prunable: tree.prunable } : {}),

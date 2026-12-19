@@ -295,7 +295,23 @@ await tools.flow.start({
 
 看[《Home Repo 知识与交付指南》](docs/knowledge-workflow.zh-CN.md)，跟着“模板批量上下架”示例从查资料走到跨仓验收。`/todo`、`/retro` 和 `/weekly` 需先启用[研发工作空间](#6-研发工作空间)的相应模块。
 
+### 生产基线验证（可选）
+
+在 `IOLAUS_HOME/iolaus.json` 已有的 `homeRepo.homes[]` 条目里加入 `"baseline": true`，即可为该 Home 列出的仓库启用新建工作树前的远端验证。策略按 `homeRepo` → Home → 仓库逐级继承，`false` 关闭，子级对象可单独覆盖某一项。若还希望快进本地长期分支，把 `true` 换为以下配置：
+
+```json
+{ "baseline": { "syncLocal": { "production": "ff-only", "integration": "ff-only" } } }
+```
+
+- `create`、`create_set`、Flow（含 `team`）和 `/start-work` 新建工作树时，默认验证并锁定 `origin/<prodBranch>`，不从当前 `HEAD` 切出；未配置生产分支时查询远端默认分支。`fetch: false` 不能绕过策略。显式本地分支、`HEAD`、提交 ID 仍按指定值解析并受已启用的祖先校验约束，显式 `origin/...` 也必须远端验证。所需分支不可达、已删除或历史被改写时拒绝创建；检查新旧提交后再人工决定是否接受改写。重试和后续修复沿用原提交。
+- 两项本地同步默认均为 `off`。`ff-only` 跳过有改动或被占用的目标检出目录、关联工作树、领先或分叉的分支。本地跳过快进或可选集成分支不可用，不影响已验证的生产基线。已有任务工作树不自动合并；不在每条消息或打开面板时拉取。
+- `await tools.homerepo.refresh({ repo: { reference: "api" } })` 单独验证生产分支，不移动本地分支。`status({ includeHealth: true })`、`resolve` 与 Worktrees 的 `r` 只读取本地状态。详情显示最近验证的提交和匹配的创建凭证。`fresh` 表示五分钟内验证成功且跟踪引用仍一致，不代表此刻远端一定没变；过期或验证失败为 `stale`，从未成功验证为 `unknown`。
+
+发生历史改写后，IDE 自动 fetch 不能替代上次成功验证的提交。仅在人工审查并备份后，将跟踪引用更新到认可的新提交，再用 `git update-ref refs/iolaus/accepted/<旧完整OID>/<分支名> <新完整OID>` 确认这次变更并重新验证。未配置生产分支名时，本地仅允许快进 `main` 或 `master`。Git 不支持所需引用锁定能力时跳过本地更新。
+
 ### 仓库路由与工作树
+
+以下为未启用基线同步时的默认行为。
 
 - **Flow 目标路由**：在 Flow 定义、模板或单个代理节点上传入 `reference: "<alias>"` 或绝对 `directory`（必须匹配当前项目仓库、已注册的本地引用仓库或其 Git worktree；Git 远程源引用会被拒绝用于执行）。要使用已有任务 worktree，同时传入 `reference: "<alias>"` 和 `directory: "<abs-worktree-path>"`，不要设置 `worktree: true`；仅传别名会指向其配置的检出目录。
 - **新建 Flow worktree**：在代理节点设置 `worktree: true, baseRef: "origin/main"`，也可以在含 worktree 节点的 Flow 或 `team` 模板设置默认 `baseRef`，由节点按需覆盖。Flow 在接收定义时将本地引用解析为固定提交，不执行 fetch，也不切换源检出目录。重试和后续修复轮次沿用该提交。显式指定基线时，不会接管缺少匹配创建记录的已有分支或目录；已创建 worktree 的节点即使移除后重新添加，也不能用原 ID 更换基线或源目录。省略 `baseRef` 时新分支仍从有效检出目录的 `HEAD` 切出，不会自动采用生产分支。
@@ -312,7 +328,7 @@ await tools.flow.start({
 
 继承关系取决于派发会话。单独打开同一 worktree 不会引入 Home 技能。Iolaus 查询当前已加载的 Home 的 OpenCode 注册表，不复制文件，也不全局安装。无法核实来源或本地引用关系时，仅保留原生技能。把 `homeRepo.inheritSkills` 设为 `false` 可以单独关闭继承，保留 Home Repo 工具。此功能不传递 Home 的指令文件、环境变量或 MCP 配置，关闭后也不会抹去会话历史中已加载的内容。
 
-内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供 8 个工具：`status`、`resolve`、`create`、`create_set`、`bind`、`unbind`、`remove` 与 `prune`。仓库身份、本地引用、任务绑定、worktree 集合及创建凭证持久化至 `IOLAUS_HOME/iolaus.db`，替代临时本地 Markdown 台账。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
+内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供。仓库身份、本地引用、任务绑定、worktree 集合、基线验证和创建凭证持久化至 `IOLAUS_HOME/iolaus.db`。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
 
 - `status` 返回仓库、worktree、绑定及活跃 `worktree_set` 记录组成的有界 `items` 页，后续页通过 `nextCursor` 获取，翻页时保持过滤条件不变。各页是实时观察而非冻结快照；传入 `includeHealth: true` 可获取生产分支偏移、脏文件计数与 Worktrunk 就绪态；单独传入 `dirtyOnly: true` 仅过滤脏检出目录，不包含基线偏移与 Worktrunk 健康信息（除非同时传 `includeHealth: true`）；`tag` 按配置的仓库标签过滤。绑定记录始终包含 `stale`。
 - `resolve` 按分支、绝对检出路径或绑定选择器解析目标；缺失、有歧义或陈旧的目标会失败，不会悄悄改选其他目录。

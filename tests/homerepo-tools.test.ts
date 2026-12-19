@@ -6,6 +6,10 @@ import { join } from "node:path"
 import type { ToolContext } from "@opencode/plugin/promise/tool"
 import type { PermissionRule } from "../src/ast-grep/permissions"
 import { createHomeRepoTools, type HomeRepoHost } from "../src/homerepo/tools"
+import { parseOptions } from "../src/config/options"
+import { buildHomeRepoView } from "../src/homerepo/view"
+import { HomeRepoViewSchema } from "../src/dag/rpc"
+import { Effect } from "effect"
 import { inspectRepository, inspectWorktreeAt } from "../src/homerepo/git"
 import { homerepoCreateSchema, homerepoCreateSetSchema, homerepoPruneSchema, homerepoRemoveSchema, homerepoResolveSchema, homerepoStatusSchema } from "../src/homerepo/schema"
 import { HomeRepoStore } from "../src/state/home-repo-store"
@@ -449,6 +453,98 @@ test("dirty status inspection is opt-in and limited to matching repositories and
     if (previous === undefined) delete process.env.GIT_TRACE
     else process.env.GIT_TRACE = previous
   }
+}, 30000)
+
+function enableBaseline(f: ReturnType<typeof fixture>) {
+  const remote = join(f.root, "remote.git")
+  git(f.root, "clone", "--bare", f.main, remote)
+  git(f.main, "remote", "add", "origin", remote)
+  git(remote, "update-ref", "refs/heads/main", f.integration)
+  const baseline = parseOptions({ homeRepo: { baseline: { syncLocal: { production: "ff-only" } }, homes: [{ root: f.home, repositories: [{ path: f.main }] }] } }).homeRepo.repositories[0].baseline
+  Object.assign(f.host.repositories[0], { baseline })
+  return remote
+}
+
+test("strict creation verifies production, preserves dirty feature, and persists health and created-from independently of tracking", async () => {
+  const f = fixture(), remote = enableBaseline(f)
+  writeFileSync(join(f.main, "tracked"), "WIP")
+  const created = await f.call("create", { repo, branch: "task/strict", fetch: false })
+  expect(created).toMatchObject({ ok: true, baseOid: f.integration, baseSource: "configured_prod" })
+  expect(git(f.main, "rev-parse", "main")).toBe(f.integration)
+  expect(readFileSync(join(f.main, "tracked"), "utf8")).toBe("WIP")
+  const view = async (preview = false) => HomeRepoViewSchema.parse(await Effect.runPromise(buildHomeRepoView({ homeRoot: f.home, store: f.store, enabled: true, repositories: f.host.repositories, preview }))).repositories[0]
+  const current = await view()
+  expect(current.baseline).toMatchObject({ freshness: "fresh", remoteOid: f.integration, localSync: "fast-forwarded" })
+  expect(current.worktrees.find(w => w.branch === "task/strict")?.createdFrom?.oid).toBe(f.integration)
+  expect((await view(true)).baseline).toBeUndefined()
+  git(remote, "update-ref", "refs/heads/main", f.prod)
+  for (const branch of ["task/rewrite", "task/still-blocked"]) expect((await f.call("create", { repo, branch })).error?.message).toContain("history rewritten")
+  expect(git(f.main, "rev-parse", "origin/main")).toBe(f.integration)
+  expect((await view()).baseline).toMatchObject({ freshness: "stale", rewritten: true, remoteOid: f.integration })
+  git(f.main, "fetch", "origin")
+  expect(git(f.main, "rev-parse", "origin/main")).toBe(f.prod)
+  expect((await f.call("refresh", { repo })).error?.message).toContain("history rewritten")
+  git(f.main, "update-ref", `refs/iolaus/accepted/${f.integration}/main`, f.prod)
+  expect(await f.call("refresh", { repo })).toMatchObject({ ok: true, remoteOid: f.prod })
+  expect(git(f.main, "for-each-ref", "refs/iolaus/verify")).toBe("")
+  git(remote, "update-ref", "-d", "refs/heads/main")
+  expect((await f.call("create", { repo, branch: "task/deleted" })).ok).toBe(false)
+  expect((await f.call("create", { repo, branch: "task/deleted", fetch: true })).ok).toBe(false)
+  expect(f.store.listActiveCreations()).toHaveLength(1)
+}, 30000)
+
+test("refresh needs mutation authority and never moves local refs; resolve only reports drift", async () => {
+  const f = fixture(), remote = enableBaseline(f)
+  f.sessions.set("owner", { agent: "prometheus", location: { directory: f.home } })
+  expect((await f.call("refresh", { repo })).error?.code).toBe("ROLE_DENIED")
+  f.sessions.set("owner", { agent: "build", location: { directory: f.home } })
+  expect(await f.call("refresh", { repo })).toMatchObject({ ok: true, remoteOid: f.integration, freshness: "fresh" })
+  expect(git(f.main, "rev-parse", "main")).toBe(f.prod)
+  git(f.main, "remote", "set-url", "origin", `${remote}.missing`)
+  f.worktree("reuse")
+  expect(await f.call("resolve", { repo, selector: { branch: "task/reuse" } })).toMatchObject({ behind: 1, ahead: 0, headOid: f.prod })
+  expect((await f.call("create", { repo, branch: "task/offline" })).ok).toBe(false)
+  expect((await f.call("status", { repo, includeHealth: true })).items).toContainEqual(expect.objectContaining({ baseline: expect.objectContaining({ freshness: "stale", remoteOid: f.integration }) }))
+}, 30000)
+
+test("strict creation advances clean checked-out production and independent integration, and reports integration rewrites", async () => {
+  const f = fixture(), remote = enableBaseline(f)
+  const config = f.host.repositories[0]
+  config.baseline!.syncLocal.integration = "ff-only"
+  config.integrationBranch = "origin/dev"
+  git(f.main, "switch", "main")
+  git(f.main, "update-ref", "refs/heads/dev", f.prod)
+  expect(await f.call("create", { repo, branch: "task/both" })).toMatchObject({ ok: true, baseline: { localSync: "fast-forwarded", integrationSync: "fast-forwarded" } })
+  expect(git(f.main, "rev-parse", "HEAD")).toBe(f.integration)
+  expect(git(f.main, "rev-parse", "dev")).toBe(f.integration)
+  expect(readFileSync(join(f.main, "tracked"), "utf8")).toBe("integration")
+  git(remote, "update-ref", "refs/heads/dev", f.prod)
+  expect(await f.call("create", { repo, branch: "task/warn" })).toMatchObject({ ok: true, baseOid: f.integration, baseline: { integrationSync: expect.stringContaining("history rewritten") } })
+  expect(git(f.main, "rev-parse", "dev")).toBe(f.integration)
+}, 20000)
+
+test("strict origin/HEAD follows the remote default independently of configured production", async () => {
+  const f = fixture(), remote = enableBaseline(f)
+  git(remote, "update-ref", "refs/heads/main", f.prod)
+  git(remote, "symbolic-ref", "HEAD", "refs/heads/dev")
+  expect(await f.call("create", { repo, branch: "task/default-head", baseRef: "origin/HEAD" })).toMatchObject({ ok: true, baseOid: f.integration })
+  expect(git(f.main, "rev-parse", "main")).toBe(f.prod)
+}, 15000)
+
+test("strict set preflights all remotes before worktrees, reservations or local fast-forward", async () => {
+  const f = setFixture()
+  const origins = f.all.map(enableBaseline)
+  for (const config of f.host.repositories) config.baseline = f.all[1].host.repositories[0].baseline
+  git(origins[2], "update-ref", "-d", "refs/heads/main")
+  expect((await f.call("create_set", f.request)).ok).toBe(false)
+  expect(f.store.listActiveCreations()).toHaveLength(0)
+  for (const member of f.all) {
+    expect(git(member.main, "rev-parse", "main")).toBe(member.prod)
+    expect(existsSync(member.container)).toBe(false)
+  }
+  git(origins[2], "update-ref", "refs/heads/main", f.all[2].integration)
+  expect(await f.call("create_set", f.request)).toMatchObject({ ok: true })
+  for (const member of f.all) expect(git(join(member.container, f.request.task), "rev-parse", "HEAD")).toBe(member.integration)
 }, 30000)
 
 test("successful fetch uses updated production while missing config uses origin default", async () => {

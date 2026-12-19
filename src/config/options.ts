@@ -9,6 +9,15 @@ export type WorktrunkMode = "off" | "copy-ignored" | "hooks"
 export type HomeRepoWorktrunkConfig = { mode: WorktrunkMode; requireInclude: boolean; timeoutMs: number }
 export const HOME_REPO_TAG = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/
 
+const baselinePolicy = {
+  defaultBase: "production", fetch: "required", verifyRemote: true,
+  onDivergence: "warn", onRemoteRewrite: "block", reuseWorktree: "report-only",
+} as const
+
+export type HomeRepoBaselineConfig = typeof baselinePolicy & {
+  syncLocal: { production: "off" | "ff-only"; integration: "off" | "ff-only" }
+}
+
 export interface HomeRepoRepositoryConfig {
   homeRoot: string
   repoRoot: string
@@ -17,6 +26,7 @@ export interface HomeRepoRepositoryConfig {
   containerDir?: string
   guardIntegrationAncestry?: boolean
   worktrunk?: false | WorktrunkMode
+  baseline?: HomeRepoBaselineConfig
   tags?: readonly string[]
   dependsOn?: readonly string[]
 }
@@ -135,7 +145,27 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     if (Object.keys(input).some((key) => !keys.includes(key))) throw new TypeError("Unknown Iolaus homeRepo option")
     return input as Record<string, unknown>
   }
-  const config = object(value === undefined ? {} : value, ["enabled", "inheritSkills", "homes", "worktrunk"])
+  function parseBaseline(input: unknown, parent?: HomeRepoBaselineConfig): HomeRepoBaselineConfig | undefined {
+    if (input === undefined) return parent
+    if (input === false) return undefined
+    const policy = object(input === true ? {} : input, [...Object.keys(baselinePolicy), "syncLocal"])
+    for (const [key, expected] of Object.entries(baselinePolicy)) {
+      if (policy[key] !== undefined && policy[key] !== expected) throw new TypeError(`Invalid Iolaus homeRepo.baseline.${key}`)
+    }
+    const syncLocal = { production: "off", integration: "off", ...parent?.syncLocal } satisfies HomeRepoBaselineConfig["syncLocal"]
+    if (policy.syncLocal !== undefined) {
+      const overrides = object(policy.syncLocal, ["production", "integration"])
+      for (const key of ["production", "integration"] as const) {
+        const mode = overrides[key]
+        if (mode === undefined) continue
+        if (mode !== "off" && mode !== "ff-only") throw new TypeError(`Invalid Iolaus homeRepo.baseline.syncLocal.${key}`)
+        syncLocal[key] = mode
+      }
+    }
+    return { ...baselinePolicy, syncLocal }
+  }
+  const config = object(value === undefined ? {} : value, ["enabled", "inheritSkills", "homes", "worktrunk", "baseline"])
+  const globalBaseline = parseBaseline(config.baseline)
   if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new TypeError("Iolaus homeRepo.enabled must be a boolean")
   if (config.inheritSkills !== undefined && typeof config.inheritSkills !== "boolean") throw new TypeError("Iolaus homeRepo.inheritSkills must be a boolean")
   if (config.homes !== undefined && !Array.isArray(config.homes)) throw new TypeError("Iolaus homeRepo.homes must be an array")
@@ -160,20 +190,23 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     return [...input]
   }
   const repositories = (config.homes as unknown[] | undefined ?? []).flatMap((entry): HomeRepoRepositoryConfig[] => {
-    const home = object(entry, ["root", "repositories"])
+    const home = object(entry, ["root", "repositories", "baseline"])
+    const homeBaseline = parseBaseline(home.baseline, globalBaseline)
     const homeRoot = path(home.root, "root")
     if (seenHomes.has(homeRoot)) throw new TypeError("Duplicate Iolaus homeRepo home root")
     seenHomes.add(homeRoot)
     if (home.repositories !== undefined && !Array.isArray(home.repositories)) throw new TypeError("Iolaus homeRepo.homes[].repositories must be an array")
     const seenRepositories = new Set<string>()
     return (home.repositories as unknown[] | undefined ?? []).map((entry): HomeRepoRepositoryConfig => {
-      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry", "worktrunk", "tags", "dependsOn"])
+      const repo = object(entry, ["path", "prodBranch", "integrationBranch", "containerDir", "guardIntegrationAncestry", "worktrunk", "tags", "dependsOn", "baseline"])
+      const baseline = parseBaseline(repo.baseline, homeBaseline)
       const repoRoot = path(repo.path, "path", homeRoot)
       if (seenRepositories.has(repoRoot)) throw new TypeError("Duplicate Iolaus homeRepo repository")
       seenRepositories.add(repoRoot)
       if (repo.guardIntegrationAncestry !== undefined && typeof repo.guardIntegrationAncestry !== "boolean") throw new TypeError("Iolaus homeRepo.guardIntegrationAncestry must be a boolean")
       if (repo.worktrunk !== undefined && repo.worktrunk !== false && !worktrunkMode(repo.worktrunk)) throw new TypeError("Iolaus homeRepo repository worktrunk must be false or a mode")
       return { homeRoot, repoRoot,
+        ...(config.enabled === false || !baseline ? {} : { baseline }),
         ...(repo.prodBranch === undefined ? {} : { prodBranch: branch(repo.prodBranch, "prodBranch") }),
         ...(repo.integrationBranch === undefined ? {} : { integrationBranch: branch(repo.integrationBranch, "integrationBranch") }),
         ...(repo.tags === undefined ? {} : { tags: strings(repo.tags, "tags", 16, s => HOME_REPO_TAG.test(s)) }),

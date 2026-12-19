@@ -189,6 +189,25 @@ export class HomeRepoStore {
     return row ? repository(row) : undefined
   }
 
+  baseline(commonDir: string, branch: string) {
+    return this.db.query<{ verifiedAt: number | null; remoteOid: string | null; error: string | null; rewritten: number; localSync: string | null }, [string, string]>(
+      `SELECT verified_at AS verifiedAt, remote_oid AS remoteOid, error, rewritten, local_sync AS localSync
+       FROM baseline_verifications WHERE common_dir = ? AND branch = ?`).get(commonDir, branch)
+  }
+
+  recordBaseline(commonDir: string, branch: string, result: { oid: string; verifiedAt: number } | { error: string; rewritten: boolean }) {
+    this.db.run(`INSERT INTO baseline_verifications(common_dir,branch,verified_at,remote_oid,error,rewritten) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(common_dir,branch) DO UPDATE SET verified_at=coalesce(excluded.verified_at,verified_at),
+      remote_oid=coalesce(excluded.remote_oid,remote_oid), error=excluded.error, rewritten=excluded.rewritten, local_sync=NULL`,
+    [commonDir, branch, 'oid' in result ? result.verifiedAt : null, 'oid' in result ? result.oid : null,
+      'error' in result ? result.error : null, Number('error' in result && result.rewritten)])
+  }
+
+  recordLocalSync(commonDir: string, branch: string, oid: string, status: string) {
+    this.db.run(`UPDATE baseline_verifications SET local_sync=? WHERE common_dir=? AND branch=? AND remote_oid=? AND error IS NULL`,
+      [status, commonDir, branch, oid])
+  }
+
   upsertBinding(binding: WorktreeBinding): void {
     this.db.run(`INSERT INTO home_worktree_bindings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(home_root, common_dir, scope_kind, scope_key) DO UPDATE SET bound_path = excluded.bound_path, branch = excluded.branch,
@@ -229,6 +248,19 @@ export class HomeRepoStore {
     const path = canonicalTargetPath(targetPath)
     return !!this.db.query("SELECT 1 FROM plan_target_claims WHERE status IN ('preparing','active') AND ((common_dir = ? AND target_path = ?) OR target_path = ?) LIMIT 1")
       .get(canonicalTargetPath(commonDir), path, path)
+  }
+
+  hasLocalSyncAssignment(commonDir: string, root: string, branch: string, checkedOut: boolean): boolean {
+    const target = checkedOut ? root : null
+    return !!this.db.query(`SELECT 1 FROM home_worktree_bindings WHERE bound_path=? OR (common_dir=? AND branch=?)
+      UNION ALL SELECT 1 FROM worktree_creations c JOIN worktree_set_members m USING(creation_id)
+        JOIN worktree_sets s USING(set_id) WHERE s.status IN ('preparing','active')
+        AND (c.target_path=? OR (c.common_dir=? AND c.branch=?)) LIMIT 1`)
+      .get(target, commonDir, branch, target, commonDir, branch)
+      || (checkedOut && (this.hasActivePlanClaim(commonDir, root) || !!this.db.query(`SELECT 1 FROM dag_nodes n JOIN dag_runs r USING(run_id)
+        WHERE n.status IN ('starting','running','waiting_input','waiting_approval') AND
+        instr(COALESCE(json_extract(n.execution_json,'$.directory'),json_extract(n.node_json,'$.directory'),
+          json_extract(r.definition_json,'$.directory'),r.project) || '/', ? || '/') = 1 LIMIT 1`).get(root)))
   }
 
   /** Serialize the final claim check and local cleanup with reservePlanClaims across host processes. */

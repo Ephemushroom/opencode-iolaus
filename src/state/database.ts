@@ -122,6 +122,11 @@ export function openDatabase(path: string): Database {
       FOREIGN KEY (home_root, common_dir) REFERENCES home_repositories(home_root, common_dir) ON DELETE CASCADE
     );
     CREATE INDEX IF NOT EXISTS home_worktree_bindings_scope ON home_worktree_bindings(home_root, scope_kind, scope_key);
+    CREATE TABLE IF NOT EXISTS baseline_verifications (
+      common_dir TEXT NOT NULL, branch TEXT NOT NULL, verified_at INTEGER, remote_oid TEXT,
+      error TEXT, rewritten INTEGER NOT NULL DEFAULT 0, local_sync TEXT,
+      PRIMARY KEY(common_dir, branch)
+    );
     CREATE TABLE IF NOT EXISTS worktree_creations (
       creation_id TEXT PRIMARY KEY, common_dir TEXT NOT NULL, target_path TEXT NOT NULL, branch TEXT NOT NULL,
       owner_kind TEXT NOT NULL CHECK (owner_kind IN ('manual', 'flow', 'plan')), owner_key TEXT NOT NULL,
