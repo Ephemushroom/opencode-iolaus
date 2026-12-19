@@ -4,8 +4,8 @@ import { join, resolve } from "node:path"
 import { HIDDEN_PLANS, planRoot } from "./plan-root"
 
 /**
- * Iolaus reads configuration only from `IOLAUS_HOME/iolaus.json` (default
- * `~/.iolaus/iolaus.json`). The project layer holds plans and QA evidence.
+ * The user layer owns configuration and grants. A Home root may additionally
+ * declare repository policy. The project layer holds plans and QA evidence.
  * User skills and cross-session memory come from the host and its plugins;
  * Iolaus owns no skills directory or memory store.
  */
@@ -29,7 +29,8 @@ export function resolveHome(projectDirectory: string, env: NodeJS.ProcessEnv = p
 const USER_README = `# Iolaus home
 
 Shared across projects. iolaus.json configures features, models and verification;
-iolaus.db stores DAG runs and session state. Run iolaus-workspace plans for the
+iolaus.db stores DAG runs and session state. A Home Repo can declare policy for
+its local references in its own root iolaus.json. Run iolaus-workspace plans for the
 active plan directory. .iolaus/evidence/ holds QA evidence, not configuration overrides or
 runtime state. Legacy state files are ignored.
 `

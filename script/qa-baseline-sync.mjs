@@ -9,7 +9,9 @@ import { join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
-const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/baseline-sync"))
+const args = process.argv.slice(2)
+const localPolicy = args.includes("--local-policy")
+const evidence = resolve(args.find(arg => arg !== "--local-policy") ?? join(root, ".iolaus/evidence", localPolicy ? "baseline-sync-local" : "baseline-sync"))
 assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")))
 mkdirSync(evidence, { recursive: true })
 const receipt = join(evidence, "receipt.json")
@@ -45,6 +47,11 @@ const until = async (read, label, ms = 60000) => {
   throw new Error(`Timed out: ${label}`)
 }
 const code = {
+  status: `search({namespace:"homerepo"});
+    const result = await tools.homerepo.status({tag:"local",includeHealth:true});
+    const repos = result.items?.filter(item => item.type === "repository");
+    if (!result.ok || repos?.length !== 1 || !repos[0].tags?.includes("local")) throw new Error(JSON.stringify(result));
+    return "QA_LOCAL_TAG";`,
   refresh: `search({namespace:"homerepo"});
     const result = await tools.homerepo.refresh({repo:{reference:"repo"}});
     if (!result.ok || result.freshness !== "fresh") throw new Error(JSON.stringify(result));
@@ -109,10 +116,14 @@ try {
   const feature = oid("HEAD")
   writeFileSync(join(repo, "version"), "unfinished")
   writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { repo: { path: repo } } }))
+  const baseline = { syncLocal: { production: "ff-only" } }
+  const policyPath = join(project, "iolaus.json")
+  const policy = JSON.stringify({ homeRepo: { baseline, repositories: { repo: { prodBranch: "main", tags: ["local"] } } } })
+  if (localPolicy) writeFileSync(policyPath, policy)
   mock.listen(0, "127.0.0.1")
   await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false, referenceMcp: false,
-    homeRepo: { worktrunk: false, homes: [{ root: project, baseline: { syncLocal: { production: "ff-only" } }, repositories: [{ path: repo, prodBranch: "main" }] }] },
+    homeRepo: { worktrunk: false, homes: [{ root: project, baseline, ...(localPolicy ? {} : { repositories: [{ path: repo, prodBranch: "main" }] }) }] },
     models: { categories: { quick: "openai/gpt-5.5" }, agents: { atlas: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
     permissions: [{ action: "*", resource: "*", effect: "allow" }],
@@ -147,6 +158,41 @@ try {
   }
 
   const refreshed = publish("refresh")
+  if (localPolicy) {
+    const status = await exercise("status")
+    assert.match(status.output, /QA_LOCAL_TAG/)
+    const view = (await api("/api/rpc/iolaus-dag/homeRepo", { input: { sessionID: status.session } })).output
+    assert.equal(view.syncStatus, "ok")
+    assert.deepEqual(view.repositories.find(item => item.alias === "repo")?.tags, ["local"])
+    checks.push({ name: "status and Worktrees RPC expose local tag without global repositories", verdict: "PASS", session: status.session })
+    const before = git(repo, "worktree", "list", "--porcelain")
+    for (const [name, invalid] of [
+      ["malformed", "{"],
+      ["unknownAlias", JSON.stringify({ homeRepo: { repositories: { missing: { prodBranch: "main" } } } })],
+      ["ungranted", JSON.stringify({ homeRepo: { baseline: { syncLocal: { integration: "ff-only" } }, repositories: { repo: {} } } })],
+    ]) {
+      writeFileSync(policyPath, invalid)
+      code[name] = `search({namespace:"homerepo"});
+        const result = await tools.homerepo.create({repo:{reference:"repo"},branch:"task/blocked",slug:"blocked"});
+        if (result.ok !== false || !/iolaus\\.json|policy|alias|missing|configuration/i.test(JSON.stringify(result.error))) throw new Error(JSON.stringify(result));
+        return {verdict:"QA_POLICY_REJECTED",error:result.error};`
+      const rejected = await exercise(name)
+      assert.match(rejected.output, /QA_POLICY_REJECTED/)
+      assert.equal(git(repo, "worktree", "list", "--porcelain"), before)
+      assert.equal(git(repo, "branch", "--list", "task/blocked"), "")
+      assert.equal(existsSync(join(sandbox, "repo-wt/blocked")), false)
+      assert.equal(oid("origin/main"), initial)
+      assert.equal(oid("main"), initial)
+      checks.push({ name: `${name} local policy blocks create before fetch or checkout`, verdict: "PASS", session: rejected.session, output: rejected.output.slice(0, 700) })
+    }
+    code.blockedFlow = code.flow
+    const blocked = await exercise("blockedFlow")
+    assert.match(blocked.output, /exceeds the global grant/)
+    assert.equal((await api("/api/rpc/iolaus-dag/snapshot", { input: { sessionID: blocked.session } })).output.runs.length, 0)
+    assert.equal(git(repo, "worktree", "list", "--porcelain"), before)
+    checks.push({ name: "unauthorized integration sync rejects Flow admission without creating a run", verdict: "PASS", session: blocked.session })
+    writeFileSync(policyPath, policy)
+  }
   assert.equal(oid("origin/main"), initial)
   assert.match((await exercise("refresh")).output, /QA_REFRESHED/)
   assert.equal(oid("origin/main"), refreshed)
@@ -229,7 +275,7 @@ finally {
   cleanup.sandboxRemoved = !existsSync(sandbox)
 }
 if (!Object.values(cleanup).every(Boolean)) failure ??= "Cleanup failed"
-const result = { verdict: failure ? "FAIL" : "PASS", version, binary, pluginSha256, command: `node script/qa-baseline-sync.mjs ${evidence}`,
+const result = { verdict: failure ? "FAIL" : "PASS", version, binary, pluginSha256, command: `node script/qa-baseline-sync.mjs ${evidence}${localPolicy ? " --local-policy" : ""}`,
   provider: "loopback mock", gitProtocol: "file", checks, cleanup, errors, failure, lastTool: failure ? requests.filter((r) => r.outputs.length).at(-1)?.outputs.join(" ").slice(0, 1200) : undefined }
 writeFileSync(receipt, JSON.stringify(result, null, 2), { flag: "wx" })
 console.log(JSON.stringify(result))

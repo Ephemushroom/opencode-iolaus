@@ -46,11 +46,14 @@ function fixture(worktrunk?: HomeRepoHost["worktrunk"]) {
   let rules: readonly PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }]
   let refs = [{ name: "repo", path: main, source: { type: "local" as const } }]
   let refreshes = 0
-  const host: HomeRepoHost = {
+  const host: HomeRepoHost & { repositories: import("../src/config/options").HomeRepoRepositoryConfig[]; listStatus: string } = {
     worktrunk,
     homeDirectory: home, repositories: [{ homeRoot: home, repoRoot: main, prodBranch: "main", integrationBranch: "dev" }], listStatus: "ok",
-    refreshReferences: async () => { refreshes++; store.syncReferences(home, refs, host.repositories, inspectRepository) },
-    readReferences: async () => refs,
+    snapshot: async mode => {
+      if (mode !== "self" && host.listStatus !== "ok") throw new Error("Unavailable")
+      if (mode === "refresh") { refreshes++; store.syncReferences(home, refs, host.repositories, inspectRepository) }
+      return { refs, repositories: host.repositories, shadowed: false }
+    },
     sessionInfo: async (id) => { const session = sessions.get(id); if (!session) throw new Error("lookup failed"); return session },
     rules: async () => rules, role: (id) => roles.get(id),
   }
@@ -343,7 +346,7 @@ test("reference refresh fails closed and empty status does not auto-register sel
   sessions.set("owner", { agent: "build", location: { directory: main } })
   expect((await call("resolve", { repo: { self: true }, selector: { path: main } })).ok).toBe(true)
   expect(refreshes()).toBe(1)
-  Object.assign(host, { refreshReferences: async () => {}, listStatus: "unavailable" })
+  host.listStatus = "unavailable"
   expect((await call("status", {})).error?.code).toBe("REFERENCES_UNAVAILABLE")
   expect((await call("resolve", { repo, selector: { path: main } })).error?.code).toBe("REFERENCES_UNAVAILABLE")
   expect((await call("status", { repo: { self: true } })).ok).toBe(true)

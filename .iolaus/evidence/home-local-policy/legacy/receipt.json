@@ -1,0 +1,66 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.4",
+  "binary": "/opt/homebrew/bin/opencode",
+  "pluginSha256": "f83bfe12307c51dd3b5334739142b333f062341ad9074e7f4b6482252dc01c5b",
+  "command": "node script/qa-baseline-sync.mjs .iolaus/evidence/home-local-policy/legacy",
+  "provider": "loopback mock",
+  "gitProtocol": "file",
+  "checks": [
+    {
+      "name": "refresh verifies production without moving the local branch",
+      "verdict": "PASS",
+      "refreshed": "63c20061cb0c6dfa8357092635174237ada8447a"
+    },
+    {
+      "name": "create without fetch flag refreshes tracking and fast-forwards main",
+      "verdict": "PASS",
+      "initial": "e7918bbaf7dcc7c7770c99d5af24cc2e7a6382df",
+      "first": "cd523eb6cf956054e8d183e74dca753e56a28093",
+      "session": "ses_d744b0753ffeVRHc7PuZ22f5fE"
+    },
+    {
+      "name": "Flow without baseRef pins refreshed production and preserves dirty feature",
+      "verdict": "PASS",
+      "runID": "04dd479c-abb9-40a2-b1b0-8c4336faf128",
+      "ref": "refs/remotes/origin/main",
+      "second": "255d0074fa4c1cf9c4faadacf46d520fe9c62f68",
+      "feature": "b542a66a28c63a8ef10ee2128a829101576ffcfd"
+    },
+    {
+      "name": "create_set without fetch uses the new production commit",
+      "verdict": "PASS",
+      "third": "a07d17c025ffc8d24878f827933be908c6bcbda2"
+    },
+    {
+      "name": "start-work pins verified production, stops at accept",
+      "verdict": "PASS",
+      "last": "e2df074a13a262a85001031156f017fefcc2eff8",
+      "runID": "c591cb63-76a1-4237-809b-8498ff420fe4"
+    },
+    {
+      "name": "deleted remote rejected despite cached tracking; no branch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d744aee6dffe7gpt33Aoh0nbHm",
+      "output": "\"{\\\"verdict\\\":\\\"QA_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"OPERATION_FAILED\\\",\\\"message\\\":\\\"git fetch origin failed: cannot verify refs/heads/main\\\"}}\""
+    },
+    {
+      "name": "sandbox databases only",
+      "verdict": "PASS",
+      "databases": [
+        "/data/opencode/opencode.db-shm",
+        "/home/.iolaus/iolaus.db-shm",
+        "/data/opencode/opencode.db",
+        "/data/opencode/opencode.db-wal",
+        "/home/.iolaus/iolaus.db",
+        "/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "errors": []
+}

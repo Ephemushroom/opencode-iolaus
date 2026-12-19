@@ -11,7 +11,10 @@ const parse = (homeRepo: object) => parseOptions({ homeRepo }).homeRepo
 
 test("baseline is opt-in and only materializes on listed repositories", () => {
   const homes = [{ root, repositories: [{ path: "." }] }]
-  expect(parse({ baseline: true })).toEqual(parse({}))
+  const { baselineGrants, ...withoutGrants } = parse({ baseline: true })
+  expect(withoutGrants).toEqual(parse({}))
+  expect(baselineGrants?.default).toEqual(defaults)
+  expect(baselineGrants?.byHome.size).toBe(0)
   for (const config of [{ homes }, { homes, baseline: false }, { homes, enabled: false, baseline: true }]) {
     expect(parse(config).repositories[0]).not.toHaveProperty("baseline")
   }

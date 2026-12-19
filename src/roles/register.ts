@@ -4,7 +4,7 @@ import { Cause, Effect, Exit, Stream, type Scope } from "effect"
 import { Agent, Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { Options } from "../config/options"
-import type { DagController } from "../dag/controller"
+import type { DagController, DagControllerOptions } from "../dag/controller"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { agentName, categoryName } from "../prompts/catalog"
 import { commandMarker, commandOwner, parseCommand } from "./command"
@@ -26,6 +26,7 @@ import type { WorktreeHydrator } from "../homerepo/worktrunk"
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
 export interface RoleHost {
+  readonly resolveRepositories?: DagControllerOptions["resolveRepositories"]
   readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly hydrateWorktree?: WorktreeHydrator
   readonly controller: DagController
@@ -122,7 +123,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           references = listed.value.data
         }
         const prepared = yield* Effect.exit(Effect.gen(function* () {
-          const repositories = options.homeRepo.repositories
+          const repositories = host.resolveRepositories ? yield* host.resolveRepositories(references.length ? references : undefined) : options.homeRepo.repositories
           const baselineAccess = host.baselineAccess && repositories.some(repo => repo.baseline) ? yield* host.baselineAccess(sessionID) : undefined
           return yield* Effect.tryPromise({ try: signal => prepareStartWorkWithBaselines(result.plan, directory, parsed.args, references,
             { store: host.homeRepoStore, repositories, hydrateWorktree: host.hydrateWorktree, baselineAccess, signal }),

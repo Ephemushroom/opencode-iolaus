@@ -220,16 +220,15 @@ export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagControl
     snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
     list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, homeRepo),
     homeRepo: ({ includeDirty, preview, cachedRegistry }) => buildHomeRepoView({ ...home, includeDirty, preview, cachedRegistry }),
-    homeRepoUnbind: (input, call) => Effect.try({
-      try: () => {
-        if (!home.enabled || !home.store) throw new Error("home_repo_disabled: Home Repo bindings are unavailable")
-        unbindHomeRepoBinding(home.store, home.homeRoot, input)
-      },
-      catch: (cause) => {
-        const reason = cause instanceof Error ? cause.message : String(cause)
+    homeRepoUnbind: (input, call) => Effect.gen(function* () {
+      if (!home.enabled || !home.store) return yield* Effect.fail(new Error("home_repo_disabled: Home Repo bindings are unavailable"))
+      const store = home.store
+      if (home.sync) yield* home.sync.refresh()
+      yield* Effect.try({ try: () => unbindHomeRepoBinding(store, home.homeRoot, input), catch: cause => cause as Error })
+    }).pipe(Effect.mapError(error => {
+        const reason = error.message
         return call.error("rejected", reason, { reason, code: /^([a-z_]+):/.exec(reason)?.[1] ?? "invalid_action" })
-      },
-    }).pipe(Effect.tap(() => home.onChanged?.() ?? Effect.void), Effect.flatMap(() => buildHomeRepoView(home))),
+      }), Effect.tap(() => home.onChanged?.() ?? Effect.void), Effect.flatMap(() => buildHomeRepoView({ ...home, cachedRegistry: true }))),
     action: (input, call) => {
       const nodeID = input.nodeID
       const act: Effect.Effect<unknown, Error> = input.action === "reply" ? controller.reply(input.runID, input.sessionID, input.nodeID, input.answer, "user", input.questionID, input.generation)

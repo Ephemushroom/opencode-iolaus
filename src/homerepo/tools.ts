@@ -3,12 +3,13 @@ import { existsSync } from "node:fs"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import type { z } from "zod"
 import { blockedResources, type PermissionRule } from "../ast-grep/permissions"
-import type { HomeRepoRepositoryConfig, HomeRepoWorktrunkConfig } from "../config/options"
+import type { HomeRepoWorktrunkConfig } from "../config/options"
 import { hydrateWorktree, resolveEffectiveWorktrunkMode, type WorktrunkBinary } from "./worktrunk"
 import { resolvePolicy, type RoleRecord } from "../roles/guard"
 import { loadPlan } from "../roles/plan"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
-import { HomeRepoStore, type BindingScope, type HomeRepository, type WorktreeBinding, type ReferenceObservation } from "../state/home-repo-store"
+import { HomeRepoStore, type BindingScope, type HomeRepository, type WorktreeBinding } from "../state/home-repo-store"
+import { HomePolicyError, type HomeSnapshot } from "./sync"
 import { homeRepoMutationAncestry, type HomeRepoSession } from "./ancestry"
 import { aheadBehind, createWorktreeFromOid, inspectRepository, inspectWorktreeAt, listWorktrees, resolveCreateBase, type WorktreeInfo } from "./git"
 import { BaselineBatch, baselineHealth, creationHealth } from "./baseline"
@@ -24,10 +25,7 @@ export const HOMEREPO_NAMESPACE_DESCRIPTION = "Inspect, create, bind, and clean 
 export interface HomeRepoHost {
   readonly worktrunk?: { readonly binary?: WorktrunkBinary; readonly config: HomeRepoWorktrunkConfig; readonly trace?: (event: string, data?: Record<string, unknown>) => void }
   readonly homeDirectory: string
-  readonly repositories: readonly HomeRepoRepositoryConfig[]
-  readonly listStatus: "ok" | "unavailable"
-  refreshReferences(): Promise<unknown>
-  readReferences(): Promise<readonly ReferenceObservation[]>
+  snapshot(mode: "refresh" | "read" | "self"): Promise<HomeSnapshot>
   onChanged?(): Promise<void>
   sessionInfo(sessionID: string): Promise<HomeRepoSession>
   rules(sessionID: string, agent: string): Promise<readonly PermissionRule[]>
@@ -37,7 +35,7 @@ export interface HomeRepoHost {
 type Repo = z.output<typeof repo>
 type Scope = z.output<typeof scope>
 type Selector = z.output<typeof selector>
-type Call = { sessionID: string; directory: string; rules: readonly PermissionRule[] }
+type Call = HomeSnapshot & { sessionID: string; directory: string; rules: readonly PermissionRule[] }
 type Target = { repository: HomeRepository; reference?: string; source?: string }
 
 function scopeKey(homeRoot: string, commonDir: string, scope: Scope, sessionID: string): BindingScope {
@@ -64,7 +62,7 @@ function stale(binding: WorktreeBinding, worktrees: readonly WorktreeInfo[]): bo
 export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): Info[] {
   const homeRoot = canonicalTargetPath(host.homeDirectory)
   const configFor = (commonDir: string, call: Call) => {
-    const matches = host.repositories.filter((config) => {
+    const matches = call.repositories.filter((config) => {
       if (canonicalTargetPath(config.homeRoot) !== homeRoot) return false
       requirePermission(call, [config.repoRoot])
       const info = inspectRepository(config.repoRoot)
@@ -74,15 +72,11 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
     if (matches.length > 1) fail("AMBIGUOUS_CONFIG", "Multiple configurations identify the same repository")
     return matches[0]
   }
-  const refresh = async () => {
-    try { await host.refreshReferences() } catch { fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable") }
-    if (host.listStatus !== "ok") fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
-  }
   const target = async (repo: Repo, call: Call): Promise<Target> => {
     if ("reference" in repo) {
-      await refresh()
       const ref = store.listReferences(homeRoot).find((entry) => entry.alias === repo.reference)
       if (!ref) fail("NOT_FOUND", `Unknown local reference: ${repo.reference}`)
+      if (!call.refs.some(entry => entry.source.type === "local" && entry.name === ref.alias && canonicalTargetPath(entry.path) === ref.referencePath)) fail("REFERENCES_UNAVAILABLE", "Reference changed during resolution")
       requirePermission(call, [ref.referencePath])
       if (!ref.commonDir) fail("NOT_A_REPOSITORY", `Reference ${repo.reference} is not a usable local Git repository`)
       const repository = store.getRepository(homeRoot, ref.commonDir)
@@ -110,7 +104,6 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
   const live = (target: Target, call: Call) => listWorktrees(target.repository.mainRoot, { containerDir: target.repository.containerDir, canInspect: (path) => permitted(call, [path]) })
   const targetsFor = async (repo: Repo | undefined, call: Call): Promise<Target[]> => {
     if (repo) return [await target(repo, call)]
-    await refresh()
     const refs = store.listReferences(homeRoot)
     return store.listRepositories(homeRoot).filter((repository) => permitted(call, [repository.mainRoot, repository.commonDir])).map((repository) => {
       const ref = refs.find((entry) => entry.commonDir === repository.commonDir && permitted(call, [entry.referencePath]))
@@ -173,7 +166,14 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
           fail("IDENTITY_DENIED", error instanceof Error ? error.message : "Caller identity is unavailable")
         }
         if (!session.agent || session.agent !== String(context.agent) || !session.location?.directory) fail("IDENTITY_DENIED", "Caller agent or directory is unavailable or changed")
-        const call: Call = { sessionID, directory: canonicalTargetPath(session.location.directory), rules: await host.rules(sessionID, session.agent) }
+        const rules = await host.rules(sessionID, session.agent)
+        const { repo } = parsed.data as { repo?: Repo }
+        const mode = name === "create_set" ? "read" : repo && "self" in repo ? "self" : "refresh"
+        const snapshot = await host.snapshot(mode).catch(error => {
+          if (error instanceof HomePolicyError) fail("CONFIG_UNAVAILABLE", error.message)
+          return fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
+        })
+        const call: Call = { ...snapshot, sessionID, directory: canonicalTargetPath(session.location.directory), rules }
         let result: unknown
         try { result = await run(parsed.data, call) }
         finally {
@@ -191,7 +191,7 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
   return [
     tool("status", homerepoStatusSchema, "Page repositories, worktrees, bindings and active sets. Filter by tag or request production and worktrunk health with includeHealth.", async (input, call) => {
       const targets = await targetsFor(input.repo, call)
-      const configs = new Map(host.repositories.filter(c => (input.includeHealth || c.tags || c.dependsOn) && canonicalTargetPath(c.homeRoot) === homeRoot && permitted(call, [c.repoRoot])).map(c => [inspectRepository(c.repoRoot)?.commonDir, c]))
+      const configs = new Map(call.repositories.filter(c => (input.includeHealth || c.tags || c.dependsOn) && canonicalTargetPath(c.homeRoot) === homeRoot && permitted(call, [c.repoRoot])).map(c => [inspectRepository(c.repoRoot)?.commonDir, c]))
       const visible = new Set<string>()
       const homeBindings = store.listBindings(homeRoot)
       const records: { key: string; value: object }[] = []
@@ -258,7 +258,8 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
       }
       const remaining = records.slice(offset)
       const page = remaining.slice(0, input.limit ?? 50)
-      return { items: page.map((entry) => entry.value), ...(remaining.length > page.length ? { nextCursor: String(offset + page.length) } : {}), observedAt: Date.now() }
+      return { items: page.map((entry) => entry.value), ...(remaining.length > page.length ? { nextCursor: String(offset + page.length) } : {}), observedAt: Date.now(),
+        ...(call.shadowed ? { warning: "Home iolaus.json replaces legacy homeRepo.homes[].repositories; review migration before removing global entries" } : {}) }
     }),
     tool("resolve", homerepoResolveSchema, "Resolve one live checkout by branch, absolute path or binding; stale bindings fail closed.", async (input, call) => {
       const { repository, reference, current } = resolve(await target(input.repo, call), input.selector, call)
@@ -311,9 +312,7 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
       }
     }),
     tool("create_set", homerepoCreateSetSchema, "Create and optionally bind sibling worktrees across repositories; select by repos or tag and optionally include dependents. Returns ready-to-use Flow targets.", async (input, call) => {
-      const refs = await host.readReferences().catch(() => fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable"))
-      if (host.listStatus !== "ok") fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
-      return createWorktreeSet(store, input, { homeRoot, ...call, configs: host.repositories, refs, worktrunk: host.worktrunk,
+      return createWorktreeSet(store, input, { homeRoot, ...call, configs: call.repositories, worktrunk: host.worktrunk,
         allowed: (path, edit) => permitted(call, [path], edit), require: (path, edit) => requirePermission(call, [path], edit) })
     }),
     tool("bind", homerepoBindSchema, "Bind a task, session or valid plan to a live symbolic checkout. replace is required to change an existing binding.", async (input, call) => {
@@ -349,7 +348,6 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
     tool("remove", homerepoRemoveSchema, "Remove one managed linked worktree or preflight and remove a task set. Preview with dryRun:true. Safe branch deletion keeps unmerged commits unless reachable from live origin refs.", async (input, call) => {
       if (input.branchPolicy === "force" && !input.force) fail("INVALID_ARGUMENT", "Forced branch deletion requires force:true")
       if ("task" in input) {
-        await refresh()
         const set = store.getActiveWorktreeSet(homeRoot, input.task)
         if (!set && store.hasOpenSetTask(homeRoot, input.task)) fail("SET_PREPARING", "A set is preparing for this task")
         const targets = set ? set.members.filter(m => m.phase !== "retired").map(m => ({ commonDir: m.commonDir, path: m.targetPath, creationID: m.creationID, branch: m.branch, gitDir: m.worktreeGitDir }))

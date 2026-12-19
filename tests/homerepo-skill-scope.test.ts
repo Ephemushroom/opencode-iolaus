@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
@@ -10,6 +10,8 @@ import { DagStore } from "../src/dag/store"
 import type { DagNodeRecord } from "../src/dag/types"
 import { inspectRepository } from "../src/homerepo/git"
 import { createHomeSkillScope } from "../src/homerepo/skill-scope"
+import { resolveHomePolicy } from "../src/config/home-policy"
+import { parseHomeRepo } from "../src/config/options"
 import { HomeRepoStore, type ReferenceObservation } from "../src/state/home-repo-store"
 
 const cleanup: (() => void)[] = []
@@ -51,9 +53,22 @@ function fixture() {
       host.lists++
       return Effect.succeed({ location: { directory: host.location ?? root }, data: refs } as never)
     },
-  })
+  }, (root, refs) => resolveHomePolicy(root, parseHomeRepo({}), refs).config.inheritSkills)
   return { root, home, repo, other, refs, store, host, dag, add, owner, dispatch, resolve: (id: string) => Effect.runPromise(scope(id)) }
 }
+
+test("dispatched skills honor the owner's local restriction, not the target's file", async () => {
+  const f = fixture()
+  f.add("child", f.repo, "owner")
+  f.dispatch("child")
+  const restrict = JSON.stringify({ homeRepo: { inheritSkills: false, repositories: {} } })
+  writeFileSync(join(f.repo, "iolaus.json"), restrict)
+  expect(await f.resolve("child")).toBe(f.home)
+  writeFileSync(join(f.home, "iolaus.json"), restrict)
+  expect(await f.resolve("child")).toBeUndefined()
+  writeFileSync(join(f.home, "iolaus.json"), "{")
+  expect(await f.resolve("child")).toBeUndefined()
+})
 
 test("a native dispatch cannot switch Homes when its owner moves, even before first discovery", async () => {
   const f = fixture()

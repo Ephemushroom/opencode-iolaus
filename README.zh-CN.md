@@ -297,7 +297,12 @@ await tools.flow.start({
 
 ### 生产基线验证（可选）
 
-在 `IOLAUS_HOME/iolaus.json` 已有的 `homeRepo.homes[]` 条目里加入 `"baseline": true`，即可为该 Home 列出的仓库启用新建工作树前的远端验证。策略按 `homeRepo` → Home → 仓库逐级继承，`false` 关闭，子级对象可单独覆盖某一项。若还希望快进本地长期分支，把 `true` 换为以下配置：
+`<home>/iolaus.json` 中的本地 `baseline` **默认关闭**。若希望在为列表内仓库创建工作树前验证 `origin/<prodBranch>`：
+
+1. 在 `<home>/iolaus.json` 的 Home 级或仓库别名级**申请** `"baseline": true`（或带 `syncLocal` 的对象；`false` 在对应层级关闭）。
+2. 在全局 `IOLAUS_HOME/iolaus.json` 中显式**授权**上限：推荐仅按根路径授予作用域上限 `homeRepo.homes: [{ "root": "/abs/home-repo", "baseline": ... }]`（不写 `repositories` 或仓库路径），也可设置全局 `homeRepo.baseline`。
+
+全局配置**仅作为显式授权上限**（同样约束 `syncLocal.production` 与 `syncLocal.integration`）：本地策略只能收窄或关闭，绝不能突破全局上限。未启用 `baseline` 的普通本地策略**无需在全局配置任何 `homeRepo.homes[]` 条目**。尚无 `<home>/iolaus.json` 的旧 Home 仍沿用全局 `homeRepo` → `homes[]` → `repositories[]` 继承。修改任一文件后请运行 `/reload`。若还希望允许快进本地长期分支，本地申请与全局授权均需改用以下对象（替代 `true`）：
 
 ```json
 { "baseline": { "syncLocal": { "production": "ff-only", "integration": "ff-only" } } }
@@ -326,7 +331,7 @@ await tools.flow.start({
 - **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 并附带意图提示——`@homerepo init`、`@homerepo audit` 或 `@homerepo upgrade`（已有 Home Repo 默认走只读 `audit`）——即可初始化、审计或升级 Home Repo 治理、worktree 策略、共享技能以及可选的前端/设计与 PostgreSQL/DBA 基线。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
 - **共享项目技能**：将技能放在 `<home>/.agents/skills/<id>/SKILL.md`。Flow 或 `/start-work` 派发到本地引用仓库及其关联 worktree 的子会话（含嵌套子代理）无需切换目录，直接调用 `skill({ id: "<id>" })`。Home 内的 `.opencode/skills` 和 `.claude/skills` 也支持继承。目标环境已有的同名技能（含全局技能）优先；仅限手动调用的技能不会出现在模型的技能清单中。调用遵循目标会话的 `skill` 权限，配套文件按原技能目录解析，读取仍需相应文件权限。
 
-继承关系取决于派发会话。单独打开同一 worktree 不会引入 Home 技能。Iolaus 查询当前已加载的 Home 的 OpenCode 注册表，不复制文件，也不全局安装。无法核实来源或本地引用关系时，仅保留原生技能。把 `homeRepo.inheritSkills` 设为 `false` 可以单独关闭继承，保留 Home Repo 工具。此功能不传递 Home 的指令文件、环境变量或 MCP 配置，关闭后也不会抹去会话历史中已加载的内容。
+继承关系取决于派发会话。单独打开同一 worktree 不会引入 Home 技能。Iolaus 查询当前已加载的 Home 的 OpenCode 注册表，不复制文件，也不全局安装。无法核实来源或本地引用关系时，仅保留原生技能。全局 `homeRepo.inheritSkills`（默认 `true`）作为上限：设为 `false` 可全局关闭继承并保留 Home Repo 工具；在 `<home>/iolaus.json` 中设 `"inheritSkills": false` 可针对单个 Home 收窄关闭（全局关闭时本地无法重新开启）。此功能不传递 Home 的指令文件、环境变量或 MCP 配置，关闭后也不会抹去会话历史中已加载的内容。
 
 内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供。仓库身份、本地引用、任务绑定、worktree 集合、基线验证和创建凭证持久化至 `IOLAUS_HOME/iolaus.db`。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
 
@@ -355,7 +360,33 @@ const prunePreview = await tools.homerepo.prune({ includeMerged: true }) // dryR
 return { taskPreview, prunePreview }
 ```
 
-可在全局 `IOLAUS_HOME/iolaus.json` 配置可选仓库策略与 Worktrunk 加速，通过 `homeRepo.homes[]` 按 Home Repo 分组：
+推荐在 Home Repo 根目录的常规非链接文件 **`<home>/iolaus.json`**（非符号链接或硬链接，无注释、无重复键的 UTF-8 JSON）中配置可选仓库策略（不要放在 `.iolaus/` 下；绝不从祖先目录或引用目标仓库导入；也无法通过项目文件设置或授予 `models`、`verify`、`referenceMcp`、`mcps` 等全局字段）：
+
+```json
+{
+  "homeRepo": {
+    "repositories": {
+      "service": {
+        "prodBranch": "main",
+        "integrationBranch": "origin/dev",
+        "containerDir": "../service-wt",
+        "guardIntegrationAncestry": true,
+        "worktrunk": "copy-ignored",
+        "tags": ["core", "billing"]
+      },
+      "web": {
+        "prodBranch": "main",
+        "tags": ["core"],
+        "dependsOn": ["service"]
+      }
+    }
+  }
+}
+```
+
+`<home>/iolaus.json` 采用严格 Schema：`{ homeRepo: { repositories?, baseline?, inheritSkills? } }`。`repositories` 的键直接对应实时生效的本地 OpenCode `references` 别名（无 `path` 字段）；每个仓库条目可选配置 `prodBranch`（短分支名）、`integrationBranch`（短分支名或 `origin/<branch>`）、`guardIntegrationAncestry`（要求所选基线是生产分支的祖先）、`tags`、`dependsOn`（仅限引用别名）、`containerDir`（仅限相对路径）、`worktrunk`（仅允许 `false` / `"off"` 或与全局上限相同的模式）与 `baseline`（默认关闭）。编辑 `<home>/iolaus.json` 或全局 `IOLAUS_HOME/iolaus.json` 后需运行 `/reload` 生效。
+
+全局 `IOLAUS_HOME/iolaus.json` 负责全局上限（`homeRepo.enabled`、`homeRepo.inheritSkills`、`homeRepo.worktrunk` 以及可选 `baseline` 授权上限）。未请求 `baseline` 的普通本地策略**无需在全局配置 `homeRepo.homes[]`**。若某个 Home 需要 `baseline`（含 `syncLocal`），推荐仅配置不含仓库路径的根级作用域授权（修改全局策略须经用户明确批准）：
 
 ```json
 {
@@ -366,30 +397,16 @@ return { taskPreview, prunePreview }
     "homes": [
       {
         "root": "/abs/home-repo",
-        "repositories": [
-          {
-            "path": "../service",
-            "prodBranch": "main",
-            "integrationBranch": "origin/dev",
-            "containerDir": "../service-wt",
-            "guardIntegrationAncestry": true,
-            "worktrunk": "copy-ignored",
-            "tags": ["core", "billing"]
-          },
-          {
-            "path": "../web",
-            "prodBranch": "main",
-            "tags": ["core"],
-            "dependsOn": ["service"]
-          }
-        ]
+        "baseline": { "syncLocal": { "production": "ff-only", "integration": "off" } }
       }
     ]
   }
 }
 ```
 
-每个 home 必须提供绝对路径 `root`；`repositories` 可省略，默认为 `[]`。每个仓库必须提供 `path`，其余 `prodBranch`（短分支名）、`integrationBranch`（短分支名或 `origin/<branch>`）、`containerDir`、`guardIntegrationAncestry`、`worktrunk`（`false | "off" | "copy-ignored" | "hooks"`）、`tags` 与 `dependsOn`（别名或路径）均可选。仓库 `path` 和 `containerDir` 可以是绝对路径，也可以相对于规范化后的 `root`，而非当前工作目录。路径始终作为值而非 JSON 键，并进行规范化；重复的 home 根路径或同一 home 内重复的仓库路径（包括符号链接别名）会被拒绝。修改全局策略须经用户明确批准。祖先校验要求所选基线是生产分支的祖先。可选 `homeRepo.worktrunk` 仅在全新原生 Git 创建完成后执行（缺失 `wt`、超时或钩子失败均不影响 Git 创建结果），默认采用 `copy-ignored` 且 `requireInclude: true`（需要 `.worktreeinclude`），且绝不自动放行 Worktrunk 钩子审批。设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
+- **全局上限**：本地 `inheritSkills` 只能收窄为 `false`；本地单仓 `worktrunk` 仅允许 `false` / `"off"` 或与全局 `homeRepo.worktrunk.mode` 一致；全局 `homeRepo.baseline` 或根级 `homeRepo.homes[].baseline` 仅作为本地请求 `baseline` 与 `syncLocal` 的显式授权上限。
+- **优先级与快速失败**：旧版全局 `homeRepo.homes[].repositories`（在绝对路径 `root` 下按 `path` 列出）仅在不存在 `<home>/iolaus.json` 时生效。一旦存在 `<home>/iolaus.json`，它会整表替换该 Home 的仓库策略（若与旧版全局列表共存会发出警告）；若 `<home>/iolaus.json` 非法或为链接文件，则直接阻断受影响的 Home Repo 治理，**绝不回退**到全局 `repositories`。可使用 `@homerepo upgrade` 手动预览迁移方案，并经单独批准、备份且保留符号链接后再更新全局配置。
+- **Worktrunk 与全局禁用**：可选 `homeRepo.worktrunk` 仅在全新原生 Git 创建完成后执行（缺失 `wt`、超时或钩子失败均不影响 Git 创建结果），默认采用 `copy-ignored` 且 `requireInclude: true`（需要 `.worktreeinclude`），且绝不自动放行 Worktrunk 钩子审批。在全局设置 `homeRepo: false`（或 `{ enabled: false }`）可关闭同步与工具注册，但不会改变既有 Flow 的 HEAD 默认行为。
 
 ## 6. 研发工作空间
 
@@ -520,12 +537,13 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 
 | 路径 | 用途 |
 | --- | --- |
-| `$IOLAUS_HOME/iolaus.json` *（默认 `~/.iolaus/iolaus.json`）* | 全局配置（功能开关、模型分配、校验规则）。缺失时自动初始化为 `{}`，绝不覆盖现有文件，启用严格 Schema 校验。 |
+| `$IOLAUS_HOME/iolaus.json` *（默认 `~/.iolaus/iolaus.json`）* | 全局配置（功能开关、模型分配、校验规则，以及全局 `homeRepo` 上限与作用域 `baseline` 授权）。缺失时自动初始化为 `{}`，绝不覆盖现有文件，启用严格 Schema 校验。 |
+| `<home>/iolaus.json` | 可选 Home 本地仓库策略（位于 Home Repo 根目录的常规非链接 JSON——非符号链接或硬链接，绝不放在 `.iolaus/` 下）。仅接受严格 `homeRepo` Schema，无法授予全局字段；编辑后需执行 `/reload`。 |
 | `$IOLAUS_HOME/iolaus.db` *（默认 `~/.iolaus/iolaus.db`）* | 共享 SQLite WAL 存储，用于持久化 DAG 运行、会话角色、Hephaestus 目标、验证凭证，以及 Home Repo 身份、绑定、创建凭证、计划目标/认领和 Flow worktree 来源。 |
 | `<project>/.iolaus/plans/` 或 `<project>/work/plans/` | 默认使用前者；可见模式下 `.iolaus/plan-root` 选择后者。每个检出目录只有一个权威位置。 |
 | `<project>/.iolaus/evidence/` | 隔离环境 QA 验收凭证与证据产物目录（仅在写入时创建）。 |
 
-旧版按项目存放的配置/状态文件以及 `~/.iolaus/state.db` 均会被忽略。用户技能与跨会话记忆仍由 OpenCode 及你配置的记忆插件负责。
+旧版按项目存放的配置/状态文件以及 `~/.iolaus/state.db` 均会被忽略；`<home>/iolaus.json` 严格限于 Home Repo 策略，绝不覆盖全局选项。用户技能与跨会话记忆仍由 OpenCode 及你配置的记忆插件负责。
 
 ### 配置项（`iolaus.json`）
 
@@ -540,7 +558,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | `gh` | `boolean` | `true` | 当 `gh` 已认证登录时注册只读 GitHub 工具。`multimodal-looker` 无权使用。 |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
-| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Home Repo 同步/工具、Worktrunk 加速及分组策略 `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }] }]`；`root` 为绝对路径，`path`/`containerDir` 可为绝对路径或相对于 `root`。详见第 5 节。 |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, worktrunk?, baseline?, homes? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | 全局 Home Repo 上限（`inheritSkills`、`worktrunk`、`baseline`）及可选的根级 `baseline` 授权 `homes: [{ root, baseline? }]`（普通本地策略无需配置仓库路径）。推荐使用 `<home>/iolaus.json` 按别名管理仓库策略；旧版 `homes[].repositories` 仅在无本地文件时生效。详见第 5 节。 |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |

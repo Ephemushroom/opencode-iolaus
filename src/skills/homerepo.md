@@ -43,13 +43,13 @@ return { complete: true, items }
 If `tools.homerepo` is disabled (`homeRepo: false`), unavailable, or returns `complete: false` (e.g. `REFERENCES_UNAVAILABLE`), fall back to `opencode.json(c)` / `.opencode/opencode.json(c)` plus `git -C <path> worktree list --porcelain` and `git -C <path> status --porcelain`. Report unavailable fields explicitly — never treat unknown as `0`.
 
 ### 1.2 References, Git, Skills & Domain Audit
-- **References & policy:** verify every local `reference` alias in `opencode.json(c)` resolves on disk (flag broken paths or Git-source references used for execution); inspect only `homeRepo`/`referenceMcp` in `IOLAUS_HOME/iolaus.json` (from `<iolaus-home>`, default `~/.iolaus/iolaus.json`), read-only.
+- **References & policy:** verify every local `reference` alias in `opencode.json(c)` resolves on disk (flag broken paths or Git-source references used for execution); inspect `<home>/iolaus.json` (must be a regular, non-linked JSON file — no symlinks or hard links — at the Home root, never `.iolaus/iolaus.json`, never imported from ancestors or target repos) and confirm every repository alias maps to a live local reference; inspect only `homeRepo`/`referenceMcp` in global `IOLAUS_HOME/iolaus.json` (from `<iolaus-home>`, default `~/.iolaus/iolaus.json`), read-only, noting whether it is a symlink for later backup/preservation. Flag invalid or linked `<home>/iolaus.json` (blocks affected governance with no fallback), coexistence with legacy global `homeRepo.homes[].repositories` (local replaces the whole list and warns), local `baseline`/`syncLocal` requests lacking a global authorization ceiling, misplaced `.iolaus/iolaus.json`, or legacy global `repositories` eligible for migration.
 - **Repos & baselines:** for inspected candidates, record real path, size, remotes (sanitize URLs; never print credentials), `git worktree list`, `git status`, and `AGENTS.md`/`CLAUDE.md`/`README.md`. Flag misnamed remotes, auth-gated hosts (e.g. Codeup — no "clone if missing" without verified access), off-`<prod>`/detached/dirty Core `@root`, out-of-container/`prunable`/`locked`/`detached HEAD` worktrees, and colocated `.jj` workspaces.
 - **Skills & links:** audit `~/.agents/skills`, `~/.claude/skills`, `~/.config/opencode/skills`, `<home>/.{agents,opencode,claude}/skills`, and inspected repo `.agents/skills` for duplicate/shadowing IDs and broken relative sibling links (e.g. `../lark-shared/SKILL.md`). Respect pre-existing user overrides; report collisions instead of removing them.
 - **Domain signals:** detect frontend/UI repos (web, React, Next, Vue, Vite, Expo, desktop UI + `DESIGN.md`/`PRODUCT.md`/design systems) and PostgreSQL repos (Prisma, Drizzle, Alembic, Flyway, Liquibase, SQL migrations, Postgres infra defs, `DATABASE.md`/`SCHEMA.md`/`docs/database/`, existing DB MCPs — versions and non-sensitive structure only).
 
 ### 1.3 Anti-Pollution, Tiers & Memory Isolation
-- **Clean umbrella:** keep `AGENTS.md`, `CLAUDE.md`, `opencode.json(c)`, `.opencode/`, and `.agents/` out of a shared umbrella (e.g. `Workspace/`). OpenCode walks ancestors through `$HOME` for guidance and to filesystem root for config/skills, contaminating standalone single-repo sessions; non-Git umbrellas also lose `/undo` snapshots. Place Home Repo as a standalone Git repo inside a clean umbrella (`<workspace>/<domain>-home`, preferred over generic `home`) or beside it. Audit ancestors through `$HOME`; distinguish intentional global skills from stray umbrella files and surface conflicts.
+- **Clean umbrella:** keep `AGENTS.md`, `CLAUDE.md`, `opencode.json(c)`, `.opencode/`, and `.agents/` out of a shared umbrella (e.g. `Workspace/`), and keep `iolaus.json` at the Home Repo root only (Iolaus never imports `iolaus.json` from ancestors or target repos). OpenCode walks ancestors through `$HOME` for guidance and to filesystem root for config/skills, contaminating standalone single-repo sessions; non-Git umbrellas also lose `/undo` snapshots. Place Home Repo as a standalone Git repo inside a clean umbrella (`<workspace>/<domain>-home`, preferred over generic `home`) or beside it. Audit ancestors through `$HOME`; distinguish intentional global skills from stray umbrella files and surface conflicts.
 - **Three tiers:**
   - **Core** (~8–12 active repos max): register in `opencode.json` local `references` (relative `path: "../service"` + concise read-first `description`) and grouped `AGENTS.md` tables. Flow and `/start-work` `**Repo:**` require local references, never Git-source references.
   - **Secondary:** omit from `references`; list in `docs/repos-secondary.md` behind one `AGENTS.md` pointer.
@@ -73,19 +73,50 @@ Inspect `Workspace.md`, `Home.md`, `views/*.base`, `.opencode/commands/`, `.agen
 ## Step 2: Governance, Skills & Optional Baselines (`init` / `upgrade`)
 
 ### 2.1 Native Governance & Policy Matrix
-Runtime state lives in `IOLAUS_HOME/iolaus.db`, replacing Markdown ledgers. Propose optional global policy in `IOLAUS_HOME/iolaus.json` under `homeRepo.homes[]` only where facts justify it:
+Runtime state lives in `IOLAUS_HOME/iolaus.db`, replacing Markdown ledgers. Put repository governance policy in a regular, non-linked **`<home>/iolaus.json`** (no symlinks or hard links) at the Home Repo root (never under `.iolaus/`, never imported from ancestors or target repos, and never granting global fields such as `models`, `verify`, `referenceMcp`, or `mcps`):
 
-| Observed State | Recommended Policy |
+| Observed State | Recommended Policy (`<home>/iolaus.json`) |
 | --- | --- |
 | No `origin/HEAD`, or both `origin/main` & `origin/master` | Set `prodBranch` (short name, e.g. `"main"`, no `origin/`). |
 | Shared integration branch (`dev`); features cut from prod | Set `integrationBranch: "origin/dev"` + `guardIntegrationAncestry: true` (selected base must be a prod ancestor). |
-| Worktrees outside `<repo>-wt/` | Normalize to `<repo>-wt` or set `containerDir`. |
-| Coupled repos (`web` depends on `api`) | Set `tags` (≤16) + `dependsOn` (≤32 aliases/paths) for reverse `create_set` expansion. |
-| Fresh worktrees need non-secret ignored caches | Add `.worktreeinclude`; keep default `worktrunk` (`copy-ignored`, `requireInclude: true`, `timeoutMs: 60000`). Opt into `"hooks"` only if approved — never auto-approve hooks (`--yes`). |
+| Worktrees outside `<repo>-wt/` | Normalize to `<repo>-wt` or set a relative `containerDir`. |
+| Coupled repos (`web` depends on `api`) | Set `tags` (≤16) + `dependsOn` (≤32 live reference aliases only) for reverse `create_set` expansion. |
+| Fresh worktrees need non-secret ignored caches | Add `.worktreeinclude`; global `worktrunk` ceiling defaults to `copy-ignored` (`requireInclude: true`, `timeoutMs: 60000`). Per-repo `worktrunk` allows only `false`/`"off"` or the global mode. Opt into global `"hooks"` only if approved — never auto-approve hooks (`--yes`). |
+| Require verified remote production head before worktree creation | Request `baseline` locally (`true` or `{ "syncLocal": { ... } }`) and authorize a global ceiling (prefer a scoped root-only grant in `IOLAUS_HOME/iolaus.json`). |
 | Colocated `.jj` workspace | Leave creation/cleanup to Jujutsu (`tools.homerepo` disables both). |
 | Markdown worktree ledger | Use `tools.homerepo.*` (backed by `iolaus.db`); keep intent in `<plans>/<plan>/spec.md`. |
 
-Global `iolaus.json` shape (`root` absolute; `path`/`containerDir` absolute or relative to `root`; values not keys; separate approval required):
+**Preferred Home-local `<home>/iolaus.json`** (strict shape; keys under `repositories` target live local OpenCode `references` aliases — no `path` field, `dependsOn` aliases only, relative `containerDir`; local `inheritSkills` can only restrict to `false`; local `baseline` defaults off):
+
+```json
+{
+  "homeRepo": {
+    "repositories": {
+      "api": { "prodBranch": "main", "integrationBranch": "origin/dev", "guardIntegrationAncestry": true, "containerDir": "../api-wt", "worktrunk": "copy-ignored", "tags": ["core"] },
+      "web": { "prodBranch": "main", "tags": ["core"], "dependsOn": ["api"] }
+    }
+  }
+}
+```
+
+**Global ceilings & optional scoped `baseline` grant (`IOLAUS_HOME/iolaus.json`; separate approval required):**
+- Global `homeRepo.inheritSkills` and `homeRepo.worktrunk` act as ceilings. Plain local policies without `baseline` need **no `homeRepo.homes[]` entry** in global `IOLAUS_HOME/iolaus.json`.
+- Global `homeRepo.baseline` or a **scoped root-only grant** `homeRepo.homes: [{ "root": "<abs>", "baseline": ... }]` (preferred, with no `repositories` / repo paths) acts **only as an explicit authorization ceiling** for requested local `baseline` (including `syncLocal.production` / `syncLocal.integration`):
+
+```json
+{
+  "homeRepo": {
+    "homes": [{
+      "root": "/abs/path/to/<domain>-home",
+      "baseline": { "syncLocal": { "production": "ff-only", "integration": "off" } }
+    }]
+  }
+}
+```
+
+**Precedence, invalid files & legacy migration:**
+- **Precedence:** when `<home>/iolaus.json` exists, it replaces the entire repository list for that Home (coexistence with legacy global `homeRepo.homes[].repositories` emits a warning). Invalid or linked `<home>/iolaus.json` blocks affected Home Repo governance with **no fallback** to legacy global `repositories`.
+- **Legacy global fallback (deprecated; retained only when no `<home>/iolaus.json` exists):**
 
 ```json
 {
@@ -103,10 +134,12 @@ Global `iolaus.json` shape (`root` absolute; `path`/`containerDir` absolute or r
 }
 ```
 
+- **Manual migration (`@homerepo upgrade`):** when migrating legacy global `homeRepo.homes[].repositories` into `<home>/iolaus.json`, preview both diffs in Step 3: (1) the new `<home>/iolaus.json` mapping paths to live local `references` aliases (relative `containerDir`, alias-only `dependsOn`, no `path`, explicit `baseline` only if wanted) and (2) the global `IOLAUS_HOME/iolaus.json` cleanup removing migrated `repositories` (keeping only a scoped root-only `baseline` grant if needed, or dropping the `homes[]` entry for plain policies). Require **separate explicit approval** before editing global `IOLAUS_HOME/iolaus.json`, create a backup first, and if `IOLAUS_HOME/iolaus.json` is a symlink, edit its resolved target in place to preserve the symlink. Run `/reload` after edits.
+
 ### 2.2 Skill Placement, Inheritance & Reference MCP
 Bucket audited skills as shared, duplicate, repo-specific, or globally coupled:
 - **Global (`~/.agents/skills/<id>/SKILL.md`):** discovered in Home Repo, standalone repos, and worktrees. Best for personal general skills.
-- **Home Repo (`<home>/.agents/skills/<id>/SKILL.md`, plural `.agents`; `.opencode/skills` and `.claude/skills` also qualify):** discovered in Home Repo and inherited by verified Flow / `/start-work` children (and nested subagents) dispatched to local references or linked worktrees when `homeRepo.inheritSkills` is on. Standalone single-repo sessions do **not** inherit Home skills. Target-native/global IDs win; `autoinvoke: false` stays out of the model catalog; target `skill` permissions apply; inheritance never imports Home `AGENTS.md`, env vars, or MCPs, nor grants script file access. Test from a dispatched child, not a standalone checkout.
+- **Home Repo (`<home>/.agents/skills/<id>/SKILL.md`, plural `.agents`; `.opencode/skills` and `.claude/skills` also qualify):** discovered in Home Repo and inherited by verified Flow / `/start-work` children (and nested subagents) dispatched to local references or linked worktrees when global `homeRepo.inheritSkills` is on and not restricted to `false` in `<home>/iolaus.json` (local can only restrict, never re-enable). Standalone single-repo sessions do **not** inherit Home skills. Target-native/global IDs win; `autoinvoke: false` stays out of the model catalog; target `skill` permissions apply; inheritance never imports Home `AGENTS.md`, env vars, or MCPs, nor grants script file access. Test from a dispatched child, not a standalone checkout.
 - **Repo-local (`<repo>/.agents/skills/<id>/SKILL.md`):** keep at source; discovered only in checkouts whose branch contains that file, not worktrees lacking it.
 - **Coupled skills:** leave skills with relative sibling links in place and point to them.
 - **Reference MCP:** defaults to `referenceMcp: "remote-only"` in `IOLAUS_HOME/iolaus.json` (`"all"` allows local commands; `false` disables; existing names win). Separate approval required to change.
@@ -130,8 +163,8 @@ Reuse installed equivalents and verify additions introduce no unintended collisi
 
 ## Step 3: Present Plan / Delta and Wait (`init` / `upgrade`)
 
-- **`init`:** show file tree, local `references`, `AGENTS.md` outline, skill table, optional `iolaus.json`/`claude-mem` snippets, and install commands/destinations.
-- **`upgrade`:** show minimal delta preserving conventions, plus proposed `iolaus.json` snippets and install commands/destinations; stop if current.
+- **`init`:** show file tree, local `references`, optional `<home>/iolaus.json`, `AGENTS.md` outline, skill table, optional global `IOLAUS_HOME/iolaus.json` scoped `baseline` grant (omit for plain policies) / `claude-mem` snippets, and install commands/destinations.
+- **`upgrade`:** show minimal delta preserving conventions, plus any manual preview migration from legacy global `homeRepo.homes[].repositories` to `<home>/iolaus.json` with a separate global `IOLAUS_HOME/iolaus.json` diff (noting backup and symlink preservation) and install commands/destinations; stop if current.
 
 Keep generated `AGENTS.md` lean and project-specific:
 1. **Tiers & exclusions:** Core alias/path/read-first table, Secondary pointer, Excluded list.
@@ -145,11 +178,11 @@ Wait for explicit full approval (plus separate approvals for global edits, insta
 
 ## Step 4: Apply and Verify (`init` / `upgrade`)
 
-Apply only the approved delta. For `init`, run `git init -b main` in `<home>`, then create `.gitignore` (no secrets/runtime state/build artifacts), `opencode.json` (`"$schema": "https://opencode.ai/config.json"` + relative local `references`), `AGENTS.md`, `docs/README.md`, optional `docs/repos-secondary.md`, and `.agents/skills/.gitkeep`. OpenCode reloads `opencode.json(c)` on save (or `/reload`); global `IOLAUS_HOME/iolaus.json` edits may need `/reload` or a fresh plugin load.
+Apply only the approved delta. For `init`, run `git init -b main` in `<home>`, then create `.gitignore` (no secrets/runtime state/build artifacts), `opencode.json` (`"$schema": "https://opencode.ai/config.json"` + relative local `references`), optional regular non-linked `<home>/iolaus.json`, `AGENTS.md`, `docs/README.md`, optional `docs/repos-secondary.md`, and `.agents/skills/.gitkeep`. Before applying an approved global `IOLAUS_HOME/iolaus.json` edit or migration, back it up and preserve symlinks (edit the resolved target in place rather than replacing a symlink). OpenCode reloads `opencode.json(c)` on save (or `/reload`); run `/reload` after any `<home>/iolaus.json` or global `IOLAUS_HOME/iolaus.json` edit.
 
 **Verify and report every item (flag anything unverifiable):**
-1. Validate `opencode.json` (`jq empty`, no secret output) and verify every local `reference` resolves from `<home>`.
-2. Re-run `tools.homerepo.status({ includeHealth: true })` (if available) to verify live routing and health.
+1. Validate `opencode.json` and `<home>/iolaus.json` if present (`jq empty`, regular non-linked `<home>/iolaus.json`, no secret output) and verify every local `reference` and policy alias resolves from `<home>`.
+2. After `/reload`, re-run `tools.homerepo.status({ includeHealth: true })` (if available) to verify live routing, effective policy, and absence of coexistence warnings or invalid-policy blocks.
 3. Verify `AGENTS.md` pointers resolve from intended working directories.
 4. Recheck skill sibling links, confirm no unintended new collisions, and report pre-existing shadowing.
 5. Confirm umbrella parent stayed clean and no `.env`, credentials, or connection strings entered `<home>`.
@@ -192,7 +225,7 @@ return { taskPreview, prunePreview }
 **Guards & recovery:** External paths need explicit `external_directory` allows; mutations need `edit` and are blocked for `planner`, `planning`, `atlas-unbound`, `atlas-orchestrator`, and scheduled Flow children/descendants. Main, locked, **caller**, preparing-set, and plan-claimed checkouts are never removable; colocated `.jj` disables creation and cleanup (`JJ_COLOCATED_UNSUPPORTED`). `BRANCH_EXISTS` → `resolve`; `STALE_BINDING` → `status` then `unbind`/`prune`; `CREATION_UNRESOLVED` / `SET_CREATE_FAILED` (rolls back verified unchanged members only) → inspect `unresolved` paths/branches before retrying, then retire orphan receipts with `prune`.
 
 ### Verified baselines
-For listed repos with `baseline: true` or a baseline object (inherited from `homeRepo` → home → repo, `false` disables), all new worktrees below default to verified production, including Flow, `/team` and `/start-work`. Origin refs are fetched and pinned even with `fetch: false`. Preserve explicit local overrides; stop on missing or rewritten required heads. `syncLocal.production` and `syncLocal.integration` default to `off`; `ff-only` may advance eligible long-lived branches. Report skipped sync and drift; keep existing topic worktrees intact. Changing global policy requires explicit user approval.
+Local `baseline` defaults off in `<home>/iolaus.json`. For listed repos whose local `baseline` request (Home → repo alias, `false` disables) is authorized by an explicit global `homeRepo.baseline` or scoped root-only `homeRepo.homes: [{ root, baseline }]` ceiling (including `syncLocal`), or legacy global `homeRepo.homes[].repositories` when no local file exists, all new worktrees below default to verified production, including Flow, `/team` and `/start-work`. Origin refs are fetched and pinned even with `fetch: false`. Preserve explicit local overrides; stop on missing or rewritten required heads. `syncLocal.production` and `syncLocal.integration` default to `off`; `ff-only` advances eligible long-lived branches only when both requested locally and permitted by the global ceiling. Report skipped sync and drift; keep existing topic worktrees intact. Changing global policy requires separate explicit user approval and `/reload`.
 
 ### Base & Routing Semantics (without baseline sync)
 - **`homerepo.create` / `create_set`:** base = explicit `baseRef` → `origin/<prodBranch>` → unambiguous origin default; never implicit `HEAD`; fetches only with `fetch: true`. Manual bindings never override Flow or `/start-work`.

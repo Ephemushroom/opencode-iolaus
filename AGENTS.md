@@ -41,8 +41,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `oracle`, `quick`, `deep-high`) with title-cased display names; the only host agent Iolaus replaces is `explore`
   (registration resets its rules and marks it `iolaus.agent.replaced`). Any other id that already exists is left alone.
   Commands are `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work`; the old `/iolaus-*` forms are not recognised.
-- Iolaus reads config only from `IOLAUS_HOME/iolaus.json` (default `~/.iolaus/iolaus.json`).
-  Legacy user/project config files and inline plugin options do not override it. Project layer `<project>/.iolaus`
+- Global config lives in `IOLAUS_HOME/iolaus.json` (default `~/.iolaus/iolaus.json`); project files never grant
+  or override global fields, and legacy user/project config files and inline plugin options are ignored. Project layer `<project>/.iolaus`
   owns QA `evidence/` and default hidden plans. `src/config/plan-root.ts` selects the only active plan root:
   absent marker → `.iolaus/plans`, `.iolaus/plan-root` containing `work/plans` with a regular `Workspace.md` → visible plans.
   Never infer from folder existence, inherit a parent marker, or expand arbitrary paths. Render per session;
@@ -54,11 +54,20 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   canonical project directories and session roles/goals global by session ID. Home Repo state uses additive
   tables `home_repos`, `home_repositories`, `home_references`, `home_worktree_bindings`,
   `worktree_creations`, `dag_plan_targets`, `plan_target_claims` and `dag_worktree_sources` in the same database,
-  not local Markdown ledgers. Optional `homeRepo: { enabled?, inheritSkills?, homes?, worktrunk? }` config groups policy in `homeRepo.homes[]`:
-  each home has an absolute `root` and optional `repositories: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }]`.
-  Repository `path` and `containerDir` may be absolute or relative to `root`; defaults are enabled with no homes.
-  Parsing flattens policy into canonical `homeRoot`/`repoRoot` records for runtime consumers.
-  Global policy edits require explicit user approval.
+  not local Markdown ledgers. Preferred Home Repo policy lives in a regular, unlinked `<home>/iolaus.json`
+  at the Home root (`src/config/home-policy.ts`, `resolveHomePolicy`: regular UTF-8 JSON ≤256 KiB with no symlinks,
+  hard links, comments, or duplicate keys; never `.iolaus/`, never imported from ancestors or target repos), with strict shape
+  `{ homeRepo: { repositories?: { [alias]: { prodBranch?, integrationBranch?, guardIntegrationAncestry?, tags?, dependsOn?, containerDir?, worktrunk?, baseline? } }, baseline?, inheritSkills? } }`
+  targeting unique live local OpenCode `references` (no `path`; `dependsOn` aliases only; relative `containerDir`).
+  Legacy global `homeRepo.homes[].repositories` (path-keyed under absolute `root`) applies only when no `<home>/iolaus.json`
+  exists; when present, the local file replaces the whole repository list (warning via `iolaus.home_repo.legacy_shadowed` on coexistence),
+  and an invalid or linked local file (`iolaus.home_repo.invalid_policy`) blocks affected governance with no fallback to global `repositories`.
+  Global `homeRepo.inheritSkills` and `homeRepo.worktrunk` act as ceilings: local `inheritSkills` can only restrict (`false`),
+  and local per-repo `worktrunk` allows only `false`/`"off"` or the global mode. Local `baseline` defaults off;
+  global `homeRepo.baseline` or scoped root-only `homeRepo.homes: [{ root, baseline }]` (preferred, no repo paths;
+  omitted for plain policies) acts only as an explicit authorization ceiling for requested local `baseline` including `syncLocal`.
+  Edits to `<home>/iolaus.json` or global `IOLAUS_HOME/iolaus.json` require `/reload`. Global policy edits require
+  explicit user approval (back up and preserve symlinks on migration).
   Legacy per-project DAG/role/goal files and `~/.iolaus/state.db` are ignored,
   not migrated or deleted.
   `provisionHome` creates only the user directory, README and missing global config at setup and never overwrites; every rendered prompt ends with
@@ -91,7 +100,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   typed links distinct from evidence of truth, and planning permissions unchanged. Live QA:
   `node script/qa-homerepo-skill.mjs .iolaus/evidence/knowledge-workspace` after `bun run check:package`.
 
-- `homeRepo.inheritSkills` defaults on for verified dispatches to local references and linked worktrees.
+- `homeRepo.inheritSkills` defaults on as a global ceiling (local `<home>/iolaus.json` may only restrict it to `false`)
+  for verified dispatches to local references and linked worktrees.
   Keep `homerepo/skill-scope.ts` (execution, ancestry and live reference checks) separate from `skill-catalog.ts`
   (Home-local sources, target-native IDs win). OpenCode 2.5.1 and 2.6.0 ignore plugin skill/reference list location overrides;
   `host/home-skill-sources.ts` shares scoped readers, not grants. `host/home-skills.ts` supplements session context
@@ -106,7 +116,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   and receipt settlement, never on reused/borrowed/legacy-attached worktrees. `homeRepo.worktrunk`
   defaults to `{ mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 }`: `--require-include`
   copies nothing without `.worktreeinclude`. Modes are `off`, `copy-ignored`, `hooks`; `false` disables.
-  Per-repository `worktrunk: false | <mode>` overrides the mode. Opt-in hooks retain Worktrunk approval
+  Per-repository `worktrunk` in `<home>/iolaus.json` allows only `false`/`"off"` or the global ceiling mode (legacy global
+  `repositories[].worktrunk` accepts `false | <mode>`). Opt-in hooks retain Worktrunk approval
   (no `--yes`, ignored stdin; post-start runs foreground). Missing/incompatible `wt`, timeouts and hook
   failures never invalidate Git creation. `IOLAUS_WT_BIN`, PATH and standard prefixes are probed once
   per plugin setup; traces report availability and hydration. TUI detail metadata shows `Base` for
@@ -126,7 +137,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Git-source references and unrelated directories are refused.
   Live QA: `node script/qa-home-repo.mjs`, evidence in timestamped `*-home-repo/` folders.
 
-- `homerepo/baseline.ts` overrides the local defaults below for listed repositories opting into `baseline` at global, Home or repository level. New worktrees use verified production by default. Preserve explicit local overrides, remote rewrite refusal, deduplication per admission, and durable implicit pins across growth, retry and recovery. `local-sync.ts` fast-forwards only opt-in eligible long-lived branches. `tools.homerepo.refresh` verifies production without syncing local branches; reads and the Worktrees dialog stay offline. QA: `node script/qa-baseline-sync.mjs <fresh-evidence-dir>`.
+- `homerepo/baseline.ts` overrides the local defaults below for listed repositories whose effective `baseline` is enabled (local `<home>/iolaus.json` requests `baseline` within an explicit global `homeRepo.baseline` or scoped root-only `homeRepo.homes: [{ root, baseline }]` ceiling including `syncLocal`; legacy global `repositories` still applies when no local file exists). New worktrees use verified production by default. Preserve explicit local overrides, remote rewrite refusal, deduplication per admission, and durable implicit pins across growth, retry and recovery. `local-sync.ts` fast-forwards only opt-in eligible long-lived branches. `tools.homerepo.refresh` verifies production without syncing local branches; reads and the Worktrees dialog stay offline. QA: `node script/qa-baseline-sync.mjs <fresh-evidence-dir>`.
 - `tools.homerepo.status` / `resolve` inspect live repositories, worktrees and bindings before writes;
   `create` / `bind` / `unbind` create topic worktrees and manage task/session/valid-plan bindings in `iolaus.db`.
   Manual bindings do not override Flow directories or ticket selectors. `status` is paginated and checks dirtiness

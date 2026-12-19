@@ -14,7 +14,7 @@ export type HomeRepoViewOptions = {
   homeRoot: string
   enabled: boolean
   store?: HomeRepoStore
-  sync?: Pick<HomeRepoSync, "refresh" | "listStatus">
+  sync?: Pick<HomeRepoSync, "refresh" | "listStatus" | "current">
   repositories?: readonly HomeRepoRepositoryConfig[]
   includeDirty?: boolean
   preview?: boolean
@@ -49,7 +49,7 @@ export function buildHomeRepoView(options: HomeRepoViewOptions): Effect.Effect<H
     if (!references.length) return { homeRoot, isHomeRepo: false, syncStatus, observedAt: Date.now(), repositories: [] }
     const bindings = options.preview ? [] : store.listBindings(homeRoot)
     const claims = options.preview ? [] : store.listActiveClaims(repositories.map((repo) => repo.commonDir))
-    const configured = options.preview ? [] : (options.repositories ?? []).filter(config => canonicalTargetPath(config.homeRoot) === homeRoot)
+    const configured = options.preview ? [] : (options.sync?.current?.repositories ?? options.repositories ?? []).filter(config => canonicalTargetPath(config.homeRoot) === homeRoot)
     const configs = new Map(yield* Effect.forEach(configured, config => Effect.promise(async () =>
       [await viewCommonDir(config.repoRoot), config] as const), { concurrency: 4 }))
     const views = yield* Effect.forEach(repositories, repo => Effect.promise(async (): Promise<HomeRepoRepoView> => {

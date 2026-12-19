@@ -297,7 +297,12 @@ Follow the [Home Repo knowledge and delivery guide](docs/knowledge-workflow.md) 
 
 ### Verified production baselines (opt-in)
 
-Add `"baseline": true` to an existing `homeRepo.homes[]` entry in `IOLAUS_HOME/iolaus.json` to verify `origin/<prodBranch>` when creating worktrees for its listed repositories. The setting inherits from `homeRepo` to home to repository. `false` disables it at that level. A nested object overrides individual settings. To also fast-forward existing long-lived branches, use this instead of `true`:
+Local `baseline` is **off by default** in `<home>/iolaus.json`. To verify `origin/<prodBranch>` before creating worktrees for listed repositories:
+
+1. **Request** `"baseline": true` (or a baseline object with `syncLocal`) at the Home or repository-alias level in `<home>/iolaus.json` (`false` disables at that level).
+2. **Authorize** it in global `IOLAUS_HOME/iolaus.json` via a scoped root-only grant `homeRepo.homes: [{ "root": "/abs/home-repo", "baseline": ... }]` (preferred, with no `repositories` / repo paths) or global `homeRepo.baseline`.
+
+The global setting acts **only as an explicit authorization ceiling** (covering `syncLocal.production` and `syncLocal.integration` as well): local policy can narrow or disable it, never exceed the global ceiling. Plain Home-local policies without `baseline` need no global `homeRepo.homes[]` entry at all. Homes without `<home>/iolaus.json` retain legacy global inheritance across `homeRepo` → `homes[]` → `repositories[]`. Run `/reload` after editing either file. To also allow fast-forwarding existing long-lived branches, request and authorize this object instead of `true`:
 
 ```json
 { "baseline": { "syncLocal": { "production": "ff-only", "integration": "ff-only" } } }
@@ -326,7 +331,7 @@ The following defaults apply without baseline sync.
 - **Opt-In `@homerepo` Skill**: Attach `@homerepo` manually with an intent cue—`@homerepo init`, `@homerepo audit`, or `@homerepo upgrade` (existing Home Repos default to read-only `audit`)—to set up, audit, or upgrade Home Repo governance, worktree policy, shared skills, and optional frontend/design or PostgreSQL/DBA baselines. Because `autoinvoke` is `false`, it adds zero ambient prompt overhead when unused.
 - **Shared project skills**: Put a skill in `<home>/.agents/skills/<id>/SKILL.md`. A Flow or `/start-work` child dispatched to a local reference or its linked worktree, including nested subagents, can call `skill({ id: "<id>" })` without changing directories. Home-local `.opencode/skills` and `.claude/skills` also qualify. Existing target IDs (including global skills) win. Manual-only skills stay out of the model's catalog. The target session's `skill` permissions apply; relative resources use the original skill directory and still require file access.
 
-Inheritance follows the dispatching session, not the checkout. Opening the same worktree independently does not import Home skills. Iolaus uses the active Home's OpenCode registry, not copies or a global installation. If it cannot verify the source or live local reference, only native skills remain. Set `homeRepo.inheritSkills` to `false` to disable inheritance without disabling Home Repo tools. This setting does not import Home instructions, environment variables or MCP configuration, or erase previously loaded content from session history.
+Inheritance follows the dispatching session, not the checkout. Opening the same worktree independently does not import Home skills. Iolaus uses the active Home's OpenCode registry, not copies or a global installation. If it cannot verify the source or live local reference, only native skills remain. Global `homeRepo.inheritSkills` (default `true`) is the ceiling: set it to `false` globally to disable inheritance everywhere without disabling Home Repo tools, or set `"inheritSkills": false` in `<home>/iolaus.json` to restrict a single Home (local config cannot re-enable inheritance when globally `false`). This setting does not import Home instructions, environment variables or MCP configuration, or erase previously loaded content from session history.
 
 The `tools.homerepo` Code Mode namespace is available when enabled and the host reference registry is available. Repository identities, local references, task bindings, worktree sets, baseline checks and creation receipts persist in `IOLAUS_HOME/iolaus.db`. Before writing to a reference, prefer `tools.homerepo.status` / `tools.homerepo.resolve`, or inspect `git -C <ref> worktree list` and plan context. Select a repository with `{ reference: "alias" }` or `{ self: true }`. Bindings use `{ task: "slug" }`, `{ session: true }`, or `{ plan: "slug" }` scopes; a plan binding requires a valid Home Repo plan. Manual bindings do not override explicit Flow targets or `/start-work` ticket selectors.
 
@@ -355,7 +360,33 @@ const prunePreview = await tools.homerepo.prune({ includeMerged: true }) // dryR
 return { taskPreview, prunePreview }
 ```
 
-Configure optional repository policy and Worktrunk acceleration in global `IOLAUS_HOME/iolaus.json`, grouped by Home Repo in `homeRepo.homes[]`:
+Configure optional repository policy in a regular, non-linked **`<home>/iolaus.json`** (no symlinks or hard links, UTF-8 JSON without comments or duplicate keys) at the Home Repo root (preferred; never under `.iolaus/`, never imported from ancestor directories or target repositories, and never granting or overriding global fields such as `models`, `verify`, `referenceMcp`, or `mcps`):
+
+```json
+{
+  "homeRepo": {
+    "repositories": {
+      "service": {
+        "prodBranch": "main",
+        "integrationBranch": "origin/dev",
+        "containerDir": "../service-wt",
+        "guardIntegrationAncestry": true,
+        "worktrunk": "copy-ignored",
+        "tags": ["core", "billing"]
+      },
+      "web": {
+        "prodBranch": "main",
+        "tags": ["core"],
+        "dependsOn": ["service"]
+      }
+    }
+  }
+}
+```
+
+`<home>/iolaus.json` uses a strict schema: `{ homeRepo: { repositories?, baseline?, inheritSkills? } }`. Keys under `repositories` target live local OpenCode `references` aliases (no `path` field); each repository entry accepts optional `prodBranch` (short branch name), `integrationBranch` (short name or `origin/<branch>`), `guardIntegrationAncestry` (requires the selected base to be an ancestor of production), `tags`, `dependsOn` (live reference aliases only), `containerDir` (relative path only), `worktrunk` (`false` / `"off"` or the same mode as the global ceiling), and `baseline` (off by default). Run `/reload` after editing `<home>/iolaus.json` or global `IOLAUS_HOME/iolaus.json`.
+
+Global `IOLAUS_HOME/iolaus.json` holds global ceilings (`homeRepo.enabled`, `homeRepo.inheritSkills`, `homeRepo.worktrunk`, and optional `baseline` authorization). Plain local policies without `baseline` need **no `homeRepo.homes[]` entry** in global config. When a Home requests `baseline` (including `syncLocal`), prefer a scoped root-only grant with no repository paths (edit global policy only with explicit user approval):
 
 ```json
 {
@@ -366,30 +397,16 @@ Configure optional repository policy and Worktrunk acceleration in global `IOLAU
     "homes": [
       {
         "root": "/abs/home-repo",
-        "repositories": [
-          {
-            "path": "../service",
-            "prodBranch": "main",
-            "integrationBranch": "origin/dev",
-            "containerDir": "../service-wt",
-            "guardIntegrationAncestry": true,
-            "worktrunk": "copy-ignored",
-            "tags": ["core", "billing"]
-          },
-          {
-            "path": "../web",
-            "prodBranch": "main",
-            "tags": ["core"],
-            "dependsOn": ["service"]
-          }
-        ]
+        "baseline": { "syncLocal": { "production": "ff-only", "integration": "off" } }
       }
     ]
   }
 }
 ```
 
-Each home requires an absolute `root`; `repositories` is optional and defaults to `[]`. Each repository requires `path`; `prodBranch` (short branch name), `integrationBranch` (short name or `origin/<branch>`), `containerDir`, `guardIntegrationAncestry`, `worktrunk` (`false | "off" | "copy-ignored" | "hooks"`), `tags`, and `dependsOn` (aliases or paths) are optional. Repository `path` and `containerDir` may be absolute or relative to the canonical `root`, not the current working directory. Paths are values, never JSON keys, and are canonicalized; duplicate home roots or duplicate repository paths within a home are rejected, including symlink aliases. Edit global policy only with explicit user approval. The ancestry guard requires the selected base to be an ancestor of production. Optional `homeRepo.worktrunk` runs only after fresh native Git creation (never invalidating Git creation on missing `wt`, timeouts, or hook errors), defaults to `copy-ignored` with `requireInclude: true` (requiring `.worktreeinclude`), and never auto-approves Worktrunk hooks. Set `homeRepo: false` (or `{ enabled: false }`) to disable synchronization and tool registration; this does not change the legacy Flow HEAD default.
+- **Ceilings**: local `inheritSkills` can only restrict (`false`); local per-repository `worktrunk` can only disable (`false` / `"off"`) or match the global `homeRepo.worktrunk.mode`; global `homeRepo.baseline` or scoped `homeRepo.homes[].baseline` acts only as an explicit authorization ceiling for requested local `baseline` and `syncLocal`.
+- **Precedence & fail-closed**: legacy global `homeRepo.homes[].repositories` (path-keyed under an absolute `root`) is retained only when no `<home>/iolaus.json` exists. When `<home>/iolaus.json` is present, it replaces the entire repository list for that Home (coexistence with legacy global entries emits a warning), and an invalid or linked `<home>/iolaus.json` blocks affected Home Repo governance with no fallback to global `repositories`. Use `@homerepo upgrade` for a manual preview migration with separate global approval, backup, and symlink preservation.
+- **Worktrunk & disabling**: optional `homeRepo.worktrunk` runs only after fresh native Git creation (never invalidating Git creation on missing `wt`, timeouts, or hook errors), defaults to `copy-ignored` with `requireInclude: true` (requiring `.worktreeinclude`), and never auto-approves Worktrunk hooks. Set `homeRepo: false` (or `{ enabled: false }`) globally to disable synchronization and tool registration; this does not change the legacy Flow HEAD default.
 
 ## 6. Engineering Workspace
 
@@ -520,12 +537,13 @@ iolaus-workspace plugins 'My Vault' --profile recommended --theme minimal
 
 | Path | Purpose |
 | --- | --- |
-| `$IOLAUS_HOME/iolaus.json` *(default `~/.iolaus/iolaus.json`)* | Global configuration (features, models, verification). Provisioned as `{}` if missing; never overwritten; strict schema validation. |
+| `$IOLAUS_HOME/iolaus.json` *(default `~/.iolaus/iolaus.json`)* | Global configuration (features, models, verification, and global `homeRepo` ceilings / scoped `baseline` grants). Provisioned as `{}` if missing; never overwritten; strict schema validation. |
+| `<home>/iolaus.json` | Optional Home-local repository policy (regular, non-linked JSON at the Home Repo root — no symlinks or hard links, never under `.iolaus/`). Strict `homeRepo` schema only; cannot grant global fields; run `/reload` after edits. |
 | `$IOLAUS_HOME/iolaus.db` *(default `~/.iolaus/iolaus.db`)* | Shared SQLite WAL store for DAG runs, session roles, Hephaestus goals, verification receipts, and Home Repo identities, bindings, creation receipts, plan targets/claims and Flow worktree sources. |
 | `<project>/.iolaus/plans/` or `<project>/work/plans/` | Hidden by default. In visible mode `.iolaus/plan-root` selects the latter. Exactly one location is authoritative per checkout. |
 | `<project>/.iolaus/evidence/` | Isolated QA receipts and evidence artifacts (created only when written). |
 
-Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User skills and cross-session memory remain owned by OpenCode and your configured memory plugins.
+Legacy per-project config/state files and `~/.iolaus/state.db` are ignored; `<home>/iolaus.json` is limited strictly to Home Repo policy and never overrides global options. User skills and cross-session memory remain owned by OpenCode and your configured memory plugins.
 
 ### Options (`iolaus.json`)
 
@@ -540,7 +558,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored. User
 | `gh` | `boolean` | `true` | Register read-only GitHub tools when `gh` is authenticated. `multimodal-looker` has no access. |
 | `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
-| `homeRepo` | `false \| { enabled?, inheritSkills?, homes?, worktrunk? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Home Repo synchronization/tools, Worktrunk acceleration, and policy grouped as `homes: [{ root, repositories?: [{ path, prodBranch?, integrationBranch?, containerDir?, guardIntegrationAncestry?, worktrunk?, tags?, dependsOn? }] }]`; `root` is absolute, `path`/`containerDir` may be absolute or relative to `root`. See Section 5. |
+| `homeRepo` | `false \| { enabled?, inheritSkills?, worktrunk?, baseline?, homes? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Global Home Repo ceilings (`inheritSkills`, `worktrunk`, `baseline`) and optional scoped root-only baseline grants `homes: [{ root, baseline? }]` (no repo paths needed for plain policies). Prefer `<home>/iolaus.json` for alias-keyed repository policies; legacy `homes[].repositories` applies only when no local file exists. See Section 5. |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | Post-edit verification (`timeoutMs` default `120000`; `commentPattern: null` disables comment check). |
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | Maximum concurrent nodes per DAG run (run `maxParallel` can lower but not exceed it). |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | Allow one final same-session continuation on the owner session's model after chain/retry exhaustion. |

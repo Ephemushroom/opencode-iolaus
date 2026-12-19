@@ -33,6 +33,8 @@ import { loadGlobalConfig } from "./config/global-config"
 import { SessionStateStore } from "./state/database"
 import { HomeRepoStore } from "./state/home-repo-store"
 import { registerHomeRepoSync, type HomeRepoSync } from "./homerepo/sync"
+import { resolveHomePolicy } from "./config/home-policy"
+import type { DagReference } from "./dag/directory"
 import { createHomeRepoTools, HOMEREPO_NAMESPACE, HOMEREPO_NAMESPACE_DESCRIPTION } from "./homerepo/tools"
 import { hydrateWorktree, resolveWorktrunkBinary, type WorktrunkBinary } from "./homerepo/worktrunk"
 import { inspectRepository } from "./homerepo/git"
@@ -100,6 +102,11 @@ export default Plugin.define({
       Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot }))))
     const homeRoot = canonicalTargetPath(String(ctx.location.directory))
     const homeRepositories = options.homeRepo.repositories.filter((repo) => canonicalTargetPath(repo.homeRoot) === homeRoot)
+    const resolveRepositories = homeRepoSync && ((refs?: readonly DagReference[]) => {
+      const repositories = refs ? Effect.try({ try: () => homeRepoSync.policy(refs).repositories, catch: cause => cause as Error })
+        : homeRepoSync.snapshot("self").pipe(Effect.map(result => result.repositories))
+      return repositories.pipe(Effect.mapError(error => new DagValidationError(error.message)))
+    })
     const worktrunkNeeded = options.homeRepo.enabled && (options.homeRepo.worktrunk.mode !== "off" || homeRepositories.some((repo) => repo.worktrunk && repo.worktrunk !== "off"))
     const wt = worktrunkNeeded ? resolveWorktrunkBinary() : { reason: "disabled" as const }
     trace(wt.binary ? "iolaus.worktrunk.registered" : "iolaus.worktrunk.unavailable", { ...wt })
@@ -107,7 +114,12 @@ export default Plugin.define({
       if (!options.homeRepo.enabled) return undefined
       const commonDir = inspectRepository(mainRoot)?.commonDir
       if (!commonDir) return undefined
-      const matches = homeRepositories.filter((repo) => inspectRepository(repo.repoRoot)?.commonDir === commonDir)
+      let repositories = homeRepositories
+      if (homeRepoSync) {
+        if (!homeRepoSync.current) return undefined
+        try { repositories = [...homeRepoSync.policy(homeRepoSync.current.refs).repositories] } catch { return undefined }
+      }
+      const matches = repositories.filter((repo) => inspectRepository(repo.repoRoot)?.commonDir === commonDir)
       if (matches.length > 1) return undefined
       return hydrateWorktree({ binary: wt.binary, config: options.homeRepo.worktrunk, repoConfig: matches[0], targetPath, trace })
     }
@@ -144,6 +156,7 @@ export default Plugin.define({
       databasePath: home.database,
       homeRepoStore,
       baselineRepositories: options.homeRepo.enabled ? homeRepositories : undefined,
+      resolveRepositories,
       baselineAccess,
       verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
       runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor }),
@@ -206,7 +219,8 @@ export default Plugin.define({
     state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
     const skillSource = homeRepoSync && options.homeRepo.inheritSkills ? yield* registerHomeSkillSource(ctx, home.database) : undefined
     const homeSkills = skillSource
-      ? createHomeSkillBridge(ctx, createHomeSkillScope(ctx, controller, homeRepoStore, (dir) => skillSource(dir)?.reference),
+      ? createHomeSkillBridge(ctx, createHomeSkillScope(ctx, controller, homeRepoStore, (dir) => skillSource(dir)?.reference,
+          (dir, refs) => resolveHomePolicy(dir, options.homeRepo, refs).config.inheritSkills),
         createHomeSkillCatalog((dir) => skillSource(dir)?.skill))
       : undefined
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
@@ -264,7 +278,7 @@ export default Plugin.define({
       homeSkills?.wrap(editor)
     })
     yield* registerDagQuestionGuard(ctx, controller)
-    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, hydrateWorktree: hydrateWorktreeFor })
+    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, resolveRepositories, hydrateWorktree: hydrateWorktreeFor })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
@@ -280,7 +294,7 @@ export default Plugin.define({
     yield* registerVerification(ctx, options, receipts)
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, {
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
-      sync: homeRepoSync, repositories: options.homeRepo.repositories,
+      sync: homeRepoSync,
       worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
     }).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
@@ -319,11 +333,9 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
   return Effect.gen(function* () {
     if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
       const tools = createHomeRepoTools(homeRepoStore, {
-        homeDirectory: String(ctx.location.directory), repositories: options.homeRepo.repositories,
+        homeDirectory: String(ctx.location.directory),
         worktrunk: { binary: wt, config: options.homeRepo.worktrunk, trace },
-        get listStatus() { return homeRepoSync.listStatus },
-        refreshReferences: () => Effect.runPromise(homeRepoSync.refresh()),
-        readReferences: () => Effect.runPromise(homeRepoSync.read()),
+        snapshot: mode => Effect.runPromise(homeRepoSync.snapshot(mode)),
         onChanged: homeRepoChanged && (() => Effect.runPromise(homeRepoChanged())),
         sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
         role: (sessionID) => readRole(state, sessionID),
