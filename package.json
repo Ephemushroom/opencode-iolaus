@@ -1,7 +1,7 @@
 {
   "name": "opencode-iolaus",
   "version": "0.2.0",
-  "description": "Iolaus for OpenCode 2: OMO-derived agents, explicit modes, model-family selection, durable DAG orchestration and TUI.",
+  "description": "Iolaus for OpenCode 2: agents, model lanes and durable Flow orchestration with terminal and Desktop panels.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
@@ -13,22 +13,26 @@
   "exports": {
     ".": "./dist/index.js",
     "./prompts": "./dist/prompts.js",
-    "./tui": "./dist/tui.js"
+    "./tui": "./dist/tui.js",
+    "./gui-experimental": "./dist/gui/plugin.toml"
   },
   "files": [
     "dist/index.js",
     "dist/workspace.js",
     "dist/prompts.js",
     "dist/tui.js",
+    "dist/gui",
+    "dist/package.json",
     "README.md",
     "LICENSE.md",
     "NOTICE.md"
   ],
   "scripts": {
     "build": "bun run script/build.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && bun run typecheck:gui",
+    "typecheck:gui": "tsc -p gui/tsconfig.json --noEmit",
     "test": "bun test",
-    "check:package": "bun run build && bun run script/check-package.ts",
+    "check:package": "bun run script/sync-gui.ts --check && bun run build && bun run script/check-package.ts",
     "qa:live": "node script/qa-live.mjs",
     "prepack": "bun run check:package"
   },
@@ -46,13 +50,13 @@
     "zod": "4.1.8"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.6.0",
+    "@opencode/plugin": "2.6.4",
     "@opentui/solid": "0.9.18",
     "solid-js": "1.9.12",
     "@types/bun": "latest",
     "typescript": "^5.9.3",
-    "@opencode/schema": "2.6.0",
-    "@opencode/theme": "2.6.0",
+    "@opencode/schema": "2.6.4",
+    "@opencode/theme": "2.6.4",
     "@opentui/core": "0.9.18"
   },
   "workspaces": [

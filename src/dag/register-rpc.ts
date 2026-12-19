@@ -6,17 +6,18 @@ import type { DagNodeRecord, DagNodeStatus, DagRunRecord, DagRunStatus, JsonValu
 import { IOLAUS_DAG_RPC, type DagListCursor, type DagListView, type DagView } from "./rpc"
 import type { HostPromptObserver } from "./host-prompts"
 import { DagValidationError } from "./errors"
+import { pendingGateNodes } from "./gate-forms"
 import { classifyReview } from "./loop"
 import { gitWorktreeMeta } from "./worktree"
 import { normalizedModel } from "./rescue"
 import { buildHomeRepoView, unbindHomeRepoBinding, type HomeRepoViewOptions } from "../homerepo/view"
-import { canonicalTargetPath } from "../shared/paths"
+import { canonicalTargetPath, realpathStrict } from "../shared/paths"
 import type { HomeRepoStore } from "../state/home-repo-store"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
-const RESULT_LIMIT = 16000
-const TASK_LIMIT = 4000
+const SNAPSHOT_LIMITS = { task: 4000, result: 16000 }
+const DETAIL_LIMITS = { task: 32000, result: 64000 }
 const SNAPSHOT_LIMIT = 50
 const LIST_LIMIT = 200
 
@@ -26,12 +27,26 @@ type HostProjection = Pick<HostPromptObserver, "project">
 type SetLookup = Pick<HomeRepoStore, "findActiveSetForPath">
 
 /** A reply's text is cut on its own, so a long reply still arrives as JSON and renders as Markdown; other payloads are cut as JSON. */
-export function resultExcerpt(payload: JsonValue): string {
+function projectResult(payload: JsonValue, limit: number) {
   if (payload !== null && typeof payload === "object" && !Array.isArray(payload)) {
     const text = payload.text
-    if (typeof text === "string") return JSON.stringify({ ...payload, text: text.length > RESULT_LIMIT ? `${text.slice(0, RESULT_LIMIT)}…` : text })
+    if (typeof text === "string") {
+      const truncatedResult = text.length > limit
+      const excerpt = truncatedResult ? `${text.slice(0, limit)}…` : text
+      const result = JSON.stringify({ ...payload, text: excerpt })
+      // A reply can also carry structured fields. Bound their contribution independently of escaped text.
+      if (result.length > limit && result.length - JSON.stringify(excerpt).length > limit) {
+        return { result: JSON.stringify({ text: excerpt }), truncatedResult: true }
+      }
+      return { result, truncatedResult }
+    }
   }
-  return JSON.stringify(payload).slice(0, RESULT_LIMIT)
+  const json = JSON.stringify(payload)
+  return { result: json.slice(0, limit), truncatedResult: json.length > limit }
+}
+
+export function resultExcerpt(payload: JsonValue): string {
+  return projectResult(payload, SNAPSHOT_LIMITS.result).result
 }
 
 /** A finished run has no work in flight; rows written before cancel settled every node show how the run ended instead. */
@@ -154,9 +169,10 @@ function projectReceipt(node: DagNodeRecord): NodeView["receipt"] {
   }
 }
 
-function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjection, targets: readonly PlanTargetManifest[] = [], sets?: SetLookup): Effect.Effect<NodeView> {
+function nodeDetails(run: DagRunRecord, node: DagNodeRecord, limits: typeof SNAPSHOT_LIMITS, host?: HostProjection, targets: readonly PlanTargetManifest[] = [], sets?: SetLookup): Effect.Effect<NodeView> {
   return Effect.gen(function* () {
     const { kind, prompt } = node.definition
+    const truncatedTask = prompt.length > limits.task
     const question = node.question
     const phase = question?.phase === "open" ? question.answeredBy ? "answer_received" : "awaiting_answer"
       : question?.phase === "reserved" ? "resuming" : question?.phase === "unresolved" ? "unresolved" : undefined
@@ -167,9 +183,9 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
     const receipt = projectReceipt(node)
     return {
       ...nodeOverview(run, node, targets, sets),
-      ...(kind === "gate" ? { prompt } : prompt ? { task: prompt.length > TASK_LIMIT ? `${prompt.slice(0, TASK_LIMIT - 1)}…` : prompt } : {}),
+      ...(kind === "gate" ? { prompt } : prompt ? { task: truncatedTask ? `${prompt.slice(0, limits.task - 1)}…` : prompt, truncatedTask } : {}),
       ...(node.error !== undefined ? { error: node.error } : {}),
-      ...(node.result ? { result: resultExcerpt(node.result.payload) } : {}),
+      ...(node.result ? projectResult(node.result.payload, limits.result) : {}),
       ...(question && phase ? { question: { id: question.questionID, text: question.question, phase, createdAt: question.createdAt,
         ...(question.answeredBy ? { answeredBy: question.answeredBy } : {}) } } : {}),
       ...(prompts?.hostPrompts.length ? { hostPrompts: prompts.hostPrompts } : {}),
@@ -182,17 +198,23 @@ function nodeDetails(run: DagRunRecord, node: DagNodeRecord, host?: HostProjecti
   })
 }
 
+function projectRuns(controller: DagController, sessionID: string, records: readonly DagRunRecord[], limits: typeof SNAPSHOT_LIMITS, host?: HostProjection, homeRepo?: HomeRepoViewOptions): Effect.Effect<DagView> {
+  return Effect.gen(function* () {
+    const total = yield* controller.countRuns(sessionID)
+    const runs = yield* Effect.forEach(records, (run) => {
+      const targets = run.authorizedPlan ? controller.planTargets?.(run.runID) ?? [] : []
+      return Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, limits, host, targets, homeRepo?.enabled ? homeRepo.store : undefined)), (nodes) => runView(run, nodes))
+    })
+    const summary = homeRepo?.enabled ? homeRepo.store?.homeSummary(homeRepo.homeRoot) : undefined
+    return { runs, total, ...(summary ? { homeRepo: summary } : {}) }
+  })
+}
+
 export function dagView(controller: DagController, sessionID: string, host?: HostProjection, runID?: string, homeRepo?: HomeRepoViewOptions): Effect.Effect<DagView> {
   return Effect.gen(function* () {
     const recent = yield* controller.list(sessionID, { limit: SNAPSHOT_LIMIT })
     const older = runID && !recent.some((run) => run.runID === runID) ? yield* controller.viewRun(runID, sessionID) : undefined
-    const total = yield* controller.countRuns(sessionID)
-    const runs = yield* Effect.forEach(older ? [...recent, older] : recent, (run) => {
-      const targets = run.authorizedPlan ? controller.planTargets?.(run.runID) ?? [] : []
-      return Effect.map(Effect.forEach(run.nodes, (node) => nodeDetails(run, node, host, targets, homeRepo?.enabled ? homeRepo.store : undefined)), (nodes) => runView(run, nodes))
-    })
-    const summary = homeRepo?.enabled ? homeRepo.store?.homeSummary(homeRepo.homeRoot) : undefined
-    return { runs, total, ...(summary ? { homeRepo: summary } : {}) }
+    return yield* projectRuns(controller, sessionID, older ? [...recent, older] : recent, SNAPSHOT_LIMITS, host, homeRepo)
   })
 }
 
@@ -214,10 +236,32 @@ export function dagListView(controller: DagController, sessionID: string, cursor
   })
 }
 
-export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions) {
+export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions) {
   const home = homeRepo ?? { homeRoot: ".", enabled: false }
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
     snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
+    detail: ({ sessionID, runID }) => Effect.gen(function* () {
+      const run = yield* controller.viewRun(runID, sessionID)
+      const timelines = new Map<string, NonNullable<NodeView["timeline"]>>()
+      if (run) for (const { nodeID, type, createdAt } of controller.recentNodeEvents(run)) {
+        const events = timelines.get(nodeID) ?? []
+        events.push({ type, createdAt })
+        timelines.set(nodeID, events)
+      }
+      const pending = run && ctx.session.form && run.nodes.some(node => node.status === "waiting_approval")
+        ? yield* ctx.session.form.list({ sessionID: run.ownerSessionID }).pipe(
+          Effect.map(forms => pendingGateNodes(run, forms)),
+          // If the host cannot say whether a form is already open, do not offer a second one.
+          Effect.orElseSucceed(() => new Set(run.nodes.filter(n => n.status === "waiting_approval").map(n => n.definition.id))))
+        : undefined
+      const view = yield* projectRuns(controller, sessionID, run ? [run] : [], DETAIL_LIMITS, host, homeRepo)
+      for (const node of view.runs[0]?.nodes ?? []) {
+        if (pending?.has(node.id)) node.nativeGatePending = true
+        const events = timelines.get(node.id)
+        if (events) node.timeline = events
+      }
+      return view
+    }),
     list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, homeRepo),
     homeRepo: ({ includeDirty, preview, cachedRegistry }) => buildHomeRepoView({ ...home, includeDirty, preview, cachedRegistry }),
     homeRepoUnbind: (input, call) => Effect.gen(function* () {
@@ -234,10 +278,30 @@ export function registerDagRpc(ctx: Pick<Context, "rpc">, controller: DagControl
       const act: Effect.Effect<unknown, Error> = input.action === "reply" ? controller.reply(input.runID, input.sessionID, input.nodeID, input.answer, "user", input.questionID, input.generation)
         : input.action === "permissionReply" ? (host?.permissionReply(input) ?? Effect.fail(new DagValidationError("host_prompt_unavailable: Host permission observer unavailable")))
         : input.action === "cancel" ? controller.cancel(input.runID, input.sessionID, input.generation)
-        : input.action === "approve" ? (nodeID ? controller.approve(input.runID, input.sessionID, nodeID, input.note, input.generation) : Effect.fail(new Error("nodeID is required for gate decisions")))
-        : input.action === "reject" ? (nodeID ? controller.reject(input.runID, input.sessionID, nodeID, input.note, input.generation) : Effect.fail(new Error("nodeID is required for gate decisions")))
+        : input.action === "approve" || input.action === "reject" ? (nodeID
+          ? controller[input.action](input.runID, input.sessionID, nodeID, input.note, input.generation, input.attempt)
+          : Effect.fail(new Error("nodeID is required for gate decisions")))
         : controller.retry(input.runID, input.sessionID, nodeID, input.generation)
-      return act.pipe(
+      // Desktop can outlive a session move. Check the host's authoritative location
+      // before entering the controller, which fences generation and attempt on commit.
+      const guarded = (input.action === "approve" || input.action === "reject") && input.attempt !== undefined
+        ? ctx.session.get({ sessionID: input.sessionID as never }).pipe(
+          Effect.mapError(() => new DagValidationError("owner_unavailable: Session no longer available")),
+          Effect.flatMap((session) => {
+            const owner = session.location?.directory
+            const local = ctx.location.directory
+            // Aliases of the exact same checkout are safe; a nested directory or
+            // another worktree is not. Missing or unresolvable paths fail closed.
+            if (session.id === input.sessionID && owner && local) {
+              try {
+                const root = realpathStrict(local)
+                if (root && realpathStrict(owner) === root) return act
+              } catch { /* Filesystem errors cannot grant approval. */ }
+            }
+            return Effect.fail(new DagValidationError("owner_moved: Session location changed"))
+          }))
+        : act
+      return guarded.pipe(
         Effect.flatMap(() => dagView(controller, input.sessionID, host, undefined, homeRepo)),
         Effect.catch((error) => {
           const reason = error.message

@@ -2,10 +2,11 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { desktopFiles, localPackage } from "./desktop-package"
 
 const root = process.cwd()
-const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "dist/workspace.js", "README.md", "LICENSE.md", "NOTICE.md"]
-const entrypoints = { ".": "./dist/index.js", "./prompts": "./dist/prompts.js", "./tui": "./dist/tui.js" }
+const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "dist/workspace.js", "dist/package.json", "dist/gui", "README.md", "LICENSE.md", "NOTICE.md"]
+const entrypoints = { ".": "./dist/index.js", "./prompts": "./dist/prompts.js", "./tui": "./dist/tui.js", "./gui-experimental": "./dist/gui/plugin.toml" }
 const requiredExports = [
   "AGENT_NAMES", "CATEGORY_NAMES", "MODE_NAMES", "PRIMARY_AGENTS", "agentID", "agentName",
   "categoryID", "categoryName", "explicitMode", "modeMarker", "renderAgent", "renderCategory",
@@ -23,6 +24,18 @@ assert.deepEqual([...pkg.files].sort(), [...packageFiles].sort(), "Unexpected pa
 assert.deepEqual(pkg.exports, entrypoints, "Unexpected public package entrypoints")
 assert.equal(pkg.main, entrypoints["."], "Unexpected main entrypoint")
 assert.deepEqual(pkg.bin, { "iolaus-workspace": "./dist/workspace.js" })
+assert.deepEqual(JSON.parse(readFileSync("dist/package.json", "utf8")), localPackage, "Invalid local dist exports")
+const gui = desktopFiles("dist/gui")
+assert.deepEqual(gui, desktopFiles("gui"), "Unexpected or missing Desktop assets; check stale build outputs")
+for (const file of gui) {
+  const data = readFileSync(join("dist/gui", file))
+  assert.ok(data.length < 2 * 1024 * 1024 && data.equals(readFileSync(join("gui", file))), `Invalid Desktop asset: ${file}`)
+}
+const desktop = Bun.TOML.parse(readFileSync(entrypoints["./gui-experimental"], "utf8")) as Record<string, unknown>
+assert.equal(desktop.id, "iolaus")
+assert.equal(desktop.contract, "1.22")
+assert.deepEqual(desktop.capabilities, ["server-rpc"], "Unexpected Desktop permissions")
+assert.ok(typeof desktop.entry === "string" && gui.includes(desktop.entry) && /\.[jt]sx?$/.test(desktop.entry), "Missing Desktop entry")
 
 type BuildImport = { path: string; external?: boolean }
 type BuildMetadata = {

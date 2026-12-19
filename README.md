@@ -27,14 +27,22 @@ Iolaus is an independently maintained OpenCode 2 plugin providing role-enforced 
 
 ### Install in OpenCode
 
-Add `opencode-iolaus` (and optionally `opencode-iolaus/tui` for the Flow sidebar, composer status line, and dialogs) to `opencode.json` or `opencode.jsonc`:
+On OpenCode 2.6.4, add the package once in `opencode.json` or `opencode.jsonc`. This registers the server and makes the terminal and Desktop parts discoverable:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-iolaus", "opencode-iolaus/tui"]
+  "plugins": ["opencode-iolaus"]
 }
 ```
+
+### Desktop (experimental)
+
+Target: OpenCode Desktop 2.6.4, GUI contract 1.22, `server-rpc` only. Use the package root or the absolute path of its built `dist` directory, not both. Use **Settings → Extensions → Plugins** on the local server to review and enable Iolaus. Replacing the GUI files can require renewed approval. Turning off the GUI does not turn off the server or TUI.
+
+Open Iolaus from the session panel picker. Flows are scheduled runs; Calls are observed native delegations, not replayable tasks. Inspect a node for its task, result, checks and recent events. Detail reads are owner-scoped and bounded (32k task / 64k reply characters and up to 200 recent node events per run generation). Truncated output and missing evidence are not successful checks. Approval is an explicit user decision, not an inference from a review verdict. Worktrees is a read-only view of the Home Repo. Panel placement is controlled by Desktop; no Memory installation is required.
+
+For local development run `bun install --frozen-lockfile`, `bun run typecheck` and `bun run check:package`. After changing terminal model icons or matching rules, regenerate the offline Desktop assets with `bun run script/sync-gui.ts`. Keep the LobeHub license in `NOTICE.md`.
 
 ### Configure Model Lanes
 

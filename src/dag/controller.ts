@@ -62,14 +62,15 @@ export interface DagController {
    */
   readonly ownerRunning: (ownerSessionID: string) => Effect.Effect<boolean>
   readonly viewRun: (runID: string, ownerSessionID: string) => Effect.Effect<DagRunRecord | undefined>
+  readonly recentNodeEvents: (run: DagRunRecord) => ReturnType<DagStore["recentNodeEvents"]>
   readonly snapshot: (runID: string, ownerSessionID: string) => Effect.Effect<DagSnapshot, DagValidationError>
   readonly node: (runID: string, ownerSessionID: string, nodeID: string) => Effect.Effect<DagNodeRecord, DagValidationError>
   readonly wait: (runID: string, ownerSessionID: string) => Effect.Effect<DagRunRecord, DagValidationError>
   readonly cancel: (runID: string, ownerSessionID: string, expectedGeneration?: number) => Effect.Effect<DagRunRecord, DagValidationError>
   readonly retry: (runID: string, ownerSessionID: string, nodeID?: string, expectedGeneration?: number) => Effect.Effect<DagRunRecord, DagValidationError>
   readonly resume: (runID: string, ownerSessionID: string) => Effect.Effect<DagRunRecord, DagValidationError>
-  readonly approve: (runID: string, ownerSessionID: string, nodeID: string, note?: string, expectedGeneration?: number) => Effect.Effect<DagRunRecord, DagValidationError>
-  readonly reject: (runID: string, ownerSessionID: string, nodeID: string, note?: string, expectedGeneration?: number) => Effect.Effect<DagRunRecord, DagValidationError>
+  readonly approve: (runID: string, ownerSessionID: string, nodeID: string, note?: string, expectedGeneration?: number, expectedAttempt?: number) => Effect.Effect<DagRunRecord, DagValidationError>
+  readonly reject: (runID: string, ownerSessionID: string, nodeID: string, note?: string, expectedGeneration?: number, expectedAttempt?: number) => Effect.Effect<DagRunRecord, DagValidationError>
   readonly amend: (runID: string, ownerSessionID: string, definition: DagDefinition) => Effect.Effect<DagRunRecord, DagValidationError>
   readonly steer: (runID: string, ownerSessionID: string, nodeID: string, text: string, requestID: string) => Effect.Effect<DagSteerRequest, DagValidationError>
   /** Appends a native subagent call to its exact inherited run or owner-scoped batch. */
@@ -686,10 +687,11 @@ export function createDagController(options: DagControllerOptions): DagControlle
     return run
   }
 
-  const gateNode = (run: DagRunRecord, nodeID: string): DagNodeRecord => {
+  const gateNode = (run: DagRunRecord, nodeID: string, expectedAttempt?: number): DagNodeRecord => {
     const gate = run.nodes.find((node) => node.definition.id === nodeID)
     if (!gate || !isGate(gate.definition)) throw new DagValidationError(`Not a gate node: ${nodeID}`)
-    if (gate.status !== "waiting_approval") throw new DagValidationError(`Gate is not waiting for approval: ${nodeID}`)
+    if (expectedAttempt !== undefined && gate.attempt !== expectedAttempt) throw new DagValidationError(`stale_attempt: Gate attempt has changed: ${nodeID}`)
+    if (gate.status !== "waiting_approval" || terminal(run.status) || run.definition.observed) throw new DagValidationError(`Gate is not waiting for approval: ${nodeID}`)
     return gate
   }
 
@@ -881,6 +883,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     countRuns: (ownerSessionID) => Effect.sync(() => store.countRuns(ownerSessionID)),
     // A run left `running` by a location that is no longer loaded has nobody to finish it, so it does not count.
     ownerRunning: (ownerSessionID) => Effect.sync(() => !closed && registry.ownerRunning(store, ownerSessionID)),
+    recentNodeEvents: (run) => store.recentNodeEvents(run),
     viewRun: (runID, ownerSessionID) => owned(runID, ownerSessionID).pipe(
       Effect.map((run) => showQuestions(run)),
       Effect.catch(() => Effect.succeed(undefined)),
@@ -1000,10 +1003,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
       return yield* current(runID)
     }),
     resume: (runID, ownerSessionID) => controller.retry(runID, ownerSessionID),
-    approve: (runID, ownerSessionID, nodeID, note, expectedGeneration) => Effect.gen(function* () {
+    approve: (runID, ownerSessionID, nodeID, note, expectedGeneration, expectedAttempt) => Effect.gen(function* () {
       yield* locked(runID, questionWrite(() => {
         const run = writable(runID, ownerSessionID, expectedGeneration)
-        const gate = gateNode(run, nodeID)
+        const gate = gateNode(run, nodeID, expectedAttempt)
         if (run.authorizedPlan) checkPlanRoot(run, store.planTargets(runID))
         const payload: JsonValue = { decision: "approved", ...(note === undefined ? {} : { note }) }
         const envelope: DagResultEnvelope = { runID, nodeID, generation: run.generation, attempt: gate.attempt, status: "completed", payload, provenance: { parentNodeIDs: gate.definition.dependsOn, agent: "human", model: "gate" }, createdAt: now() }
@@ -1013,9 +1016,9 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* schedule(runID)
       return yield* current(runID)
     }),
-    reject: (runID, ownerSessionID, nodeID, note, expectedGeneration) => locked(runID, questionWrite(() => {
+    reject: (runID, ownerSessionID, nodeID, note, expectedGeneration, expectedAttempt) => locked(runID, questionWrite(() => {
       const run = writable(runID, ownerSessionID, expectedGeneration)
-      gateNode(run, nodeID)
+      gateNode(run, nodeID, expectedAttempt)
       const message = note?.trim() ? `Rejected by approver: ${note.trim()}` : "Rejected by approver"
       const updated = updateNode(run, nodeID, (value) => ({ ...value, status: "failed", error: message, updatedAt: now() }))
       const events: RunEvent[] = [{ type: "node.rejected", nodeID, payload: { decision: "rejected", ...(note === undefined ? {} : { note }) } }]

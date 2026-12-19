@@ -41,7 +41,7 @@ export const MODEL_ICONS: Readonly<Record<ModelIconFamily, ModelIconSpec>> = {
   perplexity: spec("perplexity", "Perplexity", "✶", "#20808d", "#65c8d0"),
 }
 
-const families: readonly [ModelIconFamily, RegExp, RegExp][] = [
+export const families: readonly [ModelIconFamily, RegExp, RegExp][] = [
   ["claude", /^claude/, /^anthropic(?:$|-)/],
   ["openai", /^(?:gpt-|codex|o[134](?:$|[-.\d]))/, /^(?:openai|codex|proxy-codex)(?:$|-)/],
   ["gemini", /^gemini/, /^google(?:$|-)/],
