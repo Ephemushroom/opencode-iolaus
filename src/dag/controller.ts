@@ -87,6 +87,7 @@ export interface DagControllerOptions {
   readonly databasePath?: string
   readonly homeRepoStore?: HomeRepoStore
   readonly baselineRepositories?: readonly HomeRepoRepositoryConfig[]
+  readonly resolveRepositories?: (refs?: readonly DagReference[]) => Effect.Effect<readonly HomeRepoRepositoryConfig[], DagValidationError>
   readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly verifyPlanTargets?: (plan: string, directory: string, targets: readonly PlanTargetManifest[], preparing?: boolean) => boolean
   readonly runner: DagRunner
@@ -204,7 +205,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const references = routed && options.resolveReferences ? yield* options.resolveReferences() : []
     const resolved = yield* validated(() => resolveDirectories(definition, project, references, options.directoryAllowed))
     const worktrees = resolved.nodes.some(node => node.worktree)
-    const configs = worktrees && !growth && options.baselineRepositories?.some(repo => repo.baseline) ? options.baselineRepositories : undefined
+    const policies = worktrees && !growth ? (options.resolveRepositories ? yield* options.resolveRepositories(routed ? references : undefined) : options.baselineRepositories) : undefined
+    const configs = policies?.some(repo => repo.baseline) ? policies : undefined
     if (configs) {
       if (existingRun?.authorizedPlan) yield* checkAtlas(existingRun, resolved)
       if (options.admit) yield* options.admit(owner, resolved, authorizedPlan)

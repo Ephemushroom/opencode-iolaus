@@ -1,0 +1,273 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.4",
+  "binary": "/opt/homebrew/bin/opencode",
+  "command": "node script/qa-homerepo-skill.mjs .iolaus/evidence/home-local-policy/skill",
+  "checks": [
+    {
+      "name": "builtin i-spec before init",
+      "verdict": "PASS",
+      "path": "skill://i-spec/SKILL.md",
+      "contentSha256": "b604fab4b48b9848308101a6051b66d98fee22ecde3b84e7517d3ac3e1bc8485",
+      "session": "ses_d744b0b6fffeq4052gL4bu4ekb"
+    },
+    {
+      "name": "builtin i-ticket before init",
+      "verdict": "PASS",
+      "path": "skill://i-ticket/SKILL.md",
+      "contentSha256": "693762d9aa7402ad22d9c87c2fff6fa03134ff73ccb812396c0576b27b53fba5",
+      "session": "ses_d744b0b3dffex7Z8n5WBkRUGyn"
+    },
+    {
+      "name": "builtin i-wiki before init",
+      "verdict": "PASS",
+      "path": "skill://i-wiki/SKILL.md",
+      "contentSha256": "e037a0fe578b94ad65a46c958173539950e16b1a04ec20e9a44c17402d6bd8da",
+      "session": "ses_d744b0b0dffeMS6xNK5zxDn6h0"
+    },
+    {
+      "name": "wiki opt-in and sibling CLI",
+      "verdict": "PASS",
+      "session": "ses_d744b0addffeNWtAmZ5QAOtYEh"
+    },
+    {
+      "name": "registry and bundled content",
+      "verdict": "PASS",
+      "id": "homerepo",
+      "path": "skill://homerepo/SKILL.md",
+      "autoinvoke": false,
+      "contentSha256": "19af5fb13982e2001651f6bfecd4010af3bbd8e5ebbc4857d4c2be9101eff745"
+    },
+    {
+      "name": "sisyphus ambient filtering",
+      "verdict": "PASS",
+      "session": "ses_d744b0da2ffelOWh2cgL2UOfcA",
+      "automaticInHostAndAgent": true,
+      "manualAbsent": true
+    },
+    {
+      "name": "hephaestus ambient filtering",
+      "verdict": "PASS",
+      "session": "ses_d744b0aacffeWWmst5vC29BVbC",
+      "automaticInHostAndAgent": true,
+      "manualAbsent": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "init",
+      "verdict": "PASS",
+      "session": "ses_d744b0a34ffe121KbioPgKXsTO",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "audit",
+      "verdict": "PASS",
+      "session": "ses_d744b0a06ffePKVQD1ZobUf6y0",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "explicit skill attachment",
+      "intent": "upgrade",
+      "verdict": "PASS",
+      "session": "ses_d744b09d9ffe3HqCdoBh1KiLH1",
+      "completeBodyDelivered": true
+    },
+    {
+      "name": "no lifecycle skill scaffolding",
+      "verdict": "PASS"
+    },
+    {
+      "name": "CLI preview, setup, task, weekly ledger and lint",
+      "verdict": "PASS",
+      "sha256": "aeab285f8eae4660ed4065811e33440bdee19698e807f6f4549e4299bad7eb6e"
+    },
+    {
+      "name": "visible plan root in prometheus context",
+      "verdict": "PASS"
+    },
+    {
+      "name": "visible plan root in momus context",
+      "verdict": "PASS"
+    },
+    {
+      "name": "visible plan root in sisyphus context",
+      "verdict": "PASS"
+    },
+    {
+      "name": "existing session receives the selected root after CLI switch",
+      "verdict": "PASS"
+    },
+    {
+      "name": "builtin database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    },
+    {
+      "name": "i-spec attachment with project override",
+      "verdict": "PASS",
+      "session": "ses_d744b042fffeVmVbyen8WY9hFv"
+    },
+    {
+      "name": "i-ticket attachment with project override",
+      "verdict": "PASS",
+      "session": "ses_d744b03f9ffeTkNuM5UUglAqzA"
+    },
+    {
+      "name": "i-wiki attachment with project override",
+      "verdict": "PASS",
+      "session": "ses_d744b03c7ffeub1Z0WULkhpxSe"
+    },
+    {
+      "name": "no legacy lifecycle builtins",
+      "verdict": "PASS",
+      "ids": [
+        "to-spec",
+        "to-tickets",
+        "to-wiki",
+        "ispec",
+        "iticket",
+        "iwiki"
+      ]
+    },
+    {
+      "name": "project /todo argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d744b0396ffeOqun3N86HwoKOa"
+    },
+    {
+      "name": "project /daily argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d744b0362ffe5KkHsjlf47fjSe"
+    },
+    {
+      "name": "project /weekly argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d744b0336ffeKs5Oz5i52cNmAs"
+    },
+    {
+      "name": "weekly-unconfirmed",
+      "verdict": "PASS",
+      "session": "ses_d744b0336ffeKs5Oz5i52cNmAs",
+      "requests": 0,
+      "workspaceAndConfig": "e365abf2a7bb870acbbc1debe093b090441e7f22183f6feb5afe7f1116186072"
+    },
+    {
+      "name": "weekly-confirmed",
+      "verdict": "PASS",
+      "session": "ses_d744b0336ffeKs5Oz5i52cNmAs",
+      "requests": 2,
+      "workspaceAndConfig": "e365abf2a7bb870acbbc1debe093b090441e7f22183f6feb5afe7f1116186072"
+    },
+    {
+      "name": "weekly-withdrawn",
+      "verdict": "PASS",
+      "session": "ses_d744b0336ffeKs5Oz5i52cNmAs",
+      "requests": 0,
+      "workspaceAndConfig": "e365abf2a7bb870acbbc1debe093b090441e7f22183f6feb5afe7f1116186072"
+    },
+    {
+      "name": "weekly-new-session",
+      "verdict": "PASS",
+      "session": "ses_d744b01e7ffeH8H7cdc1NGe0Zo",
+      "requests": 0,
+      "workspaceAndConfig": "e365abf2a7bb870acbbc1debe093b090441e7f22183f6feb5afe7f1116186072"
+    },
+    {
+      "name": "project /retro argument expansion",
+      "verdict": "PASS",
+      "session": "ses_d744b0188ffeJNSlhdwKfxFhO7"
+    },
+    {
+      "name": "user override precedence and invocation",
+      "verdict": "PASS",
+      "session": "ses_d744b062fffeS4klGQYG8rpMjV"
+    },
+    {
+      "name": "legacy IDs remain user-owned",
+      "verdict": "PASS"
+    },
+    {
+      "name": "registration traces",
+      "verdict": "PASS",
+      "registrations": [
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki",
+            "i-spec",
+            "i-ticket",
+            "i-wiki"
+          ],
+          "skipped": []
+        },
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki",
+            "i-spec",
+            "i-ticket",
+            "i-wiki"
+          ],
+          "skipped": []
+        },
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki",
+            "i-spec",
+            "i-ticket",
+            "i-wiki"
+          ],
+          "skipped": []
+        },
+        {
+          "event": "iolaus.skills.registered",
+          "registered": [
+            "homerepo",
+            "wiki",
+            "i-spec",
+            "i-ticket",
+            "i-wiki"
+          ],
+          "skipped": []
+        }
+      ],
+      "observation": "This host applies the project skill source after the plugin transform; the later user definition wins. Pre-existing ID skipping is covered by unit tests."
+    },
+    {
+      "name": "override database isolation",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "processesGone": true,
+    "descendantsGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "f83bfe12307c51dd3b5334739142b333f062341ad9074e7f4b6482252dc01c5b",
+  "limitations": [
+    "Local mock provider verifies host-delivered skill content and visibility, not external model compliance with the interactive workflow."
+  ]
+}

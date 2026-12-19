@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
 import { flowChildIdentity } from "../dag/ask"
+import type { DagReference } from "../dag/directory"
 import type { DagController } from "../dag/controller"
 import type { HomeRepoStore } from "../state/home-repo-store"
 
@@ -25,7 +26,8 @@ function commonDirOf(root: string, enclosing = false): string | undefined {
 }
 
 export function createHomeSkillScope(ctx: Context, controller: DagController, store: HomeRepoStore,
-  references: (home: string) => Pick<Context["reference"], "list"> | undefined) {
+  references: (home: string) => Pick<Context["reference"], "list"> | undefined,
+  inherits?: (home: string, refs: readonly DagReference[]) => boolean) {
   return (sessionID: string): Effect.Effect<string | undefined> => Effect.gen(function* () {
     const seen = new Set<string>()
     let current = sessionID
@@ -87,6 +89,7 @@ export function createHomeSkillScope(ctx: Context, controller: DagController, st
     const live = yield* source.list({ location: { directory: home } })
     // A host that ignored the requested location would list another home's references.
     if (realpathSync(live.location.directory) !== home) return
+    if (inherits && !inherits(home, live.data)) return
     for (const ref of candidates) {
       if (ref.commonDir && commonDirOf(ref.referencePath, true) !== ref.commonDir) continue
       const matches = live.data.filter((entry) => entry.name === ref.alias)

@@ -34,6 +34,8 @@ export interface HomeRepoRepositoryConfig {
 export interface HomeRepoConfig {
   enabled: boolean
   inheritSkills: boolean
+  /** Only user configuration can authorize requests from a Home file. */
+  baselineGrants?: { default?: HomeRepoBaselineConfig; byHome: ReadonlyMap<string, HomeRepoBaselineConfig | undefined> }
   repositories: readonly HomeRepoRepositoryConfig[]
   worktrunk: HomeRepoWorktrunkConfig
 }
@@ -138,7 +140,7 @@ function parseWorktrunk(value: unknown): HomeRepoWorktrunkConfig {
     timeoutMs: record.timeoutMs as number | undefined ?? defaults.timeoutMs }
 }
 
-function parseHomeRepo(value: unknown): HomeRepoConfig {
+export function parseHomeRepo(value: unknown): HomeRepoConfig {
   if (value === false) return { enabled: false, inheritSkills: false, repositories: [], worktrunk: parseWorktrunk(false) }
   const object = (input: unknown, keys: readonly string[]): Record<string, unknown> => {
     if (typeof input !== "object" || input === null || Array.isArray(input)) throw new TypeError("Iolaus homeRepo must contain objects")
@@ -166,6 +168,7 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
   }
   const config = object(value === undefined ? {} : value, ["enabled", "inheritSkills", "homes", "worktrunk", "baseline"])
   const globalBaseline = parseBaseline(config.baseline)
+  const byHome = new Map<string, HomeRepoBaselineConfig | undefined>()
   if (config.enabled !== undefined && typeof config.enabled !== "boolean") throw new TypeError("Iolaus homeRepo.enabled must be a boolean")
   if (config.inheritSkills !== undefined && typeof config.inheritSkills !== "boolean") throw new TypeError("Iolaus homeRepo.inheritSkills must be a boolean")
   if (config.homes !== undefined && !Array.isArray(config.homes)) throw new TypeError("Iolaus homeRepo.homes must be an array")
@@ -193,6 +196,7 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
     const home = object(entry, ["root", "repositories", "baseline"])
     const homeBaseline = parseBaseline(home.baseline, globalBaseline)
     const homeRoot = path(home.root, "root")
+    if (config.baseline !== false && home.baseline !== undefined) byHome.set(homeRoot, homeBaseline)
     if (seenHomes.has(homeRoot)) throw new TypeError("Duplicate Iolaus homeRepo home root")
     seenHomes.add(homeRoot)
     if (home.repositories !== undefined && !Array.isArray(home.repositories)) throw new TypeError("Iolaus homeRepo.homes[].repositories must be an array")
@@ -218,7 +222,8 @@ function parseHomeRepo(value: unknown): HomeRepoConfig {
   })
   const worktrunk = parseWorktrunk(config.worktrunk)
   const enabled = config.enabled !== false
-  return { enabled, inheritSkills: enabled && config.inheritSkills !== false, repositories, worktrunk: enabled ? worktrunk : { ...worktrunk, mode: "off" } }
+  return { enabled, inheritSkills: enabled && config.inheritSkills !== false, repositories, worktrunk: enabled ? worktrunk : { ...worktrunk, mode: "off" },
+    ...(enabled && (globalBaseline || byHome.size) ? { baselineGrants: { default: globalBaseline, byHome } } : {}) }
 }
 
 function parseClaimReceipt(value: unknown): Options["claimReceipt"] {

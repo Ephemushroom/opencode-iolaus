@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
 import { createDagController } from "../src/dag/controller"
-import { dagListView, dagView } from "../src/dag/register-rpc"
+import { dagListView, dagView, registerDagRpc } from "../src/dag/register-rpc"
 import { DagViewSchema, HomeRepoViewSchema, IOLAUS_DAG_RPC } from "../src/dag/rpc"
 import { runnerFromPromise } from "../src/dag/runner"
 import { DagStore } from "../src/dag/store"
@@ -283,6 +283,25 @@ test("view degrades on sync or repository failure, omits missing production ance
   expect(refreshes).toBe(1)
   store.syncReferences(homeRoot, references.map((reference) => ({ ...reference, source: { type: "git" } })), [config], inspectRepository)
   expect(await Effect.runPromise(buildHomeRepoView(options))).toMatchObject({ isHomeRepo: false, repositories: [] })
+})
+
+test("Worktrees RPC checks policy again before unbinding a cached row", async () => {
+  const f = gitFixture(), binding = seedBinding(f, "guarded", f.linked)
+  const input = { sessionID: "owner", commonDir: f.commonDir, scopeKind: binding.scopeKind, scopeKey: binding.scopeKey,
+    expectedPath: binding.boundPath, expectedBranch: binding.branch }
+  let invalid = true
+  const sync = { listStatus: "ok" as const, refresh: () => invalid ? Effect.fail(new Error("invalid iolaus.json")) : Effect.succeed(f.references) }
+  type Handlers = { homeRepoUnbind: (args: typeof input, call: { error: (code: string, reason: string) => Error }) => Effect.Effect<unknown, Error> }
+  let handlers!: Handlers
+  const rpc = { register: (_schema: unknown, methods: Handlers) => { handlers = methods; return Effect.void } }
+  await Effect.runPromise(Effect.scoped(registerDagRpc({ rpc } as never, controllerFor(f), undefined, { ...f.options, sync })))
+  const unbind = () => Effect.runPromise(handlers.homeRepoUnbind(input, { error: (_, reason) => new Error(reason) }))
+  await expect(unbind()).rejects.toThrow("invalid iolaus.json")
+  expect(f.store.findBinding(binding)).toEqual(binding)
+  invalid = false
+  await unbind()
+  expect(f.store.findBinding(binding)).toBeUndefined()
+  expect(existsSync(f.linked)).toBe(true)
 })
 
 test("Home Repo unbind requires exact scope, canonical path and branch and never deletes a worktree", () => {

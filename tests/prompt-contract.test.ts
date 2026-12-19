@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { isAbsolute, join } from "node:path"
 import { compileFlowInput } from "../src/dag/compile"
 import { Agent, Model } from "@opencode/plugin"
 import { Session } from "@opencode/schema/session"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import { Effect } from "effect"
 import { composeContext } from "../src/host/context"
-import { parseOptions } from "../src/config/options"
+import { resolveHomePolicy } from "../src/config/home-policy"
+import { parseHomeRepo, parseOptions } from "../src/config/options"
 import { agentMarker, categoryMarker } from "../src/host/registration"
 import { buildIolausFlowSection } from "../src/prompts/sections/iolaus-flow-section"
 import { astraSpecialists } from "../src/prompts/sections/astra-specialists"
@@ -147,14 +151,54 @@ test("homerepo uses native worktree operations and routing selectors", () => {
   for (const field of ["Repo", "Worktree", "Base ref"]) expect(content).toContain(`**${field}:**`)
 })
 
-test("homerepo policy examples parse as grouped global configuration", () => {
-  const examples = [...homerepoSkill().content.matchAll(/```json\s+([\s\S]*?)```/g)]
-    .map(([, json]) => JSON.parse(json)).filter(example => example.homeRepo)
-  expect(examples.length).toBeGreaterThan(0)
-  for (const example of examples) {
-    const { homeRepo } = parseOptions(example)
-    expect(homeRepo.repositories.length).toBeGreaterThan(0)
+test("homerepo policy examples validate Home-local, scoped global grant, and legacy schemas", () => {
+  const { content } = homerepoSkill()
+  const examples = [...content.matchAll(/```json\s+([\s\S]*?)```/g)]
+    .map(([, json]) => JSON.parse(json) as Record<string, unknown>)
+    .filter(example => "homeRepo" in example && typeof example.homeRepo === "object" && example.homeRepo !== null)
+  const local = examples.filter(example => "repositories" in (example.homeRepo as Record<string, unknown>))
+  const global = examples.filter(example => !("repositories" in (example.homeRepo as Record<string, unknown>)))
+  expect(local.length).toBeGreaterThan(0)
+  expect(global.length).toBeGreaterThan(0)
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-homerepo-skill-")))
+  try {
+    for (const example of local) {
+      const repositories = (example.homeRepo as { repositories: Record<string, unknown> }).repositories
+      const aliases = Object.keys(repositories)
+      expect(aliases.length).toBeGreaterThan(0)
+      const refs = aliases.map(name => {
+        const dir = join(root, name)
+        mkdirSync(dir, { recursive: true })
+        return { name, path: dir, source: { type: "local" } }
+      })
+      writeFileSync(join(root, "iolaus.json"), JSON.stringify(example))
+      const resolved = resolveHomePolicy(root, parseHomeRepo({}), refs)
+      expect(resolved.local).toBe(true)
+      expect(resolved.config.repositories.length).toBe(aliases.length)
+      for (const repo of Object.values(repositories) as Array<Record<string, unknown>>) {
+        expect("path" in repo).toBe(false)
+        if (typeof repo.containerDir === "string") expect(isAbsolute(repo.containerDir)).toBe(false)
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
+  let sawScopedGrant = false, sawLegacy = false
+  for (const example of global) {
+    const parsed = parseOptions(example)
+    const homes = (example.homeRepo as { homes?: Array<Record<string, unknown>> }).homes ?? []
+    if (homes.some(home => home.baseline !== undefined && home.repositories === undefined)) {
+      sawScopedGrant = true
+      expect(homes.every(home => typeof home.root === "string" && isAbsolute(home.root) && home.repositories === undefined)).toBe(true)
+      expect(parsed.homeRepo.baselineGrants?.byHome.size).toBe(homes.length)
+    }
+    if (homes.some(home => Array.isArray(home.repositories))) {
+      sawLegacy = true
+      expect(parsed.homeRepo.repositories.length).toBeGreaterThan(0)
+    }
+  }
+  expect(sawScopedGrant).toBe(true)
+  expect(sawLegacy).toBe(true)
 })
 
 test("homerepo health and cleanup examples cannot double as creation scripts", () => {

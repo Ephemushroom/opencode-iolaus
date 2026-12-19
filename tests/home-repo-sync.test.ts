@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { Effect, Queue, Stream } from "effect"
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseOptions } from "../src/config/options"
 import { registerHomeRepoSync } from "../src/homerepo/sync"
+import { buildHomeRepoView } from "../src/homerepo/view"
 import { HomeRepoStore } from "../src/state/home-repo-store"
 
 const roots: string[] = []
@@ -69,6 +71,32 @@ test("sync initializes local observations and serializes event and explicit refr
     yield* Effect.yieldNow
   }))
   expect(host.lists).toBe(lists)
+})
+
+test("Home-only policy follows live alias changes, never falls back on errors, and refreshes the Worktrees view", async () => {
+  const host = fixture(), file = join(host.root, "iolaus.json"), other = join(host.root, "other")
+  for (const path of [host.docs, other]) execFileSync("git", ["init", "-q", "-b", "main", path])
+  const global = { homeRepo: { homes: [{ root: host.root, repositories: [{ path: "docs", prodBranch: "legacy" }] }] } }
+  const local = { homeRepo: { repositories: { docs: { prodBranch: "stable", tags: ["local"] } } } }
+  writeFileSync(file, JSON.stringify(local))
+  await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const sync = (yield* registerHomeRepoSync(host.ctx, host.store, parseOptions(global), host.log))!
+    const initial = yield* sync.snapshot("read")
+    expect(initial).toMatchObject({ shadowed: true, repositories: [{ repoRoot: host.docs, prodBranch: "stable" }] })
+    host.paths = [other]
+    const view = yield* buildHomeRepoView({ homeRoot: host.root, enabled: true, store: host.store, sync })
+    expect(view.repositories.find(r => r.alias === "docs")).toMatchObject({ mainRoot: other, tags: ["local"], prodBranch: "stable" })
+    expect(initial.repositories[0].repoRoot).toBe(host.docs)
+    host.paths = []
+    for (const mode of ["read", "refresh", "self"] as const) {
+      expect(yield* sync.snapshot(mode).pipe(Effect.map(() => "unexpected"), Effect.catch(error => Effect.succeed(error.message)))).toContain("iolaus.json")
+    }
+    expect(sync.current).toBeUndefined()
+    expect(sync.listStatus).toBe("unavailable")
+    host.paths = [host.docs]
+    rmSync(file)
+    expect((yield* sync.snapshot("refresh")).repositories[0].prodBranch).toBe("legacy")
+  })))
 })
 
 test("live list failure retains last observations but rejects refresh until recovery", async () => {

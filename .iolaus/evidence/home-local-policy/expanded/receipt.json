@@ -1,0 +1,94 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.4",
+  "binary": "/opt/homebrew/bin/opencode",
+  "pluginSha256": "f83bfe12307c51dd3b5334739142b333f062341ad9074e7f4b6482252dc01c5b",
+  "command": "node script/qa-baseline-sync.mjs .iolaus/evidence/home-local-policy/expanded --local-policy",
+  "provider": "loopback mock",
+  "gitProtocol": "file",
+  "checks": [
+    {
+      "name": "status and Worktrees RPC expose local tag without global repositories",
+      "verdict": "PASS",
+      "session": "ses_d744b9ce2ffexuq7zba0sM2uTH"
+    },
+    {
+      "name": "malformed local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d744b9850ffejZ1aajzF6NLXPP",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: Invalid JSON; check syntax and remove comments or trailing commas\\\"}}\""
+    },
+    {
+      "name": "unknownAlias local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d744b97e6ffeSCqyLRgzk9315L",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: repositories and dependsOn must name unique live local reference aliases; check for missing, duplicate or remote references\\\"}}\""
+    },
+    {
+      "name": "ungranted local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d744b9783ffeq5nFONUCpchwlW",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: Local baseline.syncLocal.integration exceeds the global grant; disable ff-only\\\"}}\""
+    },
+    {
+      "name": "unauthorized integration sync rejects Flow admission without creating a run",
+      "verdict": "PASS",
+      "session": "ses_d744b9722ffe2Pan0fnlbK5vO4"
+    },
+    {
+      "name": "refresh verifies production without moving the local branch",
+      "verdict": "PASS",
+      "refreshed": "180c9d88b033513fd95510ecdf1e38adfba7a640"
+    },
+    {
+      "name": "create without fetch flag refreshes tracking and fast-forwards main",
+      "verdict": "PASS",
+      "initial": "6256fb02c7ba28eada2da51b483c9958bc42a0e3",
+      "first": "5aea694143982e4aa308456f84da16fe4c42c6b1",
+      "session": "ses_d744b9455ffePZl5Afl9APDSsT"
+    },
+    {
+      "name": "Flow without baseRef pins refreshed production and preserves dirty feature",
+      "verdict": "PASS",
+      "runID": "e5084637-f69a-4c90-b121-5567b980bac5",
+      "ref": "refs/remotes/origin/main",
+      "second": "06652769234da8bc60941396507b484b85fb413e",
+      "feature": "f2cd5e21397afaaffc6d27663db31523040d8159"
+    },
+    {
+      "name": "create_set without fetch uses the new production commit",
+      "verdict": "PASS",
+      "third": "d503cdd1b6c239624a69880c3f1bcdff6ece3b3b"
+    },
+    {
+      "name": "start-work pins verified production, stops at accept",
+      "verdict": "PASS",
+      "last": "44acb58d671ea9ac039dfadb4351dc0d9d1522c7",
+      "runID": "b5290e66-3655-4a43-a9ab-c4d1c6b5aeac"
+    },
+    {
+      "name": "deleted remote rejected despite cached tracking; no branch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d744b7c4cffeRO2YKPz4Oe1v7H",
+      "output": "\"{\\\"verdict\\\":\\\"QA_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"OPERATION_FAILED\\\",\\\"message\\\":\\\"git fetch origin failed: cannot verify refs/heads/main\\\"}}\""
+    },
+    {
+      "name": "sandbox databases only",
+      "verdict": "PASS",
+      "databases": [
+        "/data/opencode/opencode.db-shm",
+        "/home/.iolaus/iolaus.db-shm",
+        "/data/opencode/opencode.db",
+        "/data/opencode/opencode.db-wal",
+        "/home/.iolaus/iolaus.db",
+        "/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "errors": []
+}

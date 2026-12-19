@@ -1,14 +1,28 @@
-import { Effect, Semaphore, Stream, type Scope } from "effect"
+import { Cause, Effect, Semaphore, Stream, type Scope } from "effect"
+import { lstatSync } from "node:fs"
+import { join } from "node:path"
 import type { Context } from "@opencode/plugin/effect/plugin"
-import type { Options } from "../config/options"
+import type { HomeRepoConfig, Options } from "../config/options"
+import { resolveHomePolicy } from "../config/home-policy"
+import { canonicalTargetPath } from "../shared/paths"
 import type { DagReference } from "../dag/directory"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { trace } from "../shared/trace"
 import { inspectRepository } from "./git"
 
+export interface HomeSnapshot {
+  readonly refs: readonly DagReference[]
+  readonly repositories: HomeRepoConfig["repositories"]
+  readonly shadowed: boolean
+}
+
+export class HomePolicyError extends Error {}
+
 export interface HomeRepoSync {
   readonly listStatus: "ok" | "unavailable"
-  read(): Effect.Effect<readonly DagReference[], Error>
+  readonly current?: HomeSnapshot
+  policy(refs: readonly DagReference[]): HomeRepoConfig
+  snapshot(mode: "refresh" | "read" | "self"): Effect.Effect<HomeSnapshot, Error>
   refresh(): Effect.Effect<readonly DagReference[], Error>
 }
 
@@ -32,28 +46,69 @@ export function registerHomeRepoSync(
     const scope = yield* Effect.scope
     const mutex = yield* Semaphore.make(1)
     let listStatus: HomeRepoSync["listStatus"] = "unavailable"
+    const root = canonicalTargetPath(String(ctx.location.directory))
+    let current: HomeSnapshot | undefined
+    const resolve = (refs: readonly DagReference[]) => {
+      try {
+        const policy = resolveHomePolicy(root, options.homeRepo, refs)
+        if (policy.shadowed && !current?.shadowed) emit("iolaus.home_repo.legacy_shadowed", { homeRoot: root })
+        return policy
+      } catch (cause) {
+        throw new HomePolicyError(`Invalid Home Repo policy: ${cause instanceof Error ? cause.message : "invalid configuration"}`)
+      }
+    }
     const read = () => Effect.gen(function* () {
       const result = yield* references.list().pipe(Effect.mapError((cause) => new Error("Live references unavailable", { cause })))
       return result.data.map((entry) => ({ name: entry.name, path: String(entry.path), source: { type: entry.source.type } }))
     })
-    const refresh = () => mutex.withPermit(Effect.gen(function* () {
-      const refs = yield* read()
-      yield* Effect.try({ try: () => store.syncReferences(String(ctx.location.directory), refs, options.homeRepo.repositories, inspectRepository),
-        catch: (cause) => new Error("Home Repo synchronization failed", { cause }) })
+    const snapshot = (mode: "refresh" | "read" | "self") => mutex.withPermit(Effect.gen(function* () {
+      const persist = mode === "refresh"
+      const refs = mode === "self" && !lstatSync(join(root, "iolaus.json"), { throwIfNoEntry: false }) ? [] : yield* read()
+      const result = yield* Effect.try({ try: () => {
+        const { config, shadowed, local } = resolve(refs)
+        const { repositories } = config
+        if (persist) {
+          const cache = new Map<string, ReturnType<typeof inspectRepository>>()
+          const inspect = (path: string) => {
+            const key = canonicalTargetPath(path)
+            if (!cache.has(key)) cache.set(key, inspectRepository(key))
+            return cache.get(key)
+          }
+          if (local) {
+            const identities = new Set<string>()
+            for (const repo of repositories) {
+              const info = inspect(repo.repoRoot)
+              if (!info || identities.has(info.commonDir)) throw new HomePolicyError(`Missing or duplicate Git repository in ${root}/iolaus.json: ${repo.repoRoot}`)
+              identities.add(info.commonDir)
+            }
+          }
+          store.syncReferences(root, refs, repositories, inspect)
+        }
+        return { refs, repositories, shadowed }
+      }, catch: (cause) => cause instanceof HomePolicyError ? cause : new Error("Home Repo synchronization failed", { cause }) })
+      if (!persist) return result
+      current = result
       listStatus = "ok"
       emit("iolaus.home_repo.synced", { count: refs.length })
       if (onSynced) yield* Effect.forkIn(onSynced(String(ctx.location.directory), refs.length).pipe(Effect.ignore), scope)
-      return refs
+      return result
     }).pipe(Effect.catchCause((cause) => {
+      const error = Cause.squash(cause)
+      current = undefined
       listStatus = "unavailable"
+      if (error instanceof HomePolicyError) {
+        emit("iolaus.home_repo.invalid_policy", { message: error.message })
+        return Effect.fail(error)
+      }
       emit("iolaus.home_repo.unavailable")
       return Effect.fail(new Error("Live references unavailable", { cause }))
     })))
+    const refresh = () => snapshot("refresh").pipe(Effect.map(result => result.refs))
     const safely = () => refresh().pipe(Effect.catch(() => Effect.void))
     if (ctx.event) yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["reference.updated"] }), safely).pipe(
       Effect.catchCause(() => Effect.sync(() => { listStatus = "unavailable"; emit("iolaus.home_repo.unavailable") })),
     ))
     yield* safely()
-    return { get listStatus() { return listStatus }, read, refresh }
+    return { get listStatus() { return listStatus }, get current() { return current }, policy: refs => resolve(refs).config, snapshot, refresh }
   })
 }
