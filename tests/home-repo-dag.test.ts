@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { Effect, Stream } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { createDagController, type DagControllerOptions } from "../src/dag/controller"
+import { parseOptions } from "../src/config/options"
 import { resolveDirectories, type DagReference } from "../src/dag/directory"
 import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
 import { compileFlowInput } from "../src/dag/compile"
@@ -64,6 +65,52 @@ function pinnedFixture(hydrateWorktree?: WorktreeHydrator) {
   const runner = { ...native, wait: () => Effect.succeed({ payload: "VERDICT: PASS" }) }
   return { ...f, repo, main, feature: git(repo, "rev-parse", "HEAD"), store, runner, prompts }
 }
+
+test("Flow checks metadata permissions before fetching, and an implicit pin cannot follow a repository move", async () => {
+  const f = pinnedFixture(), origin = join(f.root, "origin.git")
+  git(f.root, "clone", "--bare", f.repo, origin)
+  git(f.repo, "remote", "add", "origin", origin)
+  let allowed = false
+  const baselineRepositories = parseOptions({ homeRepo: { baseline: true, homes: [{ root: f.home, repositories: [{ path: f.repo, prodBranch: "main" }] }] } }).homeRepo.repositories
+  const host = controller(f, { runner: f.runner, baselineRepositories, baselineAccess: () => Effect.succeed(() => allowed) })
+  const spec = definition([node("hold", { kind: "gate", agent: undefined, model: undefined }), node("work", { worktree: true, dependsOn: ["hold"] })], { reference: "repo-a" })
+  await expect(host.api.create(spec, "owner")).rejects.toThrow("edit permission")
+  expect(f.store.baseline(join(f.repo, ".git"), "main")).toBeNull()
+  allowed = true
+  const { runID } = await host.api.create(spec, "owner")
+  expect((await host.api.node(runID, "owner", "work")).definition.basePin?.implicit).toBe(true)
+  await host.api.amend(runID, "owner", { ...spec, reference: "repo-b" })
+  expect((await host.api.node(runID, "owner", "work")).definition.basePin).toBeUndefined()
+  await host.api.cancel(runID, "owner")
+}, 15000)
+
+test("automatic team pins share a verified head, retain it offline and reject a new offline Flow", async () => {
+  const f = pinnedFixture(), origin = join(f.root, "origin.git"), trace = join(f.root, "git.trace")
+  git(f.root, "clone", "--bare", f.repo, origin)
+  git(f.repo, "remote", "add", "origin", origin)
+  const baselineRepositories = parseOptions({ homeRepo: { baseline: true, homes: [{ root: f.home, repositories: [{ path: f.repo, prodBranch: "main" }] }] } }).homeRepo.repositories
+  const host = controller(f, { runner: f.runner, baselineRepositories, defaultModel: () => "test/model" })
+  const spec = expandTemplate({ template: "team", task: "test baseline", reference: "repo-a", gate: false })
+  const prior = process.env.GIT_TRACE
+  process.env.GIT_TRACE = trace
+  try {
+    const run = await host.api.create(spec, "owner")
+    const pinned = run.nodes.filter(n => n.definition.worktree)
+    expect(pinned.length).toBeGreaterThan(1)
+    expect(pinned.every(n => n.definition.basePin?.oid === f.main)).toBe(true)
+    expect(readFileSync(trace, "utf8").match(/built-in: git fetch /g)).toHaveLength(1)
+    git(f.repo, "remote", "set-url", "origin", `${origin}.missing`)
+    expect((await host.api.wait(run.runID, "owner")).status).toBe("completed")
+    await host.api.amend(run.runID, "owner", spec)
+    await host.api.retry(run.runID, "owner", pinned[0].definition.id)
+    expect((await host.api.wait(run.runID, "owner")).status).toBe("completed")
+    expect(readFileSync(trace, "utf8").match(/built-in: git fetch /g)).toHaveLength(1)
+    await expect(host.api.create(spec, "owner")).rejects.toThrow("fetch origin failed")
+  } finally {
+    if (prior === undefined) delete process.env.GIT_TRACE
+    else process.env.GIT_TRACE = prior
+  }
+}, 30000)
 
 test("Flow hydration is projected through execution and cached result RPC provenance", async () => {
   let calls = 0
@@ -215,18 +262,24 @@ test("amend cannot evade an active reservation for the previous target branch by
   expect((await host.api.snapshot(runID, "owner")).run.generation).toBe(1)
 })
 
-test("recovery reattaches without replay and loop growth copies the original base to a separately owned fix", async () => {
+for (const automatic of [false, true]) test(`recovery reattaches without replay and loop growth copies the original base to a separately owned fix (automatic=${automatic})`, async () => {
   const f = pinnedFixture(), started = Promise.withResolvers<void>()
-  const host = controller(f, { runner: { ...f.runner, wait: () => { started.resolve(); return Effect.never } } })
-  const spec = definition([node("work", { reference: "repo-a", worktree: true, baseRef: "origin/main" }), node("review", { dependsOn: ["work"] })], {
+  const baselineRepositories = automatic ? parseOptions({ homeRepo: { baseline: true, homes: [{ root: f.home, repositories: [{ path: f.repo, prodBranch: "main" }] }] } }).homeRepo.repositories : undefined
+  if (automatic) {
+    git(f.root, "clone", "--bare", f.repo, join(f.root, "origin.git"))
+    git(f.repo, "remote", "add", "origin", join(f.root, "origin.git"))
+  }
+  const host = controller(f, { baselineRepositories, runner: { ...f.runner, wait: () => { started.resolve(); return Effect.never } } })
+  const spec = definition([node("work", { reference: "repo-a", worktree: true, baseRef: automatic ? undefined : "origin/main" }), node("review", { dependsOn: ["work"] })], {
     loop: { fix: "work", review: "review", maxRounds: 2, executorPrompt: "fix", reviewerPrompt: "review", failIncludes: "FAIL", passIncludes: "PASS" } })
   const { runID } = await host.api.create(spec, "owner")
   await started.promise
   host.api.close()
   const original = f.store.getFlowCreation(runID, "work")!
+  if (automatic) git(f.repo, "remote", "set-url", "origin", join(f.root, "absent.git"))
   git(f.repo, "update-ref", "-d", "refs/remotes/origin/main")
   const attached: string[] = []
-  const resumed = controller(f, { runner: { ...f.runner, reattach: (ref) => { attached.push(ref.nodeID); return Effect.succeed({ payload: "recovered" }) },
+  const resumed = controller(f, { baselineRepositories, runner: { ...f.runner, reattach: (ref) => { attached.push(ref.nodeID); return Effect.succeed({ payload: "recovered" }) },
     wait: (ref) => Effect.succeed({ payload: ref.nodeID === "review" ? "FAIL" : "PASS" }) } })
   const done = await resumed.api.wait(runID, "owner")
   expect(done.status).toBe("completed")

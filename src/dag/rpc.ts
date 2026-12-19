@@ -81,6 +81,7 @@ export const HomeRepoClaimViewSchema = z.object({
   plan: z.string(), status: z.enum(["preparing", "active"]), homeRoot: z.string(),
 }).strict()
 export const HomeRepoWorktreeViewSchema = z.object({
+  createdFrom: z.object({ ref: z.string(), oid: z.string() }).strict().optional(),
   path: z.string(), role: z.enum(["main", "linked"]), branch: z.string().optional(), headOid: z.string().optional(),
   detached: z.boolean().optional(), locked: z.union([z.string(), z.literal(true)]).optional(),
   prunable: z.union([z.string(), z.literal(true)]).optional(), missing: z.boolean().optional(),
@@ -91,6 +92,8 @@ export const HomeRepoWorktreeViewSchema = z.object({
   bindings: z.array(HomeRepoBindingViewSchema), claims: z.array(HomeRepoClaimViewSchema),
 }).strict()
 export const HomeRepoRepoViewSchema = z.object({
+  baseline: z.object({ freshness: z.enum(["fresh", "stale", "unknown"]), verifiedAt: z.number().optional(), remoteOid: z.string().optional(),
+    error: z.string().optional(), localSync: z.string().optional(), rewritten: z.boolean().optional(), integrationSync: z.string().optional() }).strict().optional(),
   alias: z.string().optional(), commonDir: z.string(), mainRoot: z.string(), containerDir: z.string(),
   prodBranch: z.string().optional(), integrationBranch: z.string().optional(), mainBranch: z.string().optional(),
   mainOffProd: z.boolean().optional(), mainDirtyCount: z.number().int().nonnegative().optional(), error: z.string().optional(),

@@ -27,6 +27,8 @@ import type { ClaimReceiptMode } from "../config/options"
 import { gitSnapshot } from "./git-snapshot"
 import { nodeWorktree } from "./worktree"
 import { resolveBasePins } from "./base-pins"
+import { BaselineBatch } from "../homerepo/baseline"
+import type { HomeRepoRepositoryConfig } from "../config/options"
 import { HomeRepoStore } from "../state/home-repo-store"
 import { SESSION_MOVE_TOOL } from "../host/session-tools"
 import type { DagAsk, DagChildIdentity, DagDefinition, DagEvent, DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagObservedStart, DagObservedUpdate, DagPlanTargets, DagQuestion, DagReply, DagResultEnvelope, DagRunRecord, DagSnapshot, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
@@ -84,6 +86,8 @@ export interface DagControllerOptions {
   readonly directory: string
   readonly databasePath?: string
   readonly homeRepoStore?: HomeRepoStore
+  readonly baselineRepositories?: readonly HomeRepoRepositoryConfig[]
+  readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly verifyPlanTargets?: (plan: string, directory: string, targets: readonly PlanTargetManifest[], preparing?: boolean) => boolean
   readonly runner: DagRunner
   readonly receiptStore?: Pick<ReceiptStore, "latestID" | "listAfter">
@@ -194,18 +198,28 @@ export function createDagController(options: DagControllerOptions): DagControlle
     validateDefinition(resolved, validation)
     return resolved
   }
-  const prepare = (input: DagDefinition, validation?: { readonly maxLoopRounds?: number }, existingRun?: DagRunRecord, growth = false) => Effect.gen(function* () {
+  const prepare = (input: DagDefinition, owner: string, authorizedPlan?: string, validation?: { readonly maxLoopRounds?: number }, existingRun?: DagRunRecord, growth = false) => Effect.gen(function* () {
     const definition = yield* validated(() => prepareStored(input, validation))
     const routed = [definition, ...definition.nodes].some((target) => target.directory !== undefined || target.reference !== undefined)
     const references = routed && options.resolveReferences ? yield* options.resolveReferences() : []
-    return yield* validated(() => {
-      const resolved = resolveDirectories(definition, project, references, options.directoryAllowed)
-      if (!existingRun) return resolveBasePins(resolved, project)
-      const sources = store.worktreeSources(existingRun.runID)
-      if (!sources.size && !resolved.nodes.some((node) => node.worktree)) return resolved
-      return resolveBasePins(resolved, project, { run: existingRun, sources, store: homeStore(), growth })
-    })
+    const resolved = yield* validated(() => resolveDirectories(definition, project, references, options.directoryAllowed))
+    const worktrees = resolved.nodes.some(node => node.worktree)
+    const configs = worktrees && !growth && options.baselineRepositories?.some(repo => repo.baseline) ? options.baselineRepositories : undefined
+    if (configs) {
+      if (existingRun?.authorizedPlan) yield* checkAtlas(existingRun, resolved)
+      if (options.admit) yield* options.admit(owner, resolved, authorizedPlan)
+    }
+    const sources = existingRun && store.worktreeSources(existingRun.runID)
+    if (!sources?.size && !worktrees) return { definition: resolved, batch: undefined }
+    const allowed = configs && options.baselineAccess ? yield* options.baselineAccess(owner) : undefined
+    const batch = configs && new BaselineBatch(homeStore(), allowed)
+    const pinned = yield* Effect.tryPromise({ try: () => resolveBasePins(resolved, project,
+      existingRun && sources ? { run: existingRun, sources, store: homeStore(), growth } : undefined,
+      configs && batch ? { configs, batch } : undefined),
+      catch: error => error instanceof DagValidationError ? error : new DagValidationError(error instanceof Error ? error.message : String(error)) })
+    return { definition: pinned, batch }
   })
+  const syncAdmitted = (batch: BaselineBatch) => Effect.promise(() => batch.syncLocal().catch(() => trace("iolaus.baseline.sync-failed"))).pipe(Effect.uninterruptible)
   /** Per-run critical section. Each run has one permit, so state transitions never interleave. */
   const locked = <A, E>(runID: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> => locks.withLock(runID, task)
   const operating = <A, E>(runID: string, task: Effect.Effect<A, E>): Effect.Effect<A, E> => locked(`operation:${runID}`, task)
@@ -630,7 +644,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const proposal = run && proposeGrowth(run, nodeID)
     if (!run || !proposal) return
     attempted?.(proposal.generation)
-    const definition = yield* prepare(proposal.definition, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }, run, true)
+    const { definition } = yield* prepare(proposal.definition, run.ownerSessionID, run.authorizedPlan, { maxLoopRounds: Math.max(MAX_LOOP_ROUNDS, run.definition.loop?.maxRounds ?? MAX_LOOP_ROUNDS) }, run, true)
     yield* checkAtlas(run, definition)
     if (options.admit) yield* options.admit(run.ownerSessionID, definition, run.authorizedPlan)
     const at = now()
@@ -844,7 +858,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     }).pipe(Effect.uninterruptible),
     lineage: (runID, nodeID, sessionID) => Effect.sync(() => registry.lineage(store, runID, nodeID, sessionID)),
     create: (input, ownerSessionID, authorizedPlan, planTargets) => Effect.gen(function* () {
-      const definition = yield* prepare(input)
+      const { definition, batch } = yield* prepare(input, ownerSessionID, authorizedPlan)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorizedPlan)
       const createdAt = now()
       const runID = randomUUID()
@@ -854,6 +868,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       if (authorizedPlan && planTargets?.manifests.length && !options.verifyPlanTargets?.(authorizedPlan, definition.directory ?? project, planTargets.manifests, true))
         return yield* Effect.fail(new DagValidationError("The authorized /start-work plan target is no longer valid"))
       yield* validated(() => createWithEvents(run, [{ type: "run.started" }], planTargets))
+      if (batch) yield* syncAdmitted(batch)
       yield* schedule(runID)
       return yield* current(runID)
     }),
@@ -1008,20 +1023,24 @@ export function createDagController(options: DagControllerOptions): DagControlle
       yield* operating(runID, locked(runID, Effect.gen(function* () {
       const authorized = yield* owned(runID, ownerSessionID)
       yield* schedulable(authorized)
-      if (activeCount(authorized) > 0) return yield* Effect.fail(new DagValidationError("Cannot amend while live executions exist"))
-      const definition = yield* prepare(input, undefined, authorized)
+      const checkAmend = (previous: DagRunRecord) => {
+        if (activeCount(previous) > 0) throw new DagValidationError("Cannot amend while live executions exist")
+        if (previous.nodes.some(node => node.runtime?.initial === "unresolved")) throw new DagValidationError("Cannot amend with unresolved initial prompt admission")
+        if (previous.nodes.some(node => node.runtime?.claimNudge?.phase === "unresolved")) throw new DagValidationError("Cannot amend with unresolved claim nudge admission")
+        if (store.steering(runID).some(request => request.state !== "delivered")) throw new DagValidationError("Cannot amend with unresolved steering deliveries")
+        const questions = store.questions(runID)
+        if (questions.some(item => activeQuestion(item) || item.phase === "unresolved")) throw new DagValidationError("Cannot amend with pending or unresolved Flow questions")
+        return questions
+      }
+      yield* validated(() => checkAmend(authorized))
+      const { definition, batch } = yield* prepare(input, ownerSessionID, authorized.authorizedPlan, undefined, authorized)
       yield* checkAtlas(authorized, definition)
       if (options.admit) yield* options.admit(ownerSessionID, definition, authorized.authorizedPlan)
       yield* questionWrite(() => {
       const previous = writable(runID, ownerSessionID, authorized.generation)
       if (!sameRunRevision(previous, authorized) && (definition.nodes.some((node) => node.worktree) || authorized.nodes.some((node) => node.definition.worktree)))
         throw new DagValidationError("Worktree run changed during amend; inspect it before amending again")
-      if (activeCount(previous) > 0) throw new DagValidationError("Cannot amend while live executions exist")
-       if (previous.nodes.some((node) => node.runtime?.initial === "unresolved")) throw new DagValidationError("Cannot amend with unresolved initial prompt admission")
-       if (previous.nodes.some((node) => node.runtime?.claimNudge?.phase === "unresolved")) throw new DagValidationError("Cannot amend with unresolved claim nudge admission")
-      if (store.steering(runID).some((request) => request.state !== "delivered")) throw new DagValidationError("Cannot amend with unresolved steering deliveries")
-      const questions = store.questions(runID)
-      if (questions.some((item) => activeQuestion(item) || item.phase === "unresolved")) throw new DagValidationError("Cannot amend with pending or unresolved Flow questions")
+      const questions = checkAmend(previous)
       const previousByID = new Map(previous.nodes.map((node) => [node.definition.id, node]))
       const fingerprints = fingerprintNodes(definition)
       const affected = new Set([...store.steering(runID).map((request) => request.nodeID), ...questions.filter((item) => item.answer !== undefined).map((item) => item.nodeID)])
@@ -1048,6 +1067,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const next: DagRunRecord = { ...previous, definition, fingerprint: graphFingerprint(definition), generation: previous.generation + 1, status: "running", nodes: nextNodes, updatedAt: now() }
       save(next)
       })
+      if (batch) yield* syncAdmitted(batch)
       })))
       yield* schedule(runID)
       return yield* current(runID)

@@ -66,6 +66,15 @@ export function worktreeDetail(row: HomeRepoSelectableRow, preview: boolean) {
       comparison.push({ label: "Commits", value: `↑${wt.ahead ?? 0} ahead  ↓${wt.behind ?? 0} behind` })
       comparison.push(wt.mergedInProd ? { label: "History", value: "HEAD included", icon: "merge" } : { label: "History", value: "HEAD not included" })
     }
+    const health = repo.baseline
+    if (health) {
+      comparison.push({ label: "Baseline", value: [health.freshness, health.remoteOid?.slice(0, 10)].filter(Boolean).join(" · ") })
+      if (health.verifiedAt) comparison.push({ label: "Verified", value: new Date(health.verifiedAt).toISOString().replace("T", " ").slice(0, 19) + " UTC" })
+      if (health.error) comparison.push({ label: health.rewritten ? "Rewritten" : "Fetch failed", value: health.error, icon: "warn" })
+      if (health.localSync) comparison.push({ label: "Local sync", value: health.localSync })
+      if (health.integrationSync) comparison.push({ label: "Integration", value: `${repo.integrationBranch} · ${health.integrationSync}` })
+    }
+    if (wt.createdFrom) comparison.push({ label: "Created from", value: `${wt.createdFrom.ref.replace(/^refs\/remotes\//, "")} @ ${wt.createdFrom.oid.slice(0, 10)}` })
     for (const binding of wt.bindings) assignments.push({
       label: scope[binding.scopeKind], value: `${binding.scopeKey}${binding.stale ? " (stale)" : ""}`, icon: "link",
     })

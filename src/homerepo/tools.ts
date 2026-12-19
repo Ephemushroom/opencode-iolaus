@@ -10,7 +10,9 @@ import { loadPlan } from "../roles/plan"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
 import { HomeRepoStore, type BindingScope, type HomeRepository, type WorktreeBinding, type ReferenceObservation } from "../state/home-repo-store"
 import { homeRepoMutationAncestry, type HomeRepoSession } from "./ancestry"
-import { aheadBehind, createWorktreeFromOid, fetchOrigin, inspectRepository, inspectWorktreeAt, listWorktrees, resolveCreateBase, type WorktreeInfo } from "./git"
+import { aheadBehind, createWorktreeFromOid, inspectRepository, inspectWorktreeAt, listWorktrees, resolveCreateBase, type WorktreeInfo } from "./git"
+import { BaselineBatch, baselineHealth, creationHealth } from "./baseline"
+import { homerepoRefreshSchema } from "./schema"
 import { HomeRepoError, fail, guardRemoval, removeCheckout, pruneRepository } from "./cleanup"
 import { createWorktreeSet } from "./sets"
 import { HOMEREPO_MUTATION_TOOLS, homerepoBindSchema, homerepoCreateSchema, homerepoCreateSetSchema, homerepoJsonSchema, homerepoPruneSchema, homerepoRemoveSchema, homerepoResolveSchema, homerepoStatusSchema, homerepoUnbindSchema, type repo, type scope, type selector } from "./schema"
@@ -202,13 +204,19 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         let entries: (WorktreeInfo & { ahead?: number; behind?: number })[]
         let vcs: string
         let prodBranch: string | undefined
+        let productionOid: string | undefined
         try {
           const info = repositoryInfo(selected, call)
           vcs = info.colocatedJj ? "jj-colocated" : "git"
           let prodRef: string | undefined
           if (input.includeHealth) {
             prodBranch = config?.prodBranch ?? info.detectedDefaultBranch
-            try { prodRef = resolveCreateBase(repository.mainRoot, { prodBranch }).requestedBaseRef } catch { /* No verified production ref. */ }
+            try {
+              const base = resolveCreateBase(repository.mainRoot, { prodBranch })
+              prodRef = base.requestedBaseRef
+              productionOid = base.baseOid
+              prodBranch ??= prodRef.replace(/^refs\/remotes\/origin\//, "")
+            } catch { /* No verified production ref. */ }
           }
           entries = listWorktrees(repository.mainRoot, { containerDir: repository.containerDir, canInspect: p => permitted(call, [p]), includeDirty: input.includeHealth, prodRef })
           if (prodRef) entries = entries.map(e => e.accessible && e.headOid ? { ...e, ...aheadBehind(repository.mainRoot, prodRef!, e.headOid) } : e)
@@ -230,7 +238,7 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         const prefix = repository.commonDir
         const main = entries.find(e => e.role === "main")
         records.push({ key: `${prefix}\u0000repo`, value: { type: "repository", ...repository, reference, vcs, tags: config?.tags, dependsOn: config?.dependsOn,
-          ...(input.includeHealth ? { baseline: { prodBranch, onProdBranch: !!prodBranch && main?.branch === prodBranch, currentBranch: main?.branch,
+          ...(input.includeHealth ? { baseline: { prodBranch, ...(prodBranch && baselineHealth(store, prefix, prodBranch, productionOid, config)), onProdBranch: !!prodBranch && main?.branch === prodBranch, currentBranch: main?.branch,
             detached: main?.detached ?? false, dirtyCount: main?.dirtyCount, ahead: main?.ahead, behind: main?.behind }, worktrunk: { available: !!host.worktrunk?.binary,
             version: host.worktrunk?.binary?.version, mode: resolveEffectiveWorktrunkMode(host.worktrunk?.config ?? { mode: "copy-ignored" }, config),
             hasWorktreeInclude: existsSync(join(repository.mainRoot, ".worktreeinclude")) } } : {}) } })
@@ -254,13 +262,23 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
     }),
     tool("resolve", homerepoResolveSchema, "Resolve one live checkout by branch, absolute path or binding; stale bindings fail closed.", async (input, call) => {
       const { repository, reference, current } = resolve(await target(input.repo, call), input.selector, call)
+      const prodBranch = repository.configuredProdBranch ?? repository.detectedDefaultBranch
+      const drift = prodBranch && current.headOid ? aheadBehind(repository.mainRoot, `origin/${prodBranch}`, current.headOid) : undefined
       return { reference, commonDir: repository.commonDir, mainRoot: repository.mainRoot, directory: current.topLevel,
-        branch: current.branch, headOid: current.headOid, role: current.role, dirtyCount: current.dirtyCount, observedAt: Date.now() }
+        branch: current.branch, headOid: current.headOid, role: current.role, dirtyCount: current.dirtyCount, observedAt: Date.now(), prodBranch, ...drift }
+    }),
+    tool("refresh", homerepoRefreshSchema, "Fetch and verify the live production head for one repository. Updates origin tracking only, never a local branch or checkout.", async (input, call) => {
+      const selected = await target(input.repo, call)
+      const info = repositoryInfo(selected, call)
+      for (const path of [info.mainRoot, info.commonDir]) requirePermission(call, [path], true)
+      const base = await new BaselineBatch(store, path => permitted(call, [path], true)).resolve(info, configFor(info.commonDir, call), undefined, true, true)
+      return { branch: base.production, ...baselineHealth(store, info.commonDir, base.production!, base.baseOid) }
     }),
     tool("create", homerepoCreateSchema, "Create a new topic worktree from production or an explicit baseRef. Existing branches must be resolved, not recreated. Only non-Flow implementation sessions may mutate.", async (input, call) => {
       const selected = await target(input.repo, call)
       const { repository, reference } = selected
-      if (repositoryInfo(selected, call).colocatedJj) fail("JJ_COLOCATED_UNSUPPORTED", "Git worktree creation is disabled for colocated Jujutsu repositories")
+      const info = repositoryInfo(selected, call)
+      if (info.colocatedJj) fail("JJ_COLOCATED_UNSUPPORTED", "Git worktree creation is disabled for colocated Jujutsu repositories")
       const slug = input.slug ?? input.branch.toLowerCase().replaceAll("/", "-").slice(0, 64)
       const directory = canonicalTargetPath(join(repository.containerDir, slug))
       requirePermission(call, [directory, repository.mainRoot, repository.commonDir], true)
@@ -268,20 +286,24 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         fail("BRANCH_EXISTS", `Branch ${input.branch} already has a live worktree; use homerepo.resolve instead`)
       }
       if (store.getCreationByBranch(repository.commonDir, input.branch) || store.getCreationByPath(directory)) fail("CREATION_EXISTS", "Branch or target path already has an active creation reservation")
-      if (input.fetch) fetchOrigin(repository.mainRoot)
       const repoConfig = configFor(repository.commonDir, call)
-      const base = resolveCreateBase(repository.mainRoot, { ...repoConfig, baseRef: input.baseRef })
+      if (repoConfig?.baseline || input.fetch) requirePermission(call, [repository.commonDir], true)
+      const batch = new BaselineBatch(store, path => permitted(call, [path], true))
+      const base = await batch.resolve({ ...info, topLevel: repository.mainRoot }, repoConfig, input.baseRef, input.fetch)
+      repositoryInfo(selected, call)
       const creationID = crypto.randomUUID()
       store.reserveCreation({ creationID, commonDir: repository.commonDir, targetPath: directory, branch: input.branch,
         ownerKind: "manual", ownerKey: call.sessionID, requestedBaseRef: base.requestedBaseRef, baseOid: base.baseOid })
       try {
-        const created = createWorktreeFromOid(repository.mainRoot, directory, input.branch, base.baseOid)
+        await batch.syncLocal()
+        const created = createWorktreeFromOid(repository.mainRoot, directory, input.branch, base.baseOid, repository.commonDir)
         const actual = realpathStrict(created.targetPath)
         if (!actual || actual !== directory) fail("WORKTREE_CHANGED", "Created path no longer matches the reserved target")
         requirePermission(call, [actual, repository.mainRoot, repository.commonDir, created.worktreeGitDir], true)
         if (!store.markCreationCreated(creationID, created.worktreeGitDir)) fail("CREATION_CHANGED", "Creation reservation changed")
         const hydration = input.hydrate !== false && host.worktrunk ? hydrateWorktree({ ...host.worktrunk, repoConfig, targetPath: actual }) : undefined
         return { creationID, reference, directory: actual, branch: input.branch, baseRef: base.requestedBaseRef, baseOid: base.baseOid,
+          ...(base.production ? { baseline: creationHealth(store, info, base.production, repoConfig) } : {}),
           baseSource: base.source, integrationAncestor: base.integrationAncestor, worktreeGitDir: created.worktreeGitDir, ...(hydration ? { hydration } : {}) }
       } catch (error) {
         store.markCreationUnresolved(creationID)
@@ -292,7 +314,7 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
       const refs = await host.readReferences().catch(() => fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable"))
       if (host.listStatus !== "ok") fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
       return createWorktreeSet(store, input, { homeRoot, ...call, configs: host.repositories, refs, worktrunk: host.worktrunk,
-        allowed: path => permitted(call, [path]), require: (path, edit) => requirePermission(call, [path], edit) })
+        allowed: (path, edit) => permitted(call, [path], edit), require: (path, edit) => requirePermission(call, [path], edit) })
     }),
     tool("bind", homerepoBindSchema, "Bind a task, session or valid plan to a live symbolic checkout. replace is required to change an existing binding.", async (input, call) => {
       if ("plan" in input.scope) {

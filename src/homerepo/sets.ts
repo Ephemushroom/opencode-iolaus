@@ -5,8 +5,9 @@ import type { HomeRepoRepositoryConfig } from "../config/options"
 import { canonicalTargetPath, inside } from "../shared/paths"
 import type { HomeRepoStore, ReferenceObservation, WorktreeBinding } from "../state/home-repo-store"
 import { fail } from "./cleanup"
-import { createWorktreeFromOid, deleteLocalBranch, fetchOrigin, inspectRepository, inspectWorktreeAt, listWorktrees, localBranchExists,
-  removeWorktree, resolveBaseRef, resolveCreateBase, type RepositoryInfo } from "./git"
+import { createWorktreeFromOid, deleteLocalBranch, inspectRepository, inspectWorktreeAt, listWorktrees, localBranchExists,
+  removeWorktree, resolveBaseRef, type RepositoryInfo } from "./git"
+import { BaselineBatch, creationHealth } from "./baseline"
 import type { homerepoCreateSetSchema } from "./schema"
 import { hydrateWorktree } from "./worktrunk"
 
@@ -14,7 +15,7 @@ type Input = z.output<typeof homerepoCreateSetSchema>
 type Entry = NonNullable<Input["repos"]>[number]
 type Context = {
   homeRoot: string; directory: string; sessionID: string; refs: readonly ReferenceObservation[]; configs: readonly HomeRepoRepositoryConfig[]
-  allowed(path: string): boolean; require(path: string, edit?: boolean): void
+  allowed(path: string, edit?: boolean): boolean; require(path: string, edit?: boolean): void
   worktrunk?: Omit<Parameters<typeof hydrateWorktree>[0], "targetPath" | "repoConfig">
 }
 
@@ -74,7 +75,7 @@ function select(input: Input, ctx: Context) {
 
 const present = (path: string) => !!lstatSync(path, { throwIfNoEntry: false })
 
-export function createWorktreeSet(store: HomeRepoStore, input: Input, ctx: Context) {
+export async function createWorktreeSet(store: HomeRepoStore, input: Input, ctx: Context) {
   const { homeRoot, sessionID } = ctx, { task } = input
   const setID = crypto.randomUUID()
   if (store.hasOpenSetTask(homeRoot, task)) fail("SET_EXISTS", `A set already exists for ${task}`)
@@ -93,8 +94,9 @@ export function createWorktreeSet(store: HomeRepoStore, input: Input, ctx: Conte
     return { info, config, reference, directory, branch, scope, baseRef: entry?.baseRef ?? input.baseRef, creationID: crypto.randomUUID() }
   })
   if (members.some(m => members.some(other => m !== other && inside(other.directory, m.directory)))) fail("DUPLICATE_PATH", "Set member worktree paths overlap")
-  if (input.fetch) for (const root of new Set(members.map(m => m.info.mainRoot))) fetchOrigin(root)
-  const plans = members.map(m => ({ ...m, base: resolveCreateBase(m.info.mainRoot, { ...m.config, baseRef: m.baseRef }) }))
+  const batch = new BaselineBatch(store, path => ctx.allowed(path, true))
+  const plans = []
+  for (const m of members) plans.push({ ...m, base: await batch.resolve({ ...m.info, topLevel: m.info.mainRoot }, m.config, m.baseRef, input.fetch) })
   try {
     store.reserveWorktreeSet({ homeRoot, setID, branch: input.branch, taskKey: task, createdBySession: sessionID }, plans.map(m => ({
       creationID: m.creationID, repository: m.info, config: m.config, commonDir: m.info.commonDir, targetPath: m.directory, branch: m.branch,
@@ -107,6 +109,7 @@ export function createWorktreeSet(store: HomeRepoStore, input: Input, ctx: Conte
 
   const completed: { member: typeof plans[number]; worktreeGitDir: string }[] = []
   try {
+    await batch.syncLocal()
     for (const member of plans) {
       const { info, directory, branch, base, creationID } = member
       const live = inspectRepository(info.topLevel)
@@ -147,6 +150,7 @@ export function createWorktreeSet(store: HomeRepoStore, input: Input, ctx: Conte
     fail("SET_CREATE_FAILED", error instanceof Error ? error.message : String(error), { setID, task, failed: failed?.directory ?? "activation", rolledBack, unresolved })
   }
   const items = completed.map(({ member: m, worktreeGitDir }) => ({ creationID: m.creationID, directory: m.directory, reference: m.reference,
+    ...(m.base.production ? { baseline: creationHealth(store, m.info, m.base.production, m.config) } : {}),
     commonDir: m.info.commonDir, branch: m.branch, baseOid: m.base.baseOid, baseRef: m.base.requestedBaseRef, worktreeGitDir,
     ...(input.hydrate && ctx.worktrunk ? { hydration: hydrateWorktree({ ...ctx.worktrunk, targetPath: m.directory, repoConfig: m.config }) } : {}) }))
   return { setID, task, items, flowTargets: items.map(({ directory, reference }) => ({ directory, ...(reference ? { reference } : {}) })) }

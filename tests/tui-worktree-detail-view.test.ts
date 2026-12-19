@@ -22,6 +22,13 @@ test("local changes and HEAD inclusion are independent; comparison is against th
   expect(details({ role: "main" }, false, { mainOffProd: true }).assignments).toContainEqual({ label: "@root", value: "Not on production branch", icon: "warn" })
 })
 
+test("verification and original creation are distinct from local comparisons and hidden in preview", () => {
+  const tree = { createdFrom: { ref: "refs/remotes/origin/main", oid: "1234567890abcdef" } }
+  const overrides = { baseline: { freshness: "stale" as const, remoteOid: "abcdef012345", verifiedAt: 1000, localSync: "diverged", rewritten: true, error: "history changed" } }
+  expect(details(tree, false, overrides).comparison.map(field => field.value)).toEqual(["origin/main", "Unknown", "stale · abcdef0123", "1970-01-01 00:00:01 UTC", "history changed", "diverged", "origin/main @ 1234567890"])
+  expect(details(tree, true, overrides).comparison.map(field => field.label)).toEqual(["Compare with"])
+})
+
 test("a set, binding and plan claim retain separate names and semantics, unlike preview", () => {
   const tree: Partial<HomeRepoWorktreeView> = {
     worktreeSet: "billing", claims: [{ plan: "rollout", status: "preparing", homeRoot: "/home" }],

@@ -7,6 +7,7 @@ import type { HomeRepoRepositoryConfig } from "../config/options"
 import type { DagReference } from "../dag/directory"
 import type { DagBasePin, DagDefinition, DagPlanTargets, PlanTargetManifest } from "../dag/types"
 import { copyInto, defaultWorktreePath, ensureWorktree, repositoryRoot } from "../dag/worktree"
+import { BaselineBatch, baselineConfigs } from "../homerepo/baseline"
 import { inspectRepository, inspectWorktreeAt, isAncestor, listWorktrees, localBranchExists, proposedPrHistory, resolveBaseRef, validateBranchName, type RepositoryInfo } from "../homerepo/git"
 import { canonicalProject, canonicalTargetPath } from "../shared/paths"
 import type { HomeRepoStore } from "../state/home-repo-store"
@@ -33,6 +34,8 @@ export interface PlanTargets {
 }
 
 export interface PreparationOptions {
+  readonly baselineAccess?: (path: string) => boolean
+  readonly signal?: AbortSignal
   readonly hydrateWorktree?: WorktreeHydrator
   readonly store?: HomeRepoStore
   readonly repositories?: readonly HomeRepoRepositoryConfig[]
@@ -94,7 +97,7 @@ interface Target {
   worktreeGitDir?: string
 }
 
-function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs, targetAware: boolean, config?: HomeRepoRepositoryConfig, store?: HomeRepoStore): Target {
+function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs, targetAware: boolean, config?: HomeRepoRepositoryConfig, store?: HomeRepoStore, verified?: Awaited<ReturnType<BaselineBatch["resolve"]>>): Target {
   const { info, directory, tickets } = group
   const selected = tickets.some((ticket) => ticket.worktree)
   const bases = new Set(tickets.flatMap((ticket) => ticket.baseRef ? [ticket.baseRef] : []))
@@ -109,7 +112,7 @@ function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs,
     return { directory, checkout, branch: live?.branch, worktreeGitDir: live?.worktreeGitDir }
   }
   if (!info) throw new Error(`--worktree needs a git repository for every target: ${directory}`)
-  const pr = args.makePr || args.ship, prod = config?.prodBranch ?? info.detectedDefaultBranch ?? (info.originCandidates.length === 1 ? info.originCandidates[0].slice(7) : undefined)
+  const pr = args.makePr || args.ship, prod = verified?.production ?? config?.prodBranch ?? info.detectedDefaultBranch ?? (info.originCandidates.length === 1 ? info.originCandidates[0].slice(7) : undefined)
   const prBaseBranch = pr ? prod : undefined
   if (prBaseBranch) resolveBaseRef(directory, `refs/remotes/origin/${prBaseBranch}`)
   const delivery = { root: info.mainRoot, pr, ship: args.ship, ...(prBaseBranch ? { prBaseBranch } : {}) }
@@ -125,7 +128,9 @@ function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs,
   validateBranchName(branch, "create")
   const path = args.worktreePath ? resolve(owner, args.worktreePath.replace(/^~(?=\/|$)/, homedir())) : defaultWorktreePath(info.mainRoot, targetAware ? `iolaus-${plan.slug}` : plan.slug)
   const effective = canonicalTargetPath(path), exists = lstatSync(path, { throwIfNoEntry: false }), hasBranch = localBranchExists(directory, branch)
-  const basePin = baseRef ? { ref: baseRef, oid: resolveBaseRef(directory, baseRef), commonDir: info.commonDir } : undefined
+  if (config?.baseline && !verified) throw new Error("Verified baseline required for /start-work")
+  const basePin = verified ? { ref: verified.requestedBaseRef, oid: verified.baseOid, commonDir: info.commonDir }
+    : baseRef ? { ref: baseRef, oid: resolveBaseRef(directory, baseRef), commonDir: info.commonDir } : undefined
   if (basePin) {
     if (exists || hasBranch) throw new Error(`Explicit base ref requires an absent worktree path and branch: ${effective}, ${branch}`)
     if (store?.getCreationByPath(effective) || store?.getCreationByBranch(info.commonDir, branch)) throw new Error(`An existing creation receipt reserves ${effective} or ${branch}`)
@@ -140,10 +145,7 @@ function preflight(group: Group, plan: Plan, owner: string, args: StartWorkArgs,
   return { directory: effective, checkout: effective, branch, basePin, delivery: { ...delivery, directory: effective, branch, ownership: "created", cleanupEligible: true } }
 }
 
-export function prepareStartWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[] = [], options: PreparationOptions = {}): DagPlanTargets & {
-  readonly definition: DagDefinition; readonly deliveries: readonly Delivery[]; readonly releaseClaims: () => void
-  readonly hydrations: ReadonlyMap<string, WorktreeHydrationResult>
-} {
+function planWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[], options: PreparationOptions) {
   const owner = canonicalProject(directory), root = planRoot(owner)
   if (!planSlug(plan.slug) || plan.spec !== `${root}/${plan.slug}/spec.md`) throw new Error("Plan root changed before /start-work")
   assertPlanPath(owner, plan.spec)
@@ -154,15 +156,47 @@ export function prepareStartWork(plan: Plan, directory: string, args: StartWorkA
   if (args.worktreePath && groups.length > 1) throw new Error("--worktree <path> applies to a single repository; omit the path for multi-repo plans")
   if (args.worktreePath && plan.tickets.some((ticket) => ticket.worktree)) throw new Error("--worktree <path> conflicts with **Worktree:**")
   if (args.baseRef && groups.length > 1) throw new Error("--base-ref applies to a single repository")
-  const configs = new Map<string, HomeRepoRepositoryConfig>()
-  for (const config of options.repositories ?? []) if (canonicalProject(config.homeRoot) === owner) {
-    const common = inspectRepository(config.repoRoot)?.commonDir
-    if (!common) throw new Error(`Cannot identify configured repository ${config.repoRoot}`)
-    if (configs.has(common)) throw new Error(`Multiple configurations identify ${common}`)
-    configs.set(common, config)
+  const configs = baselineConfigs((options.repositories ?? []).filter(config => canonicalProject(config.homeRoot) === owner))
+  return { plan, args, options, owner, root, groups, configs, targetAware }
+}
+
+export function prepareStartWork(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[] = [], options: PreparationOptions = {}) {
+  return materialize(planWork(plan, directory, args, references, options))
+}
+
+type VerifiedBases = Map<string, Awaited<ReturnType<BaselineBatch["resolve"]>>>
+
+export async function prepareStartWorkWithBaselines(plan: Plan, directory: string, args: StartWorkArgs, references: readonly DagReference[], options: PreparationOptions) {
+  const work = planWork(plan, directory, args, references, options)
+  const verified: VerifiedBases = new Map()
+  const batch = options.store && new BaselineBatch(options.store, options.baselineAccess)
+  for (const group of work.groups) {
+    options.signal?.throwIfAborted()
+    const config = work.configs.get(group.identity)
+    if (!config?.baseline || group.tickets.some(ticket => ticket.worktree)) continue
+    const refs = new Set(group.tickets.flatMap(ticket => ticket.baseRef ? [ticket.baseRef] : []))
+    if (args.baseRef) refs.add(args.baseRef)
+    if (!args.worktree && !refs.size) continue
+    if (refs.size > 1) throw new Error(`Conflicting base refs in ${group.directory}`)
+    if (!batch || !group.info) throw new Error(`Cannot verify baseline for ${group.directory}`)
+    verified.set(group.identity, await batch.resolve(group.info, config, [...refs][0]))
   }
+  options.signal?.throwIfAborted()
+  const result = materialize(work, verified)
+  try {
+    await batch?.syncLocal()
+    options.signal?.throwIfAborted()
+    return result
+  } catch (error) { result.releaseClaims(); throw error }
+}
+
+function materialize(work: ReturnType<typeof planWork>, verified?: VerifiedBases): DagPlanTargets & {
+  readonly definition: DagDefinition; readonly deliveries: readonly Delivery[]; readonly releaseClaims: () => void
+  readonly hydrations: ReadonlyMap<string, WorktreeHydrationResult>
+} {
+  const { plan, args, options, owner, root, groups, configs, targetAware } = work
   const batchID = options.claimID ?? randomUUID()
-  const targets = groups.map((group, index) => ({ group, target: preflight(group, plan, owner, args, targetAware, configs.get(group.identity), options.store), claimID: index ? `${batchID}:${index}` : batchID }))
+  const targets = groups.map((group, index) => ({ group, target: preflight(group, plan, owner, args, targetAware, configs.get(group.identity), options.store, verified?.get(group.identity)), claimID: index ? `${batchID}:${index}` : batchID }))
   if (new Set(targets.map(({ target }) => target.checkout)).size !== targets.length) throw new Error("Multiple repositories target the same checkout path")
   const { store } = options, now = options.now ?? Date.now
   const claims = targets.map(({ group, target, claimID }) => ({ claimID, homeRoot: owner, plan: plan.slug, commonDir: group.identity, targetPath: target.checkout }))

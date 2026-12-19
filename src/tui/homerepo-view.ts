@@ -51,9 +51,10 @@ export function bindingScopeLabel(binding: Pick<HomeRepoBindingView, "scopeKind"
 
 export function hasWorktreeWarning(
   wt: HomeRepoWorktreeView,
-  repo?: Pick<HomeRepoRepoView, "mainOffProd" | "mainDirtyCount">,
+  repo?: Pick<HomeRepoRepoView, "mainOffProd" | "mainDirtyCount" | "baseline">,
 ): boolean {
   if (wt.role === "main" && (repo?.mainOffProd || (repo?.mainDirtyCount ?? 0) > 0)) return true
+  if (wt.role === "main" && baselineWarning(repo?.baseline)) return true
   return Boolean(
     (wt.dirtyCount ?? 0) > 0
     || wt.detached
@@ -62,6 +63,13 @@ export function hasWorktreeWarning(
     || wt.missing
     || (wt.role === "linked" && wt.outsideContainer),
   )
+}
+
+function baselineWarning(health: HomeRepoRepoView["baseline"]) {
+  if (health?.error) return health.rewritten ? "History rewritten" : "Baseline fetch failed"
+  if (health?.localSync === "diverged") return "Production diverged"
+  if (health?.integrationSync === "diverged") return "Integration diverged"
+  if (health?.integrationSync?.includes("rewritten")) return "Integration rewritten"
 }
 
 export function hasRepoWarning(repo: HomeRepoRepoView): boolean {
@@ -85,6 +93,8 @@ export function repoHeader(repo: HomeRepoRepoView, rootVisible = repo.worktrees.
     return { label, statusText: `✗ ${compact}`, statusTone: "error" }
   }
   const warnings: string[] = []
+  const warning = baselineWarning(repo.baseline)
+  if (warning) warnings.push(warning)
   if (!rootVisible && repo.mainOffProd) warnings.push(`@root on ${repo.mainBranch ?? "detached"}`)
   if (!rootVisible && (repo.mainDirtyCount ?? 0) > 0) warnings.push(`@root changes ${repo.mainDirtyCount}`)
   if (warnings.length > 0) {

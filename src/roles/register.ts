@@ -12,7 +12,7 @@ import { clearGoal, createGoalRuntime, createGoalTools, extendGoal, GOAL_CONTROL
 import { denial, inheritPlanning, resolvePolicy, type RoleRecord } from "./guard"
 import { PLANNING_MARKER, resolvePlan } from "./plan"
 import { parseStartWork } from "./startwork"
-import { prepareStartWork } from "./targets"
+import { prepareStartWorkWithBaselines } from "./targets"
 import { atlasTicketValid } from "./authorization"
 import type { DagReference } from "../dag/directory"
 import { isTopLevel, nativeSessionTree, subagentTargets, tierDenial, type TierSource } from "./tier"
@@ -26,6 +26,7 @@ import type { WorktreeHydrator } from "../homerepo/worktrunk"
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
 export interface RoleHost {
+  readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly hydrateWorktree?: WorktreeHydrator
   readonly controller: DagController
   readonly source: (sessionID: string) => Effect.Effect<TierSource, DagValidationError>
@@ -120,7 +121,13 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           if (Exit.isFailure(listed)) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
           references = listed.value.data
         }
-        const prepared = yield* Effect.exit(Effect.try({ try: () => prepareStartWork(result.plan, directory, parsed.args, references, { store: host.homeRepoStore, repositories: options.homeRepo.repositories, hydrateWorktree: host.hydrateWorktree }), catch: (error) => new DagValidationError(error instanceof Error ? error.message : String(error)) }))
+        const prepared = yield* Effect.exit(Effect.gen(function* () {
+          const repositories = options.homeRepo.repositories
+          const baselineAccess = host.baselineAccess && repositories.some(repo => repo.baseline) ? yield* host.baselineAccess(sessionID) : undefined
+          return yield* Effect.tryPromise({ try: signal => prepareStartWorkWithBaselines(result.plan, directory, parsed.args, references,
+            { store: host.homeRepoStore, repositories, hydrateWorktree: host.hydrateWorktree, baselineAccess, signal }),
+            catch: error => new DagValidationError(error instanceof Error ? error.message : String(error)) })
+        }))
         if (Exit.isFailure(prepared)) return reject([String((Cause.squash(prepared.cause) as Error)?.message ?? "the plan targets could not be prepared")])
         const { definition, deliveries, manifests, claimIDs, releaseClaims } = prepared.value
         for (const delivery of deliveries) trace("iolaus.startwork.worktree", { sessionID, path: delivery.directory, branch: delivery.branch, pr: delivery.pr, ship: delivery.ship,

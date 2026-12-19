@@ -60,7 +60,7 @@ export function validateDefinition(definition: DagDefinition, options?: { readon
     if (node.baseRef !== undefined) checkBaseRef(node.baseRef)
     if (node.basePin !== undefined) {
       const pin = node.basePin
-      if (!pin || Object.keys(pin).length !== 3 || typeof pin.ref !== "string" || typeof pin.oid !== "string" || !/^(?:[\da-f]{40}|[\da-f]{64})$/i.test(pin.oid)
+      if (!pin || Object.keys(pin).length !== (pin.implicit === true ? 4 : 3) || typeof pin.ref !== "string" || typeof pin.oid !== "string" || !/^(?:[\da-f]{40}|[\da-f]{64})$/i.test(pin.oid)
         || typeof pin.commonDir !== "string" || !isAbsolute(pin.commonDir) || /[\x00-\x1f\x7f-\x9f]/.test(pin.commonDir)) throw new DagValidationError(`Invalid basePin: ${node.id}`)
       checkBaseRef(pin.ref)
     }

@@ -159,11 +159,12 @@ Apply only the approved delta. For `init`, run `git init -b main` in `<home>`, t
 
 ## Reference: Eight Tools, Routing & Worktrees TUI
 
-### Eight `tools.homerepo.*` Tools (Code Mode)
+### `tools.homerepo.*` Tools (Code Mode)
 Repo: `{ reference: "<alias>" }` or `{ self: true }`. Scope: `{ task: "<slug>" }`, `{ session: true }`, or `{ plan: "<slug>" }`.
 
 - **`status`** (`grep`): `{ repo?, query?, dirtyOnly?, includeHealth?, tag?, limit?, cursor? }` — live paginated view (1–200, default 50).
 - **`resolve`** (`grep`): `{ repo, selector: { branch } | { path } | { binding: scope } }` — fails closed on missing, stale, detached (branch), prunable, or ambiguous targets.
+- **`refresh`** (`edit`): `{ repo }` — verify the live production head without moving local branches. Never run in a read-only audit.
 - **`create`** (`edit`): `{ repo, branch, slug?, baseRef?, fetch?, hydrate? }` — unprotected topic branch with `/`; `hydrate: false` skips Worktrunk.
 - **`create_set`** (`edit`): `{ task, branch, repos?, tag?, includeDependents?, baseRef?, fetch?, bind?, replaceBindings?, hydrate? }` — 1–16 repos via `repos`/`tag`, reverse `dependsOn` if `includeDependents: true`; binds task atomically before hydration; returns `items` + `flowTargets` (`directory`, optional `reference`).
 - **`bind`** (`edit`): `{ repo, scope, selector: { branch } | { path }, replace? }` — idempotent on same target; `replace: true` to switch; plan scope needs a valid Home Repo plan; metadata only.
@@ -190,7 +191,10 @@ return { taskPreview, prunePreview }
 
 **Guards & recovery:** External paths need explicit `external_directory` allows; mutations need `edit` and are blocked for `planner`, `planning`, `atlas-unbound`, `atlas-orchestrator`, and scheduled Flow children/descendants. Main, locked, **caller**, preparing-set, and plan-claimed checkouts are never removable; colocated `.jj` disables creation and cleanup (`JJ_COLOCATED_UNSUPPORTED`). `BRANCH_EXISTS` → `resolve`; `STALE_BINDING` → `status` then `unbind`/`prune`; `CREATION_UNRESOLVED` / `SET_CREATE_FAILED` (rolls back verified unchanged members only) → inspect `unresolved` paths/branches before retrying, then retire orphan receipts with `prune`.
 
-### Base & Routing Semantics
+### Verified baselines
+For listed repos with `baseline: true` or a baseline object (inherited from `homeRepo` → home → repo, `false` disables), all new worktrees below default to verified production, including Flow, `/team` and `/start-work`. Origin refs are fetched and pinned even with `fetch: false`. Preserve explicit local overrides; stop on missing or rewritten required heads. `syncLocal.production` and `syncLocal.integration` default to `off`; `ff-only` may advance eligible long-lived branches. Report skipped sync and drift; keep existing topic worktrees intact. Changing global policy requires explicit user approval.
+
+### Base & Routing Semantics (without baseline sync)
 - **`homerepo.create` / `create_set`:** base = explicit `baseRef` → `origin/<prodBranch>` → unambiguous origin default; never implicit `HEAD`; fetches only with `fetch: true`. Manual bindings never override Flow or `/start-work`.
 - **Flow (`tools.flow.start` / `template`):** for an existing worktree or `flowTargets`, pass returned `{ reference?, directory }` (both when an alias exists; targets must stay within registered Home, local reference, or worktree scope) and **omit `worktree: true`**. With `worktree: true` (including `/team`), set `baseRef` (pinned locally, no fetch); without it, branches cut from effective `HEAD` (verify first). Planners cannot author `worktree: true`.
 - **`/hyperplan` → `/start-work <plan>`:** `**Repo:** <alias>` (local reference; omit for Home Repo). `**Worktree:** branch:<name> | path:<abs>` borrows one clean, unlocked linked checkout on a symbolic branch (preserved on `--ship`). `**Base ref:** <ref>` (or single-repo `--base-ref <ref>`) pins a local ref (mutually exclusive with `**Worktree:**` per repo; sibling tickets inherit). Without a selector, `--worktree` cuts from each reference's `HEAD`. `spec.md` is context, not a routing override. `--parallel` runs ≥2 distinct repos concurrently while serializing same-repo tickets. `--make-pr`/`--ship` imply `--worktree` and run after `accept`; `--ship` removes only created worktrees.

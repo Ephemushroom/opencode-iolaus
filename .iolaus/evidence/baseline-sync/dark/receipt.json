@@ -1,0 +1,72 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.4",
+  "themeMode": "dark",
+  "pluginSha256": "e967a8691825a5e09e88edf0bbb34178e25a3ec276f26861412f4ec7bd865a8b",
+  "tuiSha256": "7e8fc3a6d3d18aeed88414908fff2949302ace9fff93be08552b531d84a411c6",
+  "buildSha256": {
+    "index.js": "e967a8691825a5e09e88edf0bbb34178e25a3ec276f26861412f4ec7bd865a8b",
+    "tui.js": "7e8fc3a6d3d18aeed88414908fff2949302ace9fff93be08552b531d84a411c6",
+    "prompts.js": "c82320986e9b5cfa4cc62f7bb9fdebd0151ed377d348c950147ccb71d778ee83"
+  },
+  "results": [
+    {
+      "name": "Home Repo sidebar renders adjacent, aligned actions and compact Recent",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Branches navigable while status is blocked, selection retained on completion",
+      "verdict": "PASS",
+      "previewMs": 121
+    },
+    {
+      "name": "Compact list and full inspector distinguish root, production, assignments, status and history",
+      "verdict": "PASS",
+      "themeMode": "dark"
+    },
+    {
+      "name": "Detail toggle, legend, Esc, and narrow/wide resize retain selected checkout",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Explicit refresh retains current rows and updates Git status in place",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "@root and the bold branch sit together after switching back to production",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Worktrees distinguishes a stale verified baseline from the local comparison",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Fresh Home Repo shows Worktrees before any Flow exists",
+      "verdict": "PASS"
+    }
+  ],
+  "changedHostFiles": [],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true,
+    "processesStopped": true
+  },
+  "mockErrors": []
+}

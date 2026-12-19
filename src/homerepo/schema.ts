@@ -3,7 +3,7 @@ import { z } from "zod"
 import { HOME_REPO_TAG } from "../config/options"
 import { validateBaseRef, validateBranchName } from "./git"
 
-export const HOMEREPO_MUTATION_TOOLS: ReadonlySet<string> = new Set(["homerepo_create", "homerepo_create_set", "homerepo_bind", "homerepo_unbind", "homerepo_remove", "homerepo_prune"])
+export const HOMEREPO_MUTATION_TOOLS: ReadonlySet<string> = new Set(["homerepo_refresh", "homerepo_create", "homerepo_create_set", "homerepo_bind", "homerepo_unbind", "homerepo_remove", "homerepo_prune"])
 
 export const alias = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/)
 export const slug = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/)
@@ -30,6 +30,7 @@ export const homerepoStatusSchema = z.strictObject({
   limit: z.number().int().min(1).max(200).optional(), cursor: z.string().min(1).max(512).optional(),
 })
 export const homerepoResolveSchema = z.strictObject({ repo, selector })
+export const homerepoRefreshSchema = z.strictObject({ repo })
 export const homerepoCreateSchema = z.strictObject({ repo, branch: branchCreate, slug: slug.optional(), baseRef: baseRef.optional(), fetch: z.boolean().optional(), hydrate: z.boolean().optional() })
 export const homerepoCreateSetSchema = z.strictObject({ task: slug, branch: branchCreate,
   repos: z.array(z.strictObject({ repo, branch: branchCreate.optional(), slug: slug.optional(), baseRef: baseRef.optional() })).min(1).max(16).optional(),
