@@ -1,9 +1,9 @@
 import ui from "@opencode/ui"
+import { graphLayout, nodeDuration, type GraphControls } from "../graph-layout"
 import type { TranslateFn } from "../i18n"
 import type { ModelIconRenderer } from "../model-icons"
 import type { DagViewNode, DagViewRun } from "../types"
 import {
-  computeWaveConnectorShapes,
   describeNodeReview,
   dialogLayers,
   displayNodeName,
@@ -31,6 +31,10 @@ function renderNodeCard(
   t: TranslateFn,
   onSelect: (nodeId: string) => void,
   keyPrefix: string,
+  width: number,
+  height: number,
+  scale: number,
+  now: number,
 ): UiNode {
   const name = displayNodeName(node, Boolean(run.observed))
   const displayStatus = nodeDisplayStatus(node)
@@ -52,10 +56,9 @@ function renderNodeCard(
           ? review.tone
           : statusTone(displayStatus)
 
-  const border: SemanticToken = selected
-    ? "accent"
-    : waitingGate || pendingHostPrompts
+  const border: Color = waitingGate || pendingHostPrompts
       ? "status-warning"
+      : selected ? ui.hex(dark ? "#b5a1ff" : "#8064c9")
       : waitingQuestion
         ? "status-info"
         : failed || review?.tone === "danger"
@@ -64,15 +67,13 @@ function renderNodeCard(
             ? "status-warning"
             : "border-base"
 
-  const fill: SemanticToken = selected
-    ? "surface-selected"
-    : waitingGate
-      ? "status-warning-bg"
-      : "surface-1"
+  const fill: Color = waitingGate ? ui.hex(dark ? "#342b20" : "#fff8e9")
+    : selected ? ui.hex(dark ? "#292638" : "#f4f0ff") : "surface-1"
 
   const location = nodeCardLocation(node, defaultDirectory, { omitSharedWorktree })
   const showAttempt = node.attempt > 1
-  const modelIcon = !isGate && node.model ? icons.render(node.model, dark, 14) : null
+  const modelIcon = !isGate && node.model ? icons.render(node.model, dark, Math.round(15 * scale)) : null
+  const duration = nodeDuration(node, now)
   const roleLabel = isGate
     ? t("kind.gate")
     : node.agent.trim() || t("kind.unassigned")
@@ -83,22 +84,20 @@ function renderNodeCard(
       ? t("status.waiting_input")
       : pendingHostPrompts
         ? t("prompt.heading", { count: node.hostPrompts?.length ?? 1 })
-        : undefined
+        : running && duration ? duration : displayStatus !== "completed" ? statusText(displayStatus, t) : undefined
 
   return ui.frame(
     {
       key: `${keyPrefix}:node:${node.id}`,
       direction: "col",
-      grow: 1,
-      shrink: true,
-      minW: 120,
-      maxW: 260,
-      px: 10,
-      py: 8,
-      gap: 4,
+      w: width, h: height, shrink: false,
+      px: Math.round(12 * scale),
+      py: 5,
+      justify: "center",
+      gap: Math.round(5 * scale),
       radius: 10,
       fill,
-      hover: selected ? "surface-selected" : "surface-hover",
+      hover: selected ? fill : "surface-hover",
       press: "surface-press",
       border,
       borderWidth: selected ? 1.5 : 1,
@@ -106,22 +105,24 @@ function renderNodeCard(
       cursor: "pointer",
       role: "button",
       label: `${name.primary} (${statusText(displayStatus, t)})`,
+      help: [name.primary, roleLabel, node.model, statusText(displayStatus, t), location?.reference, location?.worktree, location?.path].filter(Boolean).join(" · "),
       onPress: () => onSelect(node.id),
     },
     [
       // Row 1: status icon + node title + optional review/attempt mark
       ui.row({ w: "full", gap: 6, align: "center" }, [
         ui.icon(review ? review.icon : statusIcon(displayStatus, node.kind), {
-          size: 14,
+          size: Math.round(15 * scale),
           color: toneColorToken(tone),
           shrink: false,
         }),
         ui.text(name.primary, {
-          size: 12,
+          size: Math.max(11, Math.round(13 * scale)),
           weight: "semibold",
           color: failed ? "status-danger" : waitingGate ? "status-warning" : "text-strong",
-          truncate: true,
-          noWrap: true,
+          wrap: true,
+          maxLines: 2,
+          minW: 0,
           grow: 1,
           shrink: true,
         }),
@@ -148,9 +149,7 @@ function renderNodeCard(
                 }),
               ],
             )
-          : review && review.state !== "pending"
-            ? renderReviewChip(review, t)
-            : null,
+          : null,
       ]),
       // Optional Row 2: repository / worktree location when mixed or not hoisted
       location && (location.reference || location.worktree || location.path)
@@ -178,15 +177,17 @@ function renderNodeCard(
       ui.row({ w: "full", gap: 6, align: "center", justify: "between" }, [
         ui.row({ gap: 5, align: "center", grow: 1, shrink: true }, [
           modelIcon,
-          ui.text(roleLabel, {
-            size: 11,
-            color: "text-weak",
+          ui.text(review?.round ? `${roleLabel} · R${review.round}` : roleLabel, {
+            size: Math.max(10, Math.round(12 * scale)),
+            color: "text-base",
             truncate: true,
             noWrap: true,
             shrink: true,
           }),
         ]),
-        statusTag
+        review && review.state !== "passed" && review.state !== "pending" && !showAttempt && !statusTag
+          ? renderReviewChip(review, t)
+          : statusTag
           ? ui.text(statusTag, {
               size: 10,
               weight: "medium",
@@ -194,12 +195,13 @@ function renderNodeCard(
               noWrap: true,
               shrink: false,
             })
-          : ui.text(statusText(displayStatus, t), {
-              size: 10,
-              color: failed ? "status-danger" : "text-weaker",
+          : duration ? ui.text(duration, {
+              size: Math.max(10, Math.round(11 * scale)),
+              mono: true,
+              color: "text-base",
               noWrap: true,
               shrink: false,
-            }),
+            }) : null,
       ]),
     ],
   )
@@ -213,82 +215,39 @@ export function renderDagGraph(
   dark: boolean,
   t: TranslateFn,
   onSelect: (nodeId: string) => void,
-  options?: { readonly keyPrefix?: string; readonly availableWidth?: number },
+  options: GraphControls & { readonly keyPrefix: string; readonly availableWidth: number; readonly now: number },
 ): UiNode {
-  const keyPrefix = options?.keyPrefix ?? "graph"
-  const layers = dialogLayers(run)
-  const shared = runSharedWorktree(run)
-  const omitSharedWorktree = Boolean(shared)
-
-  // Automatically fall back to clean list view when the pane is too narrow for multi-node wave rows.
-  const maxWaveSize = layers.reduce((max, wave) => Math.max(max, wave.length), 0)
-  if ((options?.availableWidth ?? 500) < 300 || (maxWaveSize > 2 && (options?.availableWidth ?? 500) < maxWaveSize * 145)) {
-    return renderNodeList(run, selectedNodeId, defaultDirectory, icons, dark, t, onSelect, {
-      keyPrefix: `${keyPrefix}:narrow`,
-      compact: (options?.availableWidth ?? 500) < 340,
-    })
+  const { keyPrefix, zoom, setZoom } = options
+  const layout = graphLayout(run, Math.floor(options.availableWidth), zoom, selectedNodeId, defaultDirectory)
+  const { width, height, card, rows, wires, scale } = layout
+  const dots: CanvasOp[] = []
+  const pitch = Math.max(17, Math.ceil(width / 240))
+  for (let x = 8; x < width; x += pitch) {
+    dots.push({ kind: "line", from: [x, 8], to: [x, height], cap: "round", width: 1.35, dash: [0.75, pitch - .75], color: dark ? "border-base" : "border-weak" })
   }
-
-  const children: UiNode[] = []
-  for (let i = 0; i < layers.length; i++) {
-    const wave = layers[i]
-    children.push(
-      ui.row(
-        {
-          key: `${keyPrefix}:wave:${i}`,
-          w: "full",
-          gap: 10,
-          justify: "center",
-          align: "stretch",
-        },
-        // Equal-width slots keep card centers aligned with the canvas on large panels,
-        // even after individual cards hit their maxW.
-        wave.map((node) => ui.row({ grow: 1, w: 0, minW: 120, justify: "center" }, [
-          renderNodeCard(
-            run,
-            node,
-            node.id === selectedNodeId,
-            defaultDirectory,
-            omitSharedWorktree,
-            icons,
-            dark,
-            t,
-            onSelect,
-            keyPrefix,
-          ),
-        ])),
-      ),
-    )
-    if (i < layers.length - 1) {
-      const shapes = computeWaveConnectorShapes(wave, layers[i + 1], selectedNodeId, 28)
-      if (shapes.length > 0) {
-        children.push(
-          ui.canvas({
-            key: `${keyPrefix}:wire:${i}`,
-            w: "full",
-            h: 28,
-            viewBox: [1000, 28],
-            shapes,
-          }),
-        )
-      }
-    }
-  }
-
-  return ui.frame(
-    {
-      direction: "col",
-      w: "full",
-      px: 12,
-      py: 14,
-      gap: 0,
-      radius: 10,
-      fill: "bg-weak",
-      border: "border-weak",
-      borderWidth: 1,
-    },
-    children,
-  )
+  const paths: CanvasOp[] = wires.sort((a, b) => Number(a.active) - Number(b.active)).map(edge => ({
+    kind: "path", d: edge.d, stroke: edge.waiting ? "status-warning" : edge.active ? ui.hex(dark ? "#b5a1ff" : "#8064c9") : "text-weak",
+    strokeWidth: edge.active ? 1.8 : 1.3, cap: "round", ...(edge.waiting ? { dash: [4, 5] } : {}),
+  }))
+  const pct = Math.round(card / 224 * 100)
+  const controls = ui.row({ w: "full", align: "center", gap: 4, wrap: true }, [
+    layout.parallel ? ui.text(t("graph.parallel", {count: run.nodes.length}), {size: 12, weight: "medium", color: "text-base"}) : null,
+    ui.spacer(),
+    ui.iconButton({ key: `${keyPrefix}:out`, icon: "minus", label: t("graph.out"), help: t("graph.out"), size: "small", disabled: pct <= 65, onPress: () => setZoom(Math.max(.65, (pct - 10) / 100)) }),
+    ui.button({ key: `${keyPrefix}:fit`, text: zoom ? `${pct}% · ${t("graph.fit")}` : t("graph.fit"), help: t("graph.fit"), size: "small", variant: "ghost", onPress: () => setZoom(0) }),
+    ui.iconButton({ key: `${keyPrefix}:in`, icon: "plus", label: t("graph.in"), help: t("graph.in"), size: "small", disabled: pct >= 140, onPress: () => setZoom(Math.min(1.4, (pct + 10) / 100)) }),
+  ])
+  const cards = ui.col({ w: width, h: height, py: 20, gap: layout.spacing }, rows.map((row, i) =>
+    ui.row({ key: `${keyPrefix}:wave:${i}`, w: width, h: row.height, gap: layout.gap, justify: "center", shrink: false },
+      row.nodes.map(node => renderNodeCard(run, node, node.id === selectedNodeId, defaultDirectory, layout.shared,
+        icons, dark, t, onSelect, keyPrefix, card, row.height, scale, options.now)))))
+  let content = cards
+  for (let i = paths.length; i > 0; i -= 350) content = ui.canvas({ w: width, h: height, shapes: paths.slice(Math.max(0, i - 350), i) }, [content])
+  return ui.col({ w: "full", gap: 6, shrink: false }, [controls,
+    ui.frame({ key: `${keyPrefix}:viewport`, w: "full", h: height, scrollX: true, clip: true, radius: 10, fill: "bg-weak", border: "border-weak", borderWidth: 1 }, [
+      ui.canvas({ key: `${keyPrefix}:canvas`, w: width, h: height, shrink: false, shapes: dots }, [content]),
+    ]),
+  ])
 }
 
 export function renderNodeList(

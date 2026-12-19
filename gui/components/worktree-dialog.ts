@@ -2,7 +2,6 @@ import ui from "@opencode/ui"
 import type { TranslateFn } from "../i18n"
 import type { IolausController } from "../state"
 import {
-  breakableDisplayPath,
   buildRepoRows,
   changeLabel,
   driftDisplay,
@@ -11,14 +10,18 @@ import {
   worktreeRowTitle,
   type HomeRepoRow,
 } from "../view-model"
-import { renderNoticeBanner } from "./common"
+
+// Rune will not wrap a long, unbroken token just because it has wrap:true.
+function wrapTokens(text: string) {
+  return text.replace(/[^\s/\\]{32}(?=[^\s/\\])|[/\\]/gu, "$&\u200b")
+}
 
 function renderPropRow(label: string, value: UiNode | string): UiNode {
-  return ui.row({ w: "full", gap: 10, align: "start" }, [
-    ui.text(label, { w: 104, size: 12, color: "text-weak", shrink: false }),
+  return ui.row({ w: "full", gap: 8, align: "start", wrap: true }, [
+    ui.text(label, { w: 104, size: 12, color: "text-weak", shrink: false, wrap: true }),
     ui.col({ grow: 1, shrink: true, minW: 0 }, [
       typeof value === "string"
-        ? ui.text(value, { w: "full", size: 12, color: "text-base", wrap: true, selectable: true })
+        ? ui.text(wrapTokens(value), { w: "full", size: 12, color: "text-base", wrap: true, selectable: true })
         : value,
     ]),
   ])
@@ -30,8 +33,18 @@ export function renderWorktreeDetailDialog(
   formatDate: (ms: number) => string,
 ): UiNode {
   const modal = controller.getWorktreeModal()
+  function dialog(body: (UiNode | null)[], heading = t("worktrees.detailTitle")): UiNode {
+    return ui.col({ w: "full", h: "full", minH: 0 }, [
+      ui.dialogHeader({ key: "worktree:header", title: heading, shrink: false }),
+      ui.col({ key: `worktree:body:${modal.rowId}`, w: "full", grow: 1, shrink: true, minH: 0, scrollY: true, px: 16, gap: 10 }, body),
+      ui.row({ w: "full", shrink: false, justify: "end", pad: 16 }, [
+        ui.button({ key: "worktree:close", text: t("view.close"), variant: "outline", size: "small", onPress: () => controller.closeWorktreeModal() }),
+      ]),
+    ])
+  }
+  const empty = () => dialog([ui.text(t("worktrees.empty"), { size: 13, color: "text-weak", wrap: true })])
   if (!modal.open || !modal.scope || !modal.rowId) {
-    return ui.box({ pad: 16 }, [ui.text(t("worktrees.empty"), { size: 13, color: "text-weak" })])
+    return empty()
   }
 
   const state = controller.getScope(modal.scope)
@@ -48,37 +61,21 @@ export function renderWorktreeDetailDialog(
   }
 
   if (!matched) {
-    return ui.col({ w: "full", pad: 16, gap: 12 }, [
-      ui.dialogHeader({ title: t("worktrees.detailTitle") }),
-      ui.text(t("worktrees.empty"), { size: 13, color: "text-weak" }),
-    ])
+    return empty()
   }
 
   const repoName = matched.repo.alias ? `@${matched.repo.alias}` : pathBasename(matched.repo.mainRoot)
   const title = worktreeRowTitle(matched)
+  const heading = `${repoName} · ${title.length > 60 ? title.slice(0, 59) + "…" : title}`
 
   if (matched.kind === "stale") {
-    return ui.col({ w: "full", gap: 0 }, [
-      ui.dialogHeader({
-        title: `${repoName} · ${title}`,
-        description: t("worktrees.staleBinding"),
-      }),
-      ui.col({ w: "full", px: 16, pb: 16, gap: 10 }, [
-        renderNoticeBanner("danger", "circle-exclamation", t("worktrees.readonlyBanner")),
-        ui.frame(
-          { direction: "col", w: "full", pad: 12, gap: 8, radius: 10, fill: "surface-1", border: "border-weak", borderWidth: 1 },
-          [
-            renderPropRow(t("worktrees.field.repo"), repoName),
-            renderPropRow(t("worktrees.field.branch"), matched.binding.branch || "—"),
-            renderPropRow(t("worktrees.field.path"), ui.text(breakableDisplayPath(matched.binding.boundPath), { w: "full", size: 12, mono: true, color: "text-base", selectable: true, wrap: true })),
-            renderPropRow(t("worktrees.field.bindings"), `${matched.binding.scopeKind}:${matched.binding.scopeKey} (${t("worktrees.staleBinding")})`),
-          ],
-        ),
-        ui.row({ w: "full", justify: "end" }, [
-          ui.button({ text: t("view.close"), variant: "outline", size: "small", onPress: () => controller.closeWorktreeModal() }),
-        ]),
-      ]),
-    ])
+    return dialog([
+      ui.text(t("worktrees.staleBinding"), { size: 13, color: "status-danger" }),
+      renderPropRow(t("worktrees.field.repo"), repoName),
+      renderPropRow(t("worktrees.field.branch"), matched.binding.branch || "—"),
+      renderPropRow(t("worktrees.field.path"), matched.binding.boundPath),
+      renderPropRow(t("worktrees.field.bindings"), `${matched.binding.scopeKind}:${matched.binding.scopeKey}`),
+    ], heading)
   }
 
   const wt = matched.worktree
@@ -116,7 +113,7 @@ export function renderWorktreeDetailDialog(
 
   const bindingsText =
     wt.bindings.length > 0
-      ? wt.bindings.map((b) => `${b.scopeKind}:${b.scopeKey}${b.stale ? ` (${t("worktrees.staleBinding")})` : ""}`).join(", ")
+      ? wt.bindings.map((b) => `${b.scopeKind}:${b.scopeKey}${b.stale ? ` (${t("worktrees.staleBinding")})` : ""}`).join("\n")
       : t("worktrees.none")
 
   const claimsText =
@@ -138,25 +135,20 @@ export function renderWorktreeDetailDialog(
         .join(" · ")
     : undefined
 
-  return ui.col({ w: "full", maxH: 620, gap: 0 }, [
-    ui.dialogHeader({
-      title: `${repoName} · ${title}`,
-      description: isRoot ? t("worktrees.main") : t("worktrees.linked"),
-    }),
-    ui.col({ w: "full", grow: 1, shrink: true, minH: 0, scrollY: true, px: 16, pb: 16, gap: 10 }, [
-      renderNoticeBanner("info", "info", t("worktrees.readonlyBanner")),
+  return dialog([
       ui.frame(
-        { direction: "col", w: "full", pad: 12, gap: 8, radius: 10, fill: "surface-1", border: "border-weak", borderWidth: 1 },
+        { direction: "col", w: "full", shrink: false, pad: 12, gap: 8, radius: 10, fill: "surface-1", border: "border-weak", borderWidth: 1 },
         [
           renderPropRow(t("worktrees.field.repo"), repoName),
+          renderPropRow(t("worktrees.field.branch"), title),
           renderPropRow(t("worktrees.field.checkout"), isRoot ? t("worktrees.main") : t("worktrees.linked")),
           renderPropRow(
             t("worktrees.field.path"),
-            ui.text(breakableDisplayPath(wt.path), { w: "full", size: 12, mono: true, color: "text-base", selectable: true, wrap: true }),
+            ui.text(wrapTokens(wt.path), { w: "full", size: 12, mono: true, color: "text-base", selectable: true, wrap: true }),
           ),
           renderPropRow(t("worktrees.field.status"), statusStr),
           renderPropRow(t("worktrees.field.compare"), compareText),
-          prodRef && wt.mergedInProd !== undefined
+          !preview && prodRef && wt.mergedInProd !== undefined
             ? renderPropRow(
                 t("worktrees.field.history"),
                 ui.col({ gap: 3 }, [
@@ -199,29 +191,21 @@ export function renderWorktreeDetailDialog(
       ),
       wt.changes && wt.changes.length > 0
         ? ui.frame(
-            { direction: "col", w: "full", pad: 12, gap: 6, radius: 10, fill: "surface-1", border: "border-weak", borderWidth: 1 },
+            { direction: "col", w: "full", shrink: false, pad: 12, gap: 6, radius: 10, fill: "surface-1", border: "border-weak", borderWidth: 1 },
             [
               ui.text(t("worktrees.field.localFiles"), { size: 12, weight: "semibold", color: "text-strong" }),
               ...wt.changes.map((entry, idx) =>
-                ui.row({ key: `chg:${idx}`, w: "full", gap: 8, align: "center" }, [
+                ui.row({ key: `chg:${idx}`, w: "full", gap: 8, align: "start" }, [
                   ui.badge({ text: changeLabel(entry.status), variant: "warning" }),
-                  ui.text(entry.from ? `${entry.from} → ${entry.path}` : entry.path, {
-                    size: 11,
-                    mono: true,
-                    color: "text-base",
-                    truncate: true,
-                    noWrap: true,
-                    grow: 1,
-                    shrink: true,
-                  }),
+                  ui.col({ minW: 0, grow: 1, shrink: true }, [
+                    ui.text(wrapTokens(entry.from ? `${entry.from} → ${entry.path}` : entry.path), {
+                      w: "full", size: 11, mono: true, color: "text-base", wrap: true, selectable: true,
+                    }),
+                  ]),
                 ]),
               ),
             ],
           )
         : null,
-      ui.row({ w: "full", justify: "end" }, [
-        ui.button({ text: t("view.close"), variant: "outline", size: "small", onPress: () => controller.closeWorktreeModal() }),
-      ]),
-    ]),
-  ])
+  ], heading)
 }

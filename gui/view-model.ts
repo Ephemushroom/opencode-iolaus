@@ -40,18 +40,6 @@ export type GuiIconName =
   | "shield-x"
   | "shield-alert"
 
-export interface GuiCanvasShape {
-  readonly kind: "line" | "polyline"
-  readonly from?: number[]
-  readonly to?: number[]
-  readonly points?: number[][]
-  readonly color: GuiSemanticToken
-  readonly width: number
-  readonly cap?: "round"
-  readonly join?: "round"
-  readonly dash?: number[]
-}
-
 export function isActiveRun(run: Pick<DagViewRun, "status">): boolean {
   return run.status === "running" || run.status === "paused"
 }
@@ -829,89 +817,6 @@ export function nodeNeighbors(
   }
   const downstream = run.nodes.filter((candidate) => candidate.dependsOn.includes(nodeID))
   return { upstream, downstream }
-}
-
-// GPU canvas connector computation between adjacent DAG waves (viewBox 1000 x height).
-export function computeWaveConnectorShapes(
-  upperWave: readonly DagViewNode[],
-  lowerWave: readonly DagViewNode[],
-  selectedNodeId: string | undefined,
-  height = 28,
-): GuiCanvasShape[] {
-  if (upperWave.length === 0 || lowerWave.length === 0) return []
-  const centerX = (index: number, count: number) => Math.round(((index + 0.5) / count) * 1000)
-  const upperPos = new Map<string, number>()
-  for (let i = 0; i < upperWave.length; i++) {
-    upperPos.set(upperWave[i].id, centerX(i, upperWave.length))
-  }
-
-  const edges: { fromX: number; toX: number; accent: boolean; waiting: boolean }[] = []
-  for (let j = 0; j < lowerWave.length; j++) {
-    const child = lowerWave[j]
-    const toX = centerX(j, lowerWave.length)
-    for (let d = 0; d < child.dependsOn.length; d++) {
-      const fromX = upperPos.get(child.dependsOn[d])
-      if (fromX !== undefined) {
-        edges.push({
-          fromX,
-          toX,
-          accent: child.id === selectedNodeId || child.dependsOn[d] === selectedNodeId,
-          waiting: child.status === "waiting_approval" || child.status === "waiting_input",
-        })
-      }
-    }
-  }
-
-  const midY = Math.round(height / 2)
-  const endY = height - 4
-  const shapes: GuiCanvasShape[] = []
-  for (let i = 0; i < edges.length; i++) {
-    const edge = edges[i]
-    const color: GuiSemanticToken = edge.accent
-      ? "accent"
-      : edge.waiting
-        ? "status-warning"
-        : "border-strong"
-    const dash = edge.waiting ? [6, 5] : undefined
-    if (Math.abs(edge.fromX - edge.toX) < 4) {
-      shapes.push({
-        kind: "line",
-        from: [edge.fromX, 0],
-        to: [edge.toX, endY],
-        color,
-        width: edge.accent ? 2 : 1.5,
-        ...(dash ? { dash } : {}),
-      })
-    } else {
-      shapes.push({
-        kind: "polyline",
-        points: [
-          [edge.fromX, 0],
-          [edge.fromX, midY],
-          [edge.toX, midY],
-          [edge.toX, endY],
-        ],
-        color,
-        width: edge.accent ? 2 : 1.5,
-        join: "round",
-        ...(dash ? { dash } : {}),
-      })
-    }
-    // Small crisp downward chevron arrowhead.
-    shapes.push({
-      kind: "polyline",
-      points: [
-        [edge.toX - 8, endY - 5],
-        [edge.toX, endY],
-        [edge.toX + 8, endY - 5],
-      ],
-      color,
-      width: edge.accent ? 2 : 1.5,
-      cap: "round",
-      join: "round",
-    })
-  }
-  return shapes
 }
 
 // Home Repo Worktrees read-only projection (matching src/tui/homerepo-view.ts & worktree-detail-view.ts).

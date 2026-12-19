@@ -41,6 +41,20 @@ export default plugin.defineWindow((ctx) => {
   const rpc = createIolausRpcClient(Server)
 
   let compactPreferred = false
+  let windowWidth = 0
+  let splitRatio = .4
+  let reading = false
+  let inspectorZoom = 0
+  let panelZoom = 0
+  // DialogProps carries no dimensions in 1.22. Observe the host layout without
+  // rendering an overlay or requesting native-window permissions.
+  ctx.AddSlot({ id: "viewport", at: "window.overlay", render: (_, props) => {
+    if (props.width && props.width !== windowWidth) {
+      windowWidth = props.width
+      task.defer(() => changed.Fire())
+    }
+    return null
+  } })
   let clockTimer: number | undefined
 
   function currentServerKey(): string {
@@ -94,6 +108,10 @@ export default plugin.defineWindow((ctx) => {
       }
     },
     openDialog: (id) => {
+      if (id === "inspector") {
+        reading = false
+        inspectorZoom = 0
+      }
       Dialog.Open(id)
       if (id === "inspector") task.defer(() => Layout.Focus("reader-root"))
     },
@@ -244,6 +262,7 @@ export default plugin.defineWindow((ctx) => {
 
       return view.Memo("iolaus-panel", memoKey, () =>
         renderIolausPanel(scope, { ...props, compact: Boolean(props.compact || compactPreferred) }, view.dark, {
+          graph: { zoom: panelZoom, setZoom: value => { panelZoom = value; changed.Fire() } },
           controller,
           icons,
           t,
@@ -264,7 +283,7 @@ export default plugin.defineWindow((ctx) => {
   ctx.AddDialog({
     id: "inspector",
     title: t("inspector.title"),
-    size: "x-large",
+    size: "fullscreen",
     onDismiss: () => {
       noteEditor.SetText("")
       controller.closeInspector()
@@ -273,7 +292,7 @@ export default plugin.defineWindow((ctx) => {
       const insp = controller.getInspector()
       const run = insp.scope && insp.runID ? controller.getResolvedRun(insp.scope, insp.runID) : undefined
       const models = run ? run.nodes.map((n) => n.model).filter(Boolean) : []
-      const narrow = Layout.Narrow()
+      const narrow = Layout.Narrow() || !windowWidth || windowWidth < 790
       const localeId = I18n.Locale().id
       const iconVersion = icons.versionFor(models, view.dark)
       const memoKey = [
@@ -282,6 +301,7 @@ export default plugin.defineWindow((ctx) => {
         insp.nodeID ?? "",
         insp.tab,
         insp.mapOnly ? "m" : "d",
+        windowWidth, splitRatio, reading, inspectorZoom,
         narrow ? "n" : "w",
         view.dark ? "dk" : "lt",
         localeId,
@@ -292,6 +312,14 @@ export default plugin.defineWindow((ctx) => {
 
       return view.Memo("iolaus-inspector", memoKey, () =>
         renderNodeInspectorDialog({
+          windowWidth, splitRatio, reading,
+          resize: ratio => { splitRatio = ratio; changed.Fire() },
+          toggleReading: () => {
+            reading = !reading
+            changed.Fire()
+            task.defer(() => Layout.Focus("reader-root"))
+          },
+          graph: { zoom: inspectorZoom, setZoom: value => { inspectorZoom = value; changed.Fire() } },
           controller,
           icons,
           t,
@@ -315,7 +343,7 @@ export default plugin.defineWindow((ctx) => {
   ctx.AddDialog({
     id: "worktree-detail",
     title: t("worktrees.detailTitle"),
-    size: "medium",
+    size: "x-large",
     onDismiss: () => controller.closeWorktreeModal(),
     render: (view) => {
       const modal = controller.getWorktreeModal()

@@ -1,4 +1,6 @@
 {
+  "worktrees.expandAll": "Expand all",
+  "worktrees.collapseAll": "Collapse all",
   "plugin.name": "Iolaus",
   "plugin.title": "Iolaus",
   "plugin.description": "Inspect Iolaus Flows, Calls, Worktrees, and review gates.",
@@ -141,6 +143,12 @@
 
   "inspector.title": "Node Inspector",
   "inspector.path": "Execution path",
+  "graph.parallel": "{{count}} parallel tasks",
+  "graph.fit": "Fit",
+  "graph.in": "Zoom in",
+  "graph.out": "Zoom out",
+  "graph.hide": "Hide execution path",
+  "graph.show": "Show execution path",
   "inspector.relations": "Neighbors",
   "inspector.upstream": "Upstream",
   "inspector.downstream": "Downstream",

@@ -30,8 +30,15 @@ import {
   renderStatusPill,
 } from "./common"
 import { renderDagGraph, renderNodeList } from "./graph"
+import { inspectorLayout, type GraphControls } from "../graph-layout"
 
 export interface InspectorRenderDeps {
+  readonly windowWidth: number
+  readonly splitRatio: number
+  readonly resize: (ratio: number) => void
+  readonly graph: GraphControls
+  readonly reading: boolean
+  readonly toggleReading: () => void
   readonly controller: IolausController
   readonly icons: ModelIconRenderer
   readonly t: TranslateFn
@@ -972,6 +979,7 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
   }
 
   // Left pane: Execution path (graph/list + neighbor jumps)
+  const split = inspectorLayout(deps.windowWidth, deps.splitRatio)
   const leftPane = ui.col({ w: "full", h: "full", fill: "bg-weak" }, [
     ui.frame(
       {
@@ -1016,7 +1024,7 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
             dark,
             t,
             (id) => controller.selectNode(scope, run.runID, id),
-            { keyPrefix: `insp:${run.runID}`, availableWidth: narrow ? 360 : 380 },
+            { keyPrefix: `insp:${run.runID}`, availableWidth: Math.max(180, (narrow ? split.width : split.size) - 26), now: now(), ...deps.graph },
           )
         : renderNodeList(
             run,
@@ -1103,6 +1111,7 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
     ui.col({ w: "full", px: 16, pt: 12, pb: 8, gap: 6 }, [
       narrow
         ? ui.button({
+            key: "inspector:back-to-path",
             text: t("view.backToPath"),
             icon: "chevron-left",
             size: "small",
@@ -1220,7 +1229,7 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
     ? insp.mapOnly
       ? leftPane
       : rightPane
-    : ui.splitPane(
+    : deps.reading ? ui.col({ w: "full", grow: 1, shrink: true, minH: 0 }, [rightPane]) : ui.splitPane(
         {
           key: "inspector:split",
           dir: "horizontal",
@@ -1228,9 +1237,12 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
           grow: 1,
           shrink: true,
           minH: 0,
-          size: 380,
-          minSize: 260,
-          maxSize: 520,
+          size: split.size,
+          minSize: split.min,
+          maxSize: split.max,
+          onResize: ev => {
+            if (ev.size && Math.abs(ev.size - split.size) >= 1) deps.resize(ev.size / split.width)
+          },
         },
         [leftPane, rightPane],
       )
@@ -1289,6 +1301,11 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
             runReview ? renderReviewChip(runReview, t) : null,
           ]),
           ui.row({ gap: 8, align: "center", shrink: false }, [
+            !narrow ? ui.iconButton({
+              key: "inspector:toggle-map", icon: deps.reading ? "iolaus" : "collapse", size: "small",
+              label: t(deps.reading ? "graph.show" : "graph.hide"), help: t(deps.reading ? "graph.show" : "graph.hide"),
+              onPress: deps.toggleReading,
+            }) : null,
             !narrow
               ? ui.row({ gap: 6, align: "center", help: t("run.progressTooltip") }, [
                   ui.icon("clock", { size: 12, color: "text-weaker" }),
