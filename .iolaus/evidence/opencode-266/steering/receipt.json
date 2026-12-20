@@ -1,0 +1,427 @@
+{
+  "verdict": "PASS",
+  "cleanupErrors": [],
+  "command": "node script/qa-flow-steering.mjs /Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/opencode-266/.iolaus/evidence/opencode-266/steering",
+  "version": "opencode v2.6.6",
+  "sdk": "2.6.6",
+  "checks": [
+    {
+      "name": "owner turn ends, new turn is interactive, interruption leaves child running",
+      "verdict": "PASS"
+    },
+    {
+      "name": "request id cannot change text",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "request_id already identifies a different steering request"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "same agent/model, one supplement, stale idle/result fenced from downstream",
+      "verdict": "PASS"
+    },
+    {
+      "name": "completion notice wakes the owner",
+      "verdict": "PASS"
+    },
+    {
+      "name": "settled target",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering requires an active flow; this flow is completed"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "gate notice wakes the owner once across reload and leaves the gate human-controlled",
+      "verdict": "PASS",
+      "noticeID": "msg_94b565c88b754bdd9c5aad192c695f04"
+    },
+    {
+      "name": "gate target",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering requires a session-backed agent node, not a gate or judge"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "pending initial target",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering requires an active running node; pending is pending"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "gate rejection blocks the transitive tail, settles the flow, and wakes the owner",
+      "verdict": "PASS"
+    },
+    {
+      "name": "foreign owner",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Iolaus DAG run belongs to another session"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "sibling child cannot steer foreign flow",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Iolaus DAG run belongs to another session"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "planning owner",
+      "verdict": "PASS",
+      "receipt": {
+        "error": {
+          "type": "tool.execution",
+          "message": "[iolaus planner] Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+        },
+        "content": []
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "inherited planning role survives switch to worker",
+      "verdict": "PASS",
+      "receipt": {
+        "error": {
+          "type": "tool.execution",
+          "message": "[iolaus planning] Planning sessions cannot steer live executions; steering is delegation, not a read-only operation."
+        },
+        "content": []
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "observed native target",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering observed native subagent runs is not supported"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "judge target",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering requires a session-backed agent node, not a gate or judge"
+      },
+      "supplementalHostMessages": 1
+    },
+    {
+      "name": "authorization refusals precede supplemental host/provider admission",
+      "verdict": "PASS"
+    },
+    {
+      "name": "lost Flow acknowledgement reconciles real host id after reload without replay",
+      "verdict": "PASS",
+      "faultInjection": "sandbox-only steering receipt reset to reserved",
+      "messageID": "msg_8c4bd55592c04649827c210bc14413cd"
+    },
+    {
+      "name": "RPC cancellation queues exactly one notice without an owner wake, including across reload",
+      "verdict": "PASS"
+    },
+    {
+      "name": "steered execution cannot retry",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "steered execution cannot resume",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "cancel/admission race and reload cannot publish late result or retry supplement",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Atlas-containing flow",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering Atlas or authorized-plan flows is not supported"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "authorized-plan owner",
+      "verdict": "PASS",
+      "receipt": {
+        "error": {
+          "type": "tool.execution",
+          "message": "[iolaus atlas-orchestrator] This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
+        },
+        "content": []
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "authorized plan survives owner agent switch",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering Atlas or authorized-plan flows is not supported"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "unsteered retry allocates a fresh child and execution token",
+      "verdict": "PASS",
+      "before": {
+        "attempt": 1,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/project",
+        "identity": {
+          "agent": "visual-engineering",
+          "model": "openai/gpt-5.5",
+          "token": "<redacted-qa-attempt-1>"
+        },
+        "nodeID": "implement",
+        "sessionID": "ses_d6d3cdc91ffevU0z32LUtoY8b7",
+        "turnMessageID": "msg_dd0af4fd959ce08a0bdc241594400f869db133c2695ac7bcc037362791374dc2"
+      },
+      "after": {
+        "attempt": 2,
+        "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/project",
+        "identity": {
+          "agent": "visual-engineering",
+          "model": "openai/gpt-5.5",
+          "token": "<redacted-qa-attempt-2>"
+        },
+        "nodeID": "implement",
+        "sessionID": "ses_d6d3cd81dffeti867O3NSr30oA",
+        "turnMessageID": "msg_f1a7d46e9e3f1c7e3db4ba941372f11899897efe97949871a600e10716d76238"
+      }
+    },
+    {
+      "name": "lost notification acknowledgement reconciles stable host id and never approves gate",
+      "verdict": "PASS",
+      "messageID": "msg_7f8a6ccd34e04b7e8e65ea6b8207f64a",
+      "faultInjection": "sandbox-only notice state reset to reserved"
+    },
+    {
+      "name": "direct-child API typing does not change identity; screenshot trigger not reproduced",
+      "verdict": "PASS"
+    },
+    {
+      "name": "explicit child agent drift fails closed before supplemental admission and is not silently repaired",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Execution identity drift for implement: agent expected visual-engineering, got sisyphus. The session was not changed."
+      }
+    },
+    {
+      "name": "running child before initial host admission",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering is unavailable before initial prompt admission or for legacy unpinned executions"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "pre-initial refusal does not enter host context",
+      "verdict": "PASS",
+      "sessionID": "ses_d6d3cc90fffedzDFzIwU4tEP2q",
+      "faultInjection": "pause before initial prompt on sandbox plugin copy"
+    },
+    {
+      "name": "starting execution",
+      "verdict": "PASS",
+      "receipt": {
+        "error": "Steering requires an active running node; starting-pause is starting"
+      },
+      "supplementalHostMessages": 3
+    },
+    {
+      "name": "cancel/retry fences late-created attempt before prompting",
+      "verdict": "PASS",
+      "lateID": "ses_d6d3cc40cffe0ld1Hl5RV6rKTp",
+      "faultInjection": "pause after native child creation but before runner ref publication"
+    },
+    {
+      "name": "accepted supplement while old result captured at idle fences downstream",
+      "verdict": "PASS",
+      "faultInjection": "pause after real host context capture before returning old result"
+    },
+    {
+      "name": "concurrent RPC cancellation serializes behind owner-mediated host admission",
+      "verdict": "PASS",
+      "receipt": {
+        "createdAt": 1797758601988,
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "<redacted-qa-3>"
+          },
+          "nodeID": "cancel-pause",
+          "sessionID": "ses_d6d3cb71ffferqv4NEZMpvodpO",
+          "turnMessageID": "msg_07f195a720e485ff54e75bdfe1c97ce07b51b9d2d97c13ceba641f18a7f3fe0f"
+        },
+        "generation": 1,
+        "messageID": "msg_710662b4e74a4711a627c1bfdbdea78a",
+        "nodeID": "cancel-pause",
+        "requestID": "concurrent-request",
+        "revision": 1,
+        "runID": "d00ba396-6eab-473d-aa70-fd5596f0aee1",
+        "state": "admitted",
+        "text": "QA_SUPPLEMENT Fontsource",
+        "receipt": {
+          "messageID": "msg_710662b4e74a4711a627c1bfdbdea78a"
+        }
+      },
+      "faultInjection": "pause immediately before native synthetic admission on sandbox plugin copy"
+    },
+    {
+      "name": "owner-before: owner tool interruption preserves admission and result tracking in the same controller",
+      "verdict": "PASS",
+      "runID": "5cc46faa-b8f8-4f85-aa4a-2bbd6ab89456",
+      "request": {
+        "createdAt": 1797758602805,
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "<redacted-qa-4>"
+          },
+          "nodeID": "owner-before",
+          "sessionID": "ses_d6d3cb3eaffeY4PFil11DznmIN",
+          "turnMessageID": "msg_ed60a8f16a3bfde914e65dd93b93fd54159e366c73c53228afc74e6046f7e94b"
+        },
+        "generation": 1,
+        "messageID": "msg_6067314ff60847ce9828c7df928a2211",
+        "nodeID": "owner-before",
+        "receipt": {
+          "messageID": "msg_6067314ff60847ce9828c7df928a2211"
+        },
+        "requestID": "owner-before",
+        "revision": 1,
+        "runID": "5cc46faa-b8f8-4f85-aa4a-2bbd6ab89456",
+        "state": "delivered",
+        "text": "QA_SUPPLEMENT Fontsource"
+      },
+      "faultInjection": "pause before native synthetic admission"
+    },
+    {
+      "name": "owner-after: owner tool interruption preserves admission and result tracking in the same controller",
+      "verdict": "PASS",
+      "runID": "7afcb95b-c487-415d-89a2-23673fac3fb1",
+      "request": {
+        "createdAt": 1797758603640,
+        "execution": {
+          "attempt": 1,
+          "directory": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/project",
+          "identity": {
+            "agent": "visual-engineering",
+            "model": "openai/gpt-5.5",
+            "token": "<redacted-qa-5>"
+          },
+          "nodeID": "owner-after",
+          "sessionID": "ses_d6d3cb0adffes1KBLK6kXEkM7e",
+          "turnMessageID": "msg_ca4fa74d609db490544e056b0700f2ff4065f45b5702c60ee42e08046dc7ff97"
+        },
+        "generation": 1,
+        "messageID": "msg_256eff504b904e72a9dc8a1c9a07c668",
+        "nodeID": "owner-after",
+        "receipt": {
+          "messageID": "msg_256eff504b904e72a9dc8a1c9a07c668"
+        },
+        "requestID": "owner-after",
+        "revision": 1,
+        "runID": "7afcb95b-c487-415d-89a2-23673fac3fb1",
+        "state": "delivered",
+        "text": "QA_SUPPLEMENT Fontsource"
+      },
+      "faultInjection": "pause after native synthetic admission before returning receipt"
+    },
+    {
+      "name": "isolated live host only opened sandbox databases",
+      "verdict": "PASS",
+      "databasePaths": [
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-shm",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+        "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "isolation": {
+    "env": {
+      "PATH": "/Users/Bryan/.qoder-cn/entry:/opt/zerobrew/bin:/Users/Bryan/.sdkman/candidates/maven/current/bin:/Users/Bryan/.sdkman/candidates/java/current/bin:/Users/Bryan/.sdkman/candidates/gradle/current/bin:/Users/Bryan/.local/state/fnm_multishells/53385_1797757577720/bin:/Users/Bryan/Library/pnpm/bin:/opt/homebrew/share/google-cloud-sdk/bin:/opt/homebrew/opt/libpq/bin:/Users/Bryan/.local/bin:/Users/Bryan/.bun/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/usr/local/share/dotnet:~/.dotnet/tools:/opt/homebrew/bin:/opt/zerobrew/bin:/opt/zerobrew/prefix/bin:/Users/Bryan/.cargo/bin:/Users/Bryan/Library/Application Support/JetBrains/Toolbox/scripts:/Applications/Obsidian.app/Contents/MacOS:/Users/Bryan/.orbstack/bin:/opt/homebrew/bin",
+      "HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home",
+      "USERPROFILE": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home",
+      "TMPDIR": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy",
+      "IOLAUS_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus",
+      "IOLAUS_TRACE": "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/opencode-266/.iolaus/evidence/opencode-266/steering/trace.ndjson",
+      "XDG_CONFIG_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/config",
+      "XDG_DATA_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data",
+      "XDG_CACHE_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/cache",
+      "XDG_STATE_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/state",
+      "OPENCODE_TEST_HOME": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home",
+      "OPENCODE_DISABLE_AUTOUPDATE": "1",
+      "OPENCODE_DISABLE_MODELS_FETCH": "1"
+    },
+    "databasePaths": [
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/data/opencode/opencode.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-shm",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db",
+      "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-steering-qa-V2q5Cy/home/.iolaus/iolaus.db-wal"
+    ],
+    "before": {
+      "/Users/Bryan/.iolaus/iolaus.json": "cfddb6090b631f4fe4b990a85f20904ce1a05e4078a7a0fc90d2f5341e6f2800",
+      "/Users/Bryan/.config/opencode/opencode.json": "ed9e19e278187defa6d1d27ee4964a017a7fc5b0b918b3b18ab1e1e0a7befdc9",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent"
+    },
+    "after": {
+      "/Users/Bryan/.iolaus/iolaus.json": "cfddb6090b631f4fe4b990a85f20904ce1a05e4078a7a0fc90d2f5341e6f2800",
+      "/Users/Bryan/.config/opencode/opencode.json": "ed9e19e278187defa6d1d27ee4964a017a7fc5b0b918b3b18ab1e1e0a7befdc9",
+      "/Users/Bryan/.config/opencode/opencode.jsonc": "absent"
+    }
+  },
+  "cleanup": {
+    "sandboxRemoved": true,
+    "processGone": true,
+    "mockClosed": true
+  },
+  "limitations": [
+    "No screenshot/direct-child TUI typing reproduced; API sessions only.",
+    "Initial admission, late creation, idle capture, and owner interruption races use deterministic pauses in the isolated plugin copy; other scenarios run the unmodified build.",
+    "Lost-ack simulation resets only isolated Flow receipts after actual host admission; it is not a network-loss experiment."
+  ]
+}

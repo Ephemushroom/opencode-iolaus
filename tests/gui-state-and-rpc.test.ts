@@ -7,7 +7,7 @@ import {
   type RpcResponse,
   type RpcTransport,
 } from "../gui/rpc"
-import { createIolausController, scopeKey } from "../gui/state"
+import { createIolausController, scopeKey, syncServerConnections } from "../gui/state"
 import type { DagListView, DagView, DagViewRun, ScopeTarget } from "../gui/types"
 
 function deferred<T>() {
@@ -63,6 +63,129 @@ function makeRun(id: string, overrides: Partial<DagViewRun> = {}): DagViewRun {
 }
 
 describe("GUI RPC client, state isolation, races, and nativeGatePending", () => {
+  test("connection changes follow keyed health even with no route; active reads recover without a reconnect event", async () => {
+    const a = { server: "a", directory: "/same", sessionId: "ses_same" }
+    const b = { ...a, server: "b" }
+    let active: ScopeTarget | undefined = b
+    let fail = false
+    let healthy = true
+    const servers = {
+      List: () => [a, b].map(s => ({ key: s.server, state: "ready" })),
+      Health: (key: string) => ({ healthy: key !== a.server || healthy }),
+    }
+    const rpc = createIolausRpcClient({
+      IsLive: () => true,
+      async RpcAsync(_, method) {
+        if (fail) return { ok: false, status: 0, text: "offline" }
+        const json = method === "homeRepo" ? { repositories: [] } : { total: 1, runs: [makeRun("r")] }
+        return { ok: true, status: 200, text: "", json }
+      },
+    })
+    const c = createIolausController({ rpc, onChange() {}, isServerLive: () => true, isScopeActive: s => s.server === active?.server })
+    await c.refreshDetail(b, "r")
+    const run = c.getResolvedRun(b, "r")!
+    expect(c.beginGateDecision(b, run, run.nodes[1]!, "approve")).toBe(true)
+    healthy = false
+    syncServerConnections(servers, c)
+    expect(c.getInspector().confirm?.scope).toEqual(b)
+    expect(c.isOffline(b)).toBe(false)
+    expect(c.isOffline(a)).toBe(true)
+    active = undefined
+    c.handleRouteChanged(active)
+    healthy = true
+    syncServerConnections(servers, c)
+    expect(c.isOffline(a)).toBe(false)
+    active = a
+    fail = true
+    await c.refreshDetail(a, "r")
+    expect(c.isOffline(a)).toBe(true)
+    fail = false
+    await c.refreshDetail(a, "r")
+    expect(c.isOffline(a)).toBe(false)
+    const fresh = c.getResolvedRun(a, "r")!
+    expect(c.beginGateDecision(a, fresh, fresh.nodes[1]!, "approve")).toBe(true)
+    c.setConnected(false, "a")
+    await c.refreshHomeRepo(a)
+    expect(c.isOffline(a)).toBe(false)
+    expect(c.getScope(a).homeRepoStatus).toBe("ready")
+    expect(c.beginGateDecision(a, fresh, fresh.nodes[1]!, "approve")).toBe(false)
+    c.dispose()
+  })
+
+  test("same IDs on two servers: remote approval stays pinned across switch, delayed events and reconnect", async () => {
+    const local = { directory: "/same", sessionId: "ses_same", server: "local" }
+    const remote = { ...local, server: "remote:1" }
+    let active = remote
+    const pending = deferred<RpcResponse>()
+    const actions: unknown[] = []
+    const response = (name: string) => ({ ok: true, status: 200, text: "", json: { total: 1, runs: [makeRun("r", { name })] } })
+    let failRemote = false
+    const rpc = createIolausRpcClient({
+      IsLive: () => true,
+      async RpcAsync(_, method, input, options) {
+        if (method === "action") {
+          actions.push({ options, input })
+          return pending.promise
+        }
+        if (failRemote && options?.server === remote.server) return { ok: false, status: 0, text: "offline" }
+        return response(options!.server!)
+      },
+    })
+    const c = createIolausController({ rpc, onChange() {}, isServerLive: () => true, isScopeActive: s => s.server === active.server })
+    const begin = (scope: ScopeTarget) => {
+      const run = c.getResolvedRun(scope, "r")!
+      return c.beginGateDecision(scope, run, run.nodes[1]!, "approve")
+    }
+    await c.refreshList(remote)
+    await c.refreshDetail(remote, "r")
+    expect(begin(remote)).toBe(true)
+    const result = c.submitGateDecision("remote only")
+    expect(actions).toEqual([{ options: { server: remote.server, directory: "/same" }, input: {
+      sessionID: local.sessionId, action: "approve", generation: 2, runID: "r", nodeID: "accept", attempt: 1, note: "remote only",
+    } }])
+    active = local
+    c.handleRouteChanged(local)
+    await c.refreshList(local)
+    await c.refreshDetail(local, "r")
+    expect(begin(local)).toBe(true)
+    failRemote = true
+    await c.refreshDetail(remote, "r")
+    expect(c.isOffline(remote)).toBe(true)
+    expect(c.isOffline(local)).toBe(false)
+    c.setConnected(false, remote.server)
+    c.handleServerEvent({ kind: "hostPromptChanged", server: remote.server, sessionID: local.sessionId })
+    pending.resolve(response("old response"))
+    expect((await result).scopeChanged).toBe(true)
+    await Bun.sleep(175)
+    expect(c.getInspector().confirm?.scope).toEqual(local)
+    expect(c.getResolvedRun(local)?.name).toBe("local")
+    expect(c.getResolvedRun(remote)?.name).toBe(remote.server)
+    active = remote
+    c.handleRouteChanged(remote)
+    expect(begin(remote)).toBe(false)
+    failRemote = false
+    c.setConnected(true, remote.server)
+    expect(begin(remote)).toBe(false)
+    await Bun.sleep(0)
+    expect(begin(remote)).toBe(true)
+    c.setConnected(false, remote.server)
+    active = local
+    c.handleRouteChanged(local)
+    await c.refreshList(remote)
+    expect(c.isOffline(remote)).toBe(true)
+    active = remote
+    c.handleRouteChanged(remote)
+    // Reconnection happened while the window was on local, without a signal.
+    await c.refreshList(remote)
+    await c.refreshDetail(remote, "r")
+    expect(begin(remote)).toBe(true)
+    c.handleServerEvent({ kind: "hostPromptChanged", server: remote.server, sessionID: remote.sessionId })
+    expect(c.getInspector().confirm).toBeNull()
+    expect((await c.submitGateDecision()).ok).toBe(false)
+    expect(actions).toHaveLength(1)
+    c.dispose()
+  })
+
   test("unwrapRpcPayload handles both { output } envelope and direct result", () => {
     const direct: DagView = { total: 1, runs: [makeRun("r1")] }
     expect(unwrapRpcPayload<DagView>(direct)).toEqual(direct)
@@ -158,12 +281,12 @@ describe("GUI RPC client, state isolation, races, and nativeGatePending", () => 
     }
     const c = createIolausController({ rpc: createIolausRpcClient(transport), onChange() {}, isServerLive: () => true })
     const read = c.refreshList(scope)
-    c.setConnected(false)
+    c.setConnected(false, scope.server)
     pending.resolve({ ok: true, status: 200, text: "", json: { total: 1, runs: [makeRun("old")] } })
     await read
-    expect(c.isOffline()).toBe(true)
+    expect(c.isOffline(scope)).toBe(true)
     expect(c.getScope(scope).runs).toHaveLength(0)
-    c.setConnected(true)
+    c.setConnected(true, scope.server)
     await c.refreshDetail(scope, "wanted")
     expect(c.getScope(scope).detailByRunId.size).toBe(0)
     expect(c.getResolvedRun(scope, "wanted")).toBeUndefined()
@@ -325,8 +448,8 @@ describe("GUI RPC client, state isolation, races, and nativeGatePending", () => 
     // Switch back to scopeA, start confirm, then simulate disconnect
     activeScope = scopeA
     expect(controller.beginGateDecision(scopeA, run, gate, "approve")).toBe(true)
-    controller.setConnected(false)
-    expect(controller.isOffline()).toBe(true)
+    controller.setConnected(false, scopeA.server)
+    expect(controller.isOffline(scopeA)).toBe(true)
     expect(controller.getScope(scopeA).stale).toBe(true)
     expect(controller.getInspector().confirm).toBeNull()
     expect(controller.beginGateDecision(scopeA, run, gate, "approve")).toBe(false)
@@ -334,8 +457,8 @@ describe("GUI RPC client, state isolation, races, and nativeGatePending", () => 
 
     // Reconnect reconciles visible scope
     controller.setPanelVisible(scopeA, true)
-    controller.setConnected(true)
-    expect(controller.isOffline()).toBe(false)
+    controller.setConnected(true, scopeA.server)
+    expect(controller.isOffline(scopeA)).toBe(false)
     controller.dispose()
   })
 

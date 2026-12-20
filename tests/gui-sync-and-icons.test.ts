@@ -100,7 +100,7 @@ describe("GUI manifest, assets, icons, and i18n", () => {
     expect(resolveGuiModelFamily("")).toBeUndefined()
   })
 
-  test("gui/plugin.toml conforms to Desktop 2.6.4 contract 1.22 schema and minimal capabilities", () => {
+  test("gui/plugin.toml conforms to the installed GUI schema, contract 1.22 and minimal capabilities", () => {
     const schema = JSON.parse(
       readFileSync(resolve(root, "node_modules/@opencode/plugin/gui-experimental/plugin.schema.json"), "utf8"),
     ) as {

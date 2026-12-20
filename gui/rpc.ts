@@ -236,7 +236,7 @@ export interface ParsedIolausEvent {
 }
 
 export function parseIolausServerEvent(event: RpcServerEvent<unknown>): ParsedIolausEvent | undefined {
-  if (!event.type.startsWith(IOLAUS_EVENT_PREFIX)) return undefined
+  if (!event.type.startsWith(IOLAUS_EVENT_PREFIX) || !event.serverId || (event.server && event.server !== event.serverId)) return undefined
   const suffix = event.type.slice(IOLAUS_EVENT_PREFIX.length)
   if (suffix !== "updated" && suffix !== "hostPromptChanged" && suffix !== "homeRepoChanged") {
     return undefined
@@ -246,7 +246,7 @@ export function parseIolausServerEvent(event: RpcServerEvent<unknown>): ParsedIo
     : {}
   return {
     kind: suffix,
-    server: event.server || event.serverId || "local",
+    server: event.serverId,
     ...(event.directory ? { directory: event.directory } : {}),
     ...(typeof data.sessionID === "string" ? { sessionID: data.sessionID } : {}),
     ...(typeof data.runID === "string" ? { runID: data.runID } : {}),

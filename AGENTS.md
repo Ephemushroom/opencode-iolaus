@@ -958,6 +958,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 
 ## Verification
 
+For GUI changes, run `node script/qa-desktop.mjs --web` after building (OpenCode 2.6.6+, Desktop, agent-browser and an English Web UI). It checks inline file delivery and revision caching, renders those files via Desktop `--plugin-dir`, then tests actual package discovery in an isolated Web session. The Desktop driver alone does not verify remote discovery. Keep RPC, event, cached detail and approval targets scoped by server, directory and session.
+
+For host updates, `qa-flow-communication.mjs` restarts only its own isolated service to check quiet notices and pending gates. `qa-owner-rescue.mjs` checks the host's two empty-stop continuations before lane fallback. Pass each script a fresh `.iolaus/evidence/<topic>/<case>` directory with the topic directory already created.
+
 Use Bun: `bun install --frozen-lockfile`, `bun run typecheck`, `bun run check:package`, `bun test`, then `bun pm pack --dry-run`. Verify routing, registration, native contracts and release integrity, not authored prose wording/order/length. For release sign-off, unpack a real `bun pm pack` tarball outside the repository and import `dist/prompts.js` without workspace packages or `node_modules`; remove the tarball and temporary directory afterwards.
 
 Runtime changes require real OpenCode sessions in isolated HOME/XDG sandboxes against the final build. Retain compact receipts under `.iolaus/evidence/`: host version, build hashes, commands, positive/negative verdicts, isolation and process cleanup. The final refactor index is `.iolaus/evidence/modular-refactor/README.md`; older directories retain historical host behavior. Use `qa-live.mjs`, `qa-prompt-lanes.mjs --compact`, `qa-roles.mjs`, both TUI drivers, and the communication, steering, recovery, rescue and subagent-batch drivers for full sign-off. Report failures explicitly; stop only QA-owned processes and preserve unrelated user sessions.

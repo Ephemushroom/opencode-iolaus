@@ -36,6 +36,7 @@ export interface ScopeState {
   loadingOlder: boolean
   error?: string
   stale: boolean
+  unreachable?: boolean
   listRevision: number
   detailByRunId: Map<string, DagViewRun>
   detailRevisionByRunId: Map<string, number>
@@ -99,7 +100,7 @@ function createEmptyScopeState(scope: ScopeTarget, defaults: HotPluginState): Sc
   const selectedNodeByRun = new Map<string, string>()
   if (defaults.selectedNodeByRun) {
     for (const [runID, nodeID] of Object.entries(defaults.selectedNodeByRun)) {
-      selectedNodeByRun.set(runID, nodeID)
+      if (runID.startsWith(`${key}\n`)) selectedNodeByRun.set(runID.slice(key.length + 1), nodeID)
     }
   }
   return {
@@ -129,7 +130,7 @@ function createEmptyScopeState(scope: ScopeTarget, defaults: HotPluginState): Sc
 }
 
 export interface IolausController {
-  readonly isOffline: () => boolean
+  readonly isOffline: (scope: ScopeTarget) => boolean
   readonly getScope: (scope: ScopeTarget) => ScopeState
   readonly getInspector: () => InspectorState
   readonly getWorktreeModal: () => WorktreeModalState
@@ -169,11 +170,24 @@ export interface IolausController {
   readonly openWorktreeModal: (scope: ScopeTarget, rowId: string) => void
   readonly closeWorktreeModal: () => void
   readonly handleServerEvent: (event: ParsedIolausEvent) => void
-  readonly setConnected: (connected: boolean) => void
+  readonly setConnected: (connected: boolean, server: string) => void
   readonly handleRouteChanged: (activeScope: ScopeTarget | undefined) => void
   readonly saveHotState: () => HotPluginState
   readonly loadHotState: (state: HotPluginState) => void
   readonly dispose: () => void
+}
+
+// Server.Connected has no source key. Treat it only as a request to reread
+// keyed state, even if the window switched servers or is currently on Home.
+export function syncServerConnections(servers: {
+  List(): readonly { key: string; state: string }[]
+  Health(key: string): { checking?: boolean; healthy: boolean; incompatible?: boolean } | null
+}, controller: Pick<IolausController, "setConnected">): void {
+  for (const { key, state } of servers.List()) {
+    const health = servers.Health(key)
+    if (state !== "ready" || health?.incompatible) controller.setConnected(false, key)
+    else if (!health?.checking) controller.setConnected(health?.healthy ?? true, key)
+  }
 }
 
 export function createIolausController(deps: ControllerDeps): IolausController {
@@ -182,7 +196,18 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   const pendingEventRunIds = new Map<string, Set<string>>()
   let copyTimer: ReturnType<typeof setTimeout> | undefined
   let hotDefaults: HotPluginState = {}
-  let offline = !deps.isServerLive()
+  const disconnected = new Set<string>()
+  let submission: GateDecisionTarget | undefined
+  function isOffline(scope: ScopeTarget): boolean {
+    return disconnected.has(scope.server) || !!getScope(scope).unreachable || !deps.isServerLive()
+  }
+  function canRead(scope: ScopeTarget): boolean {
+    return !disposed && (!disconnected.has(scope.server) || deps.isScopeActive?.(scope) === true)
+  }
+  function markReachable(state: ScopeState): void {
+    disconnected.delete(state.scope.server)
+    state.unreachable = false
+  }
   let disposed = false
   const coalesceMs = deps.coalesceMs ?? 120
 
@@ -286,7 +311,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   }
 
   async function refreshDetail(scope: ScopeTarget, runID: string): Promise<void> {
-    if (disposed || !runID) return
+    if (!runID || !canRead(scope)) return
     const state = getScope(scope)
     const rev = (state.detailRevisionByRunId.get(runID) ?? 0) + 1
     state.detailRevisionByRunId.set(runID, rev)
@@ -300,31 +325,33 @@ export function createIolausController(deps: ControllerDeps): IolausController {
 
     if (!res.ok) {
       state.detailErrorByRunId.set(runID, res.message)
-      if (inspector.confirm?.runID === runID) inspector.confirm = null
+      if (inspector.confirm?.runID === runID && scopeKey(inspector.confirm.scope) === scopeKey(scope)) inspector.confirm = null
       if (res.status === 0) {
-        offline = true
-        state.stale = true
+        invalidate(state, true)
       }
       emit()
       return
     }
 
-    offline = false
+    markReachable(state)
     state.total = res.data.total
     if (res.data.homeRepo) state.homeRepo = res.data.homeRepo
     const detailedRun = res.data.runs.find((item) => item.runID === runID)
     if (detailedRun) {
+      // Invalidation dropped every previous detail. Only this fresh run can
+      // authorize its own gates, even when the list has not reloaded yet.
+      state.stale = false
       cacheDetail(state, detailedRun)
     } else {
       state.detailByRunId.delete(runID)
-      if (inspector.confirm?.runID === runID) inspector.confirm = null
+      if (inspector.confirm?.runID === runID && scopeKey(inspector.confirm.scope) === scopeKey(scope)) inspector.confirm = null
       state.detailErrorByRunId.set(runID, "Run not found")
     }
     emit()
   }
 
   async function refreshList(scope: ScopeTarget, opts?: { readonly force?: boolean }): Promise<void> {
-    if (disposed) return
+    if (!canRead(scope)) return
     const state = getScope(scope)
     if (state.loadingOlder && !opts?.force) return
     state.loadingOlder = false
@@ -339,8 +366,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     if (disposed || state.listRevision !== rev) return
     if (!firstRes.ok) {
       if (firstRes.status === 0) {
-        offline = true
-        state.stale = true
+        invalidate(state, true)
       }
       state.error = firstRes.message
       if (state.status !== "ready") state.status = "error"
@@ -348,7 +374,6 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       return
     }
 
-    offline = false
     let runs = [...firstRes.data.runs]
     let cursor = firstRes.data.nextCursor
     let loadedPages = 1
@@ -367,6 +392,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     }
 
     if (disposed || state.listRevision !== rev) return
+    markReachable(state)
     state.status = "ready"
     state.runs = runs
     state.total = total
@@ -379,6 +405,8 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     // If Worktrees tab was active but this scope is not a Home Repo, fall back cleanly to Flows.
     if (state.tab === "worktrees" && (homeRepo?.references ?? 0) === 0) {
       state.tab = "flows"
+    } else if (state.tab === "worktrees" && state.homeRepoStatus === "idle" && !state.homeRepoRefreshing) {
+      void refreshHomeRepo(scope, { force: true })
     }
 
     // Keep selected run if still valid; otherwise select preferred active Flow.
@@ -406,7 +434,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   }
 
   async function loadOlder(scope: ScopeTarget): Promise<void> {
-    if (disposed) return
+    if (!canRead(scope)) return
     const state = getScope(scope)
     const cursor = state.nextCursor
     if (!cursor || state.loadingOlder) return
@@ -421,13 +449,12 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     if (!res.ok) {
       state.error = res.message
       if (res.status === 0) {
-        offline = true
-        state.stale = true
+        invalidate(state, true)
       }
       emit()
       return
     }
-    offline = false
+    markReachable(state)
     state.runs = mergeRunPages(state.runs, res.data.runs)
     state.total = res.data.total
     state.nextCursor = res.data.nextCursor
@@ -437,7 +464,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   }
 
   async function refreshHomeRepo(scope: ScopeTarget, opts?: { readonly force?: boolean }): Promise<void> {
-    if (disposed) return
+    if (!canRead(scope)) return
     const state = getScope(scope)
     const rev = ++state.homeRepoRevision
     const hadView = Boolean(state.homeRepoView)
@@ -472,8 +499,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     state.homeRepoRefreshing = false
     if (!fullRes.ok) {
       if (fullRes.status === 0) {
-        offline = true
-        state.stale = true
+        invalidate(state, true)
       }
       state.homeRepoError = fullRes.message
       if (!state.homeRepoView) state.homeRepoStatus = "error"
@@ -481,7 +507,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       return
     }
 
-    offline = false
+    markReachable(state)
     state.homeRepoStatus = "ready"
     state.homeRepoView = fullRes.data
     state.homeRepoPreview = false
@@ -672,11 +698,11 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   ): boolean {
     const state = getScope(scope)
     if (
-      offline ||
+      isOffline(scope) ||
       state.stale ||
       run.observed ||
       state.detailErrorByRunId.has(run.runID) ||
-      !state.detailByRunId.has(run.runID) ||
+      state.detailByRunId.get(run.runID) !== run || !run.nodes.includes(node) ||
       node.status !== "waiting_approval" ||
       node.nativeGatePending === true
     ) {
@@ -714,7 +740,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     const target = inspector.confirm
     if (!target || disposed) return { ok: false, message: "No pending confirmation" }
     const state = getScope(target.scope)
-    if (offline || !deps.isServerLive() || state.stale) {
+    if (isOffline(target.scope) || state.stale) {
       inspector.confirm = null
       inspector.actionError = "Offline or stale state"
       emit()
@@ -741,6 +767,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       return { ok: false, message: "Submission already in flight" }
     }
 
+    submission = target
     inspector.submittingKey = dedupKey
     inspector.actionError = undefined
     emit()
@@ -755,7 +782,13 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     })
 
     if (disposed) return { ok: false }
+    if (submission !== target) return { ok: false, scopeChanged: true }
+    submission = undefined
     inspector.submittingKey = null
+    if (inspector.confirm !== target || scopes.get(scopeKey(target.scope)) !== state) {
+      emit()
+      return { ok: false, scopeChanged: true }
+    }
     if (deps.isScopeActive && !deps.isScopeActive(target.scope)) {
       state.stale = true
       emit()
@@ -766,8 +799,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     if (!res.ok) {
       inspector.actionError = res.message
       if (res.status === 0) {
-        offline = true
-        state.stale = true
+        invalidate(state, true)
       }
       emit()
       // Always refresh from server on rejection/stale/conflict instead of retrying!
@@ -778,8 +810,6 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       return { ok: false, stale: res.stale, message: res.message }
     }
 
-    offline = false
-    state.stale = false
     state.total = res.data.total
     if (res.data.homeRepo) state.homeRepo = res.data.homeRepo
     const updatedRun = res.data.runs.find((item) => item.runID === target.runID)
@@ -837,7 +867,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       coalesceTimers.delete(key)
       const affectedRuns = pendingEventRunIds.get(key)
       pendingEventRunIds.delete(key)
-      if (disposed) return
+      if (disposed || scopes.get(key) !== state || disconnected.has(state.scope.server)) return
       const inspectorMatches = inspector.open && inspector.scope && scopeKey(inspector.scope) === key
       if (!state.panelVisible && !inspectorMatches) {
         state.stale = true
@@ -859,7 +889,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   }
 
   function handleServerEvent(event: ParsedIolausEvent): void {
-    if (disposed) return
+    if (disposed || disconnected.has(event.server)) return
     for (const state of scopes.values()) {
       if ((state.scope.server || "local") !== event.server) continue
       if (event.kind === "homeRepoChanged") {
@@ -876,40 +906,59 @@ export function createIolausController(deps: ControllerDeps): IolausController {
       if (event.directory && event.directory !== state.scope.directory) continue
       // A native form can be dismissed without a DAG write, so updatedAt is
       // unchanged and a list refresh on its own would leave the gate locked.
-      scheduleCoalescedRefresh(state, event.runID ?? (event.kind === "hostPromptChanged" ? state.selectedRunId : undefined), false)
+      const runID = event.runID ?? state.selectedRunId
+      if (runID && state.detailByRunId.get(runID)?.nodes.some(node => node.status === "waiting_approval")) {
+        state.detailByRunId.delete(runID)
+        state.detailRevisionByRunId.set(runID, (state.detailRevisionByRunId.get(runID) ?? 0) + 1)
+        if (!submission && inspector.confirm?.runID === runID && scopeKey(inspector.confirm.scope) === scopeKey(state.scope)) {
+          inspector.confirm = null
+          emit()
+        }
+      }
+      scheduleCoalescedRefresh(state, runID, false)
     }
   }
 
-  function setConnected(connected: boolean): void {
+  function invalidate(state: ScopeState, unreachable = false): void {
+    const key = scopeKey(state.scope)
+    if (unreachable) state.unreachable = true
+    state.stale = true
+    state.listRevision++
+    state.homeRepoRevision++
+    state.homeRepoRefreshing = false
+    state.homeRepoStatus = "idle"
+    state.loadingOlder = false
+    state.detailLoadingRunId = undefined
+    state.detailByRunId.clear()
+    for (const [id, revision] of state.detailRevisionByRunId) state.detailRevisionByRunId.set(id, revision + 1)
+    const timer = coalesceTimers.get(key)
+    if (timer !== undefined) clearTimeout(timer)
+    coalesceTimers.delete(key)
+    pendingEventRunIds.delete(key)
+    if (inspector.confirm && scopeKey(inspector.confirm.scope) === key) inspector.confirm = null
+    if (submission && scopeKey(submission.scope) === key) {
+      submission = undefined
+      inspector.submittingKey = null
+    }
+  }
+
+  function setConnected(connected: boolean, server: string): void {
     if (disposed) return
-    const wasOffline = offline
-    offline = !connected
+    const wasOffline = disconnected.has(server)
+    if (connected === !wasOffline) return
     if (!connected) {
-      for (const state of scopes.values()) {
-        state.stale = true
-        state.listRevision++
-        state.homeRepoRevision++
-        state.loadingOlder = false
-        state.detailLoadingRunId = undefined
-        for (const [id, revision] of state.detailRevisionByRunId) state.detailRevisionByRunId.set(id, revision + 1)
-      }
-      inspector.confirm = null
+      disconnected.add(server)
+      for (const state of scopes.values()) if (state.scope.server === server) invalidate(state)
       emit()
       return
     }
+    disconnected.delete(server)
     emit()
-    if (wasOffline) {
-      for (const state of scopes.values()) {
-        const inspectorMatches =
-          inspector.open && inspector.scope && scopeKey(inspector.scope) === scopeKey(state.scope)
-        if (state.panelVisible || inspectorMatches) {
-          void refreshList(state.scope, { force: true })
-          if (state.tab === "worktrees" && (state.homeRepo?.references ?? 0) > 0) {
-            void refreshHomeRepo(state.scope, { force: true })
-          }
-        } else {
-          state.stale = true
-        }
+    for (const state of scopes.values()) {
+      if (state.scope.server !== server) continue
+      const inspectorMatches = inspector.open && inspector.scope && scopeKey(inspector.scope) === scopeKey(state.scope)
+      if (state.panelVisible || inspectorMatches || deps.isScopeActive?.(state.scope)) {
+        void refreshList(state.scope, { force: true })
       }
     }
   }
@@ -917,17 +966,13 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   function handleRouteChanged(activeScope: ScopeTarget | undefined): void {
     if (disposed) return
     const key = activeScope && scopeKey(activeScope)
+    for (const [id, state] of scopes) {
+      if (id === key) continue
+      invalidate(state)
+      state.panelVisible = false
+    }
     if (inspector.open && inspector.scope && scopeKey(inspector.scope) !== key) closeInspector()
     if (worktreeModal.open && worktreeModal.scope && scopeKey(worktreeModal.scope) !== key) closeWorktreeModal()
-    for (const [id, state] of scopes) if (id !== key) state.panelVisible = false
-    if (inspector.confirm) {
-      const stillMatches = Boolean(activeScope && scopeKey(activeScope) === scopeKey(inspector.confirm.scope))
-      if (!stillMatches) {
-        inspector.confirm = null
-        inspector.actionError = undefined
-        emit()
-      }
-    }
   }
 
   function saveHotState(): HotPluginState {
@@ -939,7 +984,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
     for (const [key, state] of scopes) {
       if (state.selectedRunId) selectedRunByScope[key] = state.selectedRunId
       for (const [runID, nodeID] of state.selectedNodeByRun) {
-        selectedNodeByRun[runID] = nodeID
+        selectedNodeByRun[`${key}\n${runID}`] = nodeID
       }
       if (state.panelVisible) {
         tab = state.tab
@@ -980,7 +1025,7 @@ export function createIolausController(deps: ControllerDeps): IolausController {
   }
 
   return {
-    isOffline: () => offline,
+    isOffline,
     getScope,
     getInspector: () => inspector,
     getWorktreeModal: () => worktreeModal,
