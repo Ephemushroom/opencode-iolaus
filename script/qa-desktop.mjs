@@ -4,14 +4,14 @@ import assert from "node:assert/strict"
 import { spawn, execFileSync } from "node:child_process"
 import { once } from "node:events"
 import { createHash } from "node:crypto"
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { flowCommand } from "./qa-flow-command.mjs"
 
 const root = resolve(import.meta.dirname, "..")
-const source = realpathSync(process.argv[2] ?? join(root, "dist"))
+const source = realpathSync(process.argv.slice(2).find(arg => arg !== "--web") ?? join(root, "dist"))
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const desktop = process.env.QA_DESKTOP_BIN ?? "/Applications/OpenCode.app/Contents/MacOS/OpenCode"
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-desktop-")))
@@ -104,7 +104,7 @@ try {
     if (!response.ok) throw Error(`${response.status}: ${value.slice(0, 240)}`)
     return value && JSON.parse(value)
   }
-  const sessionID = (await api("/api/session", { agent: "build", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
+  const sessionID = (await api("/api/session", { title: "Iolaus QA owner", agent: "build", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
   const location = `location[directory]=${encodeURIComponent(project)}`
   const info = await until(async () => (await api(`/api/plugin?${location}`)).data.find(p => p.id === "iolaus" && p.state.status === "active"), "Plugin inactive")
   for (const part of ["server", "tui", "gui"]) assert.ok(info.features[part], `Missing ${part}`)
@@ -113,6 +113,23 @@ try {
   receipt.checks.push("server, TUI and GUI discovered")
   receipt.manifest = gui.revision
   receipt.server = createHash("sha256").update(readFileSync(join(gui.directory, "../index.js"))).digest("hex")
+  const bundlePath = `/api/plugin/gui?id=iolaus&include=files&${location}`
+  const bundle = (await api(bundlePath)).data
+  assert.equal(bundle.filesError, undefined)
+  assert.ok(bundle.revision && bundle.files?.length, "Expected inline GUI files from OpenCode 2.6.6+")
+  const local = readdirSync(gui.directory, { recursive: true, withFileTypes: true })
+    .filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice(gui.directory.length + 1)).sort()
+  assert.deepEqual(bundle.files.map(f => f.path).sort(), local)
+  for (const file of bundle.files) {
+    assert.ok(readFileSync(join(gui.directory, file.path)).equals(Buffer.from(file.content)), `Remote GUI differs: ${file.path}`)
+    save(join(plugins, "iolaus", file.path), file.content)
+  }
+  const cached = (await api(`${bundlePath}&revision=${encodeURIComponent(bundle.revision)}`)).data
+  assert.equal(cached.revision, bundle.revision)
+  assert.equal(cached.filesError, undefined)
+  assert.equal(cached.files, undefined)
+  receipt.bundle = { revision: bundle.revision, files: local.length, bytes: bundle.files.reduce((n, file) => n + Buffer.byteLength(file.content), 0) }
+  receipt.checks.push("remote GUI files match the package byte-for-byte; same revision omits files")
   const rpc = async (method, input) => (await api(`/api/rpc/iolaus-dag/${method}?${location}`, { input })).output
   await api(`/api/session/${sessionID}/prompt`, { text: "QA_START", delivery: "queue" })
   const run = await until(async () => (await rpc("list", { sessionID })).runs.find(r => r.status === "paused"), "No pending gate")
@@ -125,8 +142,7 @@ try {
   assert.deepEqual((await rpc("detail", { ...target, sessionID: detail.nodes[0].sessionID })).runs, [])
   receipt.checks.push("native form, scoped detail and event timeline")
 
-  // --plugin-dir loads the discovered bundle for this launch without writing approval preferences.
-  cpSync(gui.directory, join(plugins, "iolaus"), { recursive: true })
+  // Render the downloaded files, not a local copy. --plugin-dir does not test the client's trust UI.
   save(join(plugins, "driver/plugin.toml"), 'id="qa-driver"\nname="QA driver"\nversion="1.0.0"\ncontract="1.22"\nentry="init.ts"\n')
   save(join(plugins, "driver/init.ts"), `import plugin from "@opencode/plugin"
     export default plugin.defineWindow(ctx => {
@@ -160,6 +176,11 @@ try {
   const race = await Promise.allSettled([decide("approve"), decide("reject")])
   assert.equal(race.filter(v => v.status === "fulfilled").length, 1)
   receipt.checks.push("stale approval rejected, exactly one concurrent decision committed")
+  if (process.argv.includes("--web")) {
+    const { checkWeb } = await import("./qa-gui-web.mjs")
+    await checkWeb({ url, password, sandbox, definition })
+    receipt.checks.push("Web package trust, remote file discovery, Flow panel and node task via T")
+  }
   receipt.passed = true
 } catch (error) {
   failure = error

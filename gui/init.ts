@@ -5,7 +5,7 @@ import { renderWorktreeDetailDialog } from "./components/worktree-dialog"
 import { createTranslator, formatDateTime, formatShortTimestamp } from "./i18n"
 import { createModelIconRenderer } from "./model-icons"
 import { createIolausRpcClient, IOLAUS_EVENT_PREFIX, parseIolausServerEvent } from "./rpc"
-import { createIolausController, scopeKey } from "./state"
+import { createIolausController, scopeKey, syncServerConnections } from "./state"
 import type { HotPluginState, ScopeTarget } from "./types"
 import {
   hostPromptCount,
@@ -72,10 +72,10 @@ export default plugin.defineWindow((ctx) => {
   }
 
   function scopeForPanel(sessionId: string, directory: string): ScopeTarget {
-    const session = Sessions.Get(sessionId)
+    const server = currentServerKey()
     return {
-      server: session?.serverId || currentServerKey(),
-      directory: directory || session?.directory || "",
+      server,
+      directory: directory || Sessions.Get(sessionId, server)?.directory || "",
       sessionId,
     }
   }
@@ -83,7 +83,7 @@ export default plugin.defineWindow((ctx) => {
   function isScopeCurrentlyRouted(target: ScopeTarget): boolean {
     const active = routedScope()
     if (!active) return false
-    return scopeKey(active) === scopeKey(target)
+    return Servers.Current() === target.server && scopeKey(active) === scopeKey(target)
   }
 
   const controller = createIolausController({
@@ -171,22 +171,24 @@ export default plugin.defineWindow((ctx) => {
 
   // Refresh active run detail when a native host form is replied to or dismissed so nativeGatePending updates promptly.
   const handleHostFormLifecycle = (event: ServerEvent<unknown>) => {
+    if (!event.serverId || (event.server && event.server !== event.serverId)) return
     const data = event.data && typeof event.data === "object" && !Array.isArray(event.data)
       ? (event.data as Record<string, unknown>)
       : {}
     const sessionID = typeof data.sessionID === "string" ? data.sessionID : undefined
     controller.handleServerEvent({
       kind: "hostPromptChanged",
-      server: event.server || event.serverId || "local",
+      server: event.serverId,
       ...(event.directory ? { directory: event.directory } : {}),
       ...(sessionID ? { sessionID } : {}),
     })
   }
   Server.OnEvent("form.", { allServers: true }).Connect(handleHostFormLifecycle)
 
-  Server.Connected.Connect((connected) => {
-    controller.setConnected(connected)
-  })
+  const syncConnections = () => syncServerConnections(Servers, controller)
+  Server.Connected.Connect(syncConnections)
+  Servers.Changed.Connect(syncConnections)
+  syncConnections()
 
   Sessions.RoutedChanged.Connect(() => {
     const active = routedScope()
@@ -225,7 +227,7 @@ export default plugin.defineWindow((ctx) => {
       icon: "iolaus",
     },
     tabTitle: (sessionId) => {
-      const session = Sessions.Get(sessionId)
+      const session = Sessions.Get(sessionId, currentServerKey())
       if (!session) return t("plugin.title")
       const scope = scopeForPanel(sessionId, session.directory)
       const state = controller.getScope(scope)
@@ -234,7 +236,7 @@ export default plugin.defineWindow((ctx) => {
     },
     onFocus: (props) => {
       const scope = scopeForPanel(props.sessionId, props.directory)
-      controller.setPanelVisible(scope, true)
+      if (isScopeCurrentlyRouted(scope)) controller.setPanelVisible(scope, true)
     },
     onClose: (props) => {
       const scope = scopeForPanel(props.sessionId, props.directory)
@@ -244,7 +246,9 @@ export default plugin.defineWindow((ctx) => {
       const scope = scopeForPanel(props.sessionId, props.directory)
       const state = controller.getScope(scope)
       if (props.active && !state.panelVisible) {
-        task.defer(() => controller.setPanelVisible(scope, true))
+        task.defer(() => {
+          if (isScopeCurrentlyRouted(scope)) controller.setPanelVisible(scope, true)
+        })
       }
       const localeId = I18n.Locale().id
       const activeRun = controller.getResolvedRun(scope)

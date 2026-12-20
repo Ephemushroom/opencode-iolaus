@@ -655,7 +655,7 @@ function renderGateFooter(
 
   const state = controller.getScope(scope)
   const detailLoaded = state.detailByRunId.has(run.runID)
-  const offlineOrStale = controller.isOffline() || state.stale || !detailLoaded
+  const offlineOrStale = controller.isOffline(scope) || state.stale || !detailLoaded
   const submitting = Boolean(insp.submittingKey)
   const confirm = insp.confirm
   const nativePending = node.nativeGatePending === true
@@ -739,6 +739,7 @@ function renderGateFooter(
               size: "small",
               disabled: submitting,
               onPress: () => {
+                if (controller.getInspector().confirm !== confirm) return
                 noteEditor.SetText("")
                 controller.cancelGateDecision()
               },
@@ -755,13 +756,13 @@ function renderGateFooter(
               loading: submitting,
               disabled: submitting || offlineOrStale,
               onPress: async () => {
+                if (controller.getInspector().confirm !== confirm) return
                 const note = noteEditor.Text()
                 const outcome = await controller.submitGateDecision(note)
                 if (outcome.ok) {
                   noteEditor.SetText("")
                   notifyToast("success", isApprove ? t("gate.approvedToast") : t("gate.rejectedToast"))
                 } else if (outcome.scopeChanged) {
-                  noteEditor.SetText("")
                   notifyToast("info", t("gate.scopeChanged"))
                 } else if (outcome.stale) {
                   notifyToast("info", t("gate.staleConflict"), outcome.message)
@@ -923,7 +924,7 @@ export function renderNodeInspectorDialog(deps: InspectorRenderDeps): UiNode {
   const runReview = runDialogReviewSummary(run)
   const done = settledCount(run)
   const total = run.nodes.length
-  const offline = controller.isOffline()
+  const offline = controller.isOffline(scope)
   const detailLoaded = state.detailByRunId.has(run.runID)
   const canApproveReject =
     !offline &&

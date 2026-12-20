@@ -38,7 +38,7 @@ function events(id, model, text, call) {
     result.push({ type: "response.output_item.added", output_index: 0, item: { type: "function_call", id, call_id: id, name: call.name, arguments: "" } },
       { type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args },
       { type: "response.output_item.done", output_index: 0, item: { type: "function_call", id, call_id: id, name: call.name, arguments: args, status: "completed" } })
-  } else result.push({ type: "response.output_item.added", output_index: 0, item: { type: "message", id } },
+  } else if (text) result.push({ type: "response.output_item.added", output_index: 0, item: { type: "message", id } },
     { type: "response.output_text.delta", item_id: id, output_index: 0, delta: text },
     { type: "response.output_item.done", output_index: 0, item: { type: "message", id } })
   result.push({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
@@ -73,6 +73,10 @@ const mock = http.createServer(async (request, response) => {
       if (fresh.length) record.receipt = fresh.at(-1).output
       return fresh.length ? reply("QA_OWNER_OK") : reply("", JSON.parse(Buffer.from(command, "base64").toString()))
     }
+    if (marker === "empty-recover" || marker === "empty-repeat") {
+      if (body.model === "gpt-a" && (marker === "empty-repeat" || !requests.slice(0, -1).some(item => item.marker === marker))) return reply("")
+      return reply(`EMPTY_DONE ${body.model}`)
+    }
     if (marker === "rescue") {
       if (body.model === "gpt-a") return outputs.length ? providerFailure(response) : reply("", { name: "shell", args: { command: "echo STEP_A >> progress.txt && cat progress.txt", description: "qa step" } })
       if (body.model === "gpt-b") { await hold("rescue:b"); return providerFailure(response) }
@@ -105,7 +109,7 @@ try {
     permissions: [{ action: "*", resource: "*", effect: "allow" }],
     provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` }, models: Object.fromEntries(["gpt-a", "gpt-b", "gpt-owner"].map(model)) } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
-  passed("host version", { version, binary })
+  passed("host version", { version, binary, pluginSHA256: createHash("sha256").update(readFileSync(join(plugin, "dist/index.js"))).digest("hex") })
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { serverError = error; done() }) })
   server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
@@ -143,6 +147,23 @@ try {
   const node = (marker) => ({ id: "work", title: marker, agent: "deep-low", prompt: `QA_CHILD:${marker} finish the task`, dependsOn: [] })
   const snapshot = async (runID) => command({ action: "snapshot", run_id: runID })
   const childMessages = (messages) => messages.filter((item) => item.type === "user" || item.type === "synthetic" || item.type === "model-switched").map((item) => item.type)
+
+  for (const marker of ["empty-recover", "empty-repeat"]) {
+    const repeated = marker === "empty-repeat"
+    const created = await command({ action: "create", definition: { name: marker, nodes: [node(marker)] } })
+    assert.ok(created.runID, JSON.stringify(created))
+    const run = await settled(created.runID)
+    const work = run.nodes[0]
+    const models = requests.filter(item => item.marker === marker).map(item => item.model)
+    const { events } = await snapshot(run.runID)
+    const fallbacks = events.filter(item => item.type === "node.fallback").length
+    assert.deepEqual(models, repeated ? ["gpt-a", "gpt-a", "gpt-a", "gpt-b"] : ["gpt-a", "gpt-a"])
+    assert.equal(fallbacks, repeated ? 1 : 0)
+    assert.equal(run.status, "completed")
+    assert.equal(work.model, `openai/${models.at(-1)}`)
+    assert.equal(JSON.parse(work.result).text, `EMPTY_DONE ${models.at(-1)}`)
+    passed(marker, { models, fallbacks, model: work.model, result: work.result })
+  }
 
   // 1. Fallback then owner rescue, all in one child session, after a real tool effect.
   const rescue = await command({ action: "create", definition: { name: "rescue", nodes: [node("rescue")] } })

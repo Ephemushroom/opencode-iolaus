@@ -22,12 +22,12 @@ Iolaus is an independently maintained OpenCode 2 plugin providing role-enforced 
 
 ### Requirements
 
-- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (tested on `2.4.6` / `2.5.0` / `2.6.0`; the TUI also supports the `opencode-native` preview host)
+- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (development and live QA: `2.6.6`; the TUI also supports the `opencode-native` preview host)
 - **Runtime peer dependencies**: `effect` `4.1.0`, `@opentui/core` `>=0.9.9`, `@opentui/solid` `>=0.9.9`
 
 ### Install in OpenCode
 
-On OpenCode 2.6.4, add the package once in `opencode.json` or `opencode.jsonc`. This registers the server and makes the terminal and Desktop parts discoverable:
+Add the package once in the server's `opencode.json` or `opencode.jsonc`. This registers the server plugin and makes the terminal and GUI parts discoverable:
 
 ```jsonc
 {
@@ -36,11 +36,13 @@ On OpenCode 2.6.4, add the package once in `opencode.json` or `opencode.jsonc`. 
 }
 ```
 
-### Desktop (experimental)
+### Desktop and Web (experimental)
 
-Target: OpenCode Desktop 2.6.4, GUI contract 1.22, `server-rpc` only. Use the package root or the absolute path of its built `dist` directory, not both. Use **Settings → Extensions → Plugins** on the local server to review and enable Iolaus. Replacing the GUI files can require renewed approval. Turning off the GUI does not turn off the server or TUI.
+The GUI uses contract 1.22 and requests only `server-rpc`. For a local build, configure the package root or the absolute path of its built `dist` directory, not both. Select the intended server in **Settings → Extensions → Plugins** and review the source before enabling Iolaus. Changed files can require renewed approval. Disabling the GUI leaves the server plugin and TUI enabled.
 
-Open Iolaus from the session panel picker. Flows are scheduled runs; Calls are observed native delegations, not replayable tasks. Inspect a node for its task, result, checks and recent events. Detail reads are owner-scoped and bounded (32k task / 64k reply characters and up to 200 recent node events per run generation). Truncated output and missing evidence are not successful checks. Approval is an explicit user decision, not an inference from a review verdict. Worktrees is a read-only view of the Home Repo. Panel placement is controlled by Desktop; no Memory installation is required.
+For Web or remote Desktop, use OpenCode 2.6.6 or newer on both ends. Install Iolaus on the server that owns the sessions. A newer CLI alone does not update an already running server. The client downloads the GUI from that server. Switching sessions or losing the connection clears a pending confirmation. If a decision was already in flight, refresh the original Flow to check its status before acting again.
+
+Open Iolaus from the session panel picker. Flows are scheduled runs; Calls are observed native delegations, not replayable tasks. Inspect a node for its task, result, checks and recent events. Detail reads are owner-scoped and bounded (32k task / 64k reply characters and up to 200 recent node events per run generation). Truncated output and missing evidence are not successful checks. Approval is an explicit user decision, not an inference from a review verdict. Worktrees is a read-only view of the Home Repo. The host controls panel placement; no Memory installation is required.
 
 For local development run `bun install --frozen-lockfile`, `bun run typecheck` and `bun run check:package`. After changing terminal model icons or matching rules, regenerate the offline Desktop assets with `bun run script/sync-gui.ts`. Keep the LobeHub license in `NOTICE.md`.
 
@@ -185,9 +187,11 @@ await tools.flow.start({
 - **Dynamic Review Loops**: Reviewed runs start with one review and dynamically append fix + review rounds on `VERDICT: FAIL` (1–3 rounds via `iterations` / `maxRounds`). Consecutive identical blocker signatures stop early (`same_failure_signature`). After round 2 fails, a lightweight continuation judge must emit `DECISION: CONTINUE` (rather than `DECISION: STOP`) to unlock round 3. Later reviews check prior blockers and regressions in the delta. Only reviewers able to inspect a working tree receive Git inspection instructions.
 - **Child session titles**: `↳ᶜᵃ³` marks children of a Flow whose UUID ends in `ca3`. The marker stays the same across steps and retries, even when a narrow screen cuts off the title. Different runs can share a suffix; use the full run ID for Flow commands.
 - **Same-Session Reuse (`sessionFrom`)**: Agent reviewers default to `"same-session"` reuse (continuing the worker's child session with agent/model switches and refreshed metadata, including cross-directory `session.move` when permitted). Opt out with `sessionFrom: false` or `reviewSessionMode: "fresh"`. Context budget, compaction, and availability safety valves automatically fall back to a fresh session before mutation.
+- **Restart recovery**: Use OpenCode's managed background service for in-flight session recovery. In 2.6.6, plain `opencode serve` can serve the Web UI but does not resume suspended executions after a process crash. Iolaus does not resend a prompt or supplement when delivery is uncertain.
 - **Model Fallback, Identity Verification & Rescue**:
   - `verify` always checks agent, execution token, and directory; model identity is checked only when an explicit `model` override is set (pure model drift on an override falls back fresh to the lane's configured chain).
   - Provider failures or empty replies continue the **same child session** along the lane's `iolaus.json` fallback chain via `session.switchModel`, preserving task history, supplements, and tool effects.
+  - In OpenCode 2.6.6 a session can make two additional requests on the current model after an empty `stop` (no text or tool calls). Three consecutive empty stops fail the turn. These host continuations do not count as separate Flow attempts.
   - A final standalone `ESCALATE: deep-high` requests a handoff. Only scheduled `deep-low` nodes with a configured `deep-high` model rerun automatically, excluding steered, answered and owner-rescued work. Native children return the request to their caller.
   - Enabling `"rescue": { "ownerModel": true }` (off by default) grants one final same-session continuation on the owner session's current model per node lifetime after chain and retry attempts are exhausted (never used for judges, gates, observed calls, planning runs, or `/start-work`).
 - **0-Token `claimReceipt` Verification**: Tracks file mutations and verification commands in SQLite (`session_receipts`, 30-day retention) and checks completion claims at agent node settlement (`"nudge"` by default with `maxNudges: 1` or `2`, `"shadow"` to log unverified claims, or `"off"` / `false`).

@@ -27,10 +27,15 @@ assert.deepEqual(pkg.bin, { "iolaus-workspace": "./dist/workspace.js" })
 assert.deepEqual(JSON.parse(readFileSync("dist/package.json", "utf8")), localPackage, "Invalid local dist exports")
 const gui = desktopFiles("dist/gui")
 assert.deepEqual(gui, desktopFiles("gui"), "Unexpected or missing Desktop assets; check stale build outputs")
+// OpenCode 2.6.6 serves the entire folder to Web and remote Desktop clients.
+assert.ok(gui.length <= 512, "Remote GUI bundle exceeds 512 files")
+let guiBytes = 0
 for (const file of gui) {
   const data = readFileSync(join("dist/gui", file))
   assert.ok(data.length < 2 * 1024 * 1024 && data.equals(readFileSync(join("gui", file))), `Invalid Desktop asset: ${file}`)
+  guiBytes += data.length
 }
+assert.ok(guiBytes <= 16 * 1024 * 1024, "Remote GUI bundle exceeds 16 MiB")
 const desktop = Bun.TOML.parse(readFileSync(entrypoints["./gui-experimental"], "utf8")) as Record<string, unknown>
 assert.equal(desktop.id, "iolaus")
 assert.equal(desktop.contract, "1.22")

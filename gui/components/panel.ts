@@ -206,7 +206,7 @@ function renderFlowsContent(
   deps: PanelRenderDeps,
 ): UiNode {
   const { controller, icons, t } = deps
-  const offline = controller.isOffline()
+  const offline = controller.isOffline(scope)
   const now = deps.now()
 
   if (state.status === "loading" && flows.length === 0) {
@@ -389,7 +389,7 @@ export function renderIolausPanel(
 ): UiNode {
   const { controller, t } = deps
   const state = controller.getScope(scope)
-  const offline = controller.isOffline()
+  const offline = controller.isOffline(scope)
   const compact = Boolean(props.compact)
   const { flows, calls } = splitFlowsAndCalls(state.runs)
   const hasHomeRepo = (state.homeRepo?.references ?? 0) > 0

@@ -126,6 +126,13 @@ const mock = http.createServer(async (request, response) => {
       return reply("", readFixture)
     }
     if (!marker) return reply("QA_TITLE")
+    if (marker === "restart") {
+      if (users.some(text => text.includes("QA_RESTART_STEER"))) return reply("QA_RESUMED_WITH_STEER")
+      if (!requests.slice(0, -1).some(item => item.marker === marker)) {
+        await new Promise(done => holds.set(marker, done))
+      }
+      return reply("QA_BEFORE_STEER")
+    }
     if (marker === "worktree") {
       const answered = users.some((text) => text.includes(userAnswer))
       if (answered) return reply("QA_WORKTREE_RESUMED")
@@ -162,7 +169,7 @@ const mock = http.createServer(async (request, response) => {
   } catch (error) { errors.push(String(error.stack ?? error)); response.writeHead(500).end() }
 })
 
-let sandbox, server, exited, startupError, version, failure, log = ""
+let sandbox, server, exited, version, failure
 const cleanup = { sandboxRemoved: false, processGone: false, mockClosed: false }
 try {
   sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-communication-qa-")))
@@ -194,18 +201,44 @@ try {
   const [host, pin] = [hostVersion, sdk].map((value) => value.split(".").map(Number))
   assert.equal(host[0], pin[0])
   assert.ok(host[1] > pin[1] || (host[1] === pin[1] && host[2] >= pin[2]), `host ${hostVersion} is older than ${sdk}`)
-  server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
-  exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
-  server.stdout.on("data", (data) => { log += data }); server.stderr.on("data", (data) => { log += data })
-  const base = await until(() => { if (startupError) throw startupError; return log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] }, "server")
-  const password = await until(() => log.match(/server password (\S+)/)?.[1], "server password")
+  async function startServer() {
+    // Only a managed service resumes suspended sessions. Use the private XDG
+    // registration, and refuse to contact any other process (including stale PIDs).
+    const file = join(env.XDG_STATE_HOME, "opencode/service.json")
+    let startupError
+    server = spawn(binary, ["serve", "--service", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: "ignore" })
+    exited = new Promise((done) => { server.once("exit", done); server.once("error", (error) => { startupError = error; done() }) })
+    return until(() => {
+      if (startupError) throw startupError
+      assert.equal(server.exitCode, null, "QA service exited before registration")
+      if (!existsSync(file)) return
+      const { pid, url, password } = JSON.parse(readFileSync(file, "utf8"))
+      if (pid !== server.pid) return
+      assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/)
+      assert.ok(password)
+      return { base: url, password }
+    }, "isolated service registration")
+  }
+  let endpoint = await startServer()
   const api = async (method, path, body, timeout = 35000) => {
+    const { base, password } = endpoint
     const response = await fetch(`${base}${path}`, { method, signal: AbortSignal.timeout(timeout), headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` }, ...(body ? { body: JSON.stringify(body) } : {}) })
       .catch((error) => { throw new Error(`${method} ${path}: ${error.message}`, { cause: error }) })
     const text = await response.text()
     assert.ok(response.ok, `${method} ${path} ${response.status}: ${text}`)
     return text ? JSON.parse(text) : undefined
   }
+  // The registration is published before the managed restart sweep finishes.
+  const ready = () => until(async () => {
+    try {
+      const plugins = (await api("GET", `/api/plugin?location[directory]=${encodeURIComponent(project)}`)).data
+      return plugins.some(p => p.id === "iolaus" && p.state.status === "active")
+    } catch (error) {
+      if (String(error).includes("service_starting")) return false
+      throw error
+    }
+  }, "active Iolaus after service startup")
+  await ready()
   const owner = (await api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
   const wait = (id = owner) => api("POST", `/api/experimental/session/${id}/wait`)
   const context = async (id = owner) => (await api("GET", `/api/session/${id}/context`)).data
@@ -216,8 +249,19 @@ try {
   const status = (runID, expected) => until(async () => { const run = await view(runID); return run?.status === expected && run }, `${runID} ${expected}`)
   const action = (run, name, input = {}) => rpc("action", { action: name, runID: run.runID, generation: run.generation, ...input })
   const reload = async () => {
-    await api("POST", "/api/location/reload")
-    await until(() => rpc("snapshot").then(() => true, (error) => { if (/rpc\.unavailable/.test(String(error))) return false; throw error }), "replacement Flow RPC")
+    await api("POST", `/api/location/reload?location[directory]=${encodeURIComponent(project)}`)
+    await ready()
+  }
+  const restart = async () => {
+    // Crash only this detached QA process group, retaining its HOME and both databases.
+    const group = -server.pid
+    process.kill(group, "SIGKILL")
+    await exited
+    await until(() => {
+      try { process.kill(group, 0); return false } catch (error) { if (error.code === "ESRCH") return true; throw error }
+    }, "previous QA process group gone", 5000)
+    endpoint = await startServer()
+    await ready()
   }
   const create = async (key, name, nodes, ultrawork = false, directory) => {
     const workers = ultrawork ? nodes.map((item) => ({ ...item, prompt: `<iolaus-mode:ultrawork>\n<iolaus-dag-child>\n${item.prompt}` })) : nodes
@@ -290,8 +334,9 @@ try {
   const silent = await until(async () => (await inbox()).find((item) => item.payload?.metadata?.iolaus_dag_run === cancelled), "queued cancellation")
   assert.equal(silent.delivery, "queue")
   await assertQuiet(cancelCount); await reload(); await assertQuiet(cancelCount)
+  await restart(); await assertQuiet(cancelCount)
   assert.equal((await inbox()).filter((item) => item.id === silent.id).length, 1)
-  passed("cancellation is queued without waking the owner, including across reload")
+  passed("cancellation remains queued once without waking the owner across reload and process restart")
 
   const gate = await create("gate", "approval", [node("work", "gate"), { id: "approve", kind: "gate", title: "approve", prompt: gateText, dependsOn: ["work"] }, node("tail", "downstream", ["approve"])])
   await release("gate")
@@ -316,6 +361,15 @@ try {
   await assert.rejects(api("POST", `/api/session/${owner}/form/${nativeForm.id}/reply`, { answer: { decision: "invalid" } }), /400/)
   await reload()
   assert.deepEqual((await gateForms(gate)).map((form) => form.id), [nativeForm.id])
+  const beforeRestart = requests.length
+  await restart()
+  const rebound = (await rpc("detail", { runID: gate })).output.runs[0]
+  assert.equal(rebound.status, "paused")
+  assert.equal(rebound.nodes.find(n => n.id === "approve").nativeGatePending, true)
+  assert.deepEqual((await gateForms(gate)).map(form => form.id), [nativeForm.id])
+  assert.deepEqual((await noticeMessages(gate, /waiting for the user's decision/)).map(n => n.id), [gateWake.notice.id])
+  assert.equal(requests.length, beforeRestart, "restart replayed the owner or a settled child")
+  passed("process restart restores the paused Flow with one gate, no extra wake and no child replay")
   await api("POST", `/api/session/${owner}/form/${nativeForm.id}/reply`, { answer: { decision: "approve", note: "QA_FORM_APPROVED" } })
   const approved = await status(gate, "completed")
   assert.equal(approved.nodes.find((entry) => entry.id === "tail").status, "completed")
@@ -323,6 +377,34 @@ try {
   await woke(gate, /The run completed/)
   assert.equal((await gateForms(gate)).length, 0)
   passed("native gate Form.Info and deterministic ID accepted; invalid answer rejected; reload preserves exactly one form; native approval resumes downstream without an owner tool call", { formID: nativeForm.id })
+
+  const live = await create("restart", "queued steering across restart", [node("work", "restart")])
+  await until(() => holds.has("restart"), "in-flight child request")
+  const childID = (await view(live)).nodes[0].sessionID
+  const steering = { name: "steer", call: flowCall("steer", {
+    run_id: live, node_id: "work", request_id: "restart-once", text: "QA_RESTART_STEER",
+  }) }
+  activePlan = steering
+  await userPrompt("QA_COMM_COMMAND:steer")
+  const admission = JSON.parse(await until(() => steering.output, "steering receipt"))
+  assert.equal(admission.state, "admitted")
+  assert.ok((await api("GET", `/api/session/${childID}/inbox`)).data.some(item => item.id === admission.messageID))
+  await restart()
+  await release("restart")
+  const resumed = await until(async () => {
+    const run = await view(live)
+    return ["failed", "completed"].includes(run.status) && run
+  }, "steered child settlement after crash")
+  assert.equal(resumed.status, "completed", resumed.nodes[0].error)
+  assert.equal(resumed.nodes[0].sessionID, childID)
+  assert.equal(resumed.nodes[0].attempt, 1)
+  assert.match(resumed.nodes[0].result, /QA_RESUMED_WITH_STEER/)
+  const history = await context(childID)
+  assert.equal(history.filter(item => item.id === admission.messageID).length, 1)
+  assert.equal(history.filter(item => item.type === "user").length, 1)
+  await woke(live, /The run completed/)
+  assert.equal(await working(), false)
+  passed("a queued steer survives a process crash exactly once in the original child and the owner returns to idle")
 
   const rejectedGate = await create("gate-reject", "RPC rejected gate", [{ id: "approve", kind: "gate", prompt: gateText }, node("tail", "downstream", ["approve"])])
   const rejectedForm = await pendingForm(rejectedGate)

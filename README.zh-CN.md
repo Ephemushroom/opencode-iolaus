@@ -22,12 +22,12 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 
 ### 环境要求
 
-- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（已在 `2.4.6` / `2.5.0` / `2.6.0` 验证；TUI 同时支持 `opencode-native` 预览宿主）
+- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（开发和实机验证基线为 `2.6.6`；TUI 同时支持 `opencode-native` 预览宿主）
 - **运行时 Peer 依赖**：`effect` `4.1.0`、`@opentui/core` `>=0.9.9`、`@opentui/solid` `>=0.9.9`
 
 ### 在 OpenCode 中安装
 
-在 OpenCode 2.6.4 中，将插件包写入 `opencode.json` 或 `opencode.jsonc` 一次即可。宿主通过同一包发现服务端、终端和桌面端入口：
+在服务器的 `opencode.json` 或 `opencode.jsonc` 中配置一次插件包即可。宿主通过同一包发现服务端、终端和 GUI 入口：
 
 ```jsonc
 {
@@ -36,9 +36,11 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 }
 ```
 
-### 桌面端（实验性）
+### 桌面端和 Web（实验性）
 
-目标是 OpenCode Desktop 2.6.4、GUI 合约 1.22，仅申请 `server-rpc`。本地配置可选包根目录或构建后的 `dist` 绝对目录，不要重复添加。选中本地服务器，在 **设置 → 扩展 → 插件** 核对并启用 Iolaus。GUI 文件更新后可能需要重新确认。仅关闭 GUI 不会禁用服务端和 TUI。
+GUI 使用合约 1.22，仅申请 `server-rpc`。本地配置可选包根目录或构建后的 `dist` 绝对目录，不要重复添加。在 **设置 → 扩展 → 插件** 中选中目标服务器，核对来源后启用 Iolaus。GUI 文件更新后可能需要重新确认。仅关闭 GUI 不会禁用服务端和 TUI。
+
+使用 Web 或远程 Desktop 时，客户端和服务端都应使用 OpenCode 2.6.6 或更新版本。在会话所在的服务器上安装 Iolaus，客户端会从该服务器下载 GUI。只更新 CLI 不会升级正在运行的服务。切换会话或断线会取消尚未提交的确认。如果请求已发出，请先回到原 Flow 刷新并核对结果，再决定是否需要操作。
 
 从会话面板选择 Iolaus。Flows 展示调度运行，Calls 只记录原生委派，不能当作可重跑任务。选择节点可看任务、结果、检查和近期事件。详情仅返回当前所有者的运行：任务最多 3.2 万字符，回复正文最多 6.4 万字符，每次运行的当前代次最多展示最近 200 条节点事件。截断和缺失的证据都不代表检查已通过。通过评审不代替用户审批。Worktrees 只读展示 Home Repo。面板摆放由宿主控制，不要求安装 Memory。
 
@@ -185,9 +187,11 @@ await tools.flow.start({
 - **动态审阅循环**：启用循环后，`VERDICT: FAIL` 会触发修复和复审（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名，会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点输出 `DECISION: CONTINUE` 才能解锁第 3 轮。复审只检查上轮阻塞项和新增回归；仅能检查工作树的审阅者会收到 Git 检查指令。
 - **子会话标题**：例如 Flow UUID 以 `ca3` 结尾，子会话标题就以 `↳ᶜᵃ³` 开头。同一 Flow 的不同步骤和重试共用角标，手机上标题被截断时也能看到。不同 Flow 可能重号，操作时仍需使用完整的运行 ID。
 - **同会话复用（`sessionFrom`）**：Agent 类型审阅节点默认采用 `"same-session"` 复用模式（延续执行者的子会话，并在需要时切换代理/模型及刷新元数据，权限允许时亦支持跨目录 `session.move`）。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭。上下文预算、压缩次数与可用性安全阀会在变更前自动回退为全新会话。
+- **重启恢复**：需要在服务重启后继续执行中的会话时，请使用 OpenCode 托管后台服务。2.6.6 的普通 `opencode serve` 可以提供 Web 界面，但进程崩溃后不会自动接管中断的执行。投递状态不明时，Iolaus 不会重发任务或补充指令。
 - **模型回退、身份校验与救援机制**：
   - `verify` 始终校验代理身份、执行令牌（execution token）与工作目录；仅当显式覆盖了节点 `model` 时才校验模型身份（若仅发生纯模型漂移，会切回对应通道配置的模型链以新会话重试）。
   - 若在 `iolaus.json` 中配置了回退链，当发生提供商失败或空回复时，会在**同一子会话**内通过 `session.switchModel` 沿回退链继续执行，完整保留任务历史、补充指令（steer）与已完成的工具副作用。
+  - OpenCode 2.6.6 的会话收到没有正文和工具调用的 `stop` 时，宿主会用当前模型再请求最多两次。连续三次为空才判定本轮失败，宿主的续跑不单独计入 Flow 尝试次数。
   - 当 `deep-low` 无法依据证据敲定核心决策时，可在末尾单独一行输出 `ESCALATE: deep-high`。只有已配置 `deep-high` 模型、未收到 steering 或问题答复、未处于 owner rescue 的调度节点才会自动重跑。原生子代理由调用者决定是否接力。
   - 启用 `"rescue": { "ownerModel": true }`（默认关闭）后，当节点耗尽回退链与重试次数时，每个节点生命周期可获得最后一次使用属主会话当前模型的同会话续跑机会（绝不用于 `judge`、`gate`、观察态调用、规划运行或 `/start-work`）。
 - **零 Token `claimReceipt` 校验**：在 SQLite（`session_receipts`，保留 30 天）中记录文件变更与验证命令，并在代理节点收敛时核查完成声明（默认 `"nudge"` 模式，`maxNudges` 为 `1` 或 `2`；也可设为 `"shadow"` 仅记录未验证声明，或 `"off"` / `false` 关闭）。

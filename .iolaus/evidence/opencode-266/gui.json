@@ -1,0 +1,19 @@
+{
+  "version": "opencode v2.6.6",
+  "checks": [
+    "server, TUI and GUI discovered",
+    "remote GUI files match the package byte-for-byte; same revision omits files",
+    "native form, scoped detail and event timeline",
+    "Desktop rendered the real Flow via RPC and switched to the selected node's task via T",
+    "stale approval rejected, exactly one concurrent decision committed",
+    "Web package trust, remote file discovery, Flow panel and node task via T"
+  ],
+  "passed": true,
+  "manifest": "782282f93b80b1cec764b0f8e71e2291b22ba74e6cf3fd38e6ae6576605fbb54",
+  "server": "5447e8035153606906c4e73893c88bf8fc924567fa8092956e25ebd88e5a0246",
+  "bundle": {
+    "revision": "8037cdbd716bddd635dabfeaf1bce7980b19deec0323b98782e592b20d2c4bbb",
+    "files": 24,
+    "bytes": 304602
+  }
+}
