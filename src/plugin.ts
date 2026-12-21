@@ -10,6 +10,7 @@ import { registerVerifyHook } from "./verify/hook"
 import { composeContext } from "./host/context"
 import { createHomeSkillBridge } from "./host/home-skills"
 import { registerHomeSkillSource } from "./host/home-skill-sources"
+import { createSessionMemoryPolicy } from "./host/session-memory-policy"
 import { createHomeSkillScope } from "./homerepo/skill-scope"
 import { createHomeSkillCatalog } from "./homerepo/skill-catalog"
 import { trace } from "./shared/trace"
@@ -151,6 +152,7 @@ export default Plugin.define({
         return (local || evaluate("external_directory", target, rules) === "allow") && evaluate("edit", local ? relative(directory, target) || "." : target, rules) === "allow"
       }
     })
+    const memoryPolicy = options.memoryPolicy ? createSessionMemoryPolicy(ctx.location) : undefined
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
@@ -160,6 +162,7 @@ export default Plugin.define({
       baselineAccess,
       verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
       runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor }),
+      reserveSession: memoryPolicy?.reserveSession,
       replaceExisting: true,
       rescue: options.rescue,
       receiptStore: receipts,
@@ -204,6 +207,7 @@ export default Plugin.define({
     // location on a flow this one was running checks again and finds nobody left to finish it.
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.recheck()))
     yield* Effect.addFinalizer(() => controller.close)
+    if (memoryPolicy) yield* memoryPolicy.register(controller)
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)

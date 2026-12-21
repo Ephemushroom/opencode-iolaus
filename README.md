@@ -562,6 +562,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored; `<ho
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | `boolean` | `true` | Globally enable or disable Iolaus registration. |
+| `memoryPolicy` | `boolean` | `true` | Publish the [Session Memory Policy](#session-memory-policy) to compatible plugins in this server process. |
 | `models` | `{ agents?, categories? }` | `{}` | Map agent/category lanes to `"provider/model[#variant]"`, `{ model, variant }`, or ordered fallback arrays. |
 | `agents` | `AgentName[]` | All 11 agents | Subset of Iolaus agents to register. |
 | `categories` | `CategoryName[]` | All 9 categories | Subset of category lanes to register. |
@@ -575,6 +576,26 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored; `<ho
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | Maximum concurrent nodes per DAG run (run `maxParallel` can lower but not exceed it). |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | Allow one final same-session continuation on the owner session's model after chain/retry exhaustion. |
 | `claimReceipt` | `false \| "off" \| "shadow" \| "nudge" \| { mode?, maxNudges? }` | `{ mode: "nudge", maxNudges: 1 }` | 0-token completion-claim receipt check (`maxNudges` accepts `1` or `2`). |
+
+### Session Memory Policy
+
+For Claude-Mem, install [`@ephemushroom/opencode-claude-mem` 0.9.0+](https://github.com/Ephemushroom/opencode-claude-mem#session-memory-policy-optional) alongside Iolaus in the same OpenCode server. Either load order works. Use the bridge's managed capture, not a separate `claude-mem.js`. No Worker changes are needed. If the bridge is absent or too old, Iolaus still works but cannot filter that plugin's memory.
+
+Loading Iolaus opts into **automatic** memory filtering with cooperating memory plugins. To opt out globally, set `"memoryPolicy": false` in `$IOLAUS_HOME/iolaus.json` and run `/reload`. There is no per-node setting. Iolaus does not require a memory plugin, save notes, change explicit tools or permissions, or erase history already present in a reused session.
+
+| Session or role | Automatic memory |
+| --- | --- |
+| Main sessions, independent forks, and non-review `atlas`, `sisyphus`, `prometheus`, `hephaestus` | `inherit`: unchanged upstream behavior |
+| Review nodes (any agent), `explore`, `librarian`, `quick`, `momus` children | `isolated`: no automatic injection or recording |
+| All other children, including `oracle`, `metis`, `deep-low`, `deep-high`, `ultrabrain`, `visual-engineering` | `read-only`: upstream startup context only; no prompt priming, capture or summaries |
+
+**Bridge v1.** At each event consumers look up `globalThis[Symbol.for("opencode.session-memory-policy.v1")]`, a `Set` of trusted installed plugins' resolver functions. Pass each resolver one fresh `Session.Info` from `ctx.session.get`. Each returns a mode or `undefined` (not mine), synchronously or by promise. Apply the most restrictive applicable mode, never overriding upstream restrictions. No producer means no change. This is cooperative, not a security boundary: it cannot reach another process or affect plugins that ignore it.
+
+Iolaus registers one resolver per location and removes it on disposal. A real nonempty `parentID` identifies native children, including observed calls. For scheduled sessions, `metadata.memory_policy = { version: 1, mode }` on creation, reuse and continuation is only a hint. The resolver checks the actual session ID, checkout, agent, run, node, attempt and execution token against the dispatch, not the hint. `dag_session_dispatches` in Iolaus's own database keeps the last dispatch pointer and review flag per session, not memory content. Recognized stale or unverifiable children are isolated. A fork does not acquire the original assignment. Judges have no session. Decisions follow the current assignment at event time, not the agent name alone or an earlier turn.
+
+Run `bun test tests/session-memory-policy.test.ts tests/plugin-bootstrap.test.ts` for role changes, worktrees, retries, stale metadata, opt-out and cleanup without a memory plugin.
+
+For a paired check, build both plugins and run `node script/qa-session-memory-policy.mjs /path/to/opencode-claude-mem ~/.cache/opencode-claude-mem/official/17.16.1` with the verified official version directory on your machine. Append `reverse` to swap plugin order or `off` to test opting out. This uses an isolated OpenCode server, a mock model and Worker, a native child and a cross-checkout Flow that reuses the same session for work and review. It does not require a running Worker or a provider key.
 
 ### Further Reading
 

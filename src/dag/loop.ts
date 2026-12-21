@@ -156,6 +156,11 @@ export function classifyReview(node: DagNodeRecord, definition: DagDefinition): 
   return { ...(verdict ? { verdict } : {}), ...(round !== undefined ? { round: round + 1 } : {}) }
 }
 
+export function isReviewRole(node: DagNodeRecord, definition: DagDefinition): boolean {
+  return node.definition.review === true || (definition.loop && scheduledRound(node.definition.id, definition.loop.review) !== undefined)
+    || !!classifyReview(node, definition)
+}
+
 /**
  * If `settled` is the loop's newest review and it failed with rounds left, return
  * the definition with the next fix/review pair appended and the tail rewired to

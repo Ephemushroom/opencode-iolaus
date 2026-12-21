@@ -6,6 +6,7 @@ import { canonicalProject } from "../shared/paths"
 import { canonicalJson } from "./canonical-json"
 import type { DagAction, DagBasePin, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagPlanTargets, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
 import { noticeFor } from "./notices"
+import { isReviewRole } from "./loop"
 
 type RunRow = { run_id: string; owner_session_id: string; name: string; definition_json: string; fingerprint: string; generation: number; status: DagRunRecord["status"]; created_at: number; updated_at: number }
 export interface ListRunsOptions {
@@ -150,6 +151,16 @@ export class DagStore {
   private writeEvents(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[], notices: boolean, question?: DagQuestion): DagEvent[] {
     return events.map((event) => {
       if (event.runID !== run.runID) throw new Error("Event belongs to a different DAG run")
+      // Keep the latest dispatch, not a policy decision. The previous node can still
+      // retain this session after handoff, or disappear on retry before its first turn.
+      if (event.type === "node.started" && !run.definition.observed) {
+        const node = run.nodes.find(n => n.definition.id === event.nodeID)
+        const ref = node?.execution
+        if (node && ref?.identity && (node.definition.kind ?? "agent") === "agent") {
+          this.db.run("INSERT OR REPLACE INTO dag_session_dispatches (session_id, run_id, node_id, token, review) VALUES (?, ?, ?, ?, ?)",
+            [ref.sessionID, run.runID, node.definition.id, ref.identity.token, Number(isReviewRole(node, run.definition))])
+        }
+      }
       const entry = this.writeEvent(event)
       this.writeAction({ runID: run.runID, nodeID: event.nodeID, kind: event.type,
         idempotencyKey: entry.eventID, payload: event.payload, createdAt: event.createdAt })
@@ -161,6 +172,40 @@ export class DagStore {
 
   ownerProject(runID: string): string | undefined {
     return this.db.query<{ project: string }, [string]>("SELECT project FROM dag_runs WHERE run_id = ?").get(runID)?.project
+  }
+
+  /** A dispatch belongs to the owner or to the session's actual checkout. Never return prompts or results. */
+  scheduledSession(sessionID: string, local: boolean, runHint?: string) {
+    type Dispatch = { run_id: string; node_id: string; token: string; review: number; execution_json: string | null; attempt: number; agent: string }
+    const row = this.db.query<Dispatch, [string, number, string]>(`
+      SELECT d.run_id, d.node_id, d.token, d.review, n.execution_json, n.attempt, json_extract(t.value_json, '$.identity.agent') AS agent
+      FROM dag_session_dispatches d JOIN dag_runs r ON r.run_id = d.run_id
+      LEFT JOIN dag_node_runtime t ON t.run_id = d.run_id AND t.node_id = d.node_id AND json_extract(t.value_json, '$.identity.token') = d.token
+      LEFT JOIN dag_nodes n ON n.run_id = t.run_id AND n.node_id = t.node_id
+      WHERE d.session_id = ? AND (? OR r.project = ?)
+    `).get(sessionID, Number(local), this.project)
+    if (!row) return this.legacyDispatch(sessionID, local, runHint)
+    const execution = row.execution_json && parse<NonNullable<DagNodeRecord["execution"]>>(row.execution_json)
+    if (!execution || execution.sessionID !== sessionID || !execution.directory || !row.agent || execution.identity?.agent !== row.agent
+      || execution.identity.token !== row.token || execution.nodeID !== row.node_id || execution.attempt !== row.attempt) return "retired" as const
+    return { runID: row.run_id, nodeID: row.node_id, attempt: row.attempt, token: row.token, agent: row.agent, directory: execution.directory, review: !!row.review }
+  }
+
+  /** Pre-index sessions: a turn receipt or a hint locates a candidate run, never the role or the winning execution. */
+  private legacyDispatch(sessionID: string, local: boolean, runHint?: string) {
+    const turn = this.db.query<{ run_id: string }, [string]>("SELECT run_id FROM dag_turn_deliveries WHERE session_id = ? LIMIT 1").get(sessionID)
+    const runID = turn?.run_id ?? runHint
+    if (!runID || (!local && this.ownerProject(runID) !== this.project)) return undefined
+    const run = this.getRun(runID, true)
+    if (!run || run.definition.observed) return undefined
+    const matches = run.nodes.filter(node => node.execution?.sessionID === sessionID)
+    if (!matches.length && !turn) return undefined
+    // Without a dispatch pointer an ambiguous handoff must not select a historical primary.
+    const node = matches.length === 1 ? matches[0] : undefined
+    const ref = node?.execution, identity = ref?.identity
+    if (!node || !ref?.directory || !identity || identity.token !== node.runtime?.identity.token || identity.agent !== node.definition.agent
+      || ref.attempt !== node.attempt || ref.nodeID !== node.definition.id || (node.definition.kind ?? "agent") !== "agent") return "retired" as const
+    return { runID, nodeID: ref.nodeID, attempt: ref.attempt, token: identity.token, agent: identity.agent, directory: ref.directory, review: isReviewRole(node, run.definition) }
   }
 
   recordTurnDelivery(runID: string, turn: DagTurnIdentity, deliveredAt: number): void {

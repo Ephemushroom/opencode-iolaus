@@ -7,11 +7,11 @@ import type { Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import plugin from "../src/plugin"
 
-test("bootstrap wires early events before RPC exposure and registers guards before observers", async () => {
+test.each([undefined, false])("bootstrap wires guards and disposes only its own memory resolver (memoryPolicy=%s)", async (memoryPolicy) => {
   const directory = mkdtempSync(join(tmpdir(), "iolaus-bootstrap-"))
   const home = join(directory, "home")
   mkdirSync(home)
-  writeFileSync(join(home, "iolaus.json"), JSON.stringify({ agents: ["hephaestus"], categories: [], modes: [], mcps: [], referenceMcp: false, astGrep: false, gh: false, verify: false, claimReceipt: false }))
+  writeFileSync(join(home, "iolaus.json"), JSON.stringify({ memoryPolicy, agents: ["hephaestus"], categories: [], modes: [], mcps: [], referenceMcp: false, astGrep: false, gh: false, verify: false, claimReceipt: false }))
   const previous = process.env.IOLAUS_HOME
   process.env.IOLAUS_HOME = home
   const installed: string[] = [], removed: string[] = [], observations: string[] = []
@@ -67,9 +67,17 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       }) } }
     }) },
   } as unknown as Context
+  const key = Symbol.for("opencode.session-memory-policy.v1")
+  const registry: typeof globalThis & { [key]?: Set<(session: unknown) => unknown> } = globalThis
+  const prior = registry[key], other = () => undefined
+  const resolvers = registry[key] = new Set<(session: unknown) => unknown>([other])
   try {
     await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       yield* plugin.effect(ctx)
+      expect(registry[key]).toBe(resolvers)
+      expect(resolvers.size).toBe(memoryPolicy === false ? 1 : 2)
+      const policy = [...resolvers].find(fn => fn !== other)
+      expect(policy?.({ id: "child", parentID: "owner", agent: "quick", location: { directory } })).toBe(memoryPolicy === false ? undefined : "isolated")
       yield* Deferred.await(paused)
       const names = installed.map((id) => id.slice(id.indexOf(":") + 1))
       expect(names).toEqual([
@@ -85,7 +93,10 @@ test("bootstrap wires early events before RPC exposure and registers guards befo
       expect(observations).toContain("rpc")
     })))
     expect(removed).toEqual([...installed].reverse())
+    expect([...resolvers]).toEqual([other])
   } finally {
+    if (prior) registry[key] = prior
+    else delete registry[key]
     if (previous === undefined) delete process.env.IOLAUS_HOME
     else process.env.IOLAUS_HOME = previous
     rmSync(directory, { recursive: true, force: true })
