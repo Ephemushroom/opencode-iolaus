@@ -2,6 +2,7 @@ import { DateTime, Effect } from "effect"
 import { existsSync, realpathSync } from "node:fs"
 import { Agent, Model } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
+import type { Session } from "@opencode/schema/session"
 import { DagRunnerError } from "./errors"
 import type { DagExecutionIdentity, DagExecutionRef, DagNodeDefinition, DagQuestion, DagResolvedInput, DagSteerRequest, DagTurnIdentity, JsonValue, SessionReuseFallback } from "./types"
 import { ensureWorktree, nodeWorktree, type EnsuredWorktree } from "./worktree"
@@ -17,12 +18,21 @@ export interface DagExecutionResult {
   readonly payload: JsonValue
 }
 
+/** Private launch data, never part of a Flow definition or fingerprint. */
+export interface SessionReservation {
+  readonly id: Session.ID
+  readonly memoryPolicy: "inherit" | "read-only" | "isolated"
+  bind(directory: string): void
+  release(): void
+}
+
 export interface DagRunnerStart {
   readonly homeRepoStore?: HomeRepoStore
   readonly onWorktreeEnsured?: () => void
   readonly runID?: string
   readonly runName?: string
   readonly ownerSessionID?: string
+  readonly session?: SessionReservation
   readonly node: DagNodeDefinition
   /** The node's own task text. */
   readonly prompt: string
@@ -238,6 +248,18 @@ export function sessionPermissions(runID?: string, directory?: string, planDirec
   ] : []
 }
 
+function sessionMetadata(input: DagRunnerStart, previous?: Session.Metadata) {
+  return {
+    ...previous,
+    ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}),
+    ...(input.runID ? { iolaus_dag_run: input.runID } : {}),
+    iolaus_dag_node: input.node.id,
+    iolaus_dag_attempt: input.attempt,
+    ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}),
+    ...(input.session ? { memory_policy: { version: 1, mode: input.session.memoryPolicy } } : {}),
+  }
+}
+
 export function turnIdentity(ref: DagExecutionRef): DagTurnIdentity | undefined {
   return ref.turnMessageID && ref.identity ? { sessionID: ref.sessionID, token: ref.identity.token, messageID: ref.turnMessageID } : undefined
 }
@@ -391,7 +413,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const ref: DagExecutionRef = { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory: toDir,
       turnMessageID: initialMessageID(input.identity.token), reusedFrom: { nodeID: reuse.fromNodeID, sessionID: reuse.ref.sessionID,
         ...(switchedAgent ? { switchedAgent } : {}), ...(switchedModel ? { switchedModel } : {}), ...(needsMove ? { movedDirectory: { from: fromDir, to: toDir } } : {}) } }
-    const identity = input.identity, model = input.node.model
+    const model = input.node.model
     yield* Effect.gen(function* () {
       yield* (reuse.onMutationStarted?.() ?? Effect.void)
       const permsChanged = canonicalJson(expectedSourcePerms) !== canonicalJson(targetPerms)
@@ -406,9 +428,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       }
       if (switchedAgent) yield* switchAgent!({ sessionID, agent: Agent.ID.make(switchedAgent.to) })
       if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(model) })
-      yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName, input.runID), metadata: { ...session.metadata,
-        ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}),
-        iolaus_dag_run: input.runID, iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, iolaus_execution_token: identity.token } as never,
+      yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName, input.runID), metadata: sessionMetadata(input, session.metadata),
         ...(permsChanged ? { permissions: targetPerms } : {}) })
       yield* verify(ref)
     }).pipe(Effect.catchCause((cause) => Effect.fail(new DagRunnerError({ message: `Session handoff failed after mutation started; nothing was replayed: ${String(cause)}`, nodeID: input.node.id, nonRetryable: true }))))
@@ -432,7 +452,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       return yield* new DagRunnerError({ message: `Continuation session ${from.sessionID} ended ${session.outcome ?? "without an outcome"}; nothing was continued`, nodeID, nonRetryable: true })
     const previous = from.identity?.model ?? (session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown")
     yield* switchModel!({ sessionID, model: Model.Ref.parse(input.node.model!) }).pipe(Effect.mapError(runnerError(nodeID, true)))
-    yield* update!({ sessionID, metadata: { ...session.metadata, ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}), iolaus_dag_attempt: input.attempt, iolaus_execution_token: input.identity!.token } as never }).pipe(Effect.mapError(runnerError(nodeID)))
+    yield* update!({ sessionID, metadata: sessionMetadata(input, session.metadata) }).pipe(Effect.mapError(runnerError(nodeID)))
     // The session keeps its inputs entry; only the continue prompt is new.
     pendingPrompts.set(from.sessionID, { text: prefix + continuationPrompt(previous, input.node.model!) })
     return { nodeID, attempt: input.attempt, sessionID: from.sessionID, identity: input.identity, directory: from.directory,
@@ -509,6 +529,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       }, catch: (cause) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), nodeID: input.node.id,
         nonRetryable: Boolean(input.node.basePin || input.continueFrom) }) }) : undefined
       const directory = tree?.path ?? base, prefix = tree ? worktreePrompt(tree, base) : ""
+      input.session?.bind(directory)
       const worktreeHydration = summarizeHydration(tree?.hydration)
       const provenance = { ...(tree?.baseRef ? { createdFromRef: tree.baseRef } : {}), ...(tree?.baseOid ? { createdFromOid: tree.baseOid } : {}),
         ...(worktreeHydration ? { worktreeHydration } : {}) }
@@ -523,12 +544,13 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       const entry = input.inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(input.inputs)).length <= ENTRY_MAX_BYTES
       const prompt = prefix + (entry ? input.prompt : composePrompt(input))
       const session = yield* ctx.session.create({
+        ...(input.session ? { id: input.session.id } : {}),
         title: formatFlowSessionTitle(input.node, input.runName, input.runID),
         agent: Agent.ID.make(input.node.agent),
         ...(input.node.model === undefined ? {} : { model: Model.Ref.parse(input.node.model) }),
         location: { directory: directory as never },
         ...(input.runID ? { permissions: sessionPermissions(input.runID, directory, input.planDirectory) } : {}),
-        metadata: { iolaus_dag_node: input.node.id, iolaus_dag_attempt: input.attempt, ...(input.ownerSessionID ? { owner_session_id: input.ownerSessionID } : {}), ...(input.identity ? { iolaus_execution_token: input.identity.token } : {}), ...(input.runID ? { iolaus_dag_run: input.runID } : {}) },
+        metadata: sessionMetadata(input),
       }).pipe(Effect.mapError(runnerError(input.node.id, true)))
       pendingPrompts.set(String(session.id), { text: prompt, ...(entry ? { inputs: input.inputs } : {}) })
       return { nodeID: input.node.id, attempt: input.attempt, sessionID: String(session.id), directory: tree?.path ?? session.location?.directory ?? directory,

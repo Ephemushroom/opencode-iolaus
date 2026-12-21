@@ -42,6 +42,7 @@ export interface HomeRepoConfig {
 
 export interface Options {
   enabled: boolean
+  memoryPolicy: boolean
   agents: AgentName[]
   categories: CategoryName[]
   modes: ModeName[]
@@ -70,10 +71,13 @@ function selection<T extends string>(value: unknown, allowed: readonly T[], name
 }
 
 export function parseOptions(input: Record<string, unknown>): Options {
-  const unknown = Object.keys(input).filter((key) => !["enabled", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue", "claimReceipt", "homeRepo"].includes(key))
+  const unknown = Object.keys(input).filter((key) => !["enabled", "memoryPolicy", "agents", "categories", "modes", "models", "astGrep", "mcps", "referenceMcp", "verify", "gh", "background_task", "rescue", "claimReceipt", "homeRepo"].includes(key))
   if (unknown.length) throw new TypeError(`Unknown Iolaus options: ${unknown.join(", ")}`)
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") {
     throw new TypeError("Iolaus enabled must be a boolean")
+  }
+  if (input.memoryPolicy !== undefined && typeof input.memoryPolicy !== "boolean") {
+    throw new TypeError("Iolaus memoryPolicy must be a boolean")
   }
   if (input.astGrep !== undefined && typeof input.astGrep !== "boolean") {
     throw new TypeError("Iolaus astGrep must be a boolean")
@@ -107,6 +111,7 @@ export function parseOptions(input: Record<string, unknown>): Options {
   }
   return {
     enabled: input.enabled !== false,
+    memoryPolicy: input.memoryPolicy !== false,
     agents: selection(input.agents, AGENT_NAMES, "agents"),
     categories: selection(input.categories, CATEGORY_NAMES, "categories"),
     modes: selection(input.modes, MODE_NAMES, "modes"),

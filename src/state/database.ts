@@ -44,6 +44,10 @@ export function openDatabase(path: string): Database {
       session_id TEXT NOT NULL, token TEXT NOT NULL, message_id TEXT NOT NULL, delivered_at INTEGER NOT NULL,
       PRIMARY KEY (session_id, token, message_id)
     );
+    CREATE TABLE IF NOT EXISTS dag_session_dispatches (
+      session_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
+      node_id TEXT NOT NULL, token TEXT NOT NULL, review INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS dag_node_recovery (
       run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       node_id TEXT NOT NULL, value_json TEXT NOT NULL, PRIMARY KEY (run_id, node_id)

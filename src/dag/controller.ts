@@ -3,10 +3,10 @@ import { join } from "node:path"
 import { Cause, Deferred, Effect, Exit, Scope } from "effect"
 import { DagRunnerError, DagValidationError, errorMessage } from "./errors"
 import { clearInferredSessionReuse, isGate, resolveDefaultSessionReuse, validateDefinition } from "./graph"
-import { classifyReview, growLoop, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
+import { classifyReview, growLoop, isReviewRole, loopExhausted, loopState, MAX_LOOP_ROUNDS, shrinkLoop } from "./loop"
 import { correctionPrompt, STRICT_REVIEW_MARKER, strictReviewText } from "./verdict"
 import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "./fingerprint"
-import { initialMessageID, turnIdentity, type DagRunner } from "./runner"
+import { initialMessageID, turnIdentity, type DagRunner, type SessionReservation } from "./runner"
 import { DagStore, sameRunRevision, type ListRunsOptions, type QuestionMutation } from "./store"
 import { controllerRegistry } from "./registry"
 import { createObservedBatches } from "./observed"
@@ -38,12 +38,14 @@ export { buildInputs, conditionSource, resolveInputs } from "./inputs"
 export { replyText, ESCALATE_LINE } from "./settlement"
 
 export type DagLineage = DagRunRecord & { readonly atlasPlanDirectory?: string; readonly atlasNodeID?: string; readonly authorizedTargets?: readonly PlanTargetManifest[] }
+export type SessionAssignment = Omit<DagChildIdentity, "sessionID"> & { readonly agent: string; readonly attempt: number; readonly review: boolean }
 
 /**
  * Every operation is an Effect. Failures are typed (`DagValidationError`); node
  * execution failures never escape, they become node retry/failure state.
  */
 export interface DagController {
+  readonly sessionAssignment: (sessionID: string, local: boolean, runHint?: string) => SessionAssignment | "retired" | undefined
   planTargets?(runID: string): readonly PlanTargetManifest[]
   readonly lineage: (runID: string, nodeID: string, sessionID: string) => Effect.Effect<DagLineage | undefined>
   readonly activeChild: (identity: DagChildIdentity) => Effect.Effect<{ run: DagRunRecord; node: DagNodeRecord; ownerProject: string; owned: boolean; directoryDrift?: string; canEscalate?: boolean } | undefined>
@@ -92,6 +94,8 @@ export interface DagControllerOptions {
   readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly verifyPlanTargets?: (plan: string, directory: string, targets: readonly PlanTargetManifest[], preparing?: boolean) => boolean
   readonly runner: DagRunner
+  /** Bind the host's creation event before the execution ref is committed. */
+  readonly reserveSession?: (assignment: Omit<SessionAssignment, "directory">, existingID?: string) => SessionReservation
   readonly receiptStore?: Pick<ReceiptStore, "latestID" | "listAfter">
   readonly claimReceipt?: { readonly mode: ClaimReceiptMode; readonly maxNudges: number }
   /** A new host plugin scope must recover against its own services, even before the old scope is finalized. */
@@ -354,6 +358,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     const run = store.getRun(runID)
     if (!run || activeExecution(run, node)?.status !== "starting") return
     let executionRef: DagExecutionRef | undefined
+    let reservation: SessionReservation | undefined
     const execution = Effect.gen(function* () {
       // Atlas authorization covers the node as planned; a fallback model does not change what the node is.
       const planned = run.definition.nodes.find((candidate) => candidate.id === nodeID) ?? node.definition
@@ -383,7 +388,12 @@ export function createDagController(options: DagControllerOptions): DagControlle
         save(updateNode(current, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, handoff: { ...handoff!, phase } } })))
       })))
       if (handoff) yield* reserveHandoff("reserved")
+      if (node.runtime && (node.definition.kind ?? "agent") === "agent") {
+        reservation = options.reserveSession?.({ runID, nodeID, attempt: node.attempt, token: node.runtime.identity.token,
+          agent: node.runtime.identity.agent, review: isReviewRole(node, run.definition) }, continueFrom?.sessionID ?? source?.sessionID)
+      }
       const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name, ownerSessionID: run.ownerSessionID,
+        ...(reservation ? { session: reservation } : {}),
         ...(node.definition.worktree ? { onWorktreeEnsured: () => store.markWorktreeMaterialized(runID, nodeID, base, node.definition.basePin) } : {}),
         ...(node.definition.basePin ? { homeRepoStore: homeStore() } : {}),
         ...(source ? { reuseSession: { fromNodeID: fromNodeID!, ref: source, sourcePlanDirectory: planDirectory, onMutationStarted: () => reserveHandoff("mutated") } } : {}),
@@ -414,6 +424,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
         return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
       }
       executionRef = ref
+      reservation?.release()
+      reservation = undefined
       const expected = { ...node, execution: ref }
       yield* operating(runID, Effect.gen(function* () {
         const admitted = yield* locked(runID, Effect.gen(function* () {
@@ -453,7 +465,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const result = yield* runner.wait(ref)
       return { ref, payload: result.payload }
     })
-    const outcome = yield* Effect.exit(execution)
+    const outcome = yield* Effect.exit(execution.pipe(Effect.ensuring(Effect.sync(() => reservation?.release()))))
     yield* finish(runID, nodeID, { ...node, execution: executionRef }, outcome)
   })
 
@@ -751,6 +763,7 @@ export function createDagController(options: DagControllerOptions): DagControlle
     { runner, interrupt, finish, schedule }, { now, scope, locked, operating, trace })
   const authorizeSteer = steering.authorize
   const controller: DagController = {
+    sessionAssignment: (sessionID, local, hint) => closed ? undefined : store.scheduledSession(sessionID, local, hint),
     planTargets: (runID) => closed ? [] : store.planTargets(runID),
     recordTurnDelivery: (identity, messageID, deliveredAt) => Effect.sync(() => {
       const child = activeChild(identity)

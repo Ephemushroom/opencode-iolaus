@@ -562,6 +562,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | 键名 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `enabled` | `boolean` | `true` | 全局启用或禁用 Iolaus 注册。 |
+| `memoryPolicy` | `boolean` | `true` | 向同一服务进程中的兼容插件提供[会话记忆策略](#会话记忆策略)。 |
 | `models` | `{ agents?, categories? }` | `{}` | 将代理/分类通道映射到 `"provider/model[#variant]"`、`{ model, variant }` 或有序回退数组。 |
 | `agents` | `AgentName[]` | 全部 11 个代理 | 指定要注册的 Iolaus 代理子集。 |
 | `categories` | `CategoryName[]` | 全部 9 个分类 | 指定要注册的分类通道子集。 |
@@ -575,6 +576,26 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | `background_task` | `{ defaultConcurrency?: number }` | `{ defaultConcurrency: 5 }` | 单次 DAG 运行的最大并发节点数（运行时传入 `maxParallel` 可调低但不能超过此上限）。 |
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |
 | `claimReceipt` | `false \| "off" \| "shadow" \| "nudge" \| { mode?, maxNudges? }` | `{ mode: "nudge", maxNudges: 1 }` | 零 Token 完成声明凭证校验（`maxNudges` 仅接受 `1` 或 `2`）。 |
+
+### 会话记忆策略
+
+使用 Claude-Mem 时，在同一个 OpenCode 服务中加载 Iolaus 和 [`@ephemushroom/opencode-claude-mem` 0.9.0+](https://github.com/Ephemushroom/opencode-claude-mem#session-memory-policy-optional)，顺序不限。由记忆插件托管采集，不要另行加载 `claude-mem.js`。无需更改 Worker。未安装兼容的记忆插件时，Iolaus 仍可正常运行，但不能控制其他插件的记忆采集。
+
+加载 Iolaus 后，支持该约定的记忆插件会按会话限制**自动**记忆。要全局关闭，请在 `$IOLAUS_HOME/iolaus.json` 中设置 `"memoryPolicy": false`，再执行 `/reload`。不提供节点级开关。Iolaus 不依赖记忆插件，不自动保存笔记，不改变显式工具或权限，也不删除复用会话里已有的历史。
+
+| 会话或角色 | 自动记忆行为 |
+| --- | --- |
+| 主会话、独立分叉，以及不负责审阅的 `atlas`、`sisyphus`、`prometheus`、`hephaestus` | `inherit`：保留上游行为 |
+| 任意代理承担的审阅节点，以及 `explore`、`librarian`、`quick`、`momus` 子会话 | `isolated`：不自动注入，也不自动记录 |
+| 其余子会话，包括 `oracle`、`metis`、`deep-low`、`deep-high`、`ultrabrain`、`visual-engineering` | `read-only`：仅保留上游启动上下文，不按提示词预取、不自动采集或总结 |
+
+**v1 约定。** 每次事件发生时，消费方动态读取 `globalThis[Symbol.for("opencode.session-memory-policy.v1")]`。这是由受信任的已安装插件注册的解析函数 `Set`。每个函数仅接收一个由 `ctx.session.get` 刚读取的 `Session.Info`，同步或异步返回模式，或返回 `undefined` 表示不适用。取最严格的适用模式，不能放宽上游限制。未注册生产者时沿用原行为。此约定依赖同进程插件配合，不能约束其他进程或不支持该约定的插件，不是安全边界。
+
+Iolaus 为每个位置注册一个解析函数，卸载时只移除自己的函数。原生子会话（含观察态调用）以真实的非空 `parentID` 为准。调度会话在新建、复用和续跑时写入的 `metadata.memory_policy = { version: 1, mode }` 仅供提示。解析时按真实会话 ID、工作目录、代理、运行、节点、尝试次数和执行令牌核对调度身份，不信任该提示。Iolaus 自有数据库的 `dag_session_dispatches` 只保留每个会话最近一次调度的定位信息和审阅标记，不保存记忆内容。已识别的子会话如身份过期或无法核实，按隔离处理。分叉不会继承原调度身份；Judge 没有会话。决策以事件发生时的当前任务为准，不沿用同名代理或上一轮的判断。
+
+运行 `bun test tests/session-memory-policy.test.ts tests/plugin-bootstrap.test.ts`，无需安装记忆插件即可验证角色切换、工作树、重试、过期元数据、关闭与卸载。
+
+双插件联测：构建两个插件后，使用本机已校验的官方版本目录运行 `node script/qa-session-memory-policy.mjs /path/to/opencode-claude-mem ~/.cache/opencode-claude-mem/official/17.16.1`。末尾加 `reverse` 可交换加载顺序，加 `off` 可验证关闭策略后的行为。测试使用隔离的 OpenCode 服务和模拟模型、Worker，覆盖原生子会话与跨目录 Flow 中同一会话从执行切换到审阅，不需要运行中的 Worker 或模型密钥。
 
 ### 延伸阅读
 
