@@ -1,0 +1,87 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.6",
+  "binary": "/opt/homebrew/bin/opencode",
+  "command": "node script/qa-homerepo-tools.mjs .iolaus/evidence/home-memory-scope/final",
+  "checks": [
+    {
+      "name": "Home memory scope: select",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Home memory scope: dismiss",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Home memory scope: denied",
+      "verdict": "PASS"
+    },
+    {
+      "name": "lifecycle",
+      "verdict": "PASS",
+      "session": "<sandbox-session-1>"
+    },
+    {
+      "name": "denied",
+      "verdict": "PASS",
+      "session": "<sandbox-session-2>"
+    },
+    {
+      "name": "planner",
+      "verdict": "PASS",
+      "session": "<sandbox-session-3>"
+    },
+    {
+      "name": "Flow child in-process mutation denial",
+      "verdict": "PASS",
+      "session": "<sandbox-session-4>"
+    },
+    {
+      "name": "Flow rejects a base without worktree nodes, creates from pinned origin/main, and reports durable provenance",
+      "verdict": "PASS",
+      "runID": "9e862fa5-6bbf-4f7e-8a3a-c77fd61f6800",
+      "prod": "dc6f58df7f012ce0eb106b76139d0796760874fc",
+      "owner": "9e862fa5-6bbf-4f7e-8a3a-c77fd61f6800:work|dc6f58df7f012ce0eb106b76139d0796760874fc|created",
+      "dirtyCheckoutPreserved": true
+    },
+    {
+      "name": "production OID, untouched main checkout and isolated databases",
+      "verdict": "PASS",
+      "databases": [
+        "<sandbox>/data/opencode/opencode.db-shm",
+        "<sandbox>/home/.iolaus/iolaus.db-shm",
+        "<sandbox>/data/opencode/opencode.db",
+        "<sandbox>/data/opencode/opencode.db-wal",
+        "<sandbox>/data/opencode/opencode.db-shm",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db-shm",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal",
+        "<sandbox>/home/.iolaus/iolaus.db",
+        "<sandbox>/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "errors": [],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true,
+    "hostConfigUnchanged": true
+  },
+  "pluginSha256": "7aa4584a26b0b0122711d2fc746e506c07a643a9d267a716155ee7fdfd3e9356",
+  "limitations": [
+    "Local mock provider drives real OpenCode Code Mode tools; no external provider or production repositories are used."
+  ]
+}

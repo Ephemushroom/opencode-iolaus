@@ -83,8 +83,11 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
       expect(names).toEqual([
         "agents", "commands", "skills", "session.context", "session.fork", "tools",
         "tool.execute.before", "session.prompt", "tool.execute.before", "tools", "session.experimental.idle",
-        "tool.execute.before", "session.experimental.idle", "tool.execute.before", "tool.execute.after", "rpc",
+        "tool.execute.before", "session.experimental.idle", "tool.execute.before", "tool.execute.after",
+        ...(memoryPolicy === false ? [] : ["tools"]), "rpc",
       ])
+      expect(tools.has("handoff")).toBe(memoryPolicy !== false)
+      if (memoryPolicy !== false) expect(tools.get("handoff")?.options?.permission).toBe("iolaus_flow")
       agent = "sisyphus-junior"
       const refused = yield* Effect.exit(Effect.forEach(before, (hook) => hook({ tool: "subagent", agent, sessionID: "owner", id: "blocked", messageID: "message", input: { agent: "hephaestus", prompt: "not allowed" } })))
       expect(refused._tag).toBe("Failure")

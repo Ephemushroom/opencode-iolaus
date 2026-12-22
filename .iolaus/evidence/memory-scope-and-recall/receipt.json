@@ -1,0 +1,44 @@
+{
+  "host": "OpenCode 2.6.6",
+  "node": "24.20.0",
+  "bun": "1.5.0",
+  "adapter": "17.17.0",
+  "sha256": {
+    "dist/index.js": "c982a9b28e670757eafba0dc266626d1102a9a709f2f3835a2dbc4939ff988c2",
+    "bridge/dist/server.js": "6fb33762f4cd94fd80f4fa786b7280694244ee2ad900998459a8c017460b927d",
+    "opencode-plugin.mjs": "999a34009f9b2062a48aa6691320a721a6be1b1cac45f672601a5b90e514ffb7",
+    "mcp-server.cjs": "46596852d51fa7974badaf246060dcdf3df56456b2820680b1d26754f4b0d39f"
+  },
+  "commands": "docs/memory-paired-qa.md",
+  "hostMatrix": {
+    "isolation": "temporary HOME/XDG, Git and SQLite; loopback mock inference and Worker; simulated macOS display",
+    "passedAndCleanedMs": {
+      "paired": 11865, "paired-reverse": 11688, "normal": 1705, "reverse": 1703, "off": 1705,
+      "bridge-only": 538, "iolaus-only": 1508, "deny-scoped_recall": 1851, "deny-advanced_search": 1863,
+      "deny-transcript_evidence": 1856, "deny-handoff_save": 1867
+    },
+    "pairedEach": {
+      "scope": ["Home", "A", "B linked checkout", "C unselected"],
+      "firstSearches": [1,1,1,0], "totalSearches": [2,2,2,0],
+      "firstUniqueLeads": 3, "duplicateLeadsDisplayed": 0, "strict": "branch-unverified",
+      "partial": "B 503 unavailable; Home and A retained", "revoked": "Home only",
+      "modelBaitOrExcerpt": false, "childCapturePosts": 0, "forkCaptured": true,
+      "independentAndReusedReviewInjection": false,
+      "dialogs": ["confirm", "read"], "turnRequests": 1, "foreignAndReplayedHit": "unavailable",
+      "foreignSave": "target_unavailable", "remoteDeclined": "cancelled", "savePosts": 1,
+      "newRows": 1, "repeat": "existing #5", "verboseSnapshotUnchanged": true,
+      "turnOrder": ["recall", "partial", "revoke", "evidence", "save"],
+      "toolOutputChars": [1105,981,235,282,117],
+      "ms": [2949,2982,809,238,2081], "reverseMs": [3010,2804,794,235,2041]
+    },
+    "policyOffChildPosts": 12, "bridgeOnlyScope": "unavailable", "iolausOnlyCompletedNodes": 4,
+    "eachPermissionDenial": { "legacySearchTimelineBatch": [1,1,1], "childCapturePosts": 0, "nodesUnchanged": true }
+  },
+  "workerContract": {
+    "version": "17.17.0", "isolation": "temporary Worker and DB; sandbox loopback only",
+    "searchesHomeABC": [1,12,1,0], "checkoutReplayReturned": [1,5,6], "displayed": [5],
+    "advancedSources": 5, "evidenceObservation": 8, "negationRecoveredLocally": true,
+    "handoffPostsIncludingCorrectionLostReplyAndInterruption": 4, "newHandoffRows": 3,
+    "interruptedNotRetried": true, "mockInference": 2, "legacy15.18.3Turn404": 2
+  }
+}

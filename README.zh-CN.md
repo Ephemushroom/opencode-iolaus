@@ -577,6 +577,14 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | `rescue` | `{ ownerModel?: boolean }` | `{ ownerModel: false }` | 允许在回退链与重试次数耗尽后，使用属主会话当前模型进行最后一次同会话续跑。 |
 | `claimReceipt` | `false \| "off" \| "shadow" \| "nudge" \| { mode?, maxNudges? }` | `{ mode: "nudge", maxNudges: 1 }` | 零 Token 完成声明凭证校验（`maxNudges` 仅接受 `1` 或 `2`）。 |
 
+### 可选桥接插件：项目级记忆
+
+同一服务加载配套的 `opencode-claude-mem` 构建（原生工具模式）。在主会话**同一轮**用 `homerepo.memory_scope({select:true})` 选择 A/B，再用 `claude_mem.scoped_recall({mode:'project',query:'decision'})`，核对映射和远程费用后确认。用 `homerepo.memory_scope({})` 撤销。工作树可能有独立项目键。项目线索不证明分支归属或已合入，严格分支查询会被拒绝，部分返回不代表其他仓没有记录。
+
+`claude_mem.advanced_search` 只查当前检出。确需原话时，在已启用本地显示的 Mac（`OPENCODE_MEM_LOCAL_TRANSCRIPT=1`）将新选中的观察 `hit` 交给 `claude_mem.transcript_evidence` 并单独确认。原话仅本地显示，不是指令或授权；缺少来源、归档或显示能力则拒绝。已完成的 Flow 先用 `flow.handoff` 预览，再将候选的 `runID`、`generation`、`decisionID`、`revision` 和一个 `target`（通常是 `Home`）交给 `claude_mem.handoff_save`，核对编辑结果并确认保存和远程索引。结果不明时不要改用手动保存重发。
+
+新工具均按需调用，可用宿主权限禁用，例如 `{"action":"*advanced_search","resource":"*","effect":"deny"}`（通配符匹配所有同后缀工具）。交接与手动保存共用 `claude_mem_save_memory` 权限。禁用它不会关闭角色策略或原三步读取工具。参见[隔离联测与限制](docs/memory-paired-qa.md)。
+
 ### 会话记忆策略
 
 使用 Claude-Mem 时，在同一个 OpenCode 服务中加载 Iolaus 和 [`@ephemushroom/opencode-claude-mem` 0.9.0+](https://github.com/Ephemushroom/opencode-claude-mem#session-memory-policy-optional)，顺序不限。由记忆插件托管采集，不要另行加载 `claude-mem.js`。无需更改 Worker。未安装兼容的记忆插件时，Iolaus 仍可正常运行，但不能控制其他插件的记忆采集。
