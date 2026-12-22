@@ -11,6 +11,8 @@ import { composeContext } from "./host/context"
 import { createHomeSkillBridge } from "./host/home-skills"
 import { registerHomeSkillSource } from "./host/home-skill-sources"
 import { createSessionMemoryPolicy } from "./host/session-memory-policy"
+import { registerHomeMemoryScope } from "./host/home-memory-scope"
+import { registerHandoff } from "./host/flow-handoff"
 import { createHomeSkillScope } from "./homerepo/skill-scope"
 import { createHomeSkillCatalog } from "./homerepo/skill-catalog"
 import { trace } from "./shared/trace"
@@ -295,6 +297,8 @@ export default Plugin.define({
     yield* registerSubagentObserver(ctx, controller, trace)
     const homeRepoChanged = () => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot })), Effect.ignore)
     yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary, homeRepoChanged)
+    if (homeRepoSync && memoryPolicy) yield* registerHomeMemoryScope(ctx, id => controller.sessionAssignment(id, true))
+    if (memoryPolicy) yield* registerHandoff(ctx, controller)
     yield* registerVerification(ctx, options, receipts)
     const rpc = yield* registerDagRpc(ctx, controller, hostPrompts, {
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,

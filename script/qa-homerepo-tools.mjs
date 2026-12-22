@@ -27,6 +27,7 @@ const until = async (read, label, ms = 60000) => {
   throw new Error(`Timed out: ${label}`)
 }
 const code = {
+  scope: `search({namespace:"homerepo"}); return await tools.homerepo.memory_scope({select:true})`,
   lifecycle: `search({namespace:"homerepo"});
     const repo = {reference:"repo"};
     const created = await tools.homerepo.create({repo,branch:"task/live",slug:"live"});
@@ -51,9 +52,10 @@ const mock = http.createServer(async (request, response) => {
     if (request.method !== "POST" || request.url !== "/v1/responses") return response.writeHead(404).end()
     const chunks = []; for await (const chunk of request) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks).toString())
-    const marker = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "").match(/QA:(\w+)/)?.[1]
+    const marker = JSON.stringify((body.input ?? []).findLast((item) => item.type === "message" && item.role === "user" && JSON.stringify(item).includes("QA:")) ?? "").match(/QA:(\w+)/)?.[1]
     const outputs = (body.input ?? []).filter((item) => ["function_call_output", "custom_tool_call_output"].includes(item.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output))
-    const call = marker && code[marker] && !outputs.length && body.tools?.length ? { name: "execute", args: { code: code[marker] } } : undefined
+    const first = marker === "handoff" ? !requests.some(r => r.marker === marker && r.call) : !outputs.length
+    const call = marker && code[marker] && first && body.tools?.length ? { name: "execute", args: { code: code[marker] } } : undefined
     requests.push({ marker, outputs, call: call?.name })
     assert.ok(requests.length < 50)
     const id = `qa_${requests.length}`
@@ -85,7 +87,12 @@ try {
   git("-c", "user.name=QA", "-c", "user.email=qa@example.test", "-c", "commit.gpgsign=false", "commit", "-m", "fixture")
   const prod = git("rev-parse", "HEAD")
   git("update-ref", "refs/remotes/origin/main", prod)
-  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { repo: { path: repo } } }))
+  const references = { repo: { path: repo } }
+  for (const path of [project, join(sandbox, "second"), join(sandbox, "decoy")]) {
+    git("init", "-q", "-b", "main", path)
+    if (path !== project) references[path.split("/").at(-1)] = { path }
+  }
+  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references }))
   mock.listen(0, "127.0.0.1")
   await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false, referenceMcp: false,
@@ -112,6 +119,28 @@ try {
     const text = await response.text()
     assert.ok(response.ok, `${method} ${path}: ${response.status} ${text}`)
     return text ? JSON.parse(text) : undefined
+  }
+  for (const decision of ["select", "dismiss", "denied"]) {
+    const permissions = decision === "denied" ? [{ action: "external_directory", resource: "*", effect: "deny" }] : []
+    const session = (await api("POST", "/api/session", { agent: "build", location: { directory: project }, permissions })).data.id
+    const start = requests.length
+    await api("POST", `/api/session/${session}/prompt`, { text: "QA:scope decoy", delivery: "queue" })
+    const output = () => requests.slice(start).flatMap(r => r.outputs).join("\n")
+    if (decision !== "denied") {
+      const forms = `/api/session/${session}/form`
+      const form = await until(async () => {
+        assert.ok(!output(), output())
+        return (await api("GET", forms)).data[0]
+      }, "memory selection", 15000)
+      if (decision === "select") await api("POST", `${forms}/${form.id}/reply`, { answer: { targets: ["repo", "second"] } })
+      else await api("DELETE", `${forms}/${form.id}`)
+    }
+    await api("POST", `/api/experimental/session/${session}/wait`)
+    if (decision === "select") {
+      for (const path of [project, repo, references.second.path]) assert.ok(output().includes(path), output())
+      assert.ok(!output().includes("decoy"), output())
+    } else assert.ok(output().includes(decision === "denied" ? "permission_denied" : "cancelled"), output())
+    checks.push({ name: `Home memory scope: ${decision}`, verdict: "PASS" })
   }
   for (const [name, agent, permissions] of [["lifecycle", "build"], ["denied", "build", [{ action: "external_directory", resource: "*", effect: "deny" }]], ["planner", "prometheus"], ["flow", "build"]]) {
     const session = (await api("POST", "/api/session", { agent, location: { directory: project }, ...(permissions ? { permissions } : {}) })).data.id
@@ -147,6 +176,21 @@ try {
   const row = execFileSync("sqlite3", ["-readonly", join(iolaus, "iolaus.db"), `SELECT owner_key,base_oid,phase FROM worktree_creations WHERE owner_kind='flow'`], { encoding: "utf8" }).trim()
   assert.equal(row, `${run.runID}:work|${prod}|created`)
   checks.push({ name: "Flow rejects a base without worktree nodes, creates from pinned origin/main, and reports durable provenance", verdict: "PASS", runID: run.runID, prod, owner: row, dirtyCheckoutPreserved: true })
+  code.handoff = `search({namespace:"flow"}); const run_id = ${JSON.stringify(run.runID)};
+    const snapshot = () => tools.flow.snapshot({run_id, verbose:true}); const before = await snapshot();
+    const preview = (extra={}) => tools.flow.handoff({run_id, generation:1, ...extra});
+    const a = await preview(), b = await preview(), edited = await preview({edits:{decision:"Local scope"}});
+    const stale = await preview({generation:2}), cancelled = await preview({cancel:true});
+    if(!a.ok || JSON.stringify(a)!==JSON.stringify(b) || !edited.ok || edited.candidate.revision===a.candidate.revision || stale.ok || cancelled.reason!=="cancelled") throw Error(JSON.stringify({a,b,edited,stale,cancelled}));
+    if(!before.ok || JSON.stringify(before)!==JSON.stringify(await snapshot())) throw Error("Flow changed");
+    return "QA_PASS_handoff";`
+  const start = requests.length
+  await api("POST", `/api/session/${session}/prompt`, { text: "QA:handoff", delivery: "queue" })
+  await api("POST", `/api/experimental/session/${session}/wait`)
+  const turns = requests.slice(start).filter(r => r.marker === "handoff")
+  assert.ok(turns.some(r => r.outputs.some(o => o.includes("QA_PASS_handoff"))), JSON.stringify(turns))
+  assert.equal(turns.length, 2)
+  checks.push({ name: "Flow handoff: owner preview twice, edit, stale generation, cancel, identical verbose DAG before/after; memory plugin absent", verdict: "PASS", driverTurns: turns.length, extraModelCalls: 0 })
   const files = execFileSync("lsof", ["-Fn", "-p", String(server.pid)], { encoding: "utf8" })
   const databases = files.split("\n").filter((line) => /^n.*\.db(?:-(?:wal|shm))?$/.test(line)).map((line) => line.slice(1))
   assert.ok(databases.includes(join(iolaus, "iolaus.db")))

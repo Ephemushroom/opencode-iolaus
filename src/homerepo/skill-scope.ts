@@ -9,19 +9,19 @@ import type { HomeRepoStore } from "../state/home-repo-store"
 
 // The Git common directory a checkout really belongs to, read from files only (no subprocess).
 // Both halves of a linked worktree's link are checked: a copied .git file alone is not a checkout.
-function commonDirOf(root: string, enclosing = false): string | undefined {
+export function checkoutMetadata(root: string, enclosing = false): { common: string; admin: string } | undefined {
   try {
     const marker = join(root, ".git")
     const info = lstatSync(marker, { throwIfNoEntry: false })
-    if (!info) return enclosing && dirname(root) !== root ? commonDirOf(dirname(root), true) : undefined
-    if (info.isDirectory()) return statSync(join(marker, "HEAD")).isFile() ? marker : undefined
+    if (!info) return enclosing && dirname(root) !== root ? checkoutMetadata(dirname(root), true) : undefined
+    if (info.isDirectory()) return statSync(join(marker, "HEAD")).isFile() ? { common: marker, admin: marker } : undefined
     if (!info.isFile()) return undefined
     const pointer = /^gitdir: (.+)$/.exec(readFileSync(marker, "utf8").trim())?.[1]
     if (!pointer) return undefined
     const admin = realpathSync(resolve(root, pointer))
     const link = (name: string) => realpathSync(resolve(admin, readFileSync(join(admin, name), "utf8").trim()))
     const common = link("commondir")
-    return dirname(admin) === join(common, "worktrees") && link("gitdir") === marker && statSync(join(admin, "HEAD")).isFile() ? common : undefined
+    return dirname(admin) === join(common, "worktrees") && link("gitdir") === marker && statSync(join(admin, "HEAD")).isFile() ? { common, admin } : undefined
   } catch { return undefined }
 }
 
@@ -80,7 +80,7 @@ export function createHomeSkillScope(ctx: Context, controller: DagController, st
     const candidates = refs.filter((ref) => {
       if (ref.referencePath === target) return true
       if (!ref.commonDir) return false
-      if (identity === null) identity = commonDirOf(target)
+      if (identity === null) identity = checkoutMetadata(target)?.common
       return identity === ref.commonDir
     })
     if (!candidates.length) return
@@ -91,7 +91,7 @@ export function createHomeSkillScope(ctx: Context, controller: DagController, st
     if (realpathSync(live.location.directory) !== home) return
     if (inherits && !inherits(home, live.data)) return
     for (const ref of candidates) {
-      if (ref.commonDir && commonDirOf(ref.referencePath, true) !== ref.commonDir) continue
+      if (ref.commonDir && checkoutMetadata(ref.referencePath, true)?.common !== ref.commonDir) continue
       const matches = live.data.filter((entry) => entry.name === ref.alias)
       if (matches.length === 1 && matches[0].source.type === "local" && realpathSync(matches[0].path) === ref.referencePath) return home
     }

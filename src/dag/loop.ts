@@ -28,7 +28,7 @@ export function continuationJudge(definition: DagDefinition, reviewID: string): 
  * always read it. Growth, retry and the newest-review choice keep this reading so
  * a stored definition naming its rounds `review01` schedules exactly as before.
  */
-function scheduledRound(id: string, base: string): number | undefined {
+export function scheduledRound(id: string, base: string): number | undefined {
   if (id === base) return 0
   if (typeof base !== "string" || base === "" || !id.startsWith(base)) return undefined
   const round = Number(id.slice(base.length))
