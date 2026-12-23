@@ -43,6 +43,17 @@ test("built-in skill registration is opt-in, bundled, and repeatable", async () 
   expect(fixture.additions).toBe(builtins.length)
 })
 
+test("only knowledge skills receive the shared wiki update instructions", async () => {
+  const fixture = registry()
+  await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
+  const update = readFileSync(new URL("../src/skills/wiki-update.md", import.meta.url), "utf8").trim()
+  expect(update).toBeTruthy()
+  for (const [id, skill] of fixture.skills) {
+    expect(skill.content).not.toContain("<wiki-update>")
+    expect(skill.content.includes(update)).toBe(id === "wiki" || id === "i-wiki")
+  }
+})
+
 test.each(builtins)("built-in skill registration preserves user-owned %s unchanged", async (id) => {
   const user = Skill.Info.make({ ...homerepoSkill(), id: Skill.ID.make(id), name: Skill.Name.make("User Home"),
     path: Skill.Info.fields.path.make(`/user/.agents/skills/${id}/SKILL.md`),

@@ -298,11 +298,11 @@ Start OpenCode at the **Home Repo root**. For cross-repo changes, keep the spec,
 | Track a task or make a small fix | `/todo` tracks progress; `/ultrawork` can handle a well-defined fix directly | Neither requires a spec or tickets. |
 | Define a change | `@i-spec` when the direction is clear; `/hyperplan` to compare competing designs | Keep just the proposal if you like. Don't split a complete plan twice. |
 | Prepare implementation | `@i-ticket` splits an agreed spec into tickets | Review targets, dependencies and acceptance checks before deciding whether to run `/start-work <slug>`. |
-| Record what changed | `@i-wiki` proposes updates from actual changes and tests | Confirm before writing to the wiki. Use `/retro` and `/weekly report` separately for reflections and reports. |
+| Record what changed | `@i-wiki` updates notes from actual changes and tests | Ask for a diff first to preview only. Use `/retro` and `/weekly report` separately for reflections and reports. |
 
 ```text
 Plan     @wiki ask → @i-spec → agree on scope → @i-ticket → review tickets
-Deliver  /start-work <slug> → verify results → @i-wiki → confirm wiki edits
+Deliver  /start-work <slug> → verify results → @i-wiki → check updated notes
 ```
 
 Follow the [Home Repo knowledge and delivery guide](docs/knowledge-workflow.md) to take a bulk template update from research through cross-repo acceptance. `/todo`, `/retro` and `/weekly` require the corresponding [engineering workspace](#6-engineering-workspace) modules.
@@ -432,7 +432,7 @@ In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `r
 
 ### OpenCode commands & skills
 
-**In OpenCode**, the workspace generates project commands such as `/todo`, while Iolaus provides workflow commands such as `/start-work`. Attach `@wiki` manually (not `/wiki`); the words after it are intent cues, not CLI verbs. It defaults to reading and proposes edits for confirmation. See the [Home Repo walkthrough](docs/knowledge-workflow.md).
+**In OpenCode**, the workspace generates project commands such as `/todo`, while Iolaus provides workflow commands such as `/start-work`. Attach `@wiki` manually (not `/wiki`); the words after it are intent cues, not CLI verbs. Questions and previews stay read-only. Clear requests to write local notes, specs or tickets need no second save confirmation. See the [Home Repo walkthrough](docs/knowledge-workflow.md).
 
 | Entry point | Result |
 | --- | --- |
@@ -440,9 +440,9 @@ In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `r
 | `/todo week`, `/todo blocked`, `/todo drift` | Filter tasks or check external changes. Confirm `/todo reconcile T-001` to record today's observation, not a guessed transition date. |
 | `/daily`, `/weekly plan`, `/weekly report`, `/retro` | Draft from recorded activity and available evidence; request a saved snapshot under `journal/` separately. No automatic publication. |
 | `@wiki ask` / `search`, `explore`, `impact`, `lint` | Answer from checked sources, trace a task or topic, find dependents of a repo, or review knowledge quality. |
-| `@wiki ingest` / `refresh` | Propose cited additions or revisions after checking sources; on confirmation update topics, index and log. |
-| `@i-spec` → `@i-ticket` | Write the spec to `<plan-root>/<slug>/spec.md`, then split it into `tickets/` once agreed. Only the user starts execution via `/start-work <slug>`. |
-| `@i-wiki` | After delivery, propose evidence-backed updates to the wiki. Without a knowledge workspace, return a draft. |
+| `@wiki ingest` / `refresh` | Check sources, then update topics, citations, index and log. Without a knowledge workspace, return a draft. |
+| `@i-spec` → `@i-ticket` | Write `<plan-root>/<slug>/spec.md`. Once scope is clear, request a split into `tickets/`. Only the user starts execution via `/start-work <slug>`. |
+| `@i-wiki` | Record verified delivery findings while preserving history. Without a knowledge workspace, return a draft. |
 
 These three manual skills ship with Iolaus, even before `init`. They require neither Matt Skills nor a tracker. Existing project skills remain untouched: update references in older guides, and review old copies separately. Iolaus does not register legacy IDs as aliases or replace a user-defined ID.
 

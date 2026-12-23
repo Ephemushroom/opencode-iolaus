@@ -3,6 +3,7 @@ import { Skill } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import homerepoMd from "./homerepo.md" with { type: "text" }
 import wikiMd from "./wiki.md" with { type: "text" }
+import wikiUpdate from "./wiki-update.md" with { type: "text" }
 import iSpec from "./i-spec.md" with { type: "text" }
 import iTicket from "./i-ticket.md" with { type: "text" }
 import iWiki from "./i-wiki.md" with { type: "text" }
@@ -24,8 +25,8 @@ function manual(id: string, name: string, description: string, content: string):
 export function wikiSkill(): Skill.Info {
   const cli = fileURLToPath(new URL("./workspace.js", import.meta.url))
   return manual("wiki", "Home Repo Wiki",
-    "Initialize an optional Markdown workspace, inspect knowledge paths, or maintain evidence-backed Obsidian notes.",
-    wikiMd.replace("<bundled-cli>", () => `'${cli.replaceAll("'", "'\\''")}'`))
+    "Set up a Markdown workspace, answer questions, or record verified knowledge in the Home wiki.",
+    wikiMd.replace("<wiki-update>", wikiUpdate.trim()).replace("<bundled-cli>", () => `'${cli.replaceAll("'", "'\\''")}'`))
 }
 
 export function homerepoSkill(): Skill.Info {
@@ -39,9 +40,9 @@ export function registerSkills(ctx: { skill: Pick<Context["skill"], "transform">
     const registered: string[] = [], skipped: string[] = []
     for (const skill of [
       homerepoSkill(), wikiSkill(),
-      manual("i-spec", "Iolaus Spec", "Synthesize agreed outcomes into a local Iolaus spec.", iSpec.replace("<plan-location>", planLocation).replace("<spec-fields>", SPEC_METADATA)),
-      manual("i-ticket", "Iolaus Tickets", "Slice an agreed spec into local Iolaus tickets.", iTicket.replace("<plan-location>", planLocation).replace("<ticket-fields>", `${TICKET_METADATA} ${BODY_AUTHORITY}`)),
-      manual("i-wiki", "Iolaus Wiki Sync", "Propose evidence-backed knowledge updates after delivery.", iWiki.replace("<plan-location>", planLocation)),
+      manual("i-spec", "Iolaus Spec", "Write or revise a local spec from the current discussion.", iSpec.replace("<plan-location>", planLocation).replace("<spec-fields>", SPEC_METADATA)),
+      manual("i-ticket", "Iolaus Tickets", "Split a spec into local tickets without starting work.", iTicket.replace("<plan-location>", planLocation).replace("<ticket-fields>", `${TICKET_METADATA} ${BODY_AUTHORITY}`)),
+      manual("i-wiki", "Iolaus Wiki Sync", "Record verified delivery findings in the Home wiki.", iWiki.replace("<plan-location>", planLocation).replace("<wiki-update>", wikiUpdate.trim())),
     ]) {
       if (editor.get(skill.id)) skipped.push(skill.id)
       else { editor.add(skill); registered.push(skill.id) }

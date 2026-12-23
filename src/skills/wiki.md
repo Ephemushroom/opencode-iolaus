@@ -36,9 +36,13 @@ For vault-note Markdown links in private reports and chat, separately percent-en
 
 Recommended also includes Charts (`--profile custom --plugins obsidian-charts` for Charts alone). Reports include a native editable checklist and, with Charts, a numeric trend example. Minimal is independent; prefer Enable Theme Colors for new Charts settings, preserve existing preferences. `init --apply` does not install or enable plugins.
 
-Read Workspace.md, `wiki/Index.md`, relevant glossary/ADRs and only the topics needed. Default to read-only. CLI operations below start with `wiki`:
+## Knowledge requests
+
+Read Workspace.md, `wiki/Index.md`, relevant glossary/ADRs and only the topics needed. Follow the request even without a subcommand: “how does caching work?” is a lookup; “record how caching works” is an update.
 
 - `ask` / `search`: use `wiki search TERM`, inspect the matching notes and their actual sources, answer with citations, dates and unresolved contradictions. Missing evidence is unknown.
 - `explore`: run `wiki explore ID` on a topic or task. Explain the path and evidence boundaries. `wiki impact REPO` traces affected pages and tasks in reverse. Links never imply verification.
 - `lint`: run `wiki lint` and review sources, orphan topics, contradictions and stale assumptions. The checker validates structure, not source truth. Report findings without repairs.
-- `ingest` / `refresh`: inspect the requested sources only. For refresh compare recorded revisions with accessible current code and tests, then narrow the review via `wiki impact REPO`. A different SHA is a reason to inspect, not proof of changed behavior. Propose a cited delta including related links. Mark unsupported or conflicting claims unverified/stale. On confirmation use native edits within the authorized scope, follow `templates/native/Knowledge.md` with a unique ID (never copy raw template tokens), update the index and append a dated log entry. Run lint and explore to verify. Avoid overwriting historical decisions. Offer `@i-wiki` after delivery.
+- `ingest` / `refresh`: record or update knowledge from the requested sources only. For refresh compare recorded revisions with accessible current code and tests, then narrow the review via `wiki impact REPO`. A different SHA is a reason to inspect, not proof of changed behavior. Verify the user's recollection against evidence rather than asking them to confirm facts.
+
+<wiki-update>
