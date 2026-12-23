@@ -59,6 +59,8 @@ const LANES: readonly PromptLane[] = [
   { vendor: "anthropic", className: "opus", version: [4, 8], lane: "claude-opus-4-8" },
   { vendor: "anthropic", className: "opus", version: [5, 0], lane: "claude-opus-5" },
   { vendor: "anthropic", className: "opus", version: [5, 5], lane: "claude-opus-5-5" },
+  { vendor: "anthropic", className: "opus", version: [5, 6], lane: "claude-opus-5-6" },
+  { vendor: "anthropic", className: "sonnet", version: [5, 6], lane: "claude-sonnet-5-6" },
   { vendor: "anthropic", className: "fable", version: [5, 0], lane: "claude-fable-5" },
   // Fable 5.1 shares the Fable 5 body for now: its documented deltas are still
   // per-run behaviors to measure, not a separate prompt. The row exists so the
@@ -136,7 +138,9 @@ export function identifyModel(model: string): ModelIdentity {
   const matched = vendor === "anthropic" ? anthropic : vendor === "openai" ? openai : undefined
   const modelID = model.split("#")[0].split("/").at(-1)?.toLowerCase() ?? ""
   const opus = /^(?:[a-z0-9-]+\.)*claude-opus-(\d+(?:[.-]\d{1,2})?)(?:-\d{8})?$/.exec(modelID)
-  const label = openai && !anthropic ? getGptPromptIdentity(model) : opus ? `Claude Opus ${opus[1].replace("-", ".")}` : undefined
+  const label = openai && !anthropic ? getGptPromptIdentity(model)
+    : opus ? `Claude Opus ${opus[1].replace("-", ".")}`
+    : /^(?:[a-z0-9-]+\.)*claude-sonnet-5[.-]6$/.test(modelID) ? "Claude Sonnet 5.6" : undefined
   return {
     vendor,
     className: matched?.className,
@@ -176,8 +180,8 @@ function compare(left: readonly number[], right: readonly number[]): number {
 }
 
 /**
- * The lane for a model, or `undefined` when the class has no entry.
- * Older models retain the earliest same-class compatibility fallback.
+ * The lane for a model, or `undefined` when the class has no applicable entry.
+ * Legacy classes retain the earliest same-class compatibility fallback.
  */
 export function resolvePromptLane(model: string): PromptLane | undefined {
   return laneFor(identifyModel(model))
@@ -189,20 +193,21 @@ function laneFor(identity: ModelIdentity): PromptLane | undefined {
     .filter((lane) => lane.vendor === identity.vendor && lane.className === identity.className)
     .sort((left, right) => compare(left.version, right.version))
   if (candidates.length === 0) return undefined
-  // Highest entry not newer than the model. A model older than the first entry
-  // still gets that entry: the class contract is the closest thing we have.
-  let chosen = candidates[0]
-  for (const lane of candidates) {
-    if (compare(lane.version, identity.version) <= 0) chosen = lane
-  }
-  if (identity.version.length > 0 && compare(chosen.version, identity.version) > 0) chosen = candidates[0]
-  return chosen
+  // Earlier and unversioned Sonnet requests have no legacy compatibility lane.
+  return candidates.findLast(lane => compare(lane.version, identity.version) <= 0)
+    ?? (identity.className === "sonnet" ? undefined : candidates[0])
 }
 
 export interface PromptModel {
   readonly identity: ModelIdentity
   readonly idiom: PromptIdiom
   readonly lane?: PromptLane
+}
+
+/** A descriptor alone can match inside a custom ID; a label alone can omit a snapshot date. */
+export function claude56Family({ descriptor, label }: ModelIdentity) {
+  if (descriptor === "claude-opus-5-6" && label === "Claude Opus 5.6") return "opus"
+  if (descriptor === "claude-sonnet-5-6" && label === "Claude Sonnet 5.6") return "sonnet"
 }
 
 export function isGemini4Release(identity: ModelIdentity): boolean {

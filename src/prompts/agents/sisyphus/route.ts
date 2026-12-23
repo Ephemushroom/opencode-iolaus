@@ -1,4 +1,5 @@
-import { isGemini4Release, type PromptModel } from "../../routing/lanes"
+import { claude56Family, isGemini4Release, type PromptModel } from "../../routing/lanes"
+import { claude56 } from "./claude-5-6"
 import { fable } from "./claude-fable-5"
 import { opus5 } from "./claude-opus-5"
 import { opus55 } from "./claude-opus-5-5"
@@ -9,6 +10,8 @@ import { calibratedIdentity, standalone } from "./standalone"
 
 function behavior({ identity }: PromptModel): string {
   // Compatibility lanes can outlive the releases covered by a calibration.
+  const family = claude56Family(identity)
+  if (family) return claude56[family]
   switch (identity.label) {
     case "Claude Opus 5": return opus5
     case "Claude Opus 5.5": return opus55

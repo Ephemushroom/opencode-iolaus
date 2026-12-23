@@ -5,8 +5,11 @@ import type { FlowChildContext } from "../src/dag/ask"
 import type { DagRunRecord } from "../src/dag/types"
 import { composeContext } from "../src/host/context"
 import { agentMarker, categoryMarker } from "../src/host/registration"
+import { workerEmphasis } from "../src/prompts/agents/hephaestus/worker"
+import { claude56 } from "../src/prompts/agents/sisyphus/claude-5-6"
 import { agentName, type AgentName, type CategoryName } from "../src/prompts/catalog"
-import { bindNative } from "../src/prompts/render"
+import { bindNative, renderAgent } from "../src/prompts/render"
+import { resolvePromptModel } from "../src/prompts/routing/lanes"
 import type { RoleRecord } from "../src/roles/guard"
 
 const tools = ["read", "shell", "execute", "patch", "skill", "subagent", "flow_inspect", "flow_control", "get_goal", "update_goal"]
@@ -93,6 +96,39 @@ test("T4/T8: effective tool snapshot, not quoted instructions or a previous mode
   expect(limited).toContain("GPT-6.3 Astra")
   expect(limited).toContain("flow_inspect")
   expect(limited).not.toMatch(/<opus_5_5>|visible-skill|Use `patch`|Use shell|Call subagent|<flow_example>|flow_control|tools\.flow/)
+})
+
+test("T4/T8: Claude 5.6 calibration follows the request while roles, modes and stops take priority", async () => {
+  for (const family of ["opus", "sonnet"] as const) {
+    const model = `openai/claude-${family}-5-6`
+    const other = family === "opus" ? "sonnet" : "opus"
+    const owner = await turn("sisyphus", { model })
+    expect(owner).toContain(claude56[family])
+    expect(renderAgent("sisyphus", { model })).toContain(claude56[family])
+    expect(owner).not.toContain(claude56[other])
+    expect(owner).not.toContain("<opus_5_5>")
+    const mode = await turn("sisyphus", { model, task: "/team PRIVATE_TASK" })
+    expect(mode).toContain('<iolaus-mode-dag template="team">')
+    expect(mode).not.toContain(claude56[family])
+    expect(mode).not.toContain("PRIVATE_TASK")
+
+    const facts = resolvePromptModel(model)
+    const peer = resolvePromptModel(`openai/claude-${other}-5-6`)
+    for (const [lane, role] of [["hephaestus", "Hephaestus"], ["quick", "Sisyphus-Junior"], ["atlas", "Atlas"]] as const) {
+      const emphasis = workerEmphasis(facts, role)
+      expect(emphasis).not.toBe("")
+      const worker = await turn(lane, { model, node: "t01", child: active, ...(lane === "atlas" && { role: ticket, verified: true }) })
+      expect(worker).toContain(emphasis)
+      expect(worker).not.toContain(workerEmphasis(peer, role))
+      expect(worker).not.toContain(claude56[family])
+      expect(worker).not.toMatch(/<Iolaus_Flow>|<iolaus-goal-loop>|<iolaus-delegation-routing>/)
+    }
+    const worker = workerEmphasis(facts, "Sisyphus-Junior")
+    expect(await turn("quick", { model, node: "analyze-quick", child: active, role: { role: "planning" } })).not.toContain(worker)
+    expect(await turn("quick", { model, node: "review", child: { ...active, review: true } })).not.toContain(worker)
+    expect(await turn("quick", { model, node: "work", child: { ...active, drainingQuestion: true } })).not.toContain(worker)
+    expect(await turn("atlas", { model })).not.toContain(workerEmphasis(facts, "Atlas"))
+  }
 })
 
 test("T5: planning constraints retain specialist expertise and suppress execution", async () => {

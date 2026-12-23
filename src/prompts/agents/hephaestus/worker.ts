@@ -1,4 +1,4 @@
-import { isGemini4Release, type PromptModel } from "../../routing/lanes"
+import { claude56Family, isGemini4Release, type PromptModel } from "../../routing/lanes"
 import { GPT_APPLY_PATCH_GUIDANCE } from "../../sections/gpt-apply-patch-guard"
 import { buildIolausFlowSection } from "../../sections/iolaus-flow-section"
 
@@ -16,6 +16,12 @@ export function workerIdentity(role: WorkerRole, { identity }: PromptModel): str
 
 // Match documented releases, not the nearest compatibility lane.
 export function workerEmphasis({ identity }: PromptModel, role: WorkerRole): string {
+  switch (claude56Family(identity)) {
+    case "opus":
+      return "Check whether a reported obstacle still applies. If it has cleared, finish the authorized work; stop for required approvals."
+    case "sonnet":
+      return "After an interruption, check what already took effect. Report uncertain outcomes rather than repeating an action blindly. Use only tools available now."
+  }
   switch (identity.label) {
     case "GPT-6 Astra":
     case "GPT-6.2 Astra":

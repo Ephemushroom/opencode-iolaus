@@ -75,6 +75,7 @@ const GEMINI_MODELS = ["google/gemini-4", "bryan/gemini-4-neon", "bryan/gemini-4
 const CONTRACT_MODELS = [
   "openai/gpt-5.3-codex", "openai/gpt-6.2-astra",
   "anthropic/claude-opus-4-7", "anthropic/claude-opus-4-8", "anthropic/claude-opus-5", "anthropic/claude-opus-5-5",
+  "anthropic/claude-opus-5-6", "anthropic/claude-sonnet-5-6",
   "anthropic/claude-fable-5", "openai/gpt-5.4", "openai/gpt-5.5", "openai/gpt-5.6", "openai/gpt-6-astra",
   "openai/gpt-6.3-astra", "openai/gpt-6.2-sol", ...GEMINI_MODELS, "xai/grok-4-6", "moonshot/kimi-k2.6", "moonshot/kimi-k2.7",
   "moonshot/kimi-k3", "zhipu/glm-5.2", "custom/deepseek-v4", "custom/unknown-model",
