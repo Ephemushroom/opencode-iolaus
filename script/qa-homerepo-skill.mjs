@@ -135,7 +135,7 @@ try {
   const builtin = await start()
   function checkBundledBody(skill) {
     const source = readFileSync(join(root, `src/skills/${skill.id}.md`), "utf8").trim()
-    const placeholders = /<(?:plan-location|spec-fields|ticket-fields)>/g
+    const placeholders = /<(?:plan-location|spec-fields|ticket-fields|bundled-cli|wiki-update)>/g
     assert.doesNotMatch(skill.content, placeholders)
     let offset = 0
     for (const part of source.split(placeholders)) {
@@ -163,12 +163,17 @@ try {
   const homerepo = skills.find((skill) => skill.id === "homerepo")
   const wiki = skills.find((skill) => skill.id === "wiki")
   assert.equal(wiki?.autoinvoke, false)
+  checkBundledBody(wiki)
+  const wikiUpdate = readFileSync(join(root, "src/skills/wiki-update.md"), "utf8").trim()
+  assert.ok(wikiUpdate && wiki.content.includes(wikiUpdate))
+  assert.ok(lifecycle.find(skill => skill.id === "i-wiki").content.includes(wikiUpdate))
   const helper = join(plugin, "dist/workspace.js")
   assert.ok(wiki.content.includes(helper), `Missing sibling CLI: ${wiki.content.slice(0, 250)}`)
   assert.ok(!normal.instructions.includes(wiki.description))
   const attached = await prompt(builtin.api, "explicit-wiki", "sisyphus", [{ id: "wiki" }], "init QA_PREVIEW")
   assert.ok(attached.all.includes(wiki.content))
-  checks.push({ name: "wiki opt-in and sibling CLI", verdict: "PASS", session: attached.session })
+  checks.push({ name: "wiki opt-in, shared update instructions and sibling CLI", verdict: "PASS", session: attached.session,
+    contentSha256: hash(wiki.content), wikiUpdateSha256: hash(wikiUpdate) })
   assert.equal(homerepo?.autoinvoke, false)
   assert.equal(homerepo.path, "skill://homerepo/SKILL.md")
   assert.ok(homerepo.description.trim())
@@ -208,6 +213,12 @@ try {
   workspace("init")
   assert.ok(!existsSync(join(project, "Workspace.md")))
   workspace("init", "--apply")
+  assert.equal(digest(join(project, "Workspace.md")), digest(join(root, "src/workspace/guide.md")))
+  for (const [intent, text] of [["record", "记录一下这里的缓存方式"], ["preview", "更新缓存说明，先给我看差异"], ["lookup", "这里怎么缓存的？"]]) {
+    const use = await prompt(builtin.api, `wiki-${intent}`, "sisyphus", [{ id: "wiki" }], text)
+    assert.ok(use.all.includes(wiki.content) && use.all.includes(text))
+    checks.push({ name: `wiki ${intent} request and skill delivered`, verdict: "PASS", session: use.session })
+  }
   for (const id of [...legacy, ...lifecycle.map((skill) => skill.id)]) {
     assert.ok(!existsSync(join(project, ".agents/skills", id, "SKILL.md")), `${id} was scaffolded`)
   }

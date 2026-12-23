@@ -73,7 +73,10 @@ test("opt-in preview, minimal modules, non-destructive upgrade and native task t
   expect(home).not.toContain("Tasks.base")
   mkdirSync(join(root, ".opencode/commands"), { recursive: true })
   writeFileSync(join(root, ".opencode/commands/todo.md"), "User workflow")
+  const existingGuide = "# Home Repo workspace\n\nReview changes before writing.\n\nLocal review policy\n"
+  writeFileSync(join(root, "Workspace.md"), existingGuide)
   expect(run("init", "--apply")).toContain("preserve")
+  expect(read("Workspace.md")).toBe(existingGuide)
   expect(read(".opencode/commands/todo.md")).toBe("User workflow")
   expect(read("Home.md")).toBe(home)
   expect(run("init")).not.toContain("create:")

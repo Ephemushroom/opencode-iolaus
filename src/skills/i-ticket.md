@@ -2,7 +2,11 @@
 
 <plan-location>
 
-Read the single agreed `<plans>/<slug>/spec.md` and the current code. If the spec is missing, suggest `@i-spec` first. Resolve ambiguity before writing. Map every requested outcome to an observable acceptance check. Keep each ticket small enough for one fresh context and independently demonstrable. Prefer a vertical slice; split at repository boundaries and make dependencies explicit.
+Read the requested `<plans>/<slug>/spec.md` and the current code. If the spec is missing, suggest `@i-spec` and stop. For questions, review or a preview first, respond in chat and stop without changing tickets or spec metadata.
+
+When asked to split a spec with clear outcomes, write local tickets directly without a second approval of the spec or breakdown. Stay within role and file permissions; get explicit approval before discarding existing work. Resolve facts from the spec, conversation and code. Ask only about consequential choices they leave open, such as conflicting scope, repository ownership or dependencies. Recommend a choice and explain its impact.
+
+Map every requested outcome to an observable acceptance check. Keep each ticket small enough for one fresh context and independently demonstrable. Prefer a vertical slice; split at repository boundaries and make dependencies explicit.
 
 Write `tickets/NN-<name>.md` beside the spec, preserving existing work. Only for visible plans, prepend YAML between `---` lines, one field per line. <ticket-fields>
 

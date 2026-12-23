@@ -298,11 +298,11 @@ await tools.flow.start({
 | 记录待办或修个小问题 | `/todo` 跟踪进度；明确的小改动可直接用 `/ultrawork` | 两者都不要求先写规格或拆工单 |
 | 定义需求 | 方向明确用 `@i-spec`；关键方案还要比较时用 `/hyperplan` | 可以只保留提案；已有完整计划就不必重复拆分 |
 | 准备开发 | `@i-ticket` 把已确认的规格拆成工单 | 检查目标仓库、依赖和验收条件后，再决定是否运行 `/start-work <slug>` |
-| 记录交付结果 | `@i-wiki` 对照实际改动和测试提出更新 | 确认后才写 Wiki；复盘和周报另用 `/retro`、`/weekly report` |
+| 记录交付结果 | `@i-wiki` 对照实际改动和测试更新笔记 | 只想预览就说“先给我看差异”；复盘和周报另用 `/retro`、`/weekly report` |
 
 ```text
 规划  @wiki ask → @i-spec → 确认规格 → @i-ticket → 审阅工单
-交付  /start-work <slug> → 验证结果 → @i-wiki → 确认回写
+交付  /start-work <slug> → 验证结果 → @i-wiki → 查看更新后的笔记
 ```
 
 看[《Home Repo 知识与交付指南》](docs/knowledge-workflow.zh-CN.md)，跟着“模板批量上下架”示例从查资料走到跨仓验收。`/todo`、`/retro` 和 `/weekly` 需先启用[研发工作空间](#6-研发工作空间)的相应模块。
@@ -432,7 +432,7 @@ return { taskPreview, prunePreview }
 
 ### OpenCode 命令与技能
 
-**在 OpenCode 中**，`/todo` 等是工作空间生成的项目命令，`/start-work` 是 Iolaus 工作流命令。手动附加 `@wiki`（不是 `/wiki`），后面的词表达意图，并非 CLI 子命令。它默认只读，修改前先提出建议并等待确认。参见[Home Repo 实战示例](docs/knowledge-workflow.zh-CN.md)。
+**在 OpenCode 中**，`/todo` 等是工作空间生成的项目命令，`/start-work` 是 Iolaus 工作流命令。手动附加 `@wiki`（不是 `/wiki`），后面的词表达意图，并非 CLI 子命令。提问和预览只读；明确要求写本地笔记、规格或工单时，无需再次确认保存。参见[Home Repo 实战示例](docs/knowledge-workflow.zh-CN.md)。
 
 | 入口 | 作用 |
 | --- | --- |
@@ -440,9 +440,9 @@ return { taskPreview, prunePreview }
 | `/todo week`、`/todo blocked`、`/todo drift` | 查看本周、阻塞和待核对事项。外部修改状态后，确认再用 `/todo reconcile T-001` 记录今天观察到的状态，不猜测完成时间。 |
 | `/daily`、`/weekly plan`、`/weekly report`、`/retro` | 按活动与可核验证据生成草稿，明确要求保存时才在 `journal/` 创建快照，不自动发送。 |
 | `@wiki ask` / `search`、`explore`、`impact`、`lint` | 核实来源后回答问题、追踪任务或主题的关联路径、反查受仓库影响的页面与任务，或检查知识质量。 |
-| `@wiki ingest` / `refresh` | 核实来源后提出带引用的新增或修订建议，确认后更新主题、索引和日志。 |
-| `@i-spec` → `@i-ticket` | 规格写入 `<计划目录>/<slug>/spec.md`，确认后拆分到 `tickets/`，由用户决定是否运行 `/start-work <slug>`。 |
-| `@i-wiki` | 根据交付证据提出知识回写建议。没有初始化知识库时只提供草稿。 |
+| `@wiki ingest` / `refresh` | 核实来源后更新主题、引用、索引和日志。没有初始化知识库时只提供草稿。 |
+| `@i-spec` → `@i-ticket` | 规格写入 `<计划目录>/<slug>/spec.md`，范围明确后按要求拆分到 `tickets/`，由用户决定是否运行 `/start-work <slug>`。 |
+| `@i-wiki` | 记录已验证的交付结果，保留历史。没有初始化知识库时只提供草稿。 |
 
 这三个技能随 Iolaus 内置，手动附加即可，无需先执行 `init`，不依赖 Matt Skills 或外部工单系统。升级不改动已有项目技能；请更新旧指南中的调用名，单独核对旧副本。Iolaus 不再注册旧名别名，也不接管用户已定义的同名技能。
 

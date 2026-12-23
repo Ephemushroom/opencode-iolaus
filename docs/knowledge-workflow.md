@@ -41,10 +41,14 @@ Use `/todo` to track a piece of work. `@i-ticket` produces local Markdown ticket
 | `@wiki explore T-001` | A path from a task or topic to related knowledge and sources. Replace the example ID with one from search. |
 | `@wiki impact api` | Notes that declare the `api` repository and their referrers. No matches doesn't rule out dependencies in code. |
 | `@wiki lint` | Structural checks on links, statuses, sources and revision coverage. A pass is not a fact-check. |
-| `@wiki ingest Document publishing permissions from the single-template endpoint and its permission tests in api.` | A proposed new topic based on the named sources |
+| `@wiki ingest Document publishing permissions from the single-template endpoint and its permission tests in api.` | A saved topic with citations, an index entry and a dated log entry |
 | `@wiki refresh Check the permissions note against current api code. Show the differences first.` | A proposed revision to an existing topic. A new commit alone doesn't prove behavior changed. |
 
-**`@wiki refresh` or `@i-wiki`?** Start with `refresh` when the question is “Is this note still accurate?” You don't need a delivery record. Start with `@i-wiki` when the question is “Which rules changed in this delivery?” That may affect several topics. Both propose changes for confirmation before writing.
+**`@wiki refresh` or `@i-wiki`?** Use `refresh` to revisit an existing note without a delivery record. Use `@i-wiki` to record rules changed by a delivery, possibly across several topics.
+
+`@wiki How does caching work?` only asks a question. `@wiki Record how caching works` asks for a verified update, even without `ingest`. Add “show me first” to preview without writing. The same distinction applies to delivery notes, specs and tickets. The agent checks facts itself and asks about choices that change the outcome, such as incompatible acceptance criteria or competing target repositories.
+
+Existing `Workspace.md` files stay intact. The old generated reminder to review changes means the agent checks its edits; explicit project approval rules and permissions still apply.
 
 ## Walkthrough: publish or unpublish templates in bulk
 
@@ -117,12 +121,12 @@ Use a regular session with edit access to Home, not a planner or Atlas orchestra
 ```text
 @i-wiki Compare template-batch-status with the actual api and admin changes and tests.
 Prefer updating the existing permissions note. Cite the revisions checked and flag
-differences from the spec and anything unverified. Show the proposed diff first.
+differences from the spec and anything unverified.
 ```
 
 If tests used only mocked responses, don't report cross-repo integration as verified. If one forbidden item actually rolls back all three changes, flag a failed acceptance check rather than documenting two successes as current behavior. Without deployment evidence, leave production status unknown.
 
-After confirmation, update the topics, `wiki/Index.md` and `wiki/Log.md`. Check with `@wiki lint` and `@wiki explore` followed by the actual topic ID. Without a knowledge workspace, `@i-wiki` returns a draft only. Use `/retro` for lessons learned and `/weekly report` for a summary of the week's activity.
+For new findings, the agent updates the topics, `wiki/Index.md` and `wiki/Log.md`, then checks them with `wiki lint` and `wiki explore ID`. It dates corrections and marks earlier claims superseded rather than deleting them. Without a knowledge workspace, `@i-wiki` returns a draft only. Use `/retro` for lessons learned and `/weekly report` for a summary of the week's activity.
 
 ## Find the plan in an editor or Obsidian
 

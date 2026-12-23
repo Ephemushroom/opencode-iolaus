@@ -10,12 +10,14 @@ Open this folder as one Obsidian vault, starting at [[Home]]. Use only modules i
 | Capture a task | OpenCode or Obsidian | `/todo Check the refund contract` or **TaskNotes: Create new task**. Use the returned ID. |
 | Check this week | OpenCode | `/todo week` shows outstanding tasks; `/weekly progress` shows dated activity, including completed work. |
 | Draft a report | OpenCode | `/weekly report` first. Ask to save only after checking evidence. |
-| Record what changed | OpenCode | `@wiki refresh Review the refund contract after this change; show the proposed diff first.` |
+| Record what changed | OpenCode | `@wiki refresh Update the refund contract from the new code and tests.` |
 | Add a topic yourself | Obsidian command palette | **Templater: Create new note from template** → `knowledge/Contract`. Name it and move it under `wiki/`. |
 
 `/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. `@wiki` is a manually attached skill; the next word describes the request. There is no `/wiki` command. A vault may have only some modules.
 
-For local delivery attach `@i-spec` to write a spec. Once agreed, use `@i-ticket` to split it into tickets. Review them before deciding whether to run `/start-work <slug>`. After verification use `@i-wiki` to propose knowledge updates. These skills ship with Iolaus, not the vault.
+For local delivery attach `@i-spec` to write a spec. Once agreed, use `@i-ticket` to split it into tickets. Review them before deciding whether to run `/start-work <slug>`. After verification use `@i-wiki` to record what changed. These skills ship with Iolaus, not the vault.
+
+Clear requests to write local specs, tickets or knowledge notes need no second save confirmation. Check the evidence, ask about unresolved decisions that affect the result, and report saved paths. Questions and “show me first” requests stay in chat without file or metadata changes. Setup, migrations and destructive changes still require explicit approval.
 
 ### Where to read specs and tickets
 
@@ -31,7 +33,7 @@ Run `iolaus-workspace plans` in the owning checkout to locate `<slug>/spec.md` a
 | `@wiki explore ID` | `wiki explore ID` | Follow a task's `knowledge`, then `related` topics and `sources`. Use the ID, not the title. |
 | `@wiki impact REPO` | `wiki impact REPO` | Find notes declaring that repository and their referrers. No matches does not rule out dependencies in code. |
 | `@wiki lint` | `wiki lint` | Check structured links, statuses, sources and revision coverage. `OK` is not a fact-check. |
-| `@wiki ask`, `ingest`, `refresh` | Agent only | Answer with sources, propose a new topic, or revise an existing one. Review changes before writing. |
+| `@wiki ask`, `ingest`, `refresh` | Agent only | Answer with sources, record a new topic, or revise an existing one. Ask for a preview to see the diff without writing. |
 
 For an installed checkout, use `iolaus-workspace --help` or `node /absolute/path/to/dist/workspace.js --help` from the Home root. Direct CLI examples: `todo --preview add 'Review refunds'` (no write), `weekly report` (print), `weekly report --save` (create once). Use the OpenCode prompt for a narrative report; the CLI prints the task ledger, not a summary of every commit or conversation.
 
