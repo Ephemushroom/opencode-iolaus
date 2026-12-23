@@ -39,7 +39,7 @@ Use `/todo` to track a piece of work. `@i-ticket` produces local Markdown ticket
 | `@wiki ask Who can unpublish a template? Cite the code and tests and flag uncertainties.` | An answer checked against notes and original sources |
 | `@wiki search publishing` | Matching topics and tasks with their IDs |
 | `@wiki explore T-001` | A path from a task or topic to related knowledge and sources. Replace the example ID with one from search. |
-| `@wiki impact api` | Notes that declare the `api` repository and their referrers. No matches doesn't rule out dependencies in code. |
+| `@wiki impact api` | Direct repository declarations, reverse `depends_on` and linked tasks. `related` is for browsing, not impact. No matches doesn't rule out dependencies in code. |
 | `@wiki lint` | Structural checks on links, statuses, sources and revision coverage. A pass is not a fact-check. |
 | `@wiki ingest Document publishing permissions from the single-template endpoint and its permission tests in api.` | A saved topic with citations, an index entry and a dated log entry |
 | `@wiki refresh Check the permissions note against current api code. Show the differences first.` | A proposed revision to an existing topic. A new commit alone doesn't prove behavior changed. |
@@ -49,6 +49,14 @@ Use `/todo` to track a piece of work. `@i-ticket` produces local Markdown ticket
 `@wiki How does caching work?` only asks a question. `@wiki Record how caching works` asks for a verified update, even without `ingest`. Add “show me first” to preview without writing. The same distinction applies to delivery notes, specs and tickets. The agent checks facts itself and asks about choices that change the outcome, such as incompatible acceptance criteria or competing target repositories.
 
 Existing `Workspace.md` files stay intact. The old generated reminder to review changes means the agent checks its edits; explicit project approval rules and permissions still apply.
+
+## Knowledge Workspace 2
+
+Use one page per independently verifiable topic. Reuse a slug from `docs/knowledge-domains.md` for new `wiki/<domain-id>/` folders. Record common questions and aliases; use `related` for further reading, `depends_on` for prerequisites and `supersedes` for older pages. Keep reusable materials in `resources/`, verification receipts in `.iolaus/evidence/` and temporary files outside the vault or in ignored `.iolaus/scratch/`.
+
+Start with Topics or Recent. Use Contains on the repository list for multi-repo pages. `wiki search [TERM]` accepts intersecting `--domain`, `--repo`, `--kind`, `--type knowledge|task` and `--status` filters. `wiki health` checks index coverage and names. `wiki review` reports optional `review_after` dates. Verify the alias and pass `--repo api --checkout /absolute/checkout` to compare pinned source files against local committed HEAD. `manual` and `historical` opt out of on-change checks. No drift signal proves a claim true or false.
+
+After delivery a qualifying Flow may suggest a candidate, never write a note. `wiki candidate "Refund rules" --repo api --source api:src/refunds.ts` previews matches; `--no-change` skips recording. Verify sources before acting. Approval to record is distinct from approval to reorganize.
 
 ## Walkthrough: publish or unpublish templates in bulk
 

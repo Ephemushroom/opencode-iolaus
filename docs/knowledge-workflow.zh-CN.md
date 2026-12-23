@@ -39,7 +39,7 @@
 | `@wiki ask 谁能下架模板？请引用代码和测试，标出不确定的部分。` | 核对笔记和原始来源后回答 |
 | `@wiki search 上下架` | 在主题和任务中查找关键词，拿到实际 ID |
 | `@wiki explore T-001` | 用任务或主题 ID 追踪关联知识及来源，替换为上一步找到的 ID |
-| `@wiki impact api` | 反查声明了 `api` 仓库的页面及引用它们的内容；没有匹配不代表代码没有依赖 |
+| `@wiki impact api` | 找出直接声明 `api`、经 `depends_on` 间接依赖的知识和关联任务；`related` 仅作导航。没有匹配不代表代码没有依赖 |
 | `@wiki lint` | 检查链接、状态、来源和版本记录等结构问题；通过不代表事实都正确 |
 | `@wiki ingest 根据 api 的单条上下架接口及权限测试，整理一篇权限说明。` | 核实后写入主题和引用，更新索引并追加带日期的日志 |
 | `@wiki refresh 对照 api 当前代码复核已有权限说明，先列出差异。` | 核对旧主题并提出修订；提交号变化本身不说明行为变了 |
@@ -49,6 +49,14 @@
 `@wiki 现在怎么缓存的？` 只查不写。`@wiki 记录一下现在的缓存方式` 即使没写 `ingest`，也会核实后直接更新。加上“先给我看”就只预览，不改文件。交付笔记、规格和工单也遵循这个区别。Agent 自行核实事实，遇到验收条件冲突、目标仓库不明确等影响结果的选择才提问。
 
 已有的 `Workspace.md` 保持不变。旧模板中“写入前检查”的提示由 Agent 自行落实；项目明确要求的人工审批和权限限制仍然有效。
+
+## Knowledge Workspace 2
+
+一个可独立核实的主题只存一份。从 `docs/knowledge-domains.md` 复用领域标识，按需新建 `wiki/<domain-id>/`。写清常见问题和别名。延伸阅读用 `related`，结论依赖用 `depends_on`，替代旧页用 `supersedes`。长期资料放 `resources/`，验收凭证放 `.iolaus/evidence/`，临时产物留在库外或已忽略的 `.iolaus/scratch/`。
+
+从 Topics 按领域浏览，Recent 按文件修改时间排列。多仓页按仓库列表“包含”筛选。`wiki search [问题]` 可组合 `--domain`、`--repo`、`--kind`、`--type knowledge|task`、`--status`。`wiki health` 查索引覆盖和命名冲突。`wiki review` 查看 `review_after` 日期提醒；核对别名与目录后加 `--repo api --checkout /绝对检出目录`，比较记录的版本和本地已提交 HEAD。`manual` 和 `historical` 不按 Git 变动触发复核。漂移或到期均不自动判定内容失效。
+
+交付后，符合条件的 Flow 可以提示知识候选，不自动写笔记。用 `wiki candidate "退款规则" --repo api --source api:src/refunds.ts` 预览匹配依据；没有长期增量时用 `--no-change` 跳过。核实证据后再按写入意图更新。
 
 ## 实战：给模板管理加上批量上下架
 

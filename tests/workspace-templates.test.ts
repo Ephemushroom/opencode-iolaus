@@ -45,7 +45,7 @@ test("knowledge expansions preserve YAML data and issue fresh IDs without assert
       ids.add(String(data.id))
       expect(data).toEqual({ type: "knowledge", id: data.id, kind: name.toLowerCase(), created: "2026-12-15",
         domain, status: "unverified", repos: repos ? ["api", '"ui"', "#ops", "a\\b"] : [],
-        last_verified: null, sources: [], revisions: [], related: [] })
+        last_verified: null, sources: [], revisions: [], related: [], aliases: [], depends_on: [], review_policy: "on-change" })
       expect(body).not.toContain(domain)
     }
   }

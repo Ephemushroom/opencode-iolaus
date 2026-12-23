@@ -12,6 +12,8 @@ export interface DagNotifier {
   reconcile(notice: DagNotice): Effect.Effect<{ readonly messageID: string } | undefined, DagRunnerError>
 }
 
+export type FlowCompletion = Pick<DagRunRecord, "runID" | "ownerSessionID" | "generation">
+
 export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQuestion): DagNotice | undefined {
   if (run.definition.observed) return undefined
   let resume = true
@@ -59,15 +61,27 @@ export function noticeFor(event: DagEvent, run: DagRunRecord, question?: DagQues
     default: return undefined
   }
   return { eventID: event.eventID, runID: run.runID, ownerSessionID: run.ownerSessionID, messageID: `msg_${event.eventID.replaceAll("-", "")}`, state: "pending",
+    ...(event.type === "run.completed" && event.runID === run.runID && event.generation === run.generation && run.status === "completed"
+      ? { completionGeneration: event.generation } : {}),
     resume, text: `Iolaus Flow notice ${event.eventID}: ${JSON.stringify(run.name.slice(0, 160))} (${run.runID}). ${text}` }
 }
 
-export function createOpenCodeDagNotifier(session: Pick<Context["session"], "synthetic" | "context">): DagNotifier {
+export function createOpenCodeDagNotifier(session: Pick<Context["session"], "synthetic" | "context">,
+  completionHint?: (completion: FlowCompletion) => Effect.Effect<string | undefined, unknown>): DagNotifier {
   const failure = (cause: unknown) => new DagRunnerError({ message: cause instanceof Error ? cause.message : String(cause), cause })
   return {
-    send: (notice) => session.synthetic({ sessionID: notice.ownerSessionID as never, id: notice.messageID as never, text: notice.text,
-      delivery: "queue", resume: notice.resume, metadata: { iolaus_flow_notice: notice.eventID, iolaus_dag_run: notice.runID, ...(notice.resume ? {} : { [QUIET_NOTICE]: true }) },
-    }).pipe(Effect.map((receipt) => ({ messageID: String(receipt.id) })), Effect.mapError(failure)),
+    send: (notice) => Effect.gen(function* () {
+      const { runID, ownerSessionID, completionGeneration: generation } = notice
+      // Optional advice must never suppress the durable notice or cause a second send.
+      const hint = completionHint && generation !== undefined && Number.isSafeInteger(generation) && generation > 0 && notice.resume
+        ? yield* Effect.suspend(() => completionHint({ runID, ownerSessionID, generation })).pipe(
+            Effect.timeout("1 second"), Effect.catchCause(() => Effect.succeed(undefined)))
+        : undefined
+      const receipt = yield* session.synthetic({ sessionID: notice.ownerSessionID as never, id: notice.messageID as never, text: hint ? `${notice.text}\n${hint}` : notice.text,
+        delivery: "queue", resume: notice.resume, metadata: { iolaus_flow_notice: notice.eventID, iolaus_dag_run: notice.runID, ...(notice.resume ? {} : { [QUIET_NOTICE]: true }) },
+      })
+      return { messageID: String(receipt.id) }
+    }).pipe(Effect.mapError(failure)),
     reconcile: (notice) => session.context({ sessionID: notice.ownerSessionID as never }).pipe(
       Effect.map((messages) => messages.some((message) => message.type === "synthetic" && message.id === notice.messageID && message.metadata?.iolaus_flow_notice === notice.eventID && message.metadata?.iolaus_dag_run === notice.runID) ? { messageID: notice.messageID } : undefined),
       Effect.mapError(failure)),

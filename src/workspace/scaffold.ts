@@ -5,6 +5,8 @@ import { templateFiles, weeklyChecklist, weeklyTrend } from "./templates"
 import { settings } from "./plugin-settings"
 import { taskFilters } from "./task-filter"
 import { planHomeSection, planInsightsSection, planViewFiles } from "./plan-views"
+import { knowledgeBase, knowledgeHome, knowledgeInsights } from "./knowledge-views"
+import { registryPath, registrySeed } from "./knowledge-domains"
 
 const taskOrder = ["file.name", "note.title", "note.status", "note.priority", "note.scheduled", "note.due", "note.projects", "note.planned_week"]
 const thisWeek = 'today().format("GGGG-[W]WW")'
@@ -32,14 +34,7 @@ FROM "work/tasks"
 WHERE type = "task" AND status = "blocked"
 SORT due ASC
 \`\`\``)
-  if (knowledge) content.push(`## Knowledge to verify
-
-\`\`\`dataview
-TABLE domain, repos, last_verified
-FROM "wiki"
-WHERE type = "knowledge" AND (status != "verified" OR !last_verified OR !length(sources))
-SORT last_verified ASC
-\`\`\``)
+  if (knowledge) content.push(knowledgeInsights())
   if (visiblePlans) content.push(planInsightsSection)
   return content.join("\n\n") + "\n"
 }
@@ -128,31 +123,35 @@ export function scaffold(names: string[], plugins: readonly PluginID[] = [], vis
     home.push("## Journal\n\n![[views/Journal.base]]")
   }
   if (enabled.has("knowledge")) {
-    files["wiki/Index.md"] = "# Knowledge index\n\nAdd a link and one-line summary per topic. See [[wiki/Log|Change log]].\n"
+    files[registryPath] = registrySeed
+    files["wiki/Index.md"] = "# Knowledge index\n\nSave pages in `wiki/<domain>/`. Group links by domain and summarize the question each page answers. See [[wiki/Log|Change log]].\n"
     files["wiki/Log.md"] = "# Knowledge changes\n"
     files["templates/native/Knowledge.md"] = `---
 type: knowledge
 id: K-{{date:YYYYMMDD}}-{{time:HHmmssSSS}}
-kind: concept
 domain:
+kind: concept
+aliases: []
 status: unverified
+review_policy: on-change
 repos: []
 last_verified:
 sources: []
 revisions: []
 related: []
+depends_on: []
 ---
+<!-- Save in wiki/<domain>/. Choose review_policy: on-change, manual or historical. -->
+## What questions can this page answer?
+
 ## Claim and scope
 
 ## Evidence and limitations
 
 ## Open questions
 `
-    files["views/Knowledge.base"] = stringify({ filters: { and: ['file.inFolder("wiki")', 'note.type == "knowledge"'] }, views: [
-      { name: "Needs review", type: "table", filters: { or: ['note.status != "verified"', 'note.last_verified.isEmpty()', 'note.sources.isEmpty()'] }, order: ["file.name", "note.status", "note.last_verified"] },
-      { name: "Topics", type: "table", groupBy: { property: "note.domain", direction: "ASC" }, order: ["file.name", "note.kind", "note.repos", "note.status"] },
-    ] })
-    home.push("## [[wiki/Index|Knowledge]]\n\n![[views/Knowledge.base#Needs review]]")
+    files["views/Knowledge.base"] = knowledgeBase()
+    home.push(knowledgeHome())
   }
   if (plugins.includes("templater-obsidian") && (enabled.has("knowledge") || enabled.has("reports"))) {
     files[".obsidian/templates.json"] = JSON.stringify({ folder: "templates/native" }, null, 2) + "\n"

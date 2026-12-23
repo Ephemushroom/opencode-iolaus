@@ -481,7 +481,7 @@ iolaus-workspace weekly report              # 仅打印
 - **任务：** `todo list today`（也可用 `week`、`overdue`、`drift` 或状态名）。`todo ACTION ID [DETAIL]` 追加带日期的活动：`start` → in-progress，`review` → review，`block` → blocked，`done` / `cancel` 关闭，`reopen` → ready。Agent 先预览，再用原生编辑工具修改。
 - **排期：** `todo schedule ID YYYY-Www` 设置 `planned_week`，不改变状态、日历日期（`scheduled`）或截止日期（`due`）；`todo defer ID YYYY-Www` 还会移回 backlog。`todo plan ID SLUG` 只关联计划，不执行。
 - **报告：** `daily`、`weekly` 或 `retro` 后可接 `plan`、`progress`、`risk` 或 `report`，再按需指定本地日期（周报和复盘也接受 ISO 周）。仅完整报告可在末尾加 `--save`，如 `weekly report 2026-W51 --save`。原始快照只创建、不覆盖：`journal/daily/YYYY-MM-DD.md`、`journal/weekly/YYYY-Www.md`、`journal/retrospectives/YYYY-Www.md`。
-- **知识（只读）：** `wiki search TERM`、`wiki explore ID`、`wiki impact REPO`、`wiki lint`。字段和示例见生成的 `Workspace.md` 或[仓库指南](src/workspace/guide.md)。
+- **知识：** 首页展示最近更新。只读查询用 `wiki search "退款规则" --repo api --type knowledge`、`wiki explore ID`、`wiki impact REPO`、`wiki lint`、`wiki health`、`wiki review` 和 `wiki candidate "退款规则"`。详见[知识工作流](docs/knowledge-workflow.zh-CN.md#knowledge-workspace-2)。
 
 知识模型用**路径范畴**约束关系：任务 `knowledge`、知识页 `related` 数组用 `"[[wiki/flows/退款]]"` 这样的完整库内链接；`sources` 是路径终点，`revisions` 按仓库记录 `别名@提交号`。空路径是恒等态射，只有类型和实例都相同的端点才能组合，组合顺序的括号不改变证据链。反查影响范围只是沿入边寻找引用者，不表示关系可逆。能追溯到某份证据不代表结论自动成立，更不代表已上线。结构检查不能代替核实原始资料。
 

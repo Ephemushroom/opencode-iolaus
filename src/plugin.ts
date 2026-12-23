@@ -13,6 +13,7 @@ import { registerHomeSkillSource } from "./host/home-skill-sources"
 import { createSessionMemoryPolicy } from "./host/session-memory-policy"
 import { registerHomeMemoryScope } from "./host/home-memory-scope"
 import { registerHandoff } from "./host/flow-handoff"
+import { flowKnowledgeHint, knowledgeReportHint } from "./host/flow-knowledge"
 import { createHomeSkillScope } from "./homerepo/skill-scope"
 import { createHomeSkillCatalog } from "./homerepo/skill-catalog"
 import { trace } from "./shared/trace"
@@ -193,7 +194,8 @@ export default Plugin.define({
         const policy = resolvePolicy(String(owner.agent ?? ""), readRole(state, run.ownerSessionID), false)
         return policy === "planner" || policy === "planning"
       }),
-      notifier: createOpenCodeDagNotifier(ctx.session),
+      notifier: createOpenCodeDagNotifier(ctx.session, completion => flowKnowledgeHint(ctx, controller, completion, options.memoryPolicy)),
+      workReportHint: node => knowledgeReportHint(ctx.location.directory, node),
       onEvent: (event, sessionID) => Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true }),
     })
     const hold = createFlowHold({

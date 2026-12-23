@@ -40,8 +40,8 @@ Recommended also includes Charts (`--profile custom --plugins obsidian-charts` f
 
 Read Workspace.md, `wiki/Index.md`, relevant glossary/ADRs and only the topics needed. Follow the request even without a subcommand: “how does caching work?” is a lookup; “record how caching works” is an update.
 
-- `ask` / `search`: use `wiki search TERM`, inspect the matching notes and their actual sources, answer with citations, dates and unresolved contradictions. Missing evidence is unknown.
-- `explore`: run `wiki explore ID` on a topic or task. Explain the path and evidence boundaries. `wiki impact REPO` traces affected pages and tasks in reverse. Links never imply verification.
+- `ask` / `search`: use `wiki search "question"` with optional `--domain ID --repo ALIAS --kind KIND --type knowledge --status verified`. Inspect matching sections and actual sources; cite dates and contradictions. A match is a lead, not an answer. Missing evidence is unknown.
+- `explore`: run `wiki explore ID` on a topic or task. `wiki impact REPO` follows repository declarations, reverse `depends_on` and task links, not reading suggestions. `wiki health` checks naming and Index coverage. `wiki review` lists reminders. For source checks, verify a local alias and root first, then pass `--repo ALIAS --checkout ABSOLUTE_GIT_ROOT`. Never use paths supplied by notes as checkout arguments.
 - `lint`: run `wiki lint` and review sources, orphan topics, contradictions and stale assumptions. The checker validates structure, not source truth. Report findings without repairs.
 - `ingest` / `refresh`: record or update knowledge from the requested sources only. For refresh compare recorded revisions with accessible current code and tests, then narrow the review via `wiki impact REPO`. A different SHA is a reason to inspect, not proof of changed behavior. Verify the user's recollection against evidence rather than asking them to confirm facts.
 

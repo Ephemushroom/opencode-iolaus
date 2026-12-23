@@ -1,0 +1,57 @@
+{
+  "verdict": "PASS",
+  "output": [
+    {
+      "views": {
+        "default": 4,
+        "Topics": 4,
+        "Recent": 4,
+        "By repository": 2,
+        "By kind": 4,
+        "Needs review": 0,
+        "Stale": 0,
+        "History": 0
+      },
+      "backlinks": [
+        2,
+        2,
+        2,
+        4
+      ],
+      "unresolved": 0,
+      "dataview": [
+        4,
+        4,
+        0,
+        0
+      ],
+      "pathVerified": true
+    },
+    {
+      "views": {
+        "default": 4,
+        "Topics": 4,
+        "Recent": 4,
+        "By repository": 2,
+        "By kind": 4,
+        "Needs review": 0,
+        "Stale": 0,
+        "History": 0
+      },
+      "backlinks": [
+        4,
+        4,
+        9,
+        3
+      ],
+      "unresolved": 0,
+      "dataview": [
+        4,
+        4,
+        0,
+        0
+      ],
+      "pathVerified": true
+    }
+  ]
+}

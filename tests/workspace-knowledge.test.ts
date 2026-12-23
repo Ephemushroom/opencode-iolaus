@@ -31,16 +31,17 @@ test("explore and reverse impact walk a cycle once without inheriting verificati
     { path: "work/tasks/T-001.md", body: "", data: {
       type: "task", id: "T-001", status: "done", repos: [], knowledge: ["[[wiki/A]]"],
     } },
-    page("A", { related: ["[[wiki/B#Evidence|details]]"], status: "unverified" }),
+    page("A", { depends_on: ["[[wiki/B#Evidence|details]]"], status: "unverified" }),
     page("B", { related: ["[[wiki/A]]"], repos: ["api"], revisions: ["api@abcdef1"] }),
-    page("Other"), page("Index", { sources: [] }), page("Log", { sources: [] }),
+    page("Other", { related: ["[[wiki/B]]"] }), page("Index", { sources: [] }), page("Log", { sources: [] }),
   ]
   expect(knowledge(notes, ["lint"])).toBe("wiki/A.md: status: unverified")
   const explored = knowledge(notes, ["explore", "T-001"])
   expect(explored).toContain("source: opaque://example")
   expect(explored).toContain("A [unverified]")
   const impact = knowledge(notes, ["impact", "api"])
-  expect(impact.match(/^\S.+$/gm)).toEqual(["B [verified] (wiki/B.md)", "A [unverified] (wiki/A.md)", "T-001 [done] (work/tasks/T-001.md)"])
+  expect(impact.match(/^\S.+$/gm)).toEqual(["B [verified] (wiki/B.md) · direct repository", "A [unverified] (wiki/A.md) · indirect dependency", "T-001 [done] (work/tasks/T-001.md) · linked task"])
+  expect(knowledge(notes, ["explore", "Other"])).toContain("wiki/B.md (related)")
   expect(knowledge(notes, ["search", "BILLING"]).split("\n")).toHaveLength(3)
 })
 

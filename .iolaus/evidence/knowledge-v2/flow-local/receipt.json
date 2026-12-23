@@ -1,0 +1,108 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.7",
+  "binary": "/opt/homebrew/bin/opencode",
+  "hashes": {
+    "plugin": "39765c659497bf0301dfe6cd839f5a024f7e7d815e8ed07a13a8e1e62ff95a77",
+    "workspace": "bf3c4dcdff10b6094d70f635e8c7b071da5fc78da01d4f734fc939b8922e6629"
+  },
+  "command": "node script/qa-flow-knowledge.mjs .iolaus/evidence/knowledge-v2/flow-local",
+  "checks": [
+    {
+      "name": "tasks",
+      "verdict": "PASS",
+      "runID": "94ed5208-3e79-442d-8fac-5c3eccbc9434",
+      "suggested": false,
+      "wakes": 1,
+      "ownerTurns": 3,
+      "workTurns": 3,
+      "reviewTurns": 0,
+      "checksPassed": [
+        "test"
+      ]
+    },
+    {
+      "name": "delivery",
+      "verdict": "PASS",
+      "runID": "922f572e-665e-4fe1-b05b-928fdd348801",
+      "suggested": true,
+      "wakes": 1,
+      "ownerTurns": 3,
+      "workTurns": 3,
+      "reviewTurns": 0,
+      "checksPassed": [
+        "test"
+      ]
+    },
+    {
+      "name": "explicit @i-wiki turn, handoff v1, stale refusal, CLI create/skip previews",
+      "verdict": "PASS"
+    },
+    {
+      "name": "unchanged",
+      "verdict": "PASS",
+      "runID": "2cedc95d-8c4d-411a-a76d-d568f2684622",
+      "suggested": false,
+      "wakes": 1,
+      "ownerTurns": 3,
+      "workTurns": 1,
+      "reviewTurns": 0
+    },
+    {
+      "name": "redacted",
+      "verdict": "PASS",
+      "runID": "fc63134d-69a3-4e0a-9ce5-7d585ac3c2e3",
+      "suggested": false,
+      "wakes": 1,
+      "ownerTurns": 3,
+      "workTurns": 1,
+      "reviewTurns": 0
+    },
+    {
+      "name": "failed-review",
+      "verdict": "PASS",
+      "runID": "3cb7f229-890c-4e65-a1cc-4067046b623a",
+      "suggested": false,
+      "wakes": 1,
+      "ownerTurns": 3,
+      "workTurns": 1,
+      "reviewTurns": 1
+    },
+    {
+      "name": "database isolation and unchanged vaults",
+      "verdict": "PASS",
+      "databases": [
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db-shm",
+        "data/opencode/opencode.db",
+        "data/opencode/opencode.db-wal",
+        "data/opencode/opencode.db-shm",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db-shm",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal",
+        "home/.iolaus/iolaus.db",
+        "home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "limitations": [
+    "Loopback scripted model exercises real host delivery, not a model's judgment about durable knowledge. No memory plugin or external provider."
+  ]
+}

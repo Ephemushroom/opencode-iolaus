@@ -72,6 +72,8 @@ Inspect `Workspace.md`, `Home.md`, `views/*.base`, `.opencode/commands/`, `.agen
 
 ## Step 2: Governance, Skills & Optional Baselines (`init` / `upgrade`)
 
+For existing knowledge workspaces include `wiki health`. Reuse `docs/knowledge-domains.md` for new `wiki/<domain-id>/` topics. Separate reusable `resources/`, `.iolaus/evidence/` and ignored `.iolaus/scratch/` from work and knowledge. Report stray files without moving them.
+
 ### 2.1 Native Governance & Policy Matrix
 Runtime state lives in `IOLAUS_HOME/iolaus.db`, replacing Markdown ledgers. Put repository governance policy in a regular, non-linked **`<home>/iolaus.json`** (no symlinks or hard links) at the Home Repo root (never under `.iolaus/`, never imported from ancestors or target repos, and never granting global fields such as `models`, `verify`, `referenceMcp`, or `mcps`):
 
