@@ -6,6 +6,10 @@ import { isoWeek, todo } from "./tasks"
 import { report } from "./reports"
 import { weeklyEvidence, evidenceUsage } from "./weekly-evidence"
 import { knowledge } from "./knowledge"
+import { domains, knowledgeHealth, registryPath } from "./knowledge-domains"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { reviewKnowledge } from "./knowledge-review"
 import { serializeNote } from "./notes"
 import { checkViews, invoke, noteLinks } from "./obsidian"
 import { managePlugins, type PluginID } from "./plugins"
@@ -22,7 +26,10 @@ const usage = `iolaus-workspace · run in the Home Repo root
   todo schedule|defer ID YYYY-Www | plan ID SLUG
   daily|weekly|retro [plan|progress|risk|report] [DATE|WEEK] [--save]
   ${evidenceUsage}
-  wiki lint | search TERM | explore ID | impact REPO
+  wiki lint | health | explore ID | impact REPO
+  wiki search [TERM] [--domain ID] [--kind KIND] [--repo ALIAS] [--type knowledge|task] [--status STATUS]
+  wiki review [--repo ALIAS --checkout ABSOLUTE_GIT_ROOT]
+  wiki candidate TITLE [--repo ALIAS] [--domain ID] [--source SOURCE] [--no-change]
   plans [visible|hidden [--apply]]   show the active root or preview a backed-up workspace migration
   tasknotes-views [--apply]   preview or back up and align existing TaskNotes default filters
   obsidian-check VAULT    compare tables and TaskNotes paths (live commands may launch Obsidian)
@@ -97,7 +104,22 @@ function run([action, ...args]: string[]) {
     if (args.length !== 2) throw new Error(usage)
     return noteLinks(root, notes, args[0], args[1])
   }
-  if (action === "wiki") return knowledge(notes, args)
+  if (action === "wiki") {
+    const read = (path: string) => inspect(root, path) ? readFileSync(join(root, path), "utf8") : ""
+    if (args[0] === "review") return reviewKnowledge(notes, args, today)
+    if (args[0] === "health" && args.length === 1) {
+      return knowledgeHealth(notes, read("wiki/Index.md"), domains(read(registryPath)))
+    }
+    const i = args.indexOf("--domain")
+    if (["search", "candidate"].includes(args[0]) && i !== -1 && args[i + 1] && !args[i + 1].startsWith("--")) {
+      const registry = domains(read(registryPath))
+      if (registry.issues.length) throw new Error(registry.issues.join("; "))
+      args[i + 1] = registry.resolve(args[i + 1]) ?? args[i + 1]
+      for (const { data } of notes) if (data.type === "knowledge") data.domain = registry.resolve(data.domain) ?? data.domain
+    }
+    if (args[0] === "candidate") return reviewKnowledge(notes, args, today)
+    return knowledge(notes, args)
+  }
   if (action === "obsidian-check") {
     if (args.length !== 1) throw new Error("Specify exactly one vault name or ID")
     return checkViews(root, notes, today, args[0])

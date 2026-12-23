@@ -118,6 +118,8 @@ export interface DagControllerOptions {
   readonly rescueRoleAllowed?: (sessionID: string) => Effect.Effect<boolean, DagValidationError>
   readonly reuseRoleAllowed?: (sourceSessionID: string, targetNode: DagNodeDefinition, run: DagRunRecord) => Effect.Effect<boolean, DagValidationError>
   readonly notifier?: DagNotifier
+  /** Optional reporting convention for work turns, not a task edit or a review instruction. */
+  readonly workReportHint?: (node: DagNodeDefinition) => string | undefined
   readonly maxParallel?: number
   readonly now?: () => number
   readonly trace?: (event: string, data?: Record<string, unknown>) => void
@@ -388,11 +390,15 @@ export function createDagController(options: DagControllerOptions): DagControlle
         save(updateNode(current, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, handoff: { ...handoff!, phase } } })))
       })))
       if (handoff) yield* reserveHandoff("reserved")
+      let reportHint: string | undefined
       if (node.runtime && (node.definition.kind ?? "agent") === "agent") {
+        const review = isReviewRole(node, run.definition)
         reservation = options.reserveSession?.({ runID, nodeID, attempt: node.attempt, token: node.runtime.identity.token,
-          agent: node.runtime.identity.agent, review: isReviewRole(node, run.definition) }, continueFrom?.sessionID ?? source?.sessionID)
+          agent: node.runtime.identity.agent, review }, continueFrom?.sessionID ?? source?.sessionID)
+        if (!review && !continueFrom) reportHint = options.workReportHint?.(node.definition)
       }
-      const started = yield* runner.start({ node: node.definition, prompt: node.definition.prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name, ownerSessionID: run.ownerSessionID,
+      const prompt = reportHint ? `${node.definition.prompt}\n\n${reportHint}` : node.definition.prompt
+      const started = yield* runner.start({ node: node.definition, prompt, ...(inputs ? { inputs } : {}), attempt: node.attempt, identity: node.runtime?.identity, runID, runName: run.definition.name, ownerSessionID: run.ownerSessionID,
         ...(reservation ? { session: reservation } : {}),
         ...(node.definition.worktree ? { onWorktreeEnsured: () => store.markWorktreeMaterialized(runID, nodeID, base, node.definition.basePin) } : {}),
         ...(node.definition.basePin ? { homeRepoStore: homeStore() } : {}),

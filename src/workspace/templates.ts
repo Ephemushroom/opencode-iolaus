@@ -59,16 +59,20 @@ function frontmatter(kind: string) {
   return `---
 type: knowledge
 id: K-<%* tR += crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("") %>
-kind: ${kind}
-created: ${today}
 domain: <%* tR += JSON.stringify((await tp.system.prompt("所属领域") ?? "").trim()) %>
+kind: ${kind}
+aliases: []
+created: ${today}
 status: unverified
+review_policy: on-change
 repos: <%* tR += JSON.stringify((await tp.system.prompt("仓库别名（可选，逗号分隔）") ?? "").split(/[,，]/).map(s => s.trim()).filter(Boolean)) %>
 last_verified:
 sources: []
 revisions: []
 related: []
----`
+depends_on: []
+---
+<!-- 保存到 wiki/<domain>/。review_policy 可选 on-change、manual 或 historical。 -->`
 }
 
 function sections(headings: string[]) {
@@ -83,7 +87,7 @@ export function templateFiles(modules: ReadonlySet<string>): Record<string, stri
   if (modules.has("knowledge")) {
     for (const [name, headings] of Object.entries(knowledge)) {
       files[`templates/templater/knowledge/${name}.md`] = frontmatter(name.toLowerCase()) +
-        sections([...headings, "证据与局限", "待核实的问题"])
+        sections(["能回答什么问题", ...headings, "证据与局限", "待核实的问题"])
     }
   }
   if (modules.has("reports")) {

@@ -31,7 +31,7 @@ Run `iolaus-workspace plans` in the owning checkout to locate `<slug>/spec.md` a
 | --- | --- | --- |
 | `@wiki search TERM` | `wiki search TERM` | Find topic or task IDs, including matches in note bodies. |
 | `@wiki explore ID` | `wiki explore ID` | Follow a task's `knowledge`, then `related` topics and `sources`. Use the ID, not the title. |
-| `@wiki impact REPO` | `wiki impact REPO` | Find notes declaring that repository and their referrers. No matches does not rule out dependencies in code. |
+| `@wiki impact REPO` | `wiki impact REPO` | Find direct declarations, dependent notes and tasks. No matches does not rule out dependencies in code. |
 | `@wiki lint` | `wiki lint` | Check structured links, statuses, sources and revision coverage. `OK` is not a fact-check. |
 | `@wiki ask`, `ingest`, `refresh` | Agent only | Answer with sources, record a new topic, or revise an existing one. Ask for a preview to see the diff without writing. |
 
@@ -121,4 +121,11 @@ Use `templates/native/Weekly-Checklist.md` for editable drafts only. Optional Ch
 
 Begin with `wiki/Index.md`, then the relevant topic, glossary and decisions. Run `wiki search TERM`, `wiki explore ID`, `wiki impact REPO` or `wiki lint`. Search only reads local Markdown. Put stable, unique IDs on topics under `wiki/` using `templates/native/Knowledge.md`. Use `kind` for concept, architecture, repository, flow, contract, incident, runbook or research; `domain` for business scope. Keep canonical glossary and ADR definitions in their original files. Use the index for navigation and `wiki/Log.md` for dated changes.
 
-Use arrays of quoted vault-root links like `"[[wiki/flows/Billing]]"` in task `knowledge` and topic `related`. Topic `sources` are evidence references, not links to follow automatically. List each repository alias in `repos` with its own `alias@commit` in `revisions`. `last_verified` is the actual verification date. Distinguish `proposed`, `unverified`, `verified`, `stale`, `superseded`. Verify against the current source before relying on a claim. A path to evidence enables inspection; it never transfers truth, completion or deployment status along the links.
+Use arrays of quoted vault-root links like `"[[wiki/billing/Refunds]]"` in task `knowledge` and topic `related`. Topic `sources` are evidence references, not links to follow automatically. List each repository alias in `repos` with its own `alias@commit` in `revisions`. `last_verified` is the actual verification date. Distinguish `proposed`, `unverified`, `verified`, `stale`, `superseded`. Verify against the current source before relying on a claim. A path to evidence enables inspection; it never transfers truth, completion or deployment status along the links.
+
+### Knowledge Workspace 2
+
+- Browse Topics by domain, Recent by edit time, History for superseded notes. Search with `wiki search "question" --domain ID --kind KIND --repo ALIAS --type knowledge` (filters optional). Check original evidence, not just a matching title.
+- One original per independently verifiable topic. Reuse IDs and the domain table in `docs/knowledge-domains.md`. Put new pages under `wiki/<domain-id>/` on demand. Record common questions and aliases. `related` is navigation only; use `depends_on` for actual prerequisites and `supersedes` for replacements, as quoted vault-root links. Keep authorized reusable sources in `resources/`, verification receipts in `.iolaus/evidence/`, temporary artifacts outside the vault or in ignored `.iolaus/scratch/`. Keep secrets out of all three.
+- `wiki health` checks navigation and naming; `wiki review` shows follow-ups. For source drift pass `--repo ALIAS --checkout ABSOLUTE_GIT_ROOT` only after verifying that local checkout. Use `review_policy: on-change`, `manual` or `historical` and optional `review_after: YYYY-MM-DD`. A reminder or changed file is not proof of stale knowledge.
+- After delivery preview `wiki candidate "topic"` and verify changes against sources. Questions and previews never write; explicit requests to record or refresh authorize scoped edits without another confirmation. Keep historical reports intact.

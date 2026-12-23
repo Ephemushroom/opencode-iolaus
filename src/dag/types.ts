@@ -450,6 +450,8 @@ export interface DagSnapshot {
 export interface DagNotice {
   readonly eventID: string
   readonly runID: string
+  /** Only completion notices can carry a delivery-time hint. Older notices have no generation fence. */
+  readonly completionGeneration?: number
   readonly ownerSessionID: string
   readonly messageID: string
   readonly text: string

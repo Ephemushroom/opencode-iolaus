@@ -20,6 +20,34 @@ function fixture() {
 }
 afterEach(() => { for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true }) })
 
+test("knowledge health diagnoses names and navigation; domain aliases filter local topics without writes", () => {
+  const { root, run, read } = fixture()
+  run("init", "knowledge", "--apply")
+  const registry = "docs/knowledge-domains.md"
+  const data = read(registry) + "| billing | Billing | 计费 | Refunds |\n"
+  writeFileSync(join(root, registry), data)
+  mkdirSync(join(root, "wiki/billing"))
+  writeFileSync(join(root, "wiki/Index.md"), "[[wiki/billing/Refunds\\|Refunds]]")
+  for (const id of ["Refunds", "Invoices"]) writeFileSync(join(root, `wiki/billing/${id}.md`), `---
+type: knowledge
+id: ${id}
+domain: Billing
+aliases: [Fees]
+related: ["[[wiki/billing/Refunds]]"]
+---
+# ${id}\n`)
+  const health = run("wiki", "health")
+  expect(health).toContain("Topics: 2; needs review: 2")
+  expect(health).toContain("Invoices.md: not linked")
+  expect(health).not.toContain("Refunds.md: not linked")
+  expect(health).toContain("duplicate name or alias")
+  expect(health).toContain("depends_on")
+  expect(run("wiki", "search", "--domain", "计费").split("\n")).toHaveLength(2)
+  expect(read(registry)).toBe(data)
+  writeFileSync(join(root, registry), data + "| ledger | Ledger | 计费 | |\n")
+  expect(() => run("wiki", "search", "--domain", "计费")).toThrow("Ambiguous domain")
+})
+
 test("Charts alone prepares settings and a readable trend without activation or overwrites", () => {
   const { root, run, read } = fixture()
   const args = ["init", "reports", "--profile", "custom", "--plugins", "obsidian-charts"]
