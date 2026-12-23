@@ -326,6 +326,8 @@ await tools.flow.start({
 
 发生历史改写后，IDE 自动 fetch 不能替代上次成功验证的提交。仅在人工审查并备份后，将跟踪引用更新到认可的新提交，再用 `git update-ref refs/iolaus/accepted/<旧完整OID>/<分支名> <新完整OID>` 确认这次变更并重新验证。未配置生产分支名时，本地仅允许快进 `main` 或 `master`。Git 不支持所需引用锁定能力时跳过本地更新。
 
+自动同步按需触发，只拉取本次新建工作树涉及的仓库，同一批次每个分支只验证一次。五分钟是状态有效期，不是轮询间隔。已回到分支的工作树仅残留 `AUTO_MERGE` 或 `REBASE_HEAD` 时不再阻塞快进；进行中的操作、锁和本地改动仍受保护。用 `status({ includeHealth: true })` 查看最近一次的 `baseline.localSync`、`integrationSync`。
+
 ### 仓库路由与工作树
 
 以下为未启用基线同步时的默认行为。

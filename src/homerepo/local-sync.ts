@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import { lstatSync, readdirSync, realpathSync } from "node:fs"
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { validateBranchName } from "./git"
@@ -15,10 +15,18 @@ interface LocalSyncInput {
 
 const busyPaths = ["index.lock", "HEAD.lock", "ORIG_HEAD.lock", "packed-refs.lock", "config.lock", "MERGE_HEAD",
   "MERGE_AUTOSTASH", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START", "rebase-apply", "rebase-merge", "sequencer", "locked",
-  "REBASE_HEAD", "AUTO_MERGE", "info/grafts", "shallow.lock"]
+  "REBASE_HEAD.lock", "AUTO_MERGE.lock", "info/grafts", "shallow.lock"]
 
 function busy(dir: string, prepared = false): boolean {
-  return busyPaths.some(path => !(prepared && path === "HEAD.lock") && lstatSync(join(dir, path), { throwIfNoEntry: false }))
+  if (busyPaths.some(path => !(prepared && path === "HEAD.lock") && lstatSync(join(dir, path), { throwIfNoEntry: false }))) return true
+  // Conflict refs can outlive the operation. A detached rebase may still own the target branch.
+  for (const name of ["REBASE_HEAD", "AUTO_MERGE"]) {
+    const marker = lstatSync(join(dir, name), { throwIfNoEntry: false })
+    if (!marker) continue
+    const head = join(dir, "HEAD")
+    if (!marker.isFile() || !lstatSync(head).isFile() || !/^ref: refs\/heads\/.+\n?$/.test(readFileSync(head, "utf8"))) return true
+  }
+  return false
 }
 
 /** The caller selects a configured long-lived branch and verifies the remote commit. */

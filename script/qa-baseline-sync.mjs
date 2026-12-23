@@ -21,6 +21,7 @@ const pluginSha256 = createHash("sha256").update(readFileSync(join(root, "dist/i
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-baseline-")))
 const project = join(sandbox, "project"), repo = join(sandbox, "repo"), seed = join(sandbox, "seed"), remote = join(sandbox, "origin.git")
 const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
+const idle = join(sandbox, "idle")
 const env = {
   PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, OPENCODE_TEST_HOME: home, IOLAUS_HOME: iolaus,
   XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
@@ -111,19 +112,21 @@ try {
   git(seed, "remote", "add", "origin", pathToFileURL(remote).href)
   const initial = publish("initial")
   git(sandbox, "clone", pathToFileURL(remote).href, repo)
-  git(repo, "switch", "-c", "feature/current")
-  git(repo, "commit", "--allow-empty", "-qm", "feature only")
-  const feature = oid("HEAD")
-  writeFileSync(join(repo, "version"), "unfinished")
-  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { repo: { path: repo } } }))
+  git(sandbox, "clone", pathToFileURL(remote).href, idle)
+  const linked = join(sandbox, "old")
+  git(repo, "worktree", "add", "-b", "topic/old", linked)
+  const metadata = git(linked, "rev-parse", "--absolute-git-dir")
+  writeFileSync(join(metadata, "AUTO_MERGE"), `${oid("HEAD^{tree}")}\n`)
+  writeFileSync(join(metadata, "REBASE_HEAD"), `${initial}\n`)
+  writeFileSync(join(project, "opencode.json"), JSON.stringify({ references: { repo: { path: repo }, idle: { path: idle } } }))
   const baseline = { syncLocal: { production: "ff-only" } }
   const policyPath = join(project, "iolaus.json")
-  const policy = JSON.stringify({ homeRepo: { baseline, repositories: { repo: { prodBranch: "main", tags: ["local"] } } } })
+  const policy = JSON.stringify({ homeRepo: { baseline, repositories: { repo: { prodBranch: "main", tags: ["local"] }, idle: { prodBranch: "main" } } } })
   if (localPolicy) writeFileSync(policyPath, policy)
   mock.listen(0, "127.0.0.1")
   await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: false, referenceMcp: false,
-    homeRepo: { worktrunk: false, homes: [{ root: project, baseline, ...(localPolicy ? {} : { repositories: [{ path: repo, prodBranch: "main" }] }) }] },
+    homeRepo: { worktrunk: false, homes: [{ root: project, baseline, ...(localPolicy ? {} : { repositories: [repo, idle].map(path => ({ path, prodBranch: "main" })) }) }] },
     models: { categories: { quick: "openai/gpt-5.5" }, agents: { atlas: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(root, "dist") }], model: "openai/gpt-5.5", default_agent: "build",
     permissions: [{ action: "*", resource: "*", effect: "allow" }],
@@ -145,18 +148,33 @@ try {
     assert.ok(response.ok, `${path}: ${response.status} ${text}`)
     return text ? JSON.parse(text) : undefined
   }
-  const exercise = async (name) => {
+  const exercise = async (name, checkFeature = true) => {
     const session = (await api("/api/session", { agent: "build", location: { directory: project } })).data.id
     await api(`/api/session/${session}/prompt`, { text: `QA:${name}`, delivery: "queue" })
     await api(`/api/experimental/session/${session}/wait`)
     const output = requests.filter((entry) => entry.marker === name).flatMap((entry) => entry.outputs).join("\n")
     assert.ok(output, `No tool output: ${name}`)
-    assert.equal(oid("HEAD"), feature)
-    assert.equal(git(repo, "branch", "--show-current"), "feature/current")
-    assert.equal(readFileSync(join(repo, "version"), "utf8"), "unfinished")
+    if (checkFeature) {
+      assert.equal(oid("HEAD"), feature)
+      assert.equal(git(repo, "branch", "--show-current"), "feature/current")
+      assert.equal(readFileSync(join(repo, "version"), "utf8"), "unfinished")
+    }
     return { session, output }
   }
 
+  const beforeRefresh = publish("on-demand")
+  code.demand = code.create.replace("task/live", "task/demand").replace('slug:"live"', 'slug:"demand"')
+  assert.match((await exercise("demand", false)).output, /QA_CREATED/)
+  assert.equal(oid("HEAD"), beforeRefresh)
+  assert.equal(readFileSync(join(repo, "version"), "utf8"), "on-demand")
+  assert.equal(git(join(sandbox, "repo-wt/demand"), "rev-parse", "HEAD"), beforeRefresh)
+  assert.equal(git(linked, "rev-parse", "HEAD"), initial)
+  assert.equal(git(idle, "rev-parse", "origin/main"), initial)
+  checks.push({ name: "create updates the selected main checkout despite stale linked conflict refs, leaving the second repository offline", verdict: "PASS", beforeRefresh })
+  git(repo, "switch", "-c", "feature/current")
+  git(repo, "commit", "--allow-empty", "-qm", "feature only")
+  const feature = oid("HEAD")
+  writeFileSync(join(repo, "version"), "unfinished")
   const refreshed = publish("refresh")
   if (localPolicy) {
     const status = await exercise("status")
@@ -181,8 +199,8 @@ try {
       assert.equal(git(repo, "worktree", "list", "--porcelain"), before)
       assert.equal(git(repo, "branch", "--list", "task/blocked"), "")
       assert.equal(existsSync(join(sandbox, "repo-wt/blocked")), false)
-      assert.equal(oid("origin/main"), initial)
-      assert.equal(oid("main"), initial)
+      assert.equal(oid("origin/main"), beforeRefresh)
+      assert.equal(oid("main"), beforeRefresh)
       checks.push({ name: `${name} local policy blocks create before fetch or checkout`, verdict: "PASS", session: rejected.session, output: rejected.output.slice(0, 700) })
     }
     code.blockedFlow = code.flow
@@ -193,10 +211,10 @@ try {
     checks.push({ name: "unauthorized integration sync rejects Flow admission without creating a run", verdict: "PASS", session: blocked.session })
     writeFileSync(policyPath, policy)
   }
-  assert.equal(oid("origin/main"), initial)
+  assert.equal(oid("origin/main"), beforeRefresh)
   assert.match((await exercise("refresh")).output, /QA_REFRESHED/)
   assert.equal(oid("origin/main"), refreshed)
-  assert.equal(oid("main"), initial)
+  assert.equal(oid("main"), beforeRefresh)
   checks.push({ name: "refresh verifies production without moving the local branch", verdict: "PASS", refreshed })
   const first = publish("create")
   const created = await exercise("create")
@@ -241,6 +259,8 @@ try {
   assert.equal(git(join(sandbox, "repo-wt/iolaus-baseline"), "rev-parse", "HEAD"), last)
   assert.equal(oid("main"), last)
   checks.push({ name: "start-work pins verified production, stops at accept", verdict: "PASS", last, runID: delivery.runID })
+  assert.equal(git(idle, "rev-parse", "origin/main"), initial)
+  assert.equal(git(idle, "rev-parse", "main"), initial)
   git(remote, "update-ref", "-d", "refs/heads/main", last)
   assert.equal(git(remote, "branch", "--list", "main"), "")
   assert.equal(oid("origin/main"), last)

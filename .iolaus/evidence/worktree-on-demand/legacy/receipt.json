@@ -1,0 +1,71 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.7",
+  "binary": "/opt/homebrew/bin/opencode",
+  "pluginSha256": "1a8b64ea14caeb86ab9535d02e8378f60f3348af5072648c74322095b34b1922",
+  "command": "node script/qa-baseline-sync.mjs .iolaus/evidence/worktree-on-demand/legacy",
+  "provider": "loopback mock",
+  "gitProtocol": "file",
+  "checks": [
+    {
+      "name": "create updates the selected main checkout despite stale linked conflict refs, leaving the second repository offline",
+      "verdict": "PASS",
+      "beforeRefresh": "9708d71f5fc2070ef81e8664bd668e89c184a7d1"
+    },
+    {
+      "name": "refresh verifies production without moving the local branch",
+      "verdict": "PASS",
+      "refreshed": "a8e0b50357cedf2482c3d13ce3600cc6ab24c845"
+    },
+    {
+      "name": "create without fetch flag refreshes tracking and fast-forwards main",
+      "verdict": "PASS",
+      "initial": "7313b1897b21811d2d4e71eab7e35a4a76c9ec3f",
+      "first": "0ece52860a702cb33126221b8a9b20dc65c5a3ab",
+      "session": "ses_d5ee1cf8bffe743D5r2ng2RS7E"
+    },
+    {
+      "name": "Flow without baseRef pins refreshed production and preserves dirty feature",
+      "verdict": "PASS",
+      "runID": "ebfd8e71-bdd0-4cc2-b9cf-5afaf98a4dc6",
+      "ref": "refs/remotes/origin/main",
+      "second": "94c7ee94e95a2990e6331c392cf0e3013c984131",
+      "feature": "d75debfc66493e6ff1a1000aa36a86ac25888af7"
+    },
+    {
+      "name": "create_set without fetch uses the new production commit",
+      "verdict": "PASS",
+      "third": "6d97333525c8b2db4456924e17546b14d0fa1ddb"
+    },
+    {
+      "name": "start-work pins verified production, stops at accept",
+      "verdict": "PASS",
+      "last": "9f08bdaa62d7657c6f5339bd8c00d36e1f2b46fd",
+      "runID": "27dd756e-6413-49de-a83e-acf93ae22001"
+    },
+    {
+      "name": "deleted remote rejected despite cached tracking; no branch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d5ee1b3f4ffe3HK4V4qejMDlVV",
+      "output": "\"{\\\"verdict\\\":\\\"QA_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"OPERATION_FAILED\\\",\\\"message\\\":\\\"git fetch origin failed: cannot verify refs/heads/main\\\"}}\""
+    },
+    {
+      "name": "sandbox databases only",
+      "verdict": "PASS",
+      "databases": [
+        "/data/opencode/opencode.db-shm",
+        "/home/.iolaus/iolaus.db-shm",
+        "/data/opencode/opencode.db",
+        "/data/opencode/opencode.db-wal",
+        "/home/.iolaus/iolaus.db",
+        "/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "errors": []
+}

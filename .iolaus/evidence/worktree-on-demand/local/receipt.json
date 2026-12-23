@@ -1,0 +1,99 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.6.7",
+  "binary": "/opt/homebrew/bin/opencode",
+  "pluginSha256": "1a8b64ea14caeb86ab9535d02e8378f60f3348af5072648c74322095b34b1922",
+  "command": "node script/qa-baseline-sync.mjs .iolaus/evidence/worktree-on-demand/local --local-policy",
+  "provider": "loopback mock",
+  "gitProtocol": "file",
+  "checks": [
+    {
+      "name": "create updates the selected main checkout despite stale linked conflict refs, leaving the second repository offline",
+      "verdict": "PASS",
+      "beforeRefresh": "f5a9f8a1c681ef5e660f81715ef0adb8ce70caac"
+    },
+    {
+      "name": "status and Worktrees RPC expose local tag without global repositories",
+      "verdict": "PASS",
+      "session": "ses_d5ee29d53ffeYU1P9xCesyZFJq"
+    },
+    {
+      "name": "malformed local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d5ee298dcffeEdEZ3F7RjIIqcX",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: Invalid JSON; check syntax and remove comments or trailing commas\\\"}}\""
+    },
+    {
+      "name": "unknownAlias local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d5ee29881ffeMxIjFhANK2YTeT",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: repositories and dependsOn must name unique live local reference aliases; check for missing, duplicate or remote references\\\"}}\""
+    },
+    {
+      "name": "ungranted local policy blocks create before fetch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d5ee29822ffeE6JBZpOG5JeR3f",
+      "output": "\"{\\\"verdict\\\":\\\"QA_POLICY_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"CONFIG_UNAVAILABLE\\\",\\\"message\\\":\\\"Invalid Home Repo policy: <sandbox>/project/iolaus.json: Local baseline.syncLocal.integration exceeds the global grant; disable ff-only\\\"}}\""
+    },
+    {
+      "name": "unauthorized integration sync rejects Flow admission without creating a run",
+      "verdict": "PASS",
+      "session": "ses_d5ee297cdffeEAWZGR780oJ3un"
+    },
+    {
+      "name": "refresh verifies production without moving the local branch",
+      "verdict": "PASS",
+      "refreshed": "b74e50530857cb10a4b8e3ea0eaf41902b31e81d"
+    },
+    {
+      "name": "create without fetch flag refreshes tracking and fast-forwards main",
+      "verdict": "PASS",
+      "initial": "50dd950951da9d896add0717bac4f31f9e050cd1",
+      "first": "a1f01c7da863d97ad4139ce7805aea7359ef9682",
+      "session": "ses_d5ee294c3ffeXqc8tKA5WMQSt6"
+    },
+    {
+      "name": "Flow without baseRef pins refreshed production and preserves dirty feature",
+      "verdict": "PASS",
+      "runID": "0a6674a7-b6f4-4b16-93c4-a1bac3a5759f",
+      "ref": "refs/remotes/origin/main",
+      "second": "012fa52ac43d6680110332e3dcb042c788b87352",
+      "feature": "bf42cf141f65aff5fa3688785ab5ec625682f2f0"
+    },
+    {
+      "name": "create_set without fetch uses the new production commit",
+      "verdict": "PASS",
+      "third": "ede7a72dcc9a31ab4802d8c408dd69ea34d411eb"
+    },
+    {
+      "name": "start-work pins verified production, stops at accept",
+      "verdict": "PASS",
+      "last": "25ea9024462ff7bf61bfa04b11ea06ee16fef7c2",
+      "runID": "8cbe6304-7530-4a5d-bbcd-8f23f80534e3"
+    },
+    {
+      "name": "deleted remote rejected despite cached tracking; no branch or checkout",
+      "verdict": "PASS",
+      "session": "ses_d5ee27c82ffeEAWQEelE10kveI",
+      "output": "\"{\\\"verdict\\\":\\\"QA_REJECTED\\\",\\\"error\\\":{\\\"code\\\":\\\"OPERATION_FAILED\\\",\\\"message\\\":\\\"git fetch origin failed: cannot verify refs/heads/main\\\"}}\""
+    },
+    {
+      "name": "sandbox databases only",
+      "verdict": "PASS",
+      "databases": [
+        "/data/opencode/opencode.db-shm",
+        "/home/.iolaus/iolaus.db-shm",
+        "/data/opencode/opencode.db",
+        "/data/opencode/opencode.db-wal",
+        "/home/.iolaus/iolaus.db",
+        "/home/.iolaus/iolaus.db-wal"
+      ]
+    }
+  ],
+  "cleanup": {
+    "processGone": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "errors": []
+}

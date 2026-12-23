@@ -326,6 +326,8 @@ The global setting acts **only as an explicit authorization ceiling** (covering 
 
 After a rewrite, an IDE fetch alone cannot replace the last verified commit. Only after human review and backup, update the tracking ref to the approved new commit, then record that exact transition with `git update-ref refs/iolaus/accepted/<old-full-oid>/<branch> <new-full-oid>` and verify again. Without a configured production name, local fast-forward is limited to `main` or `master`. Git backends without the required ref locking support skip local updates.
 
+Automatic synchronization is on demand: only target repositories are fetched, once per branch per creation batch. Five minutes is a freshness label, not a polling interval. A leftover `AUTO_MERGE` or `REBASE_HEAD` on an attached branch alone does not block a fast-forward. Active operations, locks and local edits still do. See `baseline.localSync` and `integrationSync` in `status({ includeHealth: true })` for the last result.
+
 ### Repository routing and worktrees
 
 The following defaults apply without baseline sync.
