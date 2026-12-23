@@ -2,13 +2,14 @@ import { expect, test } from "bun:test"
 import { parseOptions } from "../src/config/options"
 import { resolveVariant } from "../src/prompts"
 import { getHephaestusPromptSource } from "../src/prompts/agents/hephaestus/route"
+import { workerEmphasis } from "../src/prompts/agents/hephaestus/worker"
 import { getSisyphusJuniorPromptSource } from "../src/prompts/agents/junior/route"
 import { buildSisyphusPromptForModel, sisyphusCalibration } from "../src/prompts/agents/sisyphus/route"
 import { calibratedIdentity } from "../src/prompts/agents/sisyphus/standalone"
 import { buildClaudeOpus5SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5"
 import { buildClaudeOpus55SisyphusPrompt } from "../src/prompts/agents/sisyphus/claude-opus-5-5"
 import { buildGpt6AstraSisyphusPrompt } from "../src/prompts/agents/sisyphus/gpt-6-astra"
-import { identifyModel, resolvePromptIdiom, resolvePromptLane, resolvePromptModel } from "../src/prompts/routing/lanes"
+import { claude56Family, identifyModel, resolvePromptIdiom, resolvePromptLane, resolvePromptModel } from "../src/prompts/routing/lanes"
 import { getMetisPrompt, METIS_K2_7_SYSTEM_PROMPT, METIS_SYSTEM_PROMPT } from "../src/prompts/agents/specialists/metis"
 import { renderAgent } from "../src/prompts"
 import { atlasPromptVariants } from "../src/prompts/agents/atlas"
@@ -83,6 +84,37 @@ test("future releases keep their identity without borrowing a prior release's li
       expect(text).toContain(label)
       expect(text).not.toMatch(/<opus_5_5>|#high/)
     }
+  }
+})
+
+test("Claude 5.6 routes actual Opus and Sonnet releases, not compatibility lanes or partial IDs", () => {
+  for (const family of ["opus", "sonnet"] as const) {
+    const id = `claude-${family}-5-6`
+    const label = family === "opus" ? "Claude Opus 5.6" : "Claude Sonnet 5.6"
+    for (const model of [id, `anthropic/${id}`, `amazon-bedrock/global.anthropic.${id}`,
+      `openrouter/anthropic/claude-${family}-5.6#high`, `openai/${id.toUpperCase()}`]) {
+      const facts = resolvePromptModel(model)
+      expect(facts.identity).toMatchObject({ vendor: "anthropic", className: family, version: [5, 6], descriptor: id, label })
+      expect(facts.lane?.lane).toBe(id)
+      expect(claude56Family(facts.identity)).toBe(family)
+      expect(sisyphusCalibration(facts)).toBe(sisyphusCalibration(resolvePromptModel(id)))
+    }
+    for (const suffix of ["0", "-1", "-20261221", "-preview"]) {
+      const facts = resolvePromptModel(`gateway/${id}${suffix}`)
+      expect(facts.lane?.lane).toBe(id)
+      expect(claude56Family(facts.identity)).toBeUndefined()
+      expect(sisyphusCalibration(facts)).toBe(calibratedIdentity(facts, ""))
+      expect(workerEmphasis(facts, "Sisyphus-Junior")).toBe("")
+    }
+    for (const model of [`${id}/unknown`, `custom/unknown#${id}`, `custom/not${id}`, `custom/${id}x`,
+      `anthropic/claude-${family}-5-5`, `proxy-cc/claude-${family}-5-7`]) {
+      expect(claude56Family(identifyModel(model))).toBeUndefined()
+    }
+  }
+  expect(resolvePromptLane("anthropic/claude-sonnet")).toBeUndefined()
+  expect(resolvePromptLane("anthropic/claude-sonnet-4-6")).toBeUndefined()
+  for (const model of ["claude-haiku-5-6", "claude-fable-5-6", "claude-mythos-5-6", "gpt-5.6", "glm-5.6", "kimi-k3", "deepseek-v4"]) {
+    expect(claude56Family(identifyModel(model))).toBeUndefined()
   }
 })
 

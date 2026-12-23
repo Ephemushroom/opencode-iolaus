@@ -173,6 +173,14 @@ const SCENARIOS = [
   { name: "audit-fable-owner", agent: "sisyphus", model: "proxy-cc/claude-fable-5-2", audit: "owner" },
   { name: "audit-fable-planner", agent: "prometheus", model: "proxy-cc/claude-fable-5-2", audit: "planner" },
   { name: "audit-opus-owner", agent: "sisyphus", model: "proxy-cc/claude-opus-5-5", audit: "owner", opus: true },
+  ...["opus", "sonnet"].flatMap(claude56 => {
+    const id = `claude-${claude56}-5-6`
+    return [
+      { name: `audit-${id}-owner`, agent: "sisyphus", model: `anthropic/${id}`, audit: "owner", claude56 },
+      { name: `audit-${id}-goal`, agent: "hephaestus", model: `proxy-cc/${id}`, audit: "goal", claude56 },
+      { name: `audit-${id}-category`, agent: "quick", category: "quick", model: `openai/${id}`, audit: "worker", claude56 },
+    ]
+  }),
   { name: "audit-neon-owner", agent: "sisyphus", model: "bryan/gemini-4-neon", audit: "owner", gemini: true },
   { name: "audit-neon-hephaestus", agent: "hephaestus", model: "bryan/gemini-4-neon", audit: "autonomous-worker" },
   { name: "audit-hydrogen-explore", agent: "explore", model: "bryan/gemini-4-hydrogen", expectName: "Explore", noDelegation: true },
@@ -198,6 +206,14 @@ function requires(text, pattern) {
 function checkAuditTurn(scenario, { tools, instructions }) {
   const body = instructions.split("<iolaus-native-contract>")[0]
   const binding = instructions.match(/<iolaus-native-contract>([\s\S]*?)<\/iolaus-native-contract>/)?.[1] ?? ""
+  const identity = identityOf(body)
+  const claudeTags = identity.match(/<(?:opus|sonnet)_5_6>/g) ?? []
+  assert.deepEqual(claudeTags, scenario.claude56 && scenario.audit === "owner" ? [`<${scenario.claude56}_5_6>`] : [])
+  if (scenario.claude56) {
+    const role = scenario.category ? "sisyphus-junior" : scenario.agent
+    assert.ok(identity.toLowerCase().includes(`you are ${role}, running on claude ${scenario.claude56} 5.6.`), "wrong Claude 5.6 role or identity")
+    excludes(identity, /<opus_5_5>|\bGPT-/)
+  }
   if (scenario.astra63) {
     const role = scenario.category ? "sisyphus-junior" : scenario.agent
     assert.ok(identityOf(body).toLowerCase().includes(`you are ${role}, running on gpt-6.3 astra`), "wrong Astra role or identity")
@@ -237,7 +253,7 @@ function checkAuditTurn(scenario, { tools, instructions }) {
     case "owner":
       requires(identityOf(body), /\bYou are Sisyphus\b/i)
       if (scenario.opus) assert.ok(body.includes("<opus_5_5>"), "Opus 5.5 variant missing")
-      else if (!scenario.astra63) excludes(identityOf(body), /running on|<opus_5_5>/i)
+      else if (!scenario.astra63 && !scenario.claude56) excludes(identityOf(body), /running on|<opus_5_5>/i)
       if (scenario.gemini) {
         excludes(body, /<GEMINI_INTENT_GATE_ENFORCEMENT>|I detect/)
         requires(identityOf(body), /handoff.*scope.*evidence/i)

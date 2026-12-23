@@ -79,6 +79,53 @@ test("claims from another home and in-progress operations protect the checkout",
   expect(git("rev-parse", "main")).toBe(old)
 })
 
+test("orphan conflict markers on an attached linked topic survive main sync", async () => {
+  const { base, git, old, sync, input } = fixture()
+  const linked = join(base, "linked")
+  git("worktree", "add", "-q", "-b", "topic", linked)
+  git("-C", linked, "cherry-pick", input.oid)
+  const dir = git("-C", linked, "rev-parse", "--absolute-git-dir")
+  const tree = git("rev-parse", "incoming^{tree}")
+  writeFileSync(join(dir, "AUTO_MERGE"), `${tree}\n`)
+  writeFileSync(join(dir, "REBASE_HEAD"), `${old}\n`)
+  expect(await sync()).toBe("fast-forwarded")
+  expect(git("rev-parse", "main")).toBe(input.oid)
+  expect(readFileSync(join(dir, "AUTO_MERGE"), "utf8")).toBe(`${tree}\n`)
+  expect(readFileSync(join(dir, "REBASE_HEAD"), "utf8")).toBe(`${old}\n`)
+})
+
+test("standalone markers in main do not bypass untracked protection or get deleted", async () => {
+  const { input, git, old, sync } = fixture()
+  const marker = join(input.commonDir, "AUTO_MERGE")
+  const tree = git("rev-parse", "HEAD^{tree}")
+  writeFileSync(marker, `${tree}\n`)
+  const local = join(input.directory, "local")
+  writeFileSync(local, "mine")
+  expect(await sync()).toBe("skipped-dirty")
+  expect(git("rev-parse", "main")).toBe(old)
+  rmSync(local)
+  expect(await sync()).toBe("fast-forwarded")
+  expect(readFileSync(marker, "utf8")).toBe(`${tree}\n`)
+})
+
+test("linked operation state, locks and detached conflict markers still block sync", async () => {
+  const { base, git, old, sync } = fixture()
+  const linked = join(base, "linked")
+  git("worktree", "add", "-q", "-b", "topic", linked)
+  const dir = git("-C", linked, "rev-parse", "--absolute-git-dir")
+  writeFileSync(join(dir, "REBASE_HEAD"), `${old}\n`)
+  for (const name of ["MERGE_HEAD", "CHERRY_PICK_HEAD", "index.lock", "rebase-merge", "rebase-apply"]) {
+    const path = join(dir, name)
+    writeFileSync(path, `${old}\n`)
+    expect(await sync()).toBe("skipped-busy")
+    rmSync(path)
+  }
+  git("-C", linked, "switch", "-q", "--detach")
+  writeFileSync(join(dir, "REBASE_HEAD"), `${old}\n`)
+  expect(await sync()).toBe("skipped-busy")
+  expect(git("rev-parse", "main")).toBe(old)
+})
+
 test("linked checkout protects main from both entry points", async () => {
   const { base, input, git, old, sync } = fixture()
   git("switch", "-qc", "topic")
