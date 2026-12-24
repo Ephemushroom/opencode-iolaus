@@ -73,6 +73,8 @@ If you only needed an answer, stop here. To track the change separately, send `/
 
 ### 2. Write the spec and agree on failure behavior
 
+`@i-spec` records decisions for readers who missed the discussion. It keeps diagrams, tables, contract examples and trade-offs that explain the design, distinguishing agreed behavior from proposals and deferred work. When revising, say which decision changed. Ask for a preview to see the draft without writing files.
+
 ```text
 @i-spec Write a spec named template-batch-status for bulk publishing and unpublishing.
 Reuse single-template permissions, ask for confirmation and show per-item results.
@@ -139,5 +141,7 @@ For new findings, the agent updates the topics, `wiki/Index.md` and `wiki/Log.md
 ## Find the plan in an editor or Obsidian
 
 In a **terminal** at the Home root, run `iolaus-workspace plans` to locate the active plan directory. Open the default `.iolaus/plans` in an editor. Opting into visible plans moves the originals to `work/plans`, available in Obsidian under **Home → All specs / All tickets**. `/todo plan` records the slug in either mode and adds a spec link in visible mode.
+
+Alternatively, open **views → Specs → All specs** in the sidebar and click a title to read `work/plans/<slug>/spec.md`. Proposals appear even without tickets. **Knowledge → Topics** lists wiki topics, not plans.
 
 Keep only one set of originals. Before switching, stop planning and delivery, check Git and sync exposure, then preview and confirm the backup and migration steps. See [Read and edit plans in Obsidian](../README.md#read-and-edit-plans-in-obsidian) and the [workspace reference](../src/workspace/guide.md).

@@ -155,9 +155,11 @@ try {
     checkBundledBody(skill)
     return skill
   })
+  const specCase = readFileSync(join(root, "tests/fixtures/i-spec-video.md"), "utf8").trim()
   for (const { id, path, content } of lifecycle) {
-    const use = await prompt(builtin.api, `explicit-${id}`, "sisyphus", [{ id }])
+    const use = await prompt(builtin.api, `explicit-${id}`, "sisyphus", [{ id }], id === "i-spec" ? specCase : undefined)
     assert.ok(use.all.includes(content), `${id} body missing before workspace init`)
+    if (id === "i-spec") assert.ok(use.all.includes(specCase), "incomplete spec input before workspace init")
     checks.push({ name: `builtin ${id} before init`, verdict: "PASS", path, contentSha256: hash(content), session: use.session })
   }
   const homerepo = skills.find((skill) => skill.id === "homerepo")
@@ -236,8 +238,15 @@ try {
   workspace("plans", "visible", "--apply")
   assert.equal(workspace("plans").trim(), "work/plans")
   for (const agent of ["prometheus", "momus", "sisyphus"]) {
-    const use = await prompt(builtin.api, `visible-${agent}`, agent, agent === "sisyphus" ? [{ id: "i-spec" }] : undefined)
+    const use = agent === "sisyphus"
+      ? await prompt(builtin.api, `visible-${agent}`, agent, [{ id: "i-spec" }], specCase)
+      : await prompt(builtin.api, `visible-${agent}`, agent)
     assertRoot(use.instructions, "work/plans", ".iolaus/plans")
+    if (agent === "sisyphus") {
+      const spec = lifecycle.find(skill => skill.id === "i-spec")
+      assert.ok(use.all.includes(spec.content) && use.all.includes(specCase))
+      checks.push({ name: "complete video case and spec skill delivered on both roots", verdict: "PASS", inputSha256: hash(specCase), session: use.session })
+    }
     if (agent === "prometheus") assert.ok(use.instructions.includes("work/plans/<plan>/spec.md"))
     checks.push({ name: `visible plan root in ${agent} context`, verdict: "PASS" })
   }
