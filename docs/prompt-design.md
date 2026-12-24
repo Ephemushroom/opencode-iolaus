@@ -64,6 +64,23 @@ The comparison writes `.iolaus/evidence/prompt-architecture-v2/comparison.json`.
 
 Keep host version, build hashes, assertions, isolation and cleanup results. Run network-dependent external service checks separately from local provider checks. Scripted replies demonstrate transport and routing, not model judgment.
 
+### Spec fidelity regression
+
+After building, run `node script/qa-homerepo-skill.mjs .iolaus/evidence/spec-fidelity/host` with a fresh evidence path. It checks delivery of the manual skill and the [sanitized video case](../tests/fixtures/i-spec-video.md) together before and after opting into visible plans. The local provider cannot grade the resulting design.
+
+For a writing trial, give a fresh session only that case with `@i-spec` in an isolated workspace. Review the saved Markdown without the conversation. Record the section or counterexample for each check; a missing relationship fails even if the document has many diagrams.
+
+| Verify | Failure example |
+| --- | --- |
+| Diagram shows both inputs to Builder, the kernel and domain split; scope is Video only. | Listing components without the edges or promising Image and Design now. |
+| The DSH trial has a rationale and cost. The modes table preserves all three selection criteria and deferrals. | Claiming OpenCode cannot add tools, inventing an agreed switch trigger or losing when to replace rather than delegate. |
+| Agent judgment and workflow responsibilities remain distinct, as do knowledge, tool visibility and compute. | Treating tool activation as permission to change shared configuration. |
+| The prototype preserves shot scope without fixing field names or TTL. | Making a TTL mandatory even if the value is left open, or inventing a spending limit. |
+| The example shows the release order and activation failure path. | Losing the accepted 2D shot or leaving a GPU allocated. |
+| Verification shows same-session visibility over time, isolation and the limits of simulation. | Claiming real rendering from a simulated lease. |
+
+Follow up with a preview of a budget change (no file changes), then request just that revision. Check the unchanged artifacts, links, creation date and document status. Neither pass should create tickets, implementation or a second spec.
+
 ## Optional paired model evaluation — separate authorization required
 
 Agree providers, model IDs, trials and a cost ceiling **before** sending anything. Use synthetic workspaces with fixed input revisions; reset state between pairs. Alternate order, keep settings and tools fixed and change one calibration at a time. `script/qa-astra-63.mjs` is an existing provider-specific experiment, not part of offline QA.

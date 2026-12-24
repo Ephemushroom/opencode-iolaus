@@ -21,6 +21,8 @@ Clear requests to write local specs, tickets or knowledge notes need no second s
 
 ### Where to read specs and tickets
 
+In a vault with visible plans, open **views → Specs → All specs** and click a title to read the original `work/plans/<slug>/spec.md`. **Knowledge → Topics** lists wiki topics, not plans.
+
 Run `iolaus-workspace plans` in the owning checkout to locate `<slug>/spec.md` and its sibling `tickets/`. Editor-only plans are hidden by default. With visible plans enabled, open the original document from Home → All specs or All tickets. A proposal needs neither a task nor a ticket. `/todo plan ID SLUG` links an existing task to the spec in visible mode; backlinks provide the reverse path. Edit the Markdown ticket body for routing or dependencies: frontmatter and views never grant execution permission or prove release.
 
 `plans visible` or `plans hidden` previews a switch. Stop writers and active runs, check Git and vault sync exposure, then repeat with `--apply` only after approval. Keep the reported backups. Reload OpenCode, confirm `plans`, and verify the named vault after indexing. Do not maintain a second copy. When returning to hidden plans, review links manually; existing dashboards are retained.

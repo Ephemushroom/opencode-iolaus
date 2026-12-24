@@ -73,6 +73,8 @@
 
 ### 2. 写规格，确认失败时的行为
 
+`@i-spec` 把讨论整理成一份脱离对话也能读懂的决策记录。它会保留解释方案的图表、契约示例和取舍，区分已确认的行为、待验证的建议和推迟的工作。修订时说明哪项决定变了；如果只想看草稿，请说“先预览，不写文件”。
+
 ```text
 @i-spec 为模板批量上下架写规格，计划名 template-batch-status。
 沿用单条操作权限，提交前要确认，结果要逐条展示。暂不支持定时上下架。
@@ -136,5 +138,7 @@ api 负责逐条鉴权，admin 负责选择、确认和结果展示。区分可�
 ## 在编辑器或 Obsidian 中找到计划
 
 在 Home 根目录的**终端**运行 `iolaus-workspace plans` 查看当前计划目录。默认是 `.iolaus/plans`，在编辑器中打开。启用可见计划后，原件移至 `work/plans`，可从 Obsidian 的 **Home → All specs / All tickets** 打开。`/todo plan` 在两种模式都记录计划名，可见模式还会添加规格链接。
+
+也可以在左侧打开 **views → Specs → All specs**，点击标题读取对应的 `work/plans/<slug>/spec.md`。即使没有工单，提案也会显示。**Knowledge → Topics** 只列出 Wiki 主题，不包含计划。
 
 只维护一份原件。切换前停止规划和交付，检查 Git 与同步范围，预览并确认备份和迁移步骤。详见[让 Obsidian 直接查看和编辑计划](../README.zh-CN.md#让-obsidian-直接查看和编辑计划)和[工作空间操作参考](../src/workspace/guide.md)。
