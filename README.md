@@ -432,7 +432,7 @@ In the Home Repo root, attach **`@wiki init`** for a preview. Choose `tasks`, `r
 
 ### OpenCode commands & skills
 
-**In OpenCode**, the workspace generates project commands such as `/todo`, while Iolaus provides workflow commands such as `/start-work`. Attach `@wiki` manually (not `/wiki`); the words after it are intent cues, not CLI verbs. Questions and previews stay read-only. Clear requests to write local notes, specs or tickets need no second save confirmation. See the [Home Repo walkthrough](docs/knowledge-workflow.md).
+**In OpenCode**, the workspace generates project commands such as `/todo`, while Iolaus provides workflow commands such as `/start-work`. Attach `@wiki` manually or start a request with `/wiki` to attach the same skill. The words after it are intent cues, not CLI verbs. Questions and previews stay read-only. Clear requests to write local notes, specs or tickets need no second save confirmation. See the [Home Repo walkthrough](docs/knowledge-workflow.md).
 
 | Entry point | Result |
 | --- | --- |

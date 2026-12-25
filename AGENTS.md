@@ -40,7 +40,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - Preserve native agents and the user's default agent/model. Iolaus agent ids are the bare lane names (`sisyphus`,
   `oracle`, `quick`, `deep-high`) with title-cased display names; the only host agent Iolaus replaces is `explore`
   (registration resets its rules and marks it `iolaus.agent.replaced`). Any other id that already exists is left alone.
-  Commands are `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work`; the old `/iolaus-*` forms are not recognised.
+  Commands are `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work` and `/wiki`; the old `/iolaus-*` forms are not recognised.
 - Global config lives in `IOLAUS_HOME/iolaus.json` (default `~/.iolaus/iolaus.json`); project files never grant
   or override global fields, and legacy user/project config files and inline plugin options are ignored. Project layer `<project>/.iolaus`
   owns QA `evidence/` and default hidden plans. `src/config/plan-root.ts` selects the only active plan root:
@@ -91,6 +91,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `src/workspace/` owns the optional Markdown vault and standalone `dist/workspace.js` CLI, not runtime state.
   `@wiki`, `@i-spec`, `@i-ticket` and `@i-wiki` are manual like `@homerepo`. Lifecycle skills ship only in
   the plugin. `init lifecycle` preserves the knowledge selector without creating or modifying skill files.
+  `/wiki` uses the top-level prompt hook to attach the host-resolved `wiki` skill once, without agent switching or new write authority. `src/skills/fidelity.md` is shared by the spec and both knowledge writers. Keep project overrides and the child/forwarded-message guards intact.
   `init` previews missing project commands and views;
   TaskNotes owns `TaskNotes/Views/`; `tasknotes-views` previews default filter alignment and only
   `tasknotes-views --apply` backs up and edits those files. Do not overwrite plugin defaults or task notes.

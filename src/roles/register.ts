@@ -1,13 +1,13 @@
 import type { SessionStateStore } from "../state/database"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { Cause, Effect, Exit, Stream, type Scope } from "effect"
-import { Agent, Tool } from "@opencode/plugin/effect"
+import { Agent, Skill, Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { Options } from "../config/options"
 import type { DagController, DagControllerOptions } from "../dag/controller"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { agentName, categoryName } from "../prompts/catalog"
-import { commandMarker, commandOwner, parseCommand } from "./command"
+import { commandMarker, commandOwner, parseCommand, wikiRequest } from "./command"
 import { clearGoal, createGoalRuntime, createGoalTools, extendGoal, GOAL_CONTROLS, readGoal, resumeGoal, saveGoal, setGoal, updateGoal } from "./goal"
 import { denial, inheritPlanning, resolvePolicy, type RoleRecord } from "./guard"
 import { PLANNING_MARKER, resolvePlan } from "./plan"
@@ -88,8 +88,12 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       }
       // DAG workers and planning consults carry markers of their own; their text is never a user command.
       if (!isTopLevel(session) || ticket || text.includes(PLANNING_MARKER) || text.includes(DAG_CHILD_MARKER)) return
-      let agent = String(session.agent ?? "")
       const command = parseCommand(text, options.modes)
+      if (!command && wikiRequest(text)) {
+        const skills = event.prompt.skills ??= []
+        if (!skills.some(skill => skill.id === "wiki")) skills.push({ id: Skill.ID.make("wiki") })
+      }
+      let agent = String(session.agent ?? "")
       const owner = commandOwner(command?.name)
       if (owner && !options.agents.includes(owner)) {
         event.metadata = { ...event.metadata, iolaus_switch_failed: owner }

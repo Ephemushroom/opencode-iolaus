@@ -52,3 +52,29 @@ test("bare execution needs a plan and preserves start-work flags", () => {
   expect(parseCommand("ulw-execute cache --light")).toEqual(parseCommand("/start-work cache --light"))
   for (const text of ["ulw-execute", "ulw-execute --light", "ulw-execute   "]) expect(parseCommand(text)).toBeUndefined()
 })
+
+test("wiki attaches once to direct requests without rewriting text or changing agents", async () => {
+  async function attachments(text: string, session = {}, metadata = {}, ids = ["demo"]) {
+    const prompt = { text, skills: ids.map(id => ({ id })) }
+    const ctx = {
+      session: {
+        get: () => Effect.succeed({ agent: "sisyphus", ...session }),
+        hook: (_: string, run: (event: unknown) => Effect.Effect<void>) => run({ sessionID: "s", prompt, metadata }),
+      },
+      tool: { hook: () => Effect.void },
+    }
+    await Effect.runPromise(Effect.scoped(registerRoles(ctx as never, options, { trace: () => {} } as never)))
+    expect(prompt.text).toBe(text)
+    return prompt.skills.map(skill => skill.id)
+  }
+  for (const text of ["/wiki", "/wiki ask A\nB", "讨论很有建设性，先 /wiki 保存一下", "请用 /wiki 预览", "这部分的讨论我们也放进 /wiki 中"]) {
+    expect(await attachments(text)).toEqual(["demo", "wiki"])
+    expect(await attachments(text, {}, {}, ["wiki", "demo"])).toEqual(["wiki", "demo"])
+  }
+  for (const text of ["/wikipedia", "/wiki/Index.md", "什么是 /wiki 命令？", "`/wiki 保存`", "> 先 /wiki 保存", "示例：\n先 /wiki 保存", "ulw 先 /wiki 保存", "<iolaus-dag-child>先 /wiki 保存"]) {
+    expect(await attachments(text)).toEqual(["demo"])
+  }
+  expect(await attachments("/wiki save", { parentID: "p" })).toEqual(["demo"])
+  expect(await attachments("/wiki save", { metadata: { iolaus_dag_node: "worker" } })).toEqual(["demo"])
+  expect(await attachments("/wiki save", {}, { sessionOrigin: { sessionID: "p" } })).toEqual(["demo"])
+})

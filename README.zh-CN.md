@@ -432,7 +432,7 @@ return { taskPreview, prunePreview }
 
 ### OpenCode 命令与技能
 
-**在 OpenCode 中**，`/todo` 等是工作空间生成的项目命令，`/start-work` 是 Iolaus 工作流命令。手动附加 `@wiki`（不是 `/wiki`），后面的词表达意图，并非 CLI 子命令。提问和预览只读；明确要求写本地笔记、规格或工单时，无需再次确认保存。参见[Home Repo 实战示例](docs/knowledge-workflow.zh-CN.md)。
+**在 OpenCode 中**，`/todo` 等是工作空间生成的项目命令，`/start-work` 是 Iolaus 工作流命令。手动附加 `@wiki` 或以 `/wiki` 开头，都会加载同一个技能。后面的词表达意图，并非 CLI 子命令。提问和预览只读；明确要求写本地笔记、规格或工单时，无需再次确认保存。参见[Home Repo 实战示例](docs/knowledge-workflow.zh-CN.md)。
 
 | 入口 | 作用 |
 | --- | --- |

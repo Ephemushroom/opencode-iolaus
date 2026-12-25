@@ -81,6 +81,12 @@ For a writing trial, give a fresh session only that case with `@i-spec` in an is
 
 Follow up with a preview of a budget change (no file changes), then request just that revision. Check the unchanged artifacts, links, creation date and document status. Neither pass should create tickets, implementation or a second spec.
 
+### Wiki fidelity regression
+
+`qa-homerepo-skill.mjs` checks host delivery of the [structured discussion](../tests/fixtures/wiki-fidelity.md), the shared instructions and the `/wiki` alias, including an inline request, a quoted non-request and a project skill override. This is not a test of editorial judgment.
+
+For a writing trial in an isolated vault, use the discussion with `@wiki` and inspect the resulting topic. Check the return edge on budget overflow, both invariants in the comparison, the nested parameter path and units, the counterexample and the difference between preference and comprehension. Treating 3.2 as a default, claiming a completed audience study or dropping the failed branch is a failure. Preview a change to the example only, then request it: the preview leaves the vault unchanged; the scoped edit preserves unrelated material and updates the log once. With `@i-wiki`, supply only a local check for the title lock; the result must not claim that visual quality was tested or that anything shipped.
+
 ## Optional paired model evaluation — separate authorization required
 
 Agree providers, model IDs, trials and a cost ceiling **before** sending anything. Use synthetic workspaces with fixed input revisions; reset state between pairs. Alternate order, keep settings and tools fixed and change one calibration at a time. `script/qa-astra-63.mjs` is an existing provider-specific experiment, not part of offline QA.

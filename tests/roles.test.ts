@@ -560,6 +560,9 @@ test("goal hooks remove cleared goals and discard failed or interrupted round ac
         expect(readGoal(state, "s")).toBeNull()
       }
       setGoal(state, "s", "ship")
+      const update = "这段讨论先记下来，先 /wiki 保存一下，不要提交"
+      yield* hooks.get("prompt")!({ sessionID: "s", prompt: { text: update } })
+      expect(readGoal(state, "s")?.updates).toEqual([update])
       saveGoal(state, { ...readGoal(state, "s")!, continuations: 7 })
       yield* hooks.get("prompt")!({ sessionID: "s", prompt: { text: "/goal resume" } })
       expect(readGoal(state, "s")?.continuations).toBe(7)

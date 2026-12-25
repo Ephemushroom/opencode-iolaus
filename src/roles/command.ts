@@ -60,3 +60,16 @@ export function parseCommand(text: string, modes?: readonly ModeName[]): { reado
 export function commandOwner(name: CommandName | ModeName | undefined): AgentName | undefined {
   return name && name in COMMAND_OWNERS ? COMMAND_OWNERS[name as keyof typeof COMMAND_OWNERS] : undefined
 }
+
+/** Accept an explicit slash token, including a direct inline request like “先 /wiki 保存一下”. */
+export function wikiRequest(text: string): boolean {
+  if (!text.includes("/wiki")) return false
+  const head = text.trimStart()
+  if (/^\/wiki(?:\s|$)/.test(head)) return true
+  if (/^[>/]/.test(head)) return false
+  const [before, after] = head.split("/wiki", 2)
+  if (/[`「」“”'"\r\n/]/.test(before) || !/\s$/.test(before) || !/^(?:\s|$)/.test(after)) return false
+  const prefix = before.trimEnd()
+  return /(?:放进|记入|写入|保存到|收录到|同步到)$/.test(prefix) ||
+    (/(?:^|[，。！？,;；\s])(?:请|先|用|请用|帮我)$/.test(prefix) && /^(?:保存|记录|整理|更新|收录|查找|查一下|查询|预览|补充)/.test(after.trimStart()))
+}
