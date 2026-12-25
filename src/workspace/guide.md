@@ -13,7 +13,7 @@ Open this folder as one Obsidian vault, starting at [[Home]]. Use only modules i
 | Record what changed | OpenCode | `@wiki refresh Update the refund contract from the new code and tests.` |
 | Add a topic yourself | Obsidian command palette | **Templater: Create new note from template** → `knowledge/Contract`. Name it and move it under `wiki/`. |
 
-`/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. `@wiki` is a manually attached skill; the next word describes the request. There is no `/wiki` command. A vault may have only some modules.
+`/todo`, `/daily`, `/weekly` and `/retro` are project prompts, not terminal commands. In a top-level OpenCode session, `/wiki` attaches the same skill as `@wiki`; the next word describes the request. A vault may have only some modules.
 
 For local delivery attach `@i-spec` to write a spec. Once agreed, use `@i-ticket` to split it into tickets. Review them before deciding whether to run `/start-work <slug>`. After verification use `@i-wiki` to record what changed. These skills ship with Iolaus, not the vault.
 

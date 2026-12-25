@@ -124,6 +124,13 @@ export function registerModes(ctx: {
   session: Pick<Context["session"], "prompt">
 }, options: Options): Effect.Effect<void, never, Scope.Scope> {
   return ctx.command.transform((editor) => {
+    editor.add({
+      name: "wiki",
+      description: "Use the wiki skill to look up, preview or record Home knowledge.",
+      execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({
+        ...prompt, sessionID, delivery, text: `/wiki ${prompt.text ?? ""}`,
+      }).pipe(Effect.asVoid),
+    })
     for (const mode of options.modes) {
       editor.add({
         name: mode,

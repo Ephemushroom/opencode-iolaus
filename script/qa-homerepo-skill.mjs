@@ -135,7 +135,7 @@ try {
   const builtin = await start()
   function checkBundledBody(skill) {
     const source = readFileSync(join(root, `src/skills/${skill.id}.md`), "utf8").trim()
-    const placeholders = /<(?:plan-location|spec-fields|ticket-fields|bundled-cli|wiki-update)>/g
+    const placeholders = /<(?:plan-location|spec-fields|ticket-fields|bundled-cli|wiki-update|fidelity)>/g
     assert.doesNotMatch(skill.content, placeholders)
     let offset = 0
     for (const part of source.split(placeholders)) {
@@ -166,7 +166,9 @@ try {
   const wiki = skills.find((skill) => skill.id === "wiki")
   assert.equal(wiki?.autoinvoke, false)
   checkBundledBody(wiki)
-  const wikiUpdate = readFileSync(join(root, "src/skills/wiki-update.md"), "utf8").trim()
+  const fidelity = readFileSync(join(root, "src/skills/fidelity.md"), "utf8").trim()
+  const wikiUpdate = readFileSync(join(root, "src/skills/wiki-update.md"), "utf8").trim().replace("<fidelity>", () => fidelity)
+  assert.ok(lifecycle.find(skill => skill.id === "i-spec").content.includes(fidelity))
   assert.ok(wikiUpdate && wiki.content.includes(wikiUpdate))
   assert.ok(lifecycle.find(skill => skill.id === "i-wiki").content.includes(wikiUpdate))
   const helper = join(plugin, "dist/workspace.js")
@@ -174,6 +176,25 @@ try {
   assert.ok(!normal.instructions.includes(wiki.description))
   const attached = await prompt(builtin.api, "explicit-wiki", "sisyphus", [{ id: "wiki" }], "init QA_PREVIEW")
   assert.ok(attached.all.includes(wiki.content))
+  const wikiCase = readFileSync(join(root, "tests/fixtures/wiki-fidelity.md"), "utf8").trim()
+  const wikiCommand = async (api, name, text, expected) => {
+    active = name; captured = undefined
+    const session = (await api("POST", "/api/session", { agent: "sisyphus", model: { providerID: "openai", id: "gpt-5.5" }, location: { directory: project } })).data.id
+    await api("POST", `/api/session/${session}/command`, { name: "wiki", text })
+    await api("POST", `/api/experimental/session/${session}/wait`)
+    const request = await until(() => captured?.name === name && captured, name)
+    assert.ok(request.all.includes(text), `${name} lost arguments`)
+    assert.equal(request.all.split(expected).length - 1, 1, `${name} skill attachment`)
+    if (expected !== wiki.content) assert.ok(!request.all.includes(wiki.content))
+    checks.push({ name, verdict: "PASS", session })
+  }
+  await wikiCommand(builtin.api, "wiki command preview", `预览记录的差异，先不写入\n${wikiCase}`, wiki.content)
+  for (const [label, text, expected] of [["inline", "当然这一轮我们的讨论很有建设性，先 /wiki 保存一下", 1], ["quoted", "如何使用 `/wiki` 保存？", 0], ["raw", "/wiki ask 缓存策略", 1]]) {
+    const request = await prompt(builtin.api, `wiki-${label}`, "sisyphus", undefined, text)
+    assert.equal(request.all.split(wiki.content).length - 1, expected, `wiki prompt: ${text}`)
+    assert.ok(request.all.includes(text))
+  }
+  checks.push({ name: "raw slash and inline wiki requests, quoted example excluded", verdict: "PASS" })
   checks.push({ name: "wiki opt-in, shared update instructions and sibling CLI", verdict: "PASS", session: attached.session,
     contentSha256: hash(wiki.content), wikiUpdateSha256: hash(wikiUpdate) })
   assert.equal(homerepo?.autoinvoke, false)
@@ -215,6 +236,11 @@ try {
   workspace("init")
   assert.ok(!existsSync(join(project, "Workspace.md")))
   workspace("init", "--apply")
+  for (const id of ["wiki", "i-wiki"]) {
+    const use = await prompt(builtin.api, `fidelity-${id}`, "sisyphus", [{ id }], wikiCase)
+    assert.ok(use.all.includes(wikiCase) && use.all.includes(wikiUpdate))
+    checks.push({ name: `${id} structured source and shared rules delivered`, verdict: "PASS", inputSha256: hash(wikiCase), session: use.session })
+  }
   assert.equal(digest(join(project, "Workspace.md")), digest(join(root, "src/workspace/guide.md")))
   for (const [intent, text] of [["record", "记录一下这里的缓存方式"], ["preview", "更新缓存说明，先给我看差异"], ["lookup", "这里怎么缓存的？"]]) {
     const use = await prompt(builtin.api, `wiki-${intent}`, "sisyphus", [{ id: "wiki" }], text)
@@ -260,8 +286,10 @@ try {
   await stop(builtin.entry)
   userSkill(project, "homerepo", "disable-model-invocation: true", "USER_HOMEREPO_OVERRIDE")
   userSkill(project, "i-spec", "disable-model-invocation: true", "USER_I_SPEC_OVERRIDE")
+  userSkill(project, "wiki", "disable-model-invocation: true", "USER_WIKI_OVERRIDE")
   userSkill(project, "to-spec", "disable-model-invocation: true", "USER_LEGACY_SPEC")
   const override = await start()
+  await wikiCommand(override.api, "wiki command respects project skill", "ask QA_OVERRIDE", "USER_WIKI_OVERRIDE")
   const invoked = await prompt(override.api, "explicit-user-override", "sisyphus", [{ id: "homerepo" }])
   const registry = (await override.api("GET", "/api/skill")).data
   for (const { id, path, content } of lifecycle) {

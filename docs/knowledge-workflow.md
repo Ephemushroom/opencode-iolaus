@@ -17,7 +17,7 @@ Start OpenCode at the **Home Repo root**. Keep cross-repo plans and knowledge in
 | Turn an agreed spec into implementation steps | `@i-ticket` splits work by repository and testable outcome. | No need to rewrite the spec. Implementation doesn't start automatically. |
 | Document a verified change | `@i-wiki` checks the changes and test results for lasting rules. | Skip a new page if there is nothing new to preserve. |
 
-Manually attach the built-in skills by their exact IDs: `@wiki`, `@i-spec`, `@i-ticket`, `@i-wiki`. Write your question after `@wiki ask`; there is no `/wiki` command. Iolaus provides workflow commands such as `/start-work`. Enter the examples in OpenCode unless marked as terminal commands.
+Manually attach the built-in skills by their exact IDs: `@wiki`, `@i-spec`, `@i-ticket`, `@i-wiki`. In a top-level session, `/wiki ask Who can unpublish a template?` attaches the same skill as `@wiki`. Direct inline requests such as “先 /wiki 保存一下” also work; for complex messages put `/wiki` first. The command alone does not authorize writes. Previews stay in chat. Enter the examples in OpenCode unless marked as terminal commands.
 
 **Initialize the workspace, not the skills.** `@wiki init` previews all modules and waits for confirmation. Choose `knowledge` for the wiki, `tasks` for `/todo`, or `reports` for tasks plus `/daily`, `/weekly` and `/retro`. Writing specs and tickets requires neither workspace setup nor Obsidian.
 
@@ -33,6 +33,8 @@ Manually attach the built-in skills by their exact IDs: `@wiki`, `@i-spec`, `@i-
 Use `/todo` to track a piece of work. `@i-ticket` produces local Markdown tickets from a spec, not external issues. A task can link to a plan, and a plan can contain several tickets. Writing a spec or splitting tickets doesn't create a task. Completing a Flow doesn't close one.
 
 ## Look up and maintain knowledge
+
+Match the note to the topic: keep branches and compensation diagrams in flows, input/output examples and errors in contracts, and controls, counterexamples and limits in research. Illustrative parameters are not implemented defaults. Refresh only affected sections. For `@i-wiki`, use actual changes and checks to distinguish intent, verified behavior and untested cases.
 
 | Enter in OpenCode | What you get |
 | --- | --- |

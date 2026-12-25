@@ -14,4 +14,23 @@ Before creating a topic, check `wiki search` and `wiki candidate "title"` (optio
 
 Date findings, cite original sources and record each verified repository revision as `alias@commit`. Mark gaps or conflicts unverified; when evidence disproves an earlier claim, add a dated correction and mark that claim superseded. Link to glossary entries and ADRs rather than rewriting them. Skip secrets and private conversations. Keep reusable source materials in `resources/`, receipts in `.iolaus/evidence/` and scratch work outside the vault or in ignored `.iolaus/scratch/`.
 
-If nothing durable changed, report that without touching files. Otherwise use native edits following `templates/native/Knowledge.md`: keep existing IDs, assign unique new ones and use real dates. Update related links and `wiki/Index.md`, append a dated entry to `wiki/Log.md`, then run `wiki lint` and `wiki explore ID`. Report changed paths, checks and remaining uncertainties.
+<fidelity>
+
+### Write for the question and topic kind
+
+Use `templates/native/Knowledge.md` for metadata, not as a limit on the body. Lead with a direct answer and its scope. Combine the relevant lenses below without forcing empty sections. Where installed, read the matching `templates/templater/knowledge/<Kind>.md` as a checklist only; never execute template code.
+
+| Kind | Details worth keeping when supported |
+| --- | --- |
+| Concept | Definition, comparison with adjacent terms, positive example, counterexample and limits of the analogy. |
+| Architecture | Component and trust boundaries, dependency direction, key trade-offs and failure modes. |
+| Flow | Trigger, actors, state or sequence diagram, branch conditions, retries and compensation. |
+| Contract | Producer, consumer, version, example input/output, errors and compatibility. |
+| Repository | Ownership, entry points, dependency map, local verification steps and expected results. |
+| Research | Question, sample, method, controls, observations, competing explanations and what would disprove them. |
+| Incident | Impact, dated timeline, confirmed causes versus hypotheses, mitigation and recurrence checks. |
+| Runbook | Preconditions, permissions, ordered actions, expected observations, stop conditions, rollback and escalation. |
+
+For discussion notes, distinguish reported observations, design options, illustrative values and untested experiments. Explain what to learn from an example rather than restating each field or row. State each limitation once, close to the affected claim. Missing implementation evidence means unknown, not absent. For delivery, retain only supported reusable findings and relevant limits: compare intent with observed behavior, include verification conditions, failure paths and what was not tested. Never promote a plan, a suggested value or a local experiment to deployed behavior.
+
+If nothing durable changed, report that without touching files. Otherwise use native edits, real dates and unique new IDs. Recheck for concurrent changes before saving. Refresh affected links and the `wiki/Index.md` entry as needed, append a dated entry to `wiki/Log.md`, then run `wiki lint` and `wiki explore ID`. Report changed paths, checks and remaining uncertainties. Do not fill in verification metadata just to silence warnings.

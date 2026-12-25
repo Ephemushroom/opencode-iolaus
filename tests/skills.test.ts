@@ -46,10 +46,13 @@ test("built-in skill registration is opt-in, bundled, and repeatable", async () 
 test("only knowledge skills receive the shared wiki update instructions", async () => {
   const fixture = registry()
   await Effect.runPromise(Effect.scoped(registerSkills(fixture.ctx)))
-  const update = readFileSync(new URL("../src/skills/wiki-update.md", import.meta.url), "utf8").trim()
+  const fidelity = readFileSync(new URL("../src/skills/fidelity.md", import.meta.url), "utf8").trim()
+  const update = readFileSync(new URL("../src/skills/wiki-update.md", import.meta.url), "utf8").trim().replace("<fidelity>", () => fidelity)
   expect(update).toBeTruthy()
   for (const [id, skill] of fixture.skills) {
     expect(skill.content).not.toContain("<wiki-update>")
+    expect(skill.content).not.toContain("<fidelity>")
+    expect(skill.content.split(fidelity).length - 1).toBe(["wiki", "i-wiki", "i-spec"].includes(id) ? 1 : 0)
     expect(skill.content.includes(update)).toBe(id === "wiki" || id === "i-wiki")
   }
 })

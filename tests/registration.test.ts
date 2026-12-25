@@ -683,7 +683,7 @@ test("mode commands register under their short names", async () => {
   // Mode commands, their OMO-style aliases, then the role commands. `mass-ulw`
   // and the aliases are registered from the same table the parser reads.
   expect(names).toEqual([
-    "ultrawork", "hyperplan", "team", "mass-ulw",
+    "wiki", "ultrawork", "hyperplan", "team", "mass-ulw",
     "ulw", "ultra", "ulw-plan", "ulw-execute",
     "goal", "start-work",
   ])
@@ -692,5 +692,5 @@ test("mode commands register under their short names", async () => {
     command: { transform: (run) => Effect.sync(() => { run({ add: (definition) => { only.push(definition.name) } }); return { dispose: Effect.void } }) },
     session: { prompt: () => Effect.succeed(undefined) } as never,
   }, parseOptions({ agents: ["sisyphus"], modes: ["ultrawork"] }))))
-  expect(only).toEqual(["ultrawork", "ulw", "ultra"])
+  expect(only).toEqual(["wiki", "ultrawork", "ulw", "ultra"])
 })
