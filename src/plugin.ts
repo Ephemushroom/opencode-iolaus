@@ -2,11 +2,12 @@ import { Deferred, Effect, Stream } from "effect"
 import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions, type Options } from "./config/options"
-import { agentMarker, registerAgents, registerModes } from "./host/registration"
+import { agentMarker, readOnlyMomus, registerAgents, registerModes } from "./host/registration"
 import { registerSkills } from "./skills"
 import { registerMcps } from "./host/mcp"
 import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
 import { registerVerifyHook } from "./verify/hook"
+import { MODEL_DESCRIPTION, MODEL_PERMISSION, modelTool } from "./verify/model/tool"
 import { composeContext } from "./host/context"
 import { createHomeSkillBridge } from "./host/home-skills"
 import { registerHomeSkillSource } from "./host/home-skill-sources"
@@ -20,6 +21,7 @@ import { trace } from "./shared/trace"
 import { createDagController } from "./dag/controller"
 import { createOpenCodeDagRunner } from "./dag/runner"
 import { createFlowTools, FLOW_NAMESPACE, FLOW_NAMESPACE_DESCRIPTION } from "./dag/tool"
+import { autoInspection } from "./dag/review-policy"
 import { registerDagRpc } from "./dag/register-rpc"
 import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./config/models"
 import { agentName, categoryName } from "./prompts/catalog"
@@ -165,6 +167,15 @@ export default Plugin.define({
       }
     })
     const memoryPolicy = options.memoryPolicy ? createSessionMemoryPolicy(ctx.location) : undefined
+    const canInspect = (owner: string, directory?: string) => Effect.gen(function* () {
+      const session = yield* ctx.session.get({ sessionID: owner as never })
+      if (!session.agent) return false
+      const caller = yield* ctx.agent.get({ agentID: session.agent })
+      const reviewer = yield* ctx.agent.get({ agentID: Agent.ID.make("momus"), location: { directory: directory ?? String(ctx.location.directory) } })
+      if (!caller.data || !readOnlyMomus(reviewer.data)) return false
+      const permissions = [...caller.data.permissions, ...(session.permissions ?? [])]
+      return evaluate("subagent", "momus", permissions) === "allow" && evaluate("iolaus_flow", "*", permissions) === "allow"
+    }).pipe(Effect.orElseSucceed(() => false))
     const controller: ReturnType<typeof createDagController> = createDagController({
       directory: ctx.location.directory,
       databasePath: home.database,
@@ -189,6 +200,10 @@ export default Plugin.define({
       admit: (owner, definition, authorizedPlan) => Effect.gen(function* () {
         const session = yield* getTierSession(owner).pipe(Effect.mapError(() => new DagValidationError("DAG owner session is unavailable")))
         if (definition.managed) yield* admitTeam(ctx, restrictedTeam, owner, String(session.agent ?? ""), definition)
+        for (const node of definition.nodes) {
+          if (node.review && node.agent === "momus" && autoInspection(node.prompt) && !(yield* canInspect(owner, node.directory ?? definition.directory)))
+            return yield* Effect.fail(new DagValidationError("Automatic review requires the authorized built-in read-only Momus"))
+        }
         const caller = yield* source(owner).pipe(Effect.mapError(() => new DagValidationError("DAG owner ancestry is unavailable")))
         yield* Effect.try({ try: () => admitTier(caller, session, definition, authorizedPlan), catch: (error) => error instanceof DagValidationError ? error : new DagValidationError(String(error)) })
       }),
@@ -279,6 +294,7 @@ export default Plugin.define({
     yield* ctx.tool.transform((editor) => {
       editor.namespace({ name: FLOW_NAMESPACE, description: FLOW_NAMESPACE_DESCRIPTION })
       for (const tool of createFlowTools(controller, {
+        canInspect,
         planningDirectory: (sessionID, input) => Effect.gen(function* () {
           const project = yield* sessionDirectory(ctx, sessionID)
           if (!input.reference && !input.directory) return project
@@ -297,6 +313,13 @@ export default Plugin.define({
         }),
       })) editor.add(tool)
       editor.add(createDagAskTool(controller, ctx.session))
+      editor.namespace({ name: "verify", description: MODEL_DESCRIPTION })
+      editor.add(modelTool((sessionID, agent) => Effect.gen(function* () {
+        const session = yield* ctx.session.get({ sessionID: sessionID as never })
+        if (session.id !== sessionID || session.agent !== agent) return false
+        const info = yield* ctx.agent.get({ agentID: Agent.ID.make(agent) })
+        return !!info.data && evaluate(MODEL_PERMISSION, "*", [...info.data.permissions, ...(session.permissions ?? [])]) === "allow"
+      }).pipe(Effect.orElseSucceed(() => false))))
       if (teams && teamEvents) for (const tool of createTeamTools(ctx, controller, teams, restrictedTeam, teamEvents.emit)) editor.add(tool)
       homeSkills?.wrap(editor)
     })

@@ -549,7 +549,7 @@ try {
        }
        if (scenario.momus) {
          assert.ok(traces.some((t) => t.event === "iolaus.agent.rendered" && t.agent === "momus"), "momus was not rendered as a DAG child")
-         const momusRequest = captured.find((r) => r.instructions.includes("Review intent: general work"))
+         const momusRequest = captured.find((r) => r.input.includes("IOLAUS_DAG_NODE_MOMUS") && r.instructions.includes("Correctness:"))
          assert.ok(momusRequest?.instructions.includes(".iolaus/plans"), "missing current plan root in the reviewer session")
          assert.ok(momusRequest.instructions.includes("Correctness:") && momusRequest.instructions.includes("Spec:") && !/80%|default to PASS/i.test(momusRequest.instructions), "incorrect review contract")
          assert.ok(!momusRequest.instructions.includes(".omo/plans"), "momus system prompt still references the OMO plan path")

@@ -66,7 +66,7 @@ ulw --no-review <task>
   - 传入 `"light"` 时默认关闭审查（除非同时显式传了 `review` 或 `reviewKind`）。
 - `review`: `boolean | "judge" | "agent"`
   - `false`：**不生成 `review` 节点与 `loop`**；若 `gate !== false`，审批门直接依赖 `work`/`plan`/`integrate`（无 `when` verdict 条件，提示语变为 `"is ready for approval"`）。
-  - `true`：启用该模板默认的审查形态（`hyperplan` 为 `"agent"`，其余为 `"judge"`）。
+  - `true`：启用审查。上表为常规任务默认值；并发、恢复、状态、安全和明确独立审查默认 `"agent"` 新会话。详见 [Review 2.0](review-v2.md)。
   - `"judge"`：单次纯文本模型调用（无会话、无工具），适合仅需审阅上游报告文本的场景。
   - `"agent"`：启动带工具的子会话审查（可真实读取文件、看 diff、跑检查命令）。
   - **冲突校验**：`review: false` 不能与 `reviewKind` 同时传入；字符串形式的 `review` 若与 `reviewKind` 不一致也会报错拒绝。
@@ -74,7 +74,7 @@ ulw --no-review <task>
 - `iterations`: `1 | 2 | 3`（默认 `3`，仅适用于 `ultrawork`、`goal-review`、`plan-review`）。
   - 设为 `1` 时只做 1 轮审查，**关闭自动修复循环**（即使审查返回 `VERDICT: FAIL` 也不会生长 `fix1`/`review1`）。
 - `fixSessionReuse`: `boolean`（默认 `true`）。循环中生成的 `fix` 回合是否通过 `sessionFrom` 复用前一轮工作会话。
-- `reviewSessionMode`: `"fresh" | "same-session"`。所有模板的 agent 审查默认 `"same-session"`，包括显式 `tier: "heavy"`、`hyperplan`、`team`，在上游会话中切换 agent/模型。需要独立上下文时显式设置 `"fresh"`（展开为 `sessionFrom: false`）。judge 无会话，不受此参数影响。
+- `reviewSessionMode`: `"fresh" | "same-session"`。普通任务默认复用，高风险默认 `"fresh"`（`sessionFrom: false`）。显式选项优先。judge 无会话，不受此参数影响。
 - `gate`: `boolean`（默认 `true`）。设为 `false` 可去掉人类审批门。
 
 ### 2.3 Cut X 工具分层与完整示例
@@ -102,7 +102,7 @@ await tools.flow.start({
 
 #### 示例 B：`/ultrawork` 显式开启 Heavy Agent 审查
 
-高风险变更（如鉴权或迁移）时，显式使用 `tier: "heavy"` 与 `review: "agent"`，让 Momus 默认复用上游会话核对真实 diff 并运行检查；如需独立审计上下文，再加 `reviewSessionMode: "fresh"`：
+需要保证独立检查时，显式使用 `tier: "heavy"`、`review: "agent"` 和 `reviewSessionMode: "fresh"`，不依赖风险词识别：
 
 ```javascript
 await tools.flow.template({

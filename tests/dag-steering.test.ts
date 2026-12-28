@@ -15,6 +15,7 @@ import { SessionStateStore } from "../src/state/database"
 import { admitSteering } from "../src/roles/steering"
 import { DagStore } from "../src/dag/store"
 import { graphFingerprint, nodeFingerprint } from "../src/dag/fingerprint"
+import { expandTemplate } from "../src/dag/templates"
 
 const directories: string[] = []
 const controllers: ReturnType<typeof promiseController>[] = []
@@ -42,6 +43,28 @@ function setup(runner: DagRunnerPromise, extra: Partial<Omit<Parameters<typeof c
   controllers.push(controller)
   return { controller, effect, directory }
 }
+
+test("bare high-risk PASS is a failed review, not failed steering delivery", async () => {
+  const ready = deferred<void>(), old = deferred<{ payload: string }>()
+  const { controller } = setup({
+    async start({ node, attempt }) { return { nodeID: node.id, sessionID: node.id, attempt } },
+    async admit() {}, async verify() {}, async cancel() {},
+    async steer(_, request) { return { messageID: request.messageID } },
+    async wait(ref, requests) {
+      if (ref.nodeID === "work") return { payload: "done" }
+      if (requests?.length) return { payload: "VERDICT: PASS" }
+      ready.resolve(); return old.promise
+    },
+  }, { defaultModel: () => "test/model" })
+  const run = await controller.create(expandTemplate({ template: "ultrawork", task: "concurrent recovery", tier: "heavy" }), "owner")
+  await ready.promise
+  await controller.steer(run.runID, "owner", "review", "Check cancellation", "r1")
+  old.resolve({ payload: "obsolete" })
+  const done = await controller.wait(run.runID, "owner")
+  expect(done.nodes[1].status).toBe("failed")
+  expect(done.nodes[1].error).toContain("missing_review_evidence")
+  expect((await controller.snapshot(run.runID, "owner")).steering?.[0].state).toBe("delivered")
+})
 
 test("cancelling during session creation fences ref publication and never prompts the late child", async () => {
   const creating = deferred<void>()

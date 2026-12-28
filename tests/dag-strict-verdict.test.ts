@@ -44,6 +44,15 @@ function setup(reply: string, answer = "VERDICT: PASS", retryReply = reply) {
   return { starts, corrections }
 }
 
+test.each(["VERDICT: PASS", "**PASS**"])("risk-routed PASS without a basis never opens a gate: %s", async reply => {
+  const { starts } = setup(reply)
+  const run = await controller.create(expandTemplate({ template: "ultrawork", tier: "heavy", task: "fix concurrent cancellation" }), "owner")
+  const result = await controller.wait(run.runID, "owner")
+  expect(starts).toEqual(["work", "review"])
+  expect(result.nodes[1].error).toContain("missing_review_evidence")
+  expect(result.nodes[2].status).toBe("blocked")
+})
+
 test.each(["agent", "judge"] as const)("%s: format once on the review model, preserving findings and metadata", async (reviewKind) => {
   const { starts, corrections } = setup("Checked A.\n**VERDICT: PASS**")
   const spec = expandTemplate({ template: "goal-review", task: "t", reviewKind, gate: false })

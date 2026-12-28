@@ -97,6 +97,8 @@ export interface DagResolvedInput {
     readonly status: DagResultEnvelope["status"] | "skipped"
     readonly sessionID: string | null
     readonly inputRevision?: number
+    /** Small, machine-recorded evidence for reviews, never command output or raw paths. */
+    readonly receipt?: Pick<NodeReceiptSummary, "status" | "checksPassed" | "unverifiedClaims" | "unresolvedVerifyIssues"> & { readonly mutations: number }
   } | null
 }
 

@@ -173,7 +173,9 @@ await tools.flow.start({
 
 #### 内置模板
 
-| 模板 | 流程结构 | 默认审阅 | 关键参数 |
+**按风险审阅（Review 2.0）**：下表列普通任务的默认值。只有已经启用的审阅，才按任务选取至多三个视角。并发、恢复、状态、安全或明确的独立审查默认使用全新 Agent 会话；显式类型和会话选项优先。Light 与 `review: false` 不因关键词增加节点。`/team` 共享看板不会自动发起审阅。详见[按需验证、反例与预算](docs/review-v2.md)。
+
+| 模板 | 流程结构 | 普通任务默认审阅 | 关键参数 |
 | --- | --- | --- | --- |
 | `ultrawork` | `work` → *（可选 review/fix）* → `accept` gate | 关闭（默认 `tier: "light"`）；设为 `heavy` 时为 `judge` | `tier`, `review`, `reviewKind`, `reviewSessionMode`, `fixSessionReuse`, `iterations`, `gate`, `executor`, `reviewer`, `dryRun` |
 | `hyperplan` | `members`（分析 → 交叉质询 → 辩护）→ `metis` 提炼 → `prometheus` 规划 → `review` → `approve` gate | `agent`（`same-session`） | `members`（2–8 个不重复通道）, `reviewer`, `review`, `reviewKind`, `reviewSessionMode`, `gate`, `dryRun` |
@@ -200,7 +202,8 @@ await tools.flow.start({
 - **审阅证据**：计划审阅检查可执行性，规范审阅检查适用的仓库规则，需求审阅逐条核对实际交付。没有改动可以说明没有新增的规范违规，但要通过需求审阅，还需证明现有行为已满足全部要求。合并审阅要求两项都通过。人工关卡仍由用户决定。
 - **动态审阅循环**：启用循环后，`VERDICT: FAIL` 会触发修复和复审（通过 `iterations` / `maxRounds` 设为 1–3 轮）。若连续两轮出现相同的阻塞签名，会提前终止（`same_failure_signature`）。第 2 轮失败后，需由轻量级延续裁决节点输出 `DECISION: CONTINUE` 才能解锁第 3 轮。复审只检查上轮阻塞项和新增回归；仅能检查工作树的审阅者会收到 Git 检查指令。
 - **子会话标题**：例如 Flow UUID 以 `ca3` 结尾，子会话标题就以 `↳ᶜᵃ³` 开头。同一 Flow 的不同步骤和重试共用角标，手机上标题被截断时也能看到。不同 Flow 可能重号，操作时仍需使用完整的运行 ID。
-- **同会话复用（`sessionFrom`）**：Agent 类型审阅节点默认采用 `"same-session"` 复用模式（延续执行者的子会话，并在需要时切换代理/模型及刷新元数据，权限允许时亦支持跨目录 `session.move`）。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭。上下文预算、压缩次数与可用性安全阀会在变更前自动回退为全新会话。
+- **同会话复用（`sessionFrom`）**：普通 Agent 审阅可复用执行者会话；高风险生成式审阅默认独立。可通过 `sessionFrom: false` 或 `reviewSessionMode: "fresh"` 关闭复用。上下文预算、压缩次数与可用性检查会在变更前回退为全新会话。
+- **可选模型检查**：例如「用 `verify.model` 检查 `team-cancellation`，再验证故障版 `wait-without-stop`」。仅显式调用，输入是受限 JSON，不接受程序。`deep` 才允许活性与死锁检查。超限不是证明，模型结论不能替代实现回放。源码仓库可用 `bun run bench:review` 查看[离线基准](docs/review-benchmark.md)。
 - **重启恢复**：需要在服务重启后继续执行中的会话时，请使用 OpenCode 托管后台服务。2.6.6 的普通 `opencode serve` 可以提供 Web 界面，但进程崩溃后不会自动接管中断的执行。投递状态不明时，Iolaus 不会重发任务或补充指令。
 - **模型回退、身份校验与救援机制**：
   - `verify` 始终校验代理身份、执行令牌（execution token）与工作目录；仅当显式覆盖了节点 `model` 时才校验模型身份（若仅发生纯模型漂移，会切回对应通道配置的模型链以新会话重试）。

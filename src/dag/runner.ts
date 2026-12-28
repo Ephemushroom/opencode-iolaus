@@ -439,7 +439,11 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     let inputs = input.inputs
     if (inputs?.startsWith("<iolaus-dag-inputs>") && !messages.some((message) => message.type === "compaction" && message.status === "completed")) {
       const resolved = JSON.parse(inputs.slice("<iolaus-dag-inputs>".length, -"</iolaus-dag-inputs>".length)) as DagResolvedInput[]
-      const retained = resolved.filter((entry) => entry.node !== reuse.fromNodeID || (entry.field !== undefined && entry.field !== "payload"))
+      // The transcript already has the work, not the receipt computed after the turn.
+      const retained = resolved.flatMap((entry) => {
+        if (entry.node !== reuse.fromNodeID || (entry.field !== undefined && entry.field !== "payload")) return [entry]
+        return entry.provenance?.receipt ? [{ ...entry, value: null, field: "receipt" }] : []
+      })
       inputs = retained.length ? `<iolaus-dag-inputs>${JSON.stringify(retained).replaceAll("<", "\\u003c")}</iolaus-dag-inputs>` : undefined
     }
     const entry = inputs !== undefined && instructions !== undefined && new TextEncoder().encode(JSON.stringify(inputs)).length <= ENTRY_MAX_BYTES

@@ -33,7 +33,9 @@ The public `./prompts` entry is usable without OpenCode. Its `renderAgent`, `ren
 
 ### Planning and review
 
-Hyperplan begins with independent lenses: minimal change, system impact, counterexamples and alternatives. Custom members receive distinct lenses as well. Each attack names the analysis and claim, each defender receives their original analysis **and** the attacks, and Metis retains unresolved disputes. Only the plan writer produces the plan.
+Hyperplan begins with independent lenses: minimal change, system impact, counterexamples and alternatives. Custom members receive distinct lenses as well. Each attack names the analysis and claim, each defender receives their original analysis **and** the attacks, and Metis retains unresolved disputes. High-risk reviewed plans also bind original attacks directly to Metis. Only the plan writer produces the plan.
+
+For [Review 2.0](review-v2.md), benchmark the graph and receipt path before inferring model quality. Risk guidance never earns a reviewer on its own. The controller rejects a bare PASS on generated risk-marked reviews, including after formatting. It cannot certify that a stated reason is true.
 
 The [review rules](../src/prompts/agents/specialists/momus-intent.ts) distinguish plan executability, documented Standards, delivery against Spec and concrete correctness defects. A clean diff alone can establish no Standards violations. For Spec, show how each requirement is already met or identify the missing delivery or evidence. Combined review needs both axes. A delta review checks prior blockers and new regressions only. Text judges receive evidence, not an instruction to run commands. Verdict parsing and the one allowed format correction check the decision's form, not its truth. They cannot replace human approval.
 

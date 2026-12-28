@@ -82,6 +82,17 @@ const mock = http.createServer(async (request, response) => {
         if (!active.receipt && outputs.length) active.receipt = JSON.parse(outputs[0])
         text = "QA_OWNER_AVAILABLE"
       }
+    } else if (marker === "property") {
+      if (!task.includes("Review intent:")) {
+        if (!outputs.length) call = { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: review-fixture.txt\n+checked\n*** End Patch" } }
+        else text = "Changed the fixture. No tests run."
+      } else {
+        const instructions = JSON.stringify([body.instructions, ...input.filter(i => ["developer", "system"].includes(i.role))])
+        record.hasReceipt = instructions.includes("receipt") && instructions.includes("mutations")
+        record.hasLens = task.includes("Concurrency:") && task.includes("verify.model")
+        if (!outputs.length) call = { name: "execute", args: { code: `const toolsFound = search({namespace:'verify'}).items.map(i => i.path); const r = await tools.verify.model({ action:'mutate', name:'double-claim', tier:'standard' }); return {toolsFound, r}` } }
+        else text = "Reviewed the exclusive-claim model; no inference about production coverage.\nVERDICT: PASS"
+      }
     } else if (marker === "receipt") {
       if (!active.edited) {
         assert.ok(tools.includes("patch"))
@@ -142,9 +153,9 @@ try {
   writeFileSync(join(project, "value.test.ts"), 'import { test, expect } from "bun:test"\nimport { value } from "./value"\ntest("edited value", () => expect(value).toBe(2))\n')
   mock.listen(0, "127.0.0.1"); await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: "nudge",
-    models: { agents: { sisyphus: model }, categories: { quick: model } } }))
+    models: { agents: { sisyphus: model, momus: model }, categories: { quick: model } } }))
   writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({ plugins: [{ package: join(plugin, "dist") }], model, default_agent: "build",
-    permissions: [{ action: "*", resource: "*", effect: "allow" }], provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
+    permissions: ["iolaus_flow", "iolaus_model_check", "subagent", "shell", "external_directory"].map(action => ({ action, resource: "*", effect: "allow" })), provider: { openai: { options: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
       models: Object.fromEntries(["gpt-5.5", "gpt-5.4"].map((id) => [id, { tool_call: true, limit: { context: id === "gpt-5.5" ? 1_000_000 : 200_000, output: 8192 } }])) } } }))
   version = execFileSync(binary, ["--version"], { env, cwd: project, encoding: "utf8" }).trim()
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
@@ -210,6 +221,18 @@ try {
   assert.deepEqual([...new Set(requests.filter((request) => request.scenario === "light" && request.marker).map((request) => request.marker))], ["light"])
   passed("default Light ultrawork has one worker and zero reviews", { runID: light.view.runID, reviewRequests: 0 })
   isolation("start")
+
+  const property = await run("risk-review", { template: { template: "ultrawork", task: "QA_EFF_CHILD:property Check concurrent cancellation with model checking", executor: "quick", tier: "heavy", gate: false } })
+  const [implementer, inspector] = property.view.nodes
+  assert.equal(inspector.agent, "momus")
+  assert.notEqual(inspector.sessionID, implementer.sessionID)
+  const turn = requests.find(r => r.scenario === "risk-review" && r.marker === "property" && r.hasLens && r.outputs.length)
+  assert.ok(turn?.hasReceipt, "fresh reviewer receives the receipt and risk lens")
+  const modelResult = JSON.parse(turn.outputs.at(-1))
+  assert.ok(modelResult.toolsFound.includes("tools.verify.model"))
+  assert.equal(modelResult.r.passed, true, JSON.stringify(modelResult))
+  assert.equal(modelResult.r.broken.property, "one-owner")
+  passed("high-risk fresh Momus sees evidence and runs isolated verify.model mutation", { runID: property.view.runID, result: modelResult.r })
 
    for (const tier of [undefined, "heavy", "fresh"]) {
      const name = tier ?? "routine"
@@ -285,7 +308,11 @@ try {
     assert.ok(requests.some((request) => request.marker === "move-review-next" && request.delta))
     const bindings = handoffs.find((turn) => turn.marker === "move-review").bindings
     assert.equal(bindings.find((binding) => binding.node === "work-a")?.value.text, "QA_DONE:move-work-a")
-    assert.equal(bindings.some((binding) => binding.node === "work-b"), false)
+    const retained = bindings.filter(binding => binding.node === "work-b")
+    assert.equal(retained.length, 1)
+    assert.equal(retained[0].field, "receipt")
+    assert.equal(retained[0].value, null, "same-session handoff should not duplicate the worker payload")
+    assert.equal(retained[0].provenance.receipt.status, "clean")
     passed("Home Repo review infers maximal chained upstream, retains other bound input, and moves through fix/re-review", { runID: moved.view.runID, sessionID: moveB.sessionID, bindings })
     const movedContext = (await api("GET", `/api/session/${moveB.sessionID}/context`)).data
     const sourceContext = (await api("GET", `/api/session/${moveA.sessionID}/context`)).data

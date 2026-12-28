@@ -1,0 +1,134 @@
+{
+  "baseline": {
+    "base": "61eb121",
+    "model": "openai/gpt-6.3-astra",
+    "mode": "offline",
+    "cases": {
+      "light": {
+        "nodes": 2,
+        "review": null,
+        "sessionFrom": null,
+        "reviewChars": 0
+      },
+      "heavy": {
+        "nodes": 3,
+        "review": "judge",
+        "sessionFrom": null,
+        "reviewChars": 989
+      },
+      "skip": {
+        "nodes": 2,
+        "review": null,
+        "sessionFrom": null,
+        "reviewChars": 0
+      },
+      "custom": {
+        "nodes": 2,
+        "review": "agent",
+        "sessionFrom": "work",
+        "reviewChars": 1061
+      },
+      "hyperplan": {
+        "nodes": 16,
+        "review": "agent",
+        "sessionFrom": "plan",
+        "reviewChars": 880
+      }
+    },
+    "roleChars": {
+      "momus": 2503,
+      "metis": 716,
+      "oracle": 526
+    },
+    "receipt": false,
+    "barePass": true
+  },
+  "candidate": {
+    "cases": {
+      "light": {
+        "nodes": 2,
+        "review": null,
+        "sessionFrom": null,
+        "reviewChars": 0
+      },
+      "heavy": {
+        "nodes": 3,
+        "review": "agent",
+        "sessionFrom": false,
+        "reviewChars": 1958
+      },
+      "skip": {
+        "nodes": 2,
+        "review": null,
+        "sessionFrom": null,
+        "reviewChars": 0
+      },
+      "custom": {
+        "nodes": 2,
+        "review": "agent",
+        "sessionFrom": false,
+        "reviewChars": 1945
+      },
+      "hyperplan": {
+        "nodes": 16,
+        "review": "agent",
+        "sessionFrom": false,
+        "reviewChars": 1140
+      }
+    },
+    "roleChars": {
+      "momus": 2743,
+      "metis": 706,
+      "oracle": 594
+    },
+    "receipt": true,
+    "barePass": true
+  },
+  "changes": {
+    "cases.heavy.review": {
+      "before": "judge",
+      "after": "agent"
+    },
+    "cases.heavy.sessionFrom": {
+      "before": null,
+      "after": false
+    },
+    "cases.heavy.reviewChars": {
+      "before": 989,
+      "after": 1958
+    },
+    "cases.custom.sessionFrom": {
+      "before": "work",
+      "after": false
+    },
+    "cases.custom.reviewChars": {
+      "before": 1061,
+      "after": 1945
+    },
+    "cases.hyperplan.sessionFrom": {
+      "before": "plan",
+      "after": false
+    },
+    "cases.hyperplan.reviewChars": {
+      "before": 880,
+      "after": 1140
+    },
+    "roleChars.momus": {
+      "before": 2503,
+      "after": 2743
+    },
+    "roleChars.metis": {
+      "before": 716,
+      "after": 706
+    },
+    "roleChars.oracle": {
+      "before": 526,
+      "after": 594
+    },
+    "receipt": {
+      "before": false,
+      "after": true
+    }
+  },
+  "annotated": null
+}

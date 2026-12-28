@@ -1,0 +1,20 @@
+[
+  {
+    "name": "team-cancellation",
+    "action": "check",
+    "tier": "quick",
+    "count": 30,
+    "medianMs": 8.896270500000007,
+    "p95Ms": 9.571583000000004,
+    "maxMs": 11.136709000000003
+  },
+  {
+    "name": "wait-without-stop",
+    "action": "mutate",
+    "tier": "quick",
+    "count": 30,
+    "medianMs": 7.532812000000035,
+    "p95Ms": 8.323625000000106,
+    "maxMs": 8.463250000000016
+  }
+]

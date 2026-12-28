@@ -1,6 +1,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs"
 import { join, resolve, win32 } from "node:path"
 import { canonicalTargetPath } from "../shared/paths"
+import { parseUniqueJson } from "../shared/strict-json"
 import { parseHomeRepo, type HomeRepoBaselineConfig, type HomeRepoConfig } from "./options"
 
 const limit = 256 * 1024
@@ -30,21 +31,10 @@ function readPolicy(file: string): string | undefined {
 }
 
 function parseDocument(text: string): unknown {
-  let doc: unknown
-  try { doc = JSON.parse(text) } catch { throw new TypeError("Invalid JSON; check syntax and remove comments or trailing commas") }
-  // JSON.parse discards earlier duplicate keys. Inspect only tokens in already valid JSON.
-  const stack: Set<string>[] = []
-  for (const [token, key] of text.matchAll(/("(?:[^"\\]|\\.)*")(?:\s*:)?|[{}]/g)) {
-    if (token === "{") stack.push(new Set())
-    else if (token === "}") stack.pop()
-    else if (token.endsWith(":")) {
-      const keys = stack[stack.length - 1]!
-      const name = JSON.parse(key!) as string
-      if (keys.has(name)) throw new TypeError("Duplicate JSON field or repository alias")
-      keys.add(name)
-    }
+  try { return parseUniqueJson(text, "Duplicate JSON field or repository alias") } catch (error) {
+    if (error instanceof TypeError) throw error
+    throw new TypeError("Invalid JSON; check syntax and remove comments or trailing commas")
   }
-  return doc
 }
 
 function object(value: unknown, field: string, allowed?: string[]): Record<string, unknown> {
