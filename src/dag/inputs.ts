@@ -1,6 +1,16 @@
 import type { DagNodeRecord, DagResolvedInput, DagRunRecord, JsonValue } from "./types"
+import { isReviewRole } from "./loop"
+import type { NodeReceiptSummary } from "./receipts"
+
+function evidence(receipt: NodeReceiptSummary) {
+  const categories = (items: readonly string[]) => [...new Set(items.filter(item => ["test", "typecheck", "build", "lint"].includes(item)))]
+  return { status: receipt.status, mutations: receipt.mutatedFiles.length, checksPassed: categories(receipt.checksPassed),
+    ...(receipt.unverifiedClaims?.length ? { unverifiedClaims: categories(receipt.unverifiedClaims) } : {}),
+    ...(receipt.unresolvedVerifyIssues ? { unresolvedVerifyIssues: receipt.unresolvedVerifyIssues } : {}) }
+}
 
 export function resolveInputs(node: DagNodeRecord, run: DagRunRecord): DagResolvedInput[] {
+  const review = !!node.definition.inputs?.length && isReviewRole(node, run.definition)
   const bindings = (node.definition.inputs ?? []).flatMap((binding) =>
     binding.node === "*" ? node.definition.dependsOn.map((id) => ({ node: id, ...(binding.field === undefined ? {} : { field: binding.field }) })) : [binding])
   return bindings.map((binding) => {
@@ -16,7 +26,9 @@ export function resolveInputs(node: DagNodeRecord, run: DagRunRecord): DagResolv
       node: binding.node,
       field: binding.field ?? "payload",
       value,
-      provenance: result ? { agent: result.provenance.agent, model: result.provenance.model, attempt: result.attempt, status: result.status, sessionID: result.provenance.execution?.sessionID ?? null, ...(result.inputRevision ? { inputRevision: result.inputRevision } : {}) } : null,
+      provenance: result ? { agent: result.provenance.agent, model: result.provenance.model, attempt: result.attempt, status: result.status, sessionID: result.provenance.execution?.sessionID ?? null,
+        ...(result.inputRevision ? { inputRevision: result.inputRevision } : {}),
+        ...(review && result.provenance.receipt ? { receipt: evidence(result.provenance.receipt) } : {}) } : null,
     }
   })
 }

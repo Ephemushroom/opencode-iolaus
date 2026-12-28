@@ -8,6 +8,7 @@ import { correctionPrompt, STRICT_REVIEW_MARKER, strictReviewText } from "./verd
 import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from "./fingerprint"
 import { initialMessageID, turnIdentity, type DagRunner, type SessionReservation } from "./runner"
 import { managedReuseSource } from "./managed-reuse"
+import { needsReviewBasis } from "./review-policy"
 import { DagStore, sameRunRevision, type ListRunsOptions, type QuestionMutation, type RunEnrollment } from "./store"
 import { controllerRegistry } from "./registry"
 import { createObservedBatches } from "./observed"
@@ -614,6 +615,9 @@ export function createDagController(options: DagControllerOptions): DagControlle
         }
         outcome = Exit.succeed(corrected ? { ...value, payload: typeof value.payload === "object" && !Array.isArray(value.payload) ? { ...value.payload, text: corrected } : corrected }
           : { ...value, invalidVerdict: true })
+      }
+      if (Exit.isSuccess(outcome) && needsReviewBasis(live.definition.prompt) && replyText(outcome.value.payload)?.trim() === "VERDICT: PASS") {
+        outcome = Exit.succeed({ ...outcome.value, invalidVerdict: "missing_review_evidence" })
       }
     }
     yield* settle(runID, nodeID, node, outcome)

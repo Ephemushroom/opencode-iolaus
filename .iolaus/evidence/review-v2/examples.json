@@ -1,0 +1,225 @@
+[
+  {
+    "name": "team-cancellation",
+    "action": "check",
+    "tier": "quick",
+    "ms": 11,
+    "verdict": "Proved",
+    "states": 6,
+    "edges": 8,
+    "reached": [
+      "safe-progress"
+    ]
+  },
+  {
+    "name": "team-progress",
+    "action": "check",
+    "tier": "deep",
+    "ms": 10,
+    "verdict": "Proved",
+    "states": 6,
+    "edges": 8,
+    "reached": [
+      "safe-progress"
+    ]
+  },
+  {
+    "name": "exclusive-claim",
+    "action": "check",
+    "tier": "quick",
+    "ms": 10,
+    "verdict": "Proved",
+    "states": 3,
+    "edges": 2,
+    "reached": [
+      "alice-can-claim",
+      "bob-can-claim"
+    ]
+  },
+  {
+    "name": "cancel-without-stop",
+    "action": "mutate",
+    "tier": "quick",
+    "ms": 10,
+    "passed": true,
+    "expected": "stop-before-dispatch",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 6,
+      "edges": 8,
+      "reached": [
+        "safe-progress"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "stop-before-dispatch",
+      "witness": {
+        "initial": 0,
+        "steps": [
+          "Cancel",
+          "Dispatch"
+        ]
+      },
+      "states": 5,
+      "edges": 5,
+      "reached": []
+    }
+  },
+  {
+    "name": "steer-without-stop",
+    "action": "mutate",
+    "tier": "quick",
+    "ms": 11,
+    "passed": true,
+    "expected": "stop-before-dispatch",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 6,
+      "edges": 8,
+      "reached": [
+        "safe-progress"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "stop-before-dispatch",
+      "witness": {
+        "initial": 0,
+        "steps": [
+          "SteerFailed",
+          "Dispatch"
+        ]
+      },
+      "states": 7,
+      "edges": 7,
+      "reached": []
+    }
+  },
+  {
+    "name": "wait-without-stop",
+    "action": "mutate",
+    "tier": "quick",
+    "ms": 22,
+    "passed": true,
+    "expected": "stop-before-dispatch",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 6,
+      "edges": 8,
+      "reached": [
+        "safe-progress"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "stop-before-dispatch",
+      "witness": {
+        "initial": 0,
+        "steps": [
+          "SteerAdmitted",
+          "WaitFailed",
+          "Dispatch"
+        ]
+      },
+      "states": 8,
+      "edges": 10,
+      "reached": [
+        "safe-progress"
+      ]
+    }
+  },
+  {
+    "name": "never-dispatch",
+    "action": "mutate",
+    "tier": "quick",
+    "ms": 13,
+    "passed": true,
+    "expected": "safe-progress",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 6,
+      "edges": 8,
+      "reached": [
+        "safe-progress"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "safe-progress",
+      "reason": "unreachable target",
+      "states": 6,
+      "edges": 8,
+      "reached": []
+    }
+  },
+  {
+    "name": "dispatch-starvation",
+    "action": "mutate",
+    "tier": "deep",
+    "ms": 12,
+    "passed": true,
+    "expected": "eventual-dispatch",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 6,
+      "edges": 8,
+      "reached": [
+        "safe-progress"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "eventual-dispatch",
+      "witness": {
+        "initial": 0,
+        "steps": [
+          "Cancel",
+          "StopConfirmed",
+          "Defer",
+          "Resume"
+        ],
+        "loop": 2
+      },
+      "states": 7,
+      "edges": 10,
+      "reached": [
+        "safe-progress"
+      ]
+    }
+  },
+  {
+    "name": "double-claim",
+    "action": "mutate",
+    "tier": "quick",
+    "ms": 11,
+    "passed": true,
+    "expected": "one-owner",
+    "healthy": {
+      "verdict": "Proved",
+      "states": 3,
+      "edges": 2,
+      "reached": [
+        "alice-can-claim",
+        "bob-can-claim"
+      ]
+    },
+    "broken": {
+      "verdict": "Violated",
+      "property": "one-owner",
+      "witness": {
+        "initial": 0,
+        "steps": [
+          "alice",
+          "bob"
+        ]
+      },
+      "states": 4,
+      "edges": 3,
+      "reached": [
+        "alice-can-claim",
+        "bob-can-claim"
+      ]
+    }
+  }
+]

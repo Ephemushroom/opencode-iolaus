@@ -1,0 +1,44 @@
+{
+  "base": "61eb121",
+  "model": "openai/gpt-6.3-astra",
+  "mode": "offline",
+  "cases": {
+    "light": {
+      "nodes": 2,
+      "review": null,
+      "sessionFrom": null,
+      "reviewChars": 0
+    },
+    "heavy": {
+      "nodes": 3,
+      "review": "judge",
+      "sessionFrom": null,
+      "reviewChars": 989
+    },
+    "skip": {
+      "nodes": 2,
+      "review": null,
+      "sessionFrom": null,
+      "reviewChars": 0
+    },
+    "custom": {
+      "nodes": 2,
+      "review": "agent",
+      "sessionFrom": "work",
+      "reviewChars": 1061
+    },
+    "hyperplan": {
+      "nodes": 16,
+      "review": "agent",
+      "sessionFrom": "plan",
+      "reviewChars": 880
+    }
+  },
+  "roleChars": {
+    "momus": 2503,
+    "metis": 716,
+    "oracle": 526
+  },
+  "receipt": false,
+  "barePass": true
+}

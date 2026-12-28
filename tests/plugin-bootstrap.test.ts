@@ -17,6 +17,7 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
   const installed: string[] = [], removed: string[] = [], observations: string[] = []
   const before: Array<(event: unknown) => Effect.Effect<unknown, unknown>> = []
   const tools = new Map<string, Tool.Info>()
+  const namespaces = new Set<string>()
   const paused = Effect.runSync(Deferred.make<void>())
   let agent = "build"
   let runID = ""
@@ -44,7 +45,7 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
     },
     tool: {
       transform: (apply: (editor: { add: (tool: Tool.Info) => void; namespace: (input: { name: string }) => void }) => void) => Effect.gen(function* () {
-        apply({ add: (tool) => { tools.set(tool.name, tool) }, namespace: (input) => { expect(input.name).toBe("flow") } })
+        apply({ add: (tool) => { tools.set(tool.name, tool) }, namespace: (input) => { namespaces.add(input.name) } })
         yield* install("tools")
       }),
       hook: (name: string, hook: (event: unknown) => Effect.Effect<unknown, unknown>) => Effect.gen(function* () {
@@ -87,6 +88,8 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
         ...(memoryPolicy === false ? [] : ["tools"]), "rpc",
       ])
       expect(tools.has("handoff")).toBe(memoryPolicy !== false)
+      expect([...namespaces]).toEqual(["flow", "verify"])
+      expect(tools.get("model")?.options).toMatchObject({ namespace: "verify", permission: "iolaus_model_check", codemode: {} })
       if (memoryPolicy !== false) expect(tools.get("handoff")?.options?.permission).toBe("iolaus_flow")
       agent = "sisyphus-junior"
       const refused = yield* Effect.exit(Effect.forEach(before, (hook) => hook({ tool: "subagent", agent, sessionID: "owner", id: "blocked", messageID: "message", input: { agent: "hephaestus", prompt: "not allowed" } })))

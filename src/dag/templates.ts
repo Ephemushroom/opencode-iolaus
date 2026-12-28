@@ -9,6 +9,7 @@ import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
 import { planFormat } from "../config/plan-format"
 import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
 import { PLAN_REPAIR } from "../config/home"
+import { reviewPolicy } from "./review-policy"
 
 export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "hyperplan", "team"] as const
 export type DagTemplateName = (typeof DAG_TEMPLATE_NAMES)[number]
@@ -258,14 +259,18 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
   const built = typed.template === "plan-review" ? planReview(typed, root) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed, root) }
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
   const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
-  const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" ? "agent" : "judge")
-  const reviewSessionMode = typed.reviewSessionMode ?? "same-session"
+  const policy = enabled ? reviewPolicy(typed.task) : undefined
+  // Choosing an arbitrary judge lane never grants it a tool-using session.
+  const promote = policy?.independent && (typed.reviewer === undefined || typed.reviewer === "momus")
+  const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" || promote ? "agent" : "judge")
+  const reviewSessionMode = typed.reviewSessionMode ?? (policy?.independent ? "fresh" : "same-session")
   const planning = typed.template === "plan-review" || typed.template === "hyperplan"
   const instructions = reviewKind === "judge" ? SUPPLIED_REVIEW : planning
     ? "Verify plan references with read-only file inspection. Do not run shell commands."
     : "Inspect actual files and diffs and run relevant checks where permitted rather than trusting the report alone."
     + (typed.template === "team" ? " The integrate node built the integrated branch in its own worktree, named in its result. Inspect that integration branch/worktree rather than assuming the project root has uncommitted diffs." : "")
-  const reviewPrompt = (body: string) => `${STRICT_REVIEW_CONTRACT}\nReview intent: ${planning ? "plan" : "implementation"}\n${instructions}\n${planning ? PLAN_REVIEW : SPEC_REVIEW}\n${body}`
+  const automatic = !!promote && typed.template !== "hyperplan" && !typed.reviewKind && typeof typed.review !== "string"
+  const reviewPrompt = (body: string) => [STRICT_REVIEW_CONTRACT, `Review intent: ${planning ? "plan" : "implementation"}`, policy?.guidance(reviewKind === "agent", planning, automatic), instructions, planning ? PLAN_REVIEW : SPEC_REVIEW, body].filter(Boolean).join("\n")
   const source = built.nodes.find((node) => node.id === "review")!.dependsOn[0]!
   const nodes = built.nodes.filter((node) => enabled || node.id !== "review").map((node): DagNodeDefinition => {
     if (!enabled && (node.dependsOn.includes("review") || node.id === "execute")) {
@@ -274,6 +279,10 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
       return { ...rest, dependsOn: node.dependsOn.map((id) => id === "review" ? source : id),
         ...(node.inputs ? { inputs: node.inputs.filter((input) => input.node !== "review") } : {}),
         prompt: verdict < 0 ? node.prompt : node.prompt.slice(0, verdict) + "is ready for approval" + node.prompt.slice(verdict + "passed review".length) }
+    }
+    if (typed.template === "hyperplan" && node.id === "distill" && policy?.independent) {
+      const attacks = built.nodes.filter(n => n.id.startsWith("attack-")).map(n => ({ node: n.id }))
+      return { ...node, inputs: [...(node.inputs ?? []), ...attacks], prompt: `Compare each original challenge with the defenses. Retain unanswered counterexamples, sources and a discriminating check.\n${node.prompt}` }
     }
     if (node.id !== "review") return node
     const { kind, review, ...rest } = node

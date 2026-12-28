@@ -94,6 +94,10 @@ export function failureSignature(payload: JsonValue | undefined): string | undef
   const text = typeof payload === "string" ? payload : payload && typeof payload === "object" && !Array.isArray(payload) && typeof payload.text === "string" ? payload.text : ""
   const lines = text.trim().split(/[\r\n\u2028\u2029]+/)
   if (/VERDICT:\s*(?:FAIL|PASS)/i.test(lines.at(-1) ?? "")) lines.pop()
+  // Only use identifiers for complete, unambiguous finding lists. Mixed free
+  // text might contain a new blocker, so retain the historical comparison there.
+  const ids = lines.filter(line => line.trim()).map(line => /^Finding \[([A-Z][A-Z0-9-]{1,63})\]:\s+\S/.exec(line.trim())?.[1])
+  if (ids.length && ids.every(Boolean) && new Set(ids).size === ids.length) return `findings:${ids.sort().join(",")}`
   const normalized = lines.join(" ").toLowerCase()
     .replace(/:\d+(?::\d+)?|\b(?:line|column|col)\s*\d+(?:\s*[-:,]\s*\d+)?|#l\d+(?:-l?\d+)?/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ")

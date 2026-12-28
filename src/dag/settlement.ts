@@ -7,7 +7,7 @@ import type { RunChange, RunEvent } from "./commit"
 import type { QuestionMutation } from "./store"
 import type { DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagQuestion, DagResultEnvelope, DagRunRecord, DagSteerRequest, JsonValue } from "./types"
 
-export type SettlementValue = { ref: DagExecutionRef; payload: JsonValue; invalidVerdict?: true; receipt?: DagResultEnvelope["provenance"]["receipt"]; git?: DagResultEnvelope["provenance"]["git"] }
+export type SettlementValue = { ref: DagExecutionRef; payload: JsonValue; invalidVerdict?: true | "missing_review_evidence"; receipt?: DagResultEnvelope["provenance"]["receipt"]; git?: DagResultEnvelope["provenance"]["git"] }
 export type SettlementOutcome = Exit.Exit<SettlementValue, DagRunnerError>
 export type RescueLookup = { readonly ownerSessionID: string; readonly session?: DagExecutionRef }
 export type SettlementDecision = { readonly change: RunChange } | { readonly lookup: RescueLookup } | undefined
@@ -81,7 +81,9 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
     // A team grants a named member one lane, not a transferable seat on a higher lane.
     const escalated = !current.definition.managed && live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
     if (outcome.value.invalidVerdict && !(escalated && canEscalate)) {
-      const message = `invalid_verdict: expected one final VERDICT: PASS or VERDICT: FAIL line.\n${text ?? JSON.stringify(payload)}`
+      const message = outcome.value.invalidVerdict === "missing_review_evidence"
+        ? "missing_review_evidence: a high-risk PASS needs a review basis"
+        : `invalid_verdict: expected one final VERDICT: PASS or VERDICT: FAIL line.\n${text ?? JSON.stringify(payload)}`
       const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: "failed", result: undefined, error: message, recovery: closedRecovery(value.recovery), updatedAt: at }))
       return transition(updated, "node.failed", { message, status: "failed" })
     }

@@ -6,6 +6,7 @@ import type { DagDefinition, DagRunRecord, DagSnapshot } from "./types"
 import { expandTemplate } from "./templates"
 import { classifyReview } from "./loop"
 import { compileFlowInput } from "./compile"
+import { autoInspection } from "./review-policy"
 import {
   flowAmendSchema, flowControlSchema, flowInputSchema, flowInspectSchema, flowJsonSchema,
   flowNodeInputSchema, flowNodeOutputSchema, flowSnapshotOutputSchema, flowSnapshotSchema,
@@ -25,6 +26,7 @@ export const FLOW_AUTHOR_TOOLS: ReadonlySet<string> = new Set([FLOW_START_TOOL, 
 export const FLOW_NAMESPACE_DESCRIPTION = "Author durable Iolaus flows with start, template and amend. Stages sequence work, arrays fan out, after orders and binds results, and review/gate add dynamic review and human approval. Use native flow_inspect and flow_control for runtime inspection and interaction; snapshot and node support batch reads here."
 
 export interface FlowToolOptions {
+  readonly canInspect?: (sessionID: string, directory?: string) => Effect.Effect<boolean>
   readonly planningDirectory?: (sessionID: string, target: Pick<DagDefinition, "reference" | "directory">) => Effect.Effect<string, DagValidationError>
   readonly transformDefinition?: (ownerSessionID: string, definition: DagDefinition, tool: string) => Effect.Effect<DagDefinition, DagValidationError>
 }
@@ -126,9 +128,18 @@ export function createFlowTools(controller: DagController, options: FlowToolOpti
       flowJsonSchema(flowTemplateSchema), flowJsonSchema(flowTemplateOutputSchema), true,
       (raw, sessionID) => {
         const { dryRun, ...input } = parseFlowSchema(flowTemplateSchema, raw)
-        const directory: Effect.Effect<string | undefined, DagValidationError> = options.planningDirectory && (input.template === "hyperplan" || input.template === "plan-review")
-          ? options.planningDirectory(sessionID, { reference: input.reference, directory: input.directory }) : Effect.succeed(undefined)
-        return directory.pipe(Effect.flatMap((target) => prepare(sessionID, expandTemplate(input, target), FLOW_TEMPLATE_TOOL)), Effect.flatMap((definition): Effect.Effect<unknown, DagValidationError> =>
+        const target = () => options.planningDirectory?.(sessionID, { reference: input.reference, directory: input.directory }) ?? Effect.succeed(undefined)
+        return Effect.gen(function* () {
+          const planning = input.template === "hyperplan" || input.template === "plan-review"
+          const directory = planning ? yield* target() : undefined
+          let definition = expandTemplate(input, directory)
+          if (definition.nodes.some(node => node.id === "review" && autoInspection(node.prompt))) {
+            const location = planning ? directory : yield* target()
+            if (!options.canInspect || !(yield* options.canInspect(sessionID, location)))
+              definition = expandTemplate({ ...input, reviewKind: "judge" }, directory)
+          }
+          return yield* prepare(sessionID, definition, FLOW_TEMPLATE_TOOL)
+        }).pipe(Effect.flatMap((definition): Effect.Effect<unknown, DagValidationError> =>
           dryRun ? Effect.succeed({ definition }) : controller.create(definition, sessionID).pipe(Effect.map((run) => summarizeFlow(run)))))
       }),
     codeTool("amend", "Amend an existing flow using the same stages/nodes DSL as start plus run_id. Preserves only eligible unchanged results; active executions and unresolved steering are refused.",

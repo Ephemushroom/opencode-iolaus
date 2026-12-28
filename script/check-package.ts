@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url"
 import { desktopFiles, localPackage } from "./desktop-package"
 
 const root = process.cwd()
-const packageFiles = ["dist/index.js", "dist/prompts.js", "dist/tui.js", "dist/workspace.js", "dist/package.json", "dist/gui", "README.md", "LICENSE.md", "NOTICE.md"]
+const packageFiles = ["dist/index.js", "dist/model-worker.js", "dist/prompts.js", "dist/tui.js", "dist/workspace.js", "dist/package.json", "dist/gui", "README.md", "LICENSE.md", "NOTICE.md"]
 const entrypoints = { ".": "./dist/index.js", "./prompts": "./dist/prompts.js", "./tui": "./dist/tui.js", "./gui-experimental": "./dist/gui/plugin.toml" }
 const requiredExports = [
   "AGENT_NAMES", "CATEGORY_NAMES", "MODE_NAMES", "PRIMARY_AGENTS", "agentID", "agentName",
@@ -50,10 +50,10 @@ type BuildMetadata = {
 const metadataText = readFileSync(join(root, "dist/metafile.json"), "utf8")
 assert.ok(!metadataText.includes("reference/"), "Reference source entered the build graph")
 const metadata: BuildMetadata[] = JSON.parse(metadataText)
-assert.ok(Array.isArray(metadata) && metadata.length === 4, "Expected four build metadata records")
+assert.ok(Array.isArray(metadata) && metadata.length === 5, "Expected five build metadata records")
 const outputs = metadata.flatMap((build) => Object.entries(build.outputs))
-assert.deepEqual(outputs.map(([path]) => path.replace(/^\.\//, "")).sort(), ["index.js", "prompts.js", "tui.js", "workspace.js"], "Unexpected build outputs")
-const expectedSources: Record<string, string> = { "index.js": "src/index.ts", "prompts.js": "src/prompts/index.ts", "tui.js": "src/tui.tsx", "workspace.js": "src/workspace/cli.ts" }
+assert.deepEqual(outputs.map(([path]) => path.replace(/^\.\//, "")).sort(), ["index.js", "model-worker.js", "prompts.js", "tui.js", "workspace.js"], "Unexpected build outputs")
+const expectedSources: Record<string, string> = { "index.js": "src/index.ts", "model-worker.js": "src/verify/model/worker.ts", "prompts.js": "src/prompts/index.ts", "tui.js": "src/tui.tsx", "workspace.js": "src/workspace/cli.ts" }
 const externalSingletons = new Set<string>()
 for (const build of metadata) {
   for (const path of Object.keys(build.inputs)) {

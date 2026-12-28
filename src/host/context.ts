@@ -27,6 +27,7 @@ import { isTopLevel } from "../roles/tier"
 import { canonicalProject, inside } from "../shared/paths"
 import { trace } from "../shared/trace"
 import { resolveExecution, runGuidance } from "./execution-profile"
+import { reviewLensText, selectReviewLenses } from "../prompts/review-lenses"
 import { agentMarker, categoryMarker } from "./registration"
 
 type Session = Effect.Success<ReturnType<Context["session"]["get"]>>
@@ -175,6 +176,16 @@ export function composeContext(event: SessionContext, ctx: RenderHost, options: 
     }
     if (sections.workflow) event.system.push({ type: "text", text: sections.workflow })
     if (sections.childContract) event.system.push({ type: "text", text: sections.childContract })
+    if (!scheduled && !stop && !mode && !input.notice && input.text && (lane === "momus" || lane === "metis" || lane === "oracle")) {
+      const lenses = selectReviewLenses(input.text)
+      const canInspect = capabilities.access !== "planning" && tools.has("read")
+      const focus = reviewLensText(lenses, canInspect)
+      if (focus) {
+        const checker = canInspect && tools.has("execute") && evaluate("iolaus_model_check", "*", permissions) === "allow"
+          && lenses.some(l => l === "concurrency" || l === "state" || l === "recovery")
+        event.system.push({ type: "text", text: focus + (checker ? " Discover verify.model only if requested. Deep requires explicit opt-in." : "") })
+      }
+    }
     if (mode) trace("iolaus.mode.rendered", { mode, model, sessionID: event.sessionID, nativePromptRemoved: 0,
       dag: sections.workflow ? DAG_MODE_TEMPLATES[mode] ?? null : null, ...(directive ? { tier: directive.tier ?? null } : {}) })
   })

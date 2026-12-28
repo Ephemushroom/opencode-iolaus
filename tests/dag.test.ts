@@ -416,6 +416,7 @@ test("fan-in binding expands to every dependency and carries producer provenance
 
 test("field binding selects one payload key and fan-in requires dependencies", () => {
   const run = {
+    definition: definition([node("a"), node("z", ["a"])]),
     nodes: [{ definition: node("a"), result: { payload: { text: "hello", score: 3 }, attempt: 2, status: "completed", provenance: { agent: "x", model: "p/m" } } }],
   } as unknown as Parameters<typeof resolveInputs>[1]
   const target = { definition: { ...node("z", ["a"]), inputs: [{ node: "a", field: "text" }, { node: "*", field: "score" }] } } as unknown as Parameters<typeof resolveInputs>[0]

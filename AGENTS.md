@@ -372,8 +372,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   call on the node's agent lane model with no session (its execution ref is
   `judge:<node>:<attempt>:<ts>`, the reply is returned by `wait`); `gate`
   waits for a human. Template `reviewKind: "judge" | "agent"` selects text-only
-  review or a tool-using child (`review: true`, kind omitted); defaults remain judge
-  except hyperplan's agent. Agent reviewers inspect actual files/diffs and run checks,
+  review or a tool-using child (`review: true`, kind omitted); ordinary defaults are judge
+  except hyperplan's agent. Already-enabled risk-routed reviews default to fresh agents.
+  For review routing, evidence or finite models read `docs/review-v2.md`; never run a checker automatically.
+  Agent reviewers inspect actual files/diffs and run checks,
   and grown rounds preserve their kind and review flag. The view identifies reviews by kind, loop membership, or
   downstream verdict conditions.
 - Runtime model fallback: a lane configured as an array in `iolaus.json` `models`
@@ -678,7 +680,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `review: true | "judge" | "agent"`, or `reviewKind`. All templates accept `review: false`
   to omit review and loops (conflicting `review` and `reviewKind` values are rejected),
   `fixSessionReuse` (default `true`), and `reviewSessionMode: "fresh" | "same-session"`
-  (default `"same-session"` for all agent reviews, including explicit `tier: "heavy"`, `hyperplan` and `team`;
+  (default `"same-session"` for ordinary agent reviews, `"fresh"` for high-risk or explicit independent review;
   `"fresh"` sets `sessionFrom: false`). Team reviewers inspect the integration branch/worktree named in the result,
   not assumed project-root diffs. Standard `/start-work` dual-axis reviews remain fresh; combined `--light` reviews
   may infer the terminal ticket of a chain, but not parallel fan-in. Reviewed `plan-review`,

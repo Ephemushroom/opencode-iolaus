@@ -11,6 +11,14 @@ import { DAG_MODE_TEMPLATES } from "../prompts/modes/mode-dag"
 import { COMMAND_ALIASES, COMMAND_OWNERS, commandMarker } from "../roles/command"
 import { agentPermissionRules, categoryPermissionRules } from "./permissions"
 import { trace } from "../shared/trace"
+import { wildcardMatch, type PermissionRule } from "../ast-grep/permissions"
+
+/** A user may own the same name or override the built-in edit deny later. */
+export function readOnlyMomus(info?: { system?: unknown; mode: string; permissions: readonly PermissionRule[] }) {
+  if (!info || info.system !== agentMarker("momus") || info.mode !== "subagent") return false
+  const deny = info.permissions.findLastIndex(rule => rule.action === "edit" && rule.resource === "*" && rule.effect === "deny")
+  return deny >= 0 && !info.permissions.slice(deny + 1).some(rule => wildcardMatch("edit", rule.action) && rule.effect !== "deny")
+}
 
 /** Host agents whose id Iolaus takes over: the host registers `explore` itself (plugin `opencode.agent`). */
 const REPLACES_HOST = new Set<AgentName>(["explore"])
