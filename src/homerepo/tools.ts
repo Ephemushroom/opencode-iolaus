@@ -8,10 +8,12 @@ import { hydrateWorktree, resolveEffectiveWorktrunkMode, type WorktrunkBinary } 
 import { resolvePolicy, type RoleRecord } from "../roles/guard"
 import { loadPlan } from "../roles/plan"
 import { canonicalTargetPath, inside, realpathStrict } from "../shared/paths"
-import { HomeRepoStore, type BindingScope, type HomeRepository, type WorktreeBinding } from "../state/home-repo-store"
+import { HomeRepoStore, observedHomeRepository, type BindingScope, type HomeRepository, type WorktreeBinding } from "../state/home-repo-store"
 import { HomePolicyError, type HomeSnapshot } from "./sync"
 import { homeRepoMutationAncestry, type HomeRepoSession } from "./ancestry"
-import { aheadBehind, createWorktreeFromOid, inspectRepository, inspectWorktreeAt, listWorktrees, resolveCreateBase, type WorktreeInfo } from "./git"
+import { aheadBehind, createWorktreeFromOid, inspectRepository, inspectWorktreeAt, listWorktrees, listObservedWorktrees,
+  mapGitReads, observeRepository, productionHead, readDirtyCount, readDrift, withGitReads, type ViewWorktree, type WorktreeInfo } from "./git"
+import { trace } from "../shared/trace"
 import { BaselineBatch, baselineHealth, creationHealth } from "./baseline"
 import { homerepoRefreshSchema } from "./schema"
 import { HomeRepoError, fail, guardRemoval, removeCheckout, pruneRepository } from "./cleanup"
@@ -25,7 +27,7 @@ export const HOMEREPO_NAMESPACE_DESCRIPTION = "Inspect, create, bind, and clean 
 export interface HomeRepoHost {
   readonly worktrunk?: { readonly binary?: WorktrunkBinary; readonly config: HomeRepoWorktrunkConfig; readonly trace?: (event: string, data?: Record<string, unknown>) => void }
   readonly homeDirectory: string
-  snapshot(mode: "refresh" | "read" | "self"): Promise<HomeSnapshot>
+  snapshot(mode: "refresh" | "read" | "self", signal?: AbortSignal): Promise<HomeSnapshot>
   onChanged?(): Promise<void>
   sessionInfo(sessionID: string): Promise<HomeRepoSession>
   rules(sessionID: string, agent: string): Promise<readonly PermissionRule[]>
@@ -59,8 +61,60 @@ function stale(binding: WorktreeBinding, worktrees: readonly WorktreeInfo[]): bo
     && worktree.canonicalPath === binding.boundPath && worktree.branch === binding.branch && worktree.worktreeGitDir === binding.worktreeGitDir)
 }
 
+// Repository and main-worktree rows can point at the same checkout. Share their reads
+// within this page only; the next cursor request must observe any intervening edits.
+function pageHealth(mainRoot: string, prodBranch: string | undefined, dirty: Map<string, Promise<number | undefined>>) {
+  let base: Promise<string | undefined> | undefined
+  const production = () => base ??= prodBranch ? productionHead(mainRoot, prodBranch) : Promise.resolve(undefined)
+  const check = async (entry: ViewWorktree) => {
+    const path = entry.canonicalPath
+    if (!entry.accessible || !path) return
+    if (!dirty.has(path)) dirty.set(path, readDirtyCount(path))
+    entry.dirtyCount = await dirty.get(path)
+  }
+  const health = new Map<ViewWorktree, Promise<void>>()
+  const enrich = (entry: ViewWorktree) => {
+    if (!entry.accessible) return
+    if (!health.has(entry)) health.set(entry, Promise.all([check(entry), production()]).then(async ([, oid]) => {
+      Object.assign(entry, await readDrift(mainRoot, oid, entry.headOid))
+    }))
+    return health.get(entry)
+  }
+  return { production, check, enrich }
+}
+
 export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): Info[] {
   const homeRoot = canonicalTargetPath(host.homeDirectory)
+  const pending = new Map<string, { result: Promise<unknown>; controller: AbortController; users: number }>()
+  async function statusOnce(key: string, signal: AbortSignal | undefined, scoped: boolean, scan: (signal: AbortSignal) => Promise<unknown>) {
+    signal?.throwIfAborted()
+    let active = pending.get(key)
+    if (!active) {
+      const controller = new AbortController()
+      const result = withGitReads(controller.signal, scoped, () => scan(controller.signal))
+      active = { result, controller, users: 0 }
+      pending.set(key, active)
+    }
+    const entry = active
+    entry.users++
+    let released = false
+    const release = () => {
+      if (released) return
+      released = true
+      if (--entry.users) return
+      if (pending.get(key) === entry) pending.delete(key)
+      if (signal?.aborted) entry.controller.abort()
+    }
+    signal?.addEventListener("abort", release, { once: true })
+    try {
+      const result = await entry.result
+      signal?.throwIfAborted()
+      return result
+    } finally {
+      signal?.removeEventListener("abort", release)
+      release()
+    }
+  }
   const configFor = (commonDir: string, call: Call) => {
     const matches = call.repositories.filter((config) => {
       if (canonicalTargetPath(config.homeRoot) !== homeRoot) return false
@@ -168,19 +222,23 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
         if (!session.agent || session.agent !== String(context.agent) || !session.location?.directory) fail("IDENTITY_DENIED", "Caller agent or directory is unavailable or changed")
         const rules = await host.rules(sessionID, session.agent)
         const { repo } = parsed.data as { repo?: Repo }
-        const mode = name === "create_set" ? "read" : repo && "self" in repo ? "self" : "refresh"
-        const snapshot = await host.snapshot(mode).catch(error => {
-          if (error instanceof HomePolicyError) fail("CONFIG_UNAVAILABLE", error.message)
-          return fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
-        })
-        const call: Call = { ...snapshot, sessionID, directory: canonicalTargetPath(session.location.directory), rules }
-        let result: unknown
-        try { result = await run(parsed.data, call) }
-        finally {
-          if (HOMEREPO_MUTATION_TOOLS.has(`homerepo_${name}`) && !(parsed.data as { dryRun?: boolean }).dryRun) {
-            try { await host.onChanged?.() } catch {}
+        const mode = repo && "self" in repo ? "self" : name === "create_set" || (name === "status" && repo) ? "read" : "refresh"
+        const directory = canonicalTargetPath(session.location.directory)
+        const execute = async (signal?: AbortSignal) => {
+          const snapshot = await host.snapshot(mode, signal).catch(error => {
+            if (error instanceof HomePolicyError) fail("CONFIG_UNAVAILABLE", error.message)
+            return fail("REFERENCES_UNAVAILABLE", "Live reference registry is unavailable")
+          })
+          try { return await run(parsed.data, { ...snapshot, sessionID, directory, rules }) }
+          finally {
+            if (HOMEREPO_MUTATION_TOOLS.has(`homerepo_${name}`) && !(parsed.data as { dryRun?: boolean }).dryRun) {
+              pending.clear()
+              try { await host.onChanged?.() } catch {}
+            }
           }
         }
+        // Only equivalent read scopes may share a pending result. Never cache a completed page.
+        const result = name === "status" ? await statusOnce(JSON.stringify([directory, session.agent, rules, parsed.data]), context.signal, !!repo, execute) : await execute()
         return { output: JSON.parse(JSON.stringify({ ok: true, kind: name, ...result as object })) }
       } catch (error) {
         return { output: { ok: false, kind: name, error: { code: error instanceof HomeRepoError ? error.code : "OPERATION_FAILED",
@@ -189,76 +247,115 @@ export function createHomeRepoTools(store: HomeRepoStore, host: HomeRepoHost): I
     },
   })
   return [
-    tool("status", homerepoStatusSchema, "Page repositories, worktrees, bindings and active sets. Filter by tag or request production and worktrunk health with includeHealth.", async (input, call) => {
-      const targets = await targetsFor(input.repo, call)
-      const configs = new Map(call.repositories.filter(c => (input.includeHealth || c.tags || c.dependsOn) && canonicalTargetPath(c.homeRoot) === homeRoot && permitted(call, [c.repoRoot])).map(c => [inspectRepository(c.repoRoot)?.commonDir, c]))
+    tool("status", homerepoStatusSchema, "Page repositories, worktrees, bindings and active sets. Scope with repo: { reference } or the reference shorthand, not both. Request health with includeHealth.", async (input, call) => {
+      const started = Date.now()
+      const offset = Number(input.cursor ?? 0)
+      if (input.cursor && (!/^\d+$/.test(input.cursor) || !Number.isSafeInteger(offset))) fail("INVALID_CURSOR", "Invalid status cursor")
+      const observations = new Map(call.observations)
+      async function observe(path: string) {
+        const key = canonicalTargetPath(path)
+        if (!observations.has(key)) observations.set(key, await observeRepository(key))
+        return observations.get(key)
+      }
+      const scopedTarget = async (repo: Repo) => {
+        const reference = "reference" in repo ? repo.reference : undefined
+        const matches = reference ? call.refs.filter(r => r.name === reference && r.source.type === "local") : []
+        if (reference && !matches.length) fail("NOT_FOUND", `Unknown local reference: ${reference}`)
+        if (matches.length > 1) fail("REFERENCES_UNAVAILABLE", "Ambiguous local reference")
+        let source = canonicalTargetPath(matches[0]?.path ?? call.directory)
+        requirePermission(call, [source])
+        let info = await observe(source)
+        if (!info && !reference && source !== homeRoot) {
+          source = homeRoot
+          requirePermission(call, [source])
+          info = await observe(source)
+        }
+        if (!info) fail("NOT_A_REPOSITORY", reference ? `Reference ${reference} is not a usable local Git repository` : "The session and Home Repo directories are not Git repositories")
+        requirePermission(call, [info.mainRoot, info.commonDir])
+        return { reference, source, info }
+      }
+      const scoped = input.repo && await scopedTarget(input.repo)
+      const configs = new Map<string, Call["repositories"][number]>()
+      for (const config of call.repositories) {
+        if (canonicalTargetPath(config.homeRoot) !== homeRoot) continue
+        if (!permitted(call, [config.repoRoot])) continue
+        if (scoped) {
+          const path = canonicalTargetPath(config.repoRoot)
+          if (path !== scoped.source && path !== scoped.info.mainRoot && !scoped.info.worktreeRoots.some(root => inside(root, path))) continue
+        }
+        const info = await observe(config.repoRoot)
+        if (!info || (scoped && info.commonDir !== scoped.info.commonDir)) continue
+        if (configs.has(info.commonDir)) fail("AMBIGUOUS_CONFIG", "Multiple configurations identify the same repository")
+        configs.set(info.commonDir, config)
+      }
+      const targets: Target[] = scoped ? [{ source: scoped.source, reference: scoped.reference,
+        repository: scoped.reference ? observedHomeRepository(homeRoot, scoped.info, configs.get(scoped.info.commonDir))
+          : store.ensureRepository(homeRoot, scoped.info, configs.get(scoped.info.commonDir)) }] : await targetsFor(undefined, call)
       const visible = new Set<string>()
       const homeBindings = store.listBindings(homeRoot)
-      const records: { key: string; value: object }[] = []
+      const records: { key: string; load: () => object | Promise<object> }[] = []
+      const dirty = new Map<string, Promise<number | undefined>>()
       const query = input.query?.toLowerCase()
       const contains = (...values: (string | undefined)[]) => !query || values.some((value) => value?.toLowerCase().includes(query))
       for (const selected of targets) {
         const { repository, reference } = selected
         const config = configs.get(repository.commonDir)
         if (input.tag && !config?.tags?.includes(input.tag)) continue
-        let entries: (WorktreeInfo & { ahead?: number; behind?: number })[]
+        let entries: ViewWorktree[]
         let vcs: string
         let prodBranch: string | undefined
-        let productionOid: string | undefined
         try {
-          const info = repositoryInfo(selected, call)
+          const info = await observe(selected.source ?? repository.mainRoot)
+          if (!info || info.commonDir !== repository.commonDir || info.mainRoot !== repository.mainRoot) fail("REPOSITORY_UNAVAILABLE", "Repository identity is missing or changed")
           vcs = info.colocatedJj ? "jj-colocated" : "git"
-          let prodRef: string | undefined
-          if (input.includeHealth) {
-            prodBranch = config?.prodBranch ?? info.detectedDefaultBranch
-            try {
-              const base = resolveCreateBase(repository.mainRoot, { prodBranch })
-              prodRef = base.requestedBaseRef
-              productionOid = base.baseOid
-              prodBranch ??= prodRef.replace(/^refs\/remotes\/origin\//, "")
-            } catch { /* No verified production ref. */ }
-          }
-          entries = listWorktrees(repository.mainRoot, { containerDir: repository.containerDir, canInspect: p => permitted(call, [p]), includeDirty: input.includeHealth, prodRef })
-          if (prodRef) entries = entries.map(e => e.accessible && e.headOid ? { ...e, ...aheadBehind(repository.mainRoot, prodRef!, e.headOid) } : e)
+          prodBranch = config?.prodBranch ?? info.detectedDefaultBranch
+          entries = await listObservedWorktrees(repository, { canInspect: p => permitted(call, [p]) })
         } catch (error) { if (input.repo) throw error; continue }
         entries = entries.filter((entry) => permitted(call, [entry.canonicalPath ?? entry.path, ...(entry.worktreeGitDir ? [entry.worktreeGitDir] : [])]))
         visible.add(repository.commonDir)
         const repoMatches = contains(reference, repository.mainRoot, repository.commonDir)
-        const worktrees = entries.filter((entry) => repoMatches || contains(entry.path, entry.branch)).flatMap((entry) => {
-          if (!input.dirtyOnly) return [entry]
-          if (!entry.accessible || entry.prunable) return []
-          if (input.includeHealth) return entry.dirtyCount ? [entry] : []
-          const current = inspectWorktreeAt(entry.canonicalPath!)
-          return current?.dirtyCount !== undefined && current.dirtyCount > 0 ? [{ ...entry, dirtyCount: current.dirtyCount }] : []
-        })
+        const health = pageHealth(repository.mainRoot, prodBranch, dirty)
+        let worktrees = entries.filter((entry) => repoMatches || contains(entry.path, entry.branch))
+        if (input.dirtyOnly) {
+          worktrees = worktrees.filter(entry => entry.accessible && !entry.prunable)
+          await mapGitReads(worktrees, health.check)
+          worktrees = worktrees.filter(entry => entry.dirtyCount)
+        }
         const bindings = homeBindings.filter((binding) => binding.commonDir === repository.commonDir
           && permitted(call, [binding.boundPath, binding.worktreeGitDir]) && (repoMatches || contains(binding.scopeKey, binding.boundPath, binding.branch))
           && (!input.dirtyOnly || worktrees.some((entry) => entry.canonicalPath === binding.boundPath)))
         if (!worktrees.length && !bindings.length && (!repoMatches || input.dirtyOnly)) continue
         const prefix = repository.commonDir
         const main = entries.find(e => e.role === "main")
-        records.push({ key: `${prefix}\u0000repo`, value: { type: "repository", ...repository, reference, vcs, tags: config?.tags, dependsOn: config?.dependsOn,
-          ...(input.includeHealth ? { baseline: { prodBranch, ...(prodBranch && baselineHealth(store, prefix, prodBranch, productionOid, config)), onProdBranch: !!prodBranch && main?.branch === prodBranch, currentBranch: main?.branch,
-            detached: main?.detached ?? false, dirtyCount: main?.dirtyCount, ahead: main?.ahead, behind: main?.behind }, worktrunk: { available: !!host.worktrunk?.binary,
-            version: host.worktrunk?.binary?.version, mode: resolveEffectiveWorktrunkMode(host.worktrunk?.config ?? { mode: "copy-ignored" }, config),
-            hasWorktreeInclude: existsSync(join(repository.mainRoot, ".worktreeinclude")) } } : {}) } })
-        for (const entry of worktrees) records.push({ key: `${prefix}\u0000worktree\u0000${entry.path}`, value: { type: "worktree", commonDir: prefix, reference, ...entry } })
-        for (const binding of bindings) records.push({ key: `${prefix}\u0000binding\u0000${binding.scopeKind}\u0000${binding.scopeKey}`, value: { type: "binding", ...binding, stale: stale(binding, entries) } })
+        records.push({ key: `${prefix}\u0000repo`, load: async () => {
+          const row = { type: "repository", ...repository, reference, vcs, tags: config?.tags, dependsOn: config?.dependsOn }
+          if (!input.includeHealth) return row
+          if (main) await health.enrich(main)
+          const productionOid = await health.production()
+          return { ...row,
+            baseline: { prodBranch, ...(prodBranch && baselineHealth(store, prefix, prodBranch, productionOid, config)),
+              onProdBranch: !!prodBranch && main?.branch === prodBranch, currentBranch: main?.branch,
+              detached: main?.detached ?? false, dirtyCount: main?.dirtyCount, ahead: main?.ahead, behind: main?.behind },
+            worktrunk: { available: !!host.worktrunk?.binary, version: host.worktrunk?.binary?.version,
+              mode: resolveEffectiveWorktrunkMode(host.worktrunk?.config ?? { mode: "copy-ignored" }, config),
+              hasWorktreeInclude: existsSync(join(repository.mainRoot, ".worktreeinclude")) } }
+        } })
+        for (const entry of worktrees) records.push({ key: `${prefix}\u0000worktree\u0000${entry.path}`, load: async () => {
+          if (input.includeHealth) await health.enrich(entry)
+          return { type: "worktree", commonDir: prefix, reference, ...entry }
+        } })
+        for (const binding of bindings) records.push({ key: `${prefix}\u0000binding\u0000${binding.scopeKind}\u0000${binding.scopeKey}`, load: () => ({ type: "binding", ...binding, stale: stale(binding, entries) }) })
       }
       if (!input.dirtyOnly) for (const set of store.listActiveWorktreeSets(homeRoot)) {
         const members = set.members.filter(m => visible.has(m.commonDir) && permitted(call, [m.targetPath, ...(m.worktreeGitDir ? [m.worktreeGitDir] : [])]))
         if (!members.length || !contains(set.taskKey, set.branch, ...members.flatMap(m => [m.commonDir, m.targetPath, m.branch, targets.find(t => t.repository.commonDir === m.commonDir)?.reference]))) continue
-        records.push({ key: `set\u0000${set.setID}`, value: { type: "worktree_set", setID: set.setID, taskKey: set.taskKey, branch: set.branch, status: set.status, members } })
+        records.push({ key: `set\u0000${set.setID}`, load: () => ({ type: "worktree_set", setID: set.setID, taskKey: set.taskKey, branch: set.branch, status: set.status, members }) })
       }
       records.sort((left, right) => left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
-      let offset = 0
-      if (input.cursor) {
-        if (!/^\d+$/.test(input.cursor) || !Number.isSafeInteger(Number(input.cursor))) fail("INVALID_CURSOR", "Invalid status cursor")
-        offset = Number(input.cursor)
-      }
-      const remaining = records.slice(offset)
-      const page = remaining.slice(0, input.limit ?? 50)
-      return { items: page.map((entry) => entry.value), ...(remaining.length > page.length ? { nextCursor: String(offset + page.length) } : {}), observedAt: Date.now(),
+      const page = records.slice(offset, offset + (input.limit ?? 50))
+      const items = await mapGitReads(page, async entry => entry.load())
+      try { trace("iolaus.home_repo.status", { repositories: visible.size, dirtyChecks: dirty.size, items: items.length, durationMs: Date.now() - started }) } catch {}
+      return { items, ...(records.length > offset + page.length ? { nextCursor: String(offset + page.length) } : {}), observedAt: Date.now(),
         ...(call.shadowed ? { warning: "Home iolaus.json replaces legacy homeRepo.homes[].repositories; review migration before removing global entries" } : {}) }
     }),
     tool("resolve", homerepoResolveSchema, "Resolve one live checkout by branch, absolute path or binding; stale bindings fail closed.", async (input, call) => {

@@ -102,6 +102,13 @@ function repository(row: RepositoryRow): HomeRepository {
     integrationBranch: row.integrationBranch ?? undefined }
 }
 
+export function observedHomeRepository(homeRoot: string, info: RepositoryObservation, config?: HomeRepoRepositoryConfig, observedAt = Date.now()): HomeRepository {
+  const mainRoot = canonicalTargetPath(info.mainRoot)
+  return { homeRoot, mainRoot, commonDir: canonicalTargetPath(info.commonDir), detectedDefaultBranch: info.detectedDefaultBranch,
+    configuredProdBranch: config?.prodBranch, integrationBranch: config?.integrationBranch, observedAt,
+    containerDir: canonicalTargetPath(config?.containerDir ?? join(dirname(mainRoot), `${basename(mainRoot)}-wt`)) }
+}
+
 function scopeValues(scope: BindingScope): [string, string, string, string] {
   return [canonicalTargetPath(scope.homeRoot), canonicalTargetPath(scope.commonDir), scope.scopeKind, scope.scopeKey]
 }
@@ -155,13 +162,13 @@ export class HomeRepoStore {
   }
 
   private writeRepository(home: string, info: RepositoryObservation, config: HomeRepoRepositoryConfig | undefined, now: number): void {
-    const main = canonicalTargetPath(info.mainRoot)
+    const row = observedHomeRepository(home, info, config, now)
     this.db.run(`INSERT INTO home_repositories VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(home_root, common_dir) DO UPDATE SET main_root = excluded.main_root,
       detected_default_branch = excluded.detected_default_branch, configured_prod_branch = excluded.configured_prod_branch,
       integration_branch = excluded.integration_branch, container_dir = excluded.container_dir, observed_at = excluded.observed_at`,
-    [home, canonicalTargetPath(info.commonDir), main, info.detectedDefaultBranch ?? null, config?.prodBranch ?? null,
-      config?.integrationBranch ?? null, canonicalTargetPath(config?.containerDir ?? join(dirname(main), `${basename(main)}-wt`)), now])
+    [home, row.commonDir, row.mainRoot, row.detectedDefaultBranch ?? null, row.configuredProdBranch ?? null,
+      row.integrationBranch ?? null, row.containerDir, now])
   }
 
   listReferences(homeRoot: string): readonly HomeReference[] {

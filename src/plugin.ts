@@ -360,7 +360,7 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
       const tools = createHomeRepoTools(homeRepoStore, {
         homeDirectory: String(ctx.location.directory),
         worktrunk: { binary: wt, config: options.homeRepo.worktrunk, trace },
-        snapshot: mode => Effect.runPromise(homeRepoSync.snapshot(mode)),
+        snapshot: (mode, signal) => Effect.runPromise(homeRepoSync.snapshot(mode), { signal }),
         onChanged: homeRepoChanged && (() => Effect.runPromise(homeRepoChanged())),
         sessionInfo: (sessionID) => Effect.runPromise(ctx.session.get({ sessionID: sessionID as never })),
         role: (sessionID) => readRole(state, sessionID),

@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { canonicalProject, canonicalTargetPath, inside, realpathStrict } from "../src/shared/paths"
 import { createWorktreeFromOid, fetchOrigin, inspectRepository, inspectWorktreeAt, listWorktrees, resolveBaseRef, resolveCreateBase, validateBaseRef, validateBranchName } from "../src/homerepo/git"
-import { aheadBehind, deleteLocalBranch, isCommitReachableOnRemote, lsRemoteRefs, pruneWorktreeMetadata, removeWorktree } from "../src/homerepo/git"
+import { aheadBehind, deleteLocalBranch, isCommitReachableOnRemote, lsRemoteRefs, observeRepository, pruneWorktreeMetadata, readDirtyCount, removeWorktree, withGitReads } from "../src/homerepo/git"
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
@@ -99,6 +99,52 @@ test("base resolution uses exact namespaces even with colliding local branches a
   expect(() => resolveBaseRef(repo, "refs/remotes/upstream/remote-only")).toThrow("Invalid base")
   expect(() => resolveBaseRef(repo, "missing")).toThrow("Missing commit")
 })
+
+test("async observations match the live identity and default branch of linked and nested directories", async () => {
+  const { repo, container, main } = fixture()
+  const linked = join(container, "topic"), nested = join(linked, "nested")
+  git(repo, "worktree", "add", "--detach", linked, main)
+  mkdirSync(nested)
+  const compare = async (path: string) => {
+    const { commonDir, mainRoot, detectedDefaultBranch, colocatedJj } = inspectRepository(path)!
+    expect(await observeRepository(path)).toMatchObject({ commonDir, mainRoot, detectedDefaultBranch, colocatedJj, worktreeRoots: [repo, linked] })
+  }
+  await compare(nested)
+  git(repo, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+  await compare(repo)
+  git(repo, "update-ref", "-d", "refs/remotes/origin/master")
+  await compare(linked)
+  git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/missing")
+  await compare(repo)
+}, 15000)
+
+test("cancelling bulk Git reads terminates active processes and discards queued probes", async () => {
+  if (process.platform === "win32") return
+  const root = temporary(), ready = join(root, "pids"), previous = process.env.PATH
+  writeFileSync(join(root, "git"), "#!/bin/sh\necho $$ >> pids\nexec /bin/sleep 6\n", { mode: 0o755 })
+  const controller = new AbortController()
+  process.env.PATH = root
+  try {
+    const reads = withGitReads(controller.signal, false, () => Promise.all(Array.from({ length: 6 }, () => readDirtyCount(root))))
+    const deadline = Date.now() + 3000
+    while ((!existsSync(ready) || readFileSync(ready, "utf8").trim().split("\n").length < 3) && Date.now() < deadline) await Bun.sleep(10)
+    controller.abort()
+    expect(await reads).toEqual(Array(6).fill(undefined))
+    const pids = readFileSync(ready, "utf8").trim().split("\n").map(Number)
+    expect(pids).toHaveLength(3)
+    for (const pid of pids) {
+      while (Date.now() < deadline) {
+        try { process.kill(pid, 0) } catch { break }
+        await Bun.sleep(10)
+      }
+      expect(() => process.kill(pid, 0)).toThrow()
+    }
+  } finally {
+    controller.abort()
+    if (previous === undefined) delete process.env.PATH
+    else process.env.PATH = previous
+  }
+}, 10000)
 
 test("create-base priority is explicit, configured production, origin HEAD, then unique origin default", () => {
   const { repo, main, integration } = fixture()

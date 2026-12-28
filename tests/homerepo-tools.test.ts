@@ -210,6 +210,118 @@ test("create hydration is optional and failures preserve the authoritative creat
 })
 type Item = { type: string; branch?: string; stale?: boolean; dirtyCount?: number; path?: string; missing?: boolean; [key: string]: unknown }
 
+test("status advertises and scopes reference shorthand before the host can strip it", async () => {
+  const f = setFixture()
+  const schema = f.tools.find(t => t.name === "status")!.input
+  expect(schema).toMatchObject({ type: "object", properties: { reference: expect.anything() } })
+  const result = await f.call("status", { reference: "api", includeHealth: true })
+  expect(result.items).toHaveLength(2)
+  expect((result.items as Item[]).every(item => item.reference === "api")).toBe(true)
+  expect((await f.call("status", { reference: "missing" })).error?.code).toBe("NOT_FOUND")
+  expect((await f.call("status", { reference: "api", repo: { reference: "web" } })).error?.code).toBe("INVALID_ARGUMENT")
+  f.rules([{ action: "*", resource: "*", effect: "allow" }, { action: "external_directory", resource: f.second.main, effect: "deny" }])
+  expect((await f.call("status", { reference: "api" })).error?.code).toBe("PERMISSION_DENIED")
+}, 15000)
+
+test("scoped reads use live references, coalesce equivalent selectors and keep a linked self's VCS", async () => {
+  const f = fixture(), path = f.worktree("jj")
+  mkdirSync(join(path, ".jj"))
+  f.sessions.set("owner", { agent: "build", location: { directory: path } })
+  const scoped = await f.call("status", { repo: { self: true } })
+  expect(scoped.items).toContainEqual(expect.objectContaining({ type: "repository", vcs: "jj-colocated" }))
+  let reads = 0
+  const snapshot = f.host.snapshot
+  f.host.snapshot = mode => { reads++; return snapshot(mode) }
+  const results = await Promise.all([f.call("status", { repo, includeHealth: true }),
+    f.call("status", { reference: "repo", limit: 50, includeHealth: true })])
+  expect(reads).toBe(1)
+  expect(results[0].ok).toBe(true)
+  expect(results[1]).toEqual(results[0])
+  expect(f.refreshes()).toBe(0)
+  f.refs([])
+  expect((await f.call("status", { repo })).error?.code).toBe("NOT_FOUND")
+}, 15000)
+
+test("aborting one shared status consumer leaves the other live; the final abort cancels refresh", async () => {
+  const f = fixture()
+  const status = f.tools.find(tool => tool.name === "status")!
+  const start = (signal: AbortSignal) => status.execute({}, { sessionID: "owner", agent: "build", signal } as ToolContext)
+  const snapshot = f.host.snapshot
+  let refreshSignal: AbortSignal | undefined
+  const wait = () => new Promise<void>(started => {
+    f.host.snapshot = async (mode, signal) => {
+      refreshSignal = signal
+      started()
+      await new Promise<void>(resolve => setTimeout(resolve, 20))
+      signal!.throwIfAborted()
+      return snapshot(mode)
+    }
+  })
+  const ready = wait(), one = new AbortController(), two = new AbortController()
+  const results = Promise.all([start(one.signal), start(two.signal)])
+  await ready
+  await Promise.resolve()
+  one.abort()
+  expect(refreshSignal?.aborted).toBe(false)
+  const [aborted, live] = await results
+  expect(aborted.output).toMatchObject({ ok: false })
+  expect(live.output).toMatchObject({ ok: true })
+  const next = wait(), last = new AbortController(), done = start(last.signal)
+  await next
+  last.abort()
+  expect(refreshSignal?.aborted).toBe(true)
+  expect((await done).output).toMatchObject({ ok: false })
+  expect(f.refreshes()).toBe(1)
+})
+
+test("concurrent status yields, shares only pending scans and checks health on the requested live page", async () => {
+  const f = fixture()
+  const paths = [f.main, f.worktree("a"), f.worktree("b")].sort()
+  const trace = join(f.root, "status.trace"), previous = process.env.GIT_TRACE
+  process.env.GIT_TRACE = trace
+  const scans = () => readFileSync(trace, "utf8").match(/git status --porcelain/g)?.length ?? 0
+  try {
+    let tick = false
+    const timer = setTimeout(() => { tick = true }, 0)
+    const results = await Promise.all(Array.from({ length: 3 }, () => f.call("status", { includeHealth: true })))
+    clearTimeout(timer)
+    expect(tick).toBe(true)
+    expect(results.every(r => r.ok)).toBe(true)
+    expect(f.refreshes()).toBe(1)
+    expect(scans()).toBe(3)
+    const first = await f.call("status", { includeHealth: true, limit: 1 })
+    expect(first.items).toMatchObject([{ type: "repository", baseline: { dirtyCount: 0 } }])
+    expect(scans()).toBe(4)
+    writeFileSync(join(paths[0], "late"), "change")
+    const second = await f.call("status", { includeHealth: true, limit: 1, cursor: first.nextCursor })
+    expect(second.items).toMatchObject([{ type: "worktree", dirtyCount: 1, path: paths[0] }])
+    expect(scans()).toBe(5)
+    const filtered = await f.call("status", { dirtyOnly: true, includeHealth: true, query: "no-match" })
+    expect(filtered.items).toEqual([])
+    expect(scans()).toBe(5)
+  } finally {
+    if (previous === undefined) delete process.env.GIT_TRACE
+    else process.env.GIT_TRACE = previous
+  }
+}, 15000)
+
+test("pending status never bypasses another caller's permission checks or survives failed refresh", async () => {
+  const f = fixture()
+  const status = f.tools.find(tool => tool.name === "status")!
+  f.sessions.set("other", f.sessions.get("owner")!)
+  f.host.rules = async id => [{ action: "*", resource: "*", effect: id === "owner" ? "allow" : "deny" }]
+  const [allowed, blocked] = await Promise.all([
+    f.call("status", { repo }),
+    status.execute({ repo }, { sessionID: "other", agent: "build" } as ToolContext),
+  ])
+  expect(allowed.ok).toBe(true)
+  expect(blocked.output).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } })
+  f.host.listStatus = "unavailable"
+  expect((await f.call("status", { repo })).error?.code).toBe("REFERENCES_UNAVAILABLE")
+  f.host.listStatus = "ok"
+  expect((await f.call("status", { repo })).ok).toBe(true)
+}, 15000)
+
 test("strict schemas reject extra selectors, invalid paths, branches, bases and limits", () => {
   for (const input of [{ repo, branch: "main" }, { repo, branch: "task/new", extra: true }, { repo, branch: "task/new", baseRef: "HEAD~1" },
     { repo: { ...repo, self: true }, branch: "task/new" }, { repo, branch: "task/new", slug: "../bad" }]) expect(homerepoCreateSchema.safeParse(input).success).toBe(false)
