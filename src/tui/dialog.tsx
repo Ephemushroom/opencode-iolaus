@@ -28,6 +28,8 @@ export function DagDialog(props: {
   readonly nodeID?: string
   readonly initialDetailOpen?: boolean
   readonly onBack?: () => void
+  readonly backLabel?: string
+  readonly backAction?: string
 }) {
   const context = usePlugin()
   const pixel = pixelCapsuleSupport(context.renderer)
@@ -71,7 +73,7 @@ export function DagDialog(props: {
   const close = () => context.ui.dialog.clear()
   const actions = useDialogActions({
     context, sessionID: props.sessionID, runID: props.runID, run, current, detailOpen, rpc, target, refresh,
-    renderDialog: (runID, nodeID, openDetail) => <DagDialog sessionID={props.sessionID} runID={runID} nodeID={nodeID} initialDetailOpen={openDetail} onBack={props.onBack} />,
+    renderDialog: (runID, nodeID, openDetail) => <DagDialog sessionID={props.sessionID} runID={runID} nodeID={nodeID} initialDetailOpen={openDetail} onBack={props.onBack} backLabel={props.backLabel} backAction={props.backAction} />,
   })
   const { busy, open, waiting, answerable, hasPendingPrompt, hasSession, cancellable, decide, replyToQuestion, handleHostPrompt } = actions
 
@@ -166,7 +168,7 @@ export function DagDialog(props: {
     if (waiting()) parts.push(approvalHint)
     if (cancellable()) parts.push({ keys: ["c"], action: "cancel", priority: 3 })
     const page = detailOpen() && layout().mode === "page"
-    if (page || props.onBack) parts.push({ keys: ["Bksp"], aliases: [["h"], ["←"]], action: page ? "graph" : "list", priority: 2 })
+    if (page || props.onBack) parts.push({ keys: ["Bksp"], aliases: [["h"], ["←"]], action: page ? "graph" : props.backAction ?? "list", priority: 2 })
     parts.push(pageHint())
     return parts
   }
@@ -177,7 +179,7 @@ export function DagDialog(props: {
       onSizeChange={function () { setContentWidth(Math.max(0, this.width - 2)) }}>
       <box flexDirection="row" justifyContent="space-between" width="100%">
         <Show when={props.onBack} fallback={<box />}>
-          <AllFlowsBack context={context} theme={theme()} onBack={() => props.onBack?.()} />
+          <AllFlowsBack context={context} theme={theme()} label={props.backLabel} onBack={() => props.onBack?.()} />
         </Show>
         <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
       </box>

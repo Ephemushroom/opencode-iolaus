@@ -15,7 +15,8 @@
 | Request | Guidance |
 | --- | --- |
 | Ordinary Sisyphus | Own the result. Choose direct work, a native child or Flow by dependency and risk. Show only available specialists; an example requiring unavailable lanes is omitted. |
-| `ulw`, `/ultrawork`, `/team`, `ulw plan`, `/hyperplan` | Coordinate the specified template once. Respect leading tier/review options, ask for missing input, and explain unavailable capabilities or a failed switch. Do not substitute direct implementation. |
+| `ulw`, `/ultrawork`, `ulw plan`, `/hyperplan` | Coordinate the specified template once. Respect leading tier/review options, ask for missing input, and explain unavailable capabilities or a failed switch. Do not substitute direct implementation. |
+| `/team` | The owner coordinates named members with `team_lead`. Start one board and inspect it on subsequent turns; only a live enrolled child may use `team_member`. The separate `team` Flow template still delivers branches. |
 | `mass-ulw` | Author one run per phase. Verify the previous result and carry evidence across runs; input bindings are local to a run. |
 | Active owner | Inspect the committed result. Show gate, question, steering, review and recovery details when applicable. Never decide a user gate. Observed native calls are not scheduled runs. |
 | Native or scheduled worker | Complete only the assignment. A scheduled worker gets the child question contract, not the parent's mode. Pending questions, handoffs and directory drift stop the turn. |

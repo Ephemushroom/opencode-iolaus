@@ -548,7 +548,13 @@ test("steering rechecks live owner permissions and sticky planning roles instead
       await expect(Effect.runPromise(admitSteering(host as never, state, "owner", node))).rejects.toThrow("delegation permission")
     }
     permission = "allow"
+    state.save("role", "owner", { role: "orchestrator", plan: "historical" })
+    await expect(Effect.runPromise(admitSteering(host as never, state, "owner", node))).rejects.toThrow("Atlas")
+    await Effect.runPromise(admitSteering(host as never, state, "owner", node, true))
+    state.save("role", "owner", { role: "ticket", plan: "historical" })
+    await expect(Effect.runPromise(admitSteering(host as never, state, "owner", node, true))).rejects.toThrow("Atlas")
     state.save("role", "owner", { role: "planning" })
+    await expect(Effect.runPromise(admitSteering(host as never, state, "owner", node, true))).rejects.toThrow("Planning sessions")
     await expect(Effect.runPromise(admitSteering(host as never, state, "owner", node))).rejects.toThrow("Planning sessions")
   } finally { state.close() }
 })

@@ -48,6 +48,10 @@ export function openDatabase(path: string): Database {
       session_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       node_id TEXT NOT NULL, token TEXT NOT NULL, review INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS dag_managed_stops (
+      run_id TEXT PRIMARY KEY REFERENCES dag_runs(run_id) ON DELETE CASCADE, generation INTEGER NOT NULL,
+      phase TEXT NOT NULL CHECK (phase IN ('pending','failed','unconfirmed','stopped')), failed_json TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS dag_node_recovery (
       run_id TEXT NOT NULL REFERENCES dag_runs(run_id) ON DELETE CASCADE,
       node_id TEXT NOT NULL, value_json TEXT NOT NULL, PRIMARY KEY (run_id, node_id)

@@ -111,11 +111,13 @@ export function RunListRow(props: {
   </box>
 }
 
-export function AllFlowsBack(props: { readonly context: Context; readonly theme: DagTheme; readonly onBack: () => void }) {
+export function AllFlowsBack(props: { readonly context: Context; readonly theme: DagTheme; readonly onBack: () => void; readonly label?: string }) {
   const rounded = roundedCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
+  const label = () => props.label ?? "All flows"
+  const width = () => props.label ? measureCellWidth(label(), props.context.renderer) + 4 : 13
   const colors = () => detailChipColors(props.theme, props.context.themeMode, hovered() ? "collapseHover" : "close")
-  return <Capsule icon="‹" text="All flows" rounded={rounded()} width={13} surface={props.theme.background?.base} {...colors()}
+  return <Capsule icon="‹" text={label()} rounded={rounded()} width={width()} surface={props.theme.background?.base} {...colors()}
     onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
     onMouseUp={(event) => { if (event.button === 0) props.onBack() }} />
 }

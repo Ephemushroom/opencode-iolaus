@@ -13,6 +13,7 @@ import { normalizedModel } from "./rescue"
 import { buildHomeRepoView, unbindHomeRepoBinding, type HomeRepoViewOptions } from "../homerepo/view"
 import { canonicalTargetPath, realpathStrict } from "../shared/paths"
 import type { HomeRepoStore } from "../state/home-repo-store"
+import type { TeamView } from "../team/types"
 
 const SETTLED_RUN: readonly DagRunStatus[] = ["completed", "failed", "cancelled", "interrupted"]
 const IN_FLIGHT: readonly DagNodeStatus[] = ["ready", "starting", "running", "cancel_requested", "waiting_input"]
@@ -138,6 +139,7 @@ function runView(run: DagRunRecord, nodes: NodeView[]): RunView {
     status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt,
     ...(run.definition.observed ? { observed: true } : {}),
     ...(run.definition.observedBatch ? { observedBatch: run.definition.observedBatch } : {}),
+    ...(run.definition.managed ? { managed: true } : {}),
     ...(run.definition.loop ? { reviewRounds: run.definition.loop.maxRounds } : {}),
     ...(run.definition.directory ? { directory: run.definition.directory } : {}),
     ...(run.definition.reference === undefined ? {} : { reference: run.definition.reference }),
@@ -236,7 +238,34 @@ export function dagListView(controller: DagController, sessionID: string, cursor
   })
 }
 
-export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions) {
+function projectTeamView(view: TeamView): TeamView {
+  return {
+    id: view.id,
+    goal: view.goal,
+    status: view.status,
+    members: view.members.map(({ id, agent }) => ({ id, agent })),
+    tasks: view.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      ...(task.assignee !== undefined ? { assignee: task.assignee } : {}),
+      ...(task.dependsOn !== undefined ? { dependsOn: [...task.dependsOn] } : {}),
+      ...(task.owner !== undefined ? { owner: task.owner } : {}),
+      ...(task.report !== undefined ? { report: task.report } : {}),
+      ...(task.interrupted === true ? { interrupted: true as const } : {}),
+      ...(task.runID !== undefined ? { runID: task.runID } : {}),
+      ...(task.attempt !== undefined ? { attempt: task.attempt } : {}),
+    })),
+    messages: view.messages.map(({ from, to, text, at }) => ({ from, to, text, at })),
+    runs: view.runs.map((run) => ({
+      runID: run.runID,
+      status: run.status,
+      members: run.members.map(({ id, status }) => ({ id, status })),
+    })),
+  }
+}
+
+export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string) => TeamView | undefined) {
   const home = homeRepo ?? { homeRoot: ".", enabled: false }
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
     snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
@@ -263,6 +292,10 @@ export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session"
       return view
     }),
     list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, homeRepo),
+    team: ({ sessionID }) => Effect.sync(() => {
+      const view = team?.(sessionID)
+      return view ? { team: projectTeamView(view) } : {}
+    }),
     homeRepo: ({ includeDirty, preview, cachedRegistry }) => buildHomeRepoView({ ...home, includeDirty, preview, cachedRegistry }),
     homeRepoUnbind: (input, call) => Effect.gen(function* () {
       if (!home.enabled || !home.store) return yield* Effect.fail(new Error("home_repo_disabled: Home Repo bindings are unavailable"))

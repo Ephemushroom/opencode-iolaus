@@ -24,6 +24,7 @@ function identityFor(session: SessionApi, sessionID: string) {
 
 export interface FlowChildContext {
   readonly scheduledChild: boolean
+  readonly teamMember?: boolean
   readonly canEscalate?: boolean
   readonly review?: boolean
   readonly askAvailable: boolean
@@ -52,6 +53,7 @@ export function flowChildContext(controller: DagController, session: SessionApi 
     const drainingQuestion = child.node.question?.phase === "open" || !delivered
     if (drainingQuestion) for (const tool of Object.keys(event.tools)) delete event.tools[tool]
     return { scheduledChild: true, askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion,
+      ...(child.run.definition.managed ? { teamMember: true } : {}),
       ...(child.canEscalate && !drainingQuestion ? { canEscalate: true } : {}),
       ...(child.node.definition.review || child.run.definition.loop?.review === identity.nodeID ? { review: true } : {}) }
   })

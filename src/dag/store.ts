@@ -4,7 +4,7 @@ import { databasePath, openDatabase } from "../state/database"
 import { HomeRepoStore } from "../state/home-repo-store"
 import { canonicalProject } from "../shared/paths"
 import { canonicalJson } from "./canonical-json"
-import type { DagAction, DagBasePin, DagDefinition, DagEvent, DagNodeRecord, DagNotice, DagPlanTargets, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
+import type { DagAction, DagBasePin, DagDefinition, DagEvent, DagExecutionRef, DagNodeRecord, DagNotice, DagPlanTargets, DagQuestion, DagRunRecord, DagSteerRequest, DagTurnIdentity, JsonValue, PlanTargetManifest } from "./types"
 import { noticeFor } from "./notices"
 import { isReviewRole } from "./loop"
 
@@ -26,6 +26,8 @@ export function sameRunRevision(left: PersistedRun, right: PersistedRun): boolea
 }
 export class DagWriteConflict extends Error {}
 export type QuestionMutation = { readonly next: DagQuestion; readonly previous?: DagQuestion }
+/** Internal synchronous enrollment in the run creation transaction, before any child can start. */
+export type RunEnrollment = (db: Database, run: DagRunRecord, project: string) => void
 type QuestionRow = {
   question_id: string; run_id: string; node_id: string; generation: number; fingerprint: string; attempt: number; token: string;
   session_id: string; agent: string; model: string; asking_message_id: string; call_id: string; question: string; created_at: number;
@@ -87,7 +89,7 @@ export class DagStore {
 
   reconcileClaims(): void { this.home.reconcileClaims() }
 
-  createRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], notices = false, planTargets?: DagPlanTargets): readonly DagEvent[] {
+  createRun(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[] = [], notices = false, planTargets?: DagPlanTargets, enroll?: RunEnrollment): readonly DagEvent[] {
     const committed = this.transaction(() => {
       this.db.run("INSERT INTO dag_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [run.runID, this.project, run.ownerSessionID, run.name, canonicalJson(run.definition), run.fingerprint, run.generation, run.status, run.createdAt, run.updatedAt])
       if (run.authorizedPlan && run.authorizedAtlasNodes) this.db.run("INSERT INTO dag_authorizations VALUES (?, ?, ?)", [run.runID, run.authorizedPlan, canonicalJson(run.authorizedAtlasNodes)])
@@ -99,6 +101,7 @@ export class DagStore {
         }
       }
       for (const node of run.nodes) this.writeNode(run.runID, node, run.definition.directory ?? this.project)
+      enroll?.(this.db, run, this.project)
       return this.writeEvents(run, events, notices)
     })
     ;(run as PersistedRun)[BASE_REVISION] = 0
@@ -151,6 +154,10 @@ export class DagStore {
   private writeEvents(run: DagRunRecord, events: readonly Omit<DagEvent, "eventID" | "sequence">[], notices: boolean, question?: DagQuestion): DagEvent[] {
     return events.map((event) => {
       if (event.runID !== run.runID) throw new Error("Event belongs to a different DAG run")
+      // Cancellation revokes membership immediately, but is not a receipt for the host interrupts.
+      if (event.type === "run.cancelled" && run.definition.managed) {
+        this.db.run("INSERT INTO dag_managed_stops (run_id, generation, phase, failed_json) VALUES (?, ?, 'pending', '[]')", [run.runID, run.generation])
+      }
       // Keep the latest dispatch, not a policy decision. The previous node can still
       // retain this session after handoff, or disappear on retry before its first turn.
       if (event.type === "node.started" && !run.definition.observed) {
@@ -172,6 +179,37 @@ export class DagStore {
 
   ownerProject(runID: string): string | undefined {
     return this.db.query<{ project: string }, [string]>("SELECT project FROM dag_runs WHERE run_id = ?").get(runID)?.project
+  }
+
+  /** Only an explicit failure can be retried. Never steal a pending stop: its caller may still interrupt the session. */
+  claimFailedStops(run: DagRunRecord) {
+    return this.transaction(() => {
+      const row = this.db.query<{ failed_json: string }, [string, number, string, string]>(`
+        SELECT s.failed_json FROM dag_managed_stops s JOIN dag_runs r ON r.run_id=s.run_id AND r.generation=s.generation
+        WHERE s.run_id=? AND s.generation=? AND s.phase='failed' AND r.project=? AND r.owner_session_id=? AND r.status='cancelled'
+      `).get(run.runID, run.generation, this.project, run.ownerSessionID)
+      if (!row) return
+      const refs = parse<DagExecutionRef[]>(row.failed_json).map(ref => {
+        const node = run.nodes.find(n => n.definition.id === ref.nodeID)
+        if (node?.status !== "cancelled" || !ref.identity?.token || !ref.directory || ref.attempt !== node.attempt ||
+          node.runtime?.identity.token !== ref.identity.token || canonicalJson(node.execution) !== canonicalJson(ref) ||
+          !this.db.query("SELECT 1 FROM dag_session_dispatches WHERE session_id=? AND run_id=? AND node_id=? AND token=?")
+            .get(ref.sessionID, run.runID, ref.nodeID, ref.identity.token)) throw new Error("Cannot confirm the cancelled team execution for stop recovery")
+        return { node, ref }
+      })
+      if (!refs.length) throw new Error("Missing failed team stop targets")
+      this.db.run("UPDATE dag_managed_stops SET phase='pending' WHERE run_id=?", [run.runID])
+      return refs
+    })
+  }
+
+  finishManagedStop(run: DagRunRecord, failed: readonly DagExecutionRef[], unconfirmed: boolean): void {
+    const phase = unconfirmed ? "unconfirmed" : failed.length ? "failed" : "stopped"
+    const result = this.db.run(`UPDATE dag_managed_stops SET phase=?, failed_json=? WHERE run_id=? AND generation=? AND phase='pending'
+      AND EXISTS (SELECT 1 FROM dag_runs r WHERE r.run_id=dag_managed_stops.run_id AND r.generation=dag_managed_stops.generation
+        AND r.project=? AND r.owner_session_id=? AND r.status='cancelled')`,
+      [phase, canonicalJson(failed), run.runID, run.generation, this.project, run.ownerSessionID])
+    if (result.changes !== 1) throw new Error("Team stop reservation changed before confirmation")
   }
 
   /** A dispatch belongs to the owner or to the session's actual checkout. Never return prompts or results. */

@@ -509,9 +509,14 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   cleanup-eligible; multi-repository shipping defers their removal to `cleanup` after all ships finish. Live QA:
   `node script/qa-start-work-home-repo.mjs`, receipts in timestamped
   `*-start-work-home-repo/` folders and `.iolaus/evidence/start-work-targets/` (real host, mocked remote delivery).
-- `team` is a DAG template and mode: split (lead) → `member<n>` worktree nodes
-  → `integrate` in its own worktree → judge review → accept gate. The OMO
-  `team_*` mode prompt is replaced by `TEAM_DAG_MODE_PROMPT`.
+- `/team` keeps the owner as lead across waves. `src/team/board.ts` owns claim and dependency rules;
+  `store.ts` enrolls waves inside the Flow creation transaction and checks live member identity under the claim lock.
+  Managed runs use `team_lead` dispatch or targeted wake after settlement, not retry/amend. Mail is data, never authority.
+  Only the immediate prior successful shared-checkout wave may supply a member session (`dag/managed-reuse.ts`).
+  Check turn proof and input revision before mutating a claim. A cancelled run alone is not a stop receipt:
+  `dag_managed_stops` fences new work and closure until the member sessions have stopped.
+  `node script/qa-team.mjs .iolaus/evidence/team-coordination/<fresh-case> [--worktrees]` exercises the host.
+  The separate `team` DAG template retains split → parallel member branches → integrate → review → accept.
 - `src/state/session-state.ts` keeps one session instruction entry, key `iolaus.state`
   (`session.instructions.entry.put/remove`): goal, role and unfinished owned runs
   with open nodes. It refreshes on every role/goal save (`SessionStateStore.onSave`)
@@ -791,7 +796,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   open until that round grows, so a rejected review is repaired instead of
   completing the flow. `hyperplan` fans `members` (default the
   four category lanes) through analyse → cross-attack → defend, then Metis
-  distills, Prometheus plans, Momus reviews, gate. `team` runs its template. `opencode run "/<mode> ..."` resolves the command client-side, so
+  distills, Prometheus plans, Momus reviews, gate. `opencode run "/<mode> ..."` resolves the command client-side, so
   the command's `execute` (and `iolaus.mode.dispatched`) is not involved; the
   context hook is what makes the mode a DAG.
   `parseUltraworkDirective` in `mode-dag.ts` parses leading options for that hook:
