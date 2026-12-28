@@ -8,12 +8,13 @@ import { canonicalTargetPath } from "../shared/paths"
 import type { DagReference } from "../dag/directory"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { trace } from "../shared/trace"
-import { inspectRepository } from "./git"
+import { mapGitReads, observeRepository, withGitReads } from "./git"
 
 export interface HomeSnapshot {
   readonly refs: readonly DagReference[]
   readonly repositories: HomeRepoConfig["repositories"]
   readonly shadowed: boolean
+  readonly observations?: ReadonlyMap<string, Awaited<ReturnType<typeof observeRepository>>>
 }
 
 export class HomePolicyError extends Error {}
@@ -61,17 +62,22 @@ export function registerHomeRepoSync(
       const result = yield* references.list().pipe(Effect.mapError((cause) => new Error("Live references unavailable", { cause })))
       return result.data.map((entry) => ({ name: entry.name, path: String(entry.path), source: { type: entry.source.type } }))
     })
-    const snapshot = (mode: "refresh" | "read" | "self") => mutex.withPermit(Effect.gen(function* () {
+    const load = (mode: "refresh" | "read" | "self") => Effect.gen(function* () {
       const persist = mode === "refresh"
       const refs = mode === "self" && !lstatSync(join(root, "iolaus.json"), { throwIfNoEntry: false }) ? [] : yield* read()
-      const result = yield* Effect.try({ try: () => {
+      const result = yield* Effect.tryPromise({ try: async signal => {
         const { config, shadowed, local } = resolve(refs)
         const { repositories } = config
         if (persist) {
-          const cache = new Map<string, ReturnType<typeof inspectRepository>>()
+          const paths = new Set([
+            ...refs.filter(ref => ref.source.type === "local").map(ref => canonicalTargetPath(ref.path)),
+            ...repositories.filter(repo => canonicalTargetPath(repo.homeRoot) === root).map(repo => canonicalTargetPath(repo.repoRoot)),
+          ])
+          const cache = new Map(await withGitReads(signal, false, () => mapGitReads([...paths], async path => [path, await observeRepository(path)] as const)))
+          signal.throwIfAborted()
           const inspect = (path: string) => {
             const key = canonicalTargetPath(path)
-            if (!cache.has(key)) cache.set(key, inspectRepository(key))
+            if (!cache.has(key)) throw new Error("Repository path changed during reference refresh")
             return cache.get(key)
           }
           if (local) {
@@ -83,6 +89,7 @@ export function registerHomeRepoSync(
             }
           }
           store.syncReferences(root, refs, repositories, inspect)
+          return { refs, repositories, shadowed, observations: cache }
         }
         return { refs, repositories, shadowed }
       }, catch: (cause) => cause instanceof HomePolicyError ? cause : new Error("Home Repo synchronization failed", { cause }) })
@@ -102,7 +109,8 @@ export function registerHomeRepoSync(
       }
       emit("iolaus.home_repo.unavailable")
       return Effect.fail(new Error("Live references unavailable", { cause }))
-    })))
+    }))
+    const snapshot = (mode: "refresh" | "read" | "self") => mode === "refresh" ? mutex.withPermit(load(mode)) : load(mode)
     const refresh = () => snapshot("refresh").pipe(Effect.map(result => result.refs))
     const safely = () => refresh().pipe(Effect.catch(() => Effect.void))
     if (ctx.event) yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["reference.updated"] }), safely).pipe(

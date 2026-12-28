@@ -350,6 +350,7 @@ await tools.flow.start({
 内置 Code Mode 命名空间 `tools.homerepo` 在启用且宿主引用注册表可用时提供。仓库身份、本地引用、任务绑定、worktree 集合、基线验证和创建凭证持久化至 `IOLAUS_HOME/iolaus.db`。写入引用仓库前优先使用 `tools.homerepo.status` / `tools.homerepo.resolve`，也可检查 `git -C <ref> worktree list` 和计划上下文。仓库通过 `{ reference: "alias" }` 或 `{ self: true }` 选择；绑定范围为 `{ task: "slug" }`、`{ session: true }` 或 `{ plan: "slug" }`，其中计划绑定要求有效的 Home Repo 计划。手动绑定不覆盖显式 Flow 目标或 `/start-work` 工单选择器。
 
 - `status` 返回仓库、worktree、绑定及活跃 `worktree_set` 记录组成的有界 `items` 页，后续页通过 `nextCursor` 获取，翻页时保持过滤条件不变。各页是实时观察而非冻结快照；传入 `includeHealth: true` 可获取生产分支偏移、脏文件计数与 Worktrunk 就绪态；单独传入 `dirtyOnly: true` 仅过滤脏检出目录，不包含基线偏移与 Worktrunk 健康信息（除非同时传 `includeHealth: true`）；`tag` 按配置的仓库标签过滤。绑定记录始终包含 `stale`。
+  查单仓用 `status({ repo: { reference: "api" }, includeHealth: true })`，也可以简写为 `status({ reference: "api", includeHealth: true })`，两种选择器不能混用。Git 检查异步执行，访问范围相同的并发同参数请求共享正在进行的扫描。每页重新核实仓库和工作树身份，只对本页记录计算健康信息；`dirtyOnly` 需要在分页前检查脏文件数以确定匹配项。
 - `resolve` 按分支、绝对检出路径或绑定选择器解析目标；缺失、有歧义或陈旧的目标会失败，不会悄悄改选其他目录。
 - `create` 要求主题分支（如 `task/fix`），依次使用显式 `baseRef`、配置的 `origin/<prodBranch>` 或无歧义的 origin 默认分支，不隐式采用当前 `HEAD`。仅 `fetch: true` 会先获取 origin。可选 `slug` 指定 `containerDir` 下的目录名；否则由分支转小写、斜杠替换为连字符并截取至 64 字符。传入 `hydrate: false` 可跳过单次 Worktrunk 加速。预留及未确认的创建记录保留在 `iolaus.db`。
 - `create_set` 为单个 `task` 按 `repos`（1–16 个）和/或配置的 `tag` 协同创建同级 worktree，并在 `includeDependents: true` 时沿反向 `dependsOn` 边自动扩展依赖方。它会在加速前原子激活任务绑定，并返回可直接传给 Flow 节点的 `flowTargets`（每项含 `directory`，匹配本地引用时附带 `reference`；传入 Flow 时省略 `worktree: true`）。创建失败时仅回滚经核实未改动的成员并报告 `unresolved` 路径。

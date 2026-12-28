@@ -25,10 +25,12 @@ export const bindSelector = z.union([z.strictObject({ branch: branchSelect }), z
 export const selector = z.union([z.strictObject({ branch: branchSelect }), z.strictObject({ path: absPath }), z.strictObject({ binding: scope })])
 
 export const homerepoStatusSchema = z.strictObject({
-  repo: repo.optional(), query: z.string().min(1).max(128).optional(), dirtyOnly: z.boolean().optional(),
+  // OpenCode repairs unknown fields before execute. Declare the shorthand so it cannot become an unscoped scan.
+  repo: repo.optional(), reference: alias.optional(), query: z.string().min(1).max(128).optional(), dirtyOnly: z.boolean().optional(),
   includeHealth: z.boolean().default(false), tag: tagSlug.optional(),
   limit: z.number().int().min(1).max(200).optional(), cursor: z.string().min(1).max(512).optional(),
-})
+}).refine(input => !input.repo || !input.reference, "Specify repo or reference, not both")
+  .transform(({ reference, repo, limit = 50, ...input }) => ({ repo: reference ? { reference } : repo, limit, ...input }))
 export const homerepoResolveSchema = z.strictObject({ repo, selector })
 export const homerepoRefreshSchema = z.strictObject({ repo })
 export const homerepoCreateSchema = z.strictObject({ repo, branch: branchCreate, slug: slug.optional(), baseRef: baseRef.optional(), fetch: z.boolean().optional(), hydrate: z.boolean().optional() })

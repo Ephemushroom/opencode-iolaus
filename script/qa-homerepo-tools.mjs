@@ -9,6 +9,7 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
+const statusAsync = process.argv[3] === "--status-async"
 const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/homerepo-tools"))
 assert.ok(evidence.startsWith(join(root, ".iolaus/evidence/")))
 assert.ok(!existsSync(evidence), "Use a fresh evidence directory")
@@ -56,7 +57,12 @@ const mock = http.createServer(async (request, response) => {
     const outputs = (body.input ?? []).filter((item) => ["function_call_output", "custom_tool_call_output"].includes(item.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output))
     const first = marker === "handoff" ? !requests.some(r => r.marker === marker && r.call) : !outputs.length
     const call = marker && code[marker] && first && body.tools?.length ? { name: "execute", args: { code: code[marker] } } : undefined
-    requests.push({ marker, outputs, call: call?.name })
+    // Exclude the location's initial reference synchronization, which occurs before the model turn.
+    if (statusAsync && marker === "alias" && call) {
+      await until(() => readFileSync(join(evidence, "trace.ndjson"), "utf8").includes('"iolaus.home_repo.synced","count":3'), "initial reference sync", 5000)
+      writeFileSync(join(sandbox, "git-cwds"), "")
+    }
+    requests.push({ marker, outputs, call: call?.name, ...(statusAsync ? { at: Date.now() } : {}) })
     assert.ok(requests.length < 50)
     const id = `qa_${requests.length}`
     const send = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -76,11 +82,126 @@ const mock = http.createServer(async (request, response) => {
     response.end("data: [DONE]\n\n")
   } catch (error) { errors.push(String(error)); response.writeHead(500).end(String(error)) }
 })
+function prepareStatus(env, references, git) {
+  // Ten waves of slow local reads exceed the 45s watchdog. Leave one slot for a scoped request.
+  for (let i = 1; i <= 28; i++) git("worktree", "add", "--detach", join(sandbox, `tree-${i}`), "HEAD")
+  const bin = join(sandbox, "bin")
+  mkdirSync(bin)
+  env.QA_GIT = execFileSync("/bin/sh", ["-c", "command -v git"], { env, encoding: "utf8" }).trim()
+  assert.ok(env.QA_GIT.startsWith("/"))
+  writeFileSync(join(bin, "git"), `#!/bin/sh
+echo "$PWD" >> "$TMPDIR/git-cwds"
+if [ "$1 $2 $3" = "--no-optional-locks status --porcelain=v1" ]; then
+  echo "$PWD" >> "$TMPDIR/scans"
+  case "$PWD" in "$TMPDIR/repo"|"$TMPDIR"/tree-*) sleep 5 ;; esac
+fi
+exec "$QA_GIT" "$@"
+`, { mode: 0o755 })
+  env.PATH = `${bin}:${env.PATH}`
+  code.alias = `search({namespace:"homerepo"});
+    const r = await tools.homerepo.status({reference:"second",includeHealth:true});
+    const root = ${JSON.stringify(references.second.path)};
+    if (!r.ok || r.nextCursor || r.items.length !== 2 || !r.items.every(i => i.reference === "second") ||
+        !r.items.some(i => i.type === "repository" && i.mainRoot === root && i.baseline?.dirtyCount === 0) ||
+        !r.items.some(i => i.type === "worktree" && i.path === root && i.dirtyCount === 0)) throw Error(JSON.stringify(r));
+    return "QA_PASS_alias";`
+  code.load = `search({namespace:"homerepo"});
+    const results = await Promise.all([{}, {limit:50}, {}].map(page => tools.homerepo.status({includeHealth:true,...page})));
+    for (const r of results) {
+      if (!r.ok || r.nextCursor || !["repo","second","decoy"].every(ref => r.items.some(i => i.type === "repository" && i.reference === ref && i.baseline?.dirtyCount === 0)) ||
+          r.items.filter(i => i.type === "worktree" && i.reference === "repo" && i.dirtyCount === 0).length !== 29) throw Error(JSON.stringify(r));
+    }
+    return "QA_PASS_load";`
+  code.during = code.alias.replace('reference:"second"', 'repo:{reference:"second"}').replace("QA_PASS_alias", "QA_PASS_during")
+}
+
+async function probeStatus(api, base, password) {
+  const run = async (name) => {
+    const session = (await api("POST", "/api/session", { agent: "build", location: { directory: project } })).data.id
+    await api("POST", `/api/session/${session}/prompt`, { text: `QA:${name}`, delivery: "queue" })
+    await api("POST", `/api/experimental/session/${session}/wait`)
+    const outputs = requests.filter(r => r.marker === name).flatMap(r => r.outputs)
+    assert.ok(outputs.some(o => o.includes(`QA_PASS_${name}`)), JSON.stringify(outputs))
+  }
+  const scans = join(sandbox, "scans")
+  const gitCwds = join(sandbox, "git-cwds")
+  writeFileSync(scans, "")
+  writeFileSync(gitCwds, "")
+  await run("alias")
+  assert.deepEqual(readFileSync(scans, "utf8").trim().split("\n"), [join(sandbox, "second")])
+  const touched = new Set(readFileSync(gitCwds, "utf8").trim().split("\n").filter(path => path !== project))
+  assert.deepEqual([...touched], [join(sandbox, "second")])
+  checks.push({ name: "reference:second health scans only second", verdict: "PASS" })
+  writeFileSync(scans, "")
+  const controller = new AbortController(), beats = [], samples = []
+  const result = { name: "three parallel health scans", verdict: "FAIL", pid: server.pid }
+  checks.push(result)
+  let streamError, stream, done = false
+  try {
+    const events = await fetch(new URL("/api/event", base), { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(70000)]),
+      headers: { accept: "text/event-stream", authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}` } })
+    assert.ok(events.ok && events.headers.get("content-type")?.includes("text/event-stream"), `SSE: ${events.status}`)
+    stream = (async () => {
+      let buffer = ""
+      for await (const chunk of events.body) {
+        const frames = (buffer + Buffer.from(chunk).toString()).split(/\r?\n\r?\n/)
+        buffer = frames.pop()
+        for (const frame of frames) if (/^(?:event:\s*heartbeat|:\s*(?:heartbeat|keep-alive|ping)?\s*$)|"type"\s*:\s*"(?:server\.)?heartbeat"/im.test(frame)) beats.push(Date.now())
+      }
+      throw Error("SSE closed early")
+    })().catch(error => { if (!controller.signal.aborted) streamError = error })
+    const verifyListener = () => {
+      const listener = execFileSync("lsof", ["-nP", "-a", "-p", String(server.pid), `-iTCP:${new URL(base).port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" })
+      assert.equal(listener.trim(), String(server.pid))
+    }
+    verifyListener()
+    const probe = async () => {
+      const start = Date.now()
+      const info = await api("GET", "/api/info")
+      const ms = Date.now() - start
+      assert.equal(server.exitCode, null)
+      assert.equal(server.signalCode, null)
+      const pid = info.data?.pid ?? info.pid
+      if (pid !== undefined) assert.equal(pid, server.pid)
+      samples.push({ start, ms })
+    }
+    await probe()
+    const load = run("load").finally(() => { done = true })
+    const monitor = (async () => { while (!done) { await probe(); await delay(250) } })()
+    const scoped = (async () => {
+      await until(() => readFileSync(scans, "utf8").includes(`${sandbox}/tree-`), "slow scan", 10000)
+      const started = Date.now()
+      await run("during")
+      result.scopedMs = Date.now() - started
+      assert.ok(!done && result.scopedMs < 5000, `Scoped read queued behind slow Git: ${result.scopedMs}ms`)
+    })()
+    const outcomes = await Promise.allSettled([load, monitor, scoped])
+    for (const outcome of outcomes) if (outcome.status === "rejected") throw outcome.reason
+    await probe()
+    verifyListener()
+    if (streamError) throw streamError
+    const paths = readFileSync(scans, "utf8").trim().split("\n")
+    const times = samples.map(s => s.ms).sort((a,b) => a-b)
+    const start = requests.find(r => r.marker === "load" && r.call).at
+    const end = requests.find(r => r.marker === "load" && r.outputs.some(o => o.includes("QA_PASS_load"))).at
+    Object.assign(result, { samples: samples.filter(s => s.start >= start && s.start <= end).length, maxMs: times.at(-1), p95Ms: times[Math.floor(times.length * .95)],
+      elapsedMs: end - start, heartbeats: beats.filter(t => t >= start && t <= end).length,
+      repoScans: paths.filter(p => p === repo).length })
+    assert.equal(result.repoScans, 1, "Identical concurrent calls should share one scan")
+    assert.equal(new Set(paths).size, 31)
+    assert.equal(paths.filter(path => path === join(sandbox, "second")).length, 2)
+    assert.equal(paths.length, 32)
+    assert.ok(result.elapsedMs >= 45000 && result.samples >= 120 && result.maxMs < 1500 && result.heartbeats >= 3, JSON.stringify(result))
+    result.verdict = "PASS"
+  } finally { controller.abort(); await stream }
+}
+
 let server, log = "", failure, version, exited
 const cleanup = { processGone: false, mockClosed: false, sandboxRemoved: false, hostConfigUnchanged: false }
 try {
   for (const path of [project, repo, home, join(config, "opencode"), iolaus]) mkdirSync(path, { recursive: true })
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    ...(statusAsync ? { env: { HOME: home, XDG_CONFIG_HOME: config, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1" } } : {}) }).trim()
   git("init", "-b", "main")
   writeFileSync(join(repo, "README.md"), "Live QA fixture\n")
   git("add", ".")
@@ -106,6 +227,7 @@ try {
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, TMPDIR: sandbox, IOLAUS_HOME: iolaus, IOLAUS_TRACE: join(evidence, "trace.ndjson"),
     XDG_CONFIG_HOME: config, XDG_DATA_HOME: join(sandbox, "data"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_STATE_HOME: join(sandbox, "state"),
     OPENCODE_TEST_HOME: home, OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
+  if (statusAsync) prepareStatus(env, references, git)
   version = execFileSync(binary, ["--version"], { cwd: project, env, encoding: "utf8" }).trim()
   server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: project, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
   exited = once(server, "exit")
@@ -120,6 +242,8 @@ try {
     assert.ok(response.ok, `${method} ${path}: ${response.status} ${text}`)
     return text ? JSON.parse(text) : undefined
   }
+  if (statusAsync) await probeStatus(api, base, password)
+  else {
   for (const decision of ["select", "dismiss", "denied"]) {
     const permissions = decision === "denied" ? [{ action: "external_directory", resource: "*", effect: "deny" }] : []
     const session = (await api("POST", "/api/session", { agent: "build", location: { directory: project }, permissions })).data.id
@@ -191,11 +315,12 @@ try {
   assert.ok(turns.some(r => r.outputs.some(o => o.includes("QA_PASS_handoff"))), JSON.stringify(turns))
   assert.equal(turns.length, 2)
   checks.push({ name: "Flow handoff: owner preview twice, edit, stale generation, cancel, identical verbose DAG before/after; memory plugin absent", verdict: "PASS", driverTurns: turns.length, extraModelCalls: 0 })
+  }
   const files = execFileSync("lsof", ["-Fn", "-p", String(server.pid)], { encoding: "utf8" })
   const databases = files.split("\n").filter((line) => /^n.*\.db(?:-(?:wal|shm))?$/.test(line)).map((line) => line.slice(1))
   assert.ok(databases.includes(join(iolaus, "iolaus.db")))
   assert.ok(databases.every((path) => path.startsWith(`${sandbox}/`)))
-  checks.push({ name: "production OID, untouched main checkout and isolated databases", verdict: "PASS", databases: databases.map((path) => path.replace(sandbox, "<sandbox>")) })
+  checks.push({ name: statusAsync ? "isolated databases" : "production OID, untouched main checkout and isolated databases", verdict: "PASS", databases: databases.map((path) => path.replace(sandbox, "<sandbox>")) })
   assert.deepEqual(errors, [])
 } catch (error) { failure = String(error.stack ?? error) }
 finally {
@@ -215,7 +340,7 @@ finally {
   writeFileSync(join(evidence, "server.log"), log.replace(/server password \S+/g, "server password <REDACTED>"))
 }
 if (!Object.values(cleanup).every(Boolean)) failure ??= "Isolation or cleanup failed"
-const receipt = { verdict: failure ? "FAIL" : "PASS", failure, version, binary, command: `node script/qa-homerepo-tools.mjs ${evidence}`, checks, errors, cleanup,
+const receipt = { verdict: failure ? "FAIL" : "PASS", failure, version, binary, command: `node script/qa-homerepo-tools.mjs ${evidence}${statusAsync ? " --status-async" : ""}`, checks, errors, cleanup,
   pluginSha256: hash(join(root, "dist/index.js")), limitations: ["Local mock provider drives real OpenCode Code Mode tools; no external provider or production repositories are used."] }
 writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipt, null, 2))
 console.log(JSON.stringify(receipt, null, 2))
