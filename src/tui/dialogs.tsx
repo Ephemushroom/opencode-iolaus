@@ -4,6 +4,8 @@ import { DagDialog } from "./dialog"
 import { HomeRepoDialog } from "./homerepo"
 import type { HomeRepoFilter } from "./homerepo-view"
 import { DagListDialog } from "./list"
+import { TeamDialog } from "./team"
+import type { TeamTaskFilter } from "./team-view"
 import type { RunListFilter } from "./view"
 
 export interface OpenDagListOptions {
@@ -15,6 +17,34 @@ export interface OpenDagListOptions {
 export interface OpenDagDialogOptions {
   readonly listFilter?: RunListFilter
   readonly listPageCount?: number
+  readonly backLabel?: string
+  readonly backAction?: string
+  readonly onBack?: () => void
+}
+
+export interface OpenTeamOptions {
+  readonly filter?: TeamTaskFilter
+  readonly selectedRunID?: string
+}
+
+export function openTeamDialog(context: Context, sessionID: string, options?: OpenTeamOptions) {
+  trace("iolaus.tui.team.open", { sessionID, filter: options?.filter ?? "all", selectedRunID: options?.selectedRunID })
+  context.ui.dialog.show(() => (
+    <TeamDialog
+      sessionID={sessionID}
+      initialFilter={options?.filter}
+      initialSelectedRunID={options?.selectedRunID}
+      onOpenRun={(runID, filter) => openDagDialog(context, sessionID, runID, undefined, {
+        backLabel: "Team",
+        backAction: "team",
+        onBack: () => {
+          const route = context.ui.router.current()
+          if (route.type !== "session" || route.sessionID !== sessionID) return
+          openTeamDialog(context, sessionID, { filter, selectedRunID: runID })
+        },
+      })}
+    />
+  ))
 }
 
 export interface OpenHomeRepoOptions {
@@ -61,8 +91,14 @@ export function openDagDialog(
       nodeID={nodeID}
       onBack={() => {
         trace("iolaus.tui.dialog.back", { sessionID, runID })
+        if (options?.onBack) {
+          options.onBack()
+          return
+        }
         openDagListDialog(context, sessionID, { selectedRunID: runID, filter: options?.listFilter, pageCount: options?.listPageCount })
       }}
+      backLabel={options?.backLabel}
+      backAction={options?.backAction}
     />
   ))
 }

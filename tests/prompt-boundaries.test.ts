@@ -12,7 +12,7 @@ import { bindNative, renderAgent } from "../src/prompts/render"
 import { resolvePromptModel } from "../src/prompts/routing/lanes"
 import type { RoleRecord } from "../src/roles/guard"
 
-const tools = ["read", "shell", "execute", "patch", "skill", "subagent", "flow_inspect", "flow_control", "get_goal", "update_goal"]
+const tools = ["read", "shell", "execute", "patch", "skill", "subagent", "flow_inspect", "flow_control", "get_goal", "update_goal", "team_lead"]
 const active = { scheduledChild: true, askAvailable: true, drainingQuestion: false }
 const ticket = { role: "ticket", plan: "cache" } as const
 const location = { directory: process.cwd() }
@@ -26,7 +26,7 @@ async function turn(lane: AgentName | CategoryName, input: {
   const name = agentName(lane)
   const session = { location, agent: lane, parentID: input.parent ? "parent" : undefined,
     metadata: input.node ? { iolaus_dag_run: "run", iolaus_dag_node: input.node } : {},
-    permissions: input.deny?.map(action => ({ action, resource: "*", effect: "deny" })) ?? [] }
+    permissions: [{ action: "subagent", resource: "*", effect: "allow" }, ...(input.deny?.map(action => ({ action, resource: "*", effect: "deny" })) ?? [])] }
   const system = [{ type: "text", text: name ? agentMarker(name) : categoryMarker(lane as CategoryName) }, { type: "text", text: "project" }]
   const [providerID, id] = (input.model ?? "proxy-codex/gpt-6.3-astra").split("/")
   const event = { sessionID: "owner", agent: lane, model: { providerID, id }, system,
@@ -49,7 +49,11 @@ async function turn(lane: AgentName | CategoryName, input: {
 test("T1: same Team request uses current authority, not owner-like metadata or tool names", async () => {
   const task = "/team FIXTURE_PRIVATE"
   const owner = await turn("sisyphus", { task, model: "openai/claude-opus-5-5" })
-  expect(owner.match(/<iolaus-mode-dag template="team">/g)).toHaveLength(1)
+  expect(owner.match(/<iolaus-mode-dag mode="team">/g)).toHaveLength(1)
+  expect(owner).toContain("Available member lanes (repeats allowed): explore, deep-low")
+  expect(await turn("sisyphus", { task, visible: ["team_lead", "flow_inspect", "flow_control"], role: { role: "orchestrator", plan: "old" } })).toContain("team_lead start")
+  expect(await turn("sisyphus", { task, role: ticket })).not.toContain("team_lead start")
+  expect(await turn("sisyphus", { task, deny: ["team_lead"] })).not.toContain("team_lead start")
   expect(owner).not.toMatch(/FIXTURE_PRIVATE|<completion>|<Iolaus_Flow>|<iolaus-delegation-routing>|Use `patch`/)
   for (const text of [await turn("prometheus", { task }), await turn("atlas", { task }),
     await turn("atlas", { task, role: { role: "orchestrator", plan: "cache" } }),
@@ -108,7 +112,7 @@ test("T4/T8: Claude 5.6 calibration follows the request while roles, modes and s
     expect(owner).not.toContain(claude56[other])
     expect(owner).not.toContain("<opus_5_5>")
     const mode = await turn("sisyphus", { model, task: "/team PRIVATE_TASK" })
-    expect(mode).toContain('<iolaus-mode-dag template="team">')
+    expect(mode).toContain('<iolaus-mode-dag mode="team">')
     expect(mode).not.toContain(claude56[family])
     expect(mode).not.toContain("PRIVATE_TASK")
 

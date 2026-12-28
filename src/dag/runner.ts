@@ -54,6 +54,8 @@ export interface DagRunnerStart {
   readonly reuseSession?: ReuseContextBudget & {
     readonly fromNodeID: string
     readonly ref: DagExecutionRef
+    /** The last settled team wave, not an authored sessionFrom edge. */
+    readonly managed?: { readonly runID: string; readonly reply: string; readonly completedAt: number; readonly current: () => boolean }
     readonly sourcePlanDirectory?: string
     readonly onMutationStarted?: () => Effect.Effect<void>
   }
@@ -116,7 +118,7 @@ export interface DagRunner {
    * for it like `wait` when it received its prompt, or returns undefined when it never did.
    */
   reattach(ref: DagExecutionRef, requests?: readonly DagSteerRequest[]): Effect.Effect<DagExecutionResult | undefined, DagRunnerError>
-  cancel(ref: DagExecutionRef): Effect.Effect<void, DagRunnerError>
+  cancel(ref: DagExecutionRef, confirmIdle?: boolean): Effect.Effect<void, DagRunnerError>
 }
 
 /** Promise-shaped runner, used by tests and by hosts that are not Effect-native. */
@@ -235,6 +237,9 @@ const JUDGE_REF = "judge:"
 export const initialMessageID = (token: string) => `msg_${token.replaceAll("-", "")}`
 
 type Message = Effect.Success<ReturnType<SessionApi["context"]>>[number]
+type WaveStamp = { readonly runID: string; readonly ownerSessionID: string }
+
+const millis = (value: unknown) => typeof value === "number" ? value : DateTime.isDateTime(value) ? DateTime.toEpochMillis(value) : 0
 
 function formatSessionModel(model: { readonly providerID: string; readonly id: string; readonly variant?: string } | undefined): string {
   return model ? `${model.providerID}/${model.id}${model.variant && model.variant !== "default" ? `#${model.variant}` : ""}` : "none"
@@ -290,14 +295,25 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
 export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined, options: { hydrateWorktree?: WorktreeHydrator } = {}): DagRunner {
   const judgeReplies = new Map<string, string>()
   const quiescence = createQuiescence(ctx.session)
-  const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean }>()
+  const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean; readonly wave?: WaveStamp }>()
   const { instructions } = ctx.session
-  const verify = (ref: DagExecutionRef) => Effect.gen(function* () {
-    if (!ref.identity || ref.sessionID.startsWith(JUDGE_REF)) return
+  const verify = (ref: DagExecutionRef, wave?: WaveStamp & { readonly completedAt?: number }) => Effect.gen(function* () {
+    if (!ref.identity || ref.sessionID.startsWith(JUDGE_REF)) {
+      if (wave) return yield* new DagRunnerError({ message: "Missing team execution identity", nodeID: ref.nodeID, nonRetryable: true })
+      return
+    }
     const session = yield* ctx.session.get({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     const drifts: string[] = []
     if (session.agent !== ref.identity.agent) drifts.push(`agent expected ${ref.identity.agent}, got ${session.agent ?? "none"}`)
     if (session.metadata?.iolaus_execution_token !== ref.identity.token) drifts.push("execution token differs")
+    if (wave && (session.id !== ref.sessionID || session.fork || session.parentID || session.time?.archived
+      || session.metadata?.owner_session_id !== wave.ownerSessionID || session.metadata?.iolaus_dag_run !== wave.runID
+      || session.metadata?.iolaus_dag_node !== ref.nodeID || session.metadata?.iolaus_dag_attempt !== ref.attempt
+      || canonicalJson(session.permissions) !== canonicalJson(sessionPermissions(wave.runID)))) drifts.push("team dispatch or permissions differ")
+    if (wave?.completedAt !== undefined) {
+      const busy = millis(session.time?.busy), idle = millis(session.time?.idle)
+      if (session.outcome !== "succeeded" || busy > idle || idle > wave.completedAt) drifts.push("team session no longer settled on the source turn")
+    }
     if (ref.directory !== undefined && canonicalProject(session.location.directory) !== canonicalProject(ref.directory))
       drifts.push(`directory expected ${ref.directory}, got ${session.location.directory}`)
     let modelDriftOnly = false
@@ -318,7 +334,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const prompt = pendingPrompts.get(ref.sessionID)
     if (prompt === undefined) return
     yield* Effect.gen(function* () {
-      yield* verify(ref)
+      yield* verify(ref, prompt.wave)
       pendingPrompts.delete(ref.sessionID)
       // Written before the prompt, so the child's first step already has its inputs.
       if (prompt.inputs !== undefined && instructions) yield* instructions.entry.put({ sessionID: ref.sessionID as never, key: INPUTS_ENTRY_KEY, value: prompt.inputs })
@@ -327,7 +343,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     }).pipe(Effect.mapError((error) => new DagRunnerError({ ...error, message: error.message, beforePrompt: true })))
     yield* ctx.session.prompt({ sessionID: ref.sessionID as never, text: prompt.text, delivery: "queue",
       ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
-    yield* verify(ref)
+    yield* verify(ref, prompt.wave)
   })
   const finish = (ref: DagExecutionRef, requests: readonly DagSteerRequest[] = []) => Effect.gen(function* () {
     const sessionID = ref.sessionID as never
@@ -360,20 +376,29 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
   const startReuse = (input: DagRunnerStart, reuse: NonNullable<DagRunnerStart["reuseSession"]>, directory: string): Effect.Effect<DagExecutionRef | SessionReuseFallback, DagRunnerError> => Effect.gen(function* () {
     if (!switchModel || !update || !input.identity || !input.node.model) return "host_unsupported"
     const sessionID = reuse.ref.sessionID as never
+    const { managed } = reuse
+    const wave = managed && input.runID && input.ownerSessionID ? { runID: input.runID, ownerSessionID: input.ownerSessionID } : undefined
+    if (managed && (!wave || !managed.runID || managed.runID === wave.runID || !reuse.onMutationStarted || input.attempt !== 1
+      || input.node.worktree !== false || input.planDirectory || reuse.sourcePlanDirectory || reuse.fromNodeID !== input.node.id
+      || reuse.ref.nodeID !== input.node.id || !reuse.ref.directory || !reuse.ref.turnMessageID || !reuse.ref.identity?.token
+      || reuse.ref.identity.token === input.identity.token || reuse.ref.identity.agent !== input.node.agent || input.identity.agent !== input.node.agent
+      || pendingPrompts.has(sessionID))) return "session_unavailable"
     const available = yield* Effect.exit(Effect.gen(function* () {
-      yield* quiescence.settle(reuse.ref.sessionID)
+      if (managed) {
+        if (yield* quiescence.busy(reuse.ref.sessionID)) return
+      } else yield* quiescence.settle(reuse.ref.sessionID)
       const session = yield* ctx.session.get({ sessionID })
       const messages = yield* ctx.session.context({ sessionID })
       return { session, messages }
     }))
-    if (available._tag === "Failure" || !available.value.session || available.value.session.outcome !== "succeeded") return "session_unavailable"
+    if (available._tag === "Failure" || !available.value?.session || available.value.session.outcome !== "succeeded") return "session_unavailable"
     const { session, messages } = available.value
     const fromDir = canonicalProject(session.location.directory), toDir = canonicalProject(directory)
     if (reuse.ref.directory !== undefined && fromDir !== canonicalProject(reuse.ref.directory)) return "different_directory"
     const needsMove = fromDir !== toDir
+    if (managed && needsMove) return "different_directory"
     if (needsMove && !reuse.ref.identity) return "session_unavailable"
-    const checked = yield* Effect.exit(verify(reuse.ref))
-    if (checked._tag === "Failure") return "session_unavailable"
+    if (!managed && (yield* Effect.exit(verify(reuse.ref)))._tag === "Failure") return "session_unavailable"
     if (input.node.worktree && needsMove) return "different_directory"
     if (needsMove) {
       if (!ctx.session.move) return "host_unsupported"
@@ -396,6 +421,17 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     }
     const budget = checkReuseContextBudget(messages, reuse, contextWindow)
     if (budget) return budget
+    if (managed && wave) {
+      // An idle session can still have been used since settlement, even with unchanged metadata.
+      const marker = turnIndex(messages, reuse.ref)
+      // The real host appends an idle record after the assistant's final message.
+      const tail = messages.slice(marker + 1).filter(message => message.type !== "idle")
+      if (marker < 0 || (!reuse.ref.claimNudge && !reuse.ref.questionID && reuse.ref.turnMessageID !== initialMessageID(reuse.ref.identity!.token))
+        || tail.at(-1)?.type !== "assistant" || tail.some(message => message.type === "user")
+        || assistantText(tail) !== managed.reply || session.agent !== input.node.agent) return "session_unavailable"
+      const checked = yield* Effect.exit(verify(reuse.ref, { ...wave, runID: managed.runID, completedAt: managed.completedAt }))
+      if (checked._tag === "Failure" || !managed.current()) return "session_unavailable"
+    }
     const previousModel = session.model ? normalizedModel(`${session.model.providerID}/${session.model.id}${session.model.variant ? `#${session.model.variant}` : ""}`) : "unknown"
     const targetModel = normalizedModel(input.node.model)
     const switchedAgent = session.agent !== input.node.agent ? { from: String(session.agent), to: input.node.agent! } : undefined
@@ -410,8 +446,10 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const prompt = needsMove
       ? `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}" movedFrom="${fromDir}" directory="${toDir}">\nThis session was moved from ${fromDir} to ${toDir}. Use the existing conversation context for background, and execute all tools in the current working directory ${toDir}. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
       : `<iolaus-session-reuse from="${reuse.fromNodeID}" node="${input.node.id}">\nUse the existing history and workspace. Complete only this new node's task; do not repeat completed effects.\n</iolaus-session-reuse>\n\n${input.prompt}`
-    const ref: DagExecutionRef = { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory: toDir,
-      turnMessageID: initialMessageID(input.identity.token), reusedFrom: { nodeID: reuse.fromNodeID, sessionID: reuse.ref.sessionID,
+    // A bare member ID would mark this wave's own result as superseded in a Flow handoff.
+    const sourceID = managed ? `${reuse.fromNodeID}@${managed.runID}` : reuse.fromNodeID
+    const ref: DagExecutionRef = { nodeID: input.node.id, attempt: input.attempt, sessionID: reuse.ref.sessionID, identity: input.identity, directory: managed ? session.location.directory : toDir,
+      turnMessageID: initialMessageID(input.identity.token), reusedFrom: { nodeID: sourceID, sessionID: reuse.ref.sessionID,
         ...(switchedAgent ? { switchedAgent } : {}), ...(switchedModel ? { switchedModel } : {}), ...(needsMove ? { movedDirectory: { from: fromDir, to: toDir } } : {}) } }
     const model = input.node.model
     yield* Effect.gen(function* () {
@@ -430,9 +468,9 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       if (switchedModel) yield* switchModel({ sessionID, model: Model.Ref.parse(model) })
       yield* update({ sessionID, title: formatFlowSessionTitle(input.node, input.runName, input.runID), metadata: sessionMetadata(input, session.metadata),
         ...(permsChanged ? { permissions: targetPerms } : {}) })
-      yield* verify(ref)
+      yield* verify(ref, wave)
     }).pipe(Effect.catchCause((cause) => Effect.fail(new DagRunnerError({ message: `Session handoff failed after mutation started; nothing was replayed: ${String(cause)}`, nodeID: input.node.id, nonRetryable: true }))))
-    pendingPrompts.set(reuse.ref.sessionID, { text: entry ? prompt : composePrompt({ prompt, inputs }), ...(entry ? { inputs } : { clearInputs: true }) })
+    pendingPrompts.set(reuse.ref.sessionID, { text: entry ? prompt : composePrompt({ prompt, inputs }), ...(wave ? { wave } : {}), ...(entry ? { inputs } : { clearInputs: true }) })
     return ref
   })
   /**
@@ -575,10 +613,16 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       const prompted = turnBoundary(messages, ref, deliveredAt) >= 0
       return prompted ? yield* finish(ref, requests) : undefined
     }),
-    cancel: (ref) => Effect.gen(function* () {
+    cancel: (ref, confirmIdle) => Effect.gen(function* () {
       if (ref.sessionID.startsWith(JUDGE_REF)) { judgeReplies.delete(ref.sessionID); return }
       pendingPrompts.delete(ref.sessionID)
       yield* quiescence.stop(ref.sessionID).pipe(Effect.mapError(runnerError(ref.nodeID)))
+      if (confirmIdle) {
+        // An interrupt request alone is not proof that a shared checkout is free.
+        yield* quiescence.settle(ref.sessionID).pipe(Effect.timeout("5 seconds"), Effect.mapError(runnerError(ref.nodeID)))
+        if (yield* quiescence.busy(ref.sessionID).pipe(Effect.mapError(runnerError(ref.nodeID))))
+          return yield* new DagRunnerError({ message: "Team member still has running descendants", nodeID: ref.nodeID })
+      }
     }),
   }
 }

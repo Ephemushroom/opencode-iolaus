@@ -16,12 +16,12 @@ export function rescueRoleAllowed(ctx: { readonly session: Pick<Context["session
   )
 }
 
-export function admitSteering(ctx: { readonly session: Pick<Context["session"], "get">; readonly agent: Pick<Context["agent"], "get"> }, state: SessionStateStore, owner: string, node: DagNodeRecord): Effect.Effect<void, DagValidationError> {
+export function admitSteering(ctx: { readonly session: Pick<Context["session"], "get">; readonly agent: Pick<Context["agent"], "get"> }, state: SessionStateStore, owner: string, node: DagNodeRecord, managed = false): Effect.Effect<void, DagValidationError> {
   return Effect.gen(function* () {
     const session = yield* ctx.session.get({ sessionID: owner as never }).pipe(Effect.mapError(() => new DagValidationError("Steering owner is unavailable")))
     const agent = String(session.agent ?? "")
     const role = readRole(state, owner)
-    if (agent === "atlas" || role?.role === "ticket" || role?.role === "orchestrator") return yield* Effect.fail(new DagValidationError("Atlas sessions cannot steer live executions"))
+    if (agent === "atlas" || role?.role === "ticket" || (!managed && role?.role === "orchestrator")) return yield* Effect.fail(new DagValidationError("Atlas sessions cannot steer live executions"))
     const reason = denial(resolvePolicy(agent, role, false), FLOW_CONTROL_TOOL, { action: "steer" }, String(session.location.directory))
     if (reason) return yield* Effect.fail(new DagValidationError(reason))
     if (node.execution && readRole(state, node.execution.sessionID)?.role === "planning") return yield* Effect.fail(new DagValidationError("Planning children cannot receive live steering"))

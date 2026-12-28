@@ -65,7 +65,7 @@ export function resolveExecution(turn: Turn): { capabilities: PromptCapabilities
   const flow = top && delegation === "full" && permit(FLOW_PERMISSION) && profile !== "atlas-unbound" && profile !== "inactive"
   const inspect = flow && tools.has(FLOW_INSPECT_TOOL)
   const operate = inspect && tools.has(FLOW_CONTROL_TOOL)
-  const author = operate && tools.has("execute") && permit("subagent") && (profile === "owner" || profile === "planner" || (profile === "goal-owner" && command === "team"))
+  const author = operate && (command === "team" || tools.has("execute") && permit("subagent")) && (profile === "owner" || profile === "planner" || (profile === "goal-owner" && command === "team"))
     && !denial(policy, FLOW_START_TOOL, {}, directory)
   const delegate = profile !== "inactive" && delegation !== "none" && tools.has("subagent") && permit("subagent") && !denial(policy, "subagent", {}, directory)
   const capabilities: PromptCapabilities = { tools, profile, delegate, access, author, inspect, operate, homeRepo: turn.homeRepo }

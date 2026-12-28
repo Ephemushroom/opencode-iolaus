@@ -171,6 +171,10 @@ export interface DagLoop {
 
 export interface DagDefinition {
   readonly name: string
+  /** Internal coordinator owns re-dispatch. Not accepted by public Flow authoring schemas. */
+  readonly managed?: true
+  /** Previous wave, fenced by the same project, owner and team at enrollment. */
+  readonly managedPrevious?: string
   readonly baseRef?: string
   /**
    * An observed run records native subagent calls instead of scheduling them:
@@ -257,6 +261,8 @@ export interface DagTurnIdentity {
 }
 
 export interface DagExecutionState {
+  /** Internal shutdown must be confirmed before another managed wave may start. */
+  readonly managedStop?: "pending" | "unconfirmed"
   readonly identity: DagExecutionIdentity
   readonly initial: "pending" | "admitted" | "unresolved"
   readonly inputRevision: number

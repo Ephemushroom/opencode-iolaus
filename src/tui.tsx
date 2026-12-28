@@ -5,7 +5,7 @@ import { IOLAUS_DAG_RPC } from "./dag/rpc"
 import { dagTarget } from "./tui/data"
 import { DagComposerStatus } from "./tui/composer-line"
 import { DagSidebar } from "./tui/sidebar"
-import { openDagDialog, openDagListDialog, openHomeRepoDialog } from "./tui/dialogs"
+import { openDagDialog, openDagListDialog, openHomeRepoDialog, openTeamDialog } from "./tui/dialogs"
 import { useDagAttention } from "./tui/hooks"
 import { createSlotPresence } from "./tui/presence"
 import { launcherTarget } from "./tui/view"
@@ -50,6 +50,14 @@ function DagLauncher(props: { readonly context: Context }) {
           const route = context.ui.router.current()
           if (route.type !== "session") return
           openHomeRepoDialog(context, route.sessionID)
+        },
+      },
+      { id: "iolaus.team.show", title: "Iolaus Team: dashboard", group: "Iolaus", bind: false, palette: true,
+        enabled: () => context.ui.router.current().type === "session",
+        run: () => {
+          const route = context.ui.router.current()
+          if (route.type !== "session") return
+          openTeamDialog(context, route.sessionID)
         },
       },
     ],

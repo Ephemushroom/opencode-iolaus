@@ -53,7 +53,7 @@ const ABSENT = [
   /TODO CONTINUATION/, /TASK CONTINUATION/, /background_output/, /background_cancel/,
   /no cancel tool/i,
   /load_skills/, /run_in_background/, /subagent_type/, /call_omo_agent/, /delegate_task/,
-  // OMO's team tool set: this harness builds a team from the DAG template instead.
+  // OMO's tool names are distinct from the scoped team_lead / team_member pair.
   /team_(?:create|task|send|shutdown|delete|approve|list)/, /update_plan/, /oh-my-opencode/,
   // The retained planning skill is not shipped; the planner doctrine is the prompt.
   /`ulw-plan`|skill\(name="ulw-plan"\)/,
@@ -96,7 +96,7 @@ for (const model of CONTRACT_MODELS) {
         sessionID: Session.ID.make("ses_contract"), agent: Agent.ID.make(name), model: Model.Ref.parse(model),
         system: [{ type: "text", text: marker }],
         messages: mode ? [{ role: "user", content: [{ type: "text", text: `${modeMarker(mode)}\nVerify the requested change.` }] }] : [],
-        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "flow_inspect", "flow_control", "question", "iolaus_ask"]
+        tools: Object.fromEntries(["read", "glob", "grep", "shell", "skill", "execute", "subagent", "flow_inspect", "flow_control", "question", "iolaus_ask", "team_lead", "team_member"]
           .map((name) => [name, { description: name, input: { type: "object" as const } }])), options: {},
       }
       await Effect.runPromise(composeContext(event, {
@@ -104,6 +104,8 @@ for (const model of CONTRACT_MODELS) {
       }, options))
       const text = event.system.map((part) => part.text).join("\n")
       expect(text).toContain("<iolaus-native-contract>")
+      expect("team_lead" in event.tools).toBe(mode === "team")
+      expect("team_member" in event.tools).toBe(false)
       expectNoAbsentTools(text, `composed ${name}/${mode ?? "agent"}/${model}`, name === "hephaestus")
       if (name === "sisyphus-junior" || CATEGORY_NAMES.some((category) => category === name)) {
         const denied = /\b(?:sub-?agents?|oracle|librarian|explore agents?|research children|tools\.flow\.|iolaus_flow|flow_(?:inspect|control)|(?:get|create|update)_goal|(?:opencode[._])?session[._]interrupt)\b/i

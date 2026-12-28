@@ -78,7 +78,8 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
   if (Exit.isSuccess(outcome) && !emptyReply) {
     const { ref, payload } = outcome.value
     const text = replyText(payload)
-    const escalated = live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
+    // A team grants a named member one lane, not a transferable seat on a higher lane.
+    const escalated = !current.definition.managed && live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
     if (outcome.value.invalidVerdict && !(escalated && canEscalate)) {
       const message = `invalid_verdict: expected one final VERDICT: PASS or VERDICT: FAIL line.\n${text ?? JSON.stringify(payload)}`
       const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: "failed", result: undefined, error: message, recovery: closedRecovery(value.recovery), updatedAt: at }))

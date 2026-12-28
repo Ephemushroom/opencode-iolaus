@@ -566,7 +566,8 @@ test("owner modes launch a Flow but scheduled work and loop fixes never receive 
   const { expandTemplate } = await import("../src/dag/templates")
   expect(modeDagInstruction("ultrawork")).toContain('"template": "ultrawork"')
   expect(modeDagInstruction("hyperplan")).toContain('"template": "hyperplan"')
-  expect(modeDagInstruction("team")).toContain('"template": "team"')
+  expect(modeDagInstruction("team")).toContain("team_lead start")
+  expect(modeDagInstruction("team")).not.toContain("tools.flow.template")
   const definition = expandTemplate({ template: "ultrawork", tier: "heavy", task: "t" })
   for (const prompt of [definition.nodes.find((node) => node.id === "work")!.prompt, definition.loop!.executorPrompt]) {
     expect(prompt).toContain(DAG_CHILD_MARKER)

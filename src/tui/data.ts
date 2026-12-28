@@ -1,4 +1,5 @@
-import type { DagListCursor, DagListView, DagView, HomeRepoView } from "../dag/rpc"
+import type { DagListCursor, DagListView, DagView, HomeRepoView, TeamResponse } from "../dag/rpc"
+import type { TeamView } from "../team/types"
 import { mergeRunPages } from "./view"
 
 export interface DagTarget {
@@ -19,6 +20,13 @@ export type HomeRepoState = {
   readonly status: "loading" | "ready" | "error"
   readonly view?: HomeRepoView
   readonly preview?: boolean
+  readonly refreshing: boolean
+  readonly error?: string
+}
+
+export type TeamState = {
+  readonly status: "loading" | "ready" | "error"
+  readonly team?: TeamView
   readonly refreshing: boolean
   readonly error?: string
 }
@@ -209,6 +217,42 @@ export function createHomeRepoQuery(
       if (disposed || state.view?.homeRoot !== view.homeRoot) return
       revision += 1
       update({ status: "ready", view, refreshing: false })
+    },
+    dispose() { disposed = true; revision += 1 },
+  }
+}
+
+/** Discard replies from superseded team dashboard requests, retaining loaded state on refresh errors. */
+export function createTeamQuery(
+  load: (input: { sessionID: string }, options: { location: { directory: string } }) => Promise<TeamResponse>,
+  publish: (state: TeamState) => void,
+) {
+  let revision = 0
+  let disposed = false
+  let previous: DagTarget | undefined
+  let state: TeamState = { status: "loading", refreshing: false }
+  const update = (next: TeamState) => { state = next; publish(next) }
+  return {
+    async refresh(target: DagTarget): Promise<void> {
+      if (disposed) return
+      const request = ++revision
+      const sameTarget = previous?.sessionID === target.sessionID && previous.directory === target.directory
+      previous = target
+      if (!sameTarget || state.status !== "ready") {
+        update({ status: "loading", refreshing: false })
+      } else {
+        update({ ...state, refreshing: true, error: undefined })
+      }
+      try {
+        const response = await load({ sessionID: target.sessionID }, { location: { directory: target.directory } })
+        if (request !== revision || disposed) return
+        update(response.team ? { status: "ready", team: response.team, refreshing: false } : { status: "ready", refreshing: false })
+      } catch (error) {
+        if (request !== revision || disposed) return
+        const message = error instanceof Error ? error.message : String(error)
+        if (sameTarget && state.status === "ready") update({ ...state, refreshing: false, error: message })
+        else update({ status: "error", refreshing: false, error: message })
+      }
     },
     dispose() { disposed = true; revision += 1 },
   }

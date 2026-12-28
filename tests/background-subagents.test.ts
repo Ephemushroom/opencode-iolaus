@@ -101,6 +101,23 @@ test("the native runner returns a node's reply after its subagents reported, and
   expect(await Effect.runPromise(createQuiescence(h.session as never).busy("ses_node"))).toBe(false)
 })
 
+test("managed cancellation waits for host quiescence even after interrupt acknowledges", async () => {
+  const h = host()
+  h.add("member"); h.start("member")
+  const interrupted = Promise.withResolvers<void>()
+  const runner = createOpenCodeDagRunner({ location: { directory: "/p" }, session: {
+    ...h.session, interrupt: () => Effect.sync(() => { interrupted.resolve(); return { interrupted: true } }),
+  } } as never)
+  let settled = false
+  const stopping = Effect.runPromise(runner.cancel({ nodeID: "alice", attempt: 1, sessionID: "member" }, true)).then(() => { settled = true })
+  await interrupted.promise
+  await tick()
+  expect(settled).toBe(false)
+  h.end("member")
+  await stopping
+  expect(settled).toBe(true)
+})
+
 test("an observed call settles with its child's final answer and reopens when the child runs again", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-background-"))
   const controller = createDagController({ directory, databasePath: join(directory, "iolaus.db"), runner: runnerFromPromise({

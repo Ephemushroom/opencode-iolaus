@@ -47,6 +47,12 @@ export function resolvePolicy(agent: string, role: RoleRecord | undefined, ticke
   return role?.role === "ticket" && ticketPlanValid ? "worker" : "atlas-unbound"
 }
 
+/** Planning and ticket grants never confer team authority. Orchestrator records are
+ * historical outside Atlas, not a permanent lock on a top-level owner session. */
+export function teamRoleRestricted(agent: string, role?: RoleRecord) {
+  return role?.role === "ticket" || resolvePolicy(agent, role, false) !== "worker"
+}
+
 /** Templates a planner may start: planning only, since every node it starts is read-only. */
 export const PLANNER_TEMPLATES: ReadonlySet<string> = new Set(["hyperplan"])
 

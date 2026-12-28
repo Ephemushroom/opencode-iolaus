@@ -15,7 +15,7 @@
 | **L0 · Trivial** | 错别字、单文件微调、明确局部问答 | **当前会话直接完成**，不派 `subagent`、不建 Flow | `edit`/`write`/`patch` 自动触发 `src/verify/` + 一条直接校验命令 |
 | **L1 · Light（默认）** | 已知模式、局部 bugfix、1–2 个文件常规修改 | 单个原生 `subagent`（优先 `quick` / `deep-low`）；仅当存在真实依赖、并行汇聚、worktree 隔离、断点恢复或人工审批门时，才用**无 Review 的轻量 Flow**（`tier: "light"` 或 `review: false`） | 自动校验 + 实现者真实测试输出 + 0-token `claim-receipt` 核验（不加额外 reviewer） |
 | **L2 · Heavy** | 新抽象设计、安全/鉴权、数据库 schema/迁移、并发/状态机、跨模块重构，或用户明确要求审查 | 使用带审查的 Flow（`tier: "heavy"` 或 `review: "agent"` / `"judge"`），配合同会话 Fix 与 Delta-Only 复审 | 独立审查节点 + 自动/命令收据 + 可选 `gate` 人工接受 |
-| **L3 · Spec / Multi-Repo** | Prometheus 编写的多 ticket 计划（`/start-work`）或 `/team` 多分支并行集成 | 所有 ticket / 分支完成后在末尾统一审查一次 + 单轮聚焦修复 + 人工 `accept` 门禁（不按 ticket 逐个审查） | 统一审查 + `accept` gate + `claim-receipt` |
+| **L3 · Spec / Multi-Repo** | Prometheus 编写的多 ticket 计划（`/start-work`）或 `team` Flow 模板多分支并行集成（区别于 `/team` 共享看板） | 所有 ticket / 分支完成后在末尾统一审查一次 + 人工 `accept` 门禁（不按 ticket 逐个审查） | 统一审查 + `accept` gate + `claim-receipt` |
 
 ### 关键判断准则：Review Earning Rule
 

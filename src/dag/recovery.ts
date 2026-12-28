@@ -61,7 +61,7 @@ export function recoverRuns(
           })))
           if (!delivered) {
             const interrupted = yield* interrupt(run.runID, node, "claim_nudge_delivery_unresolved: recovery found no delivered nudge; nothing was replayed")
-            if (interrupted) yield* runner.cancel(ref).pipe(Effect.catch(() => Effect.void))
+            if (interrupted && !run.definition.managed) yield* runner.cancel(ref).pipe(Effect.catch(() => Effect.void))
             return yield* schedule(run.runID)
           }
         }

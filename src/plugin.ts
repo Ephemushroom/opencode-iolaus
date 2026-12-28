@@ -49,11 +49,14 @@ import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/au
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./state/session-state"
+import { TeamStore } from "./team/store"
+import { registerTeamPublisher } from "./team/events"
+import { admitTeam, createTeamTools } from "./team/tools"
 import { DagValidationError } from "./dag/errors"
 import { admitTier, tierSource, type TierSession } from "./roles/tier"
 import { admitSteering, rescueRoleAllowed } from "./roles/steering"
 import { createOpenCodeDagNotifier, QUIET_NOTICE } from "./dag/notices"
-import { createDagAskTool, flowChildContext, registerDagQuestionGuard } from "./dag/ask"
+import { createDagAskTool, flowChildContext, flowChildIdentity, registerDagQuestionGuard } from "./dag/ask"
 import { createHostPromptObserver } from "./dag/host-prompts"
 import { createGateFormBridge } from "./dag/gate-forms"
 import { createFlowHold, type FlowHold } from "./dag/hold"
@@ -61,7 +64,7 @@ import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 import { PLANNING_MARKER } from "./roles/plan"
-import { applyPlanningNotice, denial, plannerWritable, resolvePolicy } from "./roles/guard"
+import { applyPlanningNotice, denial, plannerWritable, resolvePolicy, teamRoleRestricted } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -139,6 +142,12 @@ export default Plugin.define({
     const listeners: Array<(event: DagEvent, sessionID: string) => Effect.Effect<void, unknown>> = []
     const state = new SessionStateStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => state.close()))
+    const teams = options.modes.includes("team") ? new TeamStore(home.database, ctx.location.directory) : undefined
+    const restrictedTeam = (owner: string, agent: string) => !teams || teamRoleRestricted(agent, readRole(state, owner))
+    if (teams) yield* Effect.addFinalizer(() => Effect.sync(() => teams.close()))
+    const teamEvents = teams && registerTeamPublisher(home.database, ctx.location.directory,
+      sessionID => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("teamChanged", { sessionID }))))
+    if (teamEvents) yield* Effect.addFinalizer(() => Effect.sync(teamEvents.close))
     const receipts = new ReceiptStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => receipts.close()))
     const getTierSession = (sessionID: string): Effect.Effect<TierSession, DagValidationError> => ctx.session.get({ sessionID: sessionID as never }).pipe(
@@ -179,11 +188,12 @@ export default Plugin.define({
       maxParallel: options.defaultConcurrency,
       admit: (owner, definition, authorizedPlan) => Effect.gen(function* () {
         const session = yield* getTierSession(owner).pipe(Effect.mapError(() => new DagValidationError("DAG owner session is unavailable")))
+        if (definition.managed) yield* admitTeam(ctx, restrictedTeam, owner, String(session.agent ?? ""), definition)
         const caller = yield* source(owner).pipe(Effect.mapError(() => new DagValidationError("DAG owner ancestry is unavailable")))
         yield* Effect.try({ try: () => admitTier(caller, session, definition, authorizedPlan), catch: (error) => error instanceof DagValidationError ? error : new DagValidationError(String(error)) })
       }),
       trace,
-      admitSteer: (owner, node) => admitSteering(ctx, state, owner, node),
+      admitSteer: (owner, node, managed) => admitSteering(ctx, state, owner, node, managed),
       admitReply: (run, node) => admitAtlasReply(run, node, (sessionID) => readRole(state, sessionID), source, homeRepoStore),
       rescueRoleAllowed: (sessionID) => rescueRoleAllowed(ctx, state, sessionID),
       reuseRoleAllowed: (sourceSessionID, targetNode, run) => Effect.gen(function* () {
@@ -197,6 +207,7 @@ export default Plugin.define({
       notifier: createOpenCodeDagNotifier(ctx.session, completion => flowKnowledgeHint(ctx, controller, completion, options.memoryPolicy)),
       workReportHint: node => knowledgeReportHint(ctx.location.directory, node),
       onEvent: (event, sessionID) => Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true }),
+      onManagedStop: teamEvents?.emit,
     })
     const hold = createFlowHold({
       eligible: (sessionID) => getTierSession(sessionID).pipe(Effect.map(isTopLevel), Effect.catch(() => Effect.succeed(false))),
@@ -234,7 +245,10 @@ export default Plugin.define({
     yield* ctx.session.hook("context", (event) => Effect.gen(function* () {
       const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => null))
       const flowChild = yield* flowChildContext(controller, ctx.session, event, session)
-      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, snapshot: session, flowChild,
+      const teamActive = !!teams && !!session && isTopLevel(session) && teams.active(event.sessionID)
+      const member = session && flowChild.teamMember && !flowChild.drainingQuestion && flowChildIdentity(session)
+      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, snapshot: session, flowChild, teamActive,
+        teamMail: !!teams && (member ? teams.pending(event.sessionID, member) : teamActive && teams.pending(event.sessionID)),
         goalStatus: event.agent === "hephaestus" ? readGoal(state, event.sessionID)?.status ?? null : undefined,
         role: readRole(state, event.sessionID), openRuns: () => controller.list(event.sessionID, { open: true }),
         homeRepo: event.agent === "sisyphus" && homeRepoSync?.listStatus === "ok" && (homeRepoStore.homeSummary(homeRoot)?.references ?? 0) > 0 }
@@ -283,6 +297,7 @@ export default Plugin.define({
         }),
       })) editor.add(tool)
       editor.add(createDagAskTool(controller, ctx.session))
+      if (teams && teamEvents) for (const tool of createTeamTools(ctx, controller, teams, restrictedTeam, teamEvents.emit)) editor.add(tool)
       homeSkills?.wrap(editor)
     })
     yield* registerDagQuestionGuard(ctx, controller)
@@ -306,7 +321,7 @@ export default Plugin.define({
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
       sync: homeRepoSync,
       worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
-    }).pipe(Effect.orDie)
+    }, teams && (owner => teams.latest(owner))).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start

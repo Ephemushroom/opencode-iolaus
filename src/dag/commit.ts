@@ -1,6 +1,6 @@
 import { Cause, Effect, Exit, type Scope } from "effect"
 import { errorMessage } from "./errors"
-import { DagWriteConflict, type DagStore, type QuestionMutation } from "./store"
+import { DagWriteConflict, type DagStore, type QuestionMutation, type RunEnrollment } from "./store"
 import type { DagNotifier } from "./notices"
 import type { DagEvent, DagPlanTargets, DagRunRecord, DagSteerRequest, JsonValue } from "./types"
 
@@ -103,8 +103,8 @@ export function createRunCommit(store: Pick<DagStore, "getRun" | "saveRun" | "cr
     commitEvents,
     event: (run: DagRunRecord, type: DagEvent["type"], nodeID?: string, payload?: JsonValue, questions: readonly QuestionMutation[] = []) =>
       commitEvents(run, [{ type, ...(nodeID ? { nodeID } : {}), ...(payload === undefined ? {} : { payload }) }], questions),
-    createWithEvents: (run: DagRunRecord, events: readonly RunEvent[], targets?: DagPlanTargets) => {
-      const committed = store.createRun(run, eventRows(run, events), publication.notifier !== undefined, targets)
+    createWithEvents: (run: DagRunRecord, events: readonly RunEvent[], targets?: DagPlanTargets, enroll?: RunEnrollment) => {
+      const committed = store.createRun(run, eventRows(run, events), publication.notifier !== undefined, targets, enroll)
       afterCommit(() => publishEvents(run, committed))
     },
     save: (run: DagRunRecord) => commit({ run }),

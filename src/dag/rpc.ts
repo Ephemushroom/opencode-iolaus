@@ -65,6 +65,8 @@ export const DagViewSchema = z.object({
     // An observed run records native subagent calls; it cannot be retried, resumed or amended.
     observed: z.boolean().optional(),
     observedBatch: z.object({ kind: z.enum(["request", "flow", "call"]), id: z.string() }).optional(),
+    // A team-managed wave cannot be manually retried or amended; dispatch a new wave from the team board.
+    managed: z.literal(true).optional(),
     reviewRounds: z.number().optional(), directory: z.string().optional(), reference: z.string().optional(),
     createdAt: z.number(), updatedAt: z.number(), nodes: z.array(node),
   })),
@@ -112,12 +114,54 @@ export type HomeRepoRepoView = z.infer<typeof HomeRepoRepoViewSchema>
 export type HomeRepoWorktreeView = z.infer<typeof HomeRepoWorktreeViewSchema>
 export type HomeRepoBindingView = z.infer<typeof HomeRepoBindingViewSchema>
 
+export const TeamMemberSchema = z.object({
+  id,
+  agent: z.string(),
+}).strict()
+export const TeamTaskSchema = z.object({
+  id,
+  title: z.string(),
+  assignee: z.string().optional(),
+  dependsOn: z.array(z.string()).optional(),
+  status: z.enum(["ready", "blocked", "working", "done"]),
+  owner: z.string().optional(),
+  report: z.string().optional(),
+  interrupted: z.literal(true).optional(),
+  runID: z.string().optional(),
+  attempt: z.number().int().positive().optional(),
+}).strict()
+export const TeamMessageSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  text: z.string(),
+  at: z.number(),
+}).strict()
+export const TeamRunSchema = z.object({
+  runID: id,
+  status: z.string(),
+  members: z.array(z.object({ id, status: z.string() }).strict()),
+}).strict()
+export const TeamViewSchema = z.object({
+  id,
+  goal: z.string(),
+  status: z.enum(["active", "completed", "cancelled"]),
+  members: z.array(TeamMemberSchema),
+  tasks: z.array(TeamTaskSchema),
+  messages: z.array(TeamMessageSchema),
+  runs: z.array(TeamRunSchema),
+}).strict()
+export const TeamResponseSchema = z.object({
+  team: TeamViewSchema.optional(),
+}).strict()
+export type TeamResponse = z.infer<typeof TeamResponseSchema>
+
 export const IOLAUS_DAG_RPC = Rpc.define({
   id: "iolaus-dag",
   methods: {
     snapshot: { input: session.extend({ runID: id.optional() }), output: DagViewSchema },
     detail: { input: session.extend({ runID: id }).strict(), output: DagViewSchema },
     list: { input: session.extend({ cursor: cursor.optional() }), output: DagListViewSchema },
+    team: { input: session, output: TeamResponseSchema },
     homeRepo: { input: session.extend({ includeDirty: z.boolean().optional(), preview: z.boolean().optional(), cachedRegistry: z.boolean().optional() }).strict(), output: HomeRepoViewSchema },
     homeRepoUnbind: {
       input: session.extend({ commonDir: id, scopeKind: z.enum(["task", "session", "plan"]), scopeKey: id, expectedPath: id, expectedBranch: id }).strict(),
@@ -139,5 +183,6 @@ export const IOLAUS_DAG_RPC = Rpc.define({
     updated: { schema: z.object({ sessionID: id, runID: id, sequence: z.number().int(), type: z.string() }) },
     hostPromptChanged: { schema: HostPromptChangedSchema },
     homeRepoChanged: { schema: z.object({ homeRoot: z.string() }) },
+    teamChanged: { schema: z.object({ sessionID: id }) },
   },
 })

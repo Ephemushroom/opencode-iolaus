@@ -48,7 +48,7 @@ export function createSteeringController(
     if (run.definition.observed) return yield* Effect.fail(new DagValidationError("Steering observed native subagent runs is not supported"))
     if (run.authorizedPlan || run.definition.nodes.some((value) => value.agent === "atlas")) return yield* Effect.fail(new DagValidationError("Steering Atlas or authorized-plan flows is not supported"))
     if (options.admit) yield* options.admit(run.ownerSessionID, { ...run.definition, nodes: [node.definition] })
-    if (options.admitSteer) yield* options.admitSteer(run.ownerSessionID, node)
+    if (options.admitSteer) yield* options.admitSteer(run.ownerSessionID, node, run.definition.managed)
   })
   const steeringNode = (run: DagRunRecord, nodeID: string): Effect.Effect<DagNodeRecord, DagValidationError> => Effect.gen(function* () {
     const node = run.nodes.find((value) => value.definition.id === nodeID)
@@ -91,7 +91,7 @@ export function createSteeringController(
         const request: DagSteerRequest = { runID, nodeID, requestID, text, execution: live.execution!, generation: latest.generation, revision, messageID: `msg_${randomUUID().replaceAll("-", "")}`, state: "reserved", createdAt: now() }
         const next = updateNode(latest, nodeID, (value) => ({ ...value, runtime: { ...value.runtime!, inputRevision: revision } }))
         commits.commit({ run: next, steering: [request] })
-        return { request, node: live, fresh: true } as const
+        return { request, node: live, managed: latest.definition.managed, fresh: true } as const
       })
     }))
     if (!reserved.fresh) return reserved.request
@@ -126,7 +126,7 @@ export function createSteeringController(
       }))
       if (finalized.node) {
         if (finalized.request.state === "unresolved") {
-          yield* runner.cancel(request.execution).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.steering.cancel-failed", { runID, nodeID, error: error.message }))))
+          if (!reserved.managed) yield* runner.cancel(request.execution).pipe(Effect.catch((error) => Effect.sync(() => trace("iolaus.dag.steering.cancel-failed", { runID, nodeID, error: error.message }))))
           yield* interrupt(runID, finalized.node, `Steering delivery unresolved: ${finalized.request.error}`)
           yield* schedule(runID)
         } else if (finalized.node.runtime?.inputRevision === request.revision) {

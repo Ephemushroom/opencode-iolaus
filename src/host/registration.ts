@@ -134,7 +134,7 @@ export function registerModes(ctx: {
     for (const mode of options.modes) {
       editor.add({
         name: mode,
-        description: DAG_MODE_TEMPLATES[mode]
+        description: mode === "team" ? "Coordinate named members around a shared goal, task board and mailbox." : DAG_MODE_TEMPLATES[mode]
           ? `Run the task with the Iolaus "${DAG_MODE_TEMPLATES[mode]}" DAG template.`
           : `Apply the ${mode} prompt with native OpenCode tools.`,
         execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({

@@ -5,8 +5,8 @@ import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "
 import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
 import { trace } from "../shared/trace"
 import {
-  createDagListQuery, createDagQuery, createHomeRepoQuery, dagTarget, emptyDagList, matchesDagEvent,
-  type DagListState, type DagState, type DagTarget, type HomeRepoState,
+  createDagListQuery, createDagQuery, createHomeRepoQuery, createTeamQuery, dagTarget, emptyDagList, matchesDagEvent,
+  type DagListState, type DagState, type DagTarget, type HomeRepoState, type TeamState,
 } from "./data"
 import { dialogWidth } from "./layout"
 import type { DagViewRun } from "./view"
@@ -226,6 +226,39 @@ export function useHomeRepoData(props: { readonly sessionID: string; readonly co
   }))
   onCleanup(() => query.dispose())
   return { rpc, target, state, refresh, apply: query.apply }
+}
+
+export function useTeamData(props: { readonly sessionID: string; readonly context: Context }) {
+  const { context } = props
+  const rpc = context.client.rpc(IOLAUS_DAG_RPC)
+  const target = createMemo(() => dagTarget(context, props.sessionID))
+  const [state, setState] = createSignal<TeamState>({ status: "loading", refreshing: false })
+  const query = createTeamQuery(
+    (input, options) => rpc.team(input, options),
+    (next) => setState(next),
+  )
+  const refresh = () => query.refresh(target())
+  createEffect(on(target, (next, previous) => {
+    if (next.sessionID !== previous?.sessionID || next.directory !== previous.directory) void query.refresh(next)
+  }))
+  onCleanup(() => query.dispose())
+  onMount(() => {
+    const offTeam = rpc.events.on("teamChanged", (event) => {
+      const current = target()
+      if (!matchesDagEvent(current, event)) return
+      void refresh()
+    })
+    const offUpdated = rpc.events.on("updated", (event) => {
+      const current = target()
+      if (!matchesDagEvent(current, event)) return
+      void refresh()
+    })
+    onCleanup(() => {
+      offTeam()
+      offUpdated()
+    })
+  })
+  return { target, state, refresh }
 }
 
 /**
