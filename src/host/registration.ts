@@ -133,6 +133,13 @@ export function registerModes(ctx: {
 }, options: Options): Effect.Effect<void, never, Scope.Scope> {
   return ctx.command.transform((editor) => {
     editor.add({
+      name: "project",
+      description: "Workspace projects: new <id> [title], list, join, leave, focus, unfocus, adopt, status, delivery, close, reopen.",
+      execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({
+        ...prompt, sessionID, delivery, text: `/project ${prompt.text ?? ""}`,
+      }).pipe(Effect.asVoid),
+    })
+    editor.add({
       name: "wiki",
       description: "Use the wiki skill to look up, preview or record Home knowledge.",
       execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({

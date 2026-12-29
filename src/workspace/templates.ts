@@ -40,7 +40,7 @@ const knowledge = {
 }
 
 const engineering = {
-  Project: ["目标与验收标准", "范围与非目标", "里程碑、负责人和依赖", "风险与下一步"],
+  Project: ["目标", "范围与非目标", "关键决策与理由", "约束与依赖", "验收标准", "里程碑与负责人", "风险与下一步"],
   Meeting: ["参会人和会议目标", "议题与分歧", "达成的共识", "行动项、负责人和期限"],
   Decision: ["背景与约束", "备选方案与取舍", "决定与理由", "后果与重新评估条件"],
   Idea: ["谁遇到了什么问题？", "初步想法", "如何用最小成本验证？"],
@@ -77,6 +77,10 @@ depends_on: []
 
 function sections(headings: string[]) {
   return headings.map(heading => `\n\n## ${heading}`).join("") + "\n"
+}
+
+export function projectSections() {
+  return sections(engineering.Project)
 }
 
 export function templateFiles(modules: ReadonlySet<string>): Record<string, string> {

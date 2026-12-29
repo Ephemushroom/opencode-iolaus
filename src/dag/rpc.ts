@@ -1,5 +1,6 @@
 import { Rpc } from "@opencode/plugin/rpc"
 import { z } from "zod"
+import { ProjectRequestSchema, ProjectViewSchema } from "../projects/schema"
 
 const id = z.string().min(1).max(256)
 const session = z.object({ sessionID: id }).strict()
@@ -158,6 +159,7 @@ export type TeamResponse = z.infer<typeof TeamResponseSchema>
 export const IOLAUS_DAG_RPC = Rpc.define({
   id: "iolaus-dag",
   methods: {
+    projects: { input: ProjectRequestSchema, output: ProjectViewSchema },
     snapshot: { input: session.extend({ runID: id.optional() }), output: DagViewSchema },
     detail: { input: session.extend({ runID: id }).strict(), output: DagViewSchema },
     list: { input: session.extend({ cursor: cursor.optional() }), output: DagListViewSchema },
@@ -180,6 +182,7 @@ export const IOLAUS_DAG_RPC = Rpc.define({
     },
   },
   events: {
+    projectsChanged: { schema: z.object({ homeRoot: z.string() }) },
     updated: { schema: z.object({ sessionID: id, runID: id, sequence: z.number().int(), type: z.string() }) },
     hostPromptChanged: { schema: HostPromptChangedSchema },
     homeRepoChanged: { schema: z.object({ homeRoot: z.string() }) },

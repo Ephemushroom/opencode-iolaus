@@ -117,7 +117,11 @@ async function reply(body, instructions, input, session) {
   }
   if (active === "observe") {
     const lastUser = JSON.stringify([...items].reverse().find((item) => item?.type === "message" && item.role === "user" && !JSON.stringify(item).includes("<background-result ")) ?? "")
-    const reported = (text) => new RegExp(`<background-result kind=\\\\"subagent\\\\" sessionID=\\\\"ses_\\w+\\\\" state=\\\\"completed\\\\"[^>]*>\\\\n${text}`).test(input)
+    // A completed report may include an interim WAITING reply before the final
+    // answer. Only match a complete line inside that same subagent envelope.
+    const reported = text => items.some(item => item.type === "message" && item.role === "user" && Array.isArray(item.content) &&
+      item.content.some(part => [...(part.text ?? "").matchAll(/<background-result kind="subagent" sessionID="ses_\w+" state="completed"[^>]*>([^<]*)<\/background-result>/g)]
+        .some(([, body]) => body.trim().split("\n").at(-1) === text)))
     if (first.includes("OBS_NESTED")) { await sleep(1500); return { text: "OBS_NESTED_DONE" } }
     if (first.includes("OBS_SCAN")) { await sleep(1500); return { text: "OBS_SCAN_DONE" } }
     if (first.includes("OBS_CHECK")) {

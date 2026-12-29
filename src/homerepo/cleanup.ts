@@ -42,6 +42,7 @@ export function guardRemoval(store: HomeRepoStore, { current, match, repository 
   if (current.colocatedJj) fail("JJ_COLOCATED_UNSUPPORTED", "Cleanup is disabled for colocated Jujutsu repositories")
   if (current.role === "main" || match.role === "main") fail("MAIN_WORKTREE_FORBIDDEN", "Cannot remove the main checkout")
   if (store.hasActivePlanClaim(commonDir, path)) fail("ACTIVE_PLAN_CLAIM", "A preparing or active plan claims this checkout")
+  if (store.hasProjectWriter(path)) fail("ACTIVE_PROJECT_WRITER", "A Project writer claims this checkout")
   if (store.isPreparingSetPath(path)) fail("SET_PREPARING", "A worktree set is preparing this checkout")
   if (inside(path, caller)) fail("ACTIVE_SESSION_DIRECTORY", "The session is inside this checkout")
   if (match.locked) fail("LOCKED_WORKTREE", "The checkout is locked")
@@ -107,7 +108,7 @@ export function pruneRepository(store: HomeRepoStore, selected: Selected, input:
   const orphans: { creationID: string; directory: string; retired: boolean }[] = [], staleBindings: { scopeKind: string; scopeKey: string; directory: string; removed: boolean }[] = []
   const merged: ReturnType<typeof removeCheckout>[] = [], skipped: { directory?: string; reason: string }[] = []
   const local = <T>(fn: () => T) => dryRun ? fn() : store.withCleanupFence(fn)
-  const unclaimed = (path: string) => !inside(path, caller) && !store.hasActivePlanClaim(commonDir, path) && !store.isPreparingSetPath(path)
+  const unclaimed = (path: string) => !inside(path, caller) && !store.hasActivePlanClaim(commonDir, path) && !store.hasProjectWriter(path) && !store.isPreparingSetPath(path)
   let metadata: "none" | "planned" | "pruned" | "skipped" = "none"
   local(() => {
     if (existsSync(join(mainRoot, ".jj"))) fail("JJ_COLOCATED_UNSUPPORTED", "Cleanup is disabled for colocated Jujutsu repositories")

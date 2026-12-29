@@ -1,0 +1,261 @@
+// node script/qa-projects.mjs [fresh .iolaus/evidence/... directory]
+import assert from "node:assert/strict"
+import { execFileSync, spawn } from "node:child_process"
+import { createHash, randomUUID } from "node:crypto"
+import { once } from "node:events"
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import { tmpdir } from "node:os"
+import { dirname, join, relative, resolve } from "node:path"
+import { setTimeout as sleep } from "node:timers/promises"
+import { fileURLToPath } from "node:url"
+
+const root = realpathSync(fileURLToPath(new URL("..", import.meta.url)))
+const dist = join(root, "dist"), cli = join(dist, "workspace.js")
+const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
+const evidence = resolve(process.argv[2] ?? join(root, ".iolaus/evidence/projects", `live-${Date.now()}`))
+assert.ok(relative(root, evidence).startsWith(".iolaus/evidence/"))
+for (let p = dirname(evidence); p !== root; p = dirname(p)) {
+  const stat = lstatSync(p, { throwIfNoEntry: false })
+  assert.ok(!stat || stat.isDirectory(), "Linked evidence parent")
+}
+mkdirSync(dirname(evidence), { recursive: true })
+mkdirSync(evidence)
+const digest = file => createHash("sha256").update(readFileSync(file)).digest("hex")
+const receipt = { command: "node script/qa-projects.mjs", hashes: { plugin: digest(join(dist, "index.js")), workspace: digest(cli) },
+  isolation: "temporary HOME/XDG/IOLAUS_HOME, loopback Responses mock", checks: [], prompts: [], cleanup: {} }
+const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-projects-")))
+const directory = join(sandbox, "vault"), home = join(sandbox, "home")
+const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCODE_TEST_HOME: home, TMPDIR: sandbox,
+  XDG_CONFIG_HOME: join(sandbox, "config"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_DATA_HOME: join(sandbox, "data"),
+  XDG_STATE_HOME: join(sandbox, "state"), IOLAUS_HOME: join(home, ".iolaus"), OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
+let server, stopped, startupError, sequence = 0, probe, flowSent = false, childContext = false, flowMarker, toolsSeen = false
+const mock = createServer(async (req, res) => {
+  if (req.method !== "POST" || req.url !== "/v1/responses") return res.writeHead(404).end()
+  try {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    const id = `qa_${++sequence}`
+    const input = JSON.stringify(body.input)
+    if (body.input?.some(part => ["custom_tool_call_output", "function_call_output"].includes(part.type) && JSON.stringify(part).includes("PROJECT_TOOLS_VERIFIED"))) toolsSeen = true
+    if (flowMarker && input.includes("QA_WORKER_PROBE") && !input.includes("QA_DISPATCH_PROJECT") && input.includes(flowMarker)) childContext = true
+    const launch = !flowSent && body.tools?.some(t => t.name === "execute") && input.includes("QA_DISPATCH_PROJECT")
+    if (launch) flowSent = true
+    const item = launch ? { type: "function_call", id, call_id: id, name: "execute", arguments: "" } : { type: "message", id }
+    if (probe && body.tools?.length && JSON.stringify(body.input).includes(probe.token)) {
+      probe.seen ??= JSON.stringify(body).includes(probe.marker)
+    }
+    const send = event => res.write(`data: ${JSON.stringify(event)}\n\n`)
+    res.writeHead(200, { "content-type": "text/event-stream" })
+    send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: body.model } })
+    send({ type: "response.output_item.added", output_index: 0, item })
+    if (launch) {
+      const args = JSON.stringify({ code: `
+        search({ namespace: 'projects' });
+        const status = await tools.projects.inspect({action:'status'});
+        const joined = await tools.projects.manage({action:'join',id:'studio'});
+        if (status.joined !== 'studio' || joined.joined !== 'studio') return {error: 'missing selection',status:status.error,joined:joined.error};
+        return {check:'PROJECT_TOOLS_VERIFIED', flow: await tools.flow.start({name:'Workspace QA',stages:[{id:'work',agent:'quick',prompt:'QA_WORKER_PROBE'}]})}
+      ` })
+      send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
+      send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
+    } else {
+      send({ type: "response.output_text.delta", output_index: 0, item_id: id, delta: "QA_OK" })
+      send({ type: "response.output_item.done", output_index: 0, item })
+    }
+    send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5,
+      input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
+    res.end("data: [DONE]\n\n")
+  } catch { res.destroy() }
+})
+
+try {
+  const config = join(env.XDG_CONFIG_HOME, "opencode")
+  for (const path of [config, env.IOLAUS_HOME, directory]) mkdirSync(path, { recursive: true })
+  const opts = { cwd: directory, env, encoding: "utf8", timeout: 30000 }
+  const git = (cwd, ...args) => execFileSync("git", args, { ...opts, cwd, env: { ...env, GIT_CONFIG_NOSYSTEM: "1" } })
+  const references = {}
+  for (const alias of ["studio", "cf", "model-gateway"]) {
+    const path = join(sandbox, alias)
+    references[alias] = { path }
+    mkdirSync(path)
+    git(path, "init", "-q", "-b", "main")
+    git(path, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "commit", "-qm", "initial", "--allow-empty")
+    git(path, "worktree", "add", "-q", "-b", "feat/studio", `${path}-wt`)
+  }
+  writeFileSync(join(directory, "opencode.json"), JSON.stringify({ references }))
+  execFileSync(process.execPath, [cli, "init", "knowledge", "--apply"], opts)
+  mock.listen(0, "127.0.0.1")
+  await once(mock, "listening")
+  writeFileSync(join(env.IOLAUS_HOME, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false,
+    referenceMcp: false, verify: false, models: { categories: { quick: "openai/gpt-5.5" } } }))
+  writeFileSync(join(config, "opencode.json"), JSON.stringify({ plugins: [{ package: dist }], model: "openai/gpt-5.5",
+    default_agent: "build", update: "disable", permissions: [{ action: "external_directory", resource: `${sandbox}/*`, effect: "allow" }], policies: [{ action: "provider.use", resource: "*", effect: "deny" },
+      { action: "provider.use", resource: "openai", effect: "allow" }],
+    providers: { openai: { package: "@opencode/ai/providers/openai/responses",
+      settings: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
+      models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }))
+  receipt.host = execFileSync(binary, ["--version"], opts).trim()
+  server = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
+    cwd: directory, env, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+  stopped = new Promise(done => {
+    server.once("exit", done)
+    server.once("error", error => { startupError = error; done() })
+  })
+  let log = ""
+  for (const stream of [server.stdout, server.stderr]) stream.on("data", chunk => { log = (log + chunk).slice(-32000) })
+  const deadline = Date.now() + 30000
+  while (!/http:\/\/127\.0\.0\.1:\d+/.test(log) || !/server password \S+/.test(log)) {
+    if (startupError) throw startupError
+    assert.ok(Date.now() < deadline && server.exitCode === null, "Isolated server failed to start")
+    await sleep(50)
+  }
+  const base = log.match(/http:\/\/127\.0\.0\.1:\d+/)[0], password = log.match(/server password (\S+)/)[1]
+  async function post(path, body, location = directory) {
+    const url = new URL(path, base)
+    url.searchParams.set("location[directory]", location)
+    const response = await fetch(url, { method: "POST", signal: AbortSignal.timeout(45000), redirect: "error",
+      headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`, "content-type": "application/json" },
+      body: JSON.stringify(body) })
+    const text = await response.text()
+    assert.ok(response.ok, `${path}: ${response.status} ${text.slice(0, 300)}`)
+    return text && JSON.parse(text)
+  }
+  const session = async () => (await post("/api/session", { agent: "build", location: { directory } })).data.id
+  async function prompt(owner, text) {
+    receipt.prompts.push(text.startsWith("/") ? text : "context probe")
+    await post(`/api/session/${owner}/prompt`, { text, delivery: "queue" })
+    await post(`/api/experimental/session/${owner}/wait`)
+  }
+  async function rpc(sessionID, action = "list", extra = {}) {
+    const { output } = await post("/api/rpc/iolaus-dag/projects", { input: { sessionID, action, ...extra } })
+    assert.ok(output && !output.error, output?.error ?? `No projects output: ${action}`)
+    return output
+  }
+  const id = "studio", note = join(directory, "work/projects/studio.md")
+  function studio(view) {
+    const item = view.items.find(item => item.id === id)
+    assert.ok(item, "Missing studio")
+    return item
+  }
+  function edit() {
+    const marker = `QA_NOTE_${randomUUID()}`
+    appendFileSync(note, `\n${marker}\n`)
+    return marker
+  }
+  async function checkBody(owner, marker, expected, label) {
+    probe = { token: `QA_PROBE_${randomUUID()}`, marker }
+    await prompt(owner, probe.token)
+    assert.equal(probe.seen, expected, label)
+    receipt.checks.push(label)
+    probe = undefined
+  }
+  const a = await session()
+  await prompt(a, "/project new studio Studio 模型接入")
+  const created = await rpc(a)
+  assert.equal(created.joined, id)
+  assert.equal(created.focus, undefined)
+  assert.equal(studio(created).title, "Studio 模型接入")
+  assert.equal(studio(created).branch, "feat/studio")
+  assert.ok(existsSync(note))
+  receipt.checks.push("new creates note and joins without focus; Unicode title and feat/studio")
+  await prompt(a, "/project focus studio")
+  const b = await session(), focused = await rpc(b)
+  assert.equal(focused.focus, id)
+  assert.equal(focused.joined, undefined)
+  receipt.checks.push("new session sees focus without membership")
+  await checkBody(b, edit(), false, "focus alone omits notes")
+  await prompt(b, "/project join studio")
+  const joined = await rpc(b)
+  assert.equal(joined.joined, id)
+  assert.equal(studio(joined).sessions, 2)
+  const marker = edit()
+  await checkBody(a, marker, true, "creator sees edit on next turn")
+  await checkBody(b, marker, true, "joiner sees edit on next turn")
+  for (const reference of Object.keys(references)) await rpc(a, "adopt", { id, reference })
+  await rpc(b, "adopt", { id, reference: "studio" })
+  const delivery = async () => studio(await rpc(a, "delivery", { id }))
+  const report = await delivery()
+  assert.equal(report.targets.length, 3)
+  assert.ok(report.targets.every(t => t.branch === "feat/studio" && t.head && t.dirty === 0 && !t.stale))
+  assert.deepEqual(report.blockers, [])
+  receipt.checks.push("three live repositories, one delivery branch each, repeated adoption reuses target")
+  const checkout = join(sandbox, "cf-wt")
+  const linked = (await post("/api/session", { agent: "build", location: { directory: checkout } }, checkout)).data.id
+  const linkedView = async action => (await post("/api/rpc/iolaus-dag/projects", { input: { sessionID: linked, action } }, checkout)).output
+  probe = { token: `QA_PROBE_${randomUUID()}`, marker }
+  await post(`/api/session/${linked}/prompt`, { text: probe.token, delivery: "queue" }, checkout)
+  await post(`/api/experimental/session/${linked}/wait`, undefined, checkout)
+  assert.equal((await linkedView("list")).inferred, id, "exact checkout selected the owning Home project")
+  assert.equal(probe.seen, true)
+  probe = undefined
+  assert.equal((await linkedView("leave")).inferred, undefined)
+  assert.equal((await linkedView("list")).inferred, undefined)
+  receipt.checks.push("standalone linked worktree inferred project and context, leave suppressed inference")
+  const reference = "cf"
+  await rpc(a, "claim", { id, reference })
+  const refused = await post("/api/rpc/iolaus-dag/projects", { input: { sessionID: b, action: "claim", id, reference } })
+  assert.ok(refused.output?.error, "second writer should be refused")
+  assert.ok((await delivery()).blockers.length > 0)
+  await rpc(a, "release", { id, reference })
+  await rpc(b, "claim", { id, reference })
+  await rpc(b, "release", { id, reference })
+  receipt.checks.push("concurrent claim refused and second session can reserve after release")
+  await rpc(a, "verify", { id, revision: report.revision, evidence: "QA manual evidence" })
+  assert.equal((await delivery()).verification, "recorded")
+  const gateway = join(sandbox, "model-gateway-wt")
+  git(gateway, "-c", "user.name=QA", "-c", "user.email=qa@example.test", "commit", "-qm", "advance", "--allow-empty")
+  assert.equal((await delivery()).verification, "outdated")
+  writeFileSync(join(gateway, "uncommitted"), "changes")
+  assert.ok((await delivery()).blockers.some(b => b.includes("model-gateway")))
+  receipt.checks.push("new HEAD invalidates evidence and dirty target blocks delivery")
+  await prompt(b, "/project leave")
+  const left = await rpc(b)
+  assert.equal(left.joined, undefined)
+  assert.equal(left.focus, id)
+  assert.equal(studio(left).sessions, 1)
+  // Prior notes may survive in conversation history. Only a new marker proves fresh injection.
+  const latest = edit()
+  await checkBody(b, latest, false, "leave stops note updates despite focus")
+  await checkBody(a, latest, true, "leave preserves other membership")
+  flowMarker = latest
+  await prompt(a, "QA_DISPATCH_PROJECT")
+  assert.ok(flowSent, "mock dispatched Flow")
+  assert.ok(toolsSeen, "Code Mode project inspect and manage returned selection")
+  receipt.checks.push("Code Mode inspect and join immediately followed by Flow in one call")
+  assert.equal(studio(await rpc(a)).flows, 1, "linked owner Flow")
+  assert.ok(childContext, "worker received permitted context")
+  receipt.checks.push("real Flow linked to project and its scheduled worker saw the shared context")
+  const refreshed = studio(await rpc(a, "status", { id }))
+  assert.notEqual(refreshed.revision, studio(left).revision)
+  assert.equal(refreshed.closed, false)
+  await rpc(a, "close", { id, revision: refreshed.revision })
+  assert.equal(studio(await rpc(b, "status", { id })).closed, true)
+  receipt.checks.push("status refresh detects edit; close visible cross-session")
+} catch (error) {
+  receipt.failure = error.message.slice(0, 500)
+  throw error
+} finally {
+  if (server?.pid && server.exitCode === null && !server.signalCode) {
+    const signal = name => { try { process.kill(-server.pid, name) } catch (e) { if (e.code !== "ESRCH") throw e } }
+    signal("SIGTERM")
+    await Promise.race([stopped, sleep(3000, undefined, { ref: false })])
+    if (server.exitCode === null && !server.signalCode) { signal("SIGKILL"); await stopped }
+  }
+  receipt.cleanup.serverStopped = !server?.pid || server.exitCode !== null || !!server.signalCode
+  if (mock.listening) {
+    const closed = once(mock, "close")
+    mock.close()
+    mock.closeAllConnections()
+    await closed
+  }
+  receipt.cleanup.mockClosed = !mock.listening
+  rmSync(sandbox, { recursive: true, force: true, maxRetries: 3 })
+  receipt.cleanup.sandboxRemoved = !existsSync(sandbox)
+  receipt.requests = sequence
+  receipt.ok = !receipt.failure && Object.values(receipt.cleanup).every(Boolean)
+  writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n")
+  console.log(evidence)
+  if (!receipt.ok) process.exitCode = 1
+}

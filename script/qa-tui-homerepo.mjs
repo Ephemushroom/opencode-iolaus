@@ -203,6 +203,16 @@ try {
   // Also create a single-repo session to verify zero Worktrees clutter in non-Home-Repo workspaces
   const singleOwner = (await api("POST", "/api/session", { agent: "sisyphus", location: { directory: single } })).data.id
   const freshOwner = (await api("POST", "/api/session", { agent: "sisyphus", location: { directory: project } })).data.id
+  const projectCall = async (action, id) => {
+    const {output} = await api("POST", "/api/rpc/iolaus-dag/projects", {input: {sessionID: freshOwner, action, id}})
+    assert.ok(!output.error, output.error)
+  }
+  await projectCall("new", "studio-models")
+  await projectCall("focus", "studio-models")
+  await projectCall("leave")
+  const projectList = (await api("POST", "/api/rpc/iolaus-dag/projects", {input: {sessionID:freshOwner, action:"list"}})).output
+  assert.equal(projectList.focus, "studio-models")
+  assert.equal(projectList.items[0].title, "studio-models")
 
   // Stop background serve before standalone TUI takes over
   try { process.kill(-server.pid, "SIGTERM") } catch {}
@@ -235,7 +245,7 @@ exec "$QA_GIT" "$@"
 
   // 1. Sidebar displays conditional Worktrees entry in Home Repo (symmetric with All flows, zero truncation)
   const entry = /⎇ Worktrees +2 +ctrl\+x +h +›/
-  await until(() => pane().includes("Pinned base QA") && entry.test(pane()), "Home Repo sidebar entry")
+  await until(() => pane().includes("Pinned base QA") && entry.test(pane()) && /Focus +studio-models/.test(pane()), "Home Repo sidebar entry")
   trackTui()
   writeFileSync(join(evidence, "01-sidebar.txt"), pane())
   const sidebar = pane().split("\n")
@@ -243,9 +253,11 @@ exec "$QA_GIT" "$@"
   assert.match(pane(), /▼ Iolaus/)
   const lineOf = (label) => sidebar.findIndex(line => line.includes(label))
   assert.equal(lineOf("RECENT"), lineOf("▼ Iolaus") + 1)
-  assert.equal(sidebar.findIndex(line => entry.test(line)), lineOf("All flows") + 1)
-  assert.match(sidebar[lineOf("All flows") - 1], /─{20,}/, "one divider precedes the two navigation rows")
-  results.push({ name: "Home Repo sidebar renders adjacent, aligned actions and compact Recent", verdict: "PASS" })
+  assert.equal(lineOf("◇ Projects"), lineOf("All flows") + 1)
+  assert.equal(lineOf("Focus"), lineOf("◇ Projects") + 1)
+  assert.equal(sidebar.findIndex(line => entry.test(line)), lineOf("Focus") + 1)
+  assert.match(sidebar[lineOf("All flows") - 1], /─{20,}/, "one divider precedes navigation")
+  results.push({ name: "Worktrees follows Projects and its summary at the bottom of sidebar navigation", verdict: "PASS" })
 
   // 2. Open HomeRepoDialog via <leader>h (C-x h)
   keys("C-x")
@@ -449,6 +461,53 @@ exec "$QA_GIT" "$@"
   assert.doesNotMatch(pane(), /All flows/)
   writeFileSync(join(evidence, "07-fresh-sidebar.txt"), pane())
   results.push({ name: "Fresh Home Repo shows Worktrees before any Flow exists", verdict: "PASS" })
+
+  const projectScreen = async (check, label) => {
+    try { await until(() => check(pane()), label, 10000) }
+    catch (error) { writeFileSync(join(evidence, "project-failure.txt"), pane()); throw error }
+  }
+  await projectScreen(text => text.includes("Projects") && /Focus +studio-models/.test(text), "project focus without membership")
+  const fresh = pane().split("\n")
+  assert.equal(fresh.findIndex(line => entry.test(line)), fresh.findIndex(line => /Focus +studio-models/.test(line)) + 1)
+  keys("C-p")
+  await delay(300)
+  keys("Iolaus Projects")
+  await projectScreen(text => /workspace projects/i.test(text), "Projects palette entry")
+  keys("Enter")
+  await projectScreen(text => text.includes("feat/studio-models") && text.includes("No delivery target"), "Project detail")
+  writeFileSync(join(evidence, "08-projects.txt"), pane())
+  keys("Enter")
+  await projectScreen(text => text.includes("Joined") && text.includes("1 sessions"), "Join from keyboard")
+  keys("u")
+  await projectScreen(text => text.includes("Joined") && !text.includes("Focus"), "Clear focus without leaving")
+  keys("l")
+  await projectScreen(text => text.includes("0 sessions") && !text.includes("Joined"), "Leave project")
+  keys("n")
+  await projectScreen(text => text.includes("New project"), "Project creation input")
+  keys("test-two Test Two")
+  await delay(150)
+  keys("Enter")
+  await projectScreen(text => text.includes("Test Two") && text.includes("feat/test-two") && text.includes("Joined"), "Project creation")
+  keys("x")
+  await projectScreen(text => text.includes("Close project?"), "Close requires confirmation")
+  keys("Escape")
+  await projectScreen(text => text.includes("feat/test-two") && text.includes("Joined") && !text.includes("Close project?"), "Cancel preserves membership")
+  keys("x")
+  await projectScreen(text => text.includes("Close project?"), "Close confirmation")
+  keys("Enter")
+  await projectScreen(text => text.includes("x reopen") && text.includes("Closed"), "Confirm closes the selected project")
+  results.push({ name: "Create project, cancel and confirm close without losing selection", verdict: "PASS" })
+  keys("k")
+  await projectScreen(text => text.includes("feat/studio-models"), "Return to the open project")
+  tmux("resize-window", "-t", "hr:2", "-x", "76", "-y", "26")
+  await projectScreen(text => text.includes("d details"), "narrow project list")
+  keys("d")
+  await projectScreen(text => text.includes("feat/studio-models") && text.includes("unverified"), "narrow project detail")
+  writeFileSync(join(evidence, "09-project-narrow.txt"), pane())
+  keys("Escape")
+  await projectScreen(text => text.includes("d details"), "back to narrow list")
+  keys("Escape")
+  results.push({ name: "Projects sidebar, palette, join, unfocus, leave and narrow details", verdict: "PASS" })
 
   assert.deepEqual(mockErrors, [])
 } catch (error) {

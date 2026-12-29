@@ -1,0 +1,4 @@
+*/**
+!host/receipt.json
+!sidebar-light/receipt.json
+!sidebar-dark/receipt.json

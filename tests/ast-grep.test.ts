@@ -37,9 +37,9 @@ function project(): string {
   return directory
 }
 
-function tools(root: string, rules: readonly PermissionRule[], references?: AstGrepHost["references"]) {
+function tools(root: string, rules: readonly PermissionRule[], references?: AstGrepHost["references"], projectConflict?: AstGrepHost["projectConflict"]) {
   const calls: Record<string, unknown>[] = []
-  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, permissions: async () => ({ rules }), references, trace: (_event, data) => calls.push(data) })
+  const list = createAstGrepTools(sgPath ?? "ast-grep", { directory: async () => root, permissions: async () => ({ rules }), references, projectConflict, trace: (_event, data) => calls.push(data) })
   const byName = Object.fromEntries(list.map((tool) => [tool.name, tool]))
   const context = { sessionID: "ses_test", agent: "iolaus-test", messageID: "msg", id: "call", signal: new AbortController().signal, progress: async () => {} }
   const call = async (name: string, input: Record<string, unknown>) => ((await byName[name]!.execute(input as never, context as never)) as { output: Record<string, any> }).output
@@ -188,6 +188,27 @@ withSg("rewrite rejects replacements that reference unbound metavariables", asyn
   const root = project()
   const result = await tools(root, ALLOW_ALL).call("rewrite", { pattern: "console.log($A)", rewrite: "logger.info($B)", language: "typescript", paths: ["src"], apply: true })
   expect(result).toMatchObject({ ok: false, error: { code: "REWRITE_UNBOUND_METAVARIABLE" } })
+})
+
+withSg("project writers veto scan and rewrite on actual matched files only at apply", async () => {
+  const root = project()
+  const file = join(root, "src", "a.ts")
+  const checks: unknown[] = []
+  const worker = tools(root, ALLOW_ALL, undefined, (paths, sessionID) => {
+    checks.push({ paths, sessionID })
+    return true
+  })
+  for (const [name, args] of [
+    ["rewrite", { pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript" }],
+    ["scan", { inlineRules: "id: no-console\nlanguage: typescript\nrule:\n  pattern: console.log($A)\nfix: logger.info($A)\n" }],
+  ] as const) {
+    const input = { ...args, paths: ["src"] }
+    expect(await worker.call(name, input)).toMatchObject({ ok: true, applied: false })
+    expect(checks).toHaveLength(0)
+    expect(await worker.call(name, { ...input, apply: true })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } })
+    expect(checks.splice(0)).toEqual([{ paths: [file], sessionID: "ses_test" }])
+    expect(readFileSync(file, "utf8")).toContain("console.log")
+  }
 })
 
 withSg("scan previews inline rules and its apply pass is gated by edit permission", async () => {
