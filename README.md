@@ -24,7 +24,7 @@ For work spanning sessions, use `/project new studio Studio model integration`, 
 
 ### Requirements
 
-- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (development and live QA: `2.6.6`; the TUI also supports the `opencode-native` preview host)
+- **OpenCode 2**: `@opencode/plugin` `^2.4.3` (development and live QA: `2.7.0`; use 2.7 for the [background settlement and Code Mode permission contract](docs/opencode-270.md))
 - **Runtime peer dependencies**: `effect` `4.1.0`, `@opentui/core` `>=0.9.9`, `@opentui/solid` `>=0.9.9`
 
 ### Install in OpenCode

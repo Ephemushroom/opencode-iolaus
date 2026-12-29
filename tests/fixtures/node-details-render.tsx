@@ -75,6 +75,10 @@ try {
     samples.push(`${nextMode} wide\n${screen}`)
   }
   const original = run()
+  setRun({ ...original, nodes: [parent, { ...current(), settling: ["shell", "codemode"] }] })
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /Settling · shell, codemode/)
+  setRun(original)
   setRun({ ...original, observed: false, reviewRounds: 3, nodes: [parent, { ...current(), status: "completed", review: { round: 2, verdict: "pass" } }] })
   await setup.flush()
   assert.match(setup.captureCharFrame(), /Review passed · round 2 of 3/)

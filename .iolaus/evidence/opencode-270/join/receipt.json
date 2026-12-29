@@ -1,0 +1,293 @@
+{
+  "command": "node script/qa-join-270.mjs .iolaus/evidence/opencode-270/join",
+  "binary": "/opt/homebrew/bin/opencode",
+  "baseline": false,
+  "hashes": {
+    "plugin": "46da5f2f0466bc08d1e6de77ee429203ef5f1503606c92b07ebfa2367508326b",
+    "manifest": "f99fefca50591add1199378b6bd88f1dbee6b9c1c2021e8f41cd83abb7530a6b"
+  },
+  "isolation": "temporary HOME/XDG/IOLAUS_HOME; loopback Responses mock",
+  "cases": {
+    "shell": {
+      "startMs": 173,
+      "requests": [
+        {
+          "role": "owner",
+          "ms": 387,
+          "tool": "execute"
+        },
+        {
+          "role": "owner",
+          "ms": 433,
+          "text": "OWNER_OK"
+        },
+        {
+          "role": "worker",
+          "ms": 469,
+          "tool": "shell"
+        },
+        {
+          "role": "worker",
+          "ms": 547,
+          "text": "WORKER_INTERIM"
+        },
+        {
+          "role": "worker",
+          "ms": 1102,
+          "text": "WORKER_FINAL"
+        },
+        {
+          "role": "next",
+          "ms": 1176,
+          "text": "NEXT_OK"
+        },
+        {
+          "role": "owner",
+          "ms": 1204,
+          "text": "OWNER_OK"
+        }
+      ],
+      "dispatched": true,
+      "last": [
+        {
+          "id": "worker",
+          "status": "completed",
+          "result": "{\"text\":\"WORKER_FINAL\"}"
+        },
+        {
+          "id": "next",
+          "status": "completed",
+          "result": "{\"text\":\"NEXT_OK\"}"
+        }
+      ],
+      "launched": true,
+      "held": [
+        {
+          "id": "worker",
+          "status": "running",
+          "settling": [
+            "shell"
+          ]
+        },
+        {
+          "id": "next",
+          "status": "pending"
+        }
+      ],
+      "releaseMs": 983,
+      "final": true,
+      "latencyMs": 1234,
+      "releaseToCompletionMs": 251,
+      "requestCount": 7,
+      "pass": true
+    },
+    "persistent": {
+      "startMs": 1410,
+      "requests": [
+        {
+          "role": "owner",
+          "ms": 19,
+          "tool": "execute"
+        },
+        {
+          "role": "owner",
+          "ms": 34,
+          "text": "OWNER_OK"
+        },
+        {
+          "role": "worker",
+          "ms": 51,
+          "tool": "shell"
+        },
+        {
+          "role": "worker",
+          "ms": 64,
+          "text": "WORKER_FINAL"
+        },
+        {
+          "role": "next",
+          "ms": 95,
+          "text": "NEXT_OK"
+        },
+        {
+          "role": "owner",
+          "ms": 120,
+          "text": "OWNER_OK"
+        },
+        {
+          "role": "worker",
+          "ms": 174,
+          "text": "WORKER_FINAL"
+        }
+      ],
+      "dispatched": true,
+      "launched": true,
+      "final": true,
+      "last": [
+        {
+          "id": "worker",
+          "status": "completed",
+          "result": "{\"text\":\"WORKER_FINAL\"}"
+        },
+        {
+          "id": "next",
+          "status": "completed",
+          "result": "{\"text\":\"NEXT_OK\"}"
+        }
+      ],
+      "latencyMs": 147,
+      "completedWhileAlive": true,
+      "requestCount": 7,
+      "pass": true
+    },
+    "native": {
+      "startMs": 1627,
+      "requests": [
+        {
+          "role": "owner",
+          "ms": 23,
+          "tool": "execute"
+        },
+        {
+          "role": "owner",
+          "ms": 38,
+          "text": "OWNER_OK"
+        },
+        {
+          "role": "worker",
+          "ms": 56,
+          "tool": "subagent"
+        },
+        {
+          "role": "worker",
+          "ms": 73,
+          "text": "WORKER_INTERIM"
+        },
+        {
+          "role": "leaf",
+          "ms": 89,
+          "text": "LEAF_REPORTED"
+        },
+        {
+          "role": "worker",
+          "ms": 597,
+          "text": "WORKER_FINAL"
+        },
+        {
+          "role": "next",
+          "ms": 629,
+          "text": "NEXT_OK"
+        },
+        {
+          "role": "owner",
+          "ms": 654,
+          "text": "OWNER_OK"
+        }
+      ],
+      "dispatched": true,
+      "launched": true,
+      "last": [
+        {
+          "id": "worker",
+          "status": "completed",
+          "result": "{\"text\":\"WORKER_FINAL\"}"
+        },
+        {
+          "id": "next",
+          "status": "completed",
+          "result": "{\"text\":\"NEXT_OK\"}"
+        }
+      ],
+      "leafHeld": true,
+      "held": [
+        {
+          "id": "worker",
+          "status": "running",
+          "settling": [
+            "subagent"
+          ]
+        },
+        {
+          "id": "next",
+          "status": "pending"
+        }
+      ],
+      "releaseMs": 555,
+      "final": true,
+      "latencyMs": 693,
+      "releaseToCompletionMs": 138,
+      "requestCount": 8,
+      "pass": true
+    },
+    "cancel": {
+      "startMs": 2322,
+      "requests": [
+        {
+          "role": "owner",
+          "ms": 18,
+          "tool": "execute"
+        },
+        {
+          "role": "owner",
+          "ms": 31,
+          "text": "OWNER_OK"
+        },
+        {
+          "role": "worker",
+          "ms": 47,
+          "tool": "shell"
+        },
+        {
+          "role": "worker",
+          "ms": 61,
+          "text": "WORKER_INTERIM"
+        },
+        {
+          "role": "worker",
+          "ms": 611,
+          "text": "WORKER_FINAL"
+        }
+      ],
+      "dispatched": true,
+      "launched": true,
+      "last": [
+        {
+          "id": "worker",
+          "status": "cancelled"
+        },
+        {
+          "id": "next",
+          "status": "cancelled"
+        }
+      ],
+      "held": [
+        {
+          "id": "worker",
+          "status": "running",
+          "settling": [
+            "shell"
+          ]
+        },
+        {
+          "id": "next",
+          "status": "pending"
+        }
+      ],
+      "releaseMs": 490,
+      "final": true,
+      "pass": true
+    }
+  },
+  "cleanup": {
+    "shell": true,
+    "persistent": true,
+    "cancel": true,
+    "host": true,
+    "mock": true,
+    "sandbox": true
+  },
+  "host": "opencode v2.7.0",
+  "modelRequests": 31,
+  "totalMs": 2994,
+  "pass": true
+}

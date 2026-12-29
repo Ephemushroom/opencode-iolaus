@@ -26,6 +26,7 @@ const node = z.object({
   truncatedTask: z.boolean().optional(), truncatedResult: z.boolean().optional(),
   timeline: z.array(z.object({ type: z.string(), createdAt: z.number() }).strict()).max(200).optional(),
   nativeGatePending: z.boolean().optional(),
+  settling: z.array(z.string().max(32)).max(8).optional(),
   rescued: z.boolean().optional(),
   sessionReuseFallback: z.enum(["missing_source", "context_budget_exceeded", "host_unsupported", "session_unavailable", "different_directory"]).optional(),
   review: z.object({ verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional() }).optional(),

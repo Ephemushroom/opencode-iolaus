@@ -98,6 +98,7 @@ export interface DagControllerOptions {
   readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly verifyPlanTargets?: (plan: string, directory: string, targets: readonly PlanTargetManifest[], preparing?: boolean) => boolean
   readonly runner: DagRunner
+  readonly pendingWork?: (sessionID: string) => readonly string[]
   /** Bind the host's creation event before the execution ref is committed. */
   readonly reserveSession?: (assignment: Omit<SessionAssignment, "directory">, existingID?: string) => SessionReservation
   readonly receiptStore?: Pick<ReceiptStore, "latestID" | "listAfter">
@@ -1104,6 +1105,8 @@ export function createDagController(options: DagControllerOptions): DagControlle
       const steered = new Set(store.steering(runID).map((request) => request.nodeID))
       // A dropped review round may be grown again under the same ID. Dropping it must not bypass the replay guard.
       const invalidated = (node: DagNodeRecord) => selected.has(node.definition.id) || restarted(node)
+      if (run.nodes.some(node => invalidated(node) && node.execution && options.pendingWork?.(node.execution.sessionID).length))
+        throw new DagValidationError("Wait for background work from the previous attempt before retrying")
       if (store.questions(runID).some((item) => (activeQuestion(item) || item.phase === "unresolved" || item.answer !== undefined)
         && run.nodes.some((node) => node.definition.id === item.nodeID && invalidated(node)))) throw new DagValidationError("Cannot retry a node with pending, answered, or unresolved Flow input. Create a new Flow with complete context.")
       if (run.nodes.some((node) => invalidated(node) && steered.has(node.definition.id))) throw new DagValidationError("Cannot retry a steered execution: reconcile its delivery or create a new flow with the complete task")

@@ -8,7 +8,7 @@ import { mutatedPaths } from "../verify/run"
 import { compileFlowInput } from "../dag/compile"
 import type { DagDefinition } from "../dag/types"
 import { FLOW_AUTHOR_TOOLS, FLOW_CONTROL_TOOL, FLOW_TEMPLATE_TOOL } from "../dag/tool"
-import { INDEPENDENT_SESSION_TOOLS, SESSION_INTERRUPT_TOOL } from "../host/session-tools"
+import { INDEPENDENT_SESSION_TOOLS, INTERNAL_API, SESSION_INTERRUPT_TOOL, SESSION_MOVE_TOOL } from "../host/session-tools"
 import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
 import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 
@@ -93,7 +93,9 @@ export const ATLAS_UNBOUND = "Atlas works only on a plan Prometheus wrote: plan 
 export const ATLAS_ORCHESTRATOR = "This Atlas session orchestrates a /start-work run: each ticket is implemented in its own fresh Atlas session. Inspect with flow_inspect (optional node_id or blocking wait:true) and operate with flow_control (retry; approve or reject only on the user's word) instead of changing files or steering tickets here."
 
 export function denial(policy: Policy, tool: string, input: unknown, directory: string): string | undefined {
-  if (policy !== "native" && INDEPENDENT_SESSION_TOOLS.has(tool)) return "Independent session creation and prompting are not authorized for Iolaus sessions."
+  if (tool === SESSION_MOVE_TOOL && policy !== "native" && policy !== "worker") return "Planning and restricted Atlas sessions cannot move sessions."
+  if (policy !== "native" && tool === INTERNAL_API) return "Internal API requests are not authorized for Iolaus sessions."
+  if (policy !== "native" && INDEPENDENT_SESSION_TOOLS.has(tool)) return "Independent session and worktree mutations are not authorized for Iolaus sessions."
   switch (policy) {
     case "native":
     case "worker": return undefined

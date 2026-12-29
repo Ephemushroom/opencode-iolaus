@@ -147,6 +147,7 @@ export function continuationPrompt(goal: Goal): string {
 const GOAL_WAIT_JOBS = new Set<SessionIdleBackground["kind"]>(["subagent", "image", "codemode", "video"])
 
 export interface GoalRuntimePorts {
+  readonly hasBlockingShell?: (sessionID: string, shellID: string) => boolean
   readonly read: (sessionID: string) => Goal | null
   readonly save: (goal: Goal) => void
   /** A top-level Hephaestus session; DAG children and subagent sessions never loop. */
@@ -176,7 +177,8 @@ export function createGoalRuntime(ports: GoalRuntimePorts) {
       calls.delete(sessionID)
       return
     }
-    if (background.some((work) => work.sessionID === sessionID && GOAL_WAIT_JOBS.has(work.kind))) {
+    if (background.some((work) => work.sessionID === sessionID && (GOAL_WAIT_JOBS.has(work.kind) ||
+      work.kind === "shell" && ports.hasBlockingShell?.(sessionID, work.shellID)))) {
       ports.trace?.("iolaus.goal.waiting", { sessionID })
       return
     }

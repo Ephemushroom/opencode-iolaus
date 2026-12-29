@@ -26,7 +26,7 @@ import { metisPromptMetadata } from "../src/prompts/agents/specialists/metis"
 import { momusPromptMetadata } from "../src/prompts/agents/specialists/momus"
 import { type AgentPromptMetadata } from "../src/prompts/sections/metadata"
 import { homerepoSkill } from "../src/skills"
-import { capabilityProfile, agentPermissionRules, categoryPermissionRules, delegationContractFor } from "../src/host/permissions"
+import { capabilityProfile, agentPermissionRules, categoryPermissionRules, delegationContractFor, registerInternalApiGuard } from "../src/host/permissions"
 import { PLANNER_WRITE_GLOBS, plannerWritable } from "../src/roles/guard"
 import { GOAL_TOOL_NAMES } from "../src/roles/goal"
 
@@ -64,6 +64,61 @@ test("registrations keep native agents and user definitions, and take over only 
   const once = structuredClone([...fixture.agents.values()])
   await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
   expect([...fixture.agents.values()]).toEqual(once)
+})
+
+test("Explore retains the host Code Mode allowlist and explicit restrictions", async () => {
+  const fixture = registry()
+  const rules = fixture.agents.get("explore")!.permissions
+  rules.push({ action: "*", resource: "*", effect: "deny" },
+    { action: "execute", resource: "*", effect: "allow" }, { action: "webfetch", resource: "*", effect: "allow" },
+    { action: "webfetch", resource: "https://private/*", effect: "deny" })
+  await Effect.runPromise(Effect.scoped(registerAgents(fixture.ctx, parseOptions({}), ALL_LANES)))
+  expect(evaluate("execute", "*", rules)).toBe("allow")
+  expect(evaluate("webfetch", "https://private/a", rules)).toBe("deny")
+  expect(evaluate("webfetch", "https://public/a", rules)).toBe("allow")
+  expect(evaluate("unknown_write", "*", rules)).toBe("deny")
+  const restricted = registry()
+  restricted.agents.get("explore")!.permissions.push({ action: "execute", resource: "*", effect: "deny" })
+  await Effect.runPromise(Effect.scoped(registerAgents(restricted.ctx, parseOptions({}), ALL_LANES)))
+  expect(evaluate("execute", "*", restricted.agents.get("explore")!.permissions)).toBe("deny")
+})
+
+test("permission evaluation fences API overrides and native descendants without changing public fetch", async () => {
+  const sessions = new Map([ ["native", { agent: "build" }], ["owner", { agent: "sisyphus" }], ["explorer", { agent: "explore" }],
+    ["child", { agent: "general", parentID: "owner" }], ["planning", { agent: "general" }] ])
+  let run!: (event: unknown) => Effect.Effect<void>
+  const ctx = {
+    agent: { get: () => Effect.succeed({ data: { permissions: [
+      { action: "webfetch", resource: "https://private/*", effect: "deny" },
+      { action: "web*", resource: "https://internal/*", effect: "deny" },
+      { action: "*", resource: "*", effect: "allow" },
+    ] } }) },
+    permission: { hook: (_: string, fn: typeof run) => Effect.sync(() => { run = fn }) },
+    session: { get: ({ sessionID }: { sessionID: string }) => Effect.succeed(sessions.get(sessionID)) },
+  } as unknown as Parameters<typeof registerInternalApiGuard>[0]
+  await Effect.runPromise(Effect.scoped(registerInternalApiGuard(ctx, id => id === "planning")))
+  const check = async (sessionID: string, action = "opencode_api", effect = "allow", agent = "general", target = "owner") => {
+    const event = { sessionID, action, agent, effect, resources: [target], metadata: { input: { sessionID: target } } }
+    await Effect.runPromise(run(event))
+    return event.effect
+  }
+  for (const id of ["owner", "child", "planning", "missing"]) expect(await check(id)).toBe("deny")
+  for (const agent of [...AGENT_NAMES, ...CATEGORY_NAMES]) expect(await check("native", "opencode_api", "allow", agent)).toBe("deny")
+  expect(await check("native")).toBe("allow")
+  expect(await check("child", "webfetch", "allow", "explore", "https://private/a")).toBe("deny")
+  expect(await check("child", "webfetch", "allow", "explore", "https://internal/a")).toBe("deny")
+  const implicit = { sessionID: "explorer", action: "edit", effect: "allow", resources: ["a"] }
+  await Effect.runPromise(run(implicit))
+  expect(implicit.effect).toBe("deny")
+  expect(await check("child", "webfetch", "ask", "explore", "https://public/a")).toBe("ask")
+  expect(await check("child", "execute", "allow", "explore")).toBe("allow")
+  expect(await check("child", "edit", "allow", "explore")).toBe("deny")
+  expect(await check("native", "opencode_session_move")).toBe("deny")
+  expect(await check("native", "opencode_session_move", "allow", "build", "native")).toBe("allow")
+  for (const effect of ["allow", "deny", "ask"]) expect(await check("owner", "opencode_session_move", effect, "sisyphus")).toBe(effect)
+  expect(await check("owner", "opencode_session_move", "allow", "sisyphus", "native")).toBe("deny")
+  expect(await check("child", "opencode_session_move", "allow", "general", "child")).toBe("deny")
+  for (const effect of ["allow", "deny", "ask"]) expect(await check("child", "webfetch", effect)).toBe(effect)
 })
 
 test("specialists keep read-only execution and profile delegation boundaries", async () => {
@@ -109,7 +164,8 @@ test("all 20 roles follow the capability permission matrix", async () => {
     expect(rules.slice(-own.length)).toEqual(own)
     expect(capabilityProfile(id)).toBe(profile)
     expect(delegationContractFor(id)).toBe(delegation)
-    for (const action of ["opencode_session_create", "opencode_session_prompt"]) expect(evaluate(action, "*", rules)).toBe("deny")
+    for (const action of ["opencode_session_create", "opencode_session_prompt", "opencode_api", "opencode_session_rename", "opencode_worktree_create", "opencode_worktree_remove"]) expect(evaluate(action, "*", rules)).toBe("deny")
+    expect(evaluate("opencode_session_move", "*", rules)).toBe(["sisyphus", "hephaestus"].includes(id) ? "allow" : "deny")
     for (const [action, allowed] of [["edit", edit], ["shell", shell], ["subagent", subagent], [FLOW_PERMISSION, flow], ["gh", gh], [SESSION_INTERRUPT_TOOL, interrupt], ...GOAL_TOOL_NAMES.map((tool) => [tool, id === "hephaestus"] as const)] as const) {
       expect({ id, action, effect: evaluate(action, "*", rules) }).toEqual({ id, action, effect: allowed ? "allow" : "deny" })
     }
@@ -661,9 +717,8 @@ test("ids and display names are the bare lane names; explore replaces the host a
   expect(name("quick")).toBe("Quick")
   expect(name("explore")).toBe("Explore")
   expect([...fixture.agents.keys()].some((id) => id.startsWith("iolaus-"))).toBe(false)
-  // The host's explore rules are dropped: ours start from the host default and append the
-  // explore deny list. The host default's length is version-dependent (2.0.32 seeds a
-  // catch-all allow), so the assertion keys off it rather than a literal slice.
+  // Preserve the host defaults underneath the role's restrictions. The separate
+  // takeover test above covers a host-supplied restricted Explore allowlist.
   const rules = fixture.agents.get("explore")!.permissions
   const hostDefaults = Agent.Info.default(Agent.ID.make("explore")).permissions
   expect(rules.slice(0, hostDefaults.length)).toEqual(hostDefaults)

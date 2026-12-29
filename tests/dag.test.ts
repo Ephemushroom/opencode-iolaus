@@ -75,6 +75,21 @@ test("dependency frontier starts independent roots and then unlocks descendants"
   controller.close()
 })
 
+test("retry cannot overlap pending background work of the previous execution", async () => {
+  directory = mkdtempSync(join(tmpdir(), "iolaus-dag-test-"))
+  const failures = new Set(["a"]), runner = fakeRunner(failures)
+  const controller = createDagController({ directory, runner, pendingWork: id => id === "session-a-1" && failures.size ? ["shell"] : [] })
+  try {
+    const run = await controller.create(definition([node("a")]), "caller")
+    await controller.wait(run.runID, "caller")
+    await expect(controller.retry(run.runID, "caller", "a")).rejects.toThrow("background work")
+    failures.clear()
+    await controller.retry(run.runID, "caller", "a")
+    expect((await controller.wait(run.runID, "caller")).status).toBe("completed")
+    expect(runner.started).toEqual(["a", "a"])
+  } finally { controller.close() }
+})
+
 test("controller passes the run name to every runner start", async () => {
   directory = mkdtempSync(join(tmpdir(), "iolaus-dag-test-"))
   const names: (string | undefined)[] = []

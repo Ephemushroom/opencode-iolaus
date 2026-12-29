@@ -9,7 +9,8 @@ import { ensureWorktree, nodeWorktree, type EnsuredWorktree } from "./worktree"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { summarizeHydration, type WorktreeHydrator } from "../homerepo/worktrunk"
 import { continuationPrompt, normalizedModel } from "./rescue"
-import { createQuiescence } from "./quiesce"
+import { createQuiescence, type BackgroundWork } from "./quiesce"
+import { outstandingReports } from "./background-checkpoint"
 import { canonicalProject } from "../shared/paths"
 import { inside } from "../shared/paths"
 import { canonicalJson } from "./canonical-json"
@@ -292,9 +293,9 @@ export function turnBoundary(messages: readonly Message[], ref: DagExecutionRef,
  * model, and judge nodes as one `generate.text` call. A judge has no session,
  * so its ref encodes the reply and `wait` returns it without a host round trip.
  */
-export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined, options: { hydrateWorktree?: WorktreeHydrator } = {}): DagRunner {
+export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; readonly model?: Pick<Context["model"], "list">; readonly experimental: { readonly generate: GenerateApi }; readonly location: { readonly directory: string } }, deliveredAt?: (turn: DagTurnIdentity) => number | undefined, options: { hydrateWorktree?: WorktreeHydrator; work?: BackgroundWork } = {}): DagRunner {
   const judgeReplies = new Map<string, string>()
-  const quiescence = createQuiescence(ctx.session)
+  const quiescence = createQuiescence(ctx.session, options.work)
   const pendingPrompts = new Map<string, { readonly text: string; readonly inputs?: string; readonly clearInputs?: boolean; readonly wave?: WaveStamp }>()
   const { instructions } = ctx.session
   const verify = (ref: DagExecutionRef, wave?: WaveStamp & { readonly completedAt?: number }) => Effect.gen(function* () {
@@ -345,7 +346,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       ...(ref.identity ? { id: initialMessageID(ref.identity.token) as never } : {}) }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref, prompt.wave)
   })
-  const finish = (ref: DagExecutionRef, requests: readonly DagSteerRequest[] = []) => Effect.gen(function* () {
+  const finish = (ref: DagExecutionRef, requests: readonly DagSteerRequest[] = [], recovering = false) => Effect.gen(function* () {
     const sessionID = ref.sessionID as never
     // A child that delegated is idle while its subagents work; its reply so far is not the node's result.
     yield* quiescence.settle(ref.sessionID).pipe(Effect.mapError(runnerError(ref.nodeID)))
@@ -353,6 +354,8 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
     const messages = yield* ctx.session.context({ sessionID }).pipe(Effect.mapError(runnerError(ref.nodeID)))
     yield* verify(ref)
     let after = ref.turnMessageID ? turnBoundary(messages, ref, deliveredAt) : -1
+    if (recovering && options.work && session.outcome === "succeeded" && outstandingReports(ref.sessionID, messages.slice(Math.max(0, after))))
+      return yield* new DagRunnerError({ message: "Background report delivery is unconfirmed after recovery; no prompt was replayed. Inspect the child session before retrying.", nodeID: ref.nodeID, nonRetryable: true })
     if (ref.turnMessageID && after < 0) return yield* new DagRunnerError({
       message: ref.claimNudge ? "claim_nudge_delivery_unresolved: nudge marker was not delivered" : ref.questionID ? "question_delivery_unresolved: reply marker was not delivered" : "Initial Flow turn marker was not delivered",
       nodeID: ref.nodeID, nonRetryable: true,
@@ -484,7 +487,7 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
   const resume = (input: DagRunnerStart, from: DagExecutionRef, prefix: string) => Effect.gen(function* () {
     const sessionID = from.sessionID as never
     const nodeID = input.node.id
-    yield* ctx.session.wait({ sessionID }).pipe(Effect.mapError(runnerError(nodeID)))
+    yield* quiescence.settle(from.sessionID).pipe(Effect.mapError(runnerError(nodeID)))
     const session = yield* ctx.session.get({ sessionID }).pipe(Effect.mapError(runnerError(nodeID)))
     if (input.node.worktree && (!from.directory || canonicalProject(session.location.directory) !== canonicalProject(from.directory)))
       return yield* new DagRunnerError({ message: `Continuation session ${from.sessionID} is not in its worktree`, nodeID, nonRetryable: true })
@@ -615,17 +618,17 @@ export function createOpenCodeDagRunner(ctx: { readonly session: SessionApi; rea
       const messages = yield* ctx.session.context({ sessionID: ref.sessionID as never }).pipe(Effect.mapError(runnerError(ref.nodeID)))
       // A continued session already holds earlier executions' prompts; only this execution's own prompt counts.
       const prompted = turnBoundary(messages, ref, deliveredAt) >= 0
-      return prompted ? yield* finish(ref, requests) : undefined
+      return prompted ? yield* finish(ref, requests, true) : undefined
     }),
     cancel: (ref, confirmIdle) => Effect.gen(function* () {
       if (ref.sessionID.startsWith(JUDGE_REF)) { judgeReplies.delete(ref.sessionID); return }
       pendingPrompts.delete(ref.sessionID)
       yield* quiescence.stop(ref.sessionID).pipe(Effect.mapError(runnerError(ref.nodeID)))
-      if (confirmIdle) {
+      if (confirmIdle || options.work?.pending(ref.sessionID).length) {
         // An interrupt request alone is not proof that a shared checkout is free.
         yield* quiescence.settle(ref.sessionID).pipe(Effect.timeout("5 seconds"), Effect.mapError(runnerError(ref.nodeID)))
         if (yield* quiescence.busy(ref.sessionID).pipe(Effect.mapError(runnerError(ref.nodeID))))
-          return yield* new DagRunnerError({ message: "Team member still has running descendants", nodeID: ref.nodeID })
+          return yield* new DagRunnerError({ message: "Session still has running descendants or background jobs", nodeID: ref.nodeID })
       }
     }),
   }

@@ -7,8 +7,9 @@ import { createProjectNote, projectLinks, projectNotes, type ProjectNote } from 
 import { reads, validateProjectAction } from "./command"
 import type { ProjectItem, ProjectRequest, ProjectTarget, ProjectView } from "./schema"
 import { ProjectTargets } from "./targets"
+import { identityWarnings, type TechnicalLocation } from "./identity"
 
-export type Access = { home: string; read: (path: string) => boolean; edit: (path: string) => boolean; writable: boolean; inferred?: string }
+export type Access = { home: string; read: (path: string) => boolean; edit: (path: string) => boolean; writable: boolean; inferred?: string; location?: TechnicalLocation }
 
 // Only an explicit, clean, live inspection produces a verification key. Never treat
 // a preview (or a manually supplied receipt) as a successful test or release.
@@ -20,9 +21,14 @@ export function deliveryRevision(note: ProjectNote, targets: ProjectTarget[]) {
 export class WorkspaceProjects {
   readonly targets: ProjectTargets
   readonly delivery: ProjectDelivery
-  constructor(readonly store: ProjectStore, readonly repos: HomeRepoStore, readonly enabled: boolean) {
+  constructor(readonly store: ProjectStore, readonly repos: HomeRepoStore, readonly enabled: boolean,
+    private readonly pending?: (sessionID: string) => readonly string[]) {
     this.targets = new ProjectTargets(repos)
     this.delivery = new ProjectDelivery(store.db)
+  }
+
+  private busy(home: string, id: string) {
+    return this.store.hasOpenRuns(home, id) || !!this.pending && this.store.executionSessions(home, id).some(s => this.pending!(s).length > 0)
   }
 
   private item(access: Access, sessionID: string, note: ProjectNote, live: boolean): ProjectItem {
@@ -36,7 +42,7 @@ export class WorkspaceProjects {
     const links = live ? projectLinks(home, id, read) : { tasks: [], plans: [] }
     if (live) {
       if (!targets.length) blockers.push("No delivery target")
-      if (this.store.hasOpenRuns(home, id)) blockers.push("Project execution still open")
+      if (this.busy(home, id)) blockers.push("Project execution still open")
       if (this.repos.listBindings(home, { scopeKind: "task", scopeKey: `prj-${id}` }).length !== targets.length)
         blockers.push("Incomplete target coverage")
       for (const t of targets) {
@@ -102,7 +108,7 @@ export class WorkspaceProjects {
       } else if (action === "new" || action === "join" || action === "leave" || action === "focus" || action === "unfocus" || action === "close" || action === "reopen") {
         this.store.db.transaction(() => {
           if (action === "close" && this.delivery.held(home, id!)) throw new Error("Release all writer claims first")
-          if (action === "close" && this.store.hasOpenRuns(home, id!)) throw new Error("Settle active project runs before closing")
+          if (action === "close" && this.busy(home, id!)) throw new Error("Settle active project runs before closing")
           this.store.select(home, sessionID, action === "new" ? "join" : action, input.id)
           if (current && (action === "leave" || (action === "join" || action === "new") && current !== id))
             this.delivery.release(home, current, sessionID)
@@ -114,6 +120,14 @@ export class WorkspaceProjects {
     const detailed = action !== "list" && reads.has(action)
     return { writable, ...(available(inferred) ? {linked: inferred} : {}), ...(available(after.joined) ? { joined: after.joined } : {}), ...(available(after.focus) ? { focus: after.focus } : {}),
       ...(!after.joined && !after.left && available(inferred) ? { inferred } : {}),
-      items: notes.map(n => this.item(access, sessionID, n, detailed && n.id === id)) }
+      items: notes.map(n => {
+        const live = detailed && n.id === id
+        const item = this.item(access, sessionID, n, live)
+        if (live) {
+          const warnings = identityWarnings(this.store, home, n.id, item.targets, read, access.location)
+          if (warnings.length) item.identityWarnings = warnings
+        }
+        return item
+      }) }
   }
 }

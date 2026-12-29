@@ -20,6 +20,8 @@ import { createHomeSkillCatalog } from "./homerepo/skill-catalog"
 import { trace } from "./shared/trace"
 import { createDagController } from "./dag/controller"
 import { createOpenCodeDagRunner } from "./dag/runner"
+import { settlingWork } from "./dag/quiesce"
+import { createBackgroundWork } from "./host/background-work"
 import { createFlowTools, FLOW_NAMESPACE, FLOW_NAMESPACE_DESCRIPTION } from "./dag/tool"
 import { autoInspection } from "./dag/review-policy"
 import { registerDagRpc } from "./dag/register-rpc"
@@ -27,8 +29,8 @@ import { laneFallbacks, parseModelsConfig, modelString, resolveLane } from "./co
 import { agentName, categoryName } from "./prompts/catalog"
 import { resolveAstGrepBinary } from "./ast-grep/binary"
 import { AST_GREP_NAMESPACE, AST_GREP_NAMESPACE_DESCRIPTION, createAstGrepTools, type AstGrepPermissions } from "./ast-grep/tools"
-import { evaluate, type PermissionRule } from "./ast-grep/permissions"
-import { relative } from "node:path"
+import { allowsPath, evaluate, type PermissionRule } from "./ast-grep/permissions"
+import { registerInternalApiGuard } from "./host/permissions"
 import { resolveGhBinary } from "./gh/binary"
 import { GH_NAMESPACE, GH_NAMESPACE_DESCRIPTION, createGhTools } from "./gh/tools"
 import { effectTool } from "./host/effect-bridge"
@@ -44,7 +46,7 @@ import type { DagReference } from "./dag/directory"
 import { createHomeRepoTools, HOMEREPO_NAMESPACE, HOMEREPO_NAMESPACE_DESCRIPTION } from "./homerepo/tools"
 import { hydrateWorktree, resolveWorktrunkBinary, type WorktrunkBinary } from "./homerepo/worktrunk"
 import { inspectRepository } from "./homerepo/git"
-import { canonicalTargetPath, inside } from "./shared/paths"
+import { canonicalTargetPath } from "./shared/paths"
 import { readRole, registerRoles } from "./roles/register"
 import { readGoal } from "./roles/goal"
 import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/authorization"
@@ -117,7 +119,10 @@ export default Plugin.define({
     const homeRoot = canonicalTargetPath(String(ctx.location.directory))
     const projectStore = new ProjectStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => projectStore.close()))
-    const projects = new WorkspaceProjects(projectStore, homeRepoStore, options.homeRepo.enabled)
+    const background = createBackgroundWork(ctx, home.database)
+    yield* background.register
+    const work = settlingWork(background)
+    const projects = new WorkspaceProjects(projectStore, homeRepoStore, options.homeRepo.enabled, work.pending)
     const homeRepositories = options.homeRepo.repositories.filter((repo) => canonicalTargetPath(repo.homeRoot) === homeRoot)
     const resolveRepositories = homeRepoSync && ((refs?: readonly DagReference[]) => {
       const repositories = refs ? Effect.try({ try: () => homeRepoSync.policy(refs).repositories, catch: cause => cause as Error })
@@ -173,10 +178,7 @@ export default Plugin.define({
       if (!session.agent || !session.location?.directory) return yield* Effect.fail(new DagValidationError("Baseline owner identity is unavailable"))
       const directory = canonicalTargetPath(String(session.location.directory))
       const { rules } = yield* astGrepPermissions(ctx, owner, String(session.agent))
-      return (path: string) => {
-        const target = canonicalTargetPath(path), local = inside(directory, target)
-        return (local || evaluate("external_directory", target, rules) === "allow") && evaluate("edit", local ? relative(directory, target) || "." : target, rules) === "allow"
-      }
+      return (path: string) => allowsPath("edit", directory, canonicalTargetPath(path), rules)
     })
     const memoryPolicy = options.memoryPolicy ? createSessionMemoryPolicy(ctx.location) : undefined
     const canInspect = (owner: string, directory?: string) => Effect.gen(function* () {
@@ -196,7 +198,8 @@ export default Plugin.define({
       resolveRepositories,
       baselineAccess,
       verifyPlanTargets: (plan, directory, targets, preparing) => verifyPlanTargets(plan, directory, targets, undefined, homeRepoStore, preparing),
-      runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor }),
+      runner: createOpenCodeDagRunner(ctx, (turn) => controller.turnDeliveredAt(turn), { hydrateWorktree: hydrateWorktreeFor, work }),
+      pendingWork: work.pending,
       reserveSession: memoryPolicy?.reserveSession,
       replaceExisting: true,
       rescue: options.rescue,
@@ -261,6 +264,7 @@ export default Plugin.define({
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
     const workspace = projectHost(ctx, projects, controller, homeRepoSync, id => readRole(state, id),
       root => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("projectsChanged", { homeRoot: root })), Effect.ignore))
+    yield* registerInternalApiGuard(ctx, id => !!readRole(state, id) || !!controller.sessionAssignment(id, true))
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
     const gateForms = createGateFormBridge(ctx, controller, trace, Deferred.await(recoveryReady))
@@ -351,7 +355,7 @@ export default Plugin.define({
     })
     yield* registerDagQuestionGuard(ctx, controller)
     yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, resolveRepositories, hydrateWorktree: hydrateWorktreeFor,
-      beforePlan: workspace.beforePlan, projectConflict: (paths, sessionID) => projects.delivery.conflicts(paths, sessionID) })
+      hasBlockingShell: background.hasBlockingShell, beforePlan: workspace.beforePlan, projectConflict: (paths, sessionID) => projects.delivery.conflicts(paths, sessionID) })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
@@ -361,7 +365,7 @@ export default Plugin.define({
     // location) releases its holds first instead of waiting on them.
     yield* Effect.addFinalizer(() => Effect.sync(() => hold.close()))
     // After the role guard, so a refused subagent call is not recorded.
-    yield* registerSubagentObserver(ctx, controller, trace)
+    yield* registerSubagentObserver(ctx, controller, trace, work)
     const homeRepoChanged = () => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot })), Effect.ignore)
     yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, projects, wt.binary, homeRepoChanged)
     yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.deleted", "session.archived"] }), event => Effect.sync(() => {
@@ -375,7 +379,7 @@ export default Plugin.define({
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
       sync: homeRepoSync,
       worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
-    }, teams && (owner => teams.latest(owner)), workspace.request).pipe(Effect.orDie)
+    }, teams && (owner => teams.latest(owner)), workspace.request, work.reasons).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start

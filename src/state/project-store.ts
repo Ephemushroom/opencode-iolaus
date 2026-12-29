@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite"
+import type { Observation } from "../projects/identity"
 import { projectID } from "../projects/schema"
 import { openDatabase } from "./database"
 
@@ -12,6 +13,15 @@ export class ProjectStore {
   constructor(path: string) {
     this.db = openDatabase(path)
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS workspace_project_observations (
+        home TEXT NOT NULL, id TEXT NOT NULL, slot TEXT NOT NULL, directory TEXT NOT NULL,
+        file TEXT NOT NULL, common TEXT NOT NULL, admin TEXT NOT NULL, host TEXT NOT NULL,
+        PRIMARY KEY(home,id,slot,directory,file,common,admin,host)
+      );
+      CREATE INDEX IF NOT EXISTS project_observation_path ON workspace_project_observations(directory);
+      CREATE INDEX IF NOT EXISTS project_observation_file ON workspace_project_observations(file);
+      CREATE INDEX IF NOT EXISTS project_observation_common ON workspace_project_observations(common);
+      CREATE INDEX IF NOT EXISTS project_observation_host ON workspace_project_observations(host);
       CREATE TABLE IF NOT EXISTS workspace_project_sessions (
         home TEXT NOT NULL, session_id TEXT NOT NULL, joined TEXT,
         opted_out INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (home, session_id)
@@ -43,6 +53,18 @@ export class ProjectStore {
   }
 
   close(): void { this.db.close() }
+
+  observeIdentity(row: Observation) {
+    const { home, id, slot, directory, file, common, admin, host } = row
+    return this.db.transaction(() => {
+      this.db.query(`INSERT OR IGNORE INTO workspace_project_observations
+        (home,id,slot,directory,file,common,admin,host) VALUES (?,?,?,?,?,?,?,?)`)
+        .run(home, id, slot, directory, file, common, admin, host)
+      return this.db.query<Observation, string[]>(`SELECT * FROM workspace_project_observations
+        WHERE (home=? AND id=? AND slot=?) OR directory=? OR file=? OR common=NULLIF(?,'') OR host=NULLIF(?,'')`)
+        .all(home, id, slot, directory, file, common, host)
+    }).immediate()
+  }
 
   selection(home: string, sessionID: string): Selection {
     const row = this.db.query(`SELECT joined, opted_out FROM workspace_project_sessions
@@ -122,6 +144,13 @@ export class ProjectStore {
       LEFT JOIN workspace_project_exclusions e USING(run_id)
       WHERE home = ? AND id = ? AND (e.reason IS NULL OR e.generation != r.generation OR r.status NOT IN ('completed','failed','cancelled')) ORDER BY run_id`).all(home, id) as { run_id: string }[]
     return rows.map(row => row.run_id)
+  }
+
+  executionSessions(home: string, id: string): string[] {
+    return this.db.query<{ sid: string }, string[]>(`SELECT session_id AS sid FROM workspace_project_sessions WHERE home=? AND joined=?
+      UNION SELECT json_extract(n.execution_json,'$.sessionID') AS sid FROM workspace_project_runs p JOIN dag_nodes n USING(run_id)
+      WHERE p.home=? AND p.id=? AND n.execution_json IS NOT NULL AND json_type(n.execution_json,'$.sessionID')='text'`)
+      .all(home, id, home, id).map(row => row.sid)
   }
 
   hasOpenRuns(home: string, id: string): boolean {

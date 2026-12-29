@@ -6,7 +6,7 @@ import {
   REWRITE_TOOL_DESCRIPTION, SCAN_TOOL_DESCRIPTION, SEARCH_TOOL_DESCRIPTION,
   type NormalizedMatch,
 } from "@iolaus/ast-grep-core"
-import { blockedResources, type PermissionRule } from "./permissions"
+import { blockedResources, evaluate, type PermissionRule } from "./permissions"
 import type { DagReference } from "../dag/directory"
 import { relativeInside } from "../shared/paths"
 
@@ -111,7 +111,7 @@ function editVeto(sessionDirectory: string, directory: string, { rules, allowEdi
       if (denied) return `Role policy does not allow writing: ${denied}. Nothing was modified.`
     }
     const files = targets.map((path) => inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path)
-    const blocked = blockedResources("edit", files, rules)
+    const blocked = files.filter((file, i) => evaluate("edit", file, rules, file === targets[i] ? undefined : targets[i]) !== "allow")
     if (blocked.length) return `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.`
     if (host.projectConflict?.(targets, sessionID)) return "Project writer conflict: another session claims a matched file. Nothing was modified."
     return undefined

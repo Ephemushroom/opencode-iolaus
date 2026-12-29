@@ -557,7 +557,8 @@ export function nodeDisplayStatus(node: Pick<DagViewNode, "status" | "question">
   return node.question?.phase === "awaiting_answer" && node.status === "running" ? "waiting_input" : node.status
 }
 
-export function nodeStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">): string {
+export function nodeStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question" | "settling">): string {
+  if (node.settling?.length && nodeDisplayStatus(node) === "running") return "Settling"
   return describeNodeReview(node)?.label ?? statusLabel(nodeDisplayStatus(node))
 }
 
@@ -565,7 +566,8 @@ export function nodeStatusFallbacks(node: Pick<DagViewNode, "status" | "review">
   return describeNodeReview(node)?.fallbacks ?? []
 }
 
-export function nodeDetailStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question">, limit?: number): string {
+export function nodeDetailStatusLabel(node: Pick<DagViewNode, "status" | "review" | "question" | "settling">, limit?: number): string {
+  if (node.settling?.length && nodeDisplayStatus(node) === "running") return `Settling · ${node.settling.join(", ")}`
   const round = node.review?.round
   const label = describeNodeReview(node)?.detailLabel ?? (statusLabel(nodeDisplayStatus(node)) + (round === undefined ? "" : ` · round ${round}`))
   return round !== undefined && limit !== undefined ? `${label} of ${limit}` : label

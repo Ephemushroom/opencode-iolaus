@@ -1,8 +1,8 @@
-import { join, relative } from "node:path"
+import { join } from "node:path"
 import { existsSync } from "node:fs"
 import type { Info, ToolContext } from "@opencode/plugin/promise/tool"
 import type { z } from "zod"
-import { blockedResources, type PermissionRule } from "../ast-grep/permissions"
+import { allowsPath, blockedResources, type PermissionRule } from "../ast-grep/permissions"
 import type { HomeRepoWorktrunkConfig } from "../config/options"
 import { hydrateWorktree, resolveEffectiveWorktrunkMode, type WorktrunkBinary } from "./worktrunk"
 import { resolvePolicy, type RoleRecord } from "../roles/guard"
@@ -49,7 +49,7 @@ function permitted(call: Call, paths: readonly string[], edit = false): boolean 
   let canonical: string[]
   try { canonical = paths.map(canonicalTargetPath) } catch { return false }
   if (blockedResources("external_directory", canonical.filter((path) => !inside(call.directory, path)), call.rules).length) return false
-  return !edit || !blockedResources("edit", [inside(call.directory, canonical[0]) ? relative(call.directory, canonical[0]) || "." : canonical[0]], call.rules).length
+  return !edit || allowsPath("edit", call.directory, canonical[0], call.rules)
 }
 
 function requirePermission(call: Call, paths: readonly string[], edit = false): void {

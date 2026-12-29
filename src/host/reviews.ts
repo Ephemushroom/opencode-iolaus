@@ -1,8 +1,8 @@
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import { DateTime, Effect } from "effect"
-import { isAbsolute, relative, resolve } from "node:path"
-import { evaluate, type PermissionRule } from "../ast-grep/permissions"
+import { isAbsolute, resolve } from "node:path"
+import { allowsPath, type PermissionRule } from "../ast-grep/permissions"
 import { assistantText } from "../dag/runner"
 import { reviewEvidence } from "../dag/inputs"
 import { subagentOutcome } from "../dag/observe"
@@ -20,9 +20,7 @@ type Host = Pick<Context, "session" | "agent">
 const unavailable = (root: string): ReviewSnapshot => ({ root, complete: false, files: {}, reason: "unavailable" })
 
 export function canSnapshot(directory: string, target: string, rules: readonly PermissionRule[]) {
-  const local = inside(directory, target)
-  return (local || evaluate("external_directory", target, rules) === "allow") &&
-    (!local || evaluate("read", relative(directory, target) || ".", rules) === "allow") && evaluate("read", target, rules) === "allow"
+  return allowsPath("read", directory, target, rules)
 }
 
 /** Never use the prompt to pick a checkout or grant access. Verify both subjects. */

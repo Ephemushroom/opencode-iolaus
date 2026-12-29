@@ -165,6 +165,7 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
         <text attributes={1} fg={theme().text.base}>{`${row().id} · ${projectShortRevision(row().revision)}`}</text>
         <text fg={theme().text.muted}>{`${row().branch}  ·  ${row().flows} flows  ·  ${verificationDisplay(row().verification,live()).label}`}</text>
         <For each={row().blockers}>{b=><text fg={theme().text.feedback.warning.base}>{`! ${sanitizeProjectText(b)}`}</text>}</For>
+        <For each={row().identityWarnings}>{warning=><text fg={theme().text.feedback.warning.base}>{`! Identity: ${sanitizeProjectText(warning)}`}</text>}</For>
         <Show when={row().evidence}><text fg={theme().text.muted}>{`Evidence: ${sanitizeProjectText(row().evidence!)}`}</text></Show>
         <For each={row().targets}>{t=>{
           const display=()=>formatProjectTarget(t,live())

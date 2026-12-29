@@ -267,6 +267,9 @@ test("independent session tools require native ancestry at both endpoints withou
         ...["quick", "oracle", "prometheus", "atlas", "sisyphus"].map((agent) => ({ agent }))]) {
         sessions.root = root
         for (const id of ["root", "child", "nested"]) {
+          for (const tool of ["opencode_session_rename", "opencode_worktree_create", "opencode_worktree_remove"]) {
+            expect(yield* call(id, tool, {})).toBe("Failure")
+          }
           expect(yield* call(id, create, { agent: "build" })).toBe("Failure")
           expect(yield* call(id, prompt, { sessionID: "peer" })).toBe("Failure")
           for (const queue of [true, false]) expect(yield* call("peer", prompt, { sessionID: id, queue })).toBe("Failure")

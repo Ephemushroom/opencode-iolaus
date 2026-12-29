@@ -10,6 +10,7 @@ const item = z.object({ id: projectID, title: z.string(), branch: z.string(), cl
   sessions: z.number(), flows: z.number(), targets: z.array(target), revision: z.string(),
   context: z.string().optional(), plans: z.array(z.string()), tasks: z.array(z.string()),
   blockers: z.array(z.string()), verification: z.enum(["unknown", "recorded", "outdated"]),
+  identityWarnings: z.array(z.string()).optional(),
   evidence: z.string().optional(), history: z.array(z.string()).optional() })
 export type ProjectItem = z.infer<typeof item>
 export const ProjectViewSchema = z.object({ items: z.array(item), joined: projectID.optional(), focus: projectID.optional(),
