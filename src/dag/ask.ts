@@ -5,6 +5,11 @@ import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { DagController } from "./controller"
 import { turnBoundary, turnIndex } from "./runner"
 import type { DagChildIdentity } from "./types"
+import { authoredLenses, type ReviewSignals } from "../prompts/review-lenses"
+import { taskSignals } from "../review/contract"
+import { isReviewRole } from "./loop"
+import { resolveInputs } from "./inputs"
+import { isSnapshotReview } from "./review-snapshot"
 
 export const ASK_TOOL_NAME = "iolaus_ask"
 
@@ -27,6 +32,7 @@ export interface FlowChildContext {
   readonly teamMember?: boolean
   readonly canEscalate?: boolean
   readonly review?: boolean
+  readonly reviewSignals?: ReviewSignals
   readonly askAvailable: boolean
   readonly drainingQuestion: boolean
   readonly directoryDrift?: string
@@ -52,10 +58,20 @@ export function flowChildContext(controller: DagController, session: SessionApi 
     const delivered = !ref.turnMessageID || turnBoundary(messages, ref, controller.turnDeliveredAt) >= 0
     const drainingQuestion = child.node.question?.phase === "open" || !delivered
     if (drainingQuestion) for (const tool of Object.keys(event.tools)) delete event.tools[tool]
+    const review = isReviewRole(child.node, child.run.definition)
+    const implementation = review && isSnapshotReview(child.run, child.node) && !child.node.definition.prompt.includes("Review intent: implementation (Standards only)")
+    const bindings = new Set(implementation ? resolveInputs(child.node, child.run).map(input => input.node) : [])
+    const sources = child.run.nodes.filter(n => bindings.has(n.definition.id))
     return { scheduledChild: true, askAvailable: ASK_TOOL_NAME in event.tools, drainingQuestion,
       ...(child.run.definition.managed ? { teamMember: true } : {}),
       ...(child.canEscalate && !drainingQuestion ? { canEscalate: true } : {}),
-      ...(child.node.definition.review || child.run.definition.loop?.review === identity.nodeID ? { review: true } : {}) }
+      ...(review ? { review: true } : {}),
+      ...(implementation ? { reviewSignals: {
+        detected: authoredLenses(child.node.definition.prompt),
+        files: sources.flatMap(n => n.result?.provenance.receipt?.mutatedFiles ?? []),
+        symbols: sources.flatMap(n => taskSignals(n.definition.prompt).symbols ?? []),
+        metadata: sources.map(n => n.definition.title ?? n.definition.id),
+      } } : {}) }
   })
 }
 

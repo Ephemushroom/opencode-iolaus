@@ -2,7 +2,7 @@ import type { DagNodeRecord, DagResolvedInput, DagRunRecord, JsonValue } from ".
 import { isReviewRole } from "./loop"
 import type { NodeReceiptSummary } from "./receipts"
 
-function evidence(receipt: NodeReceiptSummary) {
+export function reviewEvidence(receipt: NodeReceiptSummary) {
   const categories = (items: readonly string[]) => [...new Set(items.filter(item => ["test", "typecheck", "build", "lint"].includes(item)))]
   return { status: receipt.status, mutations: receipt.mutatedFiles.length, checksPassed: categories(receipt.checksPassed),
     ...(receipt.unverifiedClaims?.length ? { unverifiedClaims: categories(receipt.unverifiedClaims) } : {}),
@@ -28,7 +28,7 @@ export function resolveInputs(node: DagNodeRecord, run: DagRunRecord): DagResolv
       value,
       provenance: result ? { agent: result.provenance.agent, model: result.provenance.model, attempt: result.attempt, status: result.status, sessionID: result.provenance.execution?.sessionID ?? null,
         ...(result.inputRevision ? { inputRevision: result.inputRevision } : {}),
-        ...(review && result.provenance.receipt ? { receipt: evidence(result.provenance.receipt) } : {}) } : null,
+        ...(review && result.provenance.receipt ? { receipt: reviewEvidence(result.provenance.receipt) } : {}) } : null,
     }
   })
 }

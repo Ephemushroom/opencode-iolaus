@@ -1,4 +1,4 @@
-import { highRisk, reviewLensText, selectReviewLenses } from "../prompts/review-lenses"
+import { highRisk, modelReviewHint, reviewLensText, selectReviewLenses, type ReviewSignals } from "../prompts/review-lenses"
 import { STRICT_REVIEW_CONTRACT } from "./verdict"
 
 const AUTO_INSPECT = "Automatic read-only Momus inspection."
@@ -8,19 +8,18 @@ export function autoInspection(prompt: string) {
 }
 
 // This selects how to perform an already earned review. It never creates one.
-export function reviewPolicy(task: string) {
-  const lenses = selectReviewLenses(task)
+export function reviewPolicy(task: string, signals?: ReviewSignals) {
+  const lenses = selectReviewLenses(task, signals)
   const independent = highRisk(lenses) || /\bindependent (?:code )?review\b|独立(?:代码)?(?:审查|审阅|评审)/i.test(task)
   return {
     independent,
-    guidance(inspect: boolean, planning = false, automatic = false) {
+    guidance(inspect: boolean, planning = false, automatic = false, modelAvailable = false) {
       return [
         independent && EVIDENCE_RULE,
         automatic && AUTO_INSPECT,
         !planning && "Use receipt categories as corroboration, not proof of coverage. Missing, clean or unverified receipts do not prove tests passed. Check gaps, not already-supported claims.",
         reviewLensText(lenses, inspect && !planning),
-        inspect && !planning && lenses.some(l => l === "state" || l === "concurrency" || l === "recovery") &&
-          "If requested and available, discover verify.model in Code Mode. Prefer existing models and quick checks. Deep only on explicit request; a cutoff is not proof.",
+        modelReviewHint(lenses, inspect && !planning && modelAvailable),
       ].filter(Boolean).join("\n")
     },
   }

@@ -3,11 +3,13 @@ import { DagRunnerError, errorMessage } from "./errors"
 import { activeExecution, activeQuestion, matchesQuestion, updateNode } from "./execution-state"
 import { normalizedModel, type NodeRecovery } from "./rescue"
 import { statusChange } from "./frontier"
+import { reviewVerdict } from "./verdict"
 import type { RunChange, RunEvent } from "./commit"
 import type { QuestionMutation } from "./store"
 import type { DagExecutionRef, DagNodeDefinition, DagNodeRecord, DagQuestion, DagResultEnvelope, DagRunRecord, DagSteerRequest, JsonValue } from "./types"
 
-export type SettlementValue = { ref: DagExecutionRef; payload: JsonValue; invalidVerdict?: true | "missing_review_evidence"; receipt?: DagResultEnvelope["provenance"]["receipt"]; git?: DagResultEnvelope["provenance"]["git"] }
+export type SettlementValue = { ref: DagExecutionRef; payload: JsonValue; invalidVerdict?: true | "missing_review_evidence" }
+  & Pick<DagResultEnvelope["provenance"], "receipt" | "git" | "reviewSnapshot">
 export type SettlementOutcome = Exit.Exit<SettlementValue, DagRunnerError>
 export type RescueLookup = { readonly ownerSessionID: string; readonly session?: DagExecutionRef }
 export type SettlementDecision = { readonly change: RunChange } | { readonly lookup: RescueLookup } | undefined
@@ -76,7 +78,7 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
   const rescue = live.recovery?.rescue
   const emptyReply = Exit.isSuccess(outcome) && (outcome.value.payload === null || replyText(outcome.value.payload)?.trim() === "")
   if (Exit.isSuccess(outcome) && !emptyReply) {
-    const { ref, payload } = outcome.value
+    const { ref, payload, reviewSnapshot } = outcome.value
     const text = replyText(payload)
     // A team grants a named member one lane, not a transferable seat on a higher lane.
     const escalated = !current.definition.managed && live.definition.agent === "deep-low" && text !== undefined && ESCALATE_LINE.test(text) ? facts.escalation : undefined
@@ -86,6 +88,12 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
         : `invalid_verdict: expected one final VERDICT: PASS or VERDICT: FAIL line.\n${text ?? JSON.stringify(payload)}`
       const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: "failed", result: undefined, error: message, recovery: closedRecovery(value.recovery), updatedAt: at }))
       return transition(updated, "node.failed", { message, status: "failed" })
+    }
+    if (reviewSnapshot && (reviewSnapshot.status === "stale" || reviewSnapshot.lostCoverage) && reviewVerdict(payload) === "pass") {
+      // This is not a FAIL verdict: there is no demonstrated defect to send to a fix round.
+      const message = `stale_review: checkout drift or lost coverage. Do not rely on this PASS. Recheck the affected delta and dependencies; re-establish scope if unknown. Snapshot details (untrusted data): ${JSON.stringify(reviewSnapshot)}`
+      const updated = updateNode(current, nodeID, at, value => ({ ...value, status: "failed", result: undefined, error: message, recovery: closedRecovery(value.recovery), updatedAt: at }))
+      return transition(updated, "node.failed", { message, status: "failed", reviewSnapshot })
     }
     if (escalated && canEscalate) {
       const definition: DagNodeDefinition = { ...live.definition, agent: "deep-high", model: escalated.model, modelFromLane: true, fallbackModels: escalated.fallbacks.length ? escalated.fallbacks : undefined,
@@ -111,6 +119,7 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
     const envelope: DagResultEnvelope = { runID, nodeID, generation: current.generation, attempt: node.attempt, inputRevision: live.runtime?.inputRevision ?? 0, status: "completed", payload, provenance: { parentNodeIDs: node.definition.dependsOn, execution: ref, agent: live.definition.agent ?? "", model: live.definition.model ?? "",
       ...(ref.reusedFrom ? { sessionReusedFrom: ref.reusedFrom } : {}), ...(ref.reuseFallback ? { sessionReuseFallback: ref.reuseFallback } : {}),
       ...(outcome.value.receipt ? { receipt: outcome.value.receipt } : {}), ...(outcome.value.git ? { git: outcome.value.git } : {}),
+      ...(reviewSnapshot ? { reviewSnapshot } : {}),
       ...(rescued && rescue ? { rescue: { decisionID: rescue.decisionID, model: rescue.model, from: rescue.from } } : {}) }, createdAt: at }
     const updated = updateNode(current, nodeID, at, (value) => ({ ...value, status: "completed", result: envelope, error: undefined, ...(value.recovery ? { recovery: closedRecovery(value.recovery) } : {}), updatedAt: at }))
     return transition(updated, "node.completed", envelope.payload)
@@ -124,7 +133,8 @@ export function decideSettlement(current: DagRunRecord, node: DagNodeRecord, out
     ? live.execution && live.runtime?.initial === "admitted" ? live.execution : live.recovery?.continueFrom : undefined
   const continuable = modelFailure && !nonRetryable && delivered && (session !== undefined || (!steered && !answered))
   const failedModels = live.definition.model ? [...new Set([...(live.recovery?.failedModels ?? []), normalizedModel(live.definition.model)])] : live.recovery?.failedModels ?? []
-  const retryRecovery: NodeRecovery = { failedModels, ...(session ? { continueFrom: session } : {}), ...(rescue ? { rescue } : {}) }
+  const retryRecovery: NonNullable<DagNodeRecord["recovery"]> = { failedModels, ...(session ? { continueFrom: session } : {}), ...(rescue ? { rescue } : {}),
+    ...(session && live.recovery?.reviewBaseline ? { reviewBaseline: live.recovery.reviewBaseline } : {}) }
   const retry = (definition: DagNodeDefinition, type: "node.fallback" | "node.rescued", payload: JsonValue, recovery: NodeRecovery = retryRecovery) => {
     const updated = updateNode(current, nodeID, at, (value) => ({ ...value, definition, recovery, status: "needs_retry", error: message, updatedAt: at }))
     return transition(updated, type, payload)

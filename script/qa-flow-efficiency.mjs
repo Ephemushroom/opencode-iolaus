@@ -82,6 +82,11 @@ const mock = http.createServer(async (request, response) => {
         if (!active.receipt && outputs.length) active.receipt = JSON.parse(outputs[0])
         text = "QA_OWNER_AVAILABLE"
       }
+    } else if (marker === "drift") {
+      if (task.includes("Review intent:")) {
+        writeFileSync(join(sandbox, "project", "review-fixture.txt"), "changed during review\n")
+        text = "Verified the initial fixture.\nVERDICT: PASS"
+      } else text = "Checked fixture."
     } else if (marker === "property") {
       if (!task.includes("Review intent:")) {
         if (!outputs.length) call = { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: review-fixture.txt\n+checked\n*** End Patch" } }
@@ -89,7 +94,7 @@ const mock = http.createServer(async (request, response) => {
       } else {
         const instructions = JSON.stringify([body.instructions, ...input.filter(i => ["developer", "system"].includes(i.role))])
         record.hasReceipt = instructions.includes("receipt") && instructions.includes("mutations")
-        record.hasLens = task.includes("Concurrency:") && task.includes("verify.model")
+        record.hasLens = task.includes("Concurrency:") && instructions.includes("verify.model") && instructions.includes("user authorization")
         if (!outputs.length) call = { name: "execute", args: { code: `const toolsFound = search({namespace:'verify'}).items.map(i => i.path); const r = await tools.verify.model({ action:'mutate', name:'double-claim', tier:'standard' }); return {toolsFound, r}` } }
         else text = "Reviewed the exclusive-claim model; no inference about production coverage.\nVERDICT: PASS"
       }
@@ -151,6 +156,10 @@ try {
   assert.equal(await digest(join(plugin, "dist/index.js")), await digest(join(root, "dist/index.js")))
   writeFileSync(join(project, "value.ts"), "export const value = 1\n")
   writeFileSync(join(project, "value.test.ts"), 'import { test, expect } from "bun:test"\nimport { value } from "./value"\ntest("edited value", () => expect(value).toBe(2))\n')
+  const git = (...args) => execFileSync("git", args, { cwd: project, env })
+  git("init", "-q", "-b", "main")
+  git("add", "value.ts", "value.test.ts")
+  git("-c", "user.name=QA", "-c", "user.email=qa@example.invalid", "commit", "-qm", "fixture")
   mock.listen(0, "127.0.0.1"); await once(mock, "listening")
   writeFileSync(join(iolaus, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false, verify: false, claimReceipt: "nudge",
     models: { agents: { sisyphus: model, momus: model }, categories: { quick: model } } }))
@@ -232,7 +241,15 @@ try {
   assert.ok(modelResult.toolsFound.includes("tools.verify.model"))
   assert.equal(modelResult.r.passed, true, JSON.stringify(modelResult))
   assert.equal(modelResult.r.broken.property, "one-owner")
+  assert.equal(JSON.parse(property.nodes.find(n => n.node_id === "review").result_json).provenance.reviewSnapshot.status, "current")
   passed("high-risk fresh Momus sees evidence and runs isolated verify.model mutation", { runID: property.view.runID, result: modelResult.r })
+
+  const drift = await run("stale-review", { template: { template: "ultrawork", task: "QA_EFF_CHILD:drift Review concurrent cancellation", executor: "quick", tier: "heavy", gate: false } }, "failed")
+  assert.deepEqual(drift.view.nodes.map(n => n.id), ["work", "review"])
+  const rejected = drift.events.find(event => event.type === "node.failed" && event.nodeID === "review")
+  assert.match(rejected.payload.message, /^stale_review:/)
+  assert.deepEqual(rejected.payload.reviewSnapshot.changed, ["review-fixture.txt"])
+  passed("drift rejects PASS without creating a fix round", { runID: drift.view.runID, delta: rejected.payload.reviewSnapshot })
 
    for (const tier of [undefined, "heavy", "fresh"]) {
      const name = tier ?? "routine"

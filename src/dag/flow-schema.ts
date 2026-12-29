@@ -112,6 +112,7 @@ const summary = z.strictObject({
     id: z.string(), title: z.string().optional(), kind: z.enum(["agent", "judge", "gate"]),
     agent: z.string().optional(), model: z.string().optional(), status: z.string(), attempt: z.number(),
     verdict: z.enum(["pass", "fail"]).optional(), round: z.number().optional(), error: z.string().optional(),
+    reviewSnapshot: z.enum(["current", "stale", "unknown"]).optional(),
     question: questionSummary.optional(), hasResult: z.boolean(),
   })),
   activeSteering: z.array(z.strictObject({ nodeID: z.string(), requestID: z.string(), state: z.string(), error: z.string().optional() })).optional(),

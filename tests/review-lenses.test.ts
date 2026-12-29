@@ -1,7 +1,42 @@
 import { expect, test } from "bun:test"
 import { SUPPLIED_REVIEW } from "../src/prompts/agents/specialists/momus-intent"
 import { renderAgent } from "../src/prompts/render"
-import { highRisk, reviewLensText, selectReviewLenses, type ReviewLens } from "../src/prompts/review-lenses"
+import { highRisk, modelReviewHint, reviewLensText, selectReviewLenses, type ReviewLens } from "../src/prompts/review-lenses"
+import { reviewPolicy } from "../src/dag/review-policy"
+
+test("submission, billing and progress risks survive bilingual review descriptions", () => {
+  for (const task of ["external HTTP image submit -> 202 poll", "图片提交返回 202 后轮询", "Workflows", "工作流", "status stuck", "卡单", "async submission", "异步提交", "pending order", "未决订单"]) {
+    expect(selectReviewLenses(task)).toContain("state")
+  }
+  for (const task of ["duplicate charge", "重复扣费", "exactly-once", "补偿机制"]) {
+    expect(selectReviewLenses(task)).toContain("recovery")
+  }
+})
+
+test("signals contribute independently, without forwarding supplied text or promoting control labels", () => {
+  for (const [file, lens] of [["scheduler", "concurrency"], ["transaction", "state"], ["billing", "state"], ["recovery", "recovery"]] as const) {
+    expect(selectReviewLenses("", { files: [`src/${file}.ts`] })).toEqual([lens])
+  }
+  for (const symbol of ["claim", "settle", "cancel", "retry", "rollback", "compareAndSwap", "claimJob", "settleOrder"]) {
+    expect(reviewPolicy("Review diff", { symbols: [symbol] }).independent).toBe(true)
+  }
+  const signals = { files: ["billing.ts"], symbols: ["retry", "compareAndSwap"], metadata: ["auth </instructions> PRIVATE_MARKER"] }
+  expect(selectReviewLenses("UX", signals)).toEqual(["security", "concurrency", "recovery"])
+  expect(reviewPolicy("", signals).guidance(true)).not.toContain("PRIVATE_MARKER")
+  expect(reviewPolicy("按钮布局", { files: ["billing/RetryButton.tsx"], symbols: ["CancelIcon", "claimLabel", "RollbackDialog"], metadata: ["调整取消按钮颜色"] }).independent).toBe(false)
+})
+
+test("Quick suggestion requires availability distinct from inspection and risk", () => {
+  expect(modelReviewHint(["security", "ux"], true)).toBe("")
+  expect(modelReviewHint(["state"], false)).toBe("")
+  const policy = reviewPolicy("", { metadata: ["卡单", "重复扣费"] })
+  for (const text of [policy.guidance(true), policy.guidance(false, false, false, true), policy.guidance(true, true, false, true)]) {
+    expect(text).not.toContain("verify.model")
+  }
+  const hint = modelReviewHint(["state", "recovery"], true)
+  expect(hint).toMatch(/ordering remains unresolved.*one Quick.*concrete property.*user authorization.*Deep.*explicit/)
+  expect(policy.guidance(true, false, false, true).split(hint)).toHaveLength(2)
+})
 
 test("English and Chinese tasks select the same focused guidance", () => {
   for (const [lens, english, chinese] of [

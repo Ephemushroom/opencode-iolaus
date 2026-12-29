@@ -22,6 +22,7 @@ export interface PromptPlan extends PromptContext {
   roleContract?: string
   stop?: string
   childContract?: string
+  nativeConsult?: boolean
   home?: string
 }
 
@@ -31,6 +32,7 @@ const VERIFY = `For changes, inspect the affected callers and tests. Preserve un
 function roleBody(plan: PromptPlan, model: PromptModel): string {
   const { lane, capabilities: { profile }, atlasNode } = plan
   if (!lane) return ""
+  if (lane === "momus" && plan.nativeConsult) return "You are Momus, a read-only consultant. Answer the question directly with evidence and uncertainty. This is advice, not an acceptance decision. Do not issue a formal verdict or change files."
   if (plan.mode) {
     const purpose = `Coordinate ${plan.mode} only. Leave the work to the assigned nodes.`
     return lane === "sisyphus" ? calibratedIdentity(model, purpose) : `You are ${displayName(lane)}. ${purpose}`
