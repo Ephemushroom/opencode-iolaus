@@ -7,19 +7,20 @@ import { openDagDialog, openDagListDialog, openHomeRepoDialog, openProjectsDialo
 import { useDagData, useNow, useProjectsData } from "./hooks"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import { NodeKeyHints } from "./keycaps"
-import { AllFlowsEntry, HomeRepoEntry } from "./list-chrome"
-import { measureCellWidth } from "./measure"
+import { AllFlowsEntry, HomeRepoEntry, ProjectsEntry } from "./list-chrome"
+import { measureCellWidth, truncateCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
+import { WorktreeIcon } from "./worktree-icon"
 import { resolveModelFamily } from "./model-icons"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
-import { sidebarProjectSummary, type ProjectSidebarSummary } from "./projects-view"
+import { projectSummaryRows, sidebarProjectSummary, type ProjectMembershipKind, type ProjectSidebarSummary } from "./projects-view"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { trackSlotPresence, type SlotPresence } from "./presence"
 import {
-  capsuleColors, describeNodeReview, detailMetaBackdrop, isActionableNode, kindMark,
+  calibrateColor, capsuleColors, describeNodeReview, detailMetaBackdrop, isActionableNode, kindMark,
   nodeActionHint, nodeLabelColor, nodeLiveGlyph, nodeStatusColor, partitionRuns, runComposerWorktree,
   runDisplayTitleParts, runLabelColor, runListClock, runProgressDisplay,
-  runSharedWorktreeSet, runStatusColor, runStatusGlyph, sidebarActiveClock, sidebarActiveIndicator, sidebarCardBorderColor,
+  runWorktreeGroup, runStatusColor, runStatusGlyph, sidebarActiveClock, sidebarActiveIndicator, sidebarCardBorderColor, worktreeIdentityColors,
   sidebarCollapsedSummary, sidebarRecentLayout, sidebarRecentModelFamilies, sidebarSurfaceTheme,
   sidebarVisibleNodes, toneColor, type CapsuleTone, type DagTheme, type DagViewNode, type DagViewRun,
 } from "./view"
@@ -94,7 +95,7 @@ function ActiveCard(props: CardProps) {
   const background = () => props.theme.background?.base
   const headerTheme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
   const location = createMemo(() => runComposerWorktree(props.run))
-  const set = createMemo(() => runSharedWorktreeSet(props.run))
+  const set = createMemo(() => runWorktreeGroup(props.run))
   const visible = createMemo(() => sidebarVisibleNodes(props.run))
   const rounded = () => props.rounded
   const innerWidth = () => Math.max(0, props.width - 4)
@@ -105,8 +106,8 @@ function ActiveCard(props: CardProps) {
         <text flexShrink={0} fg={runStatusColor(props.run, headerTheme(), props.context.themeMode)}>{sidebarActiveClock(props.run, props.now)}</text>
       </box>
       <SummaryStrip context={props.context} theme={headerTheme()} rounded={props.rounded} run={props.run} width={innerWidth()} />
-      <Show when={set()}>{(s) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
-        { text: `set:${s().set}`, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "reference") },
+      <Show when={set()}>{(s) => <CapsuleRow width={innerWidth()} rounded={rounded()} mode={props.context.themeMode} labels={[
+        { icon: "▦", text: s().text, surface: background(), ...worktreeIdentityColors(headerTheme(), props.context.themeMode, "set") },
         ...(s().branch ? [{ icon: "⎇", text: s().branch!, surface: background(), ...capsuleColors(headerTheme(), props.context.themeMode, "worktree") }] : []),
       ]} />}</Show>
       <Show when={!set() && location()}>{(shared) => <CapsuleRow width={innerWidth()} rounded={rounded()} labels={[
@@ -139,29 +140,57 @@ function RecentCard(props: CardProps) {
   </box>
 }
 
-function ProjectSummaryRows(props: SurfaceProps & {
-  readonly projects: ProjectSidebarSummary
+const PROJECT_SUMMARY_LABEL_WIDTH = 9
+const projectMarks = {
+  joined: { label: "Joined", icon: "check-circle", glyph: "●" },
+  inferred: { label: "Inferred", icon: "link", glyph: "◌" },
+  focus: { label: "Focus", icon: "focus", glyph: "◆" },
+} as const
+
+function ProjectSummaryRow(props: SurfaceProps & {
+  readonly kinds: readonly ProjectMembershipKind[]
+  readonly id: string
+  readonly title: string
+  readonly width: number
   readonly onOpen: (selectedID?: string) => void
 }) {
-  const entries = createMemo(() => {
-    const list: { readonly kind: "joined" | "inferred" | "focus"; readonly label: string; readonly glyph: string; readonly id: string; readonly title: string }[] = []
-    if (props.projects.joined) list.push({ kind: "joined", label: "Joined", glyph: "●", id: props.projects.joined.id, title: props.projects.joined.title })
-    if (props.projects.inferred) list.push({ kind: "inferred", label: "Inferred", glyph: "◎", id: props.projects.inferred.id, title: props.projects.inferred.title })
-    if (props.projects.focus) list.push({ kind: "focus", label: "Focus", glyph: "◇", id: props.projects.focus.id, title: props.projects.focus.title })
-    return list
-  })
-  const labelColor = (kind: "joined" | "inferred" | "focus") => {
-    if (kind === "joined") return props.theme.text.feedback.success.base
-    if (kind === "inferred") return props.theme.text.feedback.info?.base ?? props.theme.text.action.primary.base
-    return capsuleColors(props.theme, props.context.themeMode, "reference").fg
+  const [hovered, setHovered] = createSignal(false)
+  const background = () => hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : props.theme.background?.base
+  const rowTheme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
+  const accent = (kind: ProjectMembershipKind) => {
+    const raw = kind === "joined"
+      ? rowTheme().text.feedback.success.base
+      : kind === "inferred"
+        ? (rowTheme().text.feedback.info?.base ?? rowTheme().text.action.primary.base)
+        : capsuleColors(rowTheme(), props.context.themeMode, "reference").fg
+    return calibrateColor(raw, rowTheme(), props.context.themeMode)
   }
+  const merged = props.kinds.length > 1
+  const label = props.kinds.map(kind => projectMarks[kind].label).join(" + ")
+  const labelWidth = () => !merged ? PROJECT_SUMMARY_LABEL_WIDTH : hovered() ? label.length + 1 : 1
+  const title = createMemo(() => truncateCellWidth(props.title, props.width - 2 - 2 * props.kinds.length - labelWidth(), props.context.renderer))
+  return (
+    <box id={`sidebar-project-${props.kinds.join("-")}`} width="100%" height={1} flexDirection="row" paddingLeft={2}
+      backgroundColor={background()}
+      onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
+      onMouseUp={(event) => { if (event.button === 0) props.onOpen(props.id) }}>
+      <For each={props.kinds}>{kind => <WorktreeIcon kind={projectMarks[kind].icon} renderer={props.context.renderer}
+        mode={props.context.themeMode} fg={accent(kind)} bg={background()} fallback={projectMarks[kind].glyph} />}</For>
+      <text width={labelWidth()} flexShrink={0} wrapMode="none" fg={merged ? rowTheme().text.base : accent(props.kinds[0])}>{!merged || hovered() ? label : " "}</text>
+      <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} wrapMode="none" fg={hovered() ? rowTheme().text.base : rowTheme().text.muted}>{title()}</text>
+    </box>
+  )
+}
+
+function ProjectSummaryRows(props: SurfaceProps & {
+  readonly projects: ProjectSidebarSummary
+  readonly width: number
+  readonly onOpen: (selectedID?: string) => void
+}) {
+  const entries = createMemo(() => projectSummaryRows(props.projects))
   return (
     <For each={entries()}>{(entry) => (
-      <box id={`sidebar-project-${entry.kind}`} width="100%" height={1} flexDirection="row" paddingLeft={2}
-        onMouseUp={(event) => { if (event.button === 0) props.onOpen(entry.id) }}>
-        <text flexShrink={0} wrapMode="none" fg={labelColor(entry.kind)}>{`${entry.glyph} ${entry.label} `}</text>
-        <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} wrapMode="none" truncate fg={props.theme.text.muted}>{entry.title}</text>
-      </box>
+      <ProjectSummaryRow context={props.context} theme={props.theme} width={props.width} {...entry} onOpen={props.onOpen} />
     )}</For>
   )
 }
@@ -176,11 +205,11 @@ export function SidebarView(props: SurfaceProps & {
   const rounded = roundedCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(34)
-  const [projectHover, setProjectHover] = createSignal(false)
   const theme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode))
   const headerTheme = createMemo(() => sidebarSurfaceTheme(theme(), props.context.themeMode, hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : theme().background?.base))
   const groups = createMemo(() => partitionRuns(props.runs))
   const indicator = createMemo(() => sidebarActiveIndicator(props.runs))
+  const workspace = () => !!props.projects || (props.homeRepo?.references ?? 0) > 0
   return <box flexDirection="column" onSizeChange={function () { setWidth(this.width) }}>
     <box id="sidebar-header" width="100%" height={1} flexDirection="row" backgroundColor={headerTheme().background?.base}
       onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) setFolded(!folded()) }}>
@@ -188,7 +217,7 @@ export function SidebarView(props: SurfaceProps & {
       <text flexShrink={0} attributes={1} fg={headerTheme().text.base}>Iolaus</text>
       <Show when={folded()} fallback={<>
         <box flexGrow={1} />
-        <Show when={indicator()} fallback={<Show when={props.total > 0}><text fg={headerTheme().text.muted}>{props.total}</text></Show>}>
+        <Show when={indicator()}>
           {(display) => <SidebarPill context={props.context} theme={headerTheme()} rounded={rounded()} align="right" {...display()} />}
         </Show>
       </>}><text flexShrink={1} wrapMode="none" truncate fg={headerTheme().text.muted}>{` (${sidebarCollapsedSummary(props.runs, props.total)})`}</text></Show>
@@ -196,20 +225,15 @@ export function SidebarView(props: SurfaceProps & {
     <Show when={!folded()}>
       <Show when={props.status === "loading"}><text fg={theme().text.muted}>Loading flows...</text></Show>
       <Show when={props.status === "error"}><text fg={theme().text.feedback.error.base}>Flows unavailable: {props.error}</text></Show>
-      <Show when={props.status === "ready" && !props.runs.length}><text fg={theme().text.muted}>No active flows</text></Show>
+      <Show when={props.status === "ready" && !props.runs.length && !props.total && !workspace()}><text fg={theme().text.muted}>No active flows</text></Show>
       <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
       <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
-      <Show when={props.total > 0 || (props.homeRepo?.references ?? 0) > 0 || props.projects}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
       <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
+      <Show when={props.total > 0 && workspace()}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
       <Show when={props.projects}>{(projects) => <>
-        <box width="100%" height={1} flexDirection="row" onMouseUp={e => { if (e.button === 0) props.openProjects?.() }}
-          onMouseOver={() => setProjectHover(true)} onMouseOut={() => setProjectHover(false)}
-          backgroundColor={projectHover() ? detailMetaBackdrop(theme(), props.context.themeMode) : theme().background?.base}>
-          <text fg={theme().text.base} attributes={1}>◇ Projects </text><text fg={theme().text.muted}>{projects().total}</text>
-          <box flexGrow={1} /><text fg={theme().text.muted}>›</text>
-        </box>
-        <ProjectSummaryRows projects={projects()} context={props.context} theme={theme()} onOpen={id => props.openProjects?.(id)} />
+        <ProjectsEntry context={props.context} theme={theme()} total={projects().total} onOpen={() => props.openProjects?.()} />
+        <ProjectSummaryRows projects={projects()} width={width()} context={props.context} theme={theme()} onOpen={id => props.openProjects?.(id)} />
       </>}</Show>
       <Show when={(props.homeRepo?.references ?? 0) > 0}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></Show>
     </Show>

@@ -1347,6 +1347,22 @@ export function runSharedWorktreeSet(run: Pick<DagViewRun, "nodes">) {
   return { set: first.worktreeSet, count: agents.length, ...(first.branch && agents.every(n => n.branch === first.branch) ? { branch: first.branch } : {}) }
 }
 
+export function runWorktreeGroup(run: Pick<DagViewRun, "nodes">) {
+  const shared = runSharedWorktreeSet(run)
+  if (!shared) return
+  const agents = run.nodes.filter(n => n.kind === "agent")
+  const refs = new Set(agents.map(n => n.reference))
+  const redundant = shared.branch === shared.set || shared.branch?.endsWith(`/${shared.set}`)
+  const text = redundant && !refs.has(undefined) && refs.size > 1 ? `${refs.size} repos` : shared.set
+  return { text, branch: shared.branch, summarized: text !== shared.set }
+}
+
+export function nodeWorktreeGroup(node: DagViewNode, run: Pick<DagViewRun, "nodes">) {
+  if (!node.worktreeSet || node.worktreeState === "removed") return
+  if (node.directory?.split(/[\\/]/).at(-1) === node.worktreeSet && runWorktreeGroup(run)?.summarized) return
+  return node.worktreeSet
+}
+
 export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {
   const shared = runSharedWorktree(run)
   if (shared) return shared

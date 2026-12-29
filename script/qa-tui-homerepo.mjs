@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { execFileSync, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import http from "node:http"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
@@ -213,6 +213,17 @@ try {
   const projectList = (await api("POST", "/api/rpc/iolaus-dag/projects", {input: {sessionID:freshOwner, action:"list"}})).output
   assert.equal(projectList.focus, "studio-models")
   assert.equal(projectList.items[0].title, "studio-models")
+  const note = join(project, "work/projects/studio-models.md")
+  writeFileSync(note, readFileSync(note, "utf8").replace(/\n# studio-models[\s\S]*$/, `
+# studio-models
+
+**集成进展**：核对 [[work/tasks/T-005|双仓差异]]，随后验证 \`/generate\`。
+
+## 目标与范围
+
+- 图片与视频单模型接入
+- 保留分支与工作目录
+`))
 
   // Stop background serve before standalone TUI takes over
   try { process.kill(-server.pid, "SIGTERM") } catch {}
@@ -253,10 +264,13 @@ exec "$QA_GIT" "$@"
   assert.match(pane(), /▼ Iolaus/)
   const lineOf = (label) => sidebar.findIndex(line => line.includes(label))
   assert.equal(lineOf("RECENT"), lineOf("▼ Iolaus") + 1)
-  assert.equal(lineOf("◇ Projects"), lineOf("All flows") + 1)
-  assert.equal(lineOf("Focus"), lineOf("◇ Projects") + 1)
+  assert.match(sidebar[lineOf("▼ Iolaus")], /▼ Iolaus\s*$/)
+  assert.equal(lineOf("◫ Projects"), lineOf("All flows") + 2)
+  assert.equal(lineOf("◆ Focus"), lineOf("◫ Projects") + 1)
+  assert.equal(sidebar[lineOf("◫ Projects")].indexOf("◫ Projects"), sidebar[lineOf("⎇ Worktrees")].indexOf("⎇ Worktrees"))
+  assert.match(sidebar[lineOf("◫ Projects")], /◫ Projects +1 +›/)
   assert.equal(sidebar.findIndex(line => entry.test(line)), lineOf("Focus") + 1)
-  assert.match(sidebar[lineOf("All flows") - 1], /─{20,}/, "one divider precedes navigation")
+  assert.match(sidebar[lineOf("All flows") + 1], /─{20,}/, "one divider separates flows and workspace")
   results.push({ name: "Worktrees follows Projects and its summary at the bottom of sidebar navigation", verdict: "PASS" })
 
   // 2. Open HomeRepoDialog via <leader>h (C-x h)
@@ -456,9 +470,9 @@ exec "$QA_GIT" "$@"
   tmux("new-window", "-t", "hr", "-n", "fresh", "-c", project, `${JSON.stringify(binary)} --standalone --session ${freshOwner}`)
   tuiTarget = "hr:2.0"
   tuiProcesses.add(Number(tmux("display-message", "-p", "-t", tuiTarget, "#{pane_pid}").trim()))
-  await until(() => pane().includes("No active flows") && entry.test(pane()), "fresh Home Repo entry without flows")
+  await until(() => /Focus +studio-models/.test(pane()) && entry.test(pane()), "fresh Home Repo entry without flows")
   trackTui()
-  assert.doesNotMatch(pane(), /All flows/)
+  assert.doesNotMatch(pane(), /All flows|No active flows/)
   writeFileSync(join(evidence, "07-fresh-sidebar.txt"), pane())
   results.push({ name: "Fresh Home Repo shows Worktrees before any Flow exists", verdict: "PASS" })
 
@@ -466,7 +480,7 @@ exec "$QA_GIT" "$@"
     try { await until(() => check(pane()), label, 10000) }
     catch (error) { writeFileSync(join(evidence, "project-failure.txt"), pane()); throw error }
   }
-  await projectScreen(text => text.includes("Projects") && /Focus +studio-models/.test(text), "project focus without membership")
+  await projectScreen(text => text.includes("◫ Projects") && /Focus +studio-models/.test(text), "project focus without membership")
   const fresh = pane().split("\n")
   assert.equal(fresh.findIndex(line => entry.test(line)), fresh.findIndex(line => /Focus +studio-models/.test(line)) + 1)
   keys("C-p")
@@ -474,10 +488,40 @@ exec "$QA_GIT" "$@"
   keys("Iolaus Projects")
   await projectScreen(text => /workspace projects/i.test(text), "Projects palette entry")
   keys("Enter")
-  await projectScreen(text => text.includes("feat/studio-models") && text.includes("No delivery target"), "Project detail")
+  await projectScreen(text => text.includes("feat/studio-models") && text.includes("No delivery target") && text.includes("双仓差异"), "Project detail")
+  assert.doesNotMatch(pane(), /\[\[work|\*\*集成进展|## 目标与范围|`\/generate`/)
   writeFileSync(join(evidence, "08-projects.txt"), pane())
   keys("Enter")
-  await projectScreen(text => text.includes("Joined") && text.includes("1 sessions"), "Join from keyboard")
+  await projectScreen(text => text.includes("Joined") && /1 session\b/.test(text), "Join from keyboard")
+  keys("Escape")
+  await projectScreen(text => /● ◆ +studio-models/.test(text) && entry.test(text), "Joined and Focus merged by project ID")
+  assert.equal(pane().match(/studio-models/g)?.length, 1)
+  writeFileSync(join(evidence, "08-merged-sidebar.txt"), pane())
+  keys("C-p"); await delay(300); keys("Iolaus Projects")
+  await projectScreen(text => /workspace projects/i.test(text), "Reopen Projects from palette")
+  keys("Enter")
+  await projectScreen(text => text.includes("Joined") && text.includes("No delivery target"), "Project detail retains membership")
+  results.push({ name: "Workspace sidebar merges Joined + Focus without duplicating the title", verdict: "PASS" })
+  // The earlier Worktrees fixture simulated a colocated checkout; Projects correctly refuses it.
+  renameSync(join(repoA, ".jj"), join(sandbox, "worktrees-jj-fixture"))
+  for (const [dir, alias, changes] of [[repoA, "repo-a", 1], [repoB, "repo-b", 12]]) {
+    const checkout = join(sandbox, `${alias}-wt/studio-models`)
+    git(dir, "worktree", "add", "-b", "feat/studio-models", checkout, "HEAD")
+    for (let i = 0; i < changes; i++) writeFileSync(join(checkout, `change-${i}.txt`), "pending\n")
+    keys("a")
+    await projectScreen(text => text.includes("Adopt target"), "Adopt prompt")
+    keys(alias)
+    await delay(150)
+    keys("Enter")
+    await projectScreen(text => text.includes(`@${alias}`) && text.includes(`${changes} local change`), `Adopt ${alias}`)
+  }
+  const deliveries = pane().split("\n").filter(line => /@repo-[ab].+local changes?/.test(line))
+  assert.equal(deliveries.length, 2)
+  assert.equal(deliveries[0].indexOf("@repo-a"), deliveries[1].indexOf("@repo-b"))
+  assert.equal(deliveries[0].indexOf("local change") + 12, deliveries[1].indexOf("local changes") + 13)
+  assert.equal(pane().match(/local changes?/g)?.length, 2)
+  writeFileSync(join(evidence, "08-project-targets.txt"), pane())
+  results.push({ name: "Markdown, vault labels, two aligned targets and no repeated local changes", verdict: "PASS" })
   keys("u")
   await projectScreen(text => text.includes("Joined") && !text.includes("Focus"), "Clear focus without leaving")
   keys("l")
@@ -495,17 +539,17 @@ exec "$QA_GIT" "$@"
   keys("x")
   await projectScreen(text => text.includes("Close project?"), "Close confirmation")
   keys("Enter")
-  await projectScreen(text => text.includes("x reopen") && text.includes("Closed"), "Confirm closes the selected project")
+  await projectScreen(text => /x +reopen/.test(text) && text.includes("Closed"), "Confirm closes the selected project")
   results.push({ name: "Create project, cancel and confirm close without losing selection", verdict: "PASS" })
   keys("k")
   await projectScreen(text => text.includes("feat/studio-models"), "Return to the open project")
   tmux("resize-window", "-t", "hr:2", "-x", "76", "-y", "26")
-  await projectScreen(text => text.includes("d details"), "narrow project list")
+  await projectScreen(text => /d +details/.test(text), "narrow project list")
   keys("d")
   await projectScreen(text => text.includes("feat/studio-models") && text.includes("unverified"), "narrow project detail")
   writeFileSync(join(evidence, "09-project-narrow.txt"), pane())
   keys("Escape")
-  await projectScreen(text => text.includes("d details"), "back to narrow list")
+  await projectScreen(text => /d +details/.test(text), "back to narrow list")
   keys("Escape")
   results.push({ name: "Projects sidebar, palette, join, unfocus, leave and narrow details", verdict: "PASS" })
 

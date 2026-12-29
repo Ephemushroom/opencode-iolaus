@@ -1,8 +1,7 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { SyntaxStyle, TextAttributes, type ColorInput, type NativeResourceOwner, type ScrollBoxRenderable, type ThemeTokenStyle } from "@opentui/core"
-import { createDynamic, type JSX } from "@opentui/solid"
-import { For, Show, createEffect, createMemo, on, onCleanup, type Accessor } from "solid-js"
-import { trace } from "../shared/trace"
+import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
+import { For, Show, createEffect, createMemo, on, type Accessor } from "solid-js"
+import { HostMarkdown, useMarkdownStyle } from "./host-markdown"
 import { Capsule, roundedCapsuleSupport } from "./capsule"
 import type { DialogActions } from "./dialog-actions"
 import { IconButton, iconButtonPixelSupport } from "./icon-button"
@@ -14,50 +13,13 @@ import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
   nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptDisplay, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, nodeWorktreeProvenance, parseQuestionOptions, questionPhaseLabel, resultLabel,
-  nodeVcsLabel, nodeWorktreeHydrationSummary,
+  nodeVcsLabel, nodeWorktreeGroup, nodeWorktreeHydrationSummary, worktreeTeal,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
-
-/**
- * The Markdown scopes of the host's own chat, and the syntax scopes of fenced code,
- * taken from the active theme. `fromTheme` now takes the native owner that the
- * style's handle belongs to; the renderer's scene is that owner.
- */
-function markdownStyle(theme: Context["theme"], owner: NativeResourceOwner): SyntaxStyle {
-  const scope = (names: string[], foreground: ColorInput, extra: Omit<ThemeTokenStyle["style"], "foreground"> = {}): ThemeTokenStyle => ({ scope: names, style: { foreground, ...extra } })
-  const { markdown, syntax } = theme
-  return SyntaxStyle.fromTheme([
-    scope(["default", "spell", "nospell"], theme.text.base),
-    scope(["conceal", "markup.strikethrough", "markup.list.unchecked"], theme.text.muted),
-    scope(["markup.heading", "markup.heading.2", "markup.heading.3", "markup.heading.4", "markup.heading.5", "markup.heading.6"], markdown.heading, { bold: true }),
-    scope(["markup.heading.1"], markdown.heading, { bold: true, underline: true }),
-    scope(["markup.bold", "markup.strong"], markdown.strong, { bold: true }),
-    scope(["markup.italic"], markdown.emphasis, { italic: true }),
-    scope(["markup.list"], markdown.listItem),
-    scope(["markup.list.checked"], theme.text.feedback.success.base),
-    scope(["markup.quote"], markdown.blockQuote, { italic: true }),
-    scope(["markup.raw", "markup.raw.block", "markup.raw.inline"], markdown.code),
-    scope(["markup.link", "markup.link.url", "string.special.url"], markdown.link, { underline: true }),
-    scope(["markup.link.label", "label"], markdown.linkText),
-    scope(["comment"], syntax.comment, { italic: true }),
-    scope(["string"], syntax.string),
-    scope(["number", "boolean", "constant"], syntax.number),
-    scope(["keyword"], syntax.keyword, { italic: true }),
-    scope(["function", "function.call", "function.method"], syntax.function),
-    scope(["variable", "property", "parameter"], syntax.variable),
-    scope(["type", "module", "class"], syntax.type),
-    scope(["operator", "punctuation.special"], syntax.operator),
-    scope(["punctuation", "punctuation.bracket", "punctuation.delimiter"], syntax.punctuation),
-  ], owner)
-}
 
 export interface NodeDetailsHandle {
   readonly scrollPage: (direction: number) => void
   readonly resetScroll: () => void
-}
-
-function HostMarkdown(props: Omit<JSX.IntrinsicElements["markdown"], "syntaxStyle"> & { syntaxStyle?: SyntaxStyle }) {
-  return createDynamic(() => "markdown", props)
 }
 
 export function NodeDetails(props: {
@@ -109,22 +71,7 @@ export function NodeDetails(props: {
   createEffect(on(props.selected, resetScroll))
   props.ref({ resetScroll, scrollPage: (direction) => detail?.scrollBy(direction * Math.max(1, detail.viewport.height - 1)) })
 
-  // A style may still be drawn by the frame that drops it, so it is freed once the renderer is idle, as the host does.
-  const retire = (style: SyntaxStyle) => {
-    const idle = context.renderer.idle?.()
-    if (!idle) { style.destroy(); return }
-    void idle.then(() => style.destroy(), (error: unknown) => {
-      trace("iolaus.tui.markdown.idle.failed", { error: String(error) })
-      style.destroy()
-    })
-  }
-  let style: SyntaxStyle | undefined
-  const markdown = createMemo(() => {
-    if (style) retire(style)
-    const owner = context.renderer.nativeScene?.resourceContext
-    return (style = owner ? markdownStyle(theme(), owner) : undefined)
-  })
-  onCleanup(() => { if (style) retire(style) })
+  const markdown = useMarkdownStyle(context, theme)
   const separatorWidth = () => Math.max(10, (layout().detailWidth || contentWidth() || 80) - 4)
   const hasActions = () => waiting() || answerable() || hasPendingPrompt() || retryable()
 
@@ -146,6 +93,9 @@ export function NodeDetails(props: {
         {(node) => {
           const resTabLabel = () => resultLabel(node().attempt, node().resultAttempt)
           const location = () => nodeDetailLocation(node(), run().directory ?? props.directory(), { narrow: layout().mode === "page" })
+          const group = createMemo(() => nodeWorktreeGroup(node(), run()))
+          const Label = (p: { children: string }) => <text width={group() ? 14 : 10} flexShrink={0}
+            fg={calibrateColor(theme().text.faint ?? theme().text.muted, metaTheme(), context.themeMode)}>{p.children}</text>
           return <>
             <box flexDirection="column" flexShrink={0}>
               <box flexDirection="row" width="100%" justifyContent="space-between">
@@ -218,7 +168,7 @@ export function NodeDetails(props: {
             >
               <box flexDirection="column" flexShrink={0} backgroundColor={metaBg()} paddingLeft={1} paddingRight={1}>
                 <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Status</text>
+                  <Label>Status</Label>
                   <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
                     <text fg={nodeStatusColor(node(), metaTheme(), context.themeMode)}>{nodeDetailStatusLabel(node(), run().reviewRounds)}</text>
                     <text fg={theme().text.muted}>{`· ${nodeDetailMetadata(node())}`}</text>
@@ -231,34 +181,35 @@ export function NodeDetails(props: {
                   </box>
                 </box>
                 <Show when={location()?.directory}>{(label) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Dir</text>
+                  <Label>Dir</Label>
                   <text flexGrow={1} flexShrink={1} fg={theme().text.base}>{label()}</text>
                 </box>}</Show>
                 <Show when={location()?.badge}>{(badge) => <box width="100%" flexDirection="row" flexShrink={0}>
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{badge().label}</text>
+                  <Label>{badge().label}</Label>
                   <Capsule text={badge().text} rounded={rounded()} {...detailCapsule()} surface={metaBg()} />
                 </box>}</Show>
                 <Show when={nodeWorktreeProvenance(node())}>{(provenance) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{provenance().label}</text>
+                  <Label>{provenance().label}</Label>
                   <text flexGrow={1} flexShrink={1} fg={provenance().tone === "info"
                     ? metaTheme().text.feedback.info?.base ?? metaTheme().text.action.primary.base
                     : calibrateColor(theme().text.base, metaTheme(), context.themeMode)}>{provenance().text}</text>
                 </box>}</Show>
-                <Show when={node().worktreeSet}>{(set) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={metaTheme().text.base}>Set</text>
+                <Show when={group()}>{(set) => <box flexDirection="row">
+                  <Label>Worktree set</Label>
+                  <WorktreeIcon kind="layers" renderer={context.renderer} mode={context.themeMode} fg={worktreeTeal(metaTheme(), context.themeMode)} bg={metaBg()} />
                   <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{set()}</text>
                 </box>}</Show>
                 <Show when={nodeVcsLabel(node())}>{(label) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={metaTheme().text.muted}>VCS</text>
+                  <Label>VCS</Label>
                   <text flexGrow={1} flexShrink={1} fg={metaTheme().text.muted}>{label()}</text>
                 </box>}</Show>
                 <Show when={nodeWorktreeHydrationSummary(node())}>{(summary) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Hydrate</text>
+                  <Label>Hydrate</Label>
                   <text flexGrow={1} flexShrink={1} fg={toneColor(summary().tone, metaTheme(), context.themeMode)}>{summary().text}</text>
                 </box>}</Show>
                 <Show when={modelChain().length > 0}>
                   <box flexDirection="row">
-                    <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Fallback</text>
+                    <Label>Fallback</Label>
                     <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
                       <For each={modelChain()}>{(step, index) => <>
                         <Show when={index() > 0}><text fg={theme().text.faint ?? theme().text.muted}>→</text></Show>
@@ -276,11 +227,11 @@ export function NodeDetails(props: {
                   </box>
                 </Show>
                 <Show when={nodeSessionReuseLabel(node())}>{(label) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Session</text>
+                  <Label>Session</Label>
                   <text flexGrow={1} flexShrink={1} fg={theme().text.muted}>{label()}</text>
                 </box>}</Show>
                 <Show when={nodeReceiptDisplay(node())}>{(receipt) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>Checks</text>
+                  <Label>Checks</Label>
                   <box flexDirection="row" flexGrow={1} flexShrink={1} flexWrap="wrap" columnGap={1}>
                     <For each={receipt().pills}>{(pill) => {
                       const colors = () => receiptPills()[pill.tone]
@@ -298,7 +249,7 @@ export function NodeDetails(props: {
                   </box>
                 </box>}</Show>
                 <Show when={nodeRelationsParts(node(), run(), { narrow: layout().mode === "page" })}>{(parts) => <box flexDirection="row">
-                  <text width={10} flexShrink={0} fg={theme().text.faint ?? theme().text.muted}>{run().observed ? "Calls" : "Deps"}</text>
+                  <Label>{run().observed ? "Calls" : "Deps"}</Label>
                   <InlineMarkdownText flexGrow={1} flexShrink={1} minWidth={0} fg={theme().text.base} theme={metaTheme()} mode={context.themeMode} parts={parts()} />
                 </box>}</Show>
               </box>

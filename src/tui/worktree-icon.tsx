@@ -31,6 +31,8 @@ export type WorktreeIconKind =
   | "check-circle"
   | "wrench"
   | "refresh"
+  | "project"
+  | "focus"
 
 export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> = {
   repo: "▣",
@@ -51,6 +53,8 @@ export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> 
   "check-circle": "✓",
   wrench: "!",
   refresh: "↻",
+  project: "◫",
+  focus: "◆",
 }
 
 export const worktreeIconCanvas = modelIconCanvas
@@ -253,6 +257,26 @@ function baseDistance(kind: WorktreeIconKind, x: number, y: number): number {
         arcDistance(x, y, 12, 12, 8.2, 0.925 * PI, 0.825 * PI),
         polylineDistance(x, y, [[17.8, 2.6], [17.8, 6.2], [14.2, 6.2]]),
       )
+    case "focus":
+      return Math.min(ringDistance(x, y, 12, 12, 8), ringDistance(x, y, 12, 12, 3),
+        segmentDistance(x, y, 12, 1.5, 12, 5.5), segmentDistance(x, y, 12, 18.5, 12, 22.5),
+        segmentDistance(x, y, 1.5, 12, 5.5, 12), segmentDistance(x, y, 18.5, 12, 22.5, 12))
+    case "project":
+      return Math.min(
+        segmentDistance(x, y, 2, 18.5, 2, 5.5),
+        arcDistance(x, y, 4, 5.5, 2, -3 * QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 4, 3.5, 8.2, 3.5),
+        segmentDistance(x, y, 8.2, 3.5, 11, 6.5),
+        segmentDistance(x, y, 11, 6.5, 20, 6.5),
+        arcDistance(x, y, 20, 8.5, 2, -QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 22, 8.5, 22, 18.5),
+        arcDistance(x, y, 20, 18.5, 2, QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 20, 20.5, 4, 20.5),
+        arcDistance(x, y, 4, 18.5, 2, 3 * QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 7.5, 10.5, 7.5, 15),
+        segmentDistance(x, y, 12, 10.5, 12, 13),
+        segmentDistance(x, y, 16.5, 10.5, 16.5, 16.5),
+      )
   }
 }
 
@@ -323,6 +347,7 @@ export function acquireWorktreeImage(
 
 export function WorktreeIcon(props: {
   readonly kind: WorktreeIconKind
+  readonly fallback?: string
   readonly renderer: CliRenderer
   readonly mode: ThemeMode
   readonly fg: RGBA
@@ -351,7 +376,7 @@ export function WorktreeIcon(props: {
       when={image() && failed() !== image() && image()}
       fallback={
         <text width={2} height={1} wrapMode="none" flexShrink={0} fg={props.fg} bg={props.bg}>
-          {WORKTREE_ICON_FALLBACK[props.kind]}
+          {props.fallback ?? WORKTREE_ICON_FALLBACK[props.kind]}
         </text>
       }
     >

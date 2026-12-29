@@ -1,0 +1,4 @@
+*/**
+!c-dark/receipt.json
+!c-light/receipt.json
+sidebar-bc.html

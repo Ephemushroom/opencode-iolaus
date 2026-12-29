@@ -97,12 +97,17 @@ try {
     setWidth(170); setMode(nextMode); setRun({ ...shared, nodes: ["web", "api"].map((reference, i) => ({ ...agent, reference, id: reference, worktreeSet: "rollout", branch: mixed && i ? "fix/override" : "fix/abc" })) })
     await setup.flush()
     const header = setup.captureCharFrame().split("\n")[2]
-    assert.ok(header.includes("set:rollout") && header.includes("⎇ fix/abc") === !mixed && measure(header.trimEnd()) <= width())
-    for (const token of ["set:rollout", ...(mixed ? [] : ["⎇", "fix/abc"])]) {
+    assert.ok(header.includes("▦ rollout") && header.includes("⎇ fix/abc") === !mixed && measure(header.trimEnd()) <= width())
+    for (const token of ["▦", "rollout", ...(mixed ? [] : ["⎇", "fix/abc"])]) {
       const span = setup.captureSpans().lines[2].spans.find(s => s.text.includes(token))!
       assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
     }
     samples.push(`set ${nextMode} ${mixed ? "mixed" : "shared"} branches\n${header}`)
+    setRun({ ...shared, nodes: ["web", "api", "api"].map((reference, i) => ({ ...agent, reference, id: `n${i}`, worktreeSet: "studio-230-model-alignment", branch: "feat/studio-230-model-alignment" })) })
+    await setup.flush()
+    const compact = setup.captureCharFrame().split("\n")[2]
+    assert.match(compact, /▦ 2 repos +⎇ feat\/studio-230-model-alignment/)
+    assert.equal(compact.match(/studio-230-model-alignment/g)?.length, 1)
   }
   const live = { ...shared, name: "Migration", status: "running", nodes: [{ ...agent, id: "migrate", title: "Migrate PC + Mobile", status: "running" }] }
   setRun(live)
@@ -225,6 +230,21 @@ try {
   assert.match(setup.captureCharFrame(), /awaiting approval: Approve api_v1_test/)
   assert.doesNotMatch(setup.captureCharFrame(), /\*\*|`/)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
+  for (const protocol of ["kitty", "sixel"] as const) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    setWidth(150)
+    setRun({ ...live, nodes: ["studio", "gateway", "gateway"].map((reference, i) => ({ ...agent, id: `task-${i}`, reference, worktreeSet: "alignment", branch: "feat/alignment" })) })
+    await setup.flush()
+    const icons = descendants(renderer.root).filter((n): n is ImageRenderable => n instanceof ImageRenderable && n.y === 2 && n.width === 2)
+    assert.equal(icons.length, 3, "worktree group, branch and clock have real marks")
+    for (const icon of icons.slice(0, 2)) {
+      await icon.loadPromise
+      assert.equal(icon.effectiveProtocol, protocol)
+      icon.onError?.(new Error("QA image failure"))
+    }
+    await setup.flush()
+    assert.match(setup.captureCharFrame().split("\n")[2], /▦ 2 repos\uE0B4 \uE0B6⎇ feat\/alignment/)
+  }
   for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const observed of [false, true]) for (const nextWidth of [150, 40]) {
     renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
     setMode(nextMode); setWidth(nextWidth); setRun({ ...live, observed, observedBatch: observed ? { kind: "request", id: "message-12345678" } : undefined })

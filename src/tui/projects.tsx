@@ -6,19 +6,26 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import type { ProjectRequest } from "../projects/schema"
 import { dagTarget } from "./data"
 import { useProjectsData, useWideDialog } from "./hooks"
-import { KeyHints } from "./keycaps"
+import { IconButton } from "./icon-button"
+import { KeyHints, ShortcutKeys } from "./keycaps"
 import { pageHint, selectHint, type Hint } from "./keycap-layout"
-import { dialogBodyHeight, revealScroll } from "./layout"
-import { calibratedTheme, detailMetaBackdrop, worktreeColors } from "./view"
-import { formatProjectTarget, nextProjectFilter, orderProjects, projectActionAvailability, projectBadges, projectCounts,
-  projectSelection, projectShortRevision, sanitizeProjectContext, sanitizeProjectText, validateNewProjectID,
-  validateNewProjectTitle, verificationDisplay, type ProjectFilter } from "./projects-view"
+import { detailLayout, dialogBodyHeight, revealScroll } from "./layout"
+import { measureCellWidth } from "./measure"
+import { ProjectDetails } from "./project-details"
+import { calibrateColor, calibratedTheme, detailChipColors, detailMetaBackdrop, worktreeColors, worktreeTeal } from "./view"
+import { WorktreeIcon } from "./worktree-icon"
+import { nextProjectFilter, orderProjects, projectActionAvailability, projectBadges, projectCount, projectCounts,
+  projectSelection, sanitizeProjectText, validateNewProjectID, validateNewProjectTitle, type ProjectFilter } from "./projects-view"
 
 export function ProjectsDialog(props: { sessionID: string; initialFilter?: ProjectFilter; initialSelectedID?: string; initialDetails?: boolean; context?: Context }) {
   const context = props.context ?? usePlugin()
   const { state, target, rpc, refresh, mutate, loadDetail } = useProjectsData({ context, sessionID: props.sessionID })
   const theme = createMemo(() => calibratedTheme(context.theme.surface?.("dialog") ?? context.theme, context.themeMode))
-  const selected = () => worktreeColors(theme(), context.themeMode, "selection")
+  const selected = createMemo(() => worktreeColors(theme(), context.themeMode, "selection"))
+  const tray = createMemo(() => detailMetaBackdrop(theme(), context.themeMode))
+  const tabTheme = createMemo(() => ({ ...theme(), background: { base: tray() } }))
+  const tab = createMemo(() => detailChipColors(tabTheme(), context.themeMode, "tab"))
+  const [actionHeight, setActionHeight] = createSignal(1)
   const [filter, setFilter] = createSignal<ProjectFilter>(props.initialFilter ?? "all")
   const [choice, choose] = createSignal(props.initialSelectedID)
   const [width, setWidth] = createSignal(80), [height, setHeight] = createSignal(context.renderer.height)
@@ -30,10 +37,11 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
   const id = createMemo(() => projectSelection(rows(), view(), choice()))
   const item = createMemo(() => rows().find(row => row.id === id()))
   const actions = createMemo(() => projectActionAvailability(view(), item(), state().busy))
-  const wide = () => width() >= 92
+  const layout = createMemo(() => detailLayout(width(), !!item()))
+  const wide = () => layout().mode === "split"
   const showDetails = createMemo(() => !!item() && (wide() || details()))
   const detailKey = createMemo(() => `${state().listVersion}:${id()}:${showDetails()}`)
-  const body = () => dialogBodyHeight(height(), state().error ? 10 : 9)
+  const body = () => dialogBodyHeight(height(), (state().error ? 9 : 8) + actionHeight())
   const live = () => state().detailID === id() && !state().detailRefreshing && !state().error
   const move = (step: number) => {
     const index = rows().findIndex(row => row.id === id())
@@ -139,53 +147,65 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
   return <box ref={el=>{panel=el}} focusable flexDirection="column" paddingLeft={1} paddingRight={1} paddingBottom={1}
     onSizeChange={function(){setWidth(Math.max(1,this.width-2))}} onMouseDown={e=>{if(e.button===0)panel?.focus()}}>
     <box flexDirection="row" height={1} gap={1}>
+      <WorktreeIcon kind="project" renderer={context.renderer} mode={context.themeMode} fg={worktreeTeal(theme(), context.themeMode)} bg={theme().background.base} />
       <text attributes={1} fg={theme().text.base}>Projects</text>
-      <For each={(["all", "open", "closed"] as const)}>{kind=><text attributes={1} fg={filter()===kind ? selected().fg : theme().text.muted}
-        bg={filter()===kind ? selected().bg : undefined} onMouseUp={e=>{if(e.button===0)switchFilter(kind)}}>{` ${kind} ${counts()[kind]} `}</text>}</For>
-      <box flexGrow={1}/><text fg={theme().text.muted} onMouseUp={close}> ✕ </text>
+      <box flexDirection="row" height={1} backgroundColor={tray()} minWidth={0}>
+        <For each={(["all", "open", "closed"] as const)}>{kind => <text attributes={filter() === kind ? 1 : 0}
+          wrapMode="none" truncate fg={filter() === kind ? tab().fg : calibrateColor(theme().text.muted, tabTheme(), context.themeMode)}
+          bg={filter() === kind ? tab().bg : tray()} onMouseUp={e => { if (e.button === 0) switchFilter(kind) }}>
+          {` ${kind[0].toUpperCase()}${width() < 44 ? "" : kind.slice(1)} ${counts()[kind]} `}
+        </text>}</For>
+      </box>
+      <box flexGrow={1}/>
+      <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode}
+        idle={detailChipColors(theme(), context.themeMode, "close")} hover={detailChipColors(theme(), context.themeMode, "error")} onPress={close} />
     </box>
-    <text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text>
+    <text height={1} wrapMode="none" fg={theme().border.base}>{"─".repeat(width())}</text>
     <Show when={state().error}>{error=><text height={1} truncate wrapMode="none" fg={theme().text.feedback.error.base}>{sanitizeProjectText(error())}</text>}</Show>
-    <box height={body()} flexDirection="row" width="100%" gap={1}>
+    <box height={body()} flexDirection="row" width="100%">
       <Show when={wide() || !showDetails()}>
-        <scrollbox ref={el=>{list=el}} width={wide() && item() ? "36%" : "100%"} height={body()} scrollX={false}>
+        <scrollbox ref={el=>{list=el}} width={layout().graphWidth} height={body()} scrollX={false}>
           <Show when={!rows().length}><text fg={theme().text.muted}>{state().status==="loading" ? "Loading projects…" : "No projects in this view."}</text></Show>
           <For each={rows()}>{row=>{
-            const active=()=>row.id===id()
-            return <box id={`project-${row.id}`} height={3} flexShrink={0} paddingLeft={1} paddingRight={1}
-              backgroundColor={active()?selected().bg:hovered()===row.id?detailMetaBackdrop(theme(),context.themeMode):undefined}
+            const active = () => row.id === id()
+            const bg = () => active() ? selected().bg : hovered() === row.id ? tray() : theme().background.base
+            const surface = createMemo(() => calibratedTheme({ ...theme(), background: { base: bg() } }, context.themeMode))
+            const muted = () => calibrateColor(theme().text.muted, surface(), context.themeMode)
+            const badges = createMemo(() => projectBadges(row, view()))
+            const stats = createMemo(() => {
+              const room = layout().graphWidth - 4 - badges().reduce((total, badge) => total + badge.label.length + 1, 0)
+              const repos = projectCount(row.targets.length, "repo"), sessions = projectCount(row.sessions, "session")
+              return [`${repos} · ${sessions}`, `${repos} · ${row.sessions} sess.`, repos].find(s => measureCellWidth(s, context.renderer) <= room)
+            })
+            return <box id={`project-${row.id}`} height={2} flexShrink={0} paddingRight={1} backgroundColor={bg()}
               onMouseOver={()=>hover(row.id)} onMouseOut={()=>hover(undefined)} onMouseUp={e=>{if(e.button===0){choose(row.id);if(!wide())setDetails(true)}}}>
-              <text attributes={1} truncate wrapMode="none" fg={active()?selected().fg:theme().text.base}>{`${active()?"▌ ":"  "}${sanitizeProjectText(row.title)}`}</text>
-              <text truncate wrapMode="none" fg={theme().text.muted}>{`  ${[...projectBadges(row,view()).map(b=>b.label),`${row.targets.length} repos`,`${row.sessions} sessions`].join(" · ")}`}</text>
+              <text attributes={1} truncate wrapMode="none" fg={active() ? selected().fg : theme().text.base}>{`${active() ? "▌ " : "  "}${sanitizeProjectText(row.title)}`}</text>
+              <box flexDirection="row" height={1} gap={1}>
+                <text flexShrink={0} fg={selected().fg}>{active() ? "▌" : " "}</text>
+                <For each={badges()}>{badge => <text flexShrink={0} fg={badge.kind === "joined" ? surface().text.feedback.success.base
+                  : badge.kind === "closed" ? muted() : surface().text.action.primary.base}>{badge.label}</text>}</For>
+                <Show when={stats()}>{label => <text wrapMode="none" fg={muted()}>{label()}</text>}</Show>
+              </box>
             </box>
           }}</For>
         </scrollbox>
       </Show>
-      <Show when={showDetails() && item()}>{row=><scrollbox ref={el=>{info=el}} height={body()} flexGrow={1} flexBasis={0} minWidth={0} scrollX={false} contentOptions={{paddingRight:1}}>
-        <text attributes={1} fg={theme().text.base}>{`${row().id} · ${projectShortRevision(row().revision)}`}</text>
-        <text fg={theme().text.muted}>{`${row().branch}  ·  ${row().flows} flows  ·  ${verificationDisplay(row().verification,live()).label}`}</text>
-        <For each={row().blockers}>{b=><text fg={theme().text.feedback.warning.base}>{`! ${sanitizeProjectText(b)}`}</text>}</For>
-        <For each={row().identityWarnings}>{warning=><text fg={theme().text.feedback.warning.base}>{`! Identity: ${sanitizeProjectText(warning)}`}</text>}</For>
-        <Show when={row().evidence}><text fg={theme().text.muted}>{`Evidence: ${sanitizeProjectText(row().evidence!)}`}</text></Show>
-        <For each={row().targets}>{t=>{
-          const display=()=>formatProjectTarget(t,live())
-          return <box marginTop={1} flexShrink={0}>
-            <text fg={theme().text.base}>{`@${display().reference}  ${display().branch}  ${display().head??""} · ${display().statusText}`}</text>
-            <text fg={theme().text.muted}>{display().directory}</text>
-          </box>
-        }}</For>
-        <Show when={state().detailRefreshing}><text fg={theme().text.muted}>Checking delivery…</text></Show>
-        <Show when={row().context}>{value=><text marginTop={1} fg={theme().text.base}>{sanitizeProjectContext(value()).lines.join("\n")}</text>}</Show>
-        <For each={[["Tasks",row().tasks],["Plans",row().plans],["History",row().history??[]]] as const}>{([label,values])=><Show when={values.length}>
-          <text marginTop={1} attributes={1} fg={theme().text.base}>{label}</text>
-          <For each={values}>{v=><text fg={theme().text.muted}>{sanitizeProjectText(v)}</text>}</For>
-        </Show>}</For>
+      <Show when={wide()}><text width={1} height={body()} flexShrink={0} fg={theme().border.base}>
+        {Array(body()).fill("│").join("\n")}
+      </text></Show>
+      <Show when={showDetails() && item()}>{row => <scrollbox ref={el => { info = el }} height={body()} width={layout().detailWidth}
+        scrollX={false} contentOptions={{ paddingLeft: wide() ? 2 : 0, paddingRight: 1 }}>
+        <ProjectDetails context={context} theme={theme()} item={row()} live={live()} checking={state().detailRefreshing} />
       </scrollbox>}</Show>
     </box>
-    <box flexDirection="row" flexWrap="wrap" marginTop={1} gap={1}>
+    <box flexDirection="row" flexWrap="wrap" marginTop={1} columnGap={2} minHeight={1}
+      onSizeChange={function () { setActionHeight(this.height) }}>
       <Show when={actions().reason}><text fg={theme().text.muted}>{actions().reason}</text></Show>
-      <For each={buttons()}>{button=><text fg={theme().text.base} bg={detailMetaBackdrop(theme(),context.themeMode)}
-        onMouseUp={e=>{if(e.button===0)button.run()}}>{` ${button.key==="return"?"Enter":button.key} ${button.label} `}</text>}</For>
+      <For each={buttons()}>{button => <box flexDirection="row" flexShrink={0} height={1} gap={1}
+        onMouseUp={e => { if (e.button === 0) button.run() }}>
+        <ShortcutKeys context={context} theme={theme()} shortcut={button.key === "return" ? "Enter" : button.key} maxWidth={width()} />
+        <text fg={theme().text.base}>{button.label}</text>
+      </box>}</For>
     </box>
     <KeyHints context={context} theme={theme()} width={width()} exit={!wide() && details() ? "back" : "close"} hints={hints()} />
   </box>

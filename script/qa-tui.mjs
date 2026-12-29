@@ -1034,7 +1034,7 @@ const sidebarPanel = cellStyle(readFileSync(join(evidence, "09-sidebar-history.a
 assert.equal(recentIdle.bg, sidebarPanel.bg, "Recent history stays transparent at idle")
 assertSidebarAlignment(sidebarHistory)
 assert.equal(footerIdle.bg, sidebarPanel.bg, "navigation stays transparent at idle")
-assert.match(sidebarLines[footerRow - 1], /─{20,} *$/, "navigation has a single rule above it")
+assert.match(sidebarLines[footerRow - 1], /(?:◈ Flow|↳ Calls) .*\d+\/\d+ *$/, "All flows closes Recent directly")
 keys("-l", `\x1b[<35;${sidebarLines[footerRow].indexOf("All flows") + 1};${footerRow + 1}M`)
 await sleep(250); capture("09-sidebar-entry-hover")
 const footerHover = cellStyle(readFileSync(join(evidence, "09-sidebar-entry-hover.ansi"), "utf8"), "All flows")

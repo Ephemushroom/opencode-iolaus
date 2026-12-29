@@ -11,6 +11,7 @@ import { calibrateColor, type DagTheme, type ThemeMode } from "./view"
 import { rasterizeWorktreeIcon } from "./worktree-icon"
 
 const acquire = createImageCache("Navigation rows require a native scene")
+const LABEL_ICONS = { "All flows": "layers", Projects: "project", Worktrees: "branch" } as const
 type Label = keyof typeof NAVIGATION_GLYPHS.Regular
 type Props = {
   renderer: CliRenderer; mode: ThemeMode; label: Label; count: number; hovered: boolean; panel?: RGBA
@@ -52,7 +53,7 @@ function raster(props: Props, width: number, height: number, colors: ReturnType<
     const i = (y * width + x) * 4
     for (let c = 0; c < 3; c++) pixels[i + c] = Math.round(pixels[i + c] + (color[c] - pixels[i + c]) * Math.min(1, Math.max(0, alpha)))
   }
-  paste(rasterizeWorktreeIcon(label === "All flows" ? "layers" : "branch", px(34), height, colors.surface, colors.icon), px(34), px(6), 0)
+  paste(rasterizeWorktreeIcon(LABEL_ICONS[label], px(34), height, colors.surface, colors.icon), px(34), px(6), 0)
   paste(rasterizeCapsule(text, undefined, countWidth, px(40), colors.surface, colors.count, colors.countInk), countWidth, countX, px(2))
   if (strip) paste(rasterizeKeys(strip, colors.surface, colors.key, colors.keyInk), strip.width, keyX, 0)
   const glyph = NAVIGATION_GLYPHS[hovered ? "Medium" : "Regular"][label]

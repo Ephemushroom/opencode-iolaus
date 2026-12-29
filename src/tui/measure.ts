@@ -25,3 +25,25 @@ export function measureCellWidth(text: string, renderer?: Pick<CliRenderer, "wid
   }
   return width
 }
+
+const segmenter = typeof Intl?.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined
+
+export function truncateCellWidth(text: string, maxCells: number, renderer?: Pick<CliRenderer, "widthMethod">): string {
+  if (maxCells <= 0) return ""
+  if (measureCellWidth(text, renderer) <= maxCells) return text
+  const ellipsis = "…"
+  const ellipsisWidth = measureCellWidth(ellipsis, renderer)
+  if (maxCells < ellipsisWidth) return ""
+  if (maxCells === ellipsisWidth) return ellipsis
+  const limit = maxCells - ellipsisWidth
+  let result = ""
+  let used = 0
+  const parts = segmenter ? Array.from(segmenter.segment(text), (item) => item.segment) : Array.from(text)
+  for (const grapheme of parts) {
+    const cells = measureCellWidth(grapheme, renderer)
+    if (used + cells > limit) break
+    result += grapheme
+    used += cells
+  }
+  return `${result}${ellipsis}`
+}

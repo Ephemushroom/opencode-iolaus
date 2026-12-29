@@ -83,6 +83,38 @@ export function sanitizeProjectContext(value: string, maxLines = 80): { readonly
   return { lines: all.slice(0, maxLines), truncated: all.length - maxLines }
 }
 
+export function projectNotePreview(value: string, title: string) {
+  const { lines, truncated } = sanitizeProjectContext(value)
+  if (lines[0]?.match(/^#\s+(.+)$/)?.[1].trim() === title) lines.shift()
+  let fence = ""
+  const content = lines.map(line => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (marker && !fence) { fence = marker; return line }
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim() === marker) fence = ""
+      return line
+    }
+    // Vault links are labels, not external URLs. Leave literal code examples alone.
+    return line.replace(/(`+).*?\1|\[\[([^\[\]|`]+)(?:\|([^\[\]|`]+))?\]\]/g, (raw, code, path, alias) => {
+      if (code) return raw
+      const name = path.split("/").pop().replace(/\.md$/, "")
+      return `\`${alias ? `${name} · ${alias}` : name}\``
+    })
+  }).join("\n").trim()
+  return { content, truncated }
+}
+
+export function projectCount(n: number, noun: "repo" | "session" | "flow" | "local change") {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`
+}
+
+export function projectDelivery(item: ProjectItem, live: boolean) {
+  const sharedBranch = item.targets.every(t => t.branch === item.branch)
+  const targets = item.targets.map(t => formatProjectTarget(t, live))
+  const represented = new Set(item.targets.filter(t => live && !t.stale && t.dirty).map(t => `${t.reference}: ${t.dirty} local changes`))
+  return { sharedBranch, targets, blockers: item.blockers.filter(message => !represented.has(message)) }
+}
+
 export function validateNewProjectID(raw: string): { readonly ok: true; readonly value: string } | { readonly ok: false; readonly error: string } {
   const value = raw.trim()
   if (!value) return { ok: false, error: "Project ID is required." }
@@ -168,7 +200,7 @@ export function sidebarProjectSummary(view: ProjectView | undefined): ProjectSid
     if (!id) return undefined
     const item = view.items.find((entry) => entry.id === id && !entry.closed)
     if (!item) return undefined
-    return { id: item.id, title: sanitizeProjectText(item.title, 48) || item.id }
+    return { id: item.id, title: sanitizeProjectText(item.title) || item.id }
   }
   const joined = pick(view.joined)
   const inferred = pick(view.inferred)
@@ -180,6 +212,18 @@ export function sidebarProjectSummary(view: ProjectView | undefined): ProjectSid
     ...(inferred ? { inferred } : {}),
     ...(focus ? { focus } : {}),
   }
+}
+
+export function projectSummaryRows(summary: ProjectSidebarSummary) {
+  const rows: (ProjectSidebarRef & { kinds: ProjectMembershipKind[] })[] = []
+  for (const kind of ["joined", "inferred", "focus"] as const) {
+    const project = summary[kind]
+    if (!project) continue
+    const row = rows.find(entry => entry.id === project.id)
+    if (row) row.kinds.push(kind)
+    else rows.push({ ...project, kinds: [kind] })
+  }
+  return rows
 }
 
 export function verificationDisplay(
@@ -200,13 +244,13 @@ export function formatProjectTarget(target: ProjectTarget, detailed: boolean): {
   readonly statusText: string
   readonly statusTone: "success" | "warning" | "error" | "muted"
 } {
-  const reference = sanitizeProjectText(target.reference, 32)
-  const branch = sanitizeProjectText(target.branch, 48)
-  const directory = sanitizeProjectText(formatDisplayPath(target.directory), 120)
+  const reference = sanitizeProjectText(target.reference)
+  const branch = sanitizeProjectText(target.branch)
+  const directory = sanitizeProjectText(formatDisplayPath(target.directory))
   if (target.stale) return { reference, branch, directory, statusText: "stale", statusTone: "error" }
   if (!detailed) return { reference, branch, directory, statusText: "cached", statusTone: "muted" }
   const flags: string[] = []
-  if ((target.dirty ?? 0) > 0) flags.push(`${target.dirty} dirty`)
+  if (target.dirty && target.dirty > 0) flags.push(projectCount(target.dirty, "local change"))
   if (target.busy) flags.push("busy")
   if (flags.length > 0) {
     return {
