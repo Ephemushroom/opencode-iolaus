@@ -49,14 +49,51 @@ const rules = [
 
 export type ReviewLens = (typeof rules)[number]["id"]
 
+// Generated review prompts contain examples, receipt instructions and references
+// to tests. These are not risk signals about the work being reviewed.
+export function authoredLenses(prompt: string): ReviewLens[] {
+  const lines = new Set(prompt.split("\n"))
+  return rules.filter(rule => lines.has(rule.focus)).map(rule => rule.id)
+}
+
 const select = (accept: (rule: (typeof rules)[number]) => boolean) => rules.filter(accept).slice(0, 3)
 const stateful = (lens: ReviewLens) => lens === "concurrency" || lens === "recovery" || lens === "state"
 
-export function selectReviewLenses(task: string): ReviewLens[] {
-  const text = task.trim().replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[\s_-]+/g, " ")
+export interface ReviewSignals {
+  readonly files?: readonly string[]
+  readonly symbols?: readonly string[]
+  readonly metadata?: readonly string[]
+  readonly detected?: readonly string[]
+}
+
+function normalize(value: string) {
+  return value.trim().replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[\s_-]+/g, " ")
     // A control's label alone is not evidence of a lifecycle change.
-    .replace(/\b(?:cancel|retry|restart|recovery) (?=button|label|icon)|(?:取消|重试|重启|恢复)(?=按钮|文案|标签|图标)/gi, "")
-  return select(rule => rule.match.test(text)).map(rule => rule.id)
+    .replace(/\b(?:cancel|retry|restart|recovery|claim|settle|rollback|billing|workflows?)[ .](?=button|label|icon|dialog|badge|tooltip)|(?:取消|重试|重启|恢复|回滚|工作流)(?=按钮|文案|标签|图标|弹窗)/gi, "")
+}
+
+const lifecycle = /\b(?:workflows?|billing|async(?:hronous)? (?:submit|submission|processing)|pending orders?|status (?:is )?stuck|stuck status|duplicate charges?|double charg(?:e|ing)|exactly once|202\b.*?\bpoll(?:ing)?|external http image submit)\b|工作流|异步提交|异步处理|卡单|状态卡住|未决订单|待处理订单|仅一次|恰好一次|202.*轮询/i
+const replay = /\b(?:duplicate charges?|double charg(?:e|ing)|exactly once|compensation mechanism)\b|重复扣费|补偿机制|恰好一次/i
+
+export function selectReviewLenses(task: string, signals: ReviewSignals = {}): ReviewLens[] {
+  const symbols = (signals.symbols ?? []).map(normalize)
+  const names = (signals.files ?? []).map(path => normalize(path.split(/[\\/]/).pop() ?? ""))
+  const texts = [normalize(task), ...names, ...symbols, ...(signals.metadata ?? []).map(normalize)]
+  return select(rule => {
+    if (signals.detected?.includes(rule.id)) return true
+    if (texts.some(text => rule.match.test(text))) return true
+    switch (rule.id) {
+      case "concurrency": return symbols.some(name => /\b(?:claim|compare and swap|cas)\b/i.test(name)) || texts.some(text => /\b(?:async(?:hronous)? submit|async(?:hronous)? submission|exactly once)\b|异步提交|恰好一次/i.test(text))
+      case "recovery": return texts.some(text => replay.test(text) || /\b(?:pending orders?|status (?:is )?stuck|stuck status|polling)\b|未决订单|卡单|状态卡住|轮询/i.test(text))
+      case "state": return texts.some(text => lifecycle.test(text) || /\bpolling\b|轮询/i.test(text)) || symbols.some(name => /\b(?:settle|settlement|commit transaction)\b/i.test(name))
+      default: return false
+    }
+  }).map(rule => rule.id)
+}
+
+export function modelReviewHint(lenses: readonly ReviewLens[], available: boolean): string {
+  if (!available || !lenses.some(stateful)) return ""
+  return "Only if ordering remains unresolved after inspection, suggest one Quick model exploration in plain language for a concrete property (e.g. a late completion cannot revive cancelled work). Never run automatically. Call verify.model only with user authorization and tool permission; Deep requires an explicit request. A cutoff is not proof."
 }
 
 export function highRisk(lenses: readonly ReviewLens[]): boolean {

@@ -43,6 +43,7 @@ export function summarizeFlow(run: DagRunRecord, steering: DagSnapshot["steering
     return { id, ...(title !== undefined ? { title } : {}), kind: kind ?? "agent",
       ...(agent !== undefined ? { agent } : {}), ...(model !== undefined ? { model } : {}),
       status: node.status, attempt: node.attempt, ...classifyReview(node, run.definition),
+      ...(node.result?.provenance.reviewSnapshot ? { reviewSnapshot: node.result.provenance.reviewSnapshot.status } : {}),
       ...(node.error !== undefined ? { error: node.error } : {}),
       ...(node.question ? { question: { questionID: node.question.questionID, question: node.question.question, phase: node.question.phase,
         ...(node.question.answeredBy ? { answeredBy: node.question.answeredBy } : {}) } } : {}),

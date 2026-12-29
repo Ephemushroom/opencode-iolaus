@@ -10,6 +10,7 @@ import { planFormat } from "../config/plan-format"
 import { HIDDEN_PLANS, planRoot, type PlanRoot } from "../config/plan-root"
 import { PLAN_REPAIR } from "../config/home"
 import { reviewPolicy } from "./review-policy"
+import { taskSignals } from "../review/contract"
 
 export const DAG_TEMPLATE_NAMES = ["plan-review", "goal-review", "ultrawork", "hyperplan", "team"] as const
 export type DagTemplateName = (typeof DAG_TEMPLATE_NAMES)[number]
@@ -259,7 +260,7 @@ export function expandTemplate(raw: unknown, planningDirectory?: string): DagDef
   const built = typed.template === "plan-review" ? planReview(typed, root) : typed.template === "goal-review" ? goalReview(typed) : typed.template === "ultrawork" ? ultrawork(typed) : typed.template === "team" ? { nodes: team(typed) } : { nodes: hyperplan(typed, root) }
   const maxParallel = typed.template === "hyperplan" ? (typed.members ?? HYPERPLAN_MEMBERS).length : typed.template === "team" ? (typed.members ?? TEAM_MEMBERS).length : 1
   const enabled = typed.review !== false && (typed.review !== undefined || typed.reviewKind !== undefined || (typed.tier ?? (typed.template === "ultrawork" ? "light" : "heavy")) === "heavy")
-  const policy = enabled ? reviewPolicy(typed.task) : undefined
+  const policy = enabled ? reviewPolicy(typed.task, { ...taskSignals(typed.task), metadata: typed.name ? [typed.name] : [] }) : undefined
   // Choosing an arbitrary judge lane never grants it a tool-using session.
   const promote = policy?.independent && (typed.reviewer === undefined || typed.reviewer === "momus")
   const reviewKind = typeof typed.review === "string" ? typed.review : typed.reviewKind ?? (typed.template === "hyperplan" || promote ? "agent" : "judge")

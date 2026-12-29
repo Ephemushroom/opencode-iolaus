@@ -374,7 +374,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   waits for a human. Template `reviewKind: "judge" | "agent"` selects text-only
   review or a tool-using child (`review: true`, kind omitted); ordinary defaults are judge
   except hyperplan's agent. Already-enabled risk-routed reviews default to fresh agents.
-  For review routing, evidence or finite models read `docs/review-v2.md`; never run a checker automatically.
+  For native Momus, review routing, snapshot drift or finite models read `docs/review-v2.md`; never run a model checker automatically.
+  `host/reviews.ts` verifies native evidence against the dispatch and both sessions. Keep native delivery advisory;
+  `dag/review-snapshot.ts` fences scheduled PASS on drift or lost coverage, never a synthetic defect or fix round.
+  Exercise both paths with `qa-native-review.mjs` and `qa-flow-efficiency.mjs` in fresh evidence directories.
   Agent reviewers inspect actual files/diffs and run checks,
   and grown rounds preserve their kind and review flag. The view identifies reviews by kind, loop membership, or
   downstream verdict conditions.

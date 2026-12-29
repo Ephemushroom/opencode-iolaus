@@ -7,6 +7,7 @@ import type { PlanTargets } from "./targets"
 import { validateBaseRef } from "../homerepo/git"
 import { COMBINED_REVIEW, SPEC_REVIEW, STANDARDS_REVIEW } from "../prompts/agents/specialists/momus-intent"
 import { reviewPolicy } from "../dag/review-policy"
+import { taskSignals } from "../review/contract"
 
 const reviewRules = {
   "Standards only": STANDARDS_REVIEW,
@@ -155,7 +156,8 @@ Report the files you changed and, for every acceptance criterion in the ticket, 
   const all = tickets.map((node) => node.id)
   const reviewIDs = options.noReview || (options.light && tickets.length === 1) ? [] : options.light ? ["review"] : ["review-standards", "review-spec"]
   const reviewed = reviewIDs.length > 0
-  const policy = reviewed ? reviewPolicy(plan.tickets.map(t => t.title).join("\n")) : undefined
+  const titles = plan.tickets.map(t => t.title).join("\n")
+  const policy = reviewed ? reviewPolicy(titles, { ...taskSignals(titles), metadata: [plan.slug, ...plan.tickets.map(t => t.path.split("/").at(-1)!)] }) : undefined
   const implementationReview = (axis: keyof typeof reviewRules) => [STRICT_REVIEW_CONTRACT, `Review intent: implementation (${axis})`,
     axis !== "Standards only" && policy?.guidance(true), reviewRules[axis]].filter(Boolean).join("\n")
   const reviewSummary = !reviewed ? "without independent review; rely on ticket verification and claim receipts" : options.light ? "with one combined Standards and Spec review" : "on the Standards and Spec axes"

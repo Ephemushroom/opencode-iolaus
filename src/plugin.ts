@@ -51,6 +51,8 @@ import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/au
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./state/session-state"
+import { ReviewStore } from "./state/review-store"
+import { nativeReviews, reviewCapture } from "./host/reviews"
 import { TeamStore } from "./team/store"
 import { registerTeamPublisher } from "./team/events"
 import { admitTeam, createTeamTools } from "./team/tools"
@@ -152,6 +154,10 @@ export default Plugin.define({
     if (teamEvents) yield* Effect.addFinalizer(() => Effect.sync(teamEvents.close))
     const receipts = new ReceiptStore(home.database)
     yield* Effect.addFinalizer(() => Effect.sync(() => receipts.close()))
+    const reviewStore = new ReviewStore(home.database)
+    yield* Effect.addFinalizer(() => Effect.sync(() => reviewStore.close()))
+    const reviewSnapshot = reviewCapture(ctx)
+    const reviews = nativeReviews(ctx, reviewStore, options.claimReceipt.mode === "off" ? undefined : receipts, reviewSnapshot)
     const getTierSession = (sessionID: string): Effect.Effect<TierSession, DagValidationError> => ctx.session.get({ sessionID: sessionID as never }).pipe(
       Effect.map((session) => session as TierSession), Effect.mapError(() => new DagValidationError("Session ancestry is unavailable")))
     const source = (sessionID: string) => tierSource(sessionID, getTierSession, (runID, nodeID, childID) => controller.lineage(runID, nodeID, childID))
@@ -189,6 +195,7 @@ export default Plugin.define({
       replaceExisting: true,
       rescue: options.rescue,
       receiptStore: receipts,
+      reviewSnapshot,
       claimReceipt: options.claimReceipt,
       recoveryReady: Deferred.await(recoveryReady),
       defaultModel,
@@ -262,7 +269,7 @@ export default Plugin.define({
       const flowChild = yield* flowChildContext(controller, ctx.session, event, session)
       const teamActive = !!teams && !!session && isTopLevel(session) && teams.active(event.sessionID)
       const member = session && flowChild.teamMember && !flowChild.drainingQuestion && flowChildIdentity(session)
-      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, snapshot: session, flowChild, teamActive,
+      const renderHost = { agent: ctx.agent, skill: ctx.skill, session: ctx.session, snapshot: session, flowChild, teamActive, reviews,
         teamMail: !!teams && (member ? teams.pending(event.sessionID, member) : teamActive && teams.pending(event.sessionID)),
         goalStatus: event.agent === "hephaestus" ? readGoal(state, event.sessionID)?.status ?? null : undefined,
         role: readRole(state, event.sessionID), openRuns: () => controller.list(event.sessionID, { open: true }),

@@ -9,6 +9,7 @@ import { fingerprint, fingerprintNodes, graphFingerprint, nodeFingerprint } from
 import { initialMessageID, turnIdentity, type DagRunner, type SessionReservation } from "./runner"
 import { managedReuseSource } from "./managed-reuse"
 import { needsReviewBasis } from "./review-policy"
+import { captureReviewBaseline, checkReviewSnapshot, isSnapshotReview, type ReviewSnapshotReader } from "./review-snapshot"
 import { DagStore, sameRunRevision, type ListRunsOptions, type QuestionMutation, type RunEnrollment } from "./store"
 import { controllerRegistry } from "./registry"
 import { createObservedBatches } from "./observed"
@@ -101,6 +102,7 @@ export interface DagControllerOptions {
   readonly reserveSession?: (assignment: Omit<SessionAssignment, "directory">, existingID?: string) => SessionReservation
   readonly receiptStore?: Pick<ReceiptStore, "latestID" | "listAfter">
   readonly claimReceipt?: { readonly mode: ClaimReceiptMode; readonly maxNudges: number }
+  readonly reviewSnapshot?: ReviewSnapshotReader
   /** A new host plugin scope must recover against its own services, even before the old scope is finalized. */
   readonly replaceExisting?: boolean
   /** Global opt-in: after a node's fallbacks and attempts are spent on model failures, continue it once on the owner's model. */
@@ -456,13 +458,21 @@ export function createDagController(options: DagControllerOptions): DagControlle
       reservation?.release()
       reservation = undefined
       const expected = { ...node, execution: ref }
+      // The runner has materialized the checkout but has not sent the prompt. Keep file I/O outside the run lock.
+      const reviewBaseline = options.reviewSnapshot && !continueFrom && isSnapshotReview(run, node)
+        ? yield* captureReviewBaseline(options.reviewSnapshot, run, expected, ref.directory ?? base, project, planDirectory) : undefined
       yield* operating(runID, Effect.gen(function* () {
         const admitted = yield* locked(runID, Effect.gen(function* () {
           const current = store.getRun(runID)
           const live = activeExecution(current, expected)
            if (!current || live?.status !== "running" || live.runtime?.initial !== "pending") return false
           if (options.admit) yield* options.admit(current.ownerSessionID, { ...current.definition, nodes: [live.definition] }, current.authorizedPlan).pipe(Effect.mapError((error) => new DagRunnerError({ message: error.message, nodeID, nonRetryable: true })))
-          return activeExecution(store.getRun(runID), expected)?.runtime?.initial === "pending"
+          return retryConflict(() => {
+            const latest = store.getRun(runID)
+            if (!latest || activeExecution(latest, expected)?.runtime?.initial !== "pending") return false
+            if (reviewBaseline) save(updateNode(latest, nodeID, value => ({ ...value, recovery: { failedModels: [], ...value.recovery, reviewBaseline } })))
+            return true
+          })
         }))
         if (!admitted) return yield* new DagRunnerError({ message: "Execution was cancelled before initial admission", nodeID })
         const admission = yield* Effect.exit(Effect.gen(function* () {
@@ -618,6 +628,10 @@ export function createDagController(options: DagControllerOptions): DagControlle
       }
       if (Exit.isSuccess(outcome) && needsReviewBasis(live.definition.prompt) && replyText(outcome.value.payload)?.trim() === "VERDICT: PASS") {
         outcome = Exit.succeed({ ...outcome.value, invalidVerdict: "missing_review_evidence" })
+      }
+      if (Exit.isSuccess(outcome) && !outcome.value.invalidVerdict && text?.trim() && isSnapshotReview(current, live)) {
+        const reviewSnapshot = yield* checkReviewSnapshot(options.reviewSnapshot, current.ownerSessionID, live)
+        outcome = Exit.succeed({ ...outcome.value, reviewSnapshot })
       }
     }
     yield* settle(runID, nodeID, node, outcome)

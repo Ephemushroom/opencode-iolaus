@@ -5,6 +5,7 @@ import type { DagDefinition, DagNodeDefinition } from "./types"
 import { DEFAULT_VERDICT_TOKENS, STRICT_REVIEW_CONTRACT, reviewVerdictCondition } from "./verdict"
 import { CORRECTNESS_REVIEW, SPEC_REVIEW, SUPPLIED_REVIEW } from "../prompts/agents/specialists/momus-intent"
 import { reviewPolicy } from "./review-policy"
+import { taskSignals } from "../review/contract"
 
 const inspection = "Inspect actual files rather than trusting the report alone. In planning sessions use read-only inspection without shell commands; otherwise inspect diffs and run relevant checks where permitted."
 
@@ -55,7 +56,8 @@ export function compileFlowInput(raw: unknown): DagDefinition {
     if (!dependencies.length) throw new DagValidationError("Review requires a non-gate target")
     reviewID = review.id ?? "review"
     const tasks = dependencies.map((id) => `Target ${id}:\n${nodes.find((node) => node.id === id)!.prompt}`).join("\n\n")
-    const policy = reviewPolicy(`${review.prompt ?? ""}\n${tasks}`)
+    const text = `${review.prompt ?? ""}\n${tasks}`
+    const policy = reviewPolicy(text, { ...taskSignals(text), metadata: [name, ...nodes.flatMap(n => n.title && dependencies.includes(n.id) ? [n.title] : [])] })
     const header = `${STRICT_REVIEW_CONTRACT}\nReview intent: general work\n${policy.guidance(mode === "agent")}`
     const criteria = `${mode === "agent" ? inspection : SUPPLIED_REVIEW}\nCheck the upstream results against the original tasks below. Unless narrowed by the assigned axis, apply both rules:\n${CORRECTNESS_REVIEW}\n${SPEC_REVIEW}\n\n${review.prompt ? review.prompt + "\n\n" : ""}${tasks}`
     const prompt = `${header}\n${criteria}`

@@ -1,6 +1,7 @@
 import type { NodeRecovery } from "./rescue"
 import type { NodeReceiptSummary } from "./receipts"
 import type { PlanRoot } from "../config/plan-root"
+import type { compareSnapshots, ReviewSnapshot } from "../review/snapshot"
 
 export type JsonPrimitive = string | number | boolean | null
 export type JsonValue = JsonPrimitive | JsonValue[] | { readonly [key: string]: JsonValue }
@@ -360,6 +361,7 @@ export interface DagResultEnvelope {
     readonly sessionReusedFrom?: SessionReusedFrom
     readonly sessionReuseFallback?: SessionReuseFallback
     readonly git?: { readonly head?: string; readonly dirtyHash?: string }
+    readonly reviewSnapshot?: ReturnType<typeof compareSnapshots> & { lostCoverage?: boolean }
     readonly receipt?: NodeReceiptSummary
   }
   readonly createdAt: number
@@ -374,7 +376,13 @@ export interface DagNodeRecord {
   readonly error?: string
   readonly execution?: DagExecutionRef
   readonly runtime?: DagExecutionState
-  readonly recovery?: NodeRecovery
+  readonly recovery?: NodeRecovery & {
+    /** The original review inputs survive reattachment and same-session continuation, not a fresh attempt. */
+    readonly reviewBaseline?: {
+      readonly targets: readonly { readonly directory: string; readonly paths: readonly string[]; readonly snapshot: ReviewSnapshot }[]
+      readonly gap?: string
+    }
+  }
   readonly question?: DagQuestion
   readonly createdAt?: number
   readonly updatedAt?: number
