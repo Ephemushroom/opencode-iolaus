@@ -1,7 +1,8 @@
-import type { CliRenderer, ColorInput, MouseEvent } from "@opentui/core"
+import type { CliRenderer, ColorInput, MouseEvent, RGBA } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js"
-import { supportsRoundedCapsules } from "./view"
+import { supportsRoundedCapsules, type ThemeMode } from "./view"
+import { WorktreeIcon } from "./worktree-icon"
 import { measureCellWidth } from "./measure"
 
 export function roundedCapsuleSupport(renderer: CliRenderer) {
@@ -19,13 +20,14 @@ export function roundedCapsuleSupport(renderer: CliRenderer) {
 interface CapsuleLabel {
   readonly text: string
   readonly icon?: string
-  readonly iconFg?: ColorInput
-  readonly bg: ColorInput
-  readonly fg: ColorInput
+  readonly iconFg?: RGBA
+  readonly bg: RGBA
+  readonly fg: RGBA
   readonly surface?: ColorInput
 }
 
 export function Capsule(props: CapsuleLabel & {
+  readonly mode?: ThemeMode
   readonly rounded: boolean
   readonly width?: number
   readonly bold?: boolean
@@ -56,13 +58,17 @@ export function Capsule(props: CapsuleLabel & {
     onMouseUp={props.onMouseUp} onMouseOver={props.onMouseOver} onMouseOut={props.onMouseOut}
     onSizeChange={function () { setMeasuredWidth(this.width) }}>
     <text width={1} flexShrink={0} bg={props.rounded ? props.surface : props.bg} fg={props.bg}>{props.rounded ? "\uE0B6" : " "}</text>
-    <Show when={icon()}>{(label) => <text flexShrink={0} attributes={props.bold ? 1 : 0} bg={props.bg} fg={props.iconFg ?? props.fg}>{label()}</text>}</Show>
+    <Show when={icon()}>{(label) => <Show when={props.mode && (label() === "▦ " || label() === "⎇ ") && props.mode}
+      fallback={<text flexShrink={0} attributes={props.bold ? 1 : 0} bg={props.bg} fg={props.iconFg ?? props.fg}>{label()}</text>}>
+      {mode => <WorktreeIcon kind={props.icon === "▦" ? "layers" : "branch"} renderer={renderer} mode={mode()}
+        fg={props.iconFg ?? props.fg} bg={props.bg} fallback={props.icon} />}
+    </Show>}</Show>
     <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={1} wrapMode="none" truncate attributes={props.bold ? 1 : 0} bg={props.bg} fg={props.fg}>{text()}</text>
     <text width={1} flexShrink={0} bg={props.rounded ? props.surface : props.bg} fg={props.bg}>{props.rounded ? "\uE0B4" : " "}</text>
   </box>
 }
 
-export function CapsuleRow(props: { readonly labels: readonly CapsuleLabel[]; readonly width: number; readonly rounded: boolean }) {
+export function CapsuleRow(props: { readonly labels: readonly CapsuleLabel[]; readonly width: number; readonly rounded: boolean; readonly mode?: ThemeMode }) {
   const renderer = useRenderer()
   const widths = createMemo(() => {
     const desired = props.labels.map((label, index) => ({ index, width: measureCellWidth(label.icon ? `${label.icon} ${label.text}` : label.text, renderer) + 2 }))
@@ -77,6 +83,6 @@ export function CapsuleRow(props: { readonly labels: readonly CapsuleLabel[]; re
     return allocated
   })
   return <box width={props.width} height={1} flexDirection="row" gap={1} flexShrink={0}>
-    <For each={props.labels}>{(label, index) => <Show when={widths()[index()] >= 3}><Capsule {...label} rounded={props.rounded} width={widths()[index()]} /></Show>}</For>
+    <For each={props.labels}>{(label, index) => <Show when={widths()[index()] >= 3}><Capsule {...label} mode={props.mode} rounded={props.rounded} width={widths()[index()]} /></Show>}</For>
   </box>
 }

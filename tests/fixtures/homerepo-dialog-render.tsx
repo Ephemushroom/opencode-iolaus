@@ -11,6 +11,7 @@ import { HomeRepoDialog } from "../../src/tui/homerepo"
 import { detailLayout } from "../../src/tui/layout"
 import { HomeRepoEntry } from "../../src/tui/list-chrome"
 import { NodeDetails } from "../../src/tui/node-details"
+import { ProjectsDialog } from "../../src/tui/projects"
 import { contrastRatio, relativeLuminance, type DagViewNode, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
 for (const key of ["TMUX", "STY", "TERM_PROGRAM", "WEZTERM_EXECUTABLE", "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR"]) delete process.env[key]
@@ -18,7 +19,7 @@ const setup = await createTestRenderer({ width: 160, height: 34 })
 const { renderer } = setup
 const [mode, setMode] = createSignal<ThemeMode>("dark")
 const [width, setWidth] = createSignal(120)
-const [scene, setScene] = createSignal<"dialog" | "entry" | "details">("dialog")
+const [scene, setScene] = createSignal<"dialog" | "entry" | "details" | "projects">("dialog")
 const [detailNode, setDetailNode] = createSignal<DagViewNode>({
   id: "work", title: "Worktree task", kind: "agent", agent: "deep-low", model: "openai/gpt-6-astra",
   status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/work", worktree: true, branch: "iolaus/r1-work",
@@ -117,6 +118,18 @@ let entryClicks = 0
 type RegisteredCommand = { id?: string; bind: string; enabled?: () => boolean; run: () => unknown }
 let activeLayer: (() => { enabled?: boolean; commands: RegisteredCommand[] }) | undefined
 
+const projectID = "studio-230-model-alignment"
+const projectTitle = "Studio 2.3.0 · 图片与视频单模型接入"
+const projectTargets = ["cloudflare", "zoombo-studio"].map((reference, i) => ({
+  reference, branch: `feat/${projectID}`, directory: `~/Programme/${reference}-wt/${projectID}`,
+  stale: false, dirty: i ? 106 : 140, head: i ? "4ea89c0" : "01aeba0",
+}))
+const projectView = { joined: projectID, focus: projectID, writable: true, items: [{
+  id: projectID, title: projectTitle, closed: false, branch: `feat/${projectID}`, sessions: 1, flows: 0, verification: "unknown",
+  targets: projectTargets, revision: "be8d6d4af113", plans: [], tasks: [], blockers: projectTargets.map(t => `${t.reference}: ${t.dirty} local changes`),
+  context: `# ${projectTitle}\n\n**进展** 核对 [[work/tasks/T-005|双仓差异]]。\n\n## 目标与范围\n\n- 测试 \`/generate\` 与交付记录。`,
+}] }
+
 const context = {
   renderer,
   get themeMode() { return mode() },
@@ -128,6 +141,8 @@ const context = {
   },
   client: {
     rpc: () => ({
+      projects: async () => projectView,
+      events: { on: () => () => {} },
       homeRepo: async (input: { preview?: boolean }) => {
         if (input.preview) return pendingPreview.promise
         healthRequests++
@@ -192,6 +207,7 @@ try {
   pendingRefresh = Promise.withResolvers<HomeRepoView>()
   await render(() => (
     <box width={width()} backgroundColor={theme().background.base}>
+      <Show when={scene() === "projects"}><ProjectsDialog sessionID="ses-1" context={context} /></Show>
       <Show when={scene() === "dialog"}>
         <HomeRepoDialog sessionID="ses-1" context={context} />
       </Show>
@@ -651,9 +667,46 @@ try {
     assert.doesNotMatch(screen, /\bBase\b|\bTarget\b/)
   }
 
+  setScene("projects")
+  for (const nextMode of ["dark", "light"] as const) for (const pixel of [false, true]) {
+    setMode(nextMode)
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: pixel, sixel: false, multiplexer: pixel ? undefined : "tmux" }))
+    for (const nextWidth of [150, 94, 76, 40]) {
+      setWidth(nextWidth)
+      setup.resize(nextWidth + 2, 38)
+      await setup.flush()
+      const narrow = nextWidth < 94
+      if (narrow) {
+        assert.match(setup.captureCharFrame(), /details/)
+        runCommand("d")
+        await setup.flush()
+      }
+      const screen = setup.captureCharFrame()
+      assert.match(screen, /unverified/)
+      assert.match(screen, /@cloudflare/)
+      assert.match(screen, /@zoombo-studio/)
+      assert.equal(screen.match(/feat\/studio-230/g)?.length, 1, screen)
+      assert.match(screen, /双仓差异/)
+      assert.doesNotMatch(screen, /\*\*进展|\[\[work|## 目标/)
+      assert.equal(screen.match(/local changes/g)?.length, 2)
+      const rows = screen.split("\n").filter(line => line.includes("local changes"))
+      assert.equal(rows[0].indexOf("local changes"), rows[1].indexOf("local changes"))
+      if (!narrow) {
+        assert.match(screen, /Joined +Focus +2 repos · 1 (session|sess\.)/)
+        const spans = setup.captureSpans().lines.flatMap(line => line.spans)
+        for (const token of ["Joined", "Focus", "local changes"]) {
+          const span = spans.find(s => s.text.includes(token))!
+          assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, `${nextMode} ${token} AA`)
+        }
+      }
+      assert.ok(pixel ? images().length >= 8 : !images().length)
+      samples.push(`PROJECTS ${nextMode} ${pixel ? "kitty" : "tmux"} ${nextWidth}\n${screen.trimEnd()}`)
+      if (narrow) { runCommand("escape"); await setup.flush() }
+    }
+  }
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/homerepo-renderer-samples.txt`, samples.join("\n\n")) }
-  console.log("HOMEREPO_DIALOG_RENDER_PASS: HomeRepoDialog dark/light 150/94/70/40 zero-overflow & AA contrast; F2 filter/navigation/refresh/unbind/empty; HomeRepoEntry idle/hover/click; NodeDetails Base/Target provenance")
+  console.log("HOMEREPO_DIALOG_RENDER_PASS: HomeRepoDialog and ProjectsDialog dark/light, wide/narrow, AA contrast; keyboard navigation, Markdown, delivery alignment, HomeRepoEntry and NodeDetails")
 } finally {
   await setup.dispose()
   assert.equal(renderer.listenerCount("capabilities"), 0, "all capability listeners retire on unmount")

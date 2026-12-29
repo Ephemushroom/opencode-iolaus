@@ -21,7 +21,7 @@ const theme = () => ({
     action: { primary: { base: RGBA.fromHex("#5588cc") } },
     feedback: { info: { base: RGBA.fromHex("#2288cc") }, success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } } },
 })
-const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: (id: string) => [id === "iolaus.homerepo.show" ? "ctrl+x h" : "ctrl+x d"] } } as Context
+const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: (id: string) => id === "iolaus.projects.show" ? [] : [id === "iolaus.homerepo.show" ? "ctrl+x h" : "ctrl+x d"] } } as Context
 const worker = { kind: "agent", agent: "quick", model: "openai/gpt-6-astra", status: "running", attempt: 1, dependsOn: [], worktree: true, branch: "fix/sidebar", reference: "app" }
 const live: DagViewRun = { runID: "live", name: "**Capsule** cards", status: "running", generation: 1, createdAt: 1000, updatedAt: 11000, reviewRounds: 3,
   nodes: Array.from({ length: 6 }, (_, index) => ({ ...worker, id: `node-${index}`, title: `Task ${index}`, ...(index === 2 ? { review: { round: 1 }, kind: "judge" } : {}) })) }
@@ -33,7 +33,8 @@ const [runs, setRuns] = createSignal([live, recent])
 const [total, setTotal] = createSignal(6)
 const [homeRepo, setHomeRepo] = createSignal<{ references: number }>()
 const [showProjects, setShowProjects] = createSignal(false)
-const project = { id: "studio", title: "Studio 模型接入" }
+const [sameProject, setSameProject] = createSignal(false)
+const project = { id: "studio", title: "Studio 2.3.0 · 图片与视频单模型接入" }
 const clicks: unknown[] = []
 let lists = 0
 let homes = 0
@@ -45,7 +46,9 @@ const row = (text: string) => screen().split("\n").findIndex((line) => line.incl
 try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
     <SidebarView context={context} theme={theme()} runs={runs()} total={total()} homeRepo={homeRepo()} openHomeRepo={() => { homes++ }} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }}
-      projects={showProjects() ? { total: 2, open: 2, joined: project, focus: project } : undefined} />
+      projects={showProjects() ? sameProject() ? { total: 1, open: 1, joined: project, focus: project }
+        : { total: 2, open: 2, joined: project, focus: { ...project, id: "gateway" } } : undefined}
+      openProjects={id => clicks.push(["projects", id])} />
   </box>, renderer)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
@@ -67,7 +70,7 @@ try {
     assert.match(screen(), /4m 5s/)
     if (protocol === "plain" || protocol === "tmux") assert.match(screen(), /▱ All flows .6. +ctrl\+x +d +›/)
     const nav = renderer.root.findDescendantById("nav-iolaus.dag.show")!
-    assert.equal(screen().split("\n")[nav.y - 1].trimEnd(), "─".repeat(nextWidth))
+    assert.equal(nav.y, row("Inspect API") + 2)
     assert.doesNotMatch(screen(), /Worktrees/)
     const card = renderer.root.findDescendantById("sidebar-recent-recent")!
     assert.equal(card.height, 2)
@@ -199,9 +202,9 @@ try {
   renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
   for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 44]) {
     setWidth(nextWidth); setMode(nextMode); setRuns([{ ...live, nodes: live.nodes.map(n => ({ ...n, reference: n.id, worktreeSet: "rollout" })) }]); await setup.flush()
-    const line = row("set:rollout")
+    const line = row("▦ rollout")
     assert.ok(line >= 0 && measureEditText(screen().split("\n")[line].trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
-    for (const token of ["set:rollout", "⎇", "fix/sidebar"]) {
+    for (const token of ["▦", "rollout", "⎇", "fix/sidebar"]) {
       const span = setup.captureSpans().lines[line].spans.find(s => s.text.includes(token))!
       const contrast = contrastRatio(span.fg, span.bg); assert.ok(contrast >= 4.5); measurements.push({ nextMode, nextWidth, token, contrast })
     }
@@ -306,7 +309,9 @@ try {
     await setup.flush()
     assert.equal(row("RECENT"), 1)
     assert.deepEqual(screen().split("\n").flatMap((line, i) => line.includes("Inspect API") ? [i] : []), [2, 4, 6])
-    assert.equal(row("All flows"), 9)
+    assert.equal(screen().split("\n")[0].trimEnd(), "▼ Iolaus")
+    assert.equal(row("All flows"), 8)
+    assert.equal(screen().split("\n")[9].trimEnd(), "─".repeat(width()))
     assert.equal(row("Worktrees"), 10)
     const allLine = setup.captureSpans().lines[row("All flows")].spans.find(s => s.text.includes("All flows"))!
     const homeSpan = setup.captureSpans().lines[row("Worktrees")].spans.find(s => s.text.includes("Worktrees"))!
@@ -314,12 +319,41 @@ try {
     assert.equal(screen().split("\n")[row("All flows")].indexOf("▱"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
     setShowProjects(true)
     await setup.flush()
-    assert.deepEqual(["All flows", "Projects", "Joined", "Focus", "Worktrees"].map(label => row(label)), [9, 10, 11, 12, 13])
-    setShowProjects(false)
+    assert.deepEqual(["All flows", "Projects", "Joined", "Focus", "Worktrees"].map(label => row(label)), [8, 10, 11, 12, 13])
+    for (const cols of [44, 38, 34]) {
+      setWidth(cols); await setup.flush()
+      const lines = screen().split("\n")
+      assert.match(lines[10], /◫ Projects +2 +›/)
+      assert.equal(lines[10].indexOf("2"), lines[13].indexOf("2"))
+      assert.equal(lines[10].indexOf("›"), lines[13].indexOf("›"))
+      for (const line of lines.slice(11, 13)) {
+        assert.equal(line.indexOf("Studio"), 13)
+        assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= cols)
+        assert.ok(line.trimEnd().endsWith("…"))
+      }
+      for (const line of setup.captureSpans().lines.slice(10, 14)) for (const span of line.spans) {
+        if (span.text.trim()) assert.ok(contrastRatio(span.fg, span.bg) >= 4.5, span.text)
+      }
+      samples.push(`projects ${nextMode} ${cols}\n${lines.slice(8, 14).join("\n")}`)
+    }
+    await setup.mockMouse.click(30, 12)
+    assert.deepEqual(clicks.pop(), ["projects", "gateway"])
+    setSameProject(true); setRuns([]); setTotal(2)
+    await setup.mockMouse.moveTo(55, 44); await setup.flush()
+    assert.deepEqual(["Iolaus", "All flows", "Projects", "Studio", "Worktrees"].map(row), [0, 1, 3, 4, 5])
+    assert.doesNotMatch(screen(), /No active flows|Joined|Focus/)
+    assert.match(screen(), /● ◆ +Studio/)
+    assert.equal(screen().match(/Studio/g)?.length, 1)
+    await setup.mockMouse.moveTo(8, 4); await setup.flush()
+    assert.match(screen(), /Joined \+ Focus +Studio/)
+    assert.equal(row("Worktrees"), 5)
+    await setup.mockMouse.click(8, 4)
+    assert.deepEqual(clicks.pop(), ["projects", "studio"])
+    setSameProject(false); setShowProjects(false)
     setRuns([]); setTotal(0)
   }
   assert.equal(homes, 2)
-  setHomeRepo({ references: 10 }); setTotal(4); setRuns([recent])
+  setHomeRepo({ references: 10 }); setTotal(4); setRuns([recent]); setSameProject(true); setShowProjects(true)
   renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true, multiplexer: undefined }))
   await setup.flush()
   const leading = async (command: string) => {
@@ -329,6 +363,40 @@ try {
     return icon.image!.raw().data
   }
   assert.notDeepEqual(await leading("homerepo"), await leading("dag"))
+  const projectPixels = await leading("projects")
+  assert.notDeepEqual(projectPixels, await leading("homerepo"))
+  assert.notDeepEqual(projectPixels, await leading("dag"))
+  const projectRow = renderer.root.findDescendantById("nav-iolaus.projects.show")!
+  await setup.mockMouse.moveTo(30, projectRow.y); await setup.flush()
+  assert.notDeepEqual(projectPixels, await leading("projects"))
+  await setup.mockMouse.click(30, projectRow.y)
+  assert.deepEqual(clicks.pop(), ["projects", undefined])
+  for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const cols of [34, 38, 44]) {
+    setMode(nextMode); setWidth(cols)
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, multiplexer: undefined,
+      kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    await setup.mockMouse.moveTo(55, 44); await setup.flush()
+    const testFallback = protocol === "sixel" && nextMode === "dark" && cols === 44
+    for (const [offset, id] of ["nav-iolaus.projects.show", "sidebar-project-joined-focus", "nav-iolaus.homerepo.show"].entries()) {
+      const box = renderer.root.findDescendantById(id)!
+      const nav = id.startsWith("nav-")
+      const marks = descendants(box).filter((node): node is ImageRenderable => node instanceof ImageRenderable)
+      assert.equal(marks.length, nav ? 1 : 2)
+      for (const mark of marks) {
+        await mark.loadPromise
+        assert.equal(mark.effectiveProtocol, protocol)
+        assert.equal(mark.y, projectRow.y + offset)
+        assert.equal(mark.width, nav ? cols : 2)
+        if (!nav) assert.equal(screen().split("\n")[mark.y].indexOf("Studio"), 7)
+        if (testFallback) mark.onError?.(new Error("QA project icon fallback"))
+      }
+    }
+    if (!testFallback) continue
+    await setup.flush()
+    assert.match(screen(), /◫ Projects +\uE0B61\uE0B4 +›/)
+    assert.match(screen(), /● ◆ +Studio/)
+  }
+  setShowProjects(false); await setup.flush()
   await setup.mockMouse.click(0, renderer.root.findDescendantById("nav-iolaus.homerepo.show")!.y)
   assert.equal(homes, 3)
   setRuns([]); setTotal(0)

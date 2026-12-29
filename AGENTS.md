@@ -162,7 +162,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   and activates task bindings together before hydration. Failed creation rolls back verified unchanged members only;
   inspect `unresolved` receipts. Use returned `flowTargets` without `worktree: true`. `remove({ task })` preflights every
   member (or task binding) before cleanup. `status({ tag, includeHealth: true })` includes production drift and Worktrunk health.
-  Multi-repo Flow headers and sidebar show `set:<task>` without hiding node references. QA: `node script/qa-homerepo-sets.mjs`.
+  Multi-repo Flow headers and sidebar summarize shared worktree sets per [DESIGN.md](DESIGN.md), preserving each node's repository. QA: `node script/qa-homerepo-sets.mjs`.
 
 - Iolaus uses `@opencode/plugin/effect`. `package.json` distinguishes the supported host peer range
   from the SDK/schema/theme versions pinned for development and live QA. The entry is
@@ -845,7 +845,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Keep the review next to the kind and total progress at the right edge, after any family icons. Only hover lifts Recent cards and navigation rows.
   Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and entries without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
-  All flows and Worktrees share a divider and full-row targets. `navigation-row.tsx` composites H1 hover, icon,
+  All flows closes the run section; separate it from Projects and Worktrees per [DESIGN.md](DESIGN.md). `navigation-row.tsx` composites H1 hover, icon,
   label, count, actual host shortcut and chevron together. `keycap-raster.ts` measures the same strips for navigation
   and `keycaps.tsx` hints. Verify pixel geometry separately from tmux fallback and reflow on image errors.
   `run-clock.tsx` keeps the same two cells for the pixel clock and its text fallback.

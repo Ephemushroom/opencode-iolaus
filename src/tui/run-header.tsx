@@ -10,15 +10,15 @@ import { inlinePartsText } from "./inline-markdown.ts"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
   capsuleColors, hasActionableRun, runDialogClock, runDialogHeaderLayout,
-  runHeaderTitle, runLabelColor, runSharedWorktree, runSharedWorktreeSet, runStatusColor, runStatusGlyph,
+  runHeaderTitle, runLabelColor, runSharedWorktree, runWorktreeGroup, runStatusColor, runStatusGlyph, worktreeIdentityColors,
   type DagTheme, type DagViewRun,
 } from "./view"
 
 function headerLocation(run: DagViewRun) {
   const shared = runSharedWorktree(run)
-  if (shared) return shared
-  const set = runSharedWorktreeSet(run)
-  return set && { reference: `set:${set.set}`, branch: set.branch }
+  if (shared) return { ...shared, group: false }
+  const set = runWorktreeGroup(run)
+  return set && { reference: set.text, branch: set.branch, group: true }
 }
 
 export function measureRunHeader(run: DagViewRun, width: number, now: number, measure: (text: string) => number, kindWidth = run.observed ? 9 : 8) {
@@ -29,7 +29,7 @@ export function measureRunHeader(run: DagViewRun, width: number, now: number, me
   const metadata = measure(prefix + clock) + 2 + 1 + progressTextWidth(run, measure)
   const shared = headerLocation(run)
   const titleWidth = measure(`${runStatusGlyph(run)} `) + kindWidth + 1 + (review ? review + 1 : 0) + measure(inlinePartsText(title.parts, true) + title.suffix)
-  const locationWidth = shared ? [shared.reference, shared.branch && `⎇ ${shared.branch}`].filter((s): s is string => !!s).reduce((w, s, i) => w + measure(s) + 2 + (i ? 1 : 0), 0) : 0
+  const locationWidth = shared ? [shared.group ? `▦ ${shared.reference}` : shared.reference, shared.branch && `⎇ ${shared.branch}`].filter((s): s is string => !!s).reduce((w, s, i) => w + measure(s) + 2 + (i ? 1 : 0), 0) : 0
   const compact = runDialogHeaderLayout(width, titleWidth, metadata, locationWidth)
   const expanded = runDialogHeaderLayout(width, titleWidth, metadata + 6, locationWidth)
   const bar = run.status === "running" && !hasActionableRun(run) && width >= metadata + 6 && expanded.singleRow === compact.singleRow ? 5 : 0
@@ -70,8 +70,10 @@ export function RunHeader(props: {
   </box>
   const Capsules = () => <Show when={shared()}>{(location) => <Show when={props.layout.capsuleWidth}>
     <box flexShrink={0}>
-      <CapsuleRow width={props.layout.capsuleWidth} rounded={rounded()} labels={[
-        ...(location().reference ? [{ text: location().reference!, ...capsuleColors(props.theme, props.context.themeMode, "reference") }] : []),
+      <CapsuleRow width={props.layout.capsuleWidth} rounded={rounded()} mode={location().group ? props.context.themeMode : undefined} labels={[
+        ...(location().reference ? [{ text: location().reference!, ...(location().group
+          ? { icon: "▦", ...worktreeIdentityColors(props.theme, props.context.themeMode, "set") }
+          : capsuleColors(props.theme, props.context.themeMode, "reference")) }] : []),
         ...(location().branch ? [{ icon: "⎇", text: location().branch!, ...capsuleColors(props.theme, props.context.themeMode, "worktree") }] : []),
       ]} />
     </box>

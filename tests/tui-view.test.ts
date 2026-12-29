@@ -99,6 +99,8 @@ import {
   runReviewSummary,
   runSharedWorktree,
   runSharedWorktreeSet,
+  runWorktreeGroup,
+  nodeWorktreeGroup,
   runStatusColor,
   runStatusGlyph,
   settledCount,
@@ -729,6 +731,13 @@ test("set hoisting requires multiple live member locations and preserves single-
   expect(shared(a)).toBeUndefined()
   for (const patch of [{ worktreeState: "removed" as const }, { worktree: false }, { worktreeSet: "other" }, { worktreeSet: "" }]) expect(shared(a, { ...b, ...patch })).toBeUndefined()
   expect(nodeCardLocation(b)).toMatchObject({ reference: "@web" })
+  const same = [a, b, { ...b, id: "third" }].map(n => ({ ...n, directory: `${n.directory}/wave`, branch: "feat/wave" }))
+  expect(runWorktreeGroup({ nodes: same })).toMatchObject({ text: "2 repos", branch: "feat/wave" })
+  expect(nodeWorktreeGroup(same[0], { nodes: same })).toBeUndefined()
+  expect(nodeWorktreeGroup({ ...same[0], directory: "/api/other" }, { nodes: same })).toBe("wave")
+  expect(nodeWorktreeGroup(a, { nodes: [a, b] })).toBe("wave")
+  expect(runWorktreeGroup({ nodes: [a, b] })?.text).toBe("wave")
+  expect(runWorktreeGroup({ nodes: [a, same[1]] })).toEqual({ text: "wave", branch: undefined, summarized: false })
 })
 
 test("A1-lite capsules have neutral fills and text, slate-blue icons and AA contrast", () => {

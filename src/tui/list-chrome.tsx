@@ -10,6 +10,7 @@ import { pixelCapsuleCols } from "./capsule-raster"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { ShortcutKeys } from "./keycaps"
+import { WORKTREE_ICON_FALLBACK } from "./worktree-icon"
 import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, isActiveRun,
   runObservedSuffix, runDisplayTitleParts, runListAgents, runListClock, runListCounts, runLabelColor, runProgressDisplay,
@@ -126,6 +127,10 @@ export function AllFlowsEntry(props: { readonly context: Context; readonly theme
   return <NavigationEntry {...props} icon="▱" label="All flows" command="iolaus.dag.show" count={props.total} />
 }
 
+export function ProjectsEntry(props: { readonly context: Context; readonly theme: DagTheme; readonly total: number; readonly onOpen: () => void }) {
+  return <NavigationEntry {...props} icon={WORKTREE_ICON_FALLBACK.project} label="Projects" command="iolaus.projects.show" count={props.total} />
+}
+
 export function HomeRepoEntry(props: {
   readonly context: Context
   readonly theme: DagTheme
@@ -137,7 +142,7 @@ export function HomeRepoEntry(props: {
 
 function NavigationEntry(props: {
   readonly context: Context; readonly theme: DagTheme; readonly onOpen: () => void
-  readonly icon: string; readonly label: "All flows" | "Worktrees"; readonly command: string; readonly count: number
+  readonly icon: string; readonly label: "All flows" | "Projects" | "Worktrees"; readonly command: string; readonly count: number
 }) {
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(0)
@@ -146,11 +151,13 @@ function NavigationEntry(props: {
   const light = () => props.context.themeMode === "light"
   const background = createMemo(() => hovered() ? RGBA.fromHex(light() ? "#e5e7e8" : "#303438") : props.theme.background?.base)
   const surface = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode, background()))
-  const layers = () => props.icon === "▱"
   const accent = createMemo(() => {
-    const colors = light() ? (hovered() ? ["#4b3187", "#145e91"] : ["#63518d", "#3e698a"])
-      : (hovered() ? ["#d8c5ff", "#b0dfff"] : ["#bdaee8", "#96c6e3"])
-    return calibrateColor(RGBA.fromHex(colors[layers() ? 0 : 1]), surface(), props.context.themeMode)
+    const colors = {
+      "All flows": light() ? (hovered() ? "#4b3187" : "#63518d") : (hovered() ? "#d8c5ff" : "#bdaee8"),
+      Projects: light() ? (hovered() ? "#0f594c" : "#2f6b60") : (hovered() ? "#ace8dc" : "#8ec9bd"),
+      Worktrees: light() ? (hovered() ? "#145e91" : "#3e698a") : (hovered() ? "#b0dfff" : "#96c6e3"),
+    }
+    return calibrateColor(RGBA.fromHex(colors[props.label]), surface(), props.context.themeMode)
   })
   const count = createMemo(() => capsuleColors(surface(), props.context.themeMode, "neutral"))
   const shortcut = () => props.context.keymap.shortcuts(props.command).find(Boolean)
@@ -160,7 +167,7 @@ function NavigationEntry(props: {
       hovered={hovered()} panel={props.theme.background?.base} theme={surface()} accent={accent()} shortcut={shortcut()} cols={cols()}>
       {plain => <>
       <text flexShrink={0} fg={accent()}>{`${props.icon} `}</text>
-      <text flexShrink={0} fg={hovered() ? accent() : surface().text.base}>{`${props.label} `}</text>
+      <text flexShrink={0} fg={hovered() ? accent() : surface().text.base}>{`${props.label.padEnd(9)} `}</text>
       <Capsule text={String(props.count)} rounded={rounded()} surface={background()} {...count()} />
       <box flexDirection="row" flexGrow={1} flexBasis={0} minWidth={0} marginLeft={1} justifyContent="flex-end" onSizeChange={function () { setWidth(this.width) }}>
         <Show when={shortcut()}>{(keys) => <ShortcutKeys context={props.context} theme={surface()} shortcut={keys()} maxWidth={width()} hovered={hovered()} plain={plain} />}</Show>
