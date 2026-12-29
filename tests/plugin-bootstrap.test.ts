@@ -88,7 +88,8 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
         ...(memoryPolicy === false ? [] : ["tools"]), "rpc",
       ])
       expect(tools.has("handoff")).toBe(memoryPolicy !== false)
-      expect([...namespaces]).toEqual(["flow", "verify"])
+      expect([...namespaces]).toEqual(["flow", "projects", "verify"])
+      expect(tools.get("manage")?.options).toMatchObject({ namespace: "projects", permission: "edit" })
       expect(tools.get("model")?.options).toMatchObject({ namespace: "verify", permission: "iolaus_model_check", codemode: {} })
       if (memoryPolicy !== false) expect(tools.get("handoff")?.options?.permission).toBe("iolaus_flow")
       agent = "sisyphus-junior"

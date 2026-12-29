@@ -21,6 +21,7 @@ export interface AstGrepPermissions {
 
 /** What the tools need from the host, per call. */
 export interface AstGrepHost {
+  readonly projectConflict?: (paths: string[], sessionID: string) => boolean
   readonly directory: (sessionID: string) => Promise<string>
   readonly permissions: (sessionID: string, agent: string) => Promise<AstGrepPermissions>
   readonly references?: () => Promise<readonly DagReference[]>
@@ -102,7 +103,7 @@ function scopeError(directory: string, targets: readonly string[], rules: readon
   return blocked.length ? `Outside the session directory and not allowed by external_directory permission: ${blocked.join(", ")}. Use native read or grep, which can ask for approval.` : undefined
 }
 
-function editVeto(sessionDirectory: string, directory: string, { rules, allowEdit }: AstGrepPermissions) {
+function editVeto(sessionDirectory: string, directory: string, { rules, allowEdit }: AstGrepPermissions, host: AstGrepHost, sessionID: string) {
   return (matches: readonly NormalizedMatch[]): string | undefined => {
     const targets = [...new Set(matches.map((match) => resolve(directory, match.path)))]
     if (allowEdit) {
@@ -111,7 +112,9 @@ function editVeto(sessionDirectory: string, directory: string, { rules, allowEdi
     }
     const files = targets.map((path) => inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path)
     const blocked = blockedResources("edit", files, rules)
-    return blocked.length ? `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.` : undefined
+    if (blocked.length) return `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.`
+    if (host.projectConflict?.(targets, sessionID)) return "Project writer conflict: another session claims a matched file. Nothing was modified."
+    return undefined
   }
 }
 
@@ -175,7 +178,7 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       output,
       options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" },
       execute: run("rewrite", (raw, directory, permissions, context, sessionDirectory) =>
-        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions) })),
+        executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions, host, String(context.sessionID)) })),
     },
     {
       name: "scan",
@@ -184,7 +187,7 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       output,
       options: { namespace: AST_GREP_NAMESPACE, permission: "grep" },
       execute: run("scan", (raw, directory, permissions, context, sessionDirectory) =>
-        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions) })),
+        executeScan({ ...raw, workdir: directory }, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions, host, String(context.sessionID)) })),
     },
   ] as unknown as Info[]
 }

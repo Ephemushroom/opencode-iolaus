@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs"
+import type { ProjectRequest, ProjectView } from "../projects/schema"
 import { Effect } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
@@ -265,9 +266,11 @@ function projectTeamView(view: TeamView): TeamView {
   }
 }
 
-export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string) => TeamView | undefined) {
+export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string) => TeamView | undefined,
+  projects?: (request: ProjectRequest) => Effect.Effect<ProjectView>) {
   const home = homeRepo ?? { homeRoot: ".", enabled: false }
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
+    projects: request => projects ? projects(request) : Effect.succeed({ items: [], writable: false, error: "Projects unavailable" }),
     snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
     detail: ({ sessionID, runID }) => Effect.gen(function* () {
       const run = yield* controller.viewRun(runID, sessionID)

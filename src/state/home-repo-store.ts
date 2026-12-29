@@ -216,10 +216,15 @@ export class HomeRepoStore {
   }
 
   upsertBinding(binding: WorktreeBinding): void {
-    this.db.run(`INSERT INTO home_worktree_bindings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(home_root, common_dir, scope_kind, scope_key) DO UPDATE SET bound_path = excluded.bound_path, branch = excluded.branch,
-      worktree_git_dir = excluded.worktree_git_dir, bound_by_session = excluded.bound_by_session, bound_at = excluded.bound_at`,
-    [...scopeValues(binding), canonicalTargetPath(binding.boundPath), binding.branch, canonicalTargetPath(binding.worktreeGitDir), binding.boundBySession, binding.boundAt])
+    this.withCleanupFence(() => {
+      const old = this.findBinding(binding)
+      if (this.hasProjectWriter(binding.boundPath) || (old && this.hasProjectWriter(old.boundPath)))
+        throw new Error("A Project writer claims this checkout")
+      this.db.run(`INSERT INTO home_worktree_bindings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(home_root, common_dir, scope_kind, scope_key) DO UPDATE SET bound_path = excluded.bound_path, branch = excluded.branch,
+        worktree_git_dir = excluded.worktree_git_dir, bound_by_session = excluded.bound_by_session, bound_at = excluded.bound_at`,
+      [...scopeValues(binding), canonicalTargetPath(binding.boundPath), binding.branch, canonicalTargetPath(binding.worktreeGitDir), binding.boundBySession, binding.boundAt])
+    })
   }
 
   listBindings(homeRoot: string, scope?: { scopeKind: BindingScope["scopeKind"]; scopeKey: string }): readonly WorktreeBinding[] {
@@ -228,20 +233,31 @@ export class HomeRepoStore {
       .all(canonicalTargetPath(homeRoot), scope?.scopeKind ?? null, scope?.scopeKind ?? null, scope?.scopeKey ?? null)
   }
 
+  taskBindingsAt(directory: string): readonly WorktreeBinding[] {
+    return this.db.query<WorktreeBinding, [string]>(`SELECT ${BINDING_COLUMNS} FROM home_worktree_bindings
+      WHERE scope_kind = 'task' AND bound_path = ?`).all(canonicalTargetPath(directory))
+  }
+
   findBinding(scope: BindingScope): WorktreeBinding | undefined {
     return this.db.query<WorktreeBinding, string[]>(`SELECT ${BINDING_COLUMNS} FROM home_worktree_bindings
       WHERE home_root = ? AND common_dir = ? AND scope_kind = ? AND scope_key = ?`).get(...scopeValues(scope)) ?? undefined
   }
 
   deleteMatchingBinding(binding: WorktreeBinding): boolean {
-    return this.db.run(`DELETE FROM home_worktree_bindings WHERE home_root = ? AND common_dir = ? AND scope_kind = ? AND scope_key = ?
-      AND bound_path = ? AND branch = ? AND worktree_git_dir = ? AND bound_by_session = ? AND bound_at = ?`,
-    [...scopeValues(binding), canonicalTargetPath(binding.boundPath), binding.branch, canonicalTargetPath(binding.worktreeGitDir), binding.boundBySession, binding.boundAt]).changes === 1
+    return this.withCleanupFence(() => {
+      if (this.hasProjectWriter(binding.boundPath)) throw new Error("A Project writer claims this checkout")
+      return this.db.run(`DELETE FROM home_worktree_bindings WHERE home_root = ? AND common_dir = ? AND scope_kind = ? AND scope_key = ?
+        AND bound_path = ? AND branch = ? AND worktree_git_dir = ? AND bound_by_session = ? AND bound_at = ?`,
+      [...scopeValues(binding), canonicalTargetPath(binding.boundPath), binding.branch, canonicalTargetPath(binding.worktreeGitDir), binding.boundBySession, binding.boundAt]).changes === 1
+    })
   }
 
   deleteBindingsForPath(homeRoot: string, commonDir: string, boundPath: string): number {
-    return this.db.run("DELETE FROM home_worktree_bindings WHERE home_root = ? AND common_dir = ? AND bound_path = ?",
-      [canonicalTargetPath(homeRoot), canonicalTargetPath(commonDir), canonicalTargetPath(boundPath)]).changes
+    return this.withCleanupFence(() => {
+      if (this.hasProjectWriter(boundPath)) throw new Error("A Project writer claims this checkout")
+      return this.db.run("DELETE FROM home_worktree_bindings WHERE home_root = ? AND common_dir = ? AND bound_path = ?",
+        [canonicalTargetPath(homeRoot), canonicalTargetPath(commonDir), canonicalTargetPath(boundPath)]).changes
+    })
   }
 
   listActiveCreations(commonDir?: string): readonly WorktreeCreation[] {
@@ -255,6 +271,10 @@ export class HomeRepoStore {
     const path = canonicalTargetPath(targetPath)
     return !!this.db.query("SELECT 1 FROM plan_target_claims WHERE status IN ('preparing','active') AND ((common_dir = ? AND target_path = ?) OR target_path = ?) LIMIT 1")
       .get(canonicalTargetPath(commonDir), path, path)
+  }
+
+  hasProjectWriter(targetPath: string): boolean {
+    return !!this.db.query("SELECT 1 FROM workspace_project_writers WHERE directory = ?").get(canonicalTargetPath(targetPath))
   }
 
   hasLocalSyncAssignment(commonDir: string, root: string, branch: string, checkedOut: boolean): boolean {
@@ -388,6 +408,7 @@ export class HomeRepoStore {
       targetPath: canonicalTargetPath(claim.targetPath), status: "preparing", createdAt: now, updatedAt: now }))
     this.db.transaction(() => {
       for (const record of records) {
+        if (this.hasProjectWriter(record.targetPath)) throw new Error("A Project writer claims this checkout")
         if (this.isPreparingSetPath(record.targetPath)) throw new Error("A worktree set is preparing this checkout")
         this.db.run("INSERT INTO plan_target_claims VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [record.claimID, record.homeRoot, record.commonDir, record.targetPath, null, record.plan, record.status, now, now])
@@ -425,6 +446,7 @@ export class HomeRepoStore {
     this.db.transaction(() => {
       const released = this.db.query<{ path: string }, [string]>("SELECT target_path AS path FROM plan_target_claims WHERE run_id=? AND status='released'").all(runID)
       if (released.some(c => this.isPreparingSetPath(c.path))) throw new Error("A worktree set is preparing this checkout")
+      if (released.some(c => this.hasProjectWriter(c.path))) throw new Error("A Project writer claims this checkout")
       this.db.run("UPDATE plan_target_claims SET status = 'active', updated_at = ? WHERE run_id = ? AND status = 'released'", [now, runID])
     }).immediate()
   }

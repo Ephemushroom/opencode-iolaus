@@ -3,8 +3,8 @@ import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import { trace } from "../shared/trace"
 import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { pixelCapsuleCols, type CapsuleAlign } from "./capsule-raster"
-import { openDagDialog, openDagListDialog, openHomeRepoDialog } from "./dialogs"
-import { useDagData, useNow } from "./hooks"
+import { openDagDialog, openDagListDialog, openHomeRepoDialog, openProjectsDialog } from "./dialogs"
+import { useDagData, useNow, useProjectsData } from "./hooks"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import { NodeKeyHints } from "./keycaps"
 import { AllFlowsEntry, HomeRepoEntry } from "./list-chrome"
@@ -12,6 +12,7 @@ import { measureCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
 import { resolveModelFamily } from "./model-icons"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
+import { sidebarProjectSummary, type ProjectSidebarSummary } from "./projects-view"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
 import { trackSlotPresence, type SlotPresence } from "./presence"
 import {
@@ -138,15 +139,44 @@ function RecentCard(props: CardProps) {
   </box>
 }
 
+function ProjectSummaryRows(props: SurfaceProps & {
+  readonly projects: ProjectSidebarSummary
+  readonly onOpen: (selectedID?: string) => void
+}) {
+  const entries = createMemo(() => {
+    const list: { readonly kind: "joined" | "inferred" | "focus"; readonly label: string; readonly glyph: string; readonly id: string; readonly title: string }[] = []
+    if (props.projects.joined) list.push({ kind: "joined", label: "Joined", glyph: "●", id: props.projects.joined.id, title: props.projects.joined.title })
+    if (props.projects.inferred) list.push({ kind: "inferred", label: "Inferred", glyph: "◎", id: props.projects.inferred.id, title: props.projects.inferred.title })
+    if (props.projects.focus) list.push({ kind: "focus", label: "Focus", glyph: "◇", id: props.projects.focus.id, title: props.projects.focus.title })
+    return list
+  })
+  const labelColor = (kind: "joined" | "inferred" | "focus") => {
+    if (kind === "joined") return props.theme.text.feedback.success.base
+    if (kind === "inferred") return props.theme.text.feedback.info?.base ?? props.theme.text.action.primary.base
+    return capsuleColors(props.theme, props.context.themeMode, "reference").fg
+  }
+  return (
+    <For each={entries()}>{(entry) => (
+      <box id={`sidebar-project-${entry.kind}`} width="100%" height={1} flexDirection="row" paddingLeft={2}
+        onMouseUp={(event) => { if (event.button === 0) props.onOpen(entry.id) }}>
+        <text flexShrink={0} wrapMode="none" fg={labelColor(entry.kind)}>{`${entry.glyph} ${entry.label} `}</text>
+        <text flexGrow={1} flexShrink={1} flexBasis={0} minWidth={0} wrapMode="none" truncate fg={props.theme.text.muted}>{entry.title}</text>
+      </box>
+    )}</For>
+  )
+}
+
 export function SidebarView(props: SurfaceProps & {
   readonly runs: readonly DagViewRun[]; readonly total: number; readonly now: number; readonly status: string; readonly error?: string
   readonly open: (runID: string, nodeID?: string) => void; readonly openList: () => void
   readonly homeRepo?: { readonly references: number }; readonly openHomeRepo?: () => void
+  readonly projects?: ProjectSidebarSummary; readonly openProjects?: (selectedID?: string) => void
 }) {
   const [folded, setFolded] = createSignal(false)
   const rounded = roundedCapsuleSupport(props.context.renderer)
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(34)
+  const [projectHover, setProjectHover] = createSignal(false)
   const theme = createMemo(() => sidebarSurfaceTheme(props.theme, props.context.themeMode))
   const headerTheme = createMemo(() => sidebarSurfaceTheme(theme(), props.context.themeMode, hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : theme().background?.base))
   const groups = createMemo(() => partitionRuns(props.runs))
@@ -170,8 +200,17 @@ export function SidebarView(props: SurfaceProps & {
       <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
       <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
-      <Show when={props.total > 0 || (props.homeRepo?.references ?? 0) > 0}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
+      <Show when={props.total > 0 || (props.homeRepo?.references ?? 0) > 0 || props.projects}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
       <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
+      <Show when={props.projects}>{(projects) => <>
+        <box width="100%" height={1} flexDirection="row" onMouseUp={e => { if (e.button === 0) props.openProjects?.() }}
+          onMouseOver={() => setProjectHover(true)} onMouseOut={() => setProjectHover(false)}
+          backgroundColor={projectHover() ? detailMetaBackdrop(theme(), props.context.themeMode) : theme().background?.base}>
+          <text fg={theme().text.base} attributes={1}>◇ Projects </text><text fg={theme().text.muted}>{projects().total}</text>
+          <box flexGrow={1} /><text fg={theme().text.muted}>›</text>
+        </box>
+        <ProjectSummaryRows projects={projects()} context={props.context} theme={theme()} onOpen={id => props.openProjects?.(id)} />
+      </>}</Show>
       <Show when={(props.homeRepo?.references ?? 0) > 0}><HomeRepoEntry context={props.context} theme={theme()} references={props.homeRepo!.references} onOpen={() => props.openHomeRepo?.()} /></Show>
     </Show>
   </box>
@@ -180,9 +219,11 @@ export function SidebarView(props: SurfaceProps & {
 export function DagSidebar(props: { readonly sessionID: string; readonly context: Context; readonly presence: SlotPresence }) {
   trackSlotPresence(props.presence, () => props.sessionID, (sessionID, mounted) => trace(mounted ? "iolaus.tui.sidebar.mounted" : "iolaus.tui.sidebar.unmounted", { sessionID }))
   const { state, runs } = useDagData(props, false)
+  const projects = useProjectsData(props, true)
   const now = useNow(200)
   const theme = createMemo(() => ({ ...props.context.theme, background: { ...props.context.theme.background, base: props.context.theme.background.raised.base } }))
   return <SidebarView context={props.context} theme={theme()} runs={runs()} total={state().total} status={state().status} error={state().error} now={now()}
     homeRepo={state().homeRepo} openHomeRepo={() => openHomeRepoDialog(props.context, props.sessionID)}
+    projects={sidebarProjectSummary(projects.state().view)} openProjects={selectedID => openProjectsDialog(props.context, props.sessionID, { selectedID })}
     open={(runID, nodeID) => openDagDialog(props.context, props.sessionID, runID, nodeID)} openList={() => openDagListDialog(props.context, props.sessionID)} />
 }

@@ -22,10 +22,14 @@ import { DagValidationError } from "../dag/errors"
 import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
 import { homeRepoMutationAncestry } from "../homerepo/ancestry"
 import type { WorktreeHydrator } from "../homerepo/worktrunk"
+import { mutatedPaths } from "../verify/run"
+import { MUTATION_TOOLS } from "../config/verification"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
 export interface RoleHost {
+  readonly beforePlan?: (sessionID: string) => Effect.Effect<void>
+  readonly projectConflict?: (paths: string[], sessionID: string) => boolean
   readonly resolveRepositories?: DagControllerOptions["resolveRepositories"]
   readonly baselineAccess?: (owner: string) => Effect.Effect<(path: string) => boolean, DagValidationError>
   readonly hydrateWorktree?: WorktreeHydrator
@@ -126,6 +130,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
           if (Exit.isFailure(listed)) return reject(["Reference registry is unavailable; **Repo:** requires registered local references"])
           references = listed.value.data
         }
+        if (host.beforePlan) yield* host.beforePlan(sessionID)
         const prepared = yield* Effect.exit(Effect.gen(function* () {
           const repositories = host.resolveRepositories ? yield* host.resolveRepositories(references.length ? references : undefined) : options.homeRepo.repositories
           const baselineAccess = host.baselineAccess && repositories.some(repo => repo.baseline) ? yield* host.baselineAccess(sessionID) : undefined
@@ -203,6 +208,10 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       yield* runtime.toolCalled(sessionID)
       const agent = String(event.agent)
       const role = readRole(state, sessionID)
+      if (host.projectConflict && MUTATION_TOOLS.has(event.tool)) {
+        const paths = mutatedPaths(event.input, yield* host.directory(sessionID))
+        if (host.projectConflict(paths, sessionID)) return yield* Effect.fail(new Tool.Error({ message: "[iolaus project] Another session has claimed this worktree. Coordinate with its writer or use an isolated checkout." }))
+      }
       const independent = INDEPENDENT_SESSION_TOOLS.has(event.tool)
       if (independent && !role && !agentName(agent) && !categoryName(agent)) {
         const native = (id: unknown) => nativeSessionTree(id, sessionInfo, (key) => !!readRole(state, key))

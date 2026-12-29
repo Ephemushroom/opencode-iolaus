@@ -32,6 +32,8 @@ const recent: DagViewRun = { ...live, runID: "recent", observed: true, observedB
 const [runs, setRuns] = createSignal([live, recent])
 const [total, setTotal] = createSignal(6)
 const [homeRepo, setHomeRepo] = createSignal<{ references: number }>()
+const [showProjects, setShowProjects] = createSignal(false)
+const project = { id: "studio", title: "Studio 模型接入" }
 const clicks: unknown[] = []
 let lists = 0
 let homes = 0
@@ -42,7 +44,8 @@ const screen = () => setup.captureCharFrame()
 const row = (text: string) => screen().split("\n").findIndex((line) => line.includes(text))
 try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
-    <SidebarView context={context} theme={theme()} runs={runs()} total={total()} homeRepo={homeRepo()} openHomeRepo={() => { homes++ }} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }} />
+    <SidebarView context={context} theme={theme()} runs={runs()} total={total()} homeRepo={homeRepo()} openHomeRepo={() => { homes++ }} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }}
+      projects={showProjects() ? { total: 2, open: 2, joined: project, focus: project } : undefined} />
   </box>, renderer)
   Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
   for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
@@ -309,6 +312,10 @@ try {
     const homeSpan = setup.captureSpans().lines[row("Worktrees")].spans.find(s => s.text.includes("Worktrees"))!
     assert.deepEqual(homeSpan.bg.toInts(), allLine.bg.toInts())
     assert.equal(screen().split("\n")[row("All flows")].indexOf("▱"), screen().split("\n")[row("Worktrees")].indexOf("⎇"))
+    setShowProjects(true)
+    await setup.flush()
+    assert.deepEqual(["All flows", "Projects", "Joined", "Focus", "Worktrees"].map(label => row(label)), [9, 10, 11, 12, 13])
+    setShowProjects(false)
     setRuns([]); setTotal(0)
   }
   assert.equal(homes, 2)

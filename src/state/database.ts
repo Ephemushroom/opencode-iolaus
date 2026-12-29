@@ -12,6 +12,10 @@ export function openDatabase(path: string): Database {
   const db = new Database(path)
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;")
   db.exec(`
+    CREATE TABLE IF NOT EXISTS workspace_project_writers (
+      directory TEXT PRIMARY KEY, home TEXT NOT NULL, id TEXT NOT NULL,
+      session_id TEXT NOT NULL, reference TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS dag_runs (
       run_id TEXT PRIMARY KEY, project TEXT NOT NULL, owner_session_id TEXT NOT NULL, name TEXT NOT NULL,
       definition_json TEXT NOT NULL, fingerprint TEXT NOT NULL, generation INTEGER NOT NULL,

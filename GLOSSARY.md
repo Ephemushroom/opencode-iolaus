@@ -24,6 +24,18 @@ _Avoid_: Dirty commits, unsaved edits
 
 ## Assignments and readiness
 
+**Workspace Project**:
+A business outcome shared across sessions and repositories in one workspace. A project is neither the host's checkout identity nor a single plan or execution.
+
+**Focus**:
+A workspace-wide suggestion for sessions without a project. Focus does not confer membership, access or a routing decision.
+
+**Delivery target**:
+The project's selected linked checkout for one repository. A worker's temporary branch is not a second delivery target.
+
+**Writer claim**:
+A session's exclusive reservation of a delivery checkout for coordinated editing. A claim is not a Git lock or proof of a clean checkout.
+
 **Task binding**:
 An association between a named Iolaus task and a checkout. The task name is an identifier, not an alert or completion status.
 

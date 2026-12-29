@@ -3,10 +3,12 @@ import type { Renderable } from "@opentui/core"
 import { onResize } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { IOLAUS_DAG_RPC, type HostPromptChanged } from "../dag/rpc"
+import type { ProjectRequest } from "../projects/schema"
 import { trace } from "../shared/trace"
 import {
-  createDagListQuery, createDagQuery, createHomeRepoQuery, createTeamQuery, dagTarget, emptyDagList, matchesDagEvent,
-  type DagListState, type DagState, type DagTarget, type HomeRepoState, type TeamState,
+  createDagListQuery, createDagQuery, createHomeRepoQuery, createProjectsQuery, createTeamQuery, dagTarget,
+  emptyDagList, matchesDagEvent, matchesProjectEvent,
+  type DagListState, type DagState, type DagTarget, type HomeRepoState, type ProjectsState, type TeamState,
 } from "./data"
 import { dialogWidth } from "./layout"
 import type { DagViewRun } from "./view"
@@ -259,6 +261,44 @@ export function useTeamData(props: { readonly sessionID: string; readonly contex
     })
   })
   return { target, state, refresh }
+}
+
+export function useProjectsData(props: { readonly sessionID: string; readonly context: Context }, sidebar = false) {
+  const { context } = props
+  const rpc = context.client.rpc(IOLAUS_DAG_RPC)
+  const target = createMemo(() => dagTarget(context, props.sessionID))
+  const [state, setState] = createSignal<ProjectsState>({ status: "loading", listVersion: 0, refreshing: false, detailRefreshing: false })
+  const query = createProjectsQuery(
+    (input, opts) => rpc.projects(input, opts),
+    (next) => {
+      trace("iolaus.tui.projects.state", { sessionID: props.sessionID, status: next.status, count: next.view?.items.length, failed: !!next.error })
+      setState(next)
+    },
+  )
+  const refresh = () => query.refresh(target())
+  const loadDetail = (id: string) => query.loadDetail(target(), id)
+  const mutate = (input: Omit<ProjectRequest, "sessionID">) => query.mutate(target(), input)
+  createEffect(on(target, (next, previous) => {
+    if (next.sessionID !== previous?.sessionID || next.directory !== previous.directory) void query.refresh(next)
+  }))
+  onCleanup(() => query.dispose())
+  onMount(() => {
+    // A restored session's slot can mount before the server has registered RPC.
+    // Retry the read, never a mutation. Don't reset an open detail's scroll position.
+    const timer = setTimeout(() => { if (state().status === "error") void refresh() }, 1200)
+    onCleanup(() => clearTimeout(timer))
+    if (sidebar) {
+      const poll = setInterval(() => { if (!state().refreshing) void refresh() }, 15000)
+      onCleanup(() => clearInterval(poll))
+    }
+    const offChanged = rpc.events.on("projectsChanged", (event) => {
+      const current = target()
+      if (!matchesProjectEvent(current, event)) return
+      void refresh()
+    })
+    onCleanup(() => offChanged())
+  })
+  return { rpc, target, state, refresh, loadDetail, mutate }
 }
 
 /**

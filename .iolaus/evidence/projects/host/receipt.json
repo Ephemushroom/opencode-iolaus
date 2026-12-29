@@ -1,0 +1,44 @@
+{
+  "command": "node script/qa-projects.mjs",
+  "hashes": {
+    "plugin": "83b54beca3eddadffaa2825e8ea9a5ff6c931bd844f7df6b1aef863da53aea4c",
+    "workspace": "d7c0c2c7d0a1bb7f54fbf3a0b073f30da9cd5774e7b2228bf1d0616f5cf95e7d"
+  },
+  "isolation": "temporary HOME/XDG/IOLAUS_HOME, loopback Responses mock",
+  "checks": [
+    "new creates note and joins without focus; Unicode title and feat/studio",
+    "new session sees focus without membership",
+    "focus alone omits notes",
+    "creator sees edit on next turn",
+    "joiner sees edit on next turn",
+    "three live repositories, one delivery branch each, repeated adoption reuses target",
+    "standalone linked worktree inferred project and context, leave suppressed inference",
+    "concurrent claim refused and second session can reserve after release",
+    "new HEAD invalidates evidence and dirty target blocks delivery",
+    "leave stops note updates despite focus",
+    "leave preserves other membership",
+    "Code Mode inspect and join immediately followed by Flow in one call",
+    "real Flow linked to project and its scheduled worker saw the shared context",
+    "status refresh detects edit; close visible cross-session"
+  ],
+  "prompts": [
+    "/project new studio Studio 模型接入",
+    "/project focus studio",
+    "context probe",
+    "/project join studio",
+    "context probe",
+    "context probe",
+    "/project leave",
+    "context probe",
+    "context probe",
+    "context probe"
+  ],
+  "cleanup": {
+    "serverStopped": true,
+    "mockClosed": true,
+    "sandboxRemoved": true
+  },
+  "host": "opencode v2.7.0",
+  "requests": 17,
+  "ok": true
+}

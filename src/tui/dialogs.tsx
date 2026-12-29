@@ -4,6 +4,8 @@ import { DagDialog } from "./dialog"
 import { HomeRepoDialog } from "./homerepo"
 import type { HomeRepoFilter } from "./homerepo-view"
 import { DagListDialog } from "./list"
+import { ProjectsDialog } from "./projects"
+import type { ProjectFilter } from "./projects-view"
 import { TeamDialog } from "./team"
 import type { TeamTaskFilter } from "./team-view"
 import type { RunListFilter } from "./view"
@@ -25,6 +27,24 @@ export interface OpenDagDialogOptions {
 export interface OpenTeamOptions {
   readonly filter?: TeamTaskFilter
   readonly selectedRunID?: string
+}
+
+export interface OpenProjectsOptions {
+  readonly filter?: ProjectFilter
+  readonly selectedID?: string
+  readonly details?: boolean
+}
+
+export function openProjectsDialog(context: Context, sessionID: string, options?: OpenProjectsOptions) {
+  trace("iolaus.tui.projects.open", { sessionID, filter: options?.filter ?? "all", selectedID: options?.selectedID })
+  context.ui.dialog.show(() => (
+    <ProjectsDialog
+      sessionID={sessionID}
+      initialFilter={options?.filter}
+      initialSelectedID={options?.selectedID}
+      initialDetails={options?.details}
+    />
+  ))
 }
 
 export function openTeamDialog(context: Context, sessionID: string, options?: OpenTeamOptions) {

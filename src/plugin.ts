@@ -51,6 +51,9 @@ import { admitAtlasReply, atlasTicketValid, verifyPlanTargets } from "./roles/au
 import { registerSubagentObserver } from "./dag/observe"
 import { registerFlowContinuationGuard } from "./dag/continuation"
 import { createStateSync } from "./state/session-state"
+import { ProjectStore } from "./state/project-store"
+import { WorkspaceProjects } from "./projects/runtime"
+import { projectHost } from "./host/projects"
 import { ReviewStore } from "./state/review-store"
 import { nativeReviews, reviewCapture } from "./host/reviews"
 import { TeamStore } from "./team/store"
@@ -112,6 +115,9 @@ export default Plugin.define({
     const homeRepoSync = yield* registerHomeRepoSync(ctx, homeRepoStore, options, trace, (homeRoot) =>
       Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot }))))
     const homeRoot = canonicalTargetPath(String(ctx.location.directory))
+    const projectStore = new ProjectStore(home.database)
+    yield* Effect.addFinalizer(() => Effect.sync(() => projectStore.close()))
+    const projects = new WorkspaceProjects(projectStore, homeRepoStore, options.homeRepo.enabled)
     const homeRepositories = options.homeRepo.repositories.filter((repo) => canonicalTargetPath(repo.homeRoot) === homeRoot)
     const resolveRepositories = homeRepoSync && ((refs?: readonly DagReference[]) => {
       const repositories = refs ? Effect.try({ try: () => homeRepoSync.policy(refs).repositories, catch: cause => cause as Error })
@@ -228,7 +234,14 @@ export default Plugin.define({
       }),
       notifier: createOpenCodeDagNotifier(ctx.session, completion => flowKnowledgeHint(ctx, controller, completion, options.memoryPolicy)),
       workReportHint: node => knowledgeReportHint(ctx.location.directory, node),
-      onEvent: (event, sessionID) => Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true }),
+      onEvent: (event, sessionID) => {
+        if (event.type === "run.started") {
+          try {
+            workspace.track(sessionID, event.runID)
+          } catch { trace("iolaus.project.track_failed", { runID: event.runID }) }
+        }
+        return Effect.forEach(listeners, (listener) => listener(event, sessionID), { discard: true })
+      },
       onManagedStop: teamEvents?.emit,
     })
     const hold = createFlowHold({
@@ -246,6 +259,8 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => controller.close)
     if (memoryPolicy) yield* memoryPolicy.register(controller)
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
+    const workspace = projectHost(ctx, projects, controller, homeRepoSync, id => readRole(state, id),
+      root => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("projectsChanged", { homeRoot: root })), Effect.ignore))
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
     const gateForms = createGateFormBridge(ctx, controller, trace, Deferred.await(recoveryReady))
@@ -294,6 +309,7 @@ export default Plugin.define({
         }
       }))
       if (homeSkills) yield* homeSkills.supplement(event)
+      if (session) yield* workspace.context(event, session, flowChild)
     }))
     // The host copies the parent's instruction entries into a fork, but the goal, role and runs they describe stay
     // with the parent: the fork owns none of them, so its entry is recomputed (and normally removed).
@@ -320,6 +336,9 @@ export default Plugin.define({
         }),
       })) editor.add(tool)
       editor.add(createDagAskTool(controller, ctx.session))
+      editor.namespace({ name: "projects", description: "Workspace business projects across sessions, repositories and Flows. Membership and focus never grant permissions." })
+      editor.add(workspace.tool(false))
+      editor.add(workspace.tool(true))
       editor.namespace({ name: "verify", description: MODEL_DESCRIPTION })
       editor.add(modelTool((sessionID, agent) => Effect.gen(function* () {
         const session = yield* ctx.session.get({ sessionID: sessionID as never })
@@ -331,7 +350,8 @@ export default Plugin.define({
       homeSkills?.wrap(editor)
     })
     yield* registerDagQuestionGuard(ctx, controller)
-    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, resolveRepositories, hydrateWorktree: hydrateWorktreeFor })
+    yield* registerRoles(ctx, options, { controller, source, directory: (sessionID) => sessionDirectory(ctx, sessionID), state, trace, homeRepoStore, baselineAccess, resolveRepositories, hydrateWorktree: hydrateWorktreeFor,
+      beforePlan: workspace.beforePlan, projectConflict: (paths, sessionID) => projects.delivery.conflicts(paths, sessionID) })
     yield* registerFlowContinuationGuard(ctx, controller)
     // The host has no call that marks a session busy; an execution that has not ended is what busy means. While a
     // flow this session owns runs, its idle hook waits, so the session keeps working until it has input to read or
@@ -343,7 +363,11 @@ export default Plugin.define({
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace)
     const homeRepoChanged = () => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot })), Effect.ignore)
-    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, wt.binary, homeRepoChanged)
+    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, projects, wt.binary, homeRepoChanged)
+    yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.deleted", "session.archived"] }), event => Effect.sync(() => {
+      projects.delivery.releaseSession(event.data.sessionID)
+      projectStore.detach(event.data.sessionID)
+    })))
     if (homeRepoSync && memoryPolicy) yield* registerHomeMemoryScope(ctx, id => controller.sessionAssignment(id, true))
     if (memoryPolicy) yield* registerHandoff(ctx, controller)
     yield* registerVerification(ctx, options, receipts)
@@ -351,7 +375,7 @@ export default Plugin.define({
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
       sync: homeRepoSync,
       worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
-    }, teams && (owner => teams.latest(owner))).pipe(Effect.orDie)
+    }, teams && (owner => teams.latest(owner)), workspace.request).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start
@@ -384,7 +408,7 @@ function registerFlowHold(ctx: Context, hold: FlowHold) {
   })
 }
 
-function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, wt?: WorktrunkBinary, homeRepoChanged?: () => Effect.Effect<void>) {
+function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, projects: WorkspaceProjects, wt?: WorktrunkBinary, homeRepoChanged?: () => Effect.Effect<void>) {
   return Effect.gen(function* () {
     if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
       const tools = createHomeRepoTools(homeRepoStore, {
@@ -408,6 +432,7 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
     trace(sgPath ? "iolaus.ast_grep.registered" : "iolaus.ast_grep.unavailable", { enabled: options.astGrep, binary: sgPath ?? null })
     if (sgPath) {
       const tools = createAstGrepTools(sgPath, {
+        projectConflict: (paths, sessionID) => projects.delivery.conflicts(paths, sessionID),
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
         permissions: (sessionID, agent) => Effect.runPromise(astGrepPermissions(ctx, sessionID, agent)),
         references: () => ctx.reference ? Effect.runPromise(ctx.reference.list().pipe(Effect.map((result) => result.data))) : Promise.resolve([]),

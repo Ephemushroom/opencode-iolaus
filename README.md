@@ -8,6 +8,8 @@ Iolaus is an independently maintained OpenCode 2 plugin providing role-enforced 
 
 **One feature, end to end:** consult the wiki → clarify requirements → write a spec → split it into tickets → implement and review → update the wiki with verified results.
 
+For work spanning sessions, use `/project new studio Studio model integration`, then `/project focus studio`. In a second session, `/project join studio` shares the project note, not the previous transcript or permissions. See [Workspace Projects](docs/projects.md) for delivery branches, writer claims and verification.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/flow-graph-details-dark.png" />

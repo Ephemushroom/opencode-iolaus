@@ -1,4 +1,5 @@
 import type { DagListCursor, DagListView, DagView, HomeRepoView, TeamResponse } from "../dag/rpc"
+import type { ProjectRequest, ProjectView } from "../projects/schema"
 import type { TeamView } from "../team/types"
 import { mergeRunPages } from "./view"
 
@@ -31,6 +32,21 @@ export type TeamState = {
   readonly error?: string
 }
 
+export type ProjectsState = {
+  readonly status: "loading" | "ready" | "error"
+  readonly view?: ProjectView
+  readonly detailID?: string
+  readonly listVersion: number
+  readonly refreshing: boolean
+  readonly detailRefreshing: boolean
+  readonly busy?: ProjectRequest["action"]
+  readonly error?: string
+}
+
+export type ProjectMutationResult =
+  | { readonly ok: true; readonly view: ProjectView }
+  | { readonly ok: false; readonly error: string }
+
 export type DagListState = Omit<DagState, "runs"> & Omit<DagListView, "more"> & {
   readonly pageCount: number
   readonly loadingOlder: boolean
@@ -58,6 +74,13 @@ export function matchesDagEvent(target: DagTarget, event: {
   readonly location?: { readonly directory?: string }
 }): boolean {
   return event.data.sessionID === target.sessionID && event.location?.directory === target.directory
+}
+
+export function matchesProjectEvent(target: DagTarget, event: {
+  readonly data: { readonly homeRoot: string }
+  readonly location?: { readonly directory?: string }
+}): boolean {
+  return event.location?.directory === target.directory || event.data.homeRoot === target.directory
 }
 
 /** Discard replies from superseded requests, including after a slot is disposed. */
@@ -255,5 +278,135 @@ export function createTeamQuery(
       }
     },
     dispose() { disposed = true; revision += 1 },
+  }
+}
+
+/** Discard replies from superseded workspace project requests, retaining loaded state on errors. */
+export function createProjectsQuery(
+  load: (input: ProjectRequest, options: { location: { directory: string } }) => Promise<ProjectView>,
+  publish: (state: ProjectsState) => void,
+) {
+  let revision = 0
+  let detailRevision = 0
+  let mutationEpoch = 0
+  let disposed = false
+  let previous: DagTarget | undefined
+  let state: ProjectsState = { status: "loading", listVersion: 0, refreshing: false, detailRefreshing: false }
+  const same = (target: DagTarget) => previous?.sessionID === target.sessionID && previous.directory === target.directory
+  const update = (next: ProjectsState) => { state = next; publish(next) }
+  const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+  return {
+    async refresh(target: DagTarget): Promise<void> {
+      if (disposed) return
+      const sameTarget = same(target)
+      if (sameTarget && state.busy) return
+      const request = ++revision
+      previous = target
+      if (!sameTarget) {
+        detailRevision += 1
+        mutationEpoch += 1
+        update({ status: "loading", listVersion: 0, refreshing: false, detailRefreshing: false })
+      } else if (state.status === "ready" && state.view) {
+        update({ ...state, refreshing: true, error: undefined })
+      } else {
+        update({ ...state, status: "loading", refreshing: false, error: undefined })
+      }
+      const epoch = mutationEpoch
+      try {
+        const view = await load({ sessionID: target.sessionID, action: "list" }, { location: { directory: target.directory } })
+        if (disposed || request !== revision || epoch !== mutationEpoch) return
+        if (view.error) {
+          if (sameTarget && state.view) update({ ...state, refreshing: false, error: view.error })
+          else update({ status: "error", listVersion: state.listVersion, refreshing: false, detailRefreshing: false, error: view.error })
+          return
+        }
+        detailRevision += 1
+        update({
+          status: "ready",
+          view,
+          detailID: undefined,
+          listVersion: state.listVersion + 1,
+          refreshing: false,
+          detailRefreshing: false,
+        })
+      } catch (error) {
+        if (disposed || request !== revision || epoch !== mutationEpoch) return
+        const message = errorMessage(error)
+        if (sameTarget && state.view) update({ ...state, refreshing: false, error: message })
+        else update({ status: "error", listVersion: state.listVersion, refreshing: false, detailRefreshing: false, error: message })
+      }
+    },
+    async loadDetail(target: DagTarget, id: string): Promise<void> {
+      if (disposed || !same(target) || state.busy || !state.view) return
+      const request = ++detailRevision
+      const epoch = mutationEpoch
+      update({ ...state, detailRefreshing: true, error: undefined })
+      try {
+        const view = await load({ sessionID: target.sessionID, action: "status", id }, { location: { directory: target.directory } })
+        if (disposed || request !== detailRevision || epoch !== mutationEpoch || !same(target)) return
+        if (view.error) {
+          update({ ...state, detailRefreshing: false, error: view.error })
+          return
+        }
+        update({ ...state, status: "ready", view, detailID: id, detailRefreshing: false, error: undefined })
+      } catch (error) {
+        if (disposed || request !== detailRevision || epoch !== mutationEpoch || !same(target)) return
+        update({ ...state, detailRefreshing: false, error: errorMessage(error) })
+      }
+    },
+    async mutate(target: DagTarget, input: Omit<ProjectRequest, "sessionID">): Promise<ProjectMutationResult> {
+      if (disposed || state.busy || !same(target)) return { ok: false, error: "Project view changed or busy" }
+      const sameTarget = same(target)
+      previous = target
+      const request = ++revision
+      detailRevision += 1
+      mutationEpoch += 1
+      const priorView = sameTarget ? state.view : undefined
+      update({
+        status: priorView ? "ready" : "loading",
+        view: priorView,
+        detailID: sameTarget ? state.detailID : undefined,
+        listVersion: sameTarget ? state.listVersion : 0,
+        refreshing: false,
+        detailRefreshing: false,
+        busy: input.action,
+      })
+      try {
+        const view = await load({ ...input, sessionID: target.sessionID }, { location: { directory: target.directory } })
+        if (disposed || request !== revision) return { ok: false, error: "Superseded" }
+        if (view.error) {
+          update({
+            ...state,
+            status: priorView ? "ready" : "error",
+            view: priorView,
+            busy: undefined,
+            error: view.error,
+          })
+          return { ok: false, error: view.error }
+        }
+        update({
+          status: "ready",
+          view,
+          detailID: undefined,
+          listVersion: state.listVersion + 1,
+          refreshing: false,
+          detailRefreshing: false,
+        })
+        return { ok: true, view }
+      } catch (error) {
+        if (disposed || request !== revision) return { ok: false, error: "Superseded" }
+        const message = errorMessage(error)
+        update({
+          ...state,
+          status: priorView ? "ready" : "error",
+          view: priorView,
+          busy: undefined,
+          error: message,
+        })
+        return { ok: false, error: message }
+      }
+    },
+    dispose() { disposed = true; revision += 1; detailRevision += 1; mutationEpoch += 1 },
   }
 }
