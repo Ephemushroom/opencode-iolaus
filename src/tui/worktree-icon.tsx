@@ -33,6 +33,7 @@ export type WorktreeIconKind =
   | "refresh"
   | "project"
   | "focus"
+  | "team"
 
 export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> = {
   repo: "▣",
@@ -55,6 +56,7 @@ export const WORKTREE_ICON_FALLBACK: Readonly<Record<WorktreeIconKind, string>> 
   refresh: "↻",
   project: "◫",
   focus: "◆",
+  team: "◈",
 }
 
 export const worktreeIconCanvas = modelIconCanvas
@@ -276,6 +278,18 @@ function baseDistance(kind: WorktreeIconKind, x: number, y: number): number {
         segmentDistance(x, y, 7.5, 10.5, 7.5, 15),
         segmentDistance(x, y, 12, 10.5, 12, 13),
         segmentDistance(x, y, 16.5, 10.5, 16.5, 16.5),
+      )
+    case "team":
+      return Math.min(
+        ringDistance(x, y, 9, 7, 3.8),
+        segmentDistance(x, y, 2.5, 20.5, 2.5, 18.5),
+        arcDistance(x, y, 6.5, 18.5, 4, -3 * QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 6.5, 14.5, 11.5, 14.5),
+        arcDistance(x, y, 11.5, 18.5, 4, -QUARTER_PI, QUARTER_PI),
+        segmentDistance(x, y, 15.5, 18.5, 15.5, 20.5),
+        arcDistance(x, y, 15.5, 7, 3.8, 0, 0.36 * PI),
+        arcDistance(x, y, 17.5, 18.5, 4, -0.21 * PI, 0.21 * PI),
+        segmentDistance(x, y, 21.5, 18.5, 21.5, 20.5),
       )
   }
 }

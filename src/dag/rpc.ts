@@ -154,6 +154,7 @@ export const TeamViewSchema = z.object({
 }).strict()
 export const TeamResponseSchema = z.object({
   team: TeamViewSchema.optional(),
+  summary: z.object({ done: z.number().int().nonnegative(), total: z.number().int().nonnegative() }).strict().optional(),
 }).strict()
 export type TeamResponse = z.infer<typeof TeamResponseSchema>
 
@@ -164,7 +165,7 @@ export const IOLAUS_DAG_RPC = Rpc.define({
     snapshot: { input: session.extend({ runID: id.optional() }), output: DagViewSchema },
     detail: { input: session.extend({ runID: id }).strict(), output: DagViewSchema },
     list: { input: session.extend({ cursor: cursor.optional() }), output: DagListViewSchema },
-    team: { input: session, output: TeamResponseSchema },
+    team: { input: session.extend({ runID: id.optional(), summaryOnly: z.boolean().optional() }).strict(), output: TeamResponseSchema },
     homeRepo: { input: session.extend({ includeDirty: z.boolean().optional(), preview: z.boolean().optional(), cachedRegistry: z.boolean().optional() }).strict(), output: HomeRepoViewSchema },
     homeRepoUnbind: {
       input: session.extend({ commonDir: id, scopeKind: z.enum(["task", "session", "plan"]), scopeKey: id, expectedPath: id, expectedBranch: id }).strict(),

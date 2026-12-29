@@ -171,11 +171,19 @@ try {
       assert.match(screen, /man-1/)
       assert.match(screen, /Missing fixture input/)
       assert.match(screen, /waiting on work-1/)
-      assert.match(screen, /verified/)
+      assert.doesNotMatch(screen, /verified/)
+      assert.match(screen, /▸ done/)
       assert.match(screen, /alpha/)
       assert.match(screen, /W2/)
       assert.match(screen, /W1/)
-      assert.match(screen, /RPC ready check UI/)
+      if (termWidth >= 100) {
+        assert.match(screen, /MESSAGES · 2/)
+        assert.match(screen, /RPC ready[^\n]*\n[^\n]*check UI/)
+      } else {
+        runCommand("pagedown"); await setup.flush()
+        assert.match(setup.captureCharFrame(), /RPC ready[^\n]*\n[^\n]*check UI/)
+        runCommand("pageup"); await setup.flush()
+      }
       assert.ok(!screen.includes("\u001b"), "control escapes must be stripped")
       assert.match(screen, /Esc  close/)
       for (const line of lines) {
@@ -212,14 +220,25 @@ try {
   }
 
   // Navigation, filter cycling, Flow open, and route safety
+  runCommand("e"); await setup.flush()
+  assert.match(setup.captureCharFrame(), /verified/)
+  runCommand("e"); await setup.flush()
+  assert.doesNotMatch(setup.captureCharFrame(), /verified/)
+  runCommand("m"); await setup.flush()
+  assert.match(setup.captureCharFrame(), /TASKS @beta/)
+  assert.match(setup.captureCharFrame(), /MESSAGES · @beta · 1 of 2/)
+  assert.doesNotMatch(setup.captureCharFrame(), /Start with schema|done-1/)
+  runCommand("escape"); await setup.flush()
+  assert.equal(closedCount, 0)
+  assert.match(setup.captureCharFrame(), /Start with schema/)
   runCommand("iolaus.team.filter") // -> blocked
   await setup.flush()
   let screen = setup.captureCharFrame()
   assert.match(screen, /man-1/)
   assert.match(screen, /dep-1/)
   assert.doesNotMatch(screen, /done-1/)
-  assert.doesNotMatch(screen, /Wire dashboard UI/)
-  assert.match(screen, /→ work-1 working/)
+  assert.match(screen, /→ work-1 Wire dashboard UI/)
+  assert.doesNotMatch(screen, /▶ work-1/)
 
   runCommand("iolaus.team.down") // -> W1
   await setup.flush()
@@ -313,7 +332,10 @@ const context2 = {
   },
   client: {
     rpc: () => ({
-      team: async () => pending2 ? pending2.promise : { team: regressionTeam },
+      team: async (input: unknown) => {
+        assert.deepEqual(input, { sessionID: "ses-1", runID: "run-wave-0001" })
+        return pending2 ? pending2.promise : { team: regressionTeam }
+      },
       events: {
         on: (name: string, handler: (event: { data: { sessionID: string }; location?: { directory?: string } }) => void) => {
           let set = rpcListeners2.get(name)
@@ -378,17 +400,36 @@ try {
   runCommand2("iolaus.team.open")
   assert.deepEqual(openedRuns2, [{ runID: "run-wave-0001", filter: "all" }])
 
-  const intLine = screen2.split("\n").find((line) => line.includes("int-1"))
+  const intLine = screen2.split("\n").find((line) => line.includes("int-1") && line.includes("interrupted"))
   assert.ok(intLine, "int-1 row should render")
   assert.match(intLine, /@beta/)
   assert.doesNotMatch(intLine, /@alpha/)
   assert.match(intLine, /interrupted/)
   assert.match(screen2, /Worker exited unexpectedly/)
 
-  const manualLine = screen2.split("\n").find((line) => line.includes("fake-int"))
+  const manualLine = screen2.split("\n").find((line) => line.includes("fake-int") && line.includes("blocked"))
   assert.ok(manualLine, "fake-int row should render")
   assert.match(manualLine, /\bblocked\b/)
   assert.doesNotMatch(manualLine, /\binterrupted\b/)
+
+  // Opening an older wave must reveal it after layout, even below a long task list.
+  const narrow = await createTestRenderer({ width: 72, height: 24 })
+  try {
+    regressionTeam.runs.push(...Array.from({ length: 22 }, (_, i) => ({ ...initialTeam.runs[0], runID: `later-${i}` })))
+    await render(() => <box width={68}>
+      <TeamDialog sessionID="ses-1" initialSelectedRunID="run-wave-0001" context={{ ...context2, renderer: narrow.renderer } as Context} />
+    </box>, narrow.renderer)
+    await narrow.flush(); await narrow.flush(); await narrow.flush()
+    assert.match(narrow.captureCharFrame(), /▌[^\n]*W1\b/)
+    for (let i = 0; i < 4; i++) runCommand2("pageup")
+    await narrow.flush()
+    assert.match(narrow.captureCharFrame(), /TEAM · 2 flagged/)
+    await runCommand2("iolaus.team.refresh")
+    await narrow.flush(); await narrow.flush()
+    assert.match(narrow.captureCharFrame(), /TEAM · 2 flagged/)
+    assert.doesNotMatch(narrow.captureCharFrame(), /▌[^\n]*W1\b/)
+  } finally { await narrow.dispose() }
+  assert.equal(narrow.renderer.listenerCount("frame"), 0)
 
   console.log("TEAM_DASHBOARD_RENDER_PASS: TeamDialog dark/light 158/100/72/42 zero-overflow & AA contrast; pixel/fallback; events/filtering/refresh/empty/route-guard/regressions")
 } finally {

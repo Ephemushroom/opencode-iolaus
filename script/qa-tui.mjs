@@ -203,6 +203,36 @@ const env = {
   IOLAUS_QA_ICONS: iconResult,
 }
 
+const seedTeam = ownerSessionID => execFileSync("bun", ["-e", `
+  import { DagStore } from ${JSON.stringify(join(root, "src/dag/store.ts"))}
+  import { graphFingerprint, nodeFingerprint } from ${JSON.stringify(join(root, "src/dag/fingerprint.ts"))}
+  import { createBoard } from ${JSON.stringify(join(root, "src/team/board.ts"))}
+  import { enrollTeam } from ${JSON.stringify(join(root, "src/team/store.ts"))}
+  import { teamWave } from ${JSON.stringify(join(root, "src/team/tools.ts"))}
+  import { join } from "node:path"
+  const [project, ownerSessionID] = process.argv.slice(1)
+  const store = new DagStore(join(process.env.IOLAUS_HOME, "iolaus.db"), project)
+  const members = ["spec", "domain", "runtime", "render", "verify"].map(id => ({ id, agent: id === "verify" ? "momus" : "deep-low" }))
+  const tasks = ["requirements", "baseline", "catalog", "plate", "staging", "layout"].map(id => ({ id, title: "Check " + id }))
+  const board = createBoard("team-qa", "Review room layout", members, tasks)
+  const runID = "qa-team-wave", createdAt = Date.now()
+  for (const [index, task] of board.tasks.entries()) Object.assign(task, index === 5
+    ? { status: "working", owner: "domain", attempt: 1, runID }
+    : { status: "done", owner: members[index].id, report: "Verified " + task.id })
+  board.messages.push(
+    { from: "spec", to: "lead", text: "Checked the requirements. No open questions.", at: createdAt - 170000 },
+    { from: "runtime", to: "lead", text: "Catalog and placement tests passed.", at: createdAt - 110000 },
+    { from: "render", to: "domain", text: "Preview is ready. Which coordinates should I use?", at: createdAt - 55000 },
+    { from: "domain", to: "render", text: "Confirm placement rules before rendering. Keep the layout in room coordinates until the preview is ready. Convert once at the boundary.", at: createdAt })
+  const target = { worktree: false }, definition = teamWave(board, target)
+  store.createRun({ runID, ownerSessionID, name: definition.name, generation: 1, status: "running", definition,
+    fingerprint: graphFingerprint(definition), createdAt, updatedAt: createdAt,
+    nodes: definition.nodes.map(node => ({ definition: node, fingerprint: nodeFingerprint(node),
+      status: node.id === "domain" ? "running" : "completed", attempt: 1, createdAt, updatedAt: createdAt })),
+  }, [], false, undefined, enrollTeam(board, target))
+  store.close()
+`, project, ownerSessionID], { cwd: project, env })
+
 const seedHistory = (ownerSessionID, count) => JSON.parse(execFileSync("bun", ["-e", `
   import { DagStore } from ${JSON.stringify(join(root, "src/dag/store.ts"))}
   import { graphFingerprint, nodeFingerprint } from ${JSON.stringify(join(root, "src/dag/fingerprint.ts"))}
@@ -811,10 +841,20 @@ try {
   keys("Enter"); await waitForScreen("06-details-from-narrow-list", DIALOG)
   keys("Escape"); await sleep(200)
   tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(300)
-  keys("C-p"); await sleep(200); keys("-l", "Iolaus Flow: show details"); await sleep(200)
-  screens.commands = capture("06-command-palette")
-  assert.match(screens.commands, /Flow: show details/, "the Flow launcher must be discoverable in the palette")
-  keys("Enter"); screens.palette = await waitForScreen("06-list-from-palette", LIST)
+  const openPanel = async (item) => {
+    keys("C-p"); await sleep(200); keys("-l", "Iolaus"); await sleep(200)
+    screens.commands = capture("06-command-palette")
+    assert.doesNotMatch(screens.commands, /Iolaus[^\n]*: (show details|all flows|dashboard|workspace projects|worktrees|Team dashboard|Flow details|projects)/i)
+    keys("Enter")
+    const panels = await waitForScreen("06-iolaus-panels", /Team dashboard/)
+    for (const title of ["Flow details", "All flows", "Projects", "Worktrees"]) assert.ok(panels.includes(title), title)
+    if (!item) { keys("Escape"); await sleep(300); return }
+    keys("-l", item); await sleep(200); keys("Enter")
+  }
+  await openPanel()
+  assert.match(capture("06-picker-cancel"), /jkoar/)
+  await openPanel("Flow details")
+  screens.palette = await waitForScreen("06-list-from-palette", LIST)
   const listLines = screens.palette.split("\n")
   const listCloseRow = listLines.findIndex((line) => line.includes("✕"))
   const listIdle = cellStyle(readFileSync(join(evidence, "06-list-from-palette.ansi"), "utf8"), "✕")
@@ -832,9 +872,8 @@ try {
   keys("Escape"); await sleep(200)
   screens.afterPalette = capture("06-draft-after-palette")
   assert.match(screens.afterPalette, /jkoar/, "palette entry must also preserve the input draft")
-  keys("C-p"); await sleep(200); keys("-l", "Iolaus Team: dashboard"); await sleep(200)
-  assert.match(capture("06-team-palette"), /Team: dashboard/)
-  keys("Enter"); await waitForScreen("06-team-dashboard", /No team in this session/)
+  await openPanel("Team")
+  await waitForScreen("06-team-dashboard", /No team in this session/)
   keys("Escape"); await sleep(200)
   assert.match(capture("06-team-closed"), /jkoar/, "team dashboard must restore the draft")
   keys("C-e", "C-u")
@@ -1195,6 +1234,49 @@ assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.dialog.
 assert.equal(traceRows().findLast((event) => event.event === "iolaus.tui.list.open")?.selectedRunID, oldestRunID)
 pagedHistory = { seeded, total: history.total, pages: pages.map((event) => event.loaded), oldestRunID }
 assert.doesNotMatch(readFileSync(tmuxLog, "utf8"), /MaxListenersExceededWarning[^\n]*capabilities/, "large history pages and refreshes must not trigger capability-listener warnings")
+keys("Escape"); await sleep(300)
+// Seed a real managed snapshot in the private DB, then remount to simulate opening the owner session.
+keys("C-x"); await sleep(150); keys("b"); await sleep(400)
+seedTeam(ownerID)
+keys("C-x"); await sleep(150); keys("b")
+const teamSidebar = await waitForScreen("11-team-sidebar", /◈ Team +5\/6 +›/)
+assert.match(teamSidebar, /▶ 4\/5/)
+const clickLabel = (screen, label) => {
+  const lines = screen.split("\n"), y = lines.findIndex(line => line.includes(label))
+  assert.ok(y >= 0, label)
+  click(lines[y].indexOf(label) + 1, y)
+}
+clickLabel(teamSidebar, "◈ Team ")
+tmux("resize-window", "-t", session, "-x", "145", "-y", "37"); await sleep(400)
+const dashboard = await waitForScreen("11-team-dashboard", /Review room layout[\s\S]*placement rules/)
+assert.match(dashboard, /Convert once at the boundary\./)
+assert.match(dashboard, /WAVES/)
+assert.doesNotMatch(dashboard, /Verified catalog/)
+keys("m")
+const focused = await waitForScreen("11-team-member", /TASKS @domain/)
+assert.match(focused, /MESSAGES · @domain · 2 of 4/)
+assert.doesNotMatch(focused, /Checked the requirements/)
+keys("Escape"); await waitForScreen("11-team-all", /Checked the requirements/)
+keys("e"); await waitForScreen("11-team-reports", /Verified catalog/)
+keys("e"); await sleep(200)
+keys("Enter")
+const fromBoard = await waitForScreen("11-team-wave", /‹ Team +✕/)
+assert.doesNotMatch(fromBoard, /Team dashboard/)
+keys("BSpace"); await waitForScreen("11-team-back", /placement rules/)
+keys("Escape"); await sleep(300)
+await openPanel("All flows")
+await waitForScreen("11-team-list", LIST)
+keys("Escape"); await sleep(300)
+keys("C-x"); await sleep(150); keys("d")
+await waitForScreen("11-flow-team-header", /‹ All flows +◈ Team dashboard +✕/)
+keys("Enter")
+const withDetails = await waitForScreen("11-team-node", /◈ Team dashboard[\s\S]*Node details/)
+clickLabel(withDetails, "Team dashboard")
+await waitForScreen("11-team-from-details", /placement rules/)
+assert.equal(traceRows().findLast(event => event.event === "iolaus.tui.team.open")?.selectedRunID, "qa-team-wave")
+keys("Escape"); await sleep(300); keys("C-x"); await sleep(150); keys("d")
+await waitForScreen("11-flow-team-shortcut", /◈ Team dashboard/)
+keys("g"); await waitForScreen("11-team-by-key", /placement rules/)
 keys("Escape", "C-c"); await sleep(500)
 } catch (error) {
   failure = error

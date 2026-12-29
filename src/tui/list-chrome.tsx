@@ -131,6 +131,16 @@ export function ProjectsEntry(props: { readonly context: Context; readonly theme
   return <NavigationEntry {...props} icon={WORKTREE_ICON_FALLBACK.project} label="Projects" command="iolaus.projects.show" count={props.total} />
 }
 
+export function TeamEntry(props: {
+  readonly context: Context
+  readonly theme: DagTheme
+  readonly done: number
+  readonly total: number
+  readonly onOpen: () => void
+}) {
+  return <NavigationEntry {...props} icon={WORKTREE_ICON_FALLBACK.team} label="Team" command="iolaus.team.show" count={`${props.done}/${props.total}`} />
+}
+
 export function HomeRepoEntry(props: {
   readonly context: Context
   readonly theme: DagTheme
@@ -142,7 +152,7 @@ export function HomeRepoEntry(props: {
 
 function NavigationEntry(props: {
   readonly context: Context; readonly theme: DagTheme; readonly onOpen: () => void
-  readonly icon: string; readonly label: "All flows" | "Projects" | "Worktrees"; readonly command: string; readonly count: number
+  readonly icon: string; readonly label: "All flows" | "Projects" | "Team" | "Worktrees"; readonly command: string; readonly count: number | string
 }) {
   const [hovered, setHovered] = createSignal(false)
   const [width, setWidth] = createSignal(0)
@@ -155,6 +165,7 @@ function NavigationEntry(props: {
     const colors = {
       "All flows": light() ? (hovered() ? "#4b3187" : "#63518d") : (hovered() ? "#d8c5ff" : "#bdaee8"),
       Projects: light() ? (hovered() ? "#0f594c" : "#2f6b60") : (hovered() ? "#ace8dc" : "#8ec9bd"),
+      Team: light() ? (hovered() ? "#63400e" : "#7c5b2e") : (hovered() ? "#f3d7a8" : "#dec193"),
       Worktrees: light() ? (hovered() ? "#145e91" : "#3e698a") : (hovered() ? "#b0dfff" : "#96c6e3"),
     }
     return calibrateColor(RGBA.fromHex(colors[props.label]), surface(), props.context.themeMode)

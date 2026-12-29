@@ -28,6 +28,7 @@ export type HomeRepoState = {
 export type TeamState = {
   readonly status: "loading" | "ready" | "error"
   readonly team?: TeamView
+  readonly summary?: TeamResponse["summary"]
   readonly refreshing: boolean
   readonly error?: string
 }
@@ -247,7 +248,7 @@ export function createHomeRepoQuery(
 
 /** Discard replies from superseded team dashboard requests, retaining loaded state on refresh errors. */
 export function createTeamQuery(
-  load: (input: { sessionID: string }, options: { location: { directory: string } }) => Promise<TeamResponse>,
+  load: (input: { sessionID: string; runID?: string }, options: { location: { directory: string } }) => Promise<TeamResponse>,
   publish: (state: TeamState) => void,
 ) {
   let revision = 0
@@ -259,7 +260,7 @@ export function createTeamQuery(
     async refresh(target: DagTarget): Promise<void> {
       if (disposed) return
       const request = ++revision
-      const sameTarget = previous?.sessionID === target.sessionID && previous.directory === target.directory
+      const sameTarget = previous?.sessionID === target.sessionID && previous.directory === target.directory && previous.runID === target.runID
       previous = target
       if (!sameTarget || state.status !== "ready") {
         update({ status: "loading", refreshing: false })
@@ -267,9 +268,10 @@ export function createTeamQuery(
         update({ ...state, refreshing: true, error: undefined })
       }
       try {
-        const response = await load({ sessionID: target.sessionID }, { location: { directory: target.directory } })
+        const { directory, ...input } = target
+        const response = await load(input, { location: { directory } })
         if (request !== revision || disposed) return
-        update(response.team ? { status: "ready", team: response.team, refreshing: false } : { status: "ready", refreshing: false })
+        update({ ...response, status: "ready", refreshing: false })
       } catch (error) {
         if (request !== revision || disposed) return
         const message = error instanceof Error ? error.message : String(error)

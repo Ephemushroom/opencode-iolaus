@@ -266,7 +266,7 @@ function projectTeamView(view: TeamView): TeamView {
   }
 }
 
-export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string) => TeamView | undefined,
+export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string, runID?: string) => TeamView | undefined,
   projects?: (request: ProjectRequest) => Effect.Effect<ProjectView>, settling?: (sessionID: string) => readonly string[]) {
   const home = homeRepo ?? { homeRoot: ".", enabled: false }
   const activity = <T extends DagView | DagListView>(view: T): T => {
@@ -303,8 +303,12 @@ export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session"
       return activity(view)
     }),
     list: ({ sessionID, cursor }) => Effect.map(dagListView(controller, sessionID, cursor, homeRepo), activity),
-    team: ({ sessionID }) => Effect.sync(() => {
-      const view = team?.(sessionID)
+    team: ({ sessionID, runID, summaryOnly }) => Effect.sync(() => {
+      const view = team?.(sessionID, runID)
+      // The always-mounted sidebar needs only task progress, never reports or mail.
+      if (summaryOnly) return view?.status === "active"
+        ? { summary: { done: view.tasks.filter(task => task.status === "done").length, total: view.tasks.length } }
+        : {}
       return view ? { team: projectTeamView(view) } : {}
     }),
     homeRepo: ({ includeDirty, preview, cachedRegistry }) => buildHomeRepoView({ ...home, includeDirty, preview, cachedRegistry }),

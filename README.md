@@ -97,7 +97,9 @@ Iolaus selects [instructions for each request](docs/prompt-design.md) from the a
 
 ### `/team`: one goal across multiple waves
 
-Try `/team Investigate export latency read-only. Assign query and serialization analysis to two members, share findings and claim a follow-up review.` Open **Iolaus Team: dashboard** from the terminal command palette for the latest board, messages and linked Flows in this project and owner session. Ask to share the checkout for read-only work. By default each member gets a fresh Git worktree per wave; verify the base first. Dependencies share reports, not files. Plan integration and final verification explicitly.
+Try `/team Investigate export latency read-only. Assign query and serialization analysis to two members, share findings and claim a follow-up review.` Open **Iolaus → Team dashboard** from the terminal command palette for the latest board, messages and linked Flows in this project and owner session. The sidebar’s **Team** row tracks tasks across waves while the team is active. A managed Flow’s **Team dashboard** button opens its own board with that wave selected, even for older teams.
+
+Ask to share the checkout for read-only work. By default each member gets a fresh Git worktree per wave; verify the base first. Dependencies share reports, not files. Plan integration and final verification explicitly.
 
 One active team per project and owner session. The lead uses `team_lead` to start 2–8 named members and add or assign tasks. Members use `team_member` to claim work, report completion or blockers, and send messages. Member lanes stay fixed even if a reply contains an escalation marker. Limits: 100 tasks, 64 waves and the latest 200 messages.
 
@@ -276,8 +278,13 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 
 | Context | Key / Action | Behavior |
 | --- | --- | --- |
-| Global / Sidebar | `<leader>d` (or Palette) | Opens active/actionable Flow details, or the **All Flows** list (`Iolaus Flow: show details` / `Iolaus Flow: all flows`) |
-| Global / Sidebar | `<leader>h` (or Palette / Sidebar) | Opens on-demand **Home Repo Worktrees** dialog (`Iolaus Home Repo: worktrees`; sidebar `⎇ Worktrees` appears only when local references exist) |
+| Session | `Ctrl+P` → `Iolaus` | Choose Flow details, All flows, Team dashboard, Projects or Worktrees |
+| Global / Sidebar | `<leader>d` | Opens active/actionable Flow details or the **All flows** list |
+| Global / Sidebar | `<leader>h` | Opens **Worktrees** (sidebar entry only when local references exist) |
+| Managed Flow | `g` or **Team dashboard** | Open the originating board. From a board, use **‹ Team** to return instead. |
+| Team dashboard | `m` or click a member, `Esc` | Focus tasks and correspondence for one member. Escape clears focus before closing. The header always counts all team tasks. |
+| Team dashboard | `f`, `e`, `[` / `]` | Filter tasks, toggle completed reports, scroll messages. The latest 50 matching messages appear after filtering. |
+| Team dashboard | `↑` / `↓`, `Enter` | Select a wave and open its Flow. Wave progress counts members. |
 | Home Repo dialog | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn`, `d`, `[` / `]`, `f`, `r`, `u`, `?` | Select row, toggle details (`d`), scroll details (`[` / `]`), cycle filter (`All` / `Warnings` / `Bound`), refresh live Git + DB state (`r`), unbind metadata (`u`, files untouched), or open legend (`?`) |
 | Sidebar / Composer | Click run or node | Opens Flow dialog (clicking a sidebar node opens directly to its details) |
 | All Flows list | `j` / `k` (or `↑` / `↓`), `PgUp` / `PgDn` | Navigate runs / jump half-page |

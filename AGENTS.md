@@ -820,7 +820,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `dialog.tsx` owns selection, tabs, focus, keymaps and navigation; `dialog-actions.ts` owns action eligibility,
   captured RPC targets and nested-dialog restoration; `flow-graph.tsx` owns graph measurement and reveal;
   `node-details.tsx` owns detail rendering, scroll reset and Markdown resource retirement. Pass reactive accessors and intent callbacks across these modules.
-  The launcher retains `Iolaus Flow: show details`, and scheduled child sessions
+  Expose only `Iolaus` in the session palette; keep direct command IDs for keybindings. Scheduled child sessions
   use `↳ᶜᵃ³ <title> (<node>)`, or `↳ᶜᵃ³ <run> · <node>` for generic/untitled nodes (just the node after the prefix without a run name).
   `formatFlowSessionTitle` uses the last three hex digits of the run UUID as a visual cue on creation and reuse;
   missing or non-UUID IDs retain `↳ `. Never use the short code for lookup or authorization. Titles have a 72-code-point hard cap: shorten the description before the step, and shorten the ID only if the bare prefix plus ID cannot fit. The shared permission (`iolaus_flow`), RPC id, command ids,
@@ -845,7 +845,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Keep the review next to the kind and total progress at the right edge, after any family icons. Only hover lifts Recent cards and navigation rows.
   Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and entries without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
-  All flows closes the run section; separate it from Projects and Worktrees per [DESIGN.md](DESIGN.md). `navigation-row.tsx` composites H1 hover, icon,
+  Active Team leads the run section, All flows closes it; separate it from Projects and Worktrees per [DESIGN.md](DESIGN.md). `navigation-row.tsx` composites H1 hover, icon,
   label, count, actual host shortcut and chevron together. `keycap-raster.ts` measures the same strips for navigation
   and `keycaps.tsx` hints. Verify pixel geometry separately from tmux fallback and reflow on image errors.
   `run-clock.tsx` keeps the same two cells for the pixel clock and its text fallback.

@@ -11,10 +11,10 @@ import { calibrateColor, type DagTheme, type ThemeMode } from "./view"
 import { rasterizeWorktreeIcon } from "./worktree-icon"
 
 const acquire = createImageCache("Navigation rows require a native scene")
-const LABEL_ICONS = { "All flows": "layers", Projects: "project", Worktrees: "branch" } as const
+const LABEL_ICONS = { "All flows": "layers", Projects: "project", Team: "team", Worktrees: "branch" } as const
 type Label = keyof typeof NAVIGATION_GLYPHS.Regular
 type Props = {
-  renderer: CliRenderer; mode: ThemeMode; label: Label; count: number; hovered: boolean; panel?: RGBA
+  renderer: CliRenderer; mode: ThemeMode; label: Label; count: number | string; hovered: boolean; panel?: RGBA
   theme: DagTheme; accent: RGBA; shortcut?: string; cols: number; children: (plain: boolean) => JSX.Element
 }
 

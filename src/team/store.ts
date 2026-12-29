@@ -132,6 +132,13 @@ export class TeamStore {
     })
   }
 
+  dashboard(owner: string, runID?: string): TeamView | undefined {
+    if (runID === undefined) return this.latest(owner)
+    const wave = this.db.query<{ team_id: string }, [string]>("SELECT team_id FROM team_runs WHERE run_id=?").get(runID)
+    // Never fall back to the newest team for an unrelated or unavailable wave.
+    return wave ? this.latest(owner, wave.team_id) : undefined
+  }
+
   latest(owner: string, id?: string): TeamView | undefined {
     return this.db.transaction(() => {
       const row = owned(this.db, this.project, owner, id)

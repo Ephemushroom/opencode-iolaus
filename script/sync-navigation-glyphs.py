@@ -8,7 +8,7 @@ atlas = {}
 for weight in ('Regular', 'Medium'):
     font = ImageFont.truetype(str(Path.home() / f'Library/Fonts/MapleMono-NF-CN-{weight}.ttf'), 112)
     atlas[weight] = {}
-    for title in ('All flows', 'Projects', 'Worktrees'):
+    for title in ('All flows', 'Projects', 'Team', 'Worktrees'):
         image = Image.new('L', (round(font.getlength(title)) + 64, 196))
         ImageDraw.Draw(image).text((32, 142), title, font=font, anchor='ls', fill=255)
         bounds = image.getbbox()

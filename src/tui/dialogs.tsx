@@ -27,6 +27,7 @@ export interface OpenDagDialogOptions {
 export interface OpenTeamOptions {
   readonly filter?: TeamTaskFilter
   readonly selectedRunID?: string
+  readonly member?: string
 }
 
 export interface OpenProjectsOptions {
@@ -54,13 +55,14 @@ export function openTeamDialog(context: Context, sessionID: string, options?: Op
       sessionID={sessionID}
       initialFilter={options?.filter}
       initialSelectedRunID={options?.selectedRunID}
-      onOpenRun={(runID, filter) => openDagDialog(context, sessionID, runID, undefined, {
+      initialMember={options?.member}
+      onOpenRun={(runID, filter, member) => openDagDialog(context, sessionID, runID, undefined, {
         backLabel: "Team",
         backAction: "team",
         onBack: () => {
           const route = context.ui.router.current()
           if (route.type !== "session" || route.sessionID !== sessionID) return
-          openTeamDialog(context, sessionID, { filter, selectedRunID: runID })
+          openTeamDialog(context, sessionID, { filter, selectedRunID: runID, member })
         },
       })}
     />
@@ -109,6 +111,7 @@ export function openDagDialog(
       sessionID={sessionID}
       runID={runID}
       nodeID={nodeID}
+      onTeam={options?.backAction === "team" ? undefined : () => openTeamDialog(context, sessionID, { selectedRunID: runID })}
       onBack={() => {
         trace("iolaus.tui.dialog.back", { sessionID, runID })
         if (options?.onBack) {

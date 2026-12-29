@@ -379,7 +379,7 @@ export default Plugin.define({
       homeRoot: String(ctx.location.directory), enabled: options.homeRepo.enabled, store: homeRepoStore,
       sync: homeRepoSync,
       worktrunk: { binary: wt.binary, config: options.homeRepo.worktrunk }, onChanged: homeRepoChanged,
-    }, teams && (owner => teams.latest(owner)), workspace.request, work.reasons).pipe(Effect.orDie)
+    }, teams && ((owner, runID) => teams.dashboard(owner, runID)), workspace.request, work.reasons).pipe(Effect.orDie)
     yield* Deferred.succeed(rpcReady, rpc)
     yield* hostPrompts.start
     yield* gateForms.start

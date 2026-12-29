@@ -230,34 +230,46 @@ export function useHomeRepoData(props: { readonly sessionID: string; readonly co
   return { rpc, target, state, refresh, apply: query.apply }
 }
 
-export function useTeamData(props: { readonly sessionID: string; readonly context: Context }) {
+// A restored slot can mount before RPC registration. Retry only reads, then catch
+// changes made by a different server without resetting open dialog scroll positions.
+function refreshSidebar(state: () => TeamState | ProjectsState, refresh: () => Promise<void>, sidebar: boolean) {
+  const retry = setTimeout(() => { if (state().status === "error") void refresh() }, 1200)
+  onCleanup(() => clearTimeout(retry))
+  if (!sidebar) return
+  const poll = setInterval(() => { if (state().status !== "loading" && !state().refreshing) void refresh() }, 15000)
+  onCleanup(() => clearInterval(poll))
+}
+
+export function useTeamData(props: { readonly sessionID: string; readonly context: Context; readonly runID?: string }, sidebar = false) {
   const { context } = props
   const rpc = context.client.rpc(IOLAUS_DAG_RPC)
-  const target = createMemo(() => dagTarget(context, props.sessionID))
+  const target = createMemo(() => dagTarget(context, props.sessionID, props.runID))
   const [state, setState] = createSignal<TeamState>({ status: "loading", refreshing: false })
   const query = createTeamQuery(
-    (input, options) => rpc.team(input, options),
+    (input, options) => rpc.team(sidebar ? { ...input, summaryOnly: true } : input, options),
     (next) => setState(next),
   )
   const refresh = () => query.refresh(target())
   createEffect(on(target, (next, previous) => {
-    if (next.sessionID !== previous?.sessionID || next.directory !== previous.directory) void query.refresh(next)
+    if (next.sessionID !== previous?.sessionID || next.directory !== previous.directory || next.runID !== previous.runID) void query.refresh(next)
   }))
   onCleanup(() => query.dispose())
   onMount(() => {
+    refreshSidebar(state, refresh, sidebar)
     const offTeam = rpc.events.on("teamChanged", (event) => {
       const current = target()
       if (!matchesDagEvent(current, event)) return
       void refresh()
     })
-    const offUpdated = rpc.events.on("updated", (event) => {
+    // Only the full dashboard displays per-node changes. Board changes emit teamChanged.
+    const offUpdated = sidebar ? undefined : rpc.events.on("updated", (event) => {
       const current = target()
       if (!matchesDagEvent(current, event)) return
       void refresh()
     })
     onCleanup(() => {
       offTeam()
-      offUpdated()
+      offUpdated?.()
     })
   })
   return { target, state, refresh }
@@ -283,14 +295,7 @@ export function useProjectsData(props: { readonly sessionID: string; readonly co
   }))
   onCleanup(() => query.dispose())
   onMount(() => {
-    // A restored session's slot can mount before the server has registered RPC.
-    // Retry the read, never a mutation. Don't reset an open detail's scroll position.
-    const timer = setTimeout(() => { if (state().status === "error") void refresh() }, 1200)
-    onCleanup(() => clearTimeout(timer))
-    if (sidebar) {
-      const poll = setInterval(() => { if (!state().refreshing) void refresh() }, 15000)
-      onCleanup(() => clearInterval(poll))
-    }
+    refreshSidebar(state, refresh, sidebar)
     const offChanged = rpc.events.on("projectsChanged", (event) => {
       const current = target()
       if (!matchesProjectEvent(current, event)) return

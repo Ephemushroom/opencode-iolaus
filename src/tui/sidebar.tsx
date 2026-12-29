@@ -3,11 +3,12 @@ import { For, Show, createEffect, createMemo, createSignal } from "solid-js"
 import { trace } from "../shared/trace"
 import { CapsuleRow, roundedCapsuleSupport } from "./capsule"
 import { pixelCapsuleCols, type CapsuleAlign } from "./capsule-raster"
-import { openDagDialog, openDagListDialog, openHomeRepoDialog, openProjectsDialog } from "./dialogs"
-import { useDagData, useNow, useProjectsData } from "./hooks"
+import { openDagDialog, openDagListDialog, openHomeRepoDialog, openProjectsDialog, openTeamDialog } from "./dialogs"
+import { useDagData, useNow, useProjectsData, useTeamData } from "./hooks"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import { NodeKeyHints } from "./keycaps"
-import { AllFlowsEntry, HomeRepoEntry, ProjectsEntry } from "./list-chrome"
+import { AllFlowsEntry, HomeRepoEntry, ProjectsEntry, TeamEntry } from "./list-chrome"
+import type { TeamResponse } from "../dag/rpc"
 import { measureCellWidth, truncateCellWidth } from "./measure"
 import { ModelIcon } from "./model-icon"
 import { WorktreeIcon } from "./worktree-icon"
@@ -200,6 +201,7 @@ export function SidebarView(props: SurfaceProps & {
   readonly open: (runID: string, nodeID?: string) => void; readonly openList: () => void
   readonly homeRepo?: { readonly references: number }; readonly openHomeRepo?: () => void
   readonly projects?: ProjectSidebarSummary; readonly openProjects?: (selectedID?: string) => void
+  readonly team?: TeamResponse["summary"]; readonly openTeam?: () => void
 }) {
   const [folded, setFolded] = createSignal(false)
   const rounded = roundedCapsuleSupport(props.context.renderer)
@@ -223,14 +225,15 @@ export function SidebarView(props: SurfaceProps & {
       </>}><text flexShrink={1} wrapMode="none" truncate fg={headerTheme().text.muted}>{` (${sidebarCollapsedSummary(props.runs, props.total)})`}</text></Show>
     </box>
     <Show when={!folded()}>
+      <Show when={props.team}>{counts => <TeamEntry context={props.context} theme={theme()} done={counts().done} total={counts().total} onOpen={() => props.openTeam?.()} />}</Show>
       <Show when={props.status === "loading"}><text fg={theme().text.muted}>Loading flows...</text></Show>
       <Show when={props.status === "error"}><text fg={theme().text.feedback.error.base}>Flows unavailable: {props.error}</text></Show>
-      <Show when={props.status === "ready" && !props.runs.length && !props.total && !workspace()}><text fg={theme().text.muted}>No active flows</text></Show>
+      <Show when={props.status === "ready" && !props.runs.length && !props.total && !props.team && !workspace()}><text fg={theme().text.muted}>No active flows</text></Show>
       <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
       <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
-      <Show when={props.total > 0 && workspace()}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
+      <Show when={(props.total > 0 || props.team) && workspace()}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
       <Show when={props.projects}>{(projects) => <>
         <ProjectsEntry context={props.context} theme={theme()} total={projects().total} onOpen={() => props.openProjects?.()} />
         <ProjectSummaryRows projects={projects()} width={width()} context={props.context} theme={theme()} onOpen={id => props.openProjects?.(id)} />
@@ -244,10 +247,12 @@ export function DagSidebar(props: { readonly sessionID: string; readonly context
   trackSlotPresence(props.presence, () => props.sessionID, (sessionID, mounted) => trace(mounted ? "iolaus.tui.sidebar.mounted" : "iolaus.tui.sidebar.unmounted", { sessionID }))
   const { state, runs } = useDagData(props, false)
   const projects = useProjectsData(props, true)
+  const team = useTeamData(props, true)
   const now = useNow(200)
   const theme = createMemo(() => ({ ...props.context.theme, background: { ...props.context.theme.background, base: props.context.theme.background.raised.base } }))
   return <SidebarView context={props.context} theme={theme()} runs={runs()} total={state().total} status={state().status} error={state().error} now={now()}
     homeRepo={state().homeRepo} openHomeRepo={() => openHomeRepoDialog(props.context, props.sessionID)}
+    team={team.state().summary} openTeam={() => openTeamDialog(props.context, props.sessionID)}
     projects={sidebarProjectSummary(projects.state().view)} openProjects={selectedID => openProjectsDialog(props.context, props.sessionID, { selectedID })}
     open={(runID, nodeID) => openDagDialog(props.context, props.sessionID, runID, nodeID)} openList={() => openDagListDialog(props.context, props.sessionID)} />
 }

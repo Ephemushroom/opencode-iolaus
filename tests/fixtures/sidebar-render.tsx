@@ -21,7 +21,7 @@ const theme = () => ({
     action: { primary: { base: RGBA.fromHex("#5588cc") } },
     feedback: { info: { base: RGBA.fromHex("#2288cc") }, success: { base: RGBA.fromHex("#339966") }, warning: { base: RGBA.fromHex("#bb9922") }, error: { base: RGBA.fromHex("#dd4444") } } },
 })
-const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: (id: string) => id === "iolaus.projects.show" ? [] : [id === "iolaus.homerepo.show" ? "ctrl+x h" : "ctrl+x d"] } } as Context
+const context = { renderer, get themeMode() { return mode() }, keymap: { shortcuts: (id: string) => ["iolaus.projects.show", "iolaus.team.show"].includes(id) ? [] : [id === "iolaus.homerepo.show" ? "ctrl+x h" : "ctrl+x d"] } } as Context
 const worker = { kind: "agent", agent: "quick", model: "openai/gpt-6-astra", status: "running", attempt: 1, dependsOn: [], worktree: true, branch: "fix/sidebar", reference: "app" }
 const live: DagViewRun = { runID: "live", name: "**Capsule** cards", status: "running", generation: 1, createdAt: 1000, updatedAt: 11000, reviewRounds: 3,
   nodes: Array.from({ length: 6 }, (_, index) => ({ ...worker, id: `node-${index}`, title: `Task ${index}`, ...(index === 2 ? { review: { round: 1 }, kind: "judge" } : {}) })) }
@@ -31,6 +31,7 @@ const recent: DagViewRun = { ...live, runID: "recent", observed: true, observedB
 ] }
 const [runs, setRuns] = createSignal([live, recent])
 const [total, setTotal] = createSignal(6)
+const [team, setTeam] = createSignal<{ done: number; total: number }>()
 const [homeRepo, setHomeRepo] = createSignal<{ references: number }>()
 const [showProjects, setShowProjects] = createSignal(false)
 const [sameProject, setSameProject] = createSignal(false)
@@ -46,6 +47,7 @@ const row = (text: string) => screen().split("\n").findIndex((line) => line.incl
 try {
   await render(() => <box width={width()} backgroundColor={theme().background.base}>
     <SidebarView context={context} theme={theme()} runs={runs()} total={total()} homeRepo={homeRepo()} openHomeRepo={() => { homes++ }} status="ready" now={135000} open={(...target) => clicks.push(target)} openList={() => { lists++ }}
+      team={team()} openTeam={() => clicks.push(["team"])}
       projects={showProjects() ? sameProject() ? { total: 1, open: 1, joined: project, focus: project }
         : { total: 2, open: 2, joined: project, focus: { ...project, id: "gateway" } } : undefined}
       openProjects={id => clicks.push(["projects", id])} />
@@ -288,6 +290,24 @@ try {
     assert.match(screen(), /2m 14s/)
     for (const line of screen().split("\n")) assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
   }
+  setTeam({ done: 2, total: 2 }); setRuns([recent]); setHomeRepo({ references: 2 }); setShowProjects(true)
+  for (const protocol of ["kitty", "sixel", "tmux"] as const) for (const nextMode of ["dark", "light"] as const) for (const size of [34, 38, 44]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, multiplexer: protocol === "tmux" ? "tmux" : undefined, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    setMode(nextMode); setWidth(size); await setup.flush()
+    const entry = renderer.root.findDescendantById("nav-iolaus.team.show")!
+    assert.equal(entry.y, 1); assert.equal(entry.width, size); assert.equal(row("RECENT"), 2)
+    assert.equal(renderer.root.findDescendantById("nav-iolaus.dag.show")!.y, 5)
+    assert.equal(screen().split("\n")[6].trimEnd(), "─".repeat(size))
+    if (protocol === "tmux") assert.match(screen(), /◈ Team +2\/2 +›/)
+    else assert.ok(descendants(entry).some(child => child instanceof ImageRenderable && child.width === size))
+    await setup.mockMouse.click(size - 1, entry.y)
+    assert.deepEqual(clicks.pop(), ["team"])
+  }
+  setRuns([live]); setTeam({ done: 0, total: 1 }); await setup.flush()
+  assert.match(screen(), /◈ Team +0\/1 +›/); assert.equal(row("╭"), 2)
+  await setup.mockMouse.click(4, 0); await setup.flush(); assert.doesNotMatch(screen(), /◈ Team/)
+  await setup.mockMouse.click(4, 0); await setup.flush(); assert.equal(row("◈ Team"), 1)
+  setTeam(undefined); setShowProjects(false); await setup.flush(); assert.equal(row("◈ Team"), -1)
   renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
   setWidth(34); setRuns([]); setTotal(0); setHomeRepo({ references: 2 })
   for (const nextMode of ["dark", "light"] as const) {

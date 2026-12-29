@@ -4,11 +4,14 @@ import type { TeamView } from "../src/team/types"
 import { createTeamQuery, matchesDagEvent, type TeamState } from "../src/tui/data"
 import {
   formatMessageAge,
+  nextTeamMemberFocus,
+  partitionTeamMembers,
+  teamConversationRows,
+  teamThreadSummaries,
   nextTeamTaskFilter,
   sanitizePlainText,
   taskBlockerInfo,
   teamGoalSummary,
-  teamMailboxRows,
   teamMemberRows,
   teamProgressBadge,
   teamRunRows,
@@ -214,6 +217,22 @@ describe("team-view helpers", () => {
     expect(rows.get("done-1")).toMatchObject({ label: "done", assigneeText: "@alpha" })
   })
 
+  test("focus follows attention order, scopes tasks and retains quiet members' earlier messages", () => {
+    const team = sampleTeam()
+    team.members.push({ id: "quiet", agent: "quick" })
+    const rows = teamMemberRows(team)
+    expect(partitionTeamMembers(rows).standby.map(row => row.member.id)).toEqual(["quiet"])
+    expect(nextTeamMemberFocus(rows, undefined)).toBe("beta")
+    expect(nextTeamMemberFocus(rows, "quiet")).toBeUndefined()
+    expect(teamTaskCounts(team, "beta")).toMatchObject({ all: 3, ready: 1, attentionBlocked: 2 })
+    expect(teamTaskRows(team, "open", "alpha").map(row => row.task.id)).toEqual(["work-task"])
+    team.messages.push({ from: "beta", to: "alpha", text: "confirmed", at: 62_000 })
+    const threads = teamThreadSummaries(team.messages)
+    expect(threads.items[0]).toMatchObject({ aID: "alpha", bID: "beta", count: 2, bidirectional: true })
+    expect(teamConversationRows(team, 70_000, { memberID: "lead", limit: 1 }).rows[0].text).toBe("Start work")
+    expect(teamConversationRows(team, 70_000, { memberID: "beta" }).rows[1].text).toBe("Line1\nLine2")
+  })
+
   test("projects members, newest-first runs, run selection, and bounded sanitized mailbox", () => {
     const team = sampleTeam({
       messages: Array.from({ length: 15 }, (_, i) => ({
@@ -223,18 +242,18 @@ describe("team-view helpers", () => {
         at: i * 1000,
       })),
     })
-    expect(teamMemberRows(team)).toEqual([
-      { member: { id: "alpha", agent: "quick" }, taskID: "work-task", status: "working", glyph: "▶", tone: "warning" },
-      { member: { id: "beta", agent: "deep-low" }, status: "pending", glyph: "·", tone: "muted" },
+    expect(teamMemberRows(team)).toMatchObject([
+      { member: { id: "beta", agent: "deep-low" }, group: "attention", blockedCount: 2, taskStatus: "interrupted", status: "pending", glyph: "·", tone: "muted" },
+      { member: { id: "alpha", agent: "quick" }, group: "active", taskID: "work-task", status: "working", glyph: "▶", tone: "warning", doneCount: 1, messageCount: 15 },
     ])
-    expect(teamRunRows(team)).toEqual([
+    expect(teamRunRows(team)).toMatchObject([
       {
         runID: "run-wave-0002",
         shortID: "ave-0002",
         wave: 2,
         status: "running",
         glyph: "▶", tone: "warning",
-        summary: "0/2",
+        summary: "0/2 members · 1 live",
         members: [{ id: "alpha", status: "running" }, { id: "beta", status: "pending" }],
       },
       {
@@ -243,7 +262,7 @@ describe("team-view helpers", () => {
         wave: 1,
         status: "completed",
         glyph: "✓", tone: "success",
-        summary: "1/2 · 1 fail",
+        summary: "1/2 members · 1 fail",
         members: [{ id: "alpha", status: "completed" }, { id: "beta", status: "failed" }],
       },
     ])
@@ -251,13 +270,12 @@ describe("team-view helpers", () => {
     expect(teamRunSelection(teamRunRows(team), "run-wave-0001")).toBe("run-wave-0001")
     expect(teamRunSelection(teamRunRows(team), "missing")).toBe("run-wave-0002")
 
-    const mailbox = teamMailboxRows(team, 120_000, 12)
+    const mailbox = teamConversationRows(team, 120_000, { limit: 12 })
     expect(mailbox.total).toBe(15)
     expect(mailbox.hidden).toBe(3)
     expect(mailbox.rows[0].from).toBe("alpha")
-    expect(mailbox.rows[0].text).not.toContain("\n")
     expect(mailbox.rows[0].text).not.toContain("\u001b")
-    expect(mailbox.rows[0].text).toBe("msg 14 !")
+    expect(mailbox.rows[0].text).toBe("msg 14\n!")
     expect(formatMessageAge(119_000, 120_000)).toBe("1s")
     expect(formatMessageAge(10_000, 120_000)).toBe("1m")
     expect(formatMessageAge(0, 120_000)).toBe("2m")

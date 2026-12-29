@@ -32,7 +32,7 @@ function makeController(directory: string, databasePath: string) {
 function registerWithTeam(
   directory: string,
   databasePath: string,
-  team?: (sessionID: string) => TeamView | undefined,
+  team?: (sessionID: string, runID?: string) => TeamView | undefined,
 ) {
   const { team: teamMethod } = IOLAUS_DAG_RPC.methods
   type Handlers = {
@@ -153,6 +153,19 @@ test("team RPC calls synchronous provider, scopes by sessionID, and strips undef
   const resultB = await callTeam({ sessionID: "owner-b" })
   expect(resultB).toEqual({})
   expect(seen).toEqual(["owner-a", "owner-b"])
+  expect(await callTeam({ sessionID: "owner-a", summaryOnly: true })).toEqual({ summary: { done: 0, total: 2 } })
+})
+
+test("sidebar keeps a fully reported active board until the lead closes it, without exposing mail or reports", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-team-summary-")))
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }))
+  const team = structuredClone(sampleTeam)
+  for (const task of team.tasks) { task.status = "done"; task.report = "Private report" }
+  const call = registerWithTeam(root, join(root, "state.db"), () => team)
+  const request = { sessionID: "owner", summaryOnly: true }
+  expect(await call(request)).toEqual({ summary: { done: 2, total: 2 } })
+  team.status = "completed"
+  expect(await call(request)).toEqual({})
 })
 
 test("team RPC isolates results by both owner session and project directory using TeamStore", async () => {
@@ -177,6 +190,14 @@ test("team RPC isolates results by both owner session and project directory usin
   )
   const target = { worktree: false }
   const def = teamWave(board, target)
+  // Same owner, same goal and same member IDs. Only the wave identifies the right team.
+  const older = { ...board, id: "older-team" }
+  dagA.createRun({
+    runID: "old-wave", ownerSessionID: "owner-a", name: def.name, generation: 1, status: "completed",
+    fingerprint: "fp-old", createdAt: 0, updatedAt: 0, definition: def,
+    nodes: def.nodes.map(definition => ({ definition, fingerprint: definition.id, status: "completed", attempt: 1 })),
+  }, [], false, undefined, enrollTeam(older, target))
+  teamStoreA.lead("owner-a", older.id, { action: "cancel" })
   dagA.createRun({
     runID: "run-a1",
     ownerSessionID: "owner-a",
@@ -208,8 +229,8 @@ test("team RPC isolates results by both owner session and project directory usin
     definition: { name: "Plain flow", nodes: [] },
   })
 
-  const callA = registerWithTeam(dirA, db, (sessionID) => teamStoreA.latest(sessionID))
-  const callB = registerWithTeam(dirB, db, (sessionID) => teamStoreB.latest(sessionID))
+  const callA = registerWithTeam(dirA, db, (sessionID, runID) => teamStoreA.dashboard(sessionID, runID))
+  const callB = registerWithTeam(dirB, db, (sessionID, runID) => teamStoreB.dashboard(sessionID, runID))
 
   const own = await callA({ sessionID: "owner-a" })
   expect(own.team?.id).toBe("team-dir-a")
@@ -223,6 +244,12 @@ test("team RPC isolates results by both owner session and project directory usin
   }])
   expect(await callA({ sessionID: "other-session" })).toEqual({})
   expect(await callB({ sessionID: "owner-a" })).toEqual({})
+  expect(await callA({ sessionID: "owner-a", runID: "run-a1" })).toEqual(own)
+  expect((await callA({ sessionID: "owner-a", runID: "old-wave" })).team).toMatchObject({ id: older.id, status: "cancelled" })
+  expect(await callA({ sessionID: "owner-a", runID: "old-wave", summaryOnly: true })).toEqual({})
+  expect(await callA({ sessionID: "owner-a", runID: "run-plain" })).toEqual({})
+  expect(await callA({ sessionID: "other-session", runID: "run-a1" })).toEqual({})
+  expect(await callB({ sessionID: "owner-a", runID: "run-a1" })).toEqual({})
 
   const controllerA = makeController(dirA, db)
   const snap = DagViewSchema.parse(await Effect.runPromise(dagView(controllerA, "owner-a")))

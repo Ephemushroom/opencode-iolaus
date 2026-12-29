@@ -3,6 +3,7 @@ import type { BoxRenderable } from "@opentui/core"
 import { onResize } from "@opentui/solid"
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { trace } from "../shared/trace"
+import { Capsule, roundedCapsuleSupport } from "./capsule"
 import { useDialogActions } from "./dialog-actions"
 import { FlowGraph, type FlowGraphHandle } from "./flow-graph"
 import { useDagData, useNow, useWideDialog } from "./hooks"
@@ -18,7 +19,7 @@ import { pixelCapsuleSupport } from "./pixel-capsule"
 import { pixelCapsuleCols } from "./capsule-raster"
 import { InlineMarkdownText } from "./inline-markdown.tsx"
 import {
-  calibratedTheme, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
+  calibratedTheme, capsuleColors, defaultDetailTab, detailChipColors, dialogNodes, isActionableNode,
   resolveDetailTab, runDialogAlertColor, runDoingSummaryParts, showRunDoingSummary, type DetailTab,
 } from "./view"
 
@@ -28,6 +29,7 @@ export function DagDialog(props: {
   readonly nodeID?: string
   readonly initialDetailOpen?: boolean
   readonly onBack?: () => void
+  readonly onTeam?: () => void
   readonly backLabel?: string
   readonly backAction?: string
 }) {
@@ -41,6 +43,9 @@ export function DagDialog(props: {
   }))
   const { rpc, target, state, refresh, runs } = useDagData({ context, sessionID: props.sessionID, runID: props.runID })
   const run = createMemo(() => runs().find((run) => run.runID === props.runID))
+  const showTeam = () => Boolean(run()?.managed && props.onTeam)
+  const rounded = roundedCapsuleSupport(context.renderer)
+  const [teamHover, setTeamHover] = createSignal(false)
   const nodes = createMemo(() => { const value = run(); return value ? dialogNodes(value) : [] })
   const [selected, setSelected] = createSignal(props.nodeID)
   const current = createMemo(() => nodes().find((node) => node.id === selected()))
@@ -73,7 +78,7 @@ export function DagDialog(props: {
   const close = () => context.ui.dialog.clear()
   const actions = useDialogActions({
     context, sessionID: props.sessionID, runID: props.runID, run, current, detailOpen, rpc, target, refresh,
-    renderDialog: (runID, nodeID, openDetail) => <DagDialog sessionID={props.sessionID} runID={runID} nodeID={nodeID} initialDetailOpen={openDetail} onBack={props.onBack} backLabel={props.backLabel} backAction={props.backAction} />,
+    renderDialog: (runID, nodeID, openDetail) => <DagDialog sessionID={props.sessionID} runID={runID} nodeID={nodeID} initialDetailOpen={openDetail} onBack={props.onBack} onTeam={props.onTeam} backLabel={props.backLabel} backAction={props.backAction} />,
   })
   const { busy, open, waiting, answerable, hasPendingPrompt, hasSession, cancellable, decide, replyToQuestion, handleHostPrompt } = actions
 
@@ -136,6 +141,7 @@ export function DagDialog(props: {
       { id: "iolaus.dag.open", title: "Iolaus Flow: open agent session", bind: "o", run: open },
       { id: "iolaus.dag.details.session", title: "Iolaus Flow: enter agent session", bind: "return", enabled: () => detailOpen() && hasSession(), run: open },
       { id: "iolaus.dag.tab", title: "Iolaus Flow: switch result and task", bind: "t", enabled: () => detailOpen() && canSwitchTab(), run: toggleDetailTab },
+      { id: "iolaus.dag.team", title: "Iolaus Flow: open Team dashboard", bind: "g", enabled: showTeam, run: () => props.onTeam?.() },
       {
         id: "iolaus.dag.back",
         title: "Iolaus Flow: back",
@@ -166,6 +172,7 @@ export function DagDialog(props: {
     if (answerable()) parts.push(replyHint)
     if (hasPendingPrompt()) parts.push(promptHint)
     if (waiting()) parts.push(approvalHint)
+    if (showTeam()) parts.push({ keys: ["g"], action: "team", priority: 2 })
     if (cancellable()) parts.push({ keys: ["c"], action: "cancel", priority: 3 })
     const page = detailOpen() && layout().mode === "page"
     if (page || props.onBack) parts.push({ keys: ["Bksp"], aliases: [["h"], ["←"]], action: page ? "graph" : props.backAction ?? "list", priority: 2 })
@@ -181,7 +188,15 @@ export function DagDialog(props: {
         <Show when={props.onBack} fallback={<box />}>
           <AllFlowsBack context={context} theme={theme()} label={props.backLabel} onBack={() => props.onBack?.()} />
         </Show>
-        <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
+        <box flexDirection="row" flexShrink={0}>
+          <Show when={showTeam()}>
+            <Capsule icon="◈" text={contentWidth() >= 42 ? "Team dashboard" : "Team"} rounded={rounded()} surface={theme().background?.base}
+              {...(teamHover() ? detailChipColors(theme(), context.themeMode, "collapseHover") : capsuleColors(theme(), context.themeMode, "flow"))}
+              onMouseOver={() => setTeamHover(true)} onMouseOut={() => setTeamHover(false)}
+              onMouseUp={event => { if (event.button === 0) props.onTeam?.() }} />
+          </Show>
+          <IconButton kind="close" renderer={context.renderer} theme={theme()} mode={context.themeMode} idle={chips().close} hover={chips().error} marginLeft={2} onPress={close} />
+        </box>
       </box>
       <text height={1} flexShrink={0} wrapMode="none" truncate fg={theme().border?.base ?? theme().text.muted}>{"─".repeat(Math.max(0, contentWidth()))}</text>
       <Show when={run()} fallback={<text fg={theme().text.base} attributes={1}>Flow</text>}>

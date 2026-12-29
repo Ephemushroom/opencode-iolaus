@@ -14,60 +14,51 @@ function DagLauncher(props: { readonly context: Context }) {
   const { context } = props
   const rpc = context.client.rpc(IOLAUS_DAG_RPC)
   useDagAttention(context)
+  const inSession = () => context.ui.router.current().type === "session"
+  const showFlow = async (sessionID: string) => {
+    const target = dagTarget(context, sessionID)
+    try {
+      const view = await rpc.snapshot({ sessionID }, { location: { directory: target.directory } })
+      const active = context.ui.router.current()
+      if (active.type !== "session" || active.sessionID !== sessionID) return
+      const decision = launcherTarget(view.runs)
+      if (decision.kind === "details") openDagDialog(context, sessionID, decision.runID)
+      else if (decision.kind === "list") openDagListDialog(context, sessionID)
+      else context.ui.toast.show({ variant: "info", title: "Iolaus Flow", message: "No flows in this session" })
+    } catch (error) {
+      context.ui.toast.show({ variant: "error", title: "Iolaus Flow", message: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  const panels = [
+    { id: "iolaus.dag.show", title: "Flow details", bind: "<leader>d", open: showFlow },
+    { id: "iolaus.dag.list", title: "All flows", bind: false, open: (id: string) => openDagListDialog(context, id) },
+    { id: "iolaus.team.show", title: "Team dashboard", bind: false, open: (id: string) => openTeamDialog(context, id) },
+    { id: "iolaus.projects.show", title: "Projects", bind: false, open: (id: string) => openProjectsDialog(context, id) },
+    { id: "iolaus.homerepo.show", title: "Worktrees", bind: "<leader>h", open: (id: string) => openHomeRepoDialog(context, id) },
+  ] as const
   context.keymap.layer(() => ({
     mode: "global",
     commands: [
-      { id: "iolaus.dag.show", title: "Iolaus Flow: show details", group: "Iolaus", bind: "<leader>d", palette: true,
-        enabled: () => context.ui.router.current().type === "session",
+      { id: "iolaus.show", title: "Iolaus", group: "Panels", bind: false, palette: true, enabled: inSession,
         run: async () => {
           const route = context.ui.router.current()
           if (route.type !== "session") return
-          const target = dagTarget(context, route.sessionID)
-          try {
-            const view = await rpc.snapshot({ sessionID: target.sessionID }, { location: { directory: target.directory } })
-            const active = context.ui.router.current()
-            if (active.type !== "session" || active.sessionID !== target.sessionID) return
-            const decision = launcherTarget(view.runs)
-            if (decision.kind === "details") openDagDialog(context, target.sessionID, decision.runID)
-            else if (decision.kind === "list") openDagListDialog(context, target.sessionID)
-            else context.ui.toast.show({ variant: "info", title: "Iolaus Flow", message: "No flows in this session" })
-          } catch (error) {
-            context.ui.toast.show({ variant: "error", title: "Iolaus Flow", message: error instanceof Error ? error.message : String(error) })
-          }
+          const choice = await context.ui.dialog.select({
+            title: "Iolaus", placeholder: "Open a panel",
+            options: panels.map(({ id, title }) => ({ title, value: id, description: context.keymap.shortcuts(id).find(Boolean) })),
+          })
+          const active = context.ui.router.current()
+          if (!choice || active.type !== "session" || active.sessionID !== route.sessionID) return
+          await panels.find(panel => panel.id === choice)?.open(route.sessionID)
         },
       },
-      { id: "iolaus.dag.list", title: "Iolaus Flow: all flows", group: "Iolaus", bind: false, palette: true,
-        enabled: () => context.ui.router.current().type === "session",
+      ...panels.map(({ id, title, bind, open }) => ({
+        id, title: `Iolaus: ${title}`, group: "Iolaus", bind, enabled: inSession,
         run: () => {
           const route = context.ui.router.current()
-          if (route.type !== "session") return
-          openDagListDialog(context, route.sessionID)
+          if (route.type === "session") return open(route.sessionID)
         },
-      },
-      { id: "iolaus.homerepo.show", title: "Iolaus Home Repo: worktrees", group: "Iolaus", bind: "<leader>h", palette: true,
-        enabled: () => context.ui.router.current().type === "session",
-        run: () => {
-          const route = context.ui.router.current()
-          if (route.type !== "session") return
-          openHomeRepoDialog(context, route.sessionID)
-        },
-      },
-      { id: "iolaus.team.show", title: "Iolaus Team: dashboard", group: "Iolaus", bind: false, palette: true,
-        enabled: () => context.ui.router.current().type === "session",
-        run: () => {
-          const route = context.ui.router.current()
-          if (route.type !== "session") return
-          openTeamDialog(context, route.sessionID)
-        },
-      },
-      { id: "iolaus.projects.show", title: "Iolaus Projects: workspace projects", group: "Iolaus", bind: false, palette: true,
-        enabled: () => context.ui.router.current().type === "session",
-        run: () => {
-          const route = context.ui.router.current()
-          if (route.type !== "session") return
-          openProjectsDialog(context, route.sessionID)
-        },
-      },
+      })),
     ],
   }))
   return null
