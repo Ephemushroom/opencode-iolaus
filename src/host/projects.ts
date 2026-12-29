@@ -3,8 +3,7 @@ import { z } from "zod"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionContext } from "@opencode/plugin/effect/session"
 import type { Tool } from "@opencode/plugin/effect"
-import { relative } from "node:path"
-import { evaluate } from "../ast-grep/permissions"
+import { allowsPath, evaluate } from "../ast-grep/permissions"
 import { flowChildIdentity, type FlowChildContext } from "../dag/ask"
 import type { DagController } from "../dag/controller"
 import { flowJsonSchema } from "../dag/flow-schema"
@@ -16,7 +15,7 @@ import type { Access, WorkspaceProjects } from "../projects/runtime"
 import { projectCandidatePolicy, projectCommandPolicy, projectContextPolicy, projectOwnerPolicy } from "../prompts/sections/workspace-project"
 import { teamRoleRestricted, type RoleRecord } from "../roles/guard"
 import { isTopLevel } from "../roles/tier"
-import { canonicalTargetPath, inside } from "../shared/paths"
+import { canonicalTargetPath } from "../shared/paths"
 import { trace } from "../shared/trace"
 
 type Session = Effect.Success<ReturnType<Context["session"]["get"]>>
@@ -47,15 +46,13 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
     const agent = (yield* ctx.agent.get({ agentID: session.agent })).data
     if (!agent) throw new Error("Project agent unavailable")
     const rules = [...agent.permissions, ...(session.permissions ?? [])]
-    const allowed = (action: string) => (path: string) => {
-      const target = canonicalTargetPath(path), here = inside(directory, target)
-      return (here || evaluate("external_directory", target, rules) === "allow") && evaluate(action, here ? relative(directory, target) || "." : target, rules) === "allow"
-    }
+    const allowed = (action: "read" | "edit") => (path: string) => allowsPath(action, directory, canonicalTargetPath(path), rules)
     const read = allowed("read"), edit = allowed("edit")
     const inferred = projects.enabled && !session.fork ? projects.targets.infer(directory, read) : undefined
     const home = inferred?.home ?? directory
     const writable = primary(session) && !teamRoleRestricted(session.agent, role(session.id)) && evaluate("edit", "*", rules) === "allow" && edit(home)
-    return { home, read, edit, writable, inferred: inferred?.id } satisfies Access
+    return { home, read, edit, writable, inferred: inferred?.id,
+      ...(ctx.location.project?.id ? {location: { directory, projectID: String(ctx.location.project.id) }} : {}) } satisfies Access
   })
   // /start-work creates its run during admission, before the first model call.
   const beforePlan = (sessionID: string) => Effect.gen(function* () {

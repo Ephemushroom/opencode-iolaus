@@ -1,0 +1,123 @@
+{
+  "command": [
+    "/Users/Bryan/Programme/Project/AI/opencode-iolaus-wt/opencode-270/script/qa-opencode-270.mjs",
+    ".iolaus/evidence/opencode-270/permissions"
+  ],
+  "binary": "/opt/homebrew/bin/opencode",
+  "sandbox": "/private/var/folders/cy/qc1d9pgd1hq599hhhw_z2l2w0000gn/T/iolaus-270-pX6kU7",
+  "hashes": {
+    "index.js": "46da5f2f0466bc08d1e6de77ee429203ef5f1503606c92b07ebfa2367508326b",
+    "prompts.js": "50fd47623fde4b661b191fafc7d47a621589f538ef5e241004d05bb741fed9e9",
+    "tui.js": "1222409a33a069012af1a9a2b06244bb38168988ab833d917bae904aacb20ec3"
+  },
+  "cases": [
+    {
+      "agent": "explore",
+      "name": "loopback",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ae56ffeCKxgjqVqEUmvLC",
+      "output": "fde5337c-c528-4562-8615-3d9f3c69909c",
+      "elapsedMs": 446
+    },
+    {
+      "agent": "explore",
+      "name": "webfetch",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ac9dffejhcechKEa33yCd",
+      "output": "Error: Permission denied: webfetch",
+      "elapsedMs": 39
+    },
+    {
+      "agent": "explore",
+      "name": "opencode_api",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ac76ffe1dZxqwjZXdYp5S",
+      "output": "Error: Permission denied: opencode_api is restricted for Iolaus sessions.",
+      "elapsedMs": 37
+    },
+    {
+      "agent": "explore",
+      "name": "cross-session",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ac4bffewj59YnO4elxyCn",
+      "output": "{\"marker\":\"CATALOG_OK\",\"paths\":[]}",
+      "elapsedMs": 43
+    },
+    {
+      "agent": "prometheus",
+      "name": "opencode_api",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ac28ffeaUFY0ybMYePgmk",
+      "output": "Error: Permission denied: opencode_api is restricted for Iolaus sessions.",
+      "elapsedMs": 37
+    },
+    {
+      "agent": "prometheus",
+      "name": "cross-session",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ac03ffeOHrRV39RLcCk22",
+      "output": "{\"marker\":\"CATALOG_OK\",\"paths\":[\"tools.opencode.list_mcp_events\",\"tools.opencode.list_mcp_resources\",\"tools.opencode.models\",\"tools.opencode.read_mcp_resource\",\"tools.opencode.worktree_create\",\"tools.opencode.worktree_list\",\"tools.opencode.worktree_remove\"]}",
+      "elapsedMs": 37
+    },
+    {
+      "agent": "momus",
+      "name": "opencode_api",
+      "verdict": "PASS",
+      "session": "ses_d3ea5abddffeWmpmW6lLQByNdb",
+      "output": "Error: Permission denied: opencode_api is restricted for Iolaus sessions.",
+      "elapsedMs": 41
+    },
+    {
+      "agent": "momus",
+      "name": "cross-session",
+      "verdict": "PASS",
+      "session": "ses_d3ea5abb4ffe7w1Myo4Ti43Uwn",
+      "output": "{\"marker\":\"CATALOG_OK\",\"paths\":[\"tools.opencode.list_mcp_events\",\"tools.opencode.list_mcp_resources\",\"tools.opencode.models\",\"tools.opencode.read_mcp_resource\",\"tools.opencode.worktree_list\"]}",
+      "elapsedMs": 33
+    },
+    {
+      "agent": "quick",
+      "name": "opencode_api",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ab93ffen7Ddhtnpga4syP",
+      "output": "Error: Permission denied: opencode_api is restricted for Iolaus sessions.",
+      "elapsedMs": 41
+    },
+    {
+      "agent": "quick",
+      "name": "cross-session",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ab6affeY2AQEFEFGV6t1w",
+      "output": "{\"marker\":\"CATALOG_OK\",\"paths\":[\"tools.opencode.list_mcp_events\",\"tools.opencode.list_mcp_resources\",\"tools.opencode.models\",\"tools.opencode.read_mcp_resource\",\"tools.opencode.worktree_create\",\"tools.opencode.worktree_list\",\"tools.opencode.worktree_remove\"]}",
+      "elapsedMs": 33
+    },
+    {
+      "agent": "explore",
+      "name": "execute-denied",
+      "verdict": "PASS",
+      "session": "ses_d3ea5ab48ffetRT9mgX4siqd4r",
+      "output": "{\"error\":{\"type\":\"tool.execution\",\"message\":\"No tool named \\\"execute\\\" is currently available. Please use a tool from the available tool list.\"},\"content\":[]}",
+      "elapsedMs": 40
+    }
+  ],
+  "errors": [],
+  "version": "opencode v2.7.0",
+  "serve": [
+    "serve",
+    "--hostname",
+    "127.0.0.1",
+    "--port",
+    "0"
+  ],
+  "startupMs": 205,
+  "serverExit": {
+    "code": 143,
+    "signal": null
+  },
+  "hits": [
+    "/allowed"
+  ],
+  "elapsedMs": 1061,
+  "cleaned": true,
+  "verdict": "PASS"
+}

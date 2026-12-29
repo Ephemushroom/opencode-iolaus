@@ -28,6 +28,7 @@ import { MUTATION_TOOLS } from "../config/verification"
 type Trace = (event: string, data?: Record<string, unknown>) => void
 
 export interface RoleHost {
+  readonly hasBlockingShell?: (sessionID: string, shellID: string) => boolean
   readonly beforePlan?: (sessionID: string) => Effect.Effect<void>
   readonly projectConflict?: (paths: string[], sessionID: string) => boolean
   readonly resolveRepositories?: DagControllerOptions["resolveRepositories"]
@@ -196,6 +197,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
     }))
 
     const runtime = createGoalRuntime({
+      hasBlockingShell: host.hasBlockingShell,
       read: (sessionID) => readGoal(state, sessionID),
       save: (goal) => saveGoal(state, goal),
       isGoalSession: (sessionID) => isGoalSession(sessionID),

@@ -39,8 +39,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   tests, builds, published files and install scripts. Live Home Repo reference support is independent of that archive.
 - Preserve native agents and the user's default agent/model. Iolaus agent ids are the bare lane names (`sisyphus`,
   `oracle`, `quick`, `deep-high`) with title-cased display names; the only host agent Iolaus replaces is `explore`
-  (registration resets its rules and marks it `iolaus.agent.replaced`). Any other id that already exists is left alone.
-  Commands are `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work` and `/wiki`; the old `/iolaus-*` forms are not recognised.
+  (keep the host's restricted list including `execute`, then append Iolaus denials). Any other id that already exists is left alone.
+  Commands include `/ultrawork`, `/hyperplan`, `/team`, `/goal`, `/start-work`, `/project` and `/wiki`.
 - Global config lives in `IOLAUS_HOME/iolaus.json` (default `~/.iolaus/iolaus.json`); project files never grant
   or override global fields, and legacy user/project config files and inline plugin options are ignored. Project layer `<project>/.iolaus`
   owns QA `evidence/` and default hidden plans. `src/config/plan-root.ts` selects the only active plan root:
@@ -230,8 +230,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   stop changing; `busy` reads the same subtree without waiting; `stop` interrupts each
   generation deepest first and the session last, because the host leaves children running
   when their parent is interrupted. The native runner's `finish` and `cancel` and the
-  subagent observer use it. Background shells are not followed. Unit coverage:
-  `tests/background-subagents.test.ts`.
+  subagent observer use it. On 2.7, wait for tracked non-persistent work and report delivery outside the idle hook.
+  For lifecycle, Code Mode access or project ID changes read `docs/opencode-270.md` and exercise both 2.7 QA drivers.
 - `src/dag/observe.ts` records native `subagent` calls without changing them. The
   `execute.before` hook (registered after the role guard, so refused calls are not
   recorded) appends a node to an owner-scoped observed batch
@@ -770,7 +770,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   loop. No timer drives continuation: the hook runs when the host would
   let the session go idle with nothing pending, and input it admits continues the same
   execution. The loop waits for the session's own running subagent, image, Code Mode,
-  and video jobs (`iolaus.goal.waiting`), not for descendant jobs or background shells.
+  and video jobs, plus known non-persistent shells (`iolaus.goal.waiting`), not for descendant jobs.
   The job's live report wakes the owner and the tool calls from before the wait still count. `/goal` takes the
   host's `pause`/`resume`/`clear` words as well as an objective (a resume starts a fresh
   continuation budget). Iolaus's `/goal` replaces the host's `opencode.goal` command of the

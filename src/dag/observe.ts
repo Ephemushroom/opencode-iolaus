@@ -1,8 +1,8 @@
-import { Cause, Effect, Stream, type Scope } from "effect"
+import { Cause, Effect, Fiber, Stream, type Scope } from "effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { DagController } from "./controller"
 import { assistantText } from "./runner"
-import { createQuiescence } from "./quiesce"
+import { createQuiescence, type BackgroundWork } from "./quiesce"
 import { asRecord } from "../shared/record"
 
 type Trace = (event: string, data?: Record<string, unknown>) => void
@@ -68,10 +68,20 @@ interface Child {
  * The tool returns at once, so a node settles from its child session: when the child
  * and the subagents below it are idle, and again each time a settled child runs anew.
  */
-export function registerSubagentObserver(ctx: Context, controller: DagController, trace: Trace): Effect.Effect<void, never, Scope.Scope> {
+export function registerSubagentObserver(ctx: Context, controller: DagController, trace: Trace, work?: BackgroundWork): Effect.Effect<void, never, Scope.Scope> {
   return Effect.gen(function* () {
     const calls = new Map<string, Call>()
-    const quiescence = createQuiescence(ctx.session)
+    const quiescence = createQuiescence(ctx.session, work)
+    const turns = new Map<string, symbol>()
+    const settling = new Map<string, Fiber.Fiber<void>>()
+    const advance = (id: string) => Effect.gen(function* () {
+      const token = Symbol()
+      turns.set(id, token)
+      const previous = settling.get(id)
+      settling.delete(id)
+      if (previous) yield* Fiber.interrupt(previous)
+      return token
+    })
     const children = new Map<string, Child>()
     const safe = (what: string) => <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.asVoid,
       Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.subagent.observe-failed", { what, cause: Cause.pretty(cause).slice(0, 500) }))))
@@ -106,6 +116,7 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       return user?.id
     })
     const attach = (call: Call, sessionID: string, known?: Record<string, unknown>) => Effect.gen(function* () {
+      yield* advance(sessionID)
       call.sessionID = sessionID
       children.set(sessionID, { runID: call.runID, nodeID: call.nodeID, owner: call.owner })
       // An agent without a pinned model announces its session before the model is resolved; read it back.
@@ -160,7 +171,7 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       else if (outcome.status && outcome.status !== "running") yield* controller.observed(call.runID, call.nodeID, { status: outcome.status === "interrupted" ? "interrupted" : "failed", error: outcome.text || `subagent ${outcome.status}` })
     }).pipe(safe("after")))
 
-    const settle = (sessionID: string, type: string, failure?: string) => Effect.gen(function* () {
+    const settle = (sessionID: string, type: string, turn: symbol, failure?: string) => Effect.gen(function* () {
       // A call the host refused before running it (unknown tool, depth limit) reaches no execute.after; it ends with its caller's turn.
       for (const [id, call] of calls) {
         if (call.caller !== sessionID || call.sessionID !== undefined) continue
@@ -168,11 +179,14 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
         yield* controller.observed(call.runID, call.nodeID, { status: "failed", error: "The host did not run this subagent call" })
       }
       const child = children.get(sessionID)
-      if (!child) return
+      if (!child || turns.get(sessionID) !== turn) return
       if (type === "session.execution.succeeded") {
         // A child that left subagents running reports again when they wake it; until then its answer is not final.
-        yield* quiescence.settle(sessionID).pipe(Effect.catchCause((cause) => Effect.sync(() => trace("iolaus.subagent.observe-failed", { what: "quiesce", cause: Cause.pretty(cause).slice(0, 500) }))))
-        const messages = (yield* ctx.session.context({ sessionID: sessionID as never })) as readonly unknown[]
+        const messages = yield* quiescence.settle(sessionID).pipe(
+          Effect.andThen(() => ctx.session.context({ sessionID: sessionID as never })),
+          Effect.orElseSucceed(() => undefined))
+        if (turns.get(sessionID) !== turn || children.get(sessionID) !== child) return
+        if (!messages) return yield* controller.observed(child.runID, child.nodeID, { status: "interrupted", error: "Cannot confirm the subagent's final report" })
         const model = modelOf((asRecord([...messages].reverse().find((message) => (asRecord(message) ?? {}).type === "assistant")) ?? {}).model)
         yield* controller.observed(child.runID, child.nodeID, { status: "completed", text: assistantText(messages), ...(model ? { model } : {}) })
       } else yield* controller.observed(child.runID, child.nodeID, type === "session.execution.interrupted" ? { status: "interrupted", error: "The subagent session was interrupted" } : { status: "failed", error: failure ?? "The subagent session failed" })
@@ -191,10 +205,17 @@ export function registerSubagentObserver(ctx: Context, controller: DagController
       if (event.type === "session.execution.started") {
         // A settled child that runs again (its own background work woke it, or someone prompted it) has a newer answer coming.
         const child = children.get(sessionID)
-        return child ? controller.observed(child.runID, child.nodeID, { status: "running", woke: true }).pipe(safe("woke")) : Effect.void
+        return child ? Effect.andThen(advance(sessionID), controller.observed(child.runID, child.nodeID, { status: "running", woke: true })).pipe(safe("woke")) : Effect.void
       }
       if (event.type === "session.execution.succeeded" || event.type === "session.execution.failed" || event.type === "session.execution.interrupted") {
-        return Effect.forkScoped(settle(sessionID, event.type, subagentFailure(data)).pipe(safe("settle"))).pipe(Effect.asVoid)
+        return Effect.gen(function* () {
+          const child = children.has(sessionID)
+          const turn = child ? yield* advance(sessionID) : Symbol()
+          const task = settle(sessionID, event.type, turn, subagentFailure(data)).pipe(safe("settle"),
+            Effect.ensuring(Effect.sync(() => { if (turns.get(sessionID) === turn) settling.delete(sessionID) })))
+          const fiber = yield* Effect.forkScoped(task)
+          if (child && turns.get(sessionID) === turn) settling.set(sessionID, fiber)
+        })
       }
       return Effect.void
     }).pipe(safe("events")))

@@ -1,0 +1,6 @@
+*/**
+!baseline/receipt.json
+!permissions/summary.json
+!join/receipt.json
+!projects/receipt.json
+!tui-homerepo/receipt.json

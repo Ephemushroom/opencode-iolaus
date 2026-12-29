@@ -203,7 +203,10 @@ const TSC_BIN = join(root, "node_modules", ".bin", "tsc")
 // IOLAUS_QA_ONLY=native,cross-session,fanin. No create prompt; prompt attempts only name a nonexistent session.
 const sessionProbe = (native) => `
   const paths = search({ namespace: "opencode", limit: 100 }).items.map(i => i.path)
-  const result = { paths, keys: Object.keys(tools.opencode?.session ?? {}) }
+  const result = { paths, keys: [] }
+  // 2.7 removes an entirely denied namespace from the proxy. Optional
+  // chaining still invokes its getter. Keep probing both calls below.
+  if (paths.some(path => path.startsWith("tools.opencode.session."))) result.keys = Object.keys(tools.opencode.session)
   try { result.created = (await tools.opencode.session.create({ title: "Empty QA control" })).sessionID }
   catch (e) { result.createError = String(e) }
   ${native ? "" : `try { result.delivered = await tools.opencode.session.prompt({ sessionID: "ses_nonexistentqa", text: "QA" }) }

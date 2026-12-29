@@ -361,6 +361,7 @@ test("worktree continuation cannot recreate a missing checkout or switch a sessi
   let location = f.repo
   const native = createOpenCodeDagRunner({ location: { directory: f.repo }, experimental: { generate: {} }, session: {
     create: () => Effect.succeed({ id: "ses_work" }), wait: () => Effect.void,
+    list: () => Effect.succeed({ data: [], cursor: {} }),
     get: () => Effect.succeed({ agent: "quick", metadata: { iolaus_execution_token: switches.length ? "next" : "first" }, location: { directory: location }, outcome: "failed", model: { providerID: "test", id: "model" } }),
     switchModel: () => Effect.sync(() => { switches.push("switch") }), update: () => Effect.void,
     prompt: ({ text }: { text: string }) => Effect.sync(() => { prompts.push(text) }),

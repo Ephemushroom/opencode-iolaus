@@ -89,8 +89,8 @@ export function registerAgents(
           }
           return
         }
-        // The host's explore rules would otherwise stay ahead of ours; start from the host's default rule list.
-        if (takeover) agent.permissions.splice(0, agent.permissions.length, ...Agent.Info.default(Agent.ID.make(id)).permissions)
+        // 2.7 Explore already allows execute inside its deny-by-default list.
+        // Keep that list and any narrower execute/webfetch rules on takeover.
         agent.name = Agent.Name.make(displayName(name))
         agent.description = AGENT_DESCRIPTIONS[name]
         agent.mode = PRIMARY_AGENTS.has(name) ? "primary" : "subagent"

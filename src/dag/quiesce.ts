@@ -18,12 +18,41 @@ const executing = (info: Info) => millis(info.time.busy) > millis(info.time.idle
 
 const stamp = (tree: readonly Info[]) => tree.map((info) => `${info.id}:${millis(info.time.busy)}:${millis(info.time.idle)}`).sort().join(",")
 
+export interface BackgroundWork {
+  pending(sessionID: string): readonly string[]
+  wait(sessionID: string): Effect.Effect<void>
+}
+
+// This is a projection of current waits, not a new DAG status or a durable
+// completion proof. Multiple observers may be draining the same execution.
+export function settlingWork(background: BackgroundWork) {
+  const waiting = new Map<string, number>()
+  return {
+    pending: (id: string) => background.pending(id),
+    wait(id: string) {
+      return Effect.suspend(() => {
+        if (!background.pending(id).length) return Effect.void
+        waiting.set(id, (waiting.get(id) ?? 0) + 1)
+        return background.wait(id).pipe(Effect.ensuring(Effect.sync(() => {
+          const count = waiting.get(id)! - 1
+          if (count) waiting.set(id, count)
+          else waiting.delete(id)
+        })))
+      })
+    },
+    reasons(id: string) {
+      return waiting.has(id) ? [...new Set(background.pending(id))] : []
+    },
+  }
+}
+
 /**
  * A host subagent always runs in the background: its parent goes idle while it works and is woken by its report.
  * So "the session is idle" no longer means "the session is done". These helpers read a session together with the
- * subagent sessions below it. Background shells are not followed: one that never exits would never settle.
+ * subagent sessions below it. The 2.7 host can defer a successful report after publishing
+ * the execution's idle event, so also drain tracked jobs and re-check the resulting turn.
  */
-export function createQuiescence(session: SessionApi) {
+export function createQuiescence(session: SessionApi, work?: BackgroundWork) {
   const children = (parentID: string) => Effect.gen(function* () {
     const found: Info[] = []
     let cursor: Page["cursor"]["next"] = undefined
@@ -51,21 +80,26 @@ export function createQuiescence(session: SessionApi) {
 
   return {
     /** Whether a subagent below the session is executing right now. Does not wait. */
-    busy: (sessionID: string) => levels(sessionID).pipe(Effect.map((tree) => tree.flat().some(executing))),
+    busy: (sessionID: string) => levels(sessionID).pipe(Effect.map((tree) => Boolean(work?.pending(sessionID).length) || tree.flat().some(info => executing(info) || !!work?.pending(info.id).length))),
 
     /**
-     * Resolves once the session and every subagent below it are idle and nothing ran in between. A child's report
-     * is admitted to its parent before the child's own wait returns, so waiting on the children and then on the
-     * session again sees the turn that report starts.
+     * Re-read the parent after the job/report boundary. Never hold the host's own
+     * idle hook: doing so prevents the notification turn that resolves the wait.
      */
     settle: (sessionID: string) => Effect.gen(function* () {
       for (;;) {
         yield* session.wait({ sessionID: sessionID as never })
+        if (work?.pending(sessionID).length) {
+          yield* work.wait(sessionID)
+          continue
+        }
         const before = (yield* levels(sessionID)).flat()
-        if (!before.length) return
-        yield* idle(before)
+        if (!before.length && !work?.pending(sessionID).length) return
+        yield* idle(before.filter(executing))
+        if (work) for (const info of before) if (work.pending(info.id).length) yield* work.wait(info.id)
         yield* session.wait({ sessionID: sessionID as never })
-        if (stamp(before) === stamp((yield* levels(sessionID)).flat())) return
+        const after = (yield* levels(sessionID)).flat()
+        if (!work?.pending(sessionID).length && !after.some(info => executing(info) || !!work?.pending(info.id).length) && stamp(before) === stamp(after)) return
       }
     }),
 

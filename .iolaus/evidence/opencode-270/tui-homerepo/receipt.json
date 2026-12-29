@@ -1,0 +1,80 @@
+{
+  "verdict": "PASS",
+  "version": "opencode v2.7.0",
+  "themeMode": "dark",
+  "pluginSha256": "46da5f2f0466bc08d1e6de77ee429203ef5f1503606c92b07ebfa2367508326b",
+  "tuiSha256": "1222409a33a069012af1a9a2b06244bb38168988ab833d917bae904aacb20ec3",
+  "buildSha256": {
+    "index.js": "46da5f2f0466bc08d1e6de77ee429203ef5f1503606c92b07ebfa2367508326b",
+    "tui.js": "1222409a33a069012af1a9a2b06244bb38168988ab833d917bae904aacb20ec3",
+    "prompts.js": "50fd47623fde4b661b191fafc7d47a621589f538ef5e241004d05bb741fed9e9"
+  },
+  "results": [
+    {
+      "name": "Worktrees follows Projects and its summary at the bottom of sidebar navigation",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Branches navigable while status is blocked, selection retained on completion",
+      "verdict": "PASS",
+      "previewMs": 121
+    },
+    {
+      "name": "Compact list and full inspector distinguish root, production, assignments, status and history",
+      "verdict": "PASS",
+      "themeMode": "dark"
+    },
+    {
+      "name": "Detail toggle, legend, Esc, and narrow/wide resize retain selected checkout",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Explicit refresh retains current rows and updates Git status in place",
+      "verdict": "PASS"
+    },
+    {
+      "name": "HomeRepoDialog unbinds stale binding in iolaus.db without touching Git",
+      "verdict": "PASS"
+    },
+    {
+      "name": "@root and the bold branch sit together after switching back to production",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Worktrees distinguishes a stale verified baseline from the local comparison",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Filter cycling and Escape close restore session cleanly",
+      "verdict": "PASS"
+    },
+    {
+      "name": "NodeDetails displays Base provenance (origin/main + short OID)",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Single-repo workspace hides sidebar entry and shows calm empty dialog",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Fresh Home Repo shows Worktrees before any Flow exists",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Create project, cancel and confirm close without losing selection",
+      "verdict": "PASS"
+    },
+    {
+      "name": "Projects sidebar, palette, join, unfocus, leave and narrow details",
+      "verdict": "PASS"
+    }
+  ],
+  "changedHostFiles": [],
+  "cleanup": {
+    "sandboxRemoved": true,
+    "mockClosed": true,
+    "hostConfigUnchanged": true,
+    "processesStopped": true
+  },
+  "mockErrors": []
+}

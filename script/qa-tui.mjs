@@ -484,7 +484,14 @@ try {
   assert.doesNotMatch(strip(screens.narrowStatus), SIDEBAR_HEADER, "narrow layout must hide the sidebar")
   assert.match(strip(screens.narrowStatus), GATE_STATUS, "composer status must appear when the host hides the sidebar")
    assertC2(screens.narrowStatus, readFileSync(join(evidence, "03-narrow-composer-status.ansi"), "utf8"), "plan-review: IOLAUS_TUI_TASK")
-  keys("-l", "nrw"); await sleep(300)
+  // Native gate forms can own the composer on 2.7. Dismiss the form (not
+  // the gate) and prove the draft exists before testing dialog restoration.
+  if (/Flow gate ·[\s\S]*esc dismiss/i.test(screens.narrowStatus)) {
+    keys("Escape")
+    await sleep(300)
+  }
+  keys("-l", "nrw")
+  await waitForScreen("03-narrow-draft", /nrw/)
   const statusLines = capture("03-narrow-before-click").split("\n")
   const statusRow = statusLines.findIndex((line) => COMPOSER_STATUS.test(line))
   assert.ok(statusRow >= 0, "composer status row missing")

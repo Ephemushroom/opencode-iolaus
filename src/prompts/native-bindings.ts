@@ -49,6 +49,7 @@ export function capabilityContract(c: PromptCapabilities, runs: RunGuidance = {}
   if (tools.has("read")) lines.push("Native read supports images and PDFs, and audio or video on models that accept them.")
   if (access === "media") return wrap(lines)
   if (tools.has("execute")) {
+    lines.push("For permitted public web reads, use fetch(url) inside execute when available. Respect URL permissions; never use internal opencode:// routes.")
     lines.push("Discover Code Mode tools through execute before use. Batch independent reads and return only relevant evidence and failures. Use tools.ast_grep.search for code structure when listed; confirm actual callers. Use MCP and repository tools only when listed, not from memory.")
     if (tools.has("grep")) lines.push("Use native grep for text, not command-line substitutes.")
     if (access === "standard" && ["patch", "edit", "write"].some(tool => tools.has(tool))) lines.push("Preview structural rewrites before applying authorized edits; verify renames by compilation.")

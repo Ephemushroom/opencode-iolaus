@@ -267,11 +267,19 @@ function projectTeamView(view: TeamView): TeamView {
 }
 
 export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session">, controller: DagController, host?: HostPromptObserver, homeRepo?: HomeRepoViewOptions, team?: (sessionID: string) => TeamView | undefined,
-  projects?: (request: ProjectRequest) => Effect.Effect<ProjectView>) {
+  projects?: (request: ProjectRequest) => Effect.Effect<ProjectView>, settling?: (sessionID: string) => readonly string[]) {
   const home = homeRepo ?? { homeRoot: ".", enabled: false }
+  const activity = <T extends DagView | DagListView>(view: T): T => {
+    if (settling) for (const run of view.runs) for (const node of run.nodes) {
+      if (node.status !== "running" || !node.sessionID || node.question || node.hostPrompts?.length) continue
+      const reasons = settling(node.sessionID)
+      if (reasons.length) node.settling = [...reasons]
+    }
+    return view
+  }
   return ctx.rpc.register(IOLAUS_DAG_RPC, {
     projects: request => projects ? projects(request) : Effect.succeed({ items: [], writable: false, error: "Projects unavailable" }),
-    snapshot: ({ sessionID, runID }) => dagView(controller, sessionID, host, runID, homeRepo),
+    snapshot: ({ sessionID, runID }) => Effect.map(dagView(controller, sessionID, host, runID, homeRepo), activity),
     detail: ({ sessionID, runID }) => Effect.gen(function* () {
       const run = yield* controller.viewRun(runID, sessionID)
       const timelines = new Map<string, NonNullable<NodeView["timeline"]>>()
@@ -292,9 +300,9 @@ export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session"
         const events = timelines.get(node.id)
         if (events) node.timeline = events
       }
-      return view
+      return activity(view)
     }),
-    list: ({ sessionID, cursor }) => dagListView(controller, sessionID, cursor, homeRepo),
+    list: ({ sessionID, cursor }) => Effect.map(dagListView(controller, sessionID, cursor, homeRepo), activity),
     team: ({ sessionID }) => Effect.sync(() => {
       const view = team?.(sessionID)
       return view ? { team: projectTeamView(view) } : {}
@@ -339,6 +347,7 @@ export function registerDagRpc(ctx: Pick<Context, "rpc" | "location" | "session"
         : act
       return guarded.pipe(
         Effect.flatMap(() => dagView(controller, input.sessionID, host, undefined, homeRepo)),
+        Effect.map(activity),
         Effect.catch((error) => {
           const reason = error.message
           const code = /^([a-z_]+):/.exec(reason)?.[1] ?? "invalid_action"

@@ -24,7 +24,7 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 
 ### 环境要求
 
-- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（开发和实机验证基线为 `2.6.6`；TUI 同时支持 `opencode-native` 预览宿主）
+- **OpenCode 2**：`@opencode/plugin` `^2.4.3`（开发和实机验证基线为 `2.7.0`；使用[后台结算和 Code Mode 权限能力](docs/opencode-270.md)请使用 2.7 宿主）
 - **运行时 Peer 依赖**：`effect` `4.1.0`、`@opentui/core` `>=0.9.9`、`@opentui/solid` `>=0.9.9`
 
 ### 在 OpenCode 中安装

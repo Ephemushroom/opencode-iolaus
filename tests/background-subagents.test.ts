@@ -8,7 +8,8 @@ import { Session } from "@opencode/schema/session"
 import { SessionStateStore } from "../src/state/database"
 import { createDagController } from "../src/dag/controller"
 import { registerSubagentObserver } from "../src/dag/observe"
-import { createQuiescence } from "../src/dag/quiesce"
+import { createQuiescence, settlingWork } from "../src/dag/quiesce"
+import { nodeDetailStatusLabel, nodeStatusLabel } from "../src/tui/view"
 import { createOpenCodeDagRunner, runnerFromPromise } from "../src/dag/runner"
 import { createGoalRuntime, readGoal, saveGoal, setGoal } from "../src/roles/goal"
 
@@ -71,6 +72,50 @@ test("stopping a session stops its subagents first, deepest first, and the sessi
   await Effect.runPromise(createQuiescence(h.session as never).stop("node"))
   expect(h.order.slice(0, 3)).toEqual(["grandchild", "child", "node"])
   expect(await Effect.runPromise(createQuiescence(h.session as never).busy("node"))).toBe(false)
+})
+
+test("a pending background report fences recovery and waits for its wake, with a transient settling projection", async () => {
+  const h = host()
+  h.add("node"); h.start("node"); h.end("node")
+  const release = Promise.withResolvers<void>(), waiting = Promise.withResolvers<void>()
+  let pending = true, answer = "interim", result: unknown
+  const work = settlingWork({ pending: () => pending ? ["shell", "shell"] : [],
+    wait: () => Effect.promise(async () => { waiting.resolve(); await release.promise }) })
+  const runner = createOpenCodeDagRunner({location:{directory:"/p"}, session:{ ...h.session,
+    get:()=>Effect.succeed({outcome:"succeeded"}), context:()=>Effect.succeed([{type:"user"},{type:"assistant",content:[{type:"text",text:answer}]}]) }} as never, undefined, {work})
+  const done = Effect.runPromise(runner.reattach({sessionID:"node",nodeID:"a",attempt:1})).then(value=>{result=value})
+  await waiting.promise
+  const summary = {status:"running",settling:work.reasons("node")}
+  expect(nodeStatusLabel(summary)).toBe("Settling")
+  expect(nodeDetailStatusLabel(summary)).toBe("Settling · shell")
+  expect(await Effect.runPromise(createQuiescence(h.session as never, work).busy("node"))).toBe(true)
+  h.start("node"); pending = false; release.resolve()
+  await tick(); expect(result).toBeUndefined()
+  answer = "final"; h.end("node"); await done
+  expect(result).toEqual({payload:{text:"final"}})
+  expect(work.reasons("node")).toEqual([])
+})
+
+test("unchanged idle children require no redundant waits after Join", async () => {
+  const h = host(), calls: string[] = []
+  h.add("node")
+  for (let i = 0; i < 10; i++) { h.add(`child${i}`, "node"); h.start(`child${i}`); h.end(`child${i}`) }
+  await Effect.runPromise(createQuiescence({...h.session,wait:({sessionID}:{sessionID:string})=>Effect.sync(()=>{calls.push(sessionID)})} as never).settle("node"))
+  expect(calls).toEqual(["node","node"])
+})
+
+test("reattach refuses a compacted unfinished shell, never resends, then accepts a confirmed report", async () => {
+  const h = host()
+  h.add("worker")
+  const messages: unknown[] = [{type:"user",id:"first"}, {type:"compaction",status:"completed",metadata:{background:[
+    {kind:"shell",sessionID:"worker",shellID:"check"}]}}, {type:"assistant",content:[{type:"text",text:"interim"}]}]
+  const runner = createOpenCodeDagRunner({location:{directory:"/p"}, session:{ ...h.session,
+    get:()=>Effect.succeed({outcome:"succeeded"}), context:()=>Effect.succeed(messages), prompt:()=>{throw new Error("unexpected replay")} }} as never,
+    undefined, {work:{pending:()=>[],wait:()=>Effect.void}})
+  const ref = {sessionID:"worker",nodeID:"a",attempt:1,turnMessageID:"first"}
+  await expect(Effect.runPromise(runner.reattach(ref))).rejects.toThrow("unconfirmed after recovery")
+  messages.push({type:"synthetic",metadata:{source:"shell",shellID:"check"}}, {type:"assistant",content:[{type:"text",text:"final"}]})
+  expect(await Effect.runPromise(runner.reattach(ref))).toEqual({payload:{text:"final"}})
 })
 
 test("the native runner returns a node's reply after its subagents reported, and cancels them with the node", async () => {
@@ -177,18 +222,21 @@ test("the goal loop waits for running subagents and counts the delegating turn's
   const owner = Session.ID.make("ses_owner")
   const dispatched: string[] = []
   const runtime = createGoalRuntime({
+    hasBlockingShell: (_, shell) => shell === "ordinary",
     read: (s) => readGoal(state, s), save: (g) => saveGoal(state, g), isGoalSession: () => Effect.succeed(true),
     dispatch: (s) => Effect.sync(() => { dispatched.push(s) }),
   })
   const idle = (background: NonNullable<Parameters<typeof runtime.idle>[1]>) => Effect.runPromise(runtime.idle(owner, background))
   setGoal(state, owner, "ship it")
+  await idle([{kind:"shell",sessionID:owner,shellID:"ordinary",command:"test"}])
+  expect(dispatched).toHaveLength(0)
   for (let round = 1; round <= 4; round++) {
     // A turn that delegated and went idle: the subagent is still running, so nothing continues yet.
     await Effect.runPromise(runtime.toolCalled(owner))
     await idle([{ kind: "subagent", sessionID: owner, childSessionID: Session.ID.make("ses_child"), agent: "explore", description: "scan" }])
     expect(dispatched).toHaveLength(round - 1)
     // Its report wakes the session; that turn only reads the report, but the delegating turn's call still counts.
-    await idle([])
+    await idle([{kind:"shell",sessionID:owner,shellID:"persistent",command:"server"}])
     expect(dispatched).toHaveLength(round)
   }
   expect(readGoal(state, owner)).toMatchObject({ status: "active", continuations: 4, stagnant: 0 })
