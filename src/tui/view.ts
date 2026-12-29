@@ -1339,28 +1339,13 @@ export function runSharedWorktree(run: Pick<DagViewRun, "nodes">) {
   return { reference: first.reference ? `@${first.reference}` : undefined, branch: first.branch || "worktree" }
 }
 
-export function runSharedWorktreeSet(run: Pick<DagViewRun, "nodes">) {
-  if (runSharedWorktree(run)) return undefined
-  const agents = run.nodes.filter(n => n.kind === "agent"), first = agents[0]
-  if (agents.length < 2 || !first.worktreeSet?.trim() || !agents.every(n => n.worktree && n.worktreeState !== "removed" && n.worktreeSet === first.worktreeSet)) return undefined
-  if (new Set(agents.map(n => n.reference).filter(Boolean)).size < 2 && new Set(agents.map(n => n.directory).filter(Boolean)).size < 2) return undefined
-  return { set: first.worktreeSet, count: agents.length, ...(first.branch && agents.every(n => n.branch === first.branch) ? { branch: first.branch } : {}) }
-}
-
 export function runWorktreeGroup(run: Pick<DagViewRun, "nodes">) {
-  const shared = runSharedWorktreeSet(run)
-  if (!shared) return
   const agents = run.nodes.filter(n => n.kind === "agent")
+  if (agents.length < 2 || agents.some(n => !n.worktree || n.worktreeState === "removed" || !n.reference?.trim())) return
   const refs = new Set(agents.map(n => n.reference))
-  const redundant = shared.branch === shared.set || shared.branch?.endsWith(`/${shared.set}`)
-  const text = redundant && !refs.has(undefined) && refs.size > 1 ? `${refs.size} repos` : shared.set
-  return { text, branch: shared.branch, summarized: text !== shared.set }
-}
-
-export function nodeWorktreeGroup(node: DagViewNode, run: Pick<DagViewRun, "nodes">) {
-  if (!node.worktreeSet || node.worktreeState === "removed") return
-  if (node.directory?.split(/[\\/]/).at(-1) === node.worktreeSet && runWorktreeGroup(run)?.summarized) return
-  return node.worktreeSet
+  if (refs.size < 2) return
+  const branch = agents[0].branch
+  return { text: `${refs.size} repos`, branch: branch && agents.every(n => n.branch === branch) ? branch : undefined }
 }
 
 export function runComposerWorktree(run: Pick<DagViewRun, "nodes">) {

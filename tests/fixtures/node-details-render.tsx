@@ -124,9 +124,7 @@ try {
     setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktree: true, worktreeSet: "release-train", createdFromRef: "origin/main", createdFromOid: "a1b2c3d" + "0".repeat(33),
       worktreeHydration: { provider: "worktrunk", status: "ok", files: 42, reflinked: 42 } }] }))
     await setup.flush()
-    assert.match(setup.captureCharFrame(), /Worktree set\s+▦\s+release-train/)
-    const setSpans = setup.captureSpans().lines.flatMap(line => line.spans).filter(s => /Worktree set|release-train/.test(s.text))
-    assert.ok(setSpans.length && setSpans.every(s => contrastRatio(s.fg, s.bg) >= 4.5))
+    assert.doesNotMatch(setup.captureCharFrame(), /Worktree set|\bSet\b|release-train/)
     assert.match(setup.captureCharFrame(), /Base\s+origin\/main @ a1b2c3d/)
     assert.match(setup.captureCharFrame(), /Hydrate\s+worktrunk · 42 files \(42 reflinked\)/)
     const hydrateSpan = setup.captureSpans().lines.flatMap((line) => line.spans).find((span) => span.text.includes("worktrunk"))!
@@ -139,8 +137,16 @@ try {
       { ...current(), ...grouped, reference: "web", directory: "/web-wt/release-train" },
     ] }))
     await setup.flush()
-    assert.match(setup.captureCharFrame(), /@web: \/web-wt\/release-train/)
+    assert.match(setup.captureCharFrame(), /Dir {7}@web: \/web-wt\/release-train/)
     assert.doesNotMatch(setup.captureCharFrame(), /Worktree set|\bSet\b/)
+    const singleRepo = { ...grouped, reference: "cloudflare", directory: "/cf-wt/release-train" }
+    setRun(value => ({ ...value, nodes: [
+      { ...parent, ...singleRepo }, { ...current(), ...singleRepo }, { ...parent, id: "third", ...singleRepo },
+    ] }))
+    await setup.flush()
+    assert.match(setup.captureCharFrame(), /Dir {7}@cloudflare: \/cf-wt\/release-train/)
+    assert.doesNotMatch(setup.captureCharFrame(), /Worktree set|\bSet\b/)
+    samples.push(`${nextMode} single repo ${nextWidth}\n${setup.captureCharFrame()}`)
     setRun(beforeGroup)
     setRun((value) => ({ ...value, nodes: [parent, { ...current(), worktreeHydration: { provider: "worktrunk", status: "partial", error: "approval needed" } }] }))
     await setup.flush()

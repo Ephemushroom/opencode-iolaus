@@ -98,9 +98,7 @@ import {
   runModelSummary,
   runReviewSummary,
   runSharedWorktree,
-  runSharedWorktreeSet,
   runWorktreeGroup,
-  nodeWorktreeGroup,
   runStatusColor,
   runStatusGlyph,
   settledCount,
@@ -721,23 +719,22 @@ test("shared worktrees hoist only matching locations across two or more agents",
   expect(runSharedWorktree({ nodes: [{ ...first, branch: "", reference: "" }, { ...second, branch: undefined, reference: undefined }] })).toEqual({ branch: "worktree", reference: undefined })
 })
 
-test("set hoisting requires multiple live member locations and preserves single-repo hoisting", () => {
+test("Flow counts distinct live repository references, independent of worktree set membership", () => {
   const a = node("a", "running", [], { worktree: true, branch: "fix/x", worktreeSet: "wave", reference: "api", directory: "/api" })
   const b = { ...a, id: "b", reference: "web", directory: "/web" }
-  const shared = (...nodes: typeof a[]) => runSharedWorktreeSet({ nodes })
-  expect(shared(a, b, node("g", "pending", [], { kind: "gate" }), node("j", "pending", [], { kind: "judge" }))).toEqual({ set: "wave", count: 2, branch: "fix/x" })
-  expect(shared(a, { ...b, branch: "fix/y" })).toEqual({ set: "wave", count: 2 })
+  const shared = (...nodes: typeof a[]) => runWorktreeGroup({ nodes })
+  expect(shared(a, b, node("g", "pending", [], { kind: "gate" }), node("j", "pending", [], { kind: "judge" }))).toEqual({ text: "2 repos", branch: "fix/x" })
+  expect(shared(a, { ...b, branch: "fix/y" })).toEqual({ text: "2 repos", branch: undefined })
+  expect(shared(a, { ...b, branch: undefined })?.branch).toBeUndefined()
   expect(shared(a, { ...a, directory: "/other" })).toBeUndefined()
   expect(shared(a)).toBeUndefined()
-  for (const patch of [{ worktreeState: "removed" as const }, { worktree: false }, { worktreeSet: "other" }, { worktreeSet: "" }]) expect(shared(a, { ...b, ...patch })).toBeUndefined()
+  for (const patch of [{ worktreeState: "removed" as const }, { worktree: false }, { reference: undefined }, { reference: "" }]) expect(shared(a, b, { ...b, id: "missing", ...patch })).toBeUndefined()
+  for (const worktreeSet of ["other", undefined]) expect(shared(a, { ...b, worktreeSet })).toEqual({ text: "2 repos", branch: "fix/x" })
   expect(nodeCardLocation(b)).toMatchObject({ reference: "@web" })
   const same = [a, b, { ...b, id: "third" }].map(n => ({ ...n, directory: `${n.directory}/wave`, branch: "feat/wave" }))
   expect(runWorktreeGroup({ nodes: same })).toMatchObject({ text: "2 repos", branch: "feat/wave" })
-  expect(nodeWorktreeGroup(same[0], { nodes: same })).toBeUndefined()
-  expect(nodeWorktreeGroup({ ...same[0], directory: "/api/other" }, { nodes: same })).toBe("wave")
-  expect(nodeWorktreeGroup(a, { nodes: [a, b] })).toBe("wave")
-  expect(runWorktreeGroup({ nodes: [a, b] })?.text).toBe("wave")
-  expect(runWorktreeGroup({ nodes: [a, same[1]] })).toEqual({ text: "wave", branch: undefined, summarized: false })
+  expect(shared(a, { ...a, id: "third" })).toBeUndefined()
+  expect(runSharedWorktree({ nodes: [a, { ...a, id: "third" }] })).toEqual({ reference: "@api", branch: "fix/x" })
 })
 
 test("A1-lite capsules have neutral fills and text, slate-blue icons and AA contrast", () => {

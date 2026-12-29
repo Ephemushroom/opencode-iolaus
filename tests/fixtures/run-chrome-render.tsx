@@ -97,8 +97,9 @@ try {
     setWidth(170); setMode(nextMode); setRun({ ...shared, nodes: ["web", "api"].map((reference, i) => ({ ...agent, reference, id: reference, worktreeSet: "rollout", branch: mixed && i ? "fix/override" : "fix/abc" })) })
     await setup.flush()
     const header = setup.captureCharFrame().split("\n")[2]
-    assert.ok(header.includes("▦ rollout") && header.includes("⎇ fix/abc") === !mixed && measure(header.trimEnd()) <= width())
-    for (const token of ["▦", "rollout", ...(mixed ? [] : ["⎇", "fix/abc"])]) {
+    assert.ok(header.includes("▦ 2 repos") && header.includes("⎇ fix/abc") === !mixed && measure(header.trimEnd()) <= width())
+    assert.doesNotMatch(header, /rollout|fix\/override/)
+    for (const token of ["▦", "2 repos", ...(mixed ? [] : ["⎇", "fix/abc"])]) {
       const span = setup.captureSpans().lines[2].spans.find(s => s.text.includes(token))!
       assert.ok(contrastRatio(span.fg, span.bg) >= 4.5)
     }

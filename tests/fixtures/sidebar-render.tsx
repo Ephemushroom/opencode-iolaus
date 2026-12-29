@@ -202,9 +202,10 @@ try {
   renderer.emit("capabilities", setRendererCapabilities(renderer, { multiplexer: "tmux" }))
   for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 44]) {
     setWidth(nextWidth); setMode(nextMode); setRuns([{ ...live, nodes: live.nodes.map(n => ({ ...n, reference: n.id, worktreeSet: "rollout" })) }]); await setup.flush()
-    const line = row("▦ rollout")
+    const line = row("▦ 5 repos")
+    assert.doesNotMatch(screen(), /rollout/)
     assert.ok(line >= 0 && measureEditText(screen().split("\n")[line].trimEnd(), { widthMethod: renderer.widthMethod }) <= nextWidth)
-    for (const token of ["▦", "rollout", "⎇", "fix/sidebar"]) {
+    for (const token of ["▦", "5 repos", "⎇", "fix/sidebar"]) {
       const span = setup.captureSpans().lines[line].spans.find(s => s.text.includes(token))!
       const contrast = contrastRatio(span.fg, span.bg); assert.ok(contrast >= 4.5); measurements.push({ nextMode, nextWidth, token, contrast })
     }

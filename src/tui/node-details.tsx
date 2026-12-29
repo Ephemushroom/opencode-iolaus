@@ -13,7 +13,7 @@ import {
   calibrateColor, calibratedTheme, capsuleColors, detailChipColors, detailMetaBackdrop, nodeDisplayParts, nodeDetailLocation,
   nodeDetailMetadata, nodeDetailStatusLabel, nodeLiveGlyph, nodeModelChain, nodeReceiptDisplay, nodeRelationsParts,
   nodeResult, nodeSessionReuseLabel, nodeStatusColor, nodeWorktreeProvenance, parseQuestionOptions, questionPhaseLabel, resultLabel,
-  nodeVcsLabel, nodeWorktreeGroup, nodeWorktreeHydrationSummary, worktreeTeal,
+  nodeVcsLabel, nodeWorktreeHydrationSummary,
   shortModelId, statusColor, toneColor, type DagViewNode, type DagViewRun, type DetailTab,
 } from "./view"
 
@@ -93,8 +93,7 @@ export function NodeDetails(props: {
         {(node) => {
           const resTabLabel = () => resultLabel(node().attempt, node().resultAttempt)
           const location = () => nodeDetailLocation(node(), run().directory ?? props.directory(), { narrow: layout().mode === "page" })
-          const group = createMemo(() => nodeWorktreeGroup(node(), run()))
-          const Label = (p: { children: string }) => <text width={group() ? 14 : 10} flexShrink={0}
+          const Label = (p: { children: string }) => <text width={10} flexShrink={0}
             fg={calibrateColor(theme().text.faint ?? theme().text.muted, metaTheme(), context.themeMode)}>{p.children}</text>
           return <>
             <box flexDirection="column" flexShrink={0}>
@@ -193,11 +192,6 @@ export function NodeDetails(props: {
                   <text flexGrow={1} flexShrink={1} fg={provenance().tone === "info"
                     ? metaTheme().text.feedback.info?.base ?? metaTheme().text.action.primary.base
                     : calibrateColor(theme().text.base, metaTheme(), context.themeMode)}>{provenance().text}</text>
-                </box>}</Show>
-                <Show when={group()}>{(set) => <box flexDirection="row">
-                  <Label>Worktree set</Label>
-                  <WorktreeIcon kind="layers" renderer={context.renderer} mode={context.themeMode} fg={worktreeTeal(metaTheme(), context.themeMode)} bg={metaBg()} />
-                  <text flexGrow={1} flexShrink={1} fg={metaTheme().text.base}>{set()}</text>
                 </box>}</Show>
                 <Show when={nodeVcsLabel(node())}>{(label) => <box flexDirection="row">
                   <Label>VCS</Label>
