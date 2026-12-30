@@ -38,28 +38,13 @@ function DagLauncher(props: { readonly context: Context }) {
   ] as const
   context.keymap.layer(() => ({
     mode: "global",
-    commands: [
-      { id: "iolaus.show", title: "Iolaus", group: "Panels", bind: false, palette: true, enabled: inSession,
-        run: async () => {
-          const route = context.ui.router.current()
-          if (route.type !== "session") return
-          const choice = await context.ui.dialog.select({
-            title: "Iolaus", placeholder: "Open a panel",
-            options: panels.map(({ id, title }) => ({ title, value: id, description: context.keymap.shortcuts(id).find(Boolean) })),
-          })
-          const active = context.ui.router.current()
-          if (!choice || active.type !== "session" || active.sessionID !== route.sessionID) return
-          await panels.find(panel => panel.id === choice)?.open(route.sessionID)
-        },
+    commands: panels.map(({ id, title, bind, open }) => ({
+      id, title, group: "Iolaus", bind, palette: true as const, enabled: inSession,
+      run: () => {
+        const route = context.ui.router.current()
+        if (route.type === "session") return open(route.sessionID)
       },
-      ...panels.map(({ id, title, bind, open }) => ({
-        id, title: `Iolaus: ${title}`, group: "Iolaus", bind, enabled: inSession,
-        run: () => {
-          const route = context.ui.router.current()
-          if (route.type === "session") return open(route.sessionID)
-        },
-      })),
-    ],
+    })),
   }))
   return null
 }

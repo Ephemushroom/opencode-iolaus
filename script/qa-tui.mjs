@@ -841,18 +841,30 @@ try {
   keys("Enter"); await waitForScreen("06-details-from-narrow-list", DIALOG)
   keys("Escape"); await sleep(200)
   tmux("resize-window", "-t", session, "-x", "160", "-y", "45"); await sleep(300)
-  const openPanel = async (item) => {
-    keys("C-p"); await sleep(200); keys("-l", "Iolaus"); await sleep(200)
+  // Inspect the unfiltered host palette: search results alone cannot prove grouping.
+  keys("C-p")
+  const palette = await waitForScreen("06-unfiltered", /Search commands/)
+  const header = palette.split("\n").find(line => line.includes("Search commands"))
+  const left = header.indexOf("Search commands"), right = header.lastIndexOf("esc") + 3
+  const group = ["Iolaus", "Flow details ctrl+x d", "All flows", "Team dashboard", "Projects", "Worktrees ctrl+x h"]
+  let visible = []
+  for (let i = 0; i < 45; i++) {
     screens.commands = capture("06-command-palette")
-    assert.doesNotMatch(screens.commands, /Iolaus[^\n]*: (show details|all flows|dashboard|workspace projects|worktrees|Team dashboard|Flow details|projects)/i)
-    keys("Enter")
-    const panels = await waitForScreen("06-iolaus-panels", /Team dashboard/)
-    for (const title of ["Flow details", "All flows", "Projects", "Worktrees"]) assert.ok(panels.includes(title), title)
-    if (!item) { keys("Escape"); await sleep(300); return }
-    keys("-l", item); await sleep(200); keys("Enter")
+    // Exclude the underlying sidebar, which may contain identical panel names.
+    const rows = screens.commands.split("\n").map(line => line.slice(left, right).trim().replace(/ +/g, " "))
+    const start = rows.indexOf("Iolaus")
+    if (start !== -1) visible = rows.slice(start, start + group.length)
+    if (visible.at(-1) === group.at(-1)) break
+    keys("Down", "Down", "Down"); await sleep(100)
   }
-  await openPanel()
-  assert.match(capture("06-picker-cancel"), /jkoar/)
+  assert.deepEqual(visible, group)
+  keys("Escape"); await sleep(300)
+  assert.match(capture("06-palette-cancel"), /jkoar/)
+  const openPanel = async item => {
+    keys("C-p"); await sleep(200); keys("-l", item)
+    await waitForScreen(`06-search-${item.replaceAll(" ", "-")}`, new RegExp(`${item} +Iolaus`))
+    keys("Enter")
+  }
   await openPanel("Flow details")
   screens.palette = await waitForScreen("06-list-from-palette", LIST)
   const listLines = screens.palette.split("\n")
@@ -872,7 +884,7 @@ try {
   keys("Escape"); await sleep(200)
   screens.afterPalette = capture("06-draft-after-palette")
   assert.match(screens.afterPalette, /jkoar/, "palette entry must also preserve the input draft")
-  await openPanel("Team")
+  await openPanel("Team dashboard")
   await waitForScreen("06-team-dashboard", /No team in this session/)
   keys("Escape"); await sleep(200)
   assert.match(capture("06-team-closed"), /jkoar/, "team dashboard must restore the draft")

@@ -484,9 +484,9 @@ exec "$QA_GIT" "$@"
   const fresh = pane().split("\n")
   assert.equal(fresh.findIndex(line => entry.test(line)), fresh.findIndex(line => /Focus +studio-models/.test(line)) + 1)
   const openPanel = async title => {
-    keys("C-p"); await delay(300); keys("Iolaus"); await delay(300); keys("Enter")
-    await projectScreen(text => text.includes("Team dashboard") && text.includes("Projects"), "Iolaus panel picker")
-    keys(title); await delay(200); keys("Enter")
+    keys("C-p"); await delay(300); keys(title)
+    await projectScreen(text => text.split("\n").some(line => line.includes(title) && line.includes("Iolaus")), `Native Iolaus command: ${title}`)
+    keys("Enter")
   }
   await openPanel("Worktrees")
   await projectScreen(text => /All \d+ +Warnings \d+ +Bound \d+/.test(text), "Worktrees from Iolaus")

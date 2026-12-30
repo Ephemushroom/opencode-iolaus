@@ -97,7 +97,7 @@ Iolaus selects [instructions for each request](docs/prompt-design.md) from the a
 
 ### `/team`: one goal across multiple waves
 
-Try `/team Investigate export latency read-only. Assign query and serialization analysis to two members, share findings and claim a follow-up review.` Open **Iolaus → Team dashboard** from the terminal command palette for the latest board, messages and linked Flows in this project and owner session. The sidebar’s **Team** row tracks tasks across waves while the team is active. A managed Flow’s **Team dashboard** button opens its own board with that wave selected, even for older teams.
+Try `/team Investigate export latency read-only. Assign query and serialization analysis to two members, share findings and claim a follow-up review.` Choose **Team dashboard** in the command palette’s **Iolaus** group for the latest board, messages and linked Flows in this project and owner session. The sidebar’s **Team** row tracks tasks across waves while the team is active. A managed Flow’s **Team dashboard** button opens its own board with that wave selected, even for older teams.
 
 Ask to share the checkout for read-only work. By default each member gets a fresh Git worktree per wave; verify the base first. Dependencies share reports, not files. Plan integration and final verification explicitly.
 
@@ -278,7 +278,7 @@ Install `"opencode-iolaus/tui"` in OpenCode's `plugins` list to enable the Flow 
 
 | Context | Key / Action | Behavior |
 | --- | --- | --- |
-| Session | `Ctrl+P` → `Iolaus` | Choose Flow details, All flows, Team dashboard, Projects or Worktrees |
+| Session | `Ctrl+P` | Open Flow details, All flows, Team dashboard, Projects or Worktrees directly in the **Iolaus** group |
 | Global / Sidebar | `<leader>d` | Opens active/actionable Flow details or the **All flows** list |
 | Global / Sidebar | `<leader>h` | Opens **Worktrees** (sidebar entry only when local references exist) |
 | Managed Flow | `g` or **Team dashboard** | Open the originating board. From a board, use **‹ Team** to return instead. |

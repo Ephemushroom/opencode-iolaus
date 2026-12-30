@@ -97,7 +97,7 @@ Iolaus 根据每次请求的实际模型、活动任务、角色、计划归属�
 
 ### `/team`：一个目标，多轮协作
 
-例如：`/team 只读排查导出超时。让两位成员分别检查查询和序列化，共享证据，再认领复核任务。` 在命令面板打开 **Iolaus → Team dashboard**，查看本项目当前会话最近一个团队的任务、消息和每轮 Flow。团队活跃时，侧栏 **Team** 显示跨轮次任务进度。也可以从某轮 Flow 打开所属团队的看板并定位该轮，即使后来又创建了新团队。
+例如：`/team 只读排查导出超时。让两位成员分别检查查询和序列化，共享证据，再认领复核任务。` 在命令面板的 **Iolaus** 分组中选择 **Team dashboard**，查看本项目当前会话最近一个团队的任务、消息和每轮 Flow。团队活跃时，侧栏 **Team** 显示跨轮次任务进度。也可以从某轮 Flow 打开所属团队的看板并定位该轮，即使后来又创建了新团队。
 
 只读调研可要求共享当前目录；写代码时默认每人每轮新建独立 worktree，先核对基线。任务依赖传递报告，不同步文件；集成与最终验证需明确安排。
 
@@ -279,7 +279,7 @@ await tools.flow.start({
 
 | 上下文 | 按键 / 操作 | 行为 |
 | --- | --- | --- |
-| 会话 | `Ctrl+P` → `Iolaus` | 选择 Flow details、All flows、Team dashboard、Projects 或 Worktrees |
+| 会话 | `Ctrl+P` | 在 **Iolaus** 分组中直接打开 Flow details、All flows、Team dashboard、Projects 或 Worktrees |
 | 全局 / 侧边栏 | `<leader>d` | 打开活跃或待处理的 Flow 详情，或打开 **All flows** 列表 |
 | 全局 / 侧边栏 | `<leader>h` | 打开 **Worktrees** 弹窗（仅有本地引用仓库时显示侧栏入口） |
 | 团队 Flow | `g` 或 **Team dashboard** | 打开本轮所属看板。从看板进入时改用 **‹ Team** 返回。 |
