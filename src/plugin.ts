@@ -267,6 +267,7 @@ export default Plugin.define({
     const workspace = projectHost(ctx, projects, controller, homeRepoSync, id => readRole(state, id),
       root => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("projectsChanged", { homeRoot: root })), Effect.ignore),
       dir => homeSource?.(dir)?.reference)
+    yield* ctx.session.hook("compaction", event => workspace.compacting(event.sessionID))
     yield* registerInternalApiGuard(ctx, id => !!readRole(state, id) || !!controller.sessionAssignment(id, true))
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)

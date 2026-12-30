@@ -55,3 +55,7 @@
 - 对于已放弃、已删除或经人工确认以 squash 等方式集成的临时工作树，可以显式输入 `/project exclude <id> <runID> <原因>` 将已结算的该轮运行排除在交付检查外，保留历史和原因。`/project include <id> <runID>` 恢复检查。两者均使已有验证记录失效；不删除文件或改写 Git。
 
 Agent 也可使用 Code Mode `tools.projects.inspect` 和 `tools.projects.manage`。只有原生顶层用户会话可以管理，所有入口共享同一服务和权限校验。项目运行态保存在 `IOLAUS_HOME/iolaus.db`，不会随 Markdown 跨设备复制。
+
+- `inspect` 的五种查询按当前工作区和读取权限返回结果，不要求最后一条消息来自用户。`writable` 不是任意写操作的授权。
+- `claim` / `release` 可以在同一用户任务的后台 Shell、子代理结果送达后继续。只认当前轮次中能与工具记录匹配的结果 ID，不从消息正文推断授权。自动压缩只沿用插件亲历并能核对的检查点；无凭据时保持只读。空闲后唤醒、切换目录、转发、Flow 通知或未知消息不能延续写权限。
+- `close`、`adopt` 等管理操作仍要求直接用户轮次。聊天中的 `/project` 命令还要匹配原始消息 ID，不重放历史命令。收到 `DIRECT_USER_TURN_REQUIRED` / `retryable: false` 时，保留已读结果，报告受阻的写入并等待用户输入，不要轮询。重复被拒的写入会触发工具错误。

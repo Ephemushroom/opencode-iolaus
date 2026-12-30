@@ -13,6 +13,7 @@ let directory: string, host: ReturnType<typeof projectHost>, projects: Workspace
 const allow = { action: "*", resource: "*", effect: "allow" }
 const sessions = new Map<string, any>()
 let user: { id: string, text: string, type: string, metadata?: object }
+let history: unknown[]
 function session(id: string, extra = {}) {
   sessions.set(id, { id, location: { directory }, agent: "sisyphus", time: {}, ...extra })
 }
@@ -23,9 +24,10 @@ beforeEach(() => {
   sessions.clear()
   session("a"); session("b"); session("child", { parentID: "a" })
   user = { id: "one", type: "user", text: "work" }
+  history = [user]
   const ctx = { location: { directory }, session: {
     get: ({sessionID}: {sessionID:string}) => Effect.succeed(sessions.get(sessionID)),
-    context: () => Effect.succeed([user]),
+    context: () => Effect.succeed(history),
   }, agent: { get: () => Effect.succeed({ data: { permissions: [allow] } }) } }
   host = projectHost(ctx as never, projects, {sessionAssignment: () => undefined} as never, undefined, () => undefined, () => Effect.void)
 })
@@ -61,6 +63,77 @@ test("direct delivered commands execute once; no replay on context refresh, forw
   for (const invalid of ["close", "new ../x", "new x title\n/project close x", "focus x extra", "join", "leave unrelated", "adopt x", "verify x"]) {
     expect(() => command("a", `/project ${invalid}`)).toThrow()
   }
+})
+
+const invoke = async (write: boolean, action: string, extra = {}) => (await Effect.runPromise(
+  host.tool(write).execute({ action, id: "studio" }, { agent: "sisyphus", sessionID: "a", ...extra } as never))).output
+const start = (name: string, metadata: object, input = {}) => ({ type: "assistant", content: [
+  { type: "tool", name, state: { status: "completed", input, metadata: { status: "running", ...metadata } } },
+] })
+const report = (source: string, metadata: object) => ({ type: "synthetic", id: `${source}-${history.length}`, metadata: { source, state: "completed", ...metadata } })
+
+test("only matched background reports continue writer coordination, including across a witnessed auto compaction", async () => {
+  await run("a", "new studio Studio")
+  history.push(start("shell", { shellID: "sh" }), report("shell", { shellID: "sh" }))
+  expect(await invoke(false, "status")).toMatchObject({ writable: true, joined: "studio" })
+  expect(await invoke(true, "release")).not.toHaveProperty("error")
+  expect(await invoke(true, "close")).toMatchObject({ code: "DIRECT_USER_TURN_REQUIRED", retryable: false })
+  const compact = { type: "compaction", id: "checkpoint", reason: "auto", status: "running" }
+  history.push(start("subagent", { sessionID: "child" }), compact)
+  await Effect.runPromise(host.compacting("a" as never))
+  history = [{ ...compact, status: "completed" }, report("subagent", { childID: "child" })]
+  expect(await invoke(false, "status")).toMatchObject({ writable: true, joined: "studio" })
+  expect(await invoke(true, "release")).not.toHaveProperty("error")
+  history.push(report("subagent", { childID: "child" }))
+  expect(await invoke(true, "release")).toHaveProperty("code", "DIRECT_USER_TURN_REQUIRED")
+  expect(projects.store.closed(directory, "studio")).toBe(false)
+})
+
+test("read-only tools remain usable across turn boundaries; repeated denied writes stop until fresh input", async () => {
+  await run("a", "new studio Studio")
+  for (const boundary of [ { type: "idle" }, { type: "location-switched" }, { ...user, metadata: { sessionOrigin: "forward" } },
+    { type: "synthetic", metadata: { iolaus_flow_notice: "event" } }, { type: "synthetic" }, report("shell", { shellID: "unknown" }),
+    { type: "compaction", id: "unseen", reason: "auto", status: "completed" } ]) {
+    history = [user, boundary, start("shell", { shellID: "sh" }), report("shell", { shellID: "sh" })]
+    for (const action of ["status", "delivery", "review", "integrate"]) {
+      expect(await invoke(false, action)).toMatchObject({ writable: false, items: [{ id: "studio" }], retryable: false })
+    }
+    expect(await invoke(true, "release")).toMatchObject({ code: "DIRECT_USER_TURN_REQUIRED", retryable: false })
+    await expect(invoke(true, "close")).rejects.toThrow(/DIRECT_USER_TURN_REQUIRED/)
+    await expect(invoke(true, "release")).rejects.toThrow(/DIRECT_USER_TURN_REQUIRED/)
+    history.push({ ...user, id: "fresh" })
+    expect(await invoke(true, "release")).not.toHaveProperty("error")
+  }
+  expect(await invoke(false, "status", { automation: true })).toMatchObject({ items: [], writable: false })
+  expect(await invoke(false, "status", { sessionID: "child" })).toMatchObject({ items: [], writable: false })
+  expect((await Effect.runPromise(host.request(command("a", "/project close studio"), "sisyphus", "one"))).error).toBeTruthy()
+  expect(projects.store.closed(directory, "studio")).toBe(false)
+})
+
+test("a caller dropping inspect metadata still gets a stop signal; direct input clears it", async () => {
+  await run("a", "new studio Studio")
+  history.push({ id: "notice", type: "synthetic", metadata: { iolaus_flow_notice: "wake" } })
+  await invoke(false, "status")
+  expect((await context("a")).system).toContain("Projects: DIRECT_USER_TURN_REQUIRED")
+  history.push({ ...user, id: "resume" })
+  expect((await context("a")).system).not.toContain("Projects: DIRECT_USER_TURN_REQUIRED")
+  expect(await invoke(false, "status")).toMatchObject({ writable: true })
+})
+
+test("stale, persistent and forwarded reports cannot authorize a writer; slash commands never replay after idle", async () => {
+  await run("a", "new studio Studio")
+  for (const [call, notice] of [
+    [start("subagent", { sessionID: "child" }, { sessionID: "child" }), report("subagent", { childID: "child" })],
+    [start("shell", { shellID: "sh" }, { persistent: true }), report("shell", { shellID: "sh" })],
+    [start("shell", { shellID: "sh" }), report("shell", { shellID: "sh", sessionOrigin: "forward" })],
+  ]) {
+    history = [user, call, notice]
+    expect(await invoke(false, "status")).toMatchObject({ writable: false, joined: "studio" })
+  }
+  user.text = "/project close studio"
+  history = [user, { type: "idle", id: "idle" }]
+  expect((await context("a")).messages).toBe("[]")
+  expect(projects.store.closed(directory, "studio")).toBe(false)
 })
 
 test("user content stays out of system text; data refreshes across sessions and keeps previous runs pinned", async () => {
