@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite"
 import type { Observation } from "../projects/identity"
 import { projectID } from "../projects/schema"
+import { ProjectError } from "../projects/errors"
 import { openDatabase } from "./database"
 
 type Selection = { joined?: string; focus?: string; left: boolean }
@@ -106,7 +107,7 @@ export class ProjectStore {
         return
       }
       const target = action === "leave" ? null : projectID.parse(id)
-      if (target && this.closed(home, target)) throw new Error(`Project ${target} is closed`)
+      if (target && this.closed(home, target)) throw new ProjectError("PROJECT_CLOSED", `Project ${target} is closed`)
       if (action === "focus") {
         this.db.run("INSERT OR REPLACE INTO workspace_project_focus VALUES (?, ?)", [home, target])
         return
@@ -162,7 +163,7 @@ export class ProjectStore {
     this.db.transaction(() => {
       const row = this.db.query<{generation:number},string[]>(`SELECT generation FROM workspace_project_runs JOIN dag_runs USING(run_id)
         WHERE home=? AND id=? AND run_id=? AND status IN ('completed','failed','cancelled')`).get(home, id, runID)
-      if (!row) throw new Error("Expected a settled run of this project")
+      if (!row) throw new ProjectError("INVALID_REQUEST", "Expected a settled run of this project")
       if (reason) this.db.run("INSERT OR REPLACE INTO workspace_project_exclusions VALUES (?, ?, ?)", [runID, row.generation, reason])
       else this.db.run("DELETE FROM workspace_project_exclusions WHERE run_id=?", [runID])
       this.db.run("UPDATE workspace_projects SET revision=NULL, evidence=NULL WHERE home=? AND id=?", [home, id])

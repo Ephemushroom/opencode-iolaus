@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { ProjectStore } from "../state/project-store"
 import type { HomeRepoStore } from "../state/home-repo-store"
 import { ProjectDelivery } from "./delivery"
+import { ProjectError } from "./errors"
 import { createProjectNote, projectLinks, projectNotes, type ProjectNote } from "./notes"
 import { reads, validateProjectAction } from "./command"
 import type { ProjectItem, ProjectRequest, ProjectTarget, ProjectView } from "./schema"
@@ -62,7 +63,11 @@ export class WorkspaceProjects {
   }
 
   execute(access: Access, input: ProjectRequest): ProjectView {
-    validateProjectAction(input)
+    try { validateProjectAction(input) }
+    catch (error) {
+      if (error instanceof Error) throw new ProjectError("INVALID_REQUEST", error.message)
+      throw error
+    }
     const { home, read, edit, writable, inferred } = access
     const { action, sessionID, reference } = input
     const before = this.store.selection(home, sessionID)
@@ -72,15 +77,15 @@ export class WorkspaceProjects {
     if (access.remoteHome && !notes.length && (before.joined || before.focus || inferred) && reads.has(action))
       throw new ProjectScopeError("Project notes unavailable. Check access and refresh Projects in the owning Home.")
     let note = notes.find(n => n.id === id)
-    if (input.id && !note && action !== "new" && action !== "release") throw new Error("Project missing, invalid or inaccessible")
+    if (input.id && !note && action !== "new" && action !== "release") throw new ProjectError("PROJECT_NOT_FOUND", "Project missing, invalid or inaccessible")
     if (!reads.has(action)) {
-      if (action !== "release" && action !== "leave" && (!writable || id && !edit(join(home, "work/projects", `${id}.md`)))) throw new Error("Project changes require a permitted top-level session")
-      if (id && this.store.closed(home, id) && !["reopen", "release", "leave"].includes(action)) throw new Error("Project is closed")
+      if (action !== "release" && action !== "leave" && (!writable || id && !edit(join(home, "work/projects", `${id}.md`)))) throw new ProjectError("ACCESS_DENIED", "Project changes require a permitted top-level session")
+      if (id && this.store.closed(home, id) && !["reopen", "release", "leave"].includes(action)) throw new ProjectError("PROJECT_CLOSED", "Project is closed")
       if ((action === "close" || action === "reopen") && note && input.revision && input.revision !== note.revision &&
-          input.revision !== this.item(access, sessionID, note, true).revision) throw new Error("Project changed; refresh before confirming")
-      if (inferred && input.id && input.id !== inferred) throw new Error("Use the owning Home to work on another project")
+          input.revision !== this.item(access, sessionID, note, true).revision) throw new ProjectError("STALE_REVISION", "Project changed; refresh before confirming")
+      if (inferred && input.id && input.id !== inferred) throw new ProjectError("HOME_REQUIRED", "Use the owning Home to work on another project")
       if (action === "new") {
-        if (note) throw new Error("Project already exists")
+        if (note) throw new ProjectError("PROJECT_EXISTS", "Project already exists")
         note = createProjectNote(home, id!, input.title ?? id!, path => read(path) && edit(path))
         notes.unshift(note)
       }
@@ -89,28 +94,29 @@ export class WorkspaceProjects {
       } else if (action === "adopt") {
         if (input.sourceSession) this.store.adoptSession(home, id!, input.sourceSession)
         else {
-          if (!this.enabled) throw new Error("Home Repo is disabled")
+          if (!this.enabled) throw new ProjectError("HOME_REQUIRED", "Home Repo is disabled")
           this.targets.adopt(home, id!, reference!, input.branch ?? `feat/${id}`, sessionID, p => read(p) && edit(p))
         }
       } else if (action === "claim") {
-        if (current !== id || !this.enabled) throw new Error("Join this project before claiming a target")
+        if (current !== id || !this.enabled) throw new ProjectError(current !== id ? "NOT_JOINED" : "HOME_REQUIRED", "Join this project before claiming a target")
         const target = this.targets.list(home, id!, p => read(p) && edit(p), true).find(t => t.reference === reference)
-        if (!target || target.stale || !target.head) throw new Error("No live delivery target; adopt it first")
+        if (!target || target.stale || !target.head) throw new ProjectError("TARGET_STALE", "No live delivery target; adopt it first")
         this.store.db.transaction(() => {
-          if (this.store.closed(home, id!) || this.store.selection(home, sessionID).joined !== id) throw new Error("Project selection changed")
+          if (this.store.closed(home, id!)) throw new ProjectError("PROJECT_CLOSED", "Project selection changed")
+          if (this.store.selection(home, sessionID).joined !== id) throw new ProjectError("NOT_JOINED", "Project selection changed")
           const current = this.targets.list(home, id!, p => read(p) && edit(p), false).find(t => t.reference === reference)
-          if (!current || current.stale || target.branch !== current.branch || target.directory !== current.directory) throw new Error("Target changed")
+          if (!current || current.stale || target.branch !== current.branch || target.directory !== current.directory) throw new ProjectError("TARGET_STALE", "Target changed")
           this.delivery.reserve(home, id!, sessionID, target)
         }).immediate()
       } else if (action === "release") this.delivery.release(home, id!, sessionID, reference)
       else if (action === "verify") {
         const item = this.item(access, sessionID, note!, true)
-        if (item.blockers.length || item.revision !== input.revision) throw new Error("Blocked or stale verification; refresh delivery")
+        if (item.blockers.length || item.revision !== input.revision) throw new ProjectError(item.blockers.length ? "DELIVERY_BLOCKED" : "STALE_REVISION", "Blocked or stale verification; refresh delivery")
         this.store.verify(home, id!, item.revision, input.evidence!)
       } else if (action === "new" || action === "join" || action === "leave" || action === "focus" || action === "unfocus" || action === "close" || action === "reopen") {
         this.store.db.transaction(() => {
-          if (action === "close" && this.delivery.held(home, id!)) throw new Error("Release all writer claims first")
-          if (action === "close" && this.busy(home, id!)) throw new Error("Settle active project runs before closing")
+          if (action === "close" && this.delivery.held(home, id!)) throw new ProjectError("TARGET_BUSY", "Release all writer claims first")
+          if (action === "close" && this.busy(home, id!)) throw new ProjectError("ACTIVE_EXECUTION", "Settle active project runs before closing")
           this.store.select(home, sessionID, action === "new" ? "join" : action, input.id)
           if (current && (action === "leave" || (action === "join" || action === "new") && current !== id))
             this.delivery.release(home, current, sessionID)

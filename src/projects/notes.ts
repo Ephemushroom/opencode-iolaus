@@ -5,6 +5,7 @@ import { assertPlanPath, PLAN_ROOT_MARKER, planRoot, planSlug } from "../config/
 import { parseNote, serializeNote, type Note } from "../workspace/notes"
 import { projectSections } from "../workspace/templates"
 import { projectID } from "./schema"
+import { ProjectError } from "./errors"
 
 export type ProjectNote = { id: string, title: string, context: string, revision: string }
 type Allowed = (path: string) => boolean
@@ -109,11 +110,11 @@ export function projectNotes(home: string, allowed: Allowed): ProjectNote[] {
 export function createProjectNote(home: string, id: string, title: string, allowed: Allowed): ProjectNote {
   projectID.parse(id)
   title = title.trim()
-  if (!title || title.length > 160 || controls.test(title) || /[\r\n]|<%/.test(title)) throw new Error("Invalid project title")
+  if (!title || title.length > 160 || controls.test(title) || /[\r\n]|<%/.test(title)) throw new ProjectError("INVALID_REQUEST", "Invalid project title")
   const relative = `${projects}/${id}.md`
-  if (!allowed(join(home, relative))) throw new Error("Project write denied")
+  if (!allowed(join(home, relative))) throw new ProjectError("ACCESS_DENIED", "Project write denied")
   const path = safe(home, relative)
-  if (names(home, projects).some(name => name.toLowerCase() === `${id}.md`)) throw new Error("Project already exists")
+  if (names(home, projects).some(name => name.toLowerCase() === `${id}.md`)) throw new ProjectError("PROJECT_EXISTS", "Project already exists")
   mkdirSync(join(home, projects), { recursive: true })
   safe(home, relative)
   const body = `# ${title}${projectSections()}`

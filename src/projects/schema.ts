@@ -14,7 +14,7 @@ const item = z.object({ id: projectID, title: z.string(), branch: z.string(), cl
   evidence: z.string().optional(), history: z.array(z.string()).optional() })
 export type ProjectItem = z.infer<typeof item>
 export const ProjectViewSchema = z.object({ items: z.array(item), joined: projectID.optional(), focus: projectID.optional(),
-  code: z.literal("DIRECT_USER_TURN_REQUIRED").optional(), retryable: z.literal(false).optional(), writeBlock: z.string().optional(),
+  code: z.string().optional(), retryable: z.boolean().optional(), nextAction: z.string().optional(),
   remoteHome: z.string().optional(), scopeUnavailable: z.boolean().optional(),
   inferred: projectID.optional(), linked: projectID.optional(), error: z.string().optional(), writable: z.boolean() })
 export type ProjectView = z.infer<typeof ProjectViewSchema>

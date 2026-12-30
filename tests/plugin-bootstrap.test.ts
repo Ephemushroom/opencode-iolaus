@@ -83,7 +83,7 @@ test.each([undefined, false])("bootstrap wires guards and disposes only its own 
       yield* Deferred.await(paused)
       const names = installed.map((id) => id.slice(id.indexOf(":") + 1))
       expect(names).toEqual([
-        "agents", "commands", "skills", "session.experimental.idle", "session.compaction", "permission.evaluate", "session.context", "session.fork", "tools",
+        "agents", "commands", "skills", "session.experimental.idle", "permission.evaluate", "session.context", "session.fork", "tools",
         "tool.execute.before", "session.prompt", "tool.execute.before", "tools", "session.experimental.idle",
         "tool.execute.before", "session.experimental.idle", "tool.execute.before", "tool.execute.after",
         ...(memoryPolicy === false ? [] : ["tools"]), "rpc",

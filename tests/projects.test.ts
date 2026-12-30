@@ -14,8 +14,9 @@ const allow = { action: "*", resource: "*", effect: "allow" }
 const sessions = new Map<string, any>()
 let user: { id: string, text: string, type: string, metadata?: object }
 let history: unknown[]
+let historyReads: number
 function session(id: string, extra = {}) {
-  sessions.set(id, { id, location: { directory }, agent: "sisyphus", time: {}, ...extra })
+  sessions.set(id, { id, location: { directory }, agent: "sisyphus", time: { busy: 1 }, ...extra })
 }
 beforeEach(() => {
   directory = realpathSync(mkdtempSync(join(tmpdir(), "projects-host-")))
@@ -25,9 +26,10 @@ beforeEach(() => {
   session("a"); session("b"); session("child", { parentID: "a" })
   user = { id: "one", type: "user", text: "work" }
   history = [user]
+  historyReads = 0
   const ctx = { location: { directory }, session: {
     get: ({sessionID}: {sessionID:string}) => Effect.succeed(sessions.get(sessionID)),
-    context: () => Effect.succeed(history),
+    context: () => { historyReads++; return Effect.succeed(history) },
   }, agent: { get: () => Effect.succeed({ data: { permissions: [allow] } }) } }
   host = projectHost(ctx as never, projects, {sessionAssignment: () => undefined} as never, undefined, () => undefined, () => Effect.void)
 })
@@ -67,73 +69,86 @@ test("direct delivered commands execute once; no replay on context refresh, forw
 
 const invoke = async (write: boolean, action: string, extra = {}) => (await Effect.runPromise(
   host.tool(write).execute({ action, id: "studio" }, { agent: "sisyphus", sessionID: "a", ...extra } as never))).output
-const start = (name: string, metadata: object, input = {}) => ({ type: "assistant", content: [
-  { type: "tool", name, state: { status: "completed", input, metadata: { status: "running", ...metadata } } },
-] })
-const report = (source: string, metadata: object) => ({ type: "synthetic", id: `${source}-${history.length}`, metadata: { source, state: "completed", ...metadata } })
-
-test("only matched background reports continue writer coordination, including across a witnessed auto compaction", async () => {
+test("tool permissions depend on the caller and live project, never transcript contents or checkpoint memory", async () => {
   await run("a", "new studio Studio")
-  history.push(start("shell", { shellID: "sh" }), report("shell", { shellID: "sh" }))
-  expect(await invoke(false, "status")).toMatchObject({ writable: true, joined: "studio" })
-  expect(await invoke(true, "release")).not.toHaveProperty("error")
-  expect(await invoke(true, "close")).toMatchObject({ code: "DIRECT_USER_TURN_REQUIRED", retryable: false })
-  const compact = { type: "compaction", id: "checkpoint", reason: "auto", status: "running" }
-  history.push(start("subagent", { sessionID: "child" }), compact)
-  await Effect.runPromise(host.compacting("a" as never))
-  history = [{ ...compact, status: "completed" }, report("subagent", { childID: "child" })]
-  expect(await invoke(false, "status")).toMatchObject({ writable: true, joined: "studio" })
-  expect(await invoke(true, "release")).not.toHaveProperty("error")
-  history.push(report("subagent", { childID: "child" }))
-  expect(await invoke(true, "release")).toHaveProperty("code", "DIRECT_USER_TURN_REQUIRED")
-  expect(projects.store.closed(directory, "studio")).toBe(false)
-})
-
-test("read-only tools remain usable across turn boundaries; repeated denied writes stop until fresh input", async () => {
-  await run("a", "new studio Studio")
-  for (const boundary of [ { type: "idle" }, { type: "location-switched" }, { ...user, metadata: { sessionOrigin: "forward" } },
-    { type: "synthetic", metadata: { iolaus_flow_notice: "event" } }, { type: "synthetic" }, report("shell", { shellID: "unknown" }),
-    { type: "compaction", id: "unseen", reason: "auto", status: "completed" } ]) {
-    history = [user, boundary, start("shell", { shellID: "sh" }), report("shell", { shellID: "sh" })]
+  for (const messages of [[], [{ type: "idle" }], [{ type: "location-switched" }], [{ ...user, metadata: { sessionOrigin: "forward" } }],
+    [{ type: "synthetic", metadata: { iolaus_flow_notice: "event" } }], [{ type: "synthetic" }],
+    [{ type: "compaction", status: "completed" }, { type: "synthetic", metadata: { source: "subagent" } }]]) {
+    history = messages
     for (const action of ["status", "delivery", "review", "integrate"]) {
-      expect(await invoke(false, action)).toMatchObject({ writable: false, items: [{ id: "studio" }], retryable: false })
+      expect(await invoke(false, action)).toMatchObject({ writable: true, items: [{ id: "studio" }] })
     }
-    expect(await invoke(true, "release")).toMatchObject({ code: "DIRECT_USER_TURN_REQUIRED", retryable: false })
-    await expect(invoke(true, "close")).rejects.toThrow(/DIRECT_USER_TURN_REQUIRED/)
-    await expect(invoke(true, "release")).rejects.toThrow(/DIRECT_USER_TURN_REQUIRED/)
-    history.push({ ...user, id: "fresh" })
-    expect(await invoke(true, "release")).not.toHaveProperty("error")
+    expect(await invoke(true, "close")).toMatchObject({ items: [{ closed: true }] })
+    expect(await invoke(true, "reopen")).toMatchObject({ items: [{ closed: false }] })
   }
-  expect(await invoke(false, "status", { automation: true })).toMatchObject({ items: [], writable: false })
-  expect(await invoke(false, "status", { sessionID: "child" })).toMatchObject({ items: [], writable: false })
-  expect((await Effect.runPromise(host.request(command("a", "/project close studio"), "sisyphus", "one"))).error).toBeTruthy()
-  expect(projects.store.closed(directory, "studio")).toBe(false)
+  expect(historyReads).toBe(0)
 })
 
-test("a caller dropping inspect metadata still gets a stop signal; direct input clears it", async () => {
+test("no message origin can grant callers access they do not have", async () => {
   await run("a", "new studio Studio")
-  history.push({ id: "notice", type: "synthetic", metadata: { iolaus_flow_notice: "wake" } })
-  await invoke(false, "status")
-  expect((await context("a")).system).toContain("Projects: DIRECT_USER_TURN_REQUIRED")
-  history.push({ ...user, id: "resume" })
-  expect((await context("a")).system).not.toContain("Projects: DIRECT_USER_TURN_REQUIRED")
-  expect(await invoke(false, "status")).toMatchObject({ writable: true })
+  session("fork", { fork: {} }); session("worker", { metadata: { iolaus_dag_run: "run" } })
+  session("archived", { time: { archived: 1 } })
+  for (const caller of [{ automation: true }, { agent: "other" }, ...["child", "fork", "worker", "archived"].map(sessionID => ({ sessionID }))]) {
+    expect(await invoke(false, "status", caller)).toMatchObject({ items: [], writable: false, code: "INVALID_CALLER" })
+    expect(await invoke(true, "close", caller)).toMatchObject({ items: [], writable: false, retryable: false })
+  }
+  session("a", { permissions: [{ action: "edit", resource: "*", effect: "deny" }] })
+  expect(await invoke(true, "close")).toMatchObject({ code: "ACCESS_DENIED", retryable: false })
+  expect(await invoke(false, "status")).toMatchObject({ writable: false, items: [{ closed: false }] })
 })
 
-test("stale, persistent and forwarded reports cannot authorize a writer; slash commands never replay after idle", async () => {
+test("only repeated unchanged write failures escalate; live recovery, reads and other operations stay available", async () => {
   await run("a", "new studio Studio")
-  for (const [call, notice] of [
-    [start("subagent", { sessionID: "child" }, { sessionID: "child" }), report("subagent", { childID: "child" })],
-    [start("shell", { shellID: "sh" }, { persistent: true }), report("shell", { shellID: "sh" })],
-    [start("shell", { shellID: "sh" }), report("shell", { shellID: "sh", sessionOrigin: "forward" })],
-  ]) {
-    history = [user, call, notice]
-    expect(await invoke(false, "status")).toMatchObject({ writable: false, joined: "studio" })
+  await run("a", "close studio")
+  for (let i = 0; i < 2; i++) {
+    expect(await invoke(true, "join")).toMatchObject({ code: "PROJECT_CLOSED", retryable: false, nextAction: expect.any(String) })
+    expect(await invoke(false, "status")).toMatchObject({ items: [{ closed: true }] })
   }
+  expect(await invoke(true, "focus")).toHaveProperty("code", "PROJECT_CLOSED")
+  await expect(invoke(true, "join")).rejects.toThrow(/PROJECT_CLOSED/)
+  expect(await invoke(true, "join", { sessionID: "b" })).toHaveProperty("code", "PROJECT_CLOSED")
+  session("a", { time: { busy: 123 } })
+  expect(await invoke(true, "join")).toHaveProperty("code", "PROJECT_CLOSED")
+  await run("b", "reopen studio")
+  expect(await invoke(true, "join")).toMatchObject({ joined: "studio" })
+  await run("b", "close studio")
+  expect(await invoke(true, "join")).toHaveProperty("code", "PROJECT_CLOSED")
+  expect(historyReads).toBe(0)
+})
+
+test("stale verification guidance is scoped to the exact revision and never prevents a corrected write", async () => {
+  const created = await run("a", "new studio Studio")
+  const close = async (revision: string) => (await Effect.runPromise(host.tool(true).execute(
+    { action: "close", id: "studio", revision }, { sessionID: "a", agent: "sisyphus" } as never))).output
+  for (let i = 0; i < 2; i++) expect(await close("old")).toMatchObject({ code: "STALE_REVISION", retryable: true })
+  await expect(close("old")).rejects.toThrow(/STALE_REVISION/)
+  expect(await close("older")).toHaveProperty("code", "STALE_REVISION")
+  expect(await close(created.items[0].revision)).toMatchObject({ items: [{ closed: true }] })
+})
+
+test("chat commands require the original direct message even when an older command is in context", async () => {
+  await run("a", "new studio Studio")
   user.text = "/project close studio"
-  history = [user, { type: "idle", id: "idle" }]
+  for (const type of ["idle", "agent-switched", "location-switched", "synthetic", "compaction"]) {
+    history = [user, { type, id: "other", status: "completed", text: user.text }]
+    expect((await context("a")).messages).toBe("[]")
+  }
+  history = [{ ...user, metadata: { sessionOrigin: "forward" } }]
   expect((await context("a")).messages).toBe("[]")
   expect(projects.store.closed(directory, "studio")).toBe(false)
+})
+
+test("a rejected direct command cannot execute on refresh after permissions change", async () => {
+  await run("a", "new studio Studio")
+  user.text = "/project close studio"
+  session("a", { permissions: [{ action: "edit", resource: "*", effect: "deny" }] })
+  expect((await context("a")).messages).toContain("ACCESS_DENIED")
+  session("a")
+  await context("a")
+  expect(projects.store.closed(directory, "studio")).toBe(false)
+  user.id = "two"
+  await context("a")
+  expect(projects.store.closed(directory, "studio")).toBe(true)
 })
 
 test("user content stays out of system text; data refreshes across sessions and keeps previous runs pinned", async () => {
