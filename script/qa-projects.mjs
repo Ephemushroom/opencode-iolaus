@@ -28,6 +28,37 @@ const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-projects-")))
 const directory = join(sandbox, "vault"), home = join(sandbox, "home")
 const scratch = join(sandbox, "studio-scratch")
 let moveSent = false
+let backgroundStep = 0, backgroundVerified = false, stopSeen = false
+function backgroundCall(body) {
+  if (!body.tools?.length || !JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND")) return
+  const outputs = body.input.filter(part => ["custom_tool_call_output", "function_call_output"].includes(part.type))
+  if (outputs.some(part => JSON.stringify(part).includes("QA_CLAIM_VERIFIED"))) {
+    backgroundVerified = true
+    stopSeen = JSON.stringify(body).includes("Projects: DIRECT_USER_TURN_REQUIRED")
+  }
+  const child = JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND_CHILD")
+  const compact = JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND_COMPACT")
+  if (backgroundStep === 0) {
+    backgroundStep++
+    if (compact) return { name: "execute", args: { code: "return 'QA_COMPACT_TRIGGER'" }, compact: true }
+    if (child) return { name: "subagent", args: { agent: "general", description: "project QA", prompt: "QA_LEAF" } }
+    return { name: "shell", args: { command: "printf QA_SHELL_DONE", background: true } }
+  }
+  if (backgroundStep === 1 && (compact || body.input.some(part => part.role === "user" && JSON.stringify(part).includes(child ? "QA_LEAF_DONE" : "QA_SHELL_DONE")))) {
+    backgroundStep++
+    return { name: "execute", args: { code: `
+      search({namespace:'projects'});
+      const id='studio', reference='cf';
+      const s=await tools.projects.inspect({action:'status',id});
+      if(!s.writable || !s.items.some(p=>p.id===id)) return s.writeBlock ?? s.error;
+      const c=await tools.projects.manage({action:'claim',id,reference});
+      if(c.error) return c.error;
+      const closed=await tools.projects.manage({action:'close',id});
+      return closed.code==='DIRECT_USER_TURN_REQUIRED' && closed.retryable===false ? 'QA_CLAIM_VERIFIED' : 'unexpected close result';` } }
+  }
+  // Keep the owner active while the host enqueues the background result.
+  if (backgroundStep === 1 && outputs.length === 1) return { name: "shell", args: { command: "sleep 1" } }
+}
 const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCODE_TEST_HOME: home, TMPDIR: sandbox,
   XDG_CONFIG_HOME: join(sandbox, "config"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_DATA_HOME: join(sandbox, "data"),
   XDG_STATE_HOME: join(sandbox, "state"), IOLAUS_HOME: join(home, ".iolaus"), OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
@@ -48,7 +79,9 @@ const mock = createServer(async (req, res) => {
     const launch = !flowSent && body.tools?.some(t => t.name === "execute") && input.includes("QA_DISPATCH_PROJECT")
     if (launch && move) moveSent = true
     else if (launch) flowSent = true
-    const item = launch ? { type: "function_call", id, call_id: id, name: "execute", arguments: "" } : { type: "message", id }
+    const summary = JSON.stringify(body).includes("You MUST use this format for your response")
+    const background = !summary && backgroundCall(body)
+    const item = launch || background ? { type: "function_call", id, call_id: id, name: background?.name ?? "execute", arguments: "" } : { type: "message", id }
     if (probe && body.tools?.length && JSON.stringify(body.input).includes(probe.token)) {
       probe.seen ??= JSON.stringify(body).includes(probe.marker)
     }
@@ -56,8 +89,8 @@ const mock = createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "text/event-stream" })
     send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: body.model } })
     send({ type: "response.output_item.added", output_index: 0, item })
-    if (launch) {
-      const args = JSON.stringify({ code: move ? `return await tools.opencode.session.move({directory:${JSON.stringify(scratch)}})`
+    if (launch || background) {
+      const args = JSON.stringify(background?.args ?? { code: move ? `return await tools.opencode.session.move({directory:${JSON.stringify(scratch)}})`
         : sameTurn ? `return await tools.flow.start({name:'Same turn QA',stages:[{id:'work',agent:'quick',prompt:'QA_WORKER_PROBE'}]})`
         : moved ? `
         search({ namespace: 'projects' });
@@ -75,10 +108,10 @@ const mock = createServer(async (req, res) => {
       send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
       send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
     } else {
-      send({ type: "response.output_text.delta", output_index: 0, item_id: id, delta: "QA_OK" })
+      send({ type: "response.output_text.delta", output_index: 0, item_id: id, delta: summary ? "## Objective\n- QA_PROJECT_BACKGROUND_COMPACT" : input.includes("QA_LEAF") ? "QA_LEAF_DONE" : "QA_OK" })
       send({ type: "response.output_item.done", output_index: 0, item })
     }
-    send({ type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5,
+    send({ type: "response.completed", response: { usage: { input_tokens: background?.compact ? 198000 : 10, output_tokens: 5,
       input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } })
     res.end("data: [DONE]\n\n")
   } catch { res.destroy() }
@@ -105,7 +138,8 @@ try {
   writeFileSync(join(env.IOLAUS_HOME, "iolaus.json"), JSON.stringify({ mcps: [], gh: false, astGrep: false,
     referenceMcp: false, verify: false, models: { categories: { quick: "openai/gpt-5.5" } } }))
   writeFileSync(join(config, "opencode.json"), JSON.stringify({ plugins: [{ package: dist }], model: "openai/gpt-5.5",
-    default_agent: "build", update: "disable", permissions: [{ action: "external_directory", resource: `${sandbox}/*`, effect: "allow" }], policies: [{ action: "provider.use", resource: "*", effect: "deny" },
+    default_agent: "build", update: "disable", permissions: [{ action: "shell", resource: "*", effect: "allow" },
+      { action: "subagent", resource: "*", effect: "allow" }, { action: "external_directory", resource: `${sandbox}/*`, effect: "allow" }], policies: [{ action: "provider.use", resource: "*", effect: "deny" },
       { action: "provider.use", resource: "openai", effect: "allow" }],
     providers: { openai: { package: "@opencode/ai/providers/openai/responses",
       settings: { apiKey: "mock", baseURL: `http://127.0.0.1:${mock.address().port}/v1` },
@@ -217,6 +251,24 @@ try {
   await rpc(b, "claim", { id, reference })
   await rpc(b, "release", { id, reference })
   receipt.checks.push("concurrent claim refused and second session can reserve after release")
+  for (const kind of ["SHELL", "CHILD", "COMPACT"]) {
+    backgroundStep = 0
+    backgroundVerified = stopSeen = false
+    const coordinator = await session()
+    await rpc(coordinator, "join", { id })
+    await prompt(coordinator, `QA_PROJECT_BACKGROUND_${kind}`)
+    if (kind === "COMPACT") {
+      const history = await post(`/api/session/${coordinator}/context`, undefined, directory, "GET")
+      assert.ok(history.data.some(m => m.type === "compaction" && m.reason === "auto" && m.status === "completed"), "automatic compaction completed")
+    }
+    assert.equal(backgroundStep, 2, `host delivered background ${kind} report`)
+    assert.ok(backgroundVerified, `status and claim survived ${kind} result; close required direct input`)
+    assert.ok(stopSeen, "stop signal reaches the model even when Code Mode drops the denial")
+    assert.ok((await delivery()).blockers.includes("Writer claim still active"))
+    await rpc(coordinator, "release", { id, reference })
+    await rpc(coordinator, "leave")
+    receipt.checks.push(`real ${kind} result: status and claim succeed, administrative close denied with stop signal`)
+  }
   await rpc(a, "verify", { id, revision: report.revision, evidence: "QA manual evidence" })
   assert.equal((await delivery()).verification, "recorded")
   const gateway = join(sandbox, "model-gateway-wt")
