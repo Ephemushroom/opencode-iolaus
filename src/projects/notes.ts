@@ -63,15 +63,6 @@ function load(home: string, relative: string, allowed: Allowed) {
   } catch { return undefined }
 }
 
-function context(body: string) {
-  const sections = body.trim().split(/(?=^#{1,6}[ \t]+)/m)
-  const priority = /^#{1,6}[ \t]+[^\n]{0,60}(?:决策|决定|约束|验收|目标|范围|共识|decisions?|constraints?|acceptance|goals?|scope)/i
-  const shared = sections.filter(s => priority.test(s))
-  if (body.length <= 4000 || !shared.length) return body.trim().slice(0, 4000)
-  const cap = Math.max(200, Math.floor(4000 / shared.length) - 2)
-  return [...shared.map(s => s.trim().slice(0, cap)), ...sections.filter(s => !priority.test(s))].join("\n\n").slice(0, 4000)
-}
-
 function project(home: string, id: string, allowed: Allowed) {
   const note = load(home, `${projects}/${id}.md`, allowed)
   if (!note) return
@@ -80,7 +71,7 @@ function project(home: string, id: string, allowed: Allowed) {
   if (data.title != null && typeof data.title !== "string") return
   const title = data.title?.trim() || /^#[ \t]+(.+)$/m.exec(body)?.[1].trim() || id
   if (controls.test(title) || /[\r\n]/.test(title)) return
-  return { note, item: { id, title: title.slice(0, 160), context: context(body), revision } }
+  return { note, item: { id, title: title.slice(0, 160), context: body, revision } }
 }
 
 function unique(entries: string[], id: string) {
@@ -128,7 +119,7 @@ export function createProjectNote(home: string, id: string, title: string, allow
   const body = `# ${title}${projectSections()}`
   const text = serializeNote({ path, data: { type: "project", id, title }, body })
   writeFileSync(path, text, { flag: "wx" })
-  return { id, title, context: context(body), revision: createHash("sha256").update(text).digest("hex") }
+  return { id, title, context: body, revision: createHash("sha256").update(text).digest("hex") }
 }
 
 function values(value: unknown): string[] {

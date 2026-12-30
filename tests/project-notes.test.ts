@@ -27,16 +27,28 @@ test("new project is exclusive and round trips structured business context", () 
   expect(projectNotes(home, allow)).toEqual([item])
 })
 
-test("legacy notes, bounded shared sections and whole-file revisions", () => {
+test("legacy notes preserve Markdown order, whitespace and whole-file revisions", () => {
   put("work/projects/old.md", "记录日期：2026-01-01\n\n## 目标与验收标准")
-  const path = put("work/projects/app.md", `# Name\n${"a".repeat(5000)}\n## 决策\nA\n## 约束\nB\n## 验收\nC`)
+  const body = `\n# Name\n${"a".repeat(5000)}\n## 决策\nA\n## 约束\nB\n## 验收\nC  \n\n`
+  const path = put("work/projects/app.md", body)
   const [app, old] = projectNotes(home, allow)
   expect(old.title).toBe("old")
   expect(app.title).toBe("Name")
-  expect(app.context.length).toBeLessThanOrEqual(4000)
-  expect(app.context).toContain("验收\nC")
+  expect(app.context.length).toBe(body.length)
+  expect(app.context).toBe(body)
   writeFileSync(path, readFileSync(path, "utf8").replace("aaa", "baa"))
   expect(projectNotes(home, allow)[0].revision).not.toBe(app.revision)
+})
+
+test("128 KiB is a file byte limit including metadata, not a character budget", () => {
+  const header = "---\ntype: project\nid: app\n---\n"
+  const tail = "\n## 附录\n末尾\n"
+  const body = "x".repeat(128 * 1024 - Buffer.byteLength(header + tail)) + tail
+  const path = put("work/projects/app.md", header + body)
+  expect(projectNotes(home, allow)[0].context.length).toBe(body.length)
+  expect(projectNotes(home, allow)[0].context).toBe(body)
+  writeFileSync(path, header + body + "!")
+  expect(projectNotes(home, allow)).toEqual([])
 })
 
 test("reject invalid metadata, unsafe files and linked ancestors", () => {

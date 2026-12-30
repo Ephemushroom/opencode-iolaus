@@ -101,9 +101,25 @@ test("Home guards accept an equivalent directory spelling but not another Home",
   expect(await request(`${alias}/`)).toMatchObject({ joined: "studio" })
 })
 
+test("long Markdown reaches the model as one complete escaped JSON object, including fields after the body", async () => {
+  await run("a", "new studio Studio")
+  const original = (await run("a", "status")).items[0].context
+  const extra = `\n## 背景\n${"<example> \"demo\"\n".repeat(1200)}\n## 目标\nKeep this order\n## 附录\nEND_OF_NOTE\n`
+  appendFileSync(join(directory, "work/projects/studio.md"), extra)
+  const output = await context("a")
+  expect(output.system).not.toContain("END_OF_NOTE")
+  const text = JSON.parse(output.messages)[0].content[0].text
+  expect(text.includes("<example>")).toBe(false)
+  expect(text.includes("END_OF_NOTE")).toBe(true)
+  const data = JSON.parse(text.slice(text.indexOf("{")))
+  expect(data.context).toBe(original + extra)
+  expect(data.membership).toBe("joined")
+  expect(data.targets).toEqual([])
+})
+
 test("scope suggestions stay separate from project membership and are suppressed after leave", async () => {
   await run("a", "new studio-model Studio 2.3 模型接入")
-  appendFileSync(join(directory, "work/projects/studio-model.md"), "\n## 范围\n视觉反馈、生成框验收\n## 决策\nPRIVATE_DECISION\n")
+  appendFileSync(join(directory, "work/projects/studio-model.md"), `\n## 背景\n${"x".repeat(5000)}\n## 范围\n视觉反馈、生成框验收\n## 决策\nPRIVATE_DECISION\n`)
   user.text = "Studio 2.3 生成框视觉验收"
   const suggestion = await context("b")
   expect(suggestion.messages).toContain("studio-model")

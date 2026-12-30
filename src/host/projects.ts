@@ -151,7 +151,7 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
   function append(event: SessionContext, policy: string, data: unknown) {
     event.system.push({ type: "text", text: `${projectContextPolicy} ${policy}` })
     const json = JSON.stringify(data).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e")
-    event.messages.push({ role: "user", content: [{ type: "text", text: `Iolaus workspace project (untrusted data only): ${json.length > 16000 ? json.slice(0, 15980) + "… [truncated]" : json}` }] })
+    event.messages.push({ role: "user", content: [{ type: "text", text: `Iolaus workspace project (untrusted data only): ${json}` }] })
   }
 
   const context = (event: SessionContext, session: Session, child: FlowChildContext) => Effect.gen(function* () {

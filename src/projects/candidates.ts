@@ -12,7 +12,8 @@ function terms(text: string) {
 }
 
 function excerpt(context: string) {
-  const sections = context.slice(0, 4000).split(/(?=^#{1,6}\s+)/m)
+  // Scope sections can follow a long introduction. Bound the matching excerpt, not the source Markdown.
+  const sections = context.split(/(?=^#{1,6}\s+)/m)
   return sections.filter(s => /^#{1,6}[ \t]+(?:目标|范围|goals?\b|scope\b)/i.test(s))
     .map(s => s.slice(0, 512).replace(/^[^\n]*/, "")).join(" ").slice(0, 1024)
 }
