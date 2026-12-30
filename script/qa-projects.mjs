@@ -28,13 +28,15 @@ const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-projects-")))
 const directory = join(sandbox, "vault"), home = join(sandbox, "home")
 const scratch = join(sandbox, "studio-scratch")
 let moveSent = false
-let backgroundStep = 0, backgroundVerified = false, stopSeen = false
+let backgroundStep = 0, backgroundVerified = false, stopSeen = false, backgroundResult = ""
 function backgroundCall(body) {
   if (!body.tools?.length || !JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND")) return
   const outputs = body.input.filter(part => ["custom_tool_call_output", "function_call_output"].includes(part.type))
-  if (outputs.some(part => JSON.stringify(part).includes("QA_CLAIM_VERIFIED"))) {
-    backgroundVerified = true
-    stopSeen = JSON.stringify(body).includes("Projects: DIRECT_USER_TURN_REQUIRED")
+  if (backgroundStep === 2) {
+    backgroundResult = JSON.stringify(outputs.at(-1) ?? {}).slice(-500)
+    backgroundVerified ||= outputs.some(part => JSON.stringify(part).includes("QA_CLAIM_VERIFIED"))
+    stopSeen ||= /DIRECT_USER_TURN_REQUIRED|A direct user turn is required/i.test(JSON.stringify(body))
+    return
   }
   const child = JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND_CHILD")
   const compact = JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND_COMPACT")
@@ -44,20 +46,41 @@ function backgroundCall(body) {
     if (child) return { name: "subagent", args: { agent: "general", description: "project QA", prompt: "QA_LEAF" } }
     return { name: "shell", args: { command: "printf QA_SHELL_DONE", background: true } }
   }
-  if (backgroundStep === 1 && (compact || body.input.some(part => part.role === "user" && JSON.stringify(part).includes(child ? "QA_LEAF_DONE" : "QA_SHELL_DONE")))) {
+  const delivered = compact ? JSON.stringify(body.input).includes("QA_AFTER_AUTO_SUMMARY")
+    : body.input.some(part => part.role === "user" && JSON.stringify(part).includes(child ? "QA_LEAF_DONE" : "QA_SHELL_DONE"))
+  if (backgroundStep === 1 && delivered) {
     backgroundStep++
     return { name: "execute", args: { code: `
       search({namespace:'projects'});
       const id='studio', reference='cf';
-      const s=await tools.projects.inspect({action:'status',id});
-      if(!s.writable || !s.items.some(p=>p.id===id)) return s.writeBlock ?? s.error;
-      const c=await tools.projects.manage({action:'claim',id,reference});
-      if(c.error) return c.error;
+      const check=(action,v)=>{
+        if(v.error || !v.writable || v.writeBlock || v.joined!==id || !v.items.some(p=>p.id===id && !p.closed))
+          throw new Error(action+': '+(v.error ?? v.writeBlock ?? 'unexpected project state'));
+        return v;
+      };
+      const manage=async args=>check(args.action,await tools.projects.manage(args));
+      const s=check('status',await tools.projects.inspect({action:'status',id}));
+      if(s.focus!==id) return 'missing original focus';
+      await manage({action:'claim',id,reference});
+      const held=check('delivery',await tools.projects.inspect({action:'delivery',id}));
+      if(!held.items.find(p=>p.id===id).blockers.includes('Writer claim still active')) return 'missing writer blocker';
       const closed=await tools.projects.manage({action:'close',id});
-      return closed.code==='DIRECT_USER_TURN_REQUIRED' && closed.retryable===false ? 'QA_CLAIM_VERIFIED' : 'unexpected close result';` } }
+      if(closed.code!=='TARGET_BUSY' || !closed.nextAction || closed.retryable!==false)
+        return {unexpectedClose:closed.error,code:closed.code,retryable:closed.retryable};
+      if((await tools.projects.manage({id,action:'close'})).code!=='TARGET_BUSY') return 'missing second refusal';
+      try {
+        await tools.projects.manage({action:'close',id});
+        return 'unchanged blocked write did not escalate';
+      } catch (error) {
+        if(!String(error).includes('TARGET_BUSY')) throw error;
+      }
+      await manage({action:'release',id,reference});
+      const cleared=await manage({action:'unfocus'});
+      const restored=await manage({action:'focus',id:s.focus});
+      return cleared.focus===undefined && restored.focus===id ? 'QA_CLAIM_'+'VERIFIED' : 'unexpected focus transition';` } }
   }
   // Keep the owner active while the host enqueues the background result.
-  if (backgroundStep === 1 && outputs.length === 1) return { name: "shell", args: { command: "sleep 1" } }
+  if (backgroundStep === 1 && !compact && outputs.length >= 1 && outputs.length <= 5) return { name: "shell", args: { command: "sleep 1" } }
 }
 const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCODE_TEST_HOME: home, TMPDIR: sandbox,
   XDG_CONFIG_HOME: join(sandbox, "config"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_DATA_HOME: join(sandbox, "data"),
@@ -108,7 +131,7 @@ const mock = createServer(async (req, res) => {
       send({ type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: args })
       send({ type: "response.output_item.done", output_index: 0, item: { ...item, arguments: args, status: "completed" } })
     } else {
-      send({ type: "response.output_text.delta", output_index: 0, item_id: id, delta: summary ? "## Objective\n- QA_PROJECT_BACKGROUND_COMPACT" : input.includes("QA_LEAF") ? "QA_LEAF_DONE" : "QA_OK" })
+      send({ type: "response.output_text.delta", output_index: 0, item_id: id, delta: summary ? "## Objective\n- QA_PROJECT_BACKGROUND_COMPACT QA_AFTER_AUTO_SUMMARY" : input.includes("QA_LEAF") ? "QA_LEAF_DONE" : "QA_OK" })
       send({ type: "response.output_item.done", output_index: 0, item })
     }
     send({ type: "response.completed", response: { usage: { input_tokens: background?.compact ? 198000 : 10, output_tokens: 5,
@@ -254,6 +277,7 @@ try {
   for (const kind of ["SHELL", "CHILD", "COMPACT"]) {
     backgroundStep = 0
     backgroundVerified = stopSeen = false
+    backgroundResult = ""
     const coordinator = await session()
     await rpc(coordinator, "join", { id })
     await prompt(coordinator, `QA_PROJECT_BACKGROUND_${kind}`)
@@ -262,12 +286,12 @@ try {
       assert.ok(history.data.some(m => m.type === "compaction" && m.reason === "auto" && m.status === "completed"), "automatic compaction completed")
     }
     assert.equal(backgroundStep, 2, `host delivered background ${kind} report`)
-    assert.ok(backgroundVerified, `status and claim survived ${kind} result; close required direct input`)
-    assert.ok(stopSeen, "stop signal reaches the model even when Code Mode drops the denial")
-    assert.ok((await delivery()).blockers.includes("Writer claim still active"))
-    await rpc(coordinator, "release", { id, reference })
+    assert.equal(stopSeen, false, `${kind}: unexpected direct-turn refusal`)
+    assert.ok(backgroundVerified, `${kind}: Projects tool checks failed: ${backgroundResult}`)
+    assert.ok(!(await delivery()).blockers.includes("Writer claim still active"), `${kind}: writer released through Code Mode`)
+    assert.equal((await rpc(a)).focus, id, `${kind}: original focus restored across sessions`)
     await rpc(coordinator, "leave")
-    receipt.checks.push(`real ${kind} result: status and claim succeed, administrative close denied with stop signal`)
+    receipt.checks.push(`real ${kind} result: status and claim succeed; repeated close escalates TARGET_BUSY without preventing release and unfocus/focus`)
   }
   await rpc(a, "verify", { id, revision: report.revision, evidence: "QA manual evidence" })
   assert.equal((await delivery()).verification, "recorded")

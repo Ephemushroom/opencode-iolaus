@@ -5,12 +5,15 @@ import { checkoutMetadata } from "../homerepo/skill-scope"
 import { realpathStrict } from "../shared/paths"
 import type { HomeRepoStore, WorktreeBinding } from "../state/home-repo-store"
 import { projectID, type ProjectTarget } from "./schema"
+import { ProjectError, type ProjectErrorCode } from "./errors"
 
 type Access = (path: string) => boolean
 const alias = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
 const task = (id: string) => `prj-${projectID.parse(id)}`
 
-export class ProjectScopeError extends Error {}
+export class ProjectScopeError extends ProjectError {
+  constructor(message: string, code: ProjectErrorCode = "HOME_REQUIRED") { super(code, message) }
+}
 
 function scopeEntry(path: string) {
   try { return lstatSync(path, { throwIfNoEntry: false }) }
@@ -74,29 +77,33 @@ export class ProjectTargets {
 
   adopt(home: string, id: string, reference: string, branch: string, sessionID: string, allowed: Access): void {
     const scopeKey = task(id)
-    validateBranchName(branch, "select")
-    if (!accessible(home, allowed) || !alias.test(reference) || !sessionID.trim() || sessionID.length > 256) throw new Error("Invalid project adoption request")
+    if (!accessible(home, allowed)) throw new ProjectError("ACCESS_DENIED", "Project Home is inaccessible")
+    try { validateBranchName(branch, "select") }
+    catch { throw new ProjectError("INVALID_REQUEST", "Invalid project branch") }
+    if (!alias.test(reference) || !sessionID.trim() || sessionID.length > 256) throw new ProjectError("INVALID_REQUEST", "Invalid project adoption request")
     const ref = this.store.listReferences(home).find(item => item.alias === reference)
+    if (ref?.commonDir && (!allowed(ref.referencePath) || !allowed(ref.commonDir))) throw new ProjectError("ACCESS_DENIED", "Unavailable project reference")
     if (!ref?.commonDir || !accessible(ref.referencePath, allowed) || !accessible(ref.commonDir, allowed) ||
-      checkoutMetadata(ref.referencePath, true)?.common !== ref.commonDir) throw new Error("Unavailable project reference")
+      checkoutMetadata(ref.referencePath, true)?.common !== ref.commonDir) throw new ProjectError("TARGET_STALE", "Unavailable project reference")
     const commonDir = ref.commonDir
     const matches = listWorktrees(ref.referencePath, { canInspect: allowed }).filter(tree => tree.branch === branch)
     const tree = matches[0]
     if (matches.length !== 1 || tree.role !== "linked" || tree.locked || tree.prunable || !tree.accessible ||
-      !tree.canonicalPath || !tree.worktreeGitDir || !tree.headOid) throw new Error("Expected one accessible, unlocked linked worktree")
+      !tree.canonicalPath || !tree.worktreeGitDir || !tree.headOid) throw new ProjectError("TARGET_STALE", "Expected one accessible, unlocked linked worktree")
     const binding: WorktreeBinding = { homeRoot: home, commonDir, scopeKind: "task", scopeKey, boundPath: tree.canonicalPath,
       branch, worktreeGitDir: tree.worktreeGitDir, boundBySession: sessionID, boundAt: Date.now() }
-    if (!linked(binding, allowed)) throw new Error("Unsafe or stale project target")
+    if (!allowed(binding.boundPath) || !allowed(binding.worktreeGitDir)) throw new ProjectError("ACCESS_DENIED", "Project target inaccessible")
+    if (!linked(binding, allowed)) throw new ProjectError("TARGET_STALE", "Unsafe or stale project target")
     const current = inspectWorktreeAt(binding.boundPath, false)
     if (!current || current.colocatedJj || current.role !== "linked" || current.commonDir !== commonDir || current.branch !== branch ||
-      current.worktreeGitDir !== binding.worktreeGitDir || !current.headOid) throw new Error("Worktree identity changed")
+      current.worktreeGitDir !== binding.worktreeGitDir || !current.headOid) throw new ProjectError("TARGET_STALE", "Worktree identity changed")
     this.store.withCleanupFence(() => {
-      if (this.reference(binding, allowed)?.alias !== reference || !linked(binding, allowed)) throw new Error("Unsafe or stale project target")
-      if (this.store.hasActivePlanClaim(commonDir, binding.boundPath) || this.store.isPreparingSetPath(binding.boundPath)) throw new Error("Worktree is claimed")
+      if (this.reference(binding, allowed)?.alias !== reference || !linked(binding, allowed)) throw new ProjectError("TARGET_STALE", "Unsafe or stale project target")
+      if (this.store.hasActivePlanClaim(commonDir, binding.boundPath) || this.store.isPreparingSetPath(binding.boundPath)) throw new ProjectError("TARGET_BUSY", "Worktree is claimed")
       const old = this.store.findBinding(binding)
       const bindings = this.projectBindings(binding.boundPath)
       if (old && old.boundPath === binding.boundPath && old.branch === branch && old.worktreeGitDir === binding.worktreeGitDir && bindings.length === 1) return
-      if (old || bindings.length || this.store.hasOpenSetTask(home, scopeKey)) throw new Error("Conflicting worktree binding")
+      if (old || bindings.length || this.store.hasOpenSetTask(home, scopeKey)) throw new ProjectError("BINDING_CONFLICT", "Conflicting worktree binding")
       this.store.upsertBinding(binding)
     })
   }
@@ -116,7 +123,7 @@ export class ProjectTargets {
     const local = join(directory, "work/projects")
     if (stale) {
       if (allowed(local) && scopeEntry(local)?.isDirectory()) return
-      throw new ProjectScopeError("Project target unavailable or ambiguous. Check Worktrees in its owning Home for stale bindings.")
+      throw new ProjectScopeError("Project target unavailable or ambiguous. Check Worktrees in its owning Home for stale bindings.", "TARGET_STALE")
     }
     if (!allowed(join(directory, ".git"))) return
     const meta = checkoutMetadata(directory)
@@ -124,14 +131,14 @@ export class ProjectTargets {
     const refs = this.store.referencesForCheckout(meta.common)
     if (!refs.length) return
     // Do not shadow a standalone workspace in the checkout itself.
-    if (!allowed(local)) throw new ProjectScopeError("Cannot inspect local Projects. Check workspace permissions.")
+    if (!allowed(local)) throw new ProjectScopeError("Cannot inspect local Projects. Check workspace permissions.", "ACCESS_DENIED")
     if (scopeEntry(local)) return
     if (refs.length !== 1) throw new ProjectScopeError("Multiple Home references match this checkout. Open Projects in the intended Home.")
     const ref = refs[0]
     if (![meta.common, meta.admin, ref.homeRoot, ref.referencePath].every(path => accessible(path, allowed)) ||
-        !allowed(join(ref.homeRoot, "work/projects"))) throw new ProjectScopeError("Project Home is inaccessible. Check permissions or open Projects there.")
+        !allowed(join(ref.homeRoot, "work/projects"))) throw new ProjectScopeError("Project Home is inaccessible. Check permissions or open Projects there.", "ACCESS_DENIED")
     if (!alias.test(ref.alias) || checkoutMetadata(ref.referencePath, true)?.common !== meta.common ||
-        scopeEntry(join(meta.admin, "locked"))) throw new ProjectScopeError("Project checkout changed. Check the reference in its Home.")
+        scopeEntry(join(meta.admin, "locked"))) throw new ProjectScopeError("Project checkout changed. Check the reference in its Home.", "TARGET_STALE")
     return ref
   }
 

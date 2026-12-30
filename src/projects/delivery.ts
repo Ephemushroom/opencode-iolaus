@@ -5,6 +5,7 @@ import { gitWorktreeMeta, nodeWorktree, nodeWorktreeBranch } from "../dag/worktr
 import { inspectWorktreeAt, isAncestor } from "../homerepo/git"
 import { canonicalTargetPath, inside } from "../shared/paths"
 import type { ProjectTarget } from "./schema"
+import { ProjectError } from "./errors"
 
 type Receipt = { owner: string; path: string; branch: string; commonDir: string; gitDir: string | null; phase: string }
 
@@ -12,20 +13,20 @@ export class ProjectDelivery {
   constructor(private readonly db: Database) {}
 
   reserve(home: string, id: string, sessionID: string, target: ProjectTarget): void {
-    if (target.stale) throw new Error(`Stale project worktree: ${target.reference}`)
+    if (target.stale) throw new ProjectError("TARGET_STALE", `Stale project worktree: ${target.reference}`)
     const directory = canonicalTargetPath(target.directory)
     const root = canonicalTargetPath(home)
     this.db.transaction(() => {
       const meta = gitWorktreeMeta(directory)
       if (!meta?.worktree || meta.branch !== target.branch || !lstatSync(join(directory, ".git")).isFile())
-        throw new Error(`Stale project worktree: ${target.reference}`)
+        throw new ProjectError("TARGET_STALE", `Stale project worktree: ${target.reference}`)
       if (target.busy || this.db.query(`SELECT 1 FROM plan_target_claims WHERE target_path = ?
-        AND status IN ('active','preparing')`).get(directory)) throw new Error(`Project target busy: ${target.reference}`)
+        AND status IN ('active','preparing')`).get(directory)) throw new ProjectError("TARGET_BUSY", `Project target busy: ${target.reference}`)
       const result = this.db.run(`INSERT INTO workspace_project_writers(directory, home, id, session_id, reference)
         VALUES (?, ?, ?, ?, ?) ON CONFLICT(directory) DO NOTHING`, [directory, root, id, sessionID, target.reference])
       if (!result.changes && !this.db.query(`SELECT 1 FROM workspace_project_writers
         WHERE directory = ? AND home = ? AND id = ? AND session_id = ?`).get(directory, root, id, sessionID))
-        throw new Error(`Project writer conflict: ${target.reference} is already reserved`)
+        throw new ProjectError("TARGET_BUSY", `Project writer conflict: ${target.reference} is already reserved`)
     }).immediate()
   }
 
@@ -60,9 +61,9 @@ export class ProjectDelivery {
     const issues = new Set<string>()
     const heads = new Map<string, Set<string>>()
     const permitted = (path: string) => {
-      if (!allowed(path)) throw new Error("Access denied")
+      if (!allowed(path)) throw new ProjectError("ACCESS_DENIED", "Access denied")
       const canonical = canonicalTargetPath(path)
-      if (canonical !== path && !allowed(canonical)) throw new Error("Access denied")
+      if (canonical !== path && !allowed(canonical)) throw new ProjectError("ACCESS_DENIED", "Access denied")
       return canonical
     }
     const pending = new Set(targets)
@@ -81,7 +82,7 @@ export class ProjectDelivery {
         pending.delete(target)
         try {
           const live = !target.stale && inspectWorktreeAt(permitted(target.directory), false)
-          if (!live || live.role !== "linked" || !live.headOid || live.branch !== target.branch) throw new Error("Stale")
+          if (!live || live.role !== "linked" || !live.headOid || live.branch !== target.branch) throw new ProjectError("TARGET_STALE", "Stale")
           const group = heads.get(live.commonDir) ?? new Set<string>()
           group.add(live.headOid)
           heads.set(live.commonDir, group)
@@ -99,7 +100,7 @@ export class ProjectDelivery {
           if (!live || live.role !== "linked" || !live.headOid || live.dirtyCount === undefined
             || live.branch !== (receipt?.branch ?? nodeWorktreeBranch(runID, node))
             || (receipt && (receipt.phase !== "created" || receipt.commonDir !== live.commonDir || receipt.gitDir !== live.worktreeGitDir)))
-            throw new Error("Unverified worktree")
+            throw new ProjectError("TARGET_STALE", "Unverified worktree")
           if (live.dirtyCount) issues.add(`Dirty Flow worktree ${label}`)
           const group = heads.get(live.commonDir)
           if (!group?.size) issues.add(`Cannot verify integration for Flow worktree ${label}: no verified project target`)
