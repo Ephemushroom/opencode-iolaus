@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
 import { mkdirSync, writeFileSync } from "node:fs"
 import type { Context } from "@opencode/plugin/tui/context"
-import { ImageRenderable, RGBA, measureEditText, type Renderable } from "@opentui/core"
+import { ImageRenderable, NativeImage, RGBA, measureEditText, type Renderable } from "@opentui/core"
 import { createTestRenderer, setRendererCapabilities, MouseButtons } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 import { createSignal } from "solid-js"
 import { SidebarView } from "../../src/tui/sidebar"
+import { acquireModelImage } from "../../src/tui/model-icon"
+import { MODEL_ICONS } from "../../src/tui/model-icons"
+import { pixelCapsuleCols } from "../../src/tui/capsule-raster"
 import { failedReviewGate } from "./narrow-review"
 import { capsuleColors, contrastRatio, relativeLuminance, sidebarCardBorderColor, type DagViewRun, type ThemeMode } from "../../src/tui/view"
 
@@ -52,7 +55,105 @@ try {
         : { total: 2, open: 2, joined: project, focus: { ...project, id: "gateway" } } : undefined}
       openProjects={id => clicks.push(["projects", id])} />
   </box>, renderer)
-  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 20, height: renderer.terminalHeight * 44 }) })
+  let cellWidth = 20
+  Object.defineProperty(renderer, "resolution", { configurable: true, get: () => cellWidth ? { width: renderer.terminalWidth * cellWidth, height: renderer.terminalHeight * 44 } : null })
+  const pair = { ...recent, name: "PR #406", observed: false, nodes: ["google/gemini-3-pro", "proxy-codex/gpt-6.3-astra"].map((model, i) => ({ ...worker, id: `agent-${i}`, model, status: "completed" })) }
+  const recentImages = () => descendants(renderer.root.findDescendantById("sidebar-recent-recent")!).filter((n): n is ImageRenderable => n instanceof ImageRenderable)
+  for (const protocol of ["kitty", "sixel"]) {
+    setRuns([pair]); setMode("light"); setWidth(37); cellWidth = 0
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))
+    await setup.flush()
+    assert.equal(recentImages().length, 0)
+    assert.match(screen(), /✦ +◎ +.*2\/2/)
+    cellWidth = 17; renderer.emit("frame"); await setup.flush()
+    const tail = async () => {
+      const images = recentImages()
+      assert.equal(images.length, 2, "Recent has one kind pill and one continuous model + gap + progress image")
+      const strip = images[1]
+      await strip.loadPromise
+      assert.equal(strip.effectiveProtocol, protocol)
+      assert.equal(strip.x + strip.width, width())
+      const pill = pixelCapsuleCols("2/2", undefined, 5, cellWidth, 44)
+      assert.equal(strip.width, 5 + pill)
+      const raw = strip.image!.raw()
+      assert.equal(raw.width, Math.round(strip.width * cellWidth))
+      assert.equal(raw.height, 44)
+      const bg = setup.captureSpans().lines[strip.y - 1].spans.find(s => s.text.includes("PR #406"))!.bg
+      const expected = new Uint8Array(4 * cellWidth)
+      for (let x = 0; x < cellWidth; x++) expected.set(bg.toInts(), x * 4)
+      for (let y = 0; y < 44; y++) {
+        const start = (y * raw.width + 4 * cellWidth) * 4
+        assert.deepEqual(raw.data.subarray(start, start + expected.length), expected, "old right half must be covered by an opaque cell")
+      }
+      for (const [index, spec] of [MODEL_ICONS.gemini, MODEL_ICONS.openai].entries()) {
+        const lease = acquireModelImage(renderer, spec, mode(), { bg })
+        try {
+          const icon = lease.image.raw()
+          for (let y = 0; y < 44; y++) {
+            const start = (y * raw.width + index * icon.width) * 4
+            assert.deepEqual(raw.data.subarray(start, start + icon.width * 4), icon.data.subarray(y * icon.stride, y * icon.stride + icon.width * 4))
+          }
+        } finally { lease.release() }
+      }
+      return strip
+    }
+    const original = await tail(), source = original.source, y = original.y, kind = recentImages()[0].source
+    const evidence = process.env.IOLAUS_QA_SIDEBAR_EVIDENCE
+    if (evidence) {
+      mkdirSync(evidence, { recursive: true })
+      writeFileSync(`${evidence}/recent-${protocol}-170x44.rgba`, original.image!.raw().data)
+    }
+    for (const [cols, active] of [[38, false], [37, false], [37, true], [34, true], [44, false], [37, false]] as const) {
+      setWidth(cols); setRuns([...(active ? [live] : []), structuredClone(pair)])
+      await setup.flush()
+      const current = await tail()
+      assert.equal(current === original, true, "moving a Recent record must retain its placement node")
+      assert.equal(current.source === source, true, "unchanged pixels should keep the same image")
+      assert.equal(recentImages()[0].source === kind, true, "the kind must not re-upload on fresh RPC objects")
+      assert.equal(current.y > y, active)
+    }
+    setRuns([{ ...pair, runID: "second" }, pair]); await setup.flush()
+    const other = renderer.root.findDescendantById("sidebar-recent-second")!
+    const copied = descendants(other).filter((n): n is ImageRenderable => n instanceof ImageRenderable)
+    assert.equal(copied[1].source === source, true, "identical strips share a renderer-owned lease")
+    assert.equal((await tail()) === original, true)
+    setRuns([pair]); await setup.flush()
+    assert.ok(source instanceof NativeImage && source.width === 170, "remaining user keeps the shared strip alive")
+    setRuns([{ ...pair, status: "failed", name: "Updated title" }]); await setup.flush()
+    assert.match(screen(), /Updated title/)
+    assert.ok(recentImages()[1].source !== source, "status changes must invalidate progress")
+    assert.throws(() => source.width, /disposed/, "last user retires the strip at idle")
+    setRuns([pair]); await setup.flush(); await tail()
+    for (const px of [18, 17]) {
+      cellWidth = px; renderer.emit("frame"); await setup.flush(); await tail()
+    }
+    await setup.mockMouse.moveTo(4, original.y - 1); await setup.flush(); await tail()
+    await setup.mockMouse.moveTo(55, 44); await setup.flush()
+    const current = await tail()
+    current.onError?.(new Error("QA strip error")); await setup.flush()
+    assert.match(screen(), /✦ +◎ +.*2\/2/)
+    assert.equal(recentImages().length, 1)
+    cellWidth = 0; renderer.emit("frame"); await setup.flush()
+    assert.equal(recentImages().length, 0, "unknown resolution must not use provisional images")
+    cellWidth = 17; renderer.emit("frame"); await setup.flush(); await tail()
+    setRuns([{ ...pair, nodes: pair.nodes.map(n => ({ ...n, model: "unknown/unknown" })) }]); await setup.flush()
+    assert.equal(recentImages()[1].width, 5, "no empty slot or spacer for unrecognized families")
+    setRuns([{ ...pair, nodes: pair.nodes.map(n => ({ ...n, model: "openai/gpt-6" })) }]); await setup.flush()
+    assert.equal(recentImages()[1].width, 8, "one icon for duplicate families plus gap and progress")
+    setRuns([pair]); cellWidth = 17.25; renderer.emit("frame"); await setup.flush()
+    const fractional = recentImages()[1]
+    await fractional.loadPromise
+    assert.equal(fractional.image!.width, Math.round(fractional.width * cellWidth))
+    assert.equal(fractional.image!.info().hasAlpha, false)
+    setRuns([recent]); await setup.flush()
+    const reviewedSources = recentImages().map(image => image.source)
+    assert.equal(reviewedSources.length, 3)
+    setRuns([structuredClone(recent)]); await setup.flush()
+    assert.ok(recentImages().every((image, i) => image.source === reviewedSources[i]), "R2 pass image stability")
+    setRuns([{ ...recent, nodes: recent.nodes.map(n => n.review ? { ...n, review: { round: 2, verdict: "fail" } } : n) }]); await setup.flush()
+    assert.ok(recentImages()[1].source !== reviewedSources[1], "pass → fail updates the review icon")
+  }
+  cellWidth = 20; setRuns([live, recent])
   for (const protocol of ["plain", "tmux", "kitty", "sixel"] as const) for (const nextMode of ["dark", "light"] as const) for (const nextWidth of [34, 38, 44]) {
     await setup.mockMouse.moveTo(55, 44)
     renderer.emit("capabilities", setRendererCapabilities(renderer, { terminal: { name: protocol === "plain" ? "unknown" : "WezTerm" }, multiplexer: protocol === "tmux" ? "tmux" : undefined, kitty_graphics: protocol === "kitty", sixel: protocol === "sixel" }))

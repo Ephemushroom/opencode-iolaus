@@ -2,7 +2,7 @@ import { NativeImage, type CliRenderer, type ResourceContext, type RGBA } from "
 import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { Capsule } from "./capsule"
 import { capsuleCanvas, rasterizeCapsule, type CapsuleAlign } from "./capsule-raster"
-import { modelIconBackdrop } from "./model-icon"
+import { hasPixelResolution, modelIconBackdrop } from "./model-icon"
 import { supportsPixelModelIcons } from "./model-icons"
 import { supportsRoundedCapsules, type ThemeMode } from "./view"
 
@@ -15,7 +15,7 @@ export function pixelCapsuleSupport(renderer: CliRenderer) {
   if (!entry) {
     const check = () => {
       const { resolution, terminalWidth, terminalHeight } = renderer
-      const resolved = Boolean(resolution && resolution.width > 0 && resolution.height > 0 && terminalWidth > 0 && terminalHeight > 0)
+      const resolved = hasPixelResolution({ resolution, terminalWidth, terminalHeight })
       return {
         supported: supportsPixelModelIcons(renderer.capabilities, resolved),
         rounded: supportsRoundedCapsules(renderer.capabilities),

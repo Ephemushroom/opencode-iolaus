@@ -842,7 +842,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Only intervention/failure borders carry semantic color. Node bodies
   show the first four `orderNodes` entries with surface-composited model icons and a clickable `+N more` remainder.
   A single-line `RECENT` rule leads directly into at most three two-line cards with meaningful Calls titles and fixed compact durations.
-  Keep the review next to the kind and total progress at the right edge, after any family icons. Only hover lifts Recent cards and navigation rows.
+  Keep the review next to the kind. Key Recent cards by run ID; `recent-tail.tsx` paints family icons, the opaque spacer and right-aligned progress as a single image. Only hover lifts Recent cards and navigation rows.
   Capsule fills calibrate monotonically darker in light mode and lighter in dark mode. Collapse hides cards and entries without mutating runs. `tests/fixtures/sidebar-render.tsx` covers both themes,
   34/38/44-column plain/tmux/Kitty/Sixel rendering, attention, worktrees, overflow, collapse and navigation.
   Active Team leads the run section, All flows closes it; separate it from Projects and Worktrees per [DESIGN.md](DESIGN.md). `navigation-row.tsx` composites H1 hover, icon,
@@ -858,7 +858,7 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   Selected rows use a raised background and left accent. S1 subrows show only model-family icons and agent names,
   deduplicated by agent/family, with bounded overflow. Composite icons and capsule caps against the exact selected/unselected row surface.
   Kind/progress badges in the list, sidebar and Composer, and the RunHeader K1 kind badge, use `pixel-capsule.tsx`: opaque 68%-row SDF pills,
-  area-sampled offline alpha glyphs and vector icons on Kitty/resolved Sixel, optically centered vertically with integer pill edges and horizontally by ink bounds. Pixel column budgets follow snug glyph
+  area-sampled offline alpha glyphs and vector icons on resolution-ready Kitty/Sixel, optically centered vertically with integer pill edges and horizontally by ink bounds. Pixel column budgets follow snug glyph
   metrics; image-error fallbacks retain full text widths. Wide-cell pills stay centered and width-capped.
   Capability listeners are renderer-shared; images are resource-context-scoped and retire at idle.
   tmux/plain/JS-native hosts retain text badges; the Composer adds one bottom padding row only without pixel support.
@@ -896,9 +896,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   reserve the right edge for the current Escape action and keep gate decisions paired.
   `icon-button.tsx` renders 3x1 anti-aliased rounded SDF pixel buttons: ExternalLink opens the session beside
   PanelRightClose in the Node details title row; Close X dismisses outer Flow/All flows dialogs. Open/collapse hover
-  stays neutral; close hover uses the error tint. Kitty and resolved Sixel use opaque surface-composited native images,
-  pre-acquiring idle/hover leases and retiring them at renderer idle. Geometry follows terminal pixels (72x48 before
-  resolution); tmux/plain terminals and image errors use padded `→`/`»`/`✕` text, with a one-cell control gap.
+  stays neutral; close hover uses the error tint. Once terminal pixel geometry is known, Kitty and Sixel use opaque surface-composited native images,
+  pre-acquiring idle/hover leases and retiring them at renderer idle. Until then, in tmux/plain terminals or on image errors,
+  use padded `→`/`»`/`✕` text, with a one-cell control gap.
   The tabs/actions row is omitted when neither tabs nor pending actions exist; session navigation stays in the title row
   and the `Enter/o session` footer. All flows filters use inverted active pills with stable padding.
   Idle icon buttons use the raised surface. Indistinguishable raised/dialog tokens get a subtle tint.
@@ -909,9 +909,9 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   reuse switches or `fresh (reason)` when reuse falls back. Checks show grouped semantic capsules (soft green passed checks, soft amber checker-named failures/issues or missing claims, with muted `rechecked` only when unverified) using surface-composited pixel icons and tmux fallbacks. Dependencies (`Deps` / `Calls`) hide in split mode and show all nonempty edges on narrow pages, never empty endpoints. Metadata icons composite onto the exact
   raised card backdrop; graph icons retain the dialog backdrop. `model-icon.tsx` shares renderer-owned native images,
   retiring the last cache lease at idle. Pixel icons center a bounded square on an opaque dialog-surface canvas matching
-  the 2x1 cell pixel geometry (48x48 until resolution arrives), preventing transparent background holes and aspect distortion.
+  the resolved 2x1 cell pixel geometry, preventing transparent background holes and aspect distortion.
   Cache keys include family, mode, backdrop and dimensions; capability, resize and frame events refresh geometry.
-  Kitty/Sixel capability probes upgrade icons reactively; tmux and text terminals
+  Kitty/Sixel capability probes upgrade icons only with finite positive pixel and cell dimensions; unresolved, tmux and text terminals
   use contrast-calibrated one-cell glyphs, never image blocks. Embedded LobeHub MIT PNGs are generated offline with
   `node script/sync-model-icons.mjs`; header summaries remain text-only. Details show the actual execution
   directory (then configured target, run directory, owner directory), with home paths shortened to `~`. Observed children

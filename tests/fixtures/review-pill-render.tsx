@@ -35,6 +35,11 @@ try {
   }
   renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: true }))
   await setup.flush()
+  assert.equal(images(renderer.root).length, 0)
+  assert.equal(setup.captureCharFrame().trim(), "R1 pass")
+  Object.defineProperty(renderer, "resolution", { configurable: true, value: { width: renderer.terminalWidth * 24, height: renderer.terminalHeight * 48 } })
+  renderer.emit("resize", renderer.width, renderer.height)
+  await setup.flush()
   assert.equal(images(renderer.root).length, 1)
   assert.ok(width > 0 && width < 9)
   setLimit(width)

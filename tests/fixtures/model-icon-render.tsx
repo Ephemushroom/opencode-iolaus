@@ -41,6 +41,11 @@ try {
   assert.equal(descendants(renderer.root).filter((node) => node instanceof TextRenderable).length, 3)
   capabilities(true)
   await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
+  resolution = { width: 720, height: 192 }
+  renderer.emit("frame")
+  await setup.flush()
   const icons = renderedImages()
   assert.equal(icons.length, 2)
   assert.equal(icons[0].source, icons[1].source)
@@ -81,13 +86,26 @@ try {
   }
   assert.notEqual(renderedImages()[0].source, resized)
   const surface = renderedImages()[0].source
+  for (const width of [0, -1, NaN, Infinity]) {
+    resolution = { width, height: 176 }
+    renderer.emit("frame")
+    await setup.flush()
+    assert.equal(renderedImages().length, 0)
+    assert.match(setup.captureCharFrame(), /◎ ◎ agent/)
+  }
+  resolution = { width: 510, height: 176 }
+  capabilities(true)
+  await setup.flush()
+  assert.equal(renderedImages().length, 2)
+  const recovered = renderedImages()[0].source
   setBackground(RGBA.fromHex("#123456"))
   await setup.flush()
   for (const icon of renderedImages()) {
     await icon.loadPromise
     assert.deepEqual([...icon.image!.raw().data.slice(0, 4)], [18, 52, 86, 255])
   }
-  assert.notEqual(renderedImages()[0].source, surface)
+  assert.notEqual(recovered, surface)
+  assert.notEqual(renderedImages()[0].source, recovered)
   assert.equal(renderedImages()[0].source, renderedImages()[1].source)
   const light = renderedImages()[0].image!.raw().data
   setMode("dark")

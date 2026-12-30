@@ -99,6 +99,19 @@ try {
   assert.match(setup.captureCharFrame(), /◈ Flow/)
   assert.match(setup.captureCharFrame(), /▶ 0\/3/)
   assert.equal(renderer.root.findDescendantById("dag-composer-status")!.height, 2, "text Composer adds a bottom row")
+  capabilities("kitty")
+  await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  assert.match(setup.captureCharFrame(), /◈ Flow/)
+  resolution = { width: renderer.terminalWidth * 17, height: renderer.terminalHeight * 44 }
+  renderer.emit("frame")
+  await setup.flush()
+  await inspect("kitty")
+  resolution = { width: renderer.terminalWidth * 17, height: Infinity }
+  renderer.emit("resize", renderer.width, renderer.height)
+  await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  assert.match(setup.captureCharFrame(), /◈ Flow/)
   for (const protocol of ["kitty", "sixel"] as const) for (const nextMode of ["light", "dark"] as const) for (const [cellWidth, cellHeight] of [[20, 44], [16, 44], [24, 48], [12, 24], [30, 44]]) {
     setMode(nextMode); setBackground(nextMode === "light" ? "#ffffff" : "#121212")
     resolution = { width: cellWidth * renderer.terminalWidth, height: cellHeight * renderer.terminalHeight }

@@ -54,6 +54,10 @@ try {
   await setup.mockMouse.moveTo(20, 2)
   capabilities({ kitty_graphics: true })
   await setup.flush()
+  assert.equal(renderedImages().length, 0)
+  resolution = { width: 720, height: 192 }
+  renderer.emit("frame")
+  await setup.flush()
   await inspect(72, 48, "kitty")
   const initial = renderedImages()[0].source
   renderer.emit("frame")

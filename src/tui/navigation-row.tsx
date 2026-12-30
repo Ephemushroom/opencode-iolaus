@@ -33,7 +33,7 @@ function palette(props: Props) {
   }
 }
 
-function raster(props: Props, width: number, height: number, colors: ReturnType<typeof palette>) {
+function raster(props: Pick<Props, "label" | "hovered" | "shortcut" | "count">, width: number, height: number, colors: ReturnType<typeof palette>) {
   const { label, hovered } = props
   const scale = height / 44, px = (n: number) => Math.round(n * scale)
   const keys = shortcutKeys(props.shortcut ?? "", Infinity, text => text.length)
@@ -84,14 +84,21 @@ function raster(props: Props, width: number, height: number, colors: ReturnType<
 export function NavigationRow(props: Props) {
   const pixel = pixelCapsuleSupport(props.renderer)
   const [failed, setFailed] = createSignal<ReturnType<typeof pixel>>()
-  const image = createMemo(() => {
+  const spec = createMemo(() => {
     const state = pixel()
     if (!state.supported || failed() === state || !props.cols || state.cellHeight < 10) return
     const { width, height } = capsuleCanvas(props.cols, state.cellWidth, state.cellHeight)
     const colors = palette(props)
-    const key = JSON.stringify([props.label, props.hovered, props.shortcut, props.count, width, height, colors])
+    const { label, hovered, shortcut, count } = props
+    const key = JSON.stringify([label, hovered, shortcut, count, width, height, colors])
+    return { key, label, hovered, shortcut, count, width, height, colors }
+  }, undefined, { equals: (a, b) => a?.key === b?.key })
+  const image = createMemo(() => {
+    const row = spec()
+    if (!row) return
+    const { key, width, height, colors } = row
     try {
-      const lease = acquire(props.renderer, key, owner => NativeImage.fromRgba(raster(props, width, height, colors), width, height, width * 4, { owner }))
+      const lease = acquire(props.renderer, key, owner => NativeImage.fromRgba(raster(row, width, height, colors), width, height, width * 4, { owner }))
       onCleanup(lease.release)
       return lease.image
     } catch { return undefined }

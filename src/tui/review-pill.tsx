@@ -32,7 +32,9 @@ export function ReviewPill(props: {
   const renderer = props.context.renderer
   const pixel = pixelCapsuleSupport(renderer)
   const [failed, setFailed] = createSignal(false)
-  const badge = createMemo(() => display(props.run))
+  const badge = createMemo(() => display(props.run), undefined, {
+    equals: (a, b) => a?.state === b?.state && a?.round === b?.round,
+  })
   const fits = (width: number) => width <= (props.maxWidth ?? Infinity)
   const fallback = createMemo(() => {
     const item = badge()

@@ -219,6 +219,7 @@ try {
     samples.push(`${nextMode} checks wide plain\n${widePlain}`)
 
     // Kitty / WezTerm mode: rounded Powerline caps + pixel vector icons
+    Object.defineProperty(renderer, "resolution", { configurable: true, get: () => ({ width: renderer.terminalWidth * 24, height: renderer.terminalHeight * 48 }) })
     setRendererCapabilities(renderer, { terminal: { name: "WezTerm" }, kitty_graphics: true })
     renderer.emit("capabilities")
     await setup.flush()

@@ -65,7 +65,7 @@ export function resolveModelFamily(model: string): ModelIconFamily | undefined {
 }
 
 export function supportsPixelModelIcons(capabilities: TerminalCapabilities | null | undefined, hasResolution: boolean): boolean {
-  if (!capabilities || capabilities.multiplexer === "tmux") return false
+  if (!hasResolution || !capabilities || capabilities.multiplexer === "tmux") return false
   const protocol = resolveImageRenderProtocol("auto", capabilities, hasResolution)
   return protocol === "kitty" || protocol === "sixel"
 }

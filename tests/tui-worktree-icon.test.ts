@@ -364,6 +364,8 @@ try {
 
   setKind("branch")
   caps({ kitty_graphics: true })
+  resolution = { width: 960, height: 192 }
+  renderer.emit("frame")
   await setup.flush()
   assert.equal(renderedImages().length, 3)
   for (const icon of renderedImages()) {

@@ -49,11 +49,15 @@ export default Plugin.define({ id: "iolaus.qa.model-icons", setup(context) {
       checks.push("all families use text before pixel capabilities")
       capabilities(true)
       await settle()
+      assert.equal(images().length, 0)
+      checks.push("Kitty keeps text until terminal pixel resolution arrives")
+      resolution = { width: renderer.terminalWidth * 10, height: renderer.terminalHeight * 20 }
+      await settle()
       assert.equal(images().length, 13)
       for (const image of images()) {
         assert.equal(image.effectiveProtocol, "kitty")
-        assert.equal(image.image?.width, 48)
-        assert.equal(image.image?.height, 48)
+        assert.equal(image.image?.width, 20)
+        assert.equal(image.image?.height, 20)
         assert.equal(image.image?.info().hasAlpha, false)
         assert.deepEqual([...image.image!.raw().data.slice(0, 4)], [...modelIconBackdrop(background(), mode()), 255])
         assert.equal(image.fit, "fill")
@@ -62,15 +66,6 @@ export default Plugin.define({ id: "iolaus.qa.model-icons", setup(context) {
         assert.equal(image.loadError, null)
       }
       checks.push("all 13 families upgrade to loaded native Kitty images on the real host")
-      const unresolved = images()[0].source
-      resolution = { width: renderer.terminalWidth * 10, height: renderer.terminalHeight * 20 }
-      await settle()
-      for (const image of images()) {
-        assert.equal(image.image?.width, 20)
-        assert.equal(image.image?.height, 20)
-      }
-      assert.notEqual(images()[0].source, unresolved)
-      checks.push("late pixel resolution on a frame rebuilds opaque 20x20 canvases")
       resolution = { width: renderer.terminalWidth * 17, height: renderer.terminalHeight * 44 }
       renderer.emit("resize", renderer.terminalWidth, renderer.terminalHeight)
       await settle()

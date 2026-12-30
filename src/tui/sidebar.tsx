@@ -16,6 +16,7 @@ import { resolveModelFamily } from "./model-icons"
 import { PixelCapsule, pixelCapsuleSupport } from "./pixel-capsule"
 import { projectSummaryRows, sidebarProjectSummary, type ProjectMembershipKind, type ProjectSidebarSummary } from "./projects-view"
 import { ReviewPill, reviewPillWidth } from "./review-pill"
+import { RecentTail } from "./recent-tail"
 import { trackSlotPresence, type SlotPresence } from "./presence"
 import {
   calibrateColor, capsuleColors, describeNodeReview, detailMetaBackdrop, isActionableNode, kindMark,
@@ -42,7 +43,8 @@ function SidebarPill(props: PillProps & { readonly text: string; readonly icon?:
 }
 
 function KindPill(props: PillProps & { readonly run: DagViewRun; readonly onWidth?: (width: number) => void }) {
-  return <SidebarPill {...props} align="left" text={props.run.observed ? "Calls" : "Flow"} icon={props.run.observed ? "↳" : "◈"} tone={props.run.observed ? "calls" : "flow"} />
+  const observed = createMemo(() => !!props.run.observed)
+  return <SidebarPill {...props} align="left" text={observed() ? "Calls" : "Flow"} icon={observed() ? "↳" : "◈"} tone={observed() ? "calls" : "flow"} />
 }
 
 function SidebarNode(props: SurfaceProps & { readonly node: DagViewNode; readonly width: number; readonly frame: number; readonly onOpen: () => void }) {
@@ -85,10 +87,11 @@ function SummaryStrip(props: PillProps & { readonly run: DagViewRun; readonly wi
       <ReviewPill context={props.context} theme={props.theme} run={props.run} maxWidth={layout().reviewWidth} onWidth={setReview} />
     </box>
     <box flexGrow={1} />
-    <Show when={icons()}><box flexDirection="row" height={1} marginRight={1} width={icons() * 2} flexShrink={0}>
-      <For each={models().slice(0, icons())}>{(model) => <box width={2} height={1}><ModelIcon model={model} renderer={props.context.renderer} theme={props.theme} mode={props.context.themeMode} /></box>}</For>
-    </box></Show>
-    <SidebarPill context={props.context} theme={props.theme} rounded={props.rounded} align="right" {...runProgressDisplay(props.run)} onWidth={setProgress} />
+    <Show when={props.recent} fallback={<SidebarPill context={props.context} theme={props.theme} rounded={props.rounded}
+      align="right" {...runProgressDisplay(props.run)} onWidth={setProgress} />}>
+      <RecentTail context={props.context} theme={props.theme} rounded={props.rounded} models={models().slice(0, icons())}
+        progress={runProgressDisplay(props.run)} onWidth={setProgress} />
+    </Show>
   </box>
 }
 
@@ -231,7 +234,11 @@ export function SidebarView(props: SurfaceProps & {
       <Show when={props.status === "ready" && !props.runs.length && !props.total && !props.team && !workspace()}><text fg={theme().text.muted}>No active flows</text></Show>
       <For each={groups().active}>{(run) => <ActiveCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
       <Show when={groups().finished.length}><text height={1} wrapMode="none" truncate flexShrink={0} fg={theme().text.faint}>{`RECENT ${"─".repeat(Math.max(0, width() - 7))}`}</text></Show>
-      <For each={groups().finished}>{(run) => <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run} now={props.now} width={width()} open={props.open} />}</For>
+      <For each={groups().finished.map(run => run.runID)}>{id =>
+        <Show when={groups().finished.find(run => run.runID === id)}>{run =>
+          <RecentCard context={props.context} theme={theme()} rounded={rounded()} run={run()} now={props.now} width={width()} open={props.open} />
+        }</Show>
+      }</For>
       <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
       <Show when={(props.total > 0 || props.team) && workspace()}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
       <Show when={props.projects}>{(projects) => <>

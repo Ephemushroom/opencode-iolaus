@@ -70,8 +70,9 @@ test("fallback glyphs are one-cell BMP text and brand accents meet AA on both su
   }
 })
 
-test("pixel icons require Kitty or resolved Sixel and always exclude tmux", () => {
-  expect(supportsPixelModelIcons(createTerminalCapabilities({ kitty_graphics: true }), false)).toBe(true)
+test("pixel icons require resolved geometry for both Kitty and Sixel and always exclude tmux", () => {
+  expect(supportsPixelModelIcons(createTerminalCapabilities({ kitty_graphics: true }), false)).toBe(false)
+  expect(supportsPixelModelIcons(createTerminalCapabilities({ kitty_graphics: true }), true)).toBe(true)
   expect(supportsPixelModelIcons(createTerminalCapabilities({ sixel: true }), true)).toBe(true)
   expect(supportsPixelModelIcons(createTerminalCapabilities({ sixel: true }), false)).toBe(false)
   expect(supportsPixelModelIcons(createTerminalCapabilities({ kitty_graphics: true, multiplexer: "tmux" }), true)).toBe(false)

@@ -96,6 +96,11 @@ export function acquireModelImage(renderer: CliRenderer, spec: ModelIconSpec, mo
   })
 }
 
+export function hasPixelResolution({ resolution, terminalWidth, terminalHeight }: Pick<CliRenderer, "resolution" | "terminalWidth" | "terminalHeight">) {
+  return !!resolution && Number.isFinite(resolution.width) && resolution.width > 0 && Number.isFinite(resolution.height) && resolution.height > 0
+    && Number.isFinite(terminalWidth) && terminalWidth > 0 && Number.isFinite(terminalHeight) && terminalHeight > 0
+}
+
 export function createPixelSupport(
   canvas: (renderer: Pick<CliRenderer, "resolution" | "terminalWidth" | "terminalHeight">) => { width: number; height: number },
   fallback: { width: number; height: number },
@@ -105,12 +110,12 @@ export function createPixelSupport(
     if (!renderer.nativeScene) return () => ({ supported: false, ...fallback })
     let entry = support.get(renderer)
     if (!entry) {
-      const check = () => ({
-        supported: supportsPixelModelIcons(renderer.capabilities, Boolean(
-          renderer.terminalWidth > 0 && renderer.terminalHeight > 0 && renderer.resolution && renderer.resolution.width > 0 && renderer.resolution.height > 0,
-        )),
-        ...canvas(renderer),
-      })
+      const check = () => {
+        const { resolution, terminalWidth, terminalHeight } = renderer
+        const geometry = { resolution, terminalWidth, terminalHeight }
+        const resolved = hasPixelResolution(geometry)
+        return { supported: supportsPixelModelIcons(renderer.capabilities, resolved), ...(resolved ? canvas(geometry) : fallback) }
+      }
       const [read, write] = createSignal(check(), { equals: (previous, next) =>
         previous.supported === next.supported && previous.width === next.width && previous.height === next.height })
       entry = { read, users: 0, update: () => write(check()) }
