@@ -41,6 +41,17 @@ test("preserve open before navigation, and actions before aliases", () => {
   expect(fit(120).flatMap(h => h.aliases)).toEqual([["j", "k"], ["o"]])
 })
 
+test("optional Home note cannot displace the primary clickable actions or Escape", () => {
+  const onPress = () => {}
+  const hints = [{ keys: ["Enter"], action: "join", priority: 0, onPress }, { keys: ["d"], action: "details", priority: 0, onPress }]
+  const note = "Manage from owning Home"
+  const narrow = fitHints(hints, 38, measure, "close", note)
+  expect(narrow.label).toBe("")
+  expect(narrow.groups.map(h => h.onPress)).toEqual([onPress, onPress])
+  expect(narrow.end?.action).toBe("close")
+  expect(fitHints(hints, 64, measure, "close", note).label).toBe(note)
+})
+
 test("never split decisions, aliases, or the current Escape target across width changes", () => {
   const hints = [selectHint("node"), approvalHint, pageHint()]
   const caps = (keys: string[]) => keys.map(key => ` ${key} `).join("")

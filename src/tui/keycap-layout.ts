@@ -4,6 +4,7 @@ export interface Hint {
   aliases?: string[][]
   priority: number
   pair?: Hint
+  onPress?: () => void
 }
 
 export const selectHint = (action = "select"): Hint => ({ keys: ["↑", "↓"], aliases: [["j", "k"]], action, priority: 2 })
@@ -29,7 +30,8 @@ export function fitHints(hints: Hint[], width: number, measure: Measure, exit?: 
   const end = exit && size(escape) <= width ? escape : undefined
   let room = width - (end ? size(end) : 0)
   let gap = end ? 2 : 0
-  const label = note && measure(note) + gap <= room ? note : ""
+  const primarySpace = note ? hints.reduce((sum, h) => h.priority === 0 && h.onPress ? sum + size(h) + 2 : sum, 0) : 0
+  const label = note && measure(note) + gap + primarySpace <= room ? note : ""
   if (label) {
     room -= measure(label) + gap
     gap = 2

@@ -1,5 +1,5 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { NativeImage, RGBA } from "@opentui/core"
+import { NativeImage, RGBA, type BoxRenderable } from "@opentui/core"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
 import { keycapStrip, rasterizeKeys, type Strip } from "./keycap-raster"
 import { createImageCache, modelIconBackdrop } from "./model-icon"
@@ -40,7 +40,7 @@ function keyLayout(props: Props & { hovered?: boolean, plain?: boolean }) {
     onCleanup(lease.release)
     return lease.image
   }
-  return { measure, colors, strip, acquire, fail: () => setFailed(pixel()) }
+  return { measure, colors, strip, acquire, fail: () => setFailed(pixel()), pressed: undefined as Hint | undefined }
 }
 
 type Layout = ReturnType<typeof keyLayout>
@@ -86,7 +86,19 @@ export function NodeKeyHints(props: Props & { node: DagViewNode, width: number }
 }
 
 function Action(props: { layout: Layout, hint: Hint }) {
-  return <box flexDirection="row" height={1} flexShrink={0} gap={1}>
+  let box: BoxRenderable | undefined
+  const inside = (x: number, y: number) => box && y === box.y && x >= box.x && x < box.x + box.width
+  return <box ref={el => { box = el }} flexDirection="row" height={1} flexShrink={0} gap={1}
+    onMouseDown={event => { props.layout.pressed = event.button === 0 && props.hint.onPress ? props.hint : undefined }}
+    onMouseOut={event => {
+      // Moving between a keycap and its label also emits mouse-out on the child.
+      if (props.layout.pressed === props.hint && !inside(event.x, event.y)) props.layout.pressed = undefined
+    }}
+    onMouseUp={event => {
+      const confirmed = props.layout.pressed === props.hint && event.button === 0 && inside(event.x, event.y)
+      props.layout.pressed = undefined
+      if (confirmed) props.hint.onPress?.()
+    }}>
     <Keys layout={props.layout} keys={props.hint.keys} />
     <For each={props.hint.aliases}>{keys => <>
       <text fg={props.layout.colors().muted}>/</text><Keys layout={props.layout} keys={keys} />
@@ -105,7 +117,8 @@ export function KeyHints(props: Props & { hints: Hint[], width: number, exit?: s
     }
     return full
   })
-  return <box flexDirection="row" height={1} flexShrink={0} width={props.exit ? "100%" : "auto"} justifyContent="space-between">
+  return <box flexDirection="row" height={1} flexShrink={0} width={props.exit ? "100%" : "auto"} justifyContent="space-between"
+    onMouseUp={() => { layout.pressed = undefined }}>
     <box flexDirection="row" gap={2} flexShrink={0}>
       <Show when={fit().label}><text fg={layout.colors().muted} wrapMode="none">{fit().label}</text></Show>
       <For each={fit().groups}>{hint => <Action layout={layout} hint={hint} />}</For>

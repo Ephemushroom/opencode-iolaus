@@ -7,7 +7,7 @@ import type { ProjectRequest } from "../projects/schema"
 import { dagTarget } from "./data"
 import { useProjectsData, useWideDialog } from "./hooks"
 import { IconButton } from "./icon-button"
-import { KeyHints, ShortcutKeys } from "./keycaps"
+import { KeyHints } from "./keycaps"
 import { pageHint, selectHint, type Hint } from "./keycap-layout"
 import { detailLayout, dialogBodyHeight, revealScroll } from "./layout"
 import { measureCellWidth, truncateCellWidth } from "./measure"
@@ -25,7 +25,6 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
   const tray = createMemo(() => detailMetaBackdrop(theme(), context.themeMode))
   const tabTheme = createMemo(() => ({ ...theme(), background: { base: tray() } }))
   const tab = createMemo(() => detailChipColors(tabTheme(), context.themeMode, "tab"))
-  const [actionHeight, setActionHeight] = createSignal(1)
   const [filter, setFilter] = createSignal<ProjectFilter>(props.initialFilter ?? "all")
   const [choice, choose] = createSignal(props.initialSelectedID)
   const [width, setWidth] = createSignal(80), [height, setHeight] = createSignal(context.renderer.height)
@@ -61,7 +60,7 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
   const listWidth = () => wide() ? layout().graphWidth : width()
   const showDetails = createMemo(() => !!item() && (wide() || details()))
   const detailKey = createMemo(() => `${state().listVersion}:${id()}:${showDetails()}`)
-  const body = () => dialogBodyHeight(height(), (state().error || notice() ? 9 : 8) + actionHeight())
+  const body = () => dialogBodyHeight(height(), state().error || notice() ? 9 : 8)
   const live = () => state().detailID === id() && !state().detailRefreshing && !state().error
   const move = (step: number) => {
     const index = rows().findIndex(row => row.id === id())
@@ -192,29 +191,36 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
     }
   }
   const buttons = createMemo(() => {
-    const a = actions(), result: {key:string; label:string; run:()=>void}[] = []
-    if (!wide() && item()) result.push({key:"d",label:details()?"list":"details",run:()=>setDetails(!details())})
-    if (a.canJoin) result.push({key:"return",label:a.joinLabel,run:()=>void change("join")})
-    if (a.canLeave) result.push({key:"l",label:"leave",run:()=>void change("leave")})
-    if (a.canFocus) result.push({key:"s",label:"focus",run:()=>void change("focus")})
-    if (a.canUnfocus) result.push({key:"u",label:"unfocus",run:()=>void change("unfocus")})
-    if (a.canCreate) result.push({key:"n",label:"new",run:()=>void prompt("new")})
-    if (a.canClose) result.push({key:"a",label:"adopt",run:()=>void prompt("adopt")})
+    const a = actions(), result: { key: string; label: string; run: () => void; priority: number }[] = []
+    if (a.canJoin) result.push({ key: "return", label: a.joinLabel, run: () => void change("join"), priority: 0 })
+    if (!wide() && item()) result.push({ key: "d", label: details() ? "list" : "details", run: () => setDetails(!details()), priority: 0 })
+    if (a.canLeave) result.push({ key: "l", label: "leave", run: () => void change("leave"), priority: a.canJoin ? 3 : 0 })
+    if (a.canFocus) result.push({ key: "s", label: "focus", run: () => void change("focus"), priority: 3 })
+    if (a.canUnfocus) result.push({ key: "u", label: "unfocus", run: () => void change("unfocus"), priority: 3 })
+    if (a.canCreate) result.push({ key: "n", label: "new", run: () => void prompt("new"), priority: item() ? 3 : 0 })
+    if (a.canClose) result.push({ key: "a", label: "adopt", run: () => void prompt("adopt"), priority: 3 })
     if (a.canClose || a.canReopen) {
       const action = a.canClose ? "close" : "reopen"
-      result.push({key:"x",label:action,run:()=>void prompt(action)})
+      result.push({ key: "x", label: `${action} project`, run: () => void prompt(action), priority: a.canReopen ? 0 : 4 })
     }
     return result
   })
   const scroll = (delta:number) => { if (info && !info.isDestroyed) info.scrollTop += delta * Math.max(1, body() - 1) }
+  const cycleFilter = () => switchFilter(nextProjectFilter(filter()))
+  const reload = () => void refresh()
   context.keymap.layer(() => ({mode:"global", target:()=>panel, enabled:focused(), priority:10, commands:[
     {bind:"j,down",run:()=>move(1)}, {bind:"k,up",run:()=>move(-1)}, {bind:"escape",run:back},
-    {bind:"f",run:()=>switchFilter(nextProjectFilter(filter()))}, {bind:"r",run:()=>void refresh()},
+    {bind:"f",run:cycleFilter}, {bind:"r",run:reload},
     {bind:"pagedown",run:()=>scroll(1)}, {bind:"pageup",run:()=>scroll(-1)},
     ...buttons().map(b=>({bind:b.key,run:b.run})),
   ]}))
-  const hints = createMemo<Hint[]>(() => [selectHint("project"), {keys:["f"],action:"filter",priority:3},
-    {keys:["r"],action:"refresh",priority:1}, ...(showDetails() ? [pageHint("scroll")] : [])])
+  const hints = createMemo<Hint[]>(() => [
+    ...(item() ? [selectHint()] : []),
+    ...buttons().map(({ key, label, run, priority }) => ({ keys: [key === "return" ? "Enter" : key], action: label, priority, onPress: run })),
+    { keys: ["f"], action: "filter", priority: 2, onPress: cycleFilter },
+    { keys: ["r"], action: "refresh", priority: state().error ? 0 : 3, onPress: reload },
+    ...(showDetails() ? [pageHint()] : []),
+  ])
   return <box ref={el=>{panel=el}} focusable flexDirection="column" paddingLeft={1} paddingRight={1} paddingBottom={1}
     onSizeChange={function(){setWidth(Math.max(1,this.width-2))}}
     onMouseDown={e=>{pressedJoin=undefined;if(e.button===0)panel?.focus()}}
@@ -306,15 +312,9 @@ export function ProjectsDialog(props: { sessionID: string; initialFilter?: Proje
         <ProjectDetails context={context} theme={theme()} item={row()} live={live()} checking={state().detailRefreshing} />
       </scrollbox>}</Show>
     </box>
-    <box flexDirection="row" flexWrap="wrap" marginTop={1} columnGap={2} minHeight={1}
-      onSizeChange={function () { setActionHeight(this.height) }}>
-      <Show when={actions().reason}><text fg={theme().text.muted}>{actions().reason}</text></Show>
-      <For each={buttons()}>{button => <box flexDirection="row" flexShrink={0} height={1} gap={1}
-        onMouseUp={e => { if (e.button === 0) button.run() }}>
-        <ShortcutKeys context={context} theme={theme()} shortcut={button.key === "return" ? "Enter" : button.key} maxWidth={width()} />
-        <text fg={theme().text.base}>{button.label}</text>
-      </box>}</For>
+    <box marginTop={1} height={1} flexShrink={0}>
+      <KeyHints context={context} theme={theme()} width={width()} hints={hints()} note={actions().reason}
+        exit={!wide() && details() ? "back" : "close"} />
     </box>
-    <KeyHints context={context} theme={theme()} width={width()} exit={!wide() && details() ? "back" : "close"} hints={hints()} />
   </box>
 }

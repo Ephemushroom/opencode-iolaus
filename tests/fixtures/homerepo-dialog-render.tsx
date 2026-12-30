@@ -674,6 +674,14 @@ try {
     assert.doesNotMatch(screen, /\bBase\b|\bTarget\b/)
   }
 
+  const projectFooter = (exit: string) => {
+    const lines = setup.captureCharFrame().split("\n").map(line => line.trimEnd())
+    const y = lines.findLastIndex(line => line.length > 0)
+    assert.ok(y > 0 && lines[y].endsWith(` ${exit}`), lines.slice(-10).join("\n"))
+    assert.equal(lines[y - 1], "", "no separate action row above the footer")
+    assert.equal(measureEditText(lines[y], { widthMethod: renderer.widthMethod }), width() - 1, "Esc stays flush right")
+    return { y, line: lines[y] }
+  }
   setScene("projects")
   for (const nextMode of ["dark", "light"] as const) for (const pixel of [false, true]) {
     setMode(nextMode)
@@ -683,10 +691,13 @@ try {
       setup.resize(nextWidth + 2, 38)
       await setup.flush()
       const narrow = nextWidth < 94
+      const footer = projectFooter("close")
+      if (nextWidth === 150) assert.match(footer.line, /select +.*leave +.*unfocus +.*new +.*adopt +.*close project +.*filter +.*refresh +.*scroll +.*close$/)
       if (narrow) {
-        assert.match(setup.captureCharFrame(), /details/)
+        assert.match(footer.line, /details/)
         runCommand("d")
         await setup.flush()
+        assert.match(projectFooter("back").line, /list/)
       }
       const screen = setup.captureCharFrame()
       assert.match(screen, /unverified/)
@@ -736,6 +747,28 @@ try {
   const joinCalls = () => projectCalls.filter(call => call.input.action === "join")
   const btn = (id: string) => renderer.root.findDescendantById(`project-join-${id}`)
   const rowNode = (id: string) => renderer.root.findDescendantById(`project-${id}`)
+
+  // The screenshot case: an open, focused but unjoined project, with all actions available.
+  for (const protocol of ["tmux", "kitty", "sixel"]) {
+    renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: protocol === "kitty", sixel: protocol === "sixel", multiplexer: protocol === "tmux" ? "tmux" : undefined }))
+    await remountProjects(144, { writable: true, focus: "studio", items: baseItems })
+    const { line, y } = projectFooter("close")
+    assert.match(line, /select +.*join +.*unfocus +.*new +.*adopt +.*close project +.*filter +.*refresh +.*scroll +.*close$/)
+    if (protocol === "tmux") assert.doesNotMatch(line, / \/ /, "drop aliases before actions with wider text keycaps")
+    else assert.match(line, / \/ /, "keep aliases when they fit")
+    const x = line.indexOf("join")
+    await setup.mockMouse.click(x, y, MouseButtons.RIGHT)
+    await setup.mockMouse.pressDown(line.indexOf("new"), y)
+    await setup.mockMouse.moveTo(x, y)
+    await setup.mockMouse.release(x, y)
+    await setup.flush()
+    assert.equal(joinCalls().length, 0, "do not join after right click or dragging onto the shortcut")
+    const keyX = protocol === "tmux" ? line.indexOf("Enter") : x - 2
+    await setup.mockMouse.click(protocol === "sixel" ? x : keyX, y)
+    await setup.flush()
+    assert.deepEqual(joinCalls().map(c => c.input.id), ["studio"], `${protocol}: footer click at ${keyX},${y} joins the selected project once: ${line}`)
+    samples.push(`PROJECTS ${protocol} 144 footer\n${line}`)
+  }
 
   // 5a. Wide split with remoteHome (non-bound worktree): Switch on non-current rows, AA contrast, preview isolation & misclick guards
   renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: false, sixel: false, multiplexer: "tmux" }))
@@ -876,6 +909,7 @@ try {
     return narrowView
   })
   const narrowScreen = setup.captureCharFrame()
+  assert.match(projectFooter("close").line, /Enter +join +d +details/)
   assert.doesNotMatch(narrowScreen, /very-long-remote-home-name/)
   for (const line of narrowScreen.split("\n")) {
     assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= 40, `narrow overflow: ${JSON.stringify(line.trimEnd())}`)
@@ -910,6 +944,7 @@ try {
   assert.equal(btn("studio"), undefined)
   assert.equal(btn("cf"), undefined)
   assert.match(setup.captureCharFrame(), /Read-only session/)
+  assert.doesNotMatch(projectFooter("close").line, /join|adopt|close project/)
 
   // 5e. Local Home keeps management actions and omits remoteHome suffix
   await remountProjects(120, { writable: true, items: baseItems })
