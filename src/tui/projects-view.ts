@@ -1,3 +1,4 @@
+import { basename } from "node:path"
 import type { ProjectItem, ProjectTarget, ProjectView } from "../projects/schema"
 import { formatDisplayPath } from "./view"
 
@@ -42,6 +43,12 @@ export interface ProjectActionAvailability {
   readonly canClose: boolean
   readonly canReopen: boolean
   readonly reason?: string
+}
+
+export interface ProjectRowJoinAction {
+  readonly label: "Join" | "Switch" | "Joining…" | "Switching…"
+  readonly enabled: boolean
+  readonly busy: boolean
 }
 
 export const PROJECT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -268,16 +275,24 @@ export function formatProjectTarget(target: ProjectTarget, detailed: boolean): {
   return { reference, branch, directory, statusText: "unknown", statusTone: "muted" }
 }
 
+export function projectHomeLabel(remoteHome: string | undefined): string | undefined {
+  const trimmed = remoteHome?.trim().replace(/[/\\]+$/, "")
+  if (!trimmed) return undefined
+  const name = sanitizeProjectText(basename(trimmed))
+  return name || undefined
+}
+
 export function projectActionAvailability(
   view: ProjectView | undefined,
   item: ProjectItem | undefined,
   busy?: string,
 ): ProjectActionAvailability {
   const writable = Boolean(view?.writable)
-  const nonHome = Boolean(view?.linked ?? view?.inferred)
+  const linkedID = view?.linked ?? view?.inferred
+  const nonHome = Boolean(linkedID || view?.remoteHome?.trim())
   const active = writable && !busy
   const canCreate = active && !nonHome
-  const canJoin = active && Boolean(item && !item.closed && view?.joined !== item.id && (!nonHome || item.id === (view?.linked ?? view?.inferred)))
+  const canJoin = active && Boolean(item && !item.closed && view?.joined !== item.id && (!linkedID || item.id === linkedID))
   const canLeave = active && Boolean(view?.joined || view?.inferred)
   const canFocus = active && !nonHome && Boolean(item && !item.closed && view?.focus !== item.id)
   const canUnfocus = active && !nonHome && Boolean(view?.focus)
@@ -301,6 +316,20 @@ export function projectActionAvailability(
     canReopen,
     ...(reason ? { reason } : {}),
   }
+}
+
+export function projectRowJoinAction(
+  view: ProjectView | undefined,
+  item: ProjectItem,
+  busy?: string,
+  joiningID?: string,
+): ProjectRowJoinAction | undefined {
+  const idle = projectActionAvailability(view, item)
+  if (!idle.canJoin) return undefined
+  if (busy === "join" && joiningID === item.id) {
+    return { label: idle.joinLabel === "switch" ? "Switching…" : "Joining…", enabled: false, busy: true }
+  }
+  return { label: idle.joinLabel === "switch" ? "Switch" : "Join", enabled: !busy, busy: false }
 }
 
 export function projectShortRevision(revision: string): string {

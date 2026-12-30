@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { appendFileSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
+import { appendFileSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
@@ -89,6 +89,49 @@ test("user content stays out of system text; data refreshes across sessions and 
   store.db.run("UPDATE dag_runs SET status='completed' WHERE run_id='run'")
   await run("a", "close studio")
   expect((await run("b", "list")).joined).toBeUndefined()
+  expect((await context("b")).messages).toBe("[]")
+})
+
+test("Home guards accept an equivalent directory spelling but not another Home", async () => {
+  await run("a", "new studio Studio")
+  const alias = join(directory, "alias")
+  symlinkSync(directory, alias, "dir")
+  const request = (expectedHome: string) => Effect.runPromise(host.request({ sessionID: "b", action: "join", id: "studio", expectedHome }))
+  expect(await request(join(directory, "work"))).toMatchObject({ scopeUnavailable: true })
+  expect(await request(`${alias}/`)).toMatchObject({ joined: "studio" })
+})
+
+test("scope suggestions stay separate from project membership and are suppressed after leave", async () => {
+  await run("a", "new studio-model Studio 2.3 模型接入")
+  appendFileSync(join(directory, "work/projects/studio-model.md"), "\n## 范围\n视觉反馈、生成框验收\n## 决策\nPRIVATE_DECISION\n")
+  user.text = "Studio 2.3 生成框视觉验收"
+  const suggestion = await context("b")
+  expect(suggestion.messages).toContain("studio-model")
+  expect(suggestion.messages).not.toContain("PRIVATE_DECISION")
+  expect((await run("b", "list")).joined).toBeUndefined()
+  await run("b", "leave")
+  expect((await context("b")).messages).toBe("[]")
+})
+
+test("remote Project reads and joins fail closed when a host ignores location or changes the reference", async () => {
+  await run("a", "new studio Studio")
+  const scratch = join(directory, "scratch")
+  const ref = { homeRoot: directory, alias: "studio", commonDir: "/git", referencePath: directory, observedAt: 1 }
+  let location = scratch, name = ref.alias
+  projects.targets.workspaceReference = () => ref
+  session("b", { location: { directory: scratch } })
+  const ctx = { location: { directory: scratch }, session: { get: () => Effect.succeed(sessions.get("b")) },
+    agent: { get: () => Effect.succeed({ data: { permissions: [allow] } }) },
+    reference: { list: () => Effect.succeed({ location: { directory: location }, data: [{ name, source: { type: "local" }, path: directory }] }) } }
+  host = projectHost(ctx as never, projects, {sessionAssignment: () => undefined} as never, undefined, () => undefined, () => Effect.void)
+  expect(await run("b", "list")).toMatchObject({ scopeUnavailable: true, writable: false, items: [] })
+  location = directory
+  name = "retired"
+  expect(await run("b", "join studio")).toMatchObject({ scopeUnavailable: true, writable: false, items: [] })
+  expect(projects.store.selection(directory, "b").joined).toBeUndefined()
+  name = ref.alias
+  expect(await run("b", "join studio")).toMatchObject({ remoteHome: directory, joined: "studio" })
+  location = scratch
   expect((await context("b")).messages).toBe("[]")
 })
 

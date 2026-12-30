@@ -35,6 +35,7 @@ export type TeamState = {
 
 export type ProjectsState = {
   readonly status: "loading" | "ready" | "error"
+  readonly scopeUnavailable?: boolean
   readonly view?: ProjectView
   readonly detailID?: string
   readonly listVersion: number
@@ -80,8 +81,8 @@ export function matchesDagEvent(target: DagTarget, event: {
 export function matchesProjectEvent(target: DagTarget, event: {
   readonly data: { readonly homeRoot: string }
   readonly location?: { readonly directory?: string }
-}): boolean {
-  return event.location?.directory === target.directory || event.data.homeRoot === target.directory
+}, remoteHome?: string): boolean {
+  return event.location?.directory === target.directory || event.data.homeRoot === (remoteHome ?? target.directory)
 }
 
 /** Discard replies from superseded requests, including after a slot is disposed. */
@@ -296,6 +297,13 @@ export function createProjectsQuery(
   let state: ProjectsState = { status: "loading", listVersion: 0, refreshing: false, detailRefreshing: false }
   const same = (target: DagTarget) => previous?.sessionID === target.sessionID && previous.directory === target.directory
   const update = (next: ProjectsState) => { state = next; publish(next) }
+  // Unlike a transport retry, a revoked or changed Home invalidates even
+  // previously loaded rows. Keep the entry reachable but drop stale actions.
+  const unavailable = (error: string) => {
+    detailRevision += 1
+    revision += 1
+    update({ status: "error", scopeUnavailable: true, error, listVersion: state.listVersion, refreshing: false, detailRefreshing: false })
+  }
   const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
   return {
@@ -319,6 +327,7 @@ export function createProjectsQuery(
         const view = await load({ sessionID: target.sessionID, action: "list" }, { location: { directory: target.directory } })
         if (disposed || request !== revision || epoch !== mutationEpoch) return
         if (view.error) {
+          if (view.scopeUnavailable) return unavailable(view.error)
           if (sameTarget && state.view) update({ ...state, refreshing: false, error: view.error })
           else update({ status: "error", listVersion: state.listVersion, refreshing: false, detailRefreshing: false, error: view.error })
           return
@@ -345,9 +354,11 @@ export function createProjectsQuery(
       const epoch = mutationEpoch
       update({ ...state, detailRefreshing: true, error: undefined })
       try {
-        const view = await load({ sessionID: target.sessionID, action: "status", id }, { location: { directory: target.directory } })
+        const expectedHome = state.view.remoteHome ?? target.directory
+        const view = await load({ sessionID: target.sessionID, action: "status", id, expectedHome }, { location: { directory: target.directory } })
         if (disposed || request !== detailRevision || epoch !== mutationEpoch || !same(target)) return
         if (view.error) {
+          if (view.scopeUnavailable) return unavailable(view.error)
           update({ ...state, detailRefreshing: false, error: view.error })
           return
         }
@@ -375,9 +386,14 @@ export function createProjectsQuery(
         busy: input.action,
       })
       try {
-        const view = await load({ ...input, sessionID: target.sessionID }, { location: { directory: target.directory } })
+        const expectedHome = priorView?.remoteHome ?? target.directory
+        const view = await load({ ...input, sessionID: target.sessionID, expectedHome }, { location: { directory: target.directory } })
         if (disposed || request !== revision) return { ok: false, error: "Superseded" }
         if (view.error) {
+          if (view.scopeUnavailable) {
+            unavailable(view.error)
+            return { ok: false, error: view.error }
+          }
           update({
             ...state,
             status: priorView ? "ready" : "error",

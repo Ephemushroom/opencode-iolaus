@@ -177,6 +177,14 @@ export class HomeRepoStore {
     ).all(canonicalTargetPath(homeRoot)).map((row) => ({ ...row, commonDir: row.commonDir ?? undefined }))
   }
 
+  // A reverse lookup is only a hint. Callers must verify the live reference,
+  // checkout identity and permissions before reading anything from its Home.
+  referencesForCheckout(commonDir: string): readonly HomeReference[] {
+    return this.db.query<HomeReference, [string]>(`SELECT home_root AS homeRoot, alias,
+      reference_path AS referencePath, common_dir AS commonDir, observed_at AS observedAt
+      FROM home_references WHERE common_dir = ? LIMIT 2`).all(commonDir)
+  }
+
   listRepositories(homeRoot: string): readonly HomeRepository[] {
     return this.db.query<RepositoryRow, [string]>(`SELECT ${REPOSITORY_COLUMNS} FROM home_repositories WHERE home_root = ? ORDER BY common_dir`)
       .all(canonicalTargetPath(homeRoot)).map(repository)

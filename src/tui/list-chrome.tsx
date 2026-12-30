@@ -127,7 +127,7 @@ export function AllFlowsEntry(props: { readonly context: Context; readonly theme
   return <NavigationEntry {...props} icon="▱" label="All flows" command="iolaus.dag.show" count={props.total} />
 }
 
-export function ProjectsEntry(props: { readonly context: Context; readonly theme: DagTheme; readonly total: number; readonly onOpen: () => void }) {
+export function ProjectsEntry(props: { readonly context: Context; readonly theme: DagTheme; readonly total: number | "?"; readonly onOpen: () => void }) {
   return <NavigationEntry {...props} icon={WORKTREE_ICON_FALLBACK.project} label="Projects" command="iolaus.projects.show" count={props.total} />
 }
 

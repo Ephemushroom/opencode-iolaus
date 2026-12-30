@@ -298,7 +298,7 @@ export function useProjectsData(props: { readonly sessionID: string; readonly co
     refreshSidebar(state, refresh, sidebar)
     const offChanged = rpc.events.on("projectsChanged", (event) => {
       const current = target()
-      if (!matchesProjectEvent(current, event)) return
+      if (!matchesProjectEvent(current, event, state().view?.remoteHome)) return
       void refresh()
     })
     onCleanup(() => offChanged())

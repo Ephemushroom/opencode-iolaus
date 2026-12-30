@@ -20,6 +20,7 @@ const ids = ["alpha", "beta"]
 const goal = "QA_TEAM_EXCHANGE"
 const isolatedTrees = process.argv.includes("--worktrees")
 const cancelCase = process.argv.includes("--cancel")
+const projectCase = process.argv.includes("--project")
 const tasks = ids.map((assignee, i) => ({ id: ["first", "second"][i], title: `Check ${assignee}`, assignee }))
 const checks = [], calls = [], sent = new Set()
 let failure, server, sandbox, version, hash, teamID, runID, nextRun, wakeRun, completed, releaseMembers = false
@@ -245,6 +246,8 @@ try {
   const prompt = text => api(`/api/session/${sessionID}/prompt`, { text, delivery: "queue" })
   const snapshot = async () => (await api(`/api/rpc/iolaus-dag/snapshot${location}`, { input: { sessionID } })).output.runs.find(r => r.runID === runID)
   const dashboard = async owner => (await api(`/api/rpc/iolaus-dag/team${location}`, { input: { sessionID: owner } })).output.team
+  const workspace = async action => (await api(`/api/rpc/iolaus-dag/projects${location}`, { input: { sessionID, action, id: "team-project" } })).output
+  if (projectCase) assert.equal((await workspace("new")).joined, "team-project")
   if (isolatedTrees) await api(`/api/session/${sessionID}/command`, { name: "team", text: goal })
   else await prompt(`/team ${goal}`)
   await until(() => sent.size === 2, "both members claimed and sent")
@@ -296,6 +299,11 @@ try {
     verifyBoard(closed)
     assert.equal(closed.status, "completed")
     assert.equal(closed.runs.length, 3)
+    if (projectCase) {
+      const view = await workspace("status")
+      assert.equal(view.items.find(item => item.id === "team-project")?.flows, closed.runs.length, "all Team waves belong to the joined project")
+      checks.push("Project tracks all Team rounds, including dispatch and targeted wake")
+    }
     assert.deepEqual(closed.runs.at(-1).members, [{ id: "beta", status: "completed" }])
     checks.push("mail hints without private text; only beta wakes, consumes mail and replies to lead")
     const history = (await api(`/api/rpc/iolaus-dag/snapshot${location}`, { input: { sessionID } })).output.runs

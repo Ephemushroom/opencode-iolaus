@@ -262,8 +262,11 @@ export default Plugin.define({
     yield* Effect.addFinalizer(() => controller.close)
     if (memoryPolicy) yield* memoryPolicy.register(controller)
     const stateSync = createStateSync(ctx.session.instructions, { controller, state, trace })
+    // Reference validation is independent of opting in to inherited skills.
+    const homeSource = homeRepoSync ? yield* registerHomeSkillSource(ctx, home.database) : undefined
     const workspace = projectHost(ctx, projects, controller, homeRepoSync, id => readRole(state, id),
-      root => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("projectsChanged", { homeRoot: root })), Effect.ignore))
+      root => Deferred.await(rpcReady).pipe(Effect.flatMap(rpc => rpc.events.emit("projectsChanged", { homeRoot: root })), Effect.ignore),
+      dir => homeSource?.(dir)?.reference)
     yield* registerInternalApiGuard(ctx, id => !!readRole(state, id) || !!controller.sessionAssignment(id, true))
     const hostPrompts = createHostPromptObserver(ctx, controller,
       (change) => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("hostPromptChanged", change))), trace)
@@ -277,7 +280,7 @@ export default Plugin.define({
       yield* hostPrompts.prune()
     }))
     state.onSave = (sessionID) => { Effect.runFork(stateSync.refresh(sessionID)) }
-    const skillSource = homeRepoSync && options.homeRepo.inheritSkills ? yield* registerHomeSkillSource(ctx, home.database) : undefined
+    const skillSource = options.homeRepo.inheritSkills ? homeSource : undefined
     const homeSkills = skillSource
       ? createHomeSkillBridge(ctx, createHomeSkillScope(ctx, controller, homeRepoStore, (dir) => skillSource(dir)?.reference,
           (dir, refs) => resolveHomePolicy(dir, options.homeRepo, refs).config.inheritSkills),

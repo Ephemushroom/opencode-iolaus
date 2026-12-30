@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { ProjectItem, ProjectView } from "../src/projects/schema"
 import { createProjectsQuery, type ProjectsState } from "../src/tui/data"
 import { measureCellWidth, truncateCellWidth } from "../src/tui/measure"
-import { formatProjectTarget, orderProjects, projectActionAvailability, projectDelivery, projectNotePreview, projectSelection, projectSummaryRows, sidebarProjectSummary } from "../src/tui/projects-view"
+import { formatProjectTarget, orderProjects, projectActionAvailability, projectDelivery, projectHomeLabel, projectNotePreview, projectRowJoinAction, projectSelection, projectSummaryRows, sidebarProjectSummary } from "../src/tui/projects-view"
 
 const row = (id: string): ProjectItem => ({ id, title: id, sessions: 1, flows: 0, branch: `feat/${id}`, closed: false,
   targets: [], blockers: [], plans: [], tasks: [], revision: "r1", verification: "unknown" })
@@ -69,4 +69,59 @@ test("Projects: old detail responses and changed session targets cannot operate 
   expect((await query.mutate(a,{action:"leave"})).ok).toBe(false)
   query.dispose()
   expect((await query.mutate(b,{action:"leave"})).ok).toBe(false)
+})
+
+test("Projects: remoteHome short label, row join/switch eligibility, linked constraints and busy states", () => {
+  const closed: ProjectItem = { ...row("old"), closed: true }
+  const remoteView: ProjectView = { items: [row("cf"), row("studio"), row("gateway"), closed], remoteHome: "/repos/alpha-home/", writable: true }
+
+  expect(projectHomeLabel(undefined)).toBeUndefined()
+  expect(projectHomeLabel("   ")).toBeUndefined()
+  expect(projectHomeLabel("/")).toBeUndefined()
+  expect(projectHomeLabel("/repos/alpha-home///")).toBe("alpha-home")
+  expect(projectHomeLabel("/tmp/\u001b[31mteam home")).toBe("team home")
+
+  // Non-bound remoteHome worktree: any open item can join/switch, Home management stays blocked.
+  for (const candidate of [remoteView.items[0], remoteView.items[1], remoteView.items[2]]) {
+    const actions = projectActionAvailability(remoteView, candidate)
+    expect(actions).toMatchObject({
+      writable: true,
+      nonHome: true,
+      canJoin: true,
+      joinLabel: "join",
+      canCreate: false,
+      canFocus: false,
+      canUnfocus: false,
+      canClose: false,
+      canReopen: false,
+      reason: "Manage from owning Home",
+    })
+  }
+  expect(projectActionAvailability(remoteView, closed).canJoin).toBe(false)
+  expect(projectActionAvailability({ ...remoteView, joined: "studio" }, row("studio")).canJoin).toBe(false)
+  expect(projectActionAvailability({ ...remoteView, joined: "studio" }, row("studio")).canLeave).toBe(true)
+  expect(projectActionAvailability({ ...remoteView, joined: "studio" }, row("cf"))).toMatchObject({ canJoin: true, joinLabel: "switch" })
+
+  // Linked remoteHome worktree restricts joining to the linked ID only.
+  const linkedRemote: ProjectView = { ...remoteView, linked: "studio", joined: "cf" }
+  expect(projectActionAvailability(linkedRemote, row("studio"))).toMatchObject({ canJoin: true, joinLabel: "switch", nonHome: true, canCreate: false })
+  expect(projectActionAvailability(linkedRemote, row("gateway")).canJoin).toBe(false)
+  expect(projectActionAvailability(linkedRemote, row("cf")).canJoin).toBe(false)
+
+  // Read-only and busy suppress actions; blank remoteHome does not downgrade a local Home.
+  expect(projectActionAvailability({ ...remoteView, writable: false }, row("cf"))).toMatchObject({ canJoin: false, canLeave: false, reason: "Read-only session" })
+  expect(projectActionAvailability({ ...remoteView, remoteHome: "   " }, row("cf"))).toMatchObject({ nonHome: false, canCreate: true, canJoin: true })
+
+  // Row Join / Switch / busy rendering states.
+  expect(projectRowJoinAction(remoteView, row("cf"))).toEqual({ label: "Join", enabled: true, busy: false })
+  expect(projectRowJoinAction(remoteView, closed)).toBeUndefined()
+  expect(projectRowJoinAction({ ...remoteView, writable: false }, row("cf"))).toBeUndefined()
+  expect(projectRowJoinAction({ ...remoteView, joined: "studio" }, row("studio"))).toBeUndefined()
+  expect(projectRowJoinAction({ ...remoteView, joined: "studio" }, row("cf"))).toEqual({ label: "Switch", enabled: true, busy: false })
+  expect(projectRowJoinAction(linkedRemote, row("studio"))).toEqual({ label: "Switch", enabled: true, busy: false })
+  expect(projectRowJoinAction(linkedRemote, row("gateway"))).toBeUndefined()
+  expect(projectRowJoinAction({ ...remoteView, joined: "studio" }, row("cf"), "join", "cf")).toEqual({ label: "Switching…", enabled: false, busy: true })
+  expect(projectRowJoinAction({ ...remoteView, joined: "studio" }, row("gateway"), "join", "cf")).toEqual({ label: "Switch", enabled: false, busy: false })
+  expect(projectRowJoinAction(remoteView, row("cf"), "join", "cf")).toEqual({ label: "Joining…", enabled: false, busy: true })
+  expect(projectRowJoinAction(remoteView, row("gateway"), "leave")).toEqual({ label: "Join", enabled: false, busy: false })
 })

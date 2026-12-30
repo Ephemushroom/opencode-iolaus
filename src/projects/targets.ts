@@ -10,6 +10,13 @@ type Access = (path: string) => boolean
 const alias = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
 const task = (id: string) => `prj-${projectID.parse(id)}`
 
+export class ProjectScopeError extends Error {}
+
+function scopeEntry(path: string) {
+  try { return lstatSync(path, { throwIfNoEntry: false }) }
+  catch { throw new ProjectScopeError("Cannot inspect the Project workspace. Check access and refresh Projects.") }
+}
+
 function accessible(path: string, allowed: Access) {
   return allowed(path) && realpathStrict(path) === path
 }
@@ -98,6 +105,34 @@ export class ProjectTargets {
   // project identities, and must not cause a second checkout to be created.
   private projectBindings(directory: string) {
     return this.store.taskBindingsAt(directory).filter(binding => binding.scopeKey.startsWith("prj-"))
+  }
+
+  // A sibling can share the workspace, never the delivery binding. This must
+  // not rescue a failed exact binding (branch drift, duplicate or stale link).
+  workspaceReference(directory: string, allowed: Access) {
+    if (!accessible(directory, allowed)) return
+    if (this.store.homeSummary(directory)) return
+    const stale = this.projectBindings(directory).length > 0
+    const local = join(directory, "work/projects")
+    if (stale) {
+      if (allowed(local) && scopeEntry(local)?.isDirectory()) return
+      throw new ProjectScopeError("Project target unavailable or ambiguous. Check Worktrees in its owning Home for stale bindings.")
+    }
+    if (!allowed(join(directory, ".git"))) return
+    const meta = checkoutMetadata(directory)
+    if (!meta || meta.common === meta.admin) return
+    const refs = this.store.referencesForCheckout(meta.common)
+    if (!refs.length) return
+    // Do not shadow a standalone workspace in the checkout itself.
+    if (!allowed(local)) throw new ProjectScopeError("Cannot inspect local Projects. Check workspace permissions.")
+    if (scopeEntry(local)) return
+    if (refs.length !== 1) throw new ProjectScopeError("Multiple Home references match this checkout. Open Projects in the intended Home.")
+    const ref = refs[0]
+    if (![meta.common, meta.admin, ref.homeRoot, ref.referencePath].every(path => accessible(path, allowed)) ||
+        !allowed(join(ref.homeRoot, "work/projects"))) throw new ProjectScopeError("Project Home is inaccessible. Check permissions or open Projects there.")
+    if (!alias.test(ref.alias) || checkoutMetadata(ref.referencePath, true)?.common !== meta.common ||
+        scopeEntry(join(meta.admin, "locked"))) throw new ProjectScopeError("Project checkout changed. Check the reference in its Home.")
+    return ref
   }
 
   infer(directory: string, allowed: Access): { home: string; id: string } | undefined {

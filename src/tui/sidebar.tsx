@@ -204,6 +204,7 @@ export function SidebarView(props: SurfaceProps & {
   readonly open: (runID: string, nodeID?: string) => void; readonly openList: () => void
   readonly homeRepo?: { readonly references: number }; readonly openHomeRepo?: () => void
   readonly projects?: ProjectSidebarSummary; readonly openProjects?: (selectedID?: string) => void
+  readonly projectScopeUnavailable?: boolean
   readonly team?: TeamResponse["summary"]; readonly openTeam?: () => void
 }) {
   const [folded, setFolded] = createSignal(false)
@@ -214,7 +215,7 @@ export function SidebarView(props: SurfaceProps & {
   const headerTheme = createMemo(() => sidebarSurfaceTheme(theme(), props.context.themeMode, hovered() ? detailMetaBackdrop(props.theme, props.context.themeMode) : theme().background?.base))
   const groups = createMemo(() => partitionRuns(props.runs))
   const indicator = createMemo(() => sidebarActiveIndicator(props.runs))
-  const workspace = () => !!props.projects || (props.homeRepo?.references ?? 0) > 0
+  const workspace = () => !!props.projects || props.projectScopeUnavailable || (props.homeRepo?.references ?? 0) > 0
   return <box flexDirection="column" onSizeChange={function () { setWidth(this.width) }}>
     <box id="sidebar-header" width="100%" height={1} flexDirection="row" backgroundColor={headerTheme().background?.base}
       onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)} onMouseUp={(event) => { if (event.button === 0) setFolded(!folded()) }}>
@@ -241,6 +242,7 @@ export function SidebarView(props: SurfaceProps & {
       }</For>
       <Show when={props.total > 0}><AllFlowsEntry context={props.context} theme={theme()} total={props.total} onOpen={props.openList} /></Show>
       <Show when={(props.total > 0 || props.team) && workspace()}><text height={1} wrapMode="none" fg={theme().text.faint}>{"─".repeat(width())}</text></Show>
+      <Show when={props.projectScopeUnavailable}><ProjectsEntry context={props.context} theme={theme()} total="?" onOpen={() => props.openProjects?.()} /></Show>
       <Show when={props.projects}>{(projects) => <>
         <ProjectsEntry context={props.context} theme={theme()} total={projects().total} onOpen={() => props.openProjects?.()} />
         <ProjectSummaryRows projects={projects()} width={width()} context={props.context} theme={theme()} onOpen={id => props.openProjects?.(id)} />
@@ -260,6 +262,7 @@ export function DagSidebar(props: { readonly sessionID: string; readonly context
   return <SidebarView context={props.context} theme={theme()} runs={runs()} total={state().total} status={state().status} error={state().error} now={now()}
     homeRepo={state().homeRepo} openHomeRepo={() => openHomeRepoDialog(props.context, props.sessionID)}
     team={team.state().summary} openTeam={() => openTeamDialog(props.context, props.sessionID)}
-    projects={sidebarProjectSummary(projects.state().view)} openProjects={selectedID => openProjectsDialog(props.context, props.sessionID, { selectedID })}
+    projects={sidebarProjectSummary(projects.state().view)} projectScopeUnavailable={projects.state().scopeUnavailable}
+    openProjects={selectedID => openProjectsDialog(props.context, props.sessionID, { selectedID })}
     open={(runID, nodeID) => openDagDialog(props.context, props.sessionID, runID, nodeID)} openList={() => openDagListDialog(props.context, props.sessionID)} />
 }

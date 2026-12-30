@@ -14,9 +14,11 @@ const item = z.object({ id: projectID, title: z.string(), branch: z.string(), cl
   evidence: z.string().optional(), history: z.array(z.string()).optional() })
 export type ProjectItem = z.infer<typeof item>
 export const ProjectViewSchema = z.object({ items: z.array(item), joined: projectID.optional(), focus: projectID.optional(),
+  remoteHome: z.string().optional(), scopeUnavailable: z.boolean().optional(),
   inferred: projectID.optional(), linked: projectID.optional(), error: z.string().optional(), writable: z.boolean() })
 export type ProjectView = z.infer<typeof ProjectViewSchema>
 export const ProjectRequestSchema = z.object({ sessionID,
+  expectedHome: z.string().min(1).optional(),
   action: z.enum(["list", "status", "new", "join", "leave", "focus", "unfocus", "close", "reopen", "adopt", "claim", "release", "verify", "delivery", "review", "integrate", "exclude", "include"]),
   runID: z.string().min(1).max(256).optional(),
   sourceSession: sessionID.optional(),

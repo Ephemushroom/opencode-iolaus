@@ -9,12 +9,45 @@ import { openDagDialog, openDagListDialog, openHomeRepoDialog, openProjectsDialo
 import { useDagAttention } from "./tui/hooks"
 import { createSlotPresence } from "./tui/presence"
 import { launcherTarget } from "./tui/view"
+import { command, reads } from "./projects/command"
+import { sanitizeProjectText } from "./tui/projects-view"
 
 function DagLauncher(props: { readonly context: Context }) {
   const { context } = props
   const rpc = context.client.rpc(IOLAUS_DAG_RPC)
   useDagAttention(context)
   const inSession = () => context.ui.router.current().type === "session"
+  context.keymap.layer(() => ({
+    mode: "global", priority: 10,
+    commands: [{ id: "iolaus.project", title: "Iolaus Projects · list, join or switch", bind: false,
+      slash: { name: "project", arguments: true },
+      run: async (input) => {
+        const route = context.ui.router.current()
+        const notify = (variant: "info" | "error", message: string) => context.ui.toast.show({ variant, title: "Projects", message: sanitizeProjectText(message) })
+        if (route.type !== "session") return notify("error", "Open a session first")
+        const { sessionID } = route
+        const { directory } = dagTarget(context, sessionID)
+        const current = () => {
+          const active = context.ui.router.current()
+          return active.type === "session" && active.sessionID === sessionID && dagTarget(context, sessionID).directory === directory
+        }
+        try {
+          const args = input?.trim()
+          if (!args || args === "list" || args === "join") return openProjectsDialog(context, sessionID, { filter: args === "join" ? "open" : "all" })
+          const request = command(sessionID, `/project ${input}`)
+          const view = await rpc.projects(request, { location: { directory } })
+          if (!current()) return
+          if (view.error) return notify("error", view.error)
+          const { action, id } = request
+          if (reads.has(action)) return openProjectsDialog(context, sessionID, { selectedID: id ?? view.joined ?? view.inferred ?? view.focus, details: true })
+          if ((action === "join" || action === "new") && view.joined !== id) return notify("info", "Project state changed; check current selection")
+          notify("info", action === "join" ? `Joined ${id}` : action === "leave" ? "Left project" : `${action} ${id ?? ""} completed`)
+        } catch (error) {
+          if (current()) notify("error", error instanceof Error ? error.message : String(error))
+        }
+      },
+    }],
+  }))
   const showFlow = async (sessionID: string) => {
     const target = dagTarget(context, sessionID)
     try {

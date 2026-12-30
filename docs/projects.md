@@ -11,11 +11,17 @@
 /project focus studio-models
 ```
 
-第一行以不覆盖方式创建 `work/projects/studio-models.md` 并加入当前会话，**不会创建分支**。第二行只设置 Home 的候选焦点，不会把别的会话切到这个项目。新会话可以选 Projects 面板中的项目，或输入 `/project join studio-models`。`/project leave` 退出并停止自动提示；`/project unfocus` 取消整个 Home 的焦点。已有项目直接 join，不用 new。
+第一行以不覆盖方式创建 `work/projects/studio-models.md` 并加入当前会话，**不会创建分支**。第二行只设置 Home 的候选焦点，不会把别的会话切到这个项目。新会话从侧栏打开 **Projects**，在目标行点 **Join**，也可以输入 `/project join studio-models`。`/project leave` 退出并停止自动提示；`/project unfocus` 取消整个 Home 的焦点。已有项目直接 join，不用 new。
 
 在原件中维护目标、范围、验收标准、共同约束、已确认决策。使用小写英文、数字及单连字符组成的 ID，最长 56 个字符；标题可用中文。旧版无 frontmatter 的同名项目笔记可直接用；如声明 `type` 和 `id`，必须分别为 `project` 和文件名去掉 `.md`。不跟随链接文件，单份笔记上限 128 KiB。TaskNotes 的 `projects: ["[[work/projects/studio-models]]"]` 及有效计划链接可用于汇总，不授权路由或执行。
 
-Agent 在模型调用时读取最新说明的有界摘录（最多 4,000 字符，优先决策、约束、范围和验收），不改写会话历史。Focus 和文本匹配只提供候选，不注入正文。已加入会话创建的 Flow 按当时的说明版本关联，受调度的执行者发现版本变化会收到差异提醒，不会自动改写任务。项目不授予其他会话的 Flow 控制权，也不改变 Atlas 工单、计划权限和审核规则。
+Agent 在模型调用时读取最新说明的有界摘录（最多 4,000 字符，优先决策、约束、范围和验收），不改写会话历史。未加入时，Focus 和本地文本匹配（ID、标题、目标和范围）只提供最多四个候选的 ID 与标题，不注入正文。已加入会话新建的 Flow（包括 Team）按当时的说明版本关联，受调度的执行者发现版本变化会收到差异提醒，不会自动改写任务。加入或切换不追溯变更历史运行。项目不授予其他会话的 Flow 控制权，也不改变 Atlas 工单、计划权限和审核规则。
+
+## 会话移动与临时工作树
+
+例如主交付树为 `studio-models`，另在同仓建 `studio-visual-qa` 做验收。会话从 Home 移到第二棵 Git 工作树的根目录时，Iolaus 按 Git 共同目录查找唯一的 Home 本地引用，再核对工作树双向链接、实时引用和当前访问权限。**同一会话保留已加入的项目；新会话看到同一份列表和 Focus，可直接点击加入。** 这不会把临时树登记成交付目标，也不自动切分支。临时树的直接改动不会因此纳入交付验证，仍须单独检查集成结果。
+
+已有精确交付绑定优先；独立维护 `work/projects` 或已有自身 Home 引用的工作树保留本地作用域。未绑定的工作树不能通过项目名、路径前缀或远端 URL 猜测 Home。若有多个 Home 引用、绑定失效或权限不足，请从目标 Home 检查；若宿主不能验证实时引用，先打开原 Home，再按 `r` 刷新。此类错误在侧栏用 `Projects ?` 表示，而不是将上一次的列表留作可操作内容。工作树中可加入、离开或释放自己的占用；新建、设置焦点、归集交付目标和关闭仍需回到 Home。
 
 ## 每仓一个交付目标
 
@@ -35,11 +41,13 @@ Agent 在模型调用时读取最新说明的有界摘录（最多 4,000 字符�
 
 ## 终端操作
 
-在会话命令面板的 `Iolaus` 分组中选择 `Projects`。有项目后可直接点击侧栏 Projects，Joined 是当前会话，Focus 是工作区建议，Inferred 是工作树识别结果。方向键或 `j/k` 选项目，`Enter` 加入或切换，`l` 离开，`s/u` 设置或取消焦点，`n` 创建，`a` 归集已有分支，`x` 确认关闭或恢复。`r` 刷新，`f` 过滤，窄屏用 `d` 切换详情，`PgUp/PgDn` 翻页。
+在已有会话中点击侧栏 **Projects**，或使用 `Ctrl+P` → `Iolaus` → `Projects`。TUI 中直接输入 `/project` 或 `/project list` 打开全部项目，`/project join` 只显示开放项目，无需填写 ID。补全列表中选择 **Iolaus Projects**；同名的聊天命令仍供其他客户端使用。原生面板和 Iolaus 的 TUI 斜杠命令直接使用插件 RPC，不向对话发送消息，也不请求模型。
+
+点标题只预览，点行内 **Join** 加入或 **Switch** 切换。Joined 是当前会话，Focus 是工作区建议，Inferred 是工作树识别结果。方向键或 `j/k` 选项目，`Enter` 加入或切换，`l` 离开，`s/u` 设置或取消焦点，`n` 创建，`a` 归集已有分支，`x` 确认关闭或恢复。`r` 刷新，`f` 过滤，窄屏用 `d` 切换详情，`PgUp/PgDn` 翻页。
 
 ## 集成与验收
 
-- `/project list` 为轻量列表；`/project` 或 `/project status [id]` 查看详情。`/project delivery [id]` 检查已登记工作树、HEAD、本地改动、占用及关联 Flow 的临时工作树。`/project review [id]` 和 `/project integrate [id]` 以相同报告开始只读审查或集成分析，不会合并或执行发布。
+- `/project status [id]` 查看详情。`/project delivery [id]` 检查已登记工作树、HEAD、本地改动、占用及关联 Flow 的临时工作树。TUI 的 `/project review [id]` 和 `/project integrate [id]` 打开相同的只读报告；如需模型分析请另行发消息。不会合并或执行发布。
 - 在当前组合上完成验证后，可用 `/project verify <id> <revision> <证据说明或链接>` 记录人工证据。使用详情中的完整交付 revision，不能用列表中的笔记 revision。项目原文、目标或提交变化，或出现阻塞时，旧记录标为 outdated。recorded 仅表示有该组合的记录，不证明测试、部署或业务验收成功。未登记的分支、运行环境变化和远端 CI 不会自动纳入本地检查。
 - `/project close <id>` 解除会话和焦点归属，不删除 Markdown、Git 分支或工作树。先释放写入占用。`/project reopen <id>` 恢复可加入状态，不恢复旧授权或旧会话绑定。
 - 对于已放弃、已删除或经人工确认以 squash 等方式集成的临时工作树，可以显式输入 `/project exclude <id> <runID> <原因>` 将已结算的该轮运行排除在交付检查外，保留历史和原因。`/project include <id> <runID>` 恢复检查。两者均使已有验证记录失效；不删除文件或改写 Git。

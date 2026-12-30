@@ -6,10 +6,10 @@ import { ProjectDelivery } from "./delivery"
 import { createProjectNote, projectLinks, projectNotes, type ProjectNote } from "./notes"
 import { reads, validateProjectAction } from "./command"
 import type { ProjectItem, ProjectRequest, ProjectTarget, ProjectView } from "./schema"
-import { ProjectTargets } from "./targets"
+import { ProjectScopeError, ProjectTargets } from "./targets"
 import { identityWarnings, type TechnicalLocation } from "./identity"
 
-export type Access = { home: string; read: (path: string) => boolean; edit: (path: string) => boolean; writable: boolean; inferred?: string; location?: TechnicalLocation }
+export type Access = { home: string; read: (path: string) => boolean; edit: (path: string) => boolean; writable: boolean; inferred?: string; location?: TechnicalLocation; remoteHome?: string }
 
 // Only an explicit, clean, live inspection produces a verification key. Never treat
 // a preview (or a manually supplied receipt) as a successful test or release.
@@ -69,6 +69,8 @@ export class WorkspaceProjects {
     const current = before.joined ?? (!before.left ? inferred : undefined)
     const id = input.id ?? current
     const notes = projectNotes(home, read)
+    if (access.remoteHome && !notes.length && (before.joined || before.focus || inferred) && reads.has(action))
+      throw new ProjectScopeError("Project notes unavailable. Check access and refresh Projects in the owning Home.")
     let note = notes.find(n => n.id === id)
     if (input.id && !note && action !== "new" && action !== "release") throw new Error("Project missing, invalid or inaccessible")
     if (!reads.has(action)) {
@@ -118,7 +120,7 @@ export class WorkspaceProjects {
     const after = this.store.selection(home, sessionID)
     const available = (key?: string) => key && notes.some(n => n.id === key) && !this.store.closed(home, key)
     const detailed = action !== "list" && reads.has(action)
-    return { writable, ...(available(inferred) ? {linked: inferred} : {}), ...(available(after.joined) ? { joined: after.joined } : {}), ...(available(after.focus) ? { focus: after.focus } : {}),
+    return { writable, ...(access.remoteHome ? { remoteHome: access.remoteHome } : {}), ...(available(inferred) ? {linked: inferred} : {}), ...(available(after.joined) ? { joined: after.joined } : {}), ...(available(after.focus) ? { focus: after.focus } : {}),
       ...(!after.joined && !after.left && available(inferred) ? { inferred } : {}),
       items: notes.map(n => {
         const live = detailed && n.id === id

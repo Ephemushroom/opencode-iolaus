@@ -26,6 +26,8 @@ const receipt = { command: "node script/qa-projects.mjs", hashes: { plugin: dige
   isolation: "temporary HOME/XDG/IOLAUS_HOME, loopback Responses mock", checks: [], prompts: [], cleanup: {} }
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), "iolaus-projects-")))
 const directory = join(sandbox, "vault"), home = join(sandbox, "home")
+const scratch = join(sandbox, "studio-scratch")
+let moveSent = false
 const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCODE_TEST_HOME: home, TMPDIR: sandbox,
   XDG_CONFIG_HOME: join(sandbox, "config"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_DATA_HOME: join(sandbox, "data"),
   XDG_STATE_HOME: join(sandbox, "state"), IOLAUS_HOME: join(home, ".iolaus"), OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
@@ -40,8 +42,12 @@ const mock = createServer(async (req, res) => {
     const input = JSON.stringify(body.input)
     if (body.input?.some(part => ["custom_tool_call_output", "function_call_output"].includes(part.type) && JSON.stringify(part).includes("PROJECT_TOOLS_VERIFIED"))) toolsSeen = true
     if (flowMarker && input.includes("QA_WORKER_PROBE") && !input.includes("QA_DISPATCH_PROJECT") && input.includes(flowMarker)) childContext = true
+    const moved = input.includes("QA_DISPATCH_PROJECT_MOVED")
+    const sameTurn = input.includes("QA_DISPATCH_PROJECT_SAME_TURN")
+    const move = sameTurn && !moveSent
     const launch = !flowSent && body.tools?.some(t => t.name === "execute") && input.includes("QA_DISPATCH_PROJECT")
-    if (launch) flowSent = true
+    if (launch && move) moveSent = true
+    else if (launch) flowSent = true
     const item = launch ? { type: "function_call", id, call_id: id, name: "execute", arguments: "" } : { type: "message", id }
     if (probe && body.tools?.length && JSON.stringify(body.input).includes(probe.token)) {
       probe.seen ??= JSON.stringify(body).includes(probe.marker)
@@ -51,7 +57,15 @@ const mock = createServer(async (req, res) => {
     send({ type: "response.created", response: { id, created_at: Math.floor(Date.now() / 1000), model: body.model } })
     send({ type: "response.output_item.added", output_index: 0, item })
     if (launch) {
-      const args = JSON.stringify({ code: `
+      const args = JSON.stringify({ code: move ? `return await tools.opencode.session.move({directory:${JSON.stringify(scratch)}})`
+        : sameTurn ? `return await tools.flow.start({name:'Same turn QA',stages:[{id:'work',agent:'quick',prompt:'QA_WORKER_PROBE'}]})`
+        : moved ? `
+        search({ namespace: 'projects' });
+        const list = await tools.projects.inspect({action:'list'});
+        const status = await tools.projects.inspect({action:'status'});
+        if (![list,status].every(v => v.joined === 'studio' && v.items.some(i => i.id === 'studio'))) return 'missing moved selection';
+        return {check:'PROJECT_TOOLS_VERIFIED', flow: await tools.flow.start({name:'Moved QA',stages:[{id:'work',agent:'quick',prompt:'QA_WORKER_PROBE'}]})}
+      ` : `
         search({ namespace: 'projects' });
         const status = await tools.projects.inspect({action:'status'});
         const joined = await tools.projects.manage({action:'join',id:'studio'});
@@ -112,24 +126,24 @@ try {
     await sleep(50)
   }
   const base = log.match(/http:\/\/127\.0\.0\.1:\d+/)[0], password = log.match(/server password (\S+)/)[1]
-  async function post(path, body, location = directory) {
+  async function post(path, body, location = directory, method = "POST") {
     const url = new URL(path, base)
     url.searchParams.set("location[directory]", location)
-    const response = await fetch(url, { method: "POST", signal: AbortSignal.timeout(45000), redirect: "error",
+    const response = await fetch(url, { method, signal: AbortSignal.timeout(45000), redirect: "error",
       headers: { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`, "content-type": "application/json" },
       body: JSON.stringify(body) })
     const text = await response.text()
     assert.ok(response.ok, `${path}: ${response.status} ${text.slice(0, 300)}`)
     return text && JSON.parse(text)
   }
-  const session = async () => (await post("/api/session", { agent: "build", location: { directory } })).data.id
-  async function prompt(owner, text) {
+  const session = async (location = directory) => (await post("/api/session", { agent: "build", location: { directory: location } }, location)).data.id
+  async function prompt(owner, text, location = directory) {
     receipt.prompts.push(text.startsWith("/") ? text : "context probe")
-    await post(`/api/session/${owner}/prompt`, { text, delivery: "queue" })
-    await post(`/api/experimental/session/${owner}/wait`)
+    await post(`/api/session/${owner}/prompt`, { text, delivery: "queue" }, location)
+    await post(`/api/experimental/session/${owner}/wait`, undefined, location)
   }
-  async function rpc(sessionID, action = "list", extra = {}) {
-    const { output } = await post("/api/rpc/iolaus-dag/projects", { input: { sessionID, action, ...extra } })
+  async function rpc(sessionID, action = "list", extra = {}, location = directory) {
+    const { output } = await post("/api/rpc/iolaus-dag/projects", { input: { sessionID, action, ...extra } }, location)
     assert.ok(output && !output.error, output?.error ?? `No projects output: ${action}`)
     return output
   }
@@ -144,9 +158,9 @@ try {
     appendFileSync(note, `\n${marker}\n`)
     return marker
   }
-  async function checkBody(owner, marker, expected, label) {
+  async function checkBody(owner, marker, expected, label, location = directory) {
     probe = { token: `QA_PROBE_${randomUUID()}`, marker }
-    await prompt(owner, probe.token)
+    await prompt(owner, probe.token, location)
     assert.equal(probe.seen, expected, label)
     receipt.checks.push(label)
     probe = undefined
@@ -227,6 +241,57 @@ try {
   assert.equal(studio(await rpc(a)).flows, 1, "linked owner Flow")
   assert.ok(childContext, "worker received permitted context")
   receipt.checks.push("real Flow linked to project and its scheduled worker saw the shared context")
+  git(references.studio.path, "worktree", "add", "-q", "-b", "qa/scratch", scratch)
+  const before = await delivery()
+  const mover = await session()
+  await prompt(mover, "/project join studio")
+  assert.equal((await rpc(mover)).joined, id)
+  await post(`/api/session/${mover}/move`, { directory: scratch })
+  assert.equal((await post(`/api/session/${mover}`, undefined, scratch, "GET")).data.location.directory, scratch)
+  receipt.checks.push("joined session moved to unregistered studio worktree")
+  await prompt(mover, "QA_ACTIVATE_MOVED_LOCATION", scratch)
+  for (const action of ["list", "status"]) {
+    const view = await rpc(mover, action, {}, scratch)
+    assert.equal(view.joined, id, `moved ${action} retains membership`)
+    assert.equal(studio(view).title, studio(created).title)
+    receipt.checks.push(`moved ${action} sees Home project`)
+  }
+  const guest = await session(scratch)
+  const suggestion = await rpc(guest, "list", {}, scratch)
+  assert.equal(suggestion.remoteHome, directory)
+  assert.equal(studio(suggestion).title, studio(created).title)
+  assert.equal(suggestion.focus, id)
+  assert.equal(suggestion.joined, undefined)
+  assert.equal(suggestion.inferred, undefined)
+  const fresh = edit()
+  await checkBody(guest, fresh, false, "unregistered worktree guest sees Focus only, no body", scratch)
+  const requests = sequence
+  const guestRequest = async fields => (await post("/api/rpc/iolaus-dag/projects", { input: { sessionID: guest, ...fields } }, scratch)).output
+  assert.match((await guestRequest({ action: "join", id, expectedHome: scratch })).error, /Home changed/)
+  assert.match((await guestRequest({ action: "unfocus" })).error, /owning Home/)
+  assert.equal((await rpc(guest, "join", { id, expectedHome: directory }, scratch)).joined, id)
+  assert.equal((await rpc(guest, "leave", { expectedHome: directory }, scratch)).joined, undefined)
+  assert.equal(sequence, requests, "manual selection must not prompt a model")
+  receipt.checks.push("sibling RPC join and leave without model requests; stale Home and Home-only mutations refused")
+  await checkBody(mover, fresh, true, "moved member sees fresh Home note", scratch)
+  flowSent = toolsSeen = childContext = false
+  flowMarker = edit()
+  await prompt(mover, "QA_DISPATCH_PROJECT_MOVED", scratch)
+  assert.ok(flowSent && toolsSeen, "moved Code Mode list/status before Flow without rejoining")
+  assert.ok(childContext, "moved Flow worker received fresh Home note")
+  const after = await delivery()
+  assert.equal(after.flows, before.flows + 1)
+  assert.deepEqual(after.targets, before.targets)
+  receipt.checks.push("moved Flow inherited Home project and worker context without replacing delivery targets")
+  const continuous = await session()
+  assert.equal((await rpc(continuous, "join", { id })).joined, id)
+  flowSent = childContext = false
+  flowMarker = edit()
+  await prompt(continuous, "QA_DISPATCH_PROJECT_SAME_TURN")
+  assert.equal((await post(`/api/session/${continuous}`, undefined, scratch, "GET")).data.location.directory, scratch)
+  assert.ok(moveSent && flowSent && childContext, "move and dispatch inherit context within one user turn")
+  assert.equal((await delivery()).flows, after.flows + 1)
+  receipt.checks.push("Code Mode session.move then Flow in the same turn inherits Project without a new user message")
   const refreshed = studio(await rpc(a, "status", { id }))
   assert.notEqual(refreshed.revision, studio(left).revision)
   assert.equal(refreshed.closed, false)

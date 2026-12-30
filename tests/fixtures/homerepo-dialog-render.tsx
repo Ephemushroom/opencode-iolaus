@@ -20,6 +20,7 @@ const { renderer } = setup
 const [mode, setMode] = createSignal<ThemeMode>("dark")
 const [width, setWidth] = createSignal(120)
 const [scene, setScene] = createSignal<"dialog" | "entry" | "details" | "projects">("dialog")
+const [projectsMount, setProjectsMount] = createSignal<{ key: number; initialSelectedID?: string }>({ key: 0 })
 const [detailNode, setDetailNode] = createSignal<DagViewNode>({
   id: "work", title: "Worktree task", kind: "agent", agent: "deep-low", model: "openai/gpt-6-astra",
   status: "completed", attempt: 1, dependsOn: [], directory: "/repos/api-wt/work", worktree: true, branch: "iolaus/r1-work",
@@ -130,6 +131,9 @@ const projectView = { joined: projectID, focus: projectID, writable: true, items
   context: `# ${projectTitle}\n\n**进展** 核对 [[work/tasks/T-005|双仓差异]]。\n\n## 目标与范围\n\n- 测试 \`/generate\` 与交付记录。`,
 }] }
 
+let projectHandler: (input: Record<string, unknown>, opts?: unknown) => Promise<unknown> = async () => projectView
+const projectCalls: Array<{ input: Record<string, unknown>; opts?: unknown }> = []
+
 const context = {
   renderer,
   get themeMode() { return mode() },
@@ -141,7 +145,10 @@ const context = {
   },
   client: {
     rpc: () => ({
-      projects: async () => projectView,
+      projects: async (input: Record<string, unknown>, opts?: unknown) => {
+        projectCalls.push({ input, opts })
+        return projectHandler(input, opts)
+      },
       events: { on: () => () => {} },
       homeRepo: async (input: { preview?: boolean }) => {
         if (input.preview) return pendingPreview.promise
@@ -207,7 +214,7 @@ try {
   pendingRefresh = Promise.withResolvers<HomeRepoView>()
   await render(() => (
     <box width={width()} backgroundColor={theme().background.base}>
-      <Show when={scene() === "projects"}><ProjectsDialog sessionID="ses-1" context={context} /></Show>
+      <Show when={scene() === "projects" && projectsMount()} keyed>{mount => <ProjectsDialog sessionID="ses-1" initialSelectedID={mount.initialSelectedID} context={context} />}</Show>
       <Show when={scene() === "dialog"}>
         <HomeRepoDialog sessionID="ses-1" context={context} />
       </Show>
@@ -704,9 +711,214 @@ try {
       if (narrow) { runCommand("escape"); await setup.flush() }
     }
   }
+
+  // 5. ProjectsDialog direct row click Join/Switch, preview isolation, remoteHome, busy/error/misclick guards and narrow mode
+  const makeProject = (id: string, title: string, closed = false) => ({
+    id, title, closed, branch: `feat/${id}`, sessions: 1, flows: 0, verification: "unknown" as const,
+    targets: [], revision: "r1", plans: [], tasks: [], blockers: [],
+  })
+  const baseItems = [
+    makeProject("studio", "Studio Model"),
+    makeProject("cf", "Cloudflare Sync"),
+    makeProject("gateway", "Gateway Pricing"),
+    makeProject("archived", "Archived Work", true),
+  ]
+  const remountProjects = async (nextWidth: number, nextView: Record<string, unknown>, handler?: typeof projectHandler, initialSelectedID?: string) => {
+    projectCalls.length = 0
+    toasts.length = 0
+    projectHandler = handler ?? (async () => nextView)
+    setWidth(nextWidth)
+    setup.resize(nextWidth + 2, 38)
+    setProjectsMount(prev => ({ key: prev.key + 1, initialSelectedID }))
+    await setup.flush()
+    await setup.flush()
+  }
+  const joinCalls = () => projectCalls.filter(call => call.input.action === "join")
+  const btn = (id: string) => renderer.root.findDescendantById(`project-join-${id}`)
+  const rowNode = (id: string) => renderer.root.findDescendantById(`project-${id}`)
+
+  // 5a. Wide split with remoteHome (non-bound worktree): Switch on non-current rows, AA contrast, preview isolation & misclick guards
+  renderer.emit("capabilities", setRendererCapabilities(renderer, { kitty_graphics: false, sixel: false, multiplexer: "tmux" }))
+  let activeRemoteView = { writable: true, remoteHome: "/repos/studio-home", joined: "studio", items: baseItems }
+  let pendingJoin: ReturnType<typeof Promise.withResolvers<Record<string, unknown>>> | undefined
+  await remountProjects(120, activeRemoteView, async (input) => {
+    if (input.action === "join" && pendingJoin) return pendingJoin.promise
+    if (input.action === "join") {
+      activeRemoteView = { ...activeRemoteView, joined: String(input.id) }
+    }
+    return activeRemoteView
+  })
+  for (const nextMode of ["dark", "light"] as const) {
+    setMode(nextMode)
+    await setup.mockMouse.moveTo(1, 35)
+    await setup.flush()
+    const screen = setup.captureCharFrame()
+    assert.match(screen, /Projects · studio-home/)
+    assert.match(screen, /Manage from owning Home/)
+    assert.doesNotMatch(screen, /n  new|s  focus|x  close/)
+    assert.equal(btn("studio"), undefined, "joined row hides Switch")
+    assert.equal(btn("archived"), undefined, "closed row hides Switch")
+    assert.ok(btn("cf"), "unjoined open row cf shows Switch")
+    assert.ok(btn("gateway"), "unjoined open row gateway shows Switch")
+    const cfBtn = btn("cf")!
+    for (const hoverState of ["idle", "hover"] as const) {
+      if (hoverState === "hover") { await setup.mockMouse.moveTo(cfBtn.x + 1, cfBtn.y); await setup.flush() }
+      const spans = setup.captureSpans().lines[cfBtn.y].spans
+      const switchSpan = spans.find(s => s.text.includes("Switch"))!
+      assert.ok(switchSpan, `${nextMode} ${hoverState} Switch span exists`)
+      assert.ok(contrastRatio(switchSpan.fg, switchSpan.bg) >= 4.5, `${nextMode} ${hoverState} Switch AA`)
+    }
+    const headerSpan = setup.captureSpans().lines[0].spans.find(s => s.text.includes("studio-home"))!
+    assert.ok(headerSpan && contrastRatio(headerSpan.fg, headerSpan.bg) >= 4.5, `${nextMode} remoteHome label AA`)
+  }
+  setMode("dark")
+  await setup.flush()
+
+  // Click title of non-current row (gateway): previews only, zero join RPC
+  const gatewayRow = rowNode("gateway")!
+  await setup.mockMouse.click(gatewayRow.x + 3, gatewayRow.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, 0, "title click must not join")
+  assert.match(setup.captureCharFrame(), /▌ Gateway Pricing/)
+
+  // Misclick guards: right-click, cross-button drag, button-to-title drag, title-to-button drag
+  const cfBtn = btn("cf")!
+  const gatewayBtn = btn("gateway")!
+  await setup.mockMouse.click(cfBtn.x + 1, cfBtn.y, MouseButtons.RIGHT)
+  await setup.flush()
+  assert.equal(joinCalls().length, 0, "right click must not join")
+  await setup.mockMouse.pressDown(cfBtn.x + 1, cfBtn.y)
+  await setup.mockMouse.moveTo(gatewayBtn.x + 1, gatewayBtn.y)
+  await setup.mockMouse.release(gatewayBtn.x + 1, gatewayBtn.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, 0, "dragging across Switch buttons must not join")
+  await setup.mockMouse.pressDown(cfBtn.x + 1, cfBtn.y)
+  await setup.mockMouse.moveTo(rowNode("cf")!.x + 3, rowNode("cf")!.y)
+  await setup.mockMouse.release(rowNode("cf")!.x + 3, rowNode("cf")!.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, 0, "dragging Switch to title must not join")
+  assert.match(setup.captureCharFrame(), /▌ Gateway Pricing/, "dragging Switch to title must not change preview selection")
+  await setup.mockMouse.pressDown(gatewayRow.x + 3, gatewayRow.y)
+  await setup.mockMouse.moveTo(cfBtn.x + 1, cfBtn.y)
+  await setup.mockMouse.release(cfBtn.x + 1, cfBtn.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, 0, "dragging title to Switch must not join")
+
+  // Direct click on non-current row Switch button while gateway is selected: busy lock + exact row id + expectedHome
+  pendingJoin = Promise.withResolvers<Record<string, unknown>>()
+  await setup.mockMouse.click(cfBtn.x + 1, cfBtn.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, 1)
+  assert.deepEqual(joinCalls()[0].input, { sessionID: "ses-1", action: "join", id: "cf", expectedHome: "/repos/studio-home" })
+  assert.match(setup.captureCharFrame(), /Switching…/)
+  await setup.mockMouse.click(btn("gateway")!.x + 1, btn("gateway")!.y)
+  assert.equal(activeLayer!().commands.some(c => c.bind === "return"), false, "Enter action hidden while busy")
+  await setup.flush()
+  assert.equal(joinCalls().length, 1, "clicking another row while busy must not issue a second join")
+  activeRemoteView = { ...activeRemoteView, joined: "cf" }
+  pendingJoin.resolve(activeRemoteView)
+  pendingJoin = undefined
+  await setup.flush()
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /✓ Switched to Cloudflare Sync \(cf\)/)
+  assert.equal(toasts.at(-1)?.variant, "success")
+  assert.match(toasts.at(-1)?.message ?? "", /Switched to Cloudflare Sync \(cf\)/)
+  assert.equal(btn("cf"), undefined, "newly joined row hides Switch")
+  assert.ok(btn("studio"), "previously joined row shows Switch")
+  assert.match(setup.captureCharFrame(), /▌ Cloudflare Sync/)
+
+  // RPC error rejection shows error without false success toast
+  toasts.length = 0
+  const beforeErr = joinCalls().length
+  projectHandler = async (input) => {
+    if (input.action === "join") throw new Error("network offline")
+    return activeRemoteView
+  }
+  await setup.mockMouse.click(btn("gateway")!.x + 1, btn("gateway")!.y)
+  await setup.flush()
+  assert.equal(joinCalls().length, beforeErr + 1)
+  assert.match(setup.captureCharFrame(), /network offline/)
+  assert.equal(toasts.length, 0, "failed join must not emit success toast")
+  assert.ok(btn("gateway"), "Switch button re-enabled after failure")
+
+  // RPC view.error shows error without false success toast
+  projectHandler = async (input) => input.action === "join" ? { ...activeRemoteView, error: "denied by host" } : activeRemoteView
+  await setup.mockMouse.click(btn("gateway")!.x + 1, btn("gateway")!.y)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /denied by host/)
+  assert.equal(toasts.length, 0, "view.error must not emit success toast")
+
+  // Mismatched result.view.joined reports info notice instead of success
+  projectHandler = async (input) => input.action === "join" ? { ...activeRemoteView, joined: "studio" } : activeRemoteView
+  await setup.mockMouse.click(btn("gateway")!.x + 1, btn("gateway")!.y)
+  await setup.flush()
+  assert.equal(toasts.at(-1)?.variant, "info")
+  assert.match(toasts.at(-1)?.message ?? "", /Project state changed/)
+
+  // Enter key still joins selected project
+  projectHandler = async (input) => {
+    if (input.action === "join") activeRemoteView = { ...activeRemoteView, joined: String(input.id) }
+    return activeRemoteView
+  }
+  const studioRow = rowNode("studio")!
+  await setup.mockMouse.click(studioRow.x + 3, studioRow.y)
+  await setup.flush()
+  toasts.length = 0
+  runCommand("return")
+  await setup.flush()
+  assert.equal(joinCalls().at(-1)?.input.id, "studio")
+  assert.equal(toasts.at(-1)?.variant, "success")
+
+  // 5b. Narrow mode (width=40): remoteHome suffix omitted, row Join stays in list with feedback, title click opens details
+  let narrowView: Record<string, unknown> = { writable: true, remoteHome: "/repos/very-long-remote-home-name", items: baseItems }
+  await remountProjects(40, narrowView, async (input) => {
+    if (input.action === "join") narrowView = { ...narrowView, joined: String(input.id) }
+    return narrowView
+  })
+  const narrowScreen = setup.captureCharFrame()
+  assert.doesNotMatch(narrowScreen, /very-long-remote-home-name/)
+  for (const line of narrowScreen.split("\n")) {
+    assert.ok(measureEditText(line.trimEnd(), { widthMethod: renderer.widthMethod }) <= 40, `narrow overflow: ${JSON.stringify(line.trimEnd())}`)
+  }
+  assert.match(narrowScreen, / Join /)
+  const narrowGatewayBtn = btn("gateway")!
+  await setup.mockMouse.click(narrowGatewayBtn.x + 1, narrowGatewayBtn.y)
+  await setup.flush()
+  assert.deepEqual(joinCalls().map(c => c.input.id), ["gateway"])
+  assert.match(setup.captureCharFrame(), /✓ Joined Gateway Pricing \(gateway\)/)
+  assert.match(setup.captureCharFrame(), /Cloudflare Sync/, "narrow Join must stay in list instead of opening details")
+  assert.equal(toasts.at(-1)?.variant, "success")
+  const narrowCfRow = rowNode("cf")!
+  await setup.mockMouse.click(narrowCfRow.x + 2, narrowCfRow.y)
+  await setup.flush()
+  assert.match(setup.captureCharFrame(), /unverified/, "narrow title click opens details")
+  assert.equal(joinCalls().length, 1, "narrow title click must not trigger join")
+
+  // 5c. Linked remoteHome restricts Join button strictly to the linked project ID
+  const linkedView = { writable: true, remoteHome: "/repos/studio-home", linked: "studio", items: baseItems }
+  await remountProjects(120, linkedView)
+  assert.ok(btn("studio"))
+  assert.equal(btn("cf"), undefined)
+  assert.equal(btn("gateway"), undefined)
+  const linkedCfRow = rowNode("cf")!
+  await setup.mockMouse.click(linkedCfRow.x + 3, linkedCfRow.y)
+  await setup.flush()
+  assert.equal(activeLayer!().commands.some(c => c.bind === "return"), false)
+
+  // 5d. Read-only view hides all Join buttons
+  await remountProjects(120, { writable: false, remoteHome: "/repos/studio-home", items: baseItems })
+  assert.equal(btn("studio"), undefined)
+  assert.equal(btn("cf"), undefined)
+  assert.match(setup.captureCharFrame(), /Read-only session/)
+
+  // 5e. Local Home keeps management actions and omits remoteHome suffix
+  await remountProjects(120, { writable: true, items: baseItems })
+  assert.doesNotMatch(setup.captureCharFrame(), /Projects · /)
+  assert.match(setup.captureCharFrame(), /n  new/)
+  assert.ok(btn("cf"))
   const evidence = process.env.IOLAUS_QA_CHROME_EVIDENCE
   if (evidence) { mkdirSync(evidence, { recursive: true }); writeFileSync(`${evidence}/homerepo-renderer-samples.txt`, samples.join("\n\n")) }
-  console.log("HOMEREPO_DIALOG_RENDER_PASS: HomeRepoDialog and ProjectsDialog dark/light, wide/narrow, AA contrast; keyboard navigation, Markdown, delivery alignment, HomeRepoEntry and NodeDetails")
+  console.log("HOMEREPO_DIALOG_RENDER_PASS: HomeRepoDialog and ProjectsDialog dark/light, wide/narrow, AA contrast; row Join/Switch mouse interaction, misclick guards, remoteHome, busy/error states, Markdown, delivery alignment, HomeRepoEntry and NodeDetails")
 } finally {
   await setup.dispose()
   assert.equal(renderer.listenerCount("capabilities"), 0, "all capability listeners retire on unmount")

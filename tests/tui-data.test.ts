@@ -1,10 +1,45 @@
 import { expect, test } from "bun:test"
-import { createDagListQuery, createDagQuery, dagTarget, matchesDagEvent, type DagListState, type DagState } from "../src/tui/data"
+import { createDagListQuery, createDagQuery, createProjectsQuery, dagTarget, matchesDagEvent, matchesProjectEvent, type DagListState, type DagState } from "../src/tui/data"
 import type { DagListView, DagView } from "../src/dag/rpc"
 
 const a = { sessionID: "session-a", directory: "/project-a" }
 const b = { sessionID: "session-b", directory: "/project-b" }
+
+test("project changes refresh sibling views and mutations pin the displayed Home, not the session route", async () => {
+  const remoteHome = "/home"
+  const event = { data: { homeRoot: remoteHome }, location: { directory: b.directory } }
+  expect(matchesProjectEvent(a, event, remoteHome)).toBe(true)
+  expect(matchesProjectEvent(a, event, "/other")).toBe(false)
+  expect(matchesProjectEvent(a, event)).toBe(false)
+  const calls: unknown[] = []
+  const query = createProjectsQuery(async (input, opts) => {
+    calls.push({ input, opts })
+    return { remoteHome, items: [], writable: true }
+  }, () => {})
+  await query.refresh(a)
+  await query.mutate(a, { action: "join", id: "studio" })
+  expect(calls.at(-1)).toEqual({ input: { sessionID: a.sessionID, action: "join", id: "studio", expectedHome: remoteHome }, opts: { location: { directory: a.directory } } })
+})
 const view = (name: string, total = 1): DagView => ({ total, runs: [{ runID: name, name, generation: 1, status: "running", createdAt: 1, updatedAt: 1, nodes: [] }] })
+
+test("an unverifiable Home drops cached project rows and recovers on refresh", async () => {
+  const view = { remoteHome: "/home", items: [], writable: true, joined: "studio" }
+  const denied = { items: [], writable: false, error: "Verify Home", scopeUnavailable: true }
+  let available = true
+  const states: import("../src/tui/data").ProjectsState[] = []
+  const query = createProjectsQuery(async () => available ? view : denied, state => states.push(state))
+  for (const action of ["list", "status", "join"]) {
+    await query.refresh(a)
+    expect(states.at(-1)?.view).toBe(view)
+    available = false
+    if (action === "list") await query.refresh(a)
+    else if (action === "status") await query.loadDetail(a, "studio")
+    else await query.mutate(a, { action: "join", id: "studio" })
+    expect(states.at(-1)).toMatchObject({ status: "error", scopeUnavailable: true })
+    expect(states.at(-1)?.view).toBeUndefined()
+    available = true
+  }
+})
 
 test("the viewed session location wins over plugin and server defaults without changing ownership", () => {
   const context = { location: { directory: "/plugin" }, data: {

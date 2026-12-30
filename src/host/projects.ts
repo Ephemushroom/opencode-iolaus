@@ -9,23 +9,26 @@ import type { DagController } from "../dag/controller"
 import { flowJsonSchema } from "../dag/flow-schema"
 import type { HomeRepoSync } from "../homerepo/sync"
 import { command, reads, usage } from "../projects/command"
+import { projectCandidates } from "../projects/candidates"
+import { ProjectScopeError } from "../projects/targets"
 import { projectNote, projectNotes } from "../projects/notes"
 import { ProjectRequestSchema, type ProjectRequest, type ProjectView } from "../projects/schema"
 import type { Access, WorkspaceProjects } from "../projects/runtime"
 import { projectCandidatePolicy, projectCommandPolicy, projectContextPolicy, projectOwnerPolicy } from "../prompts/sections/workspace-project"
 import { teamRoleRestricted, type RoleRecord } from "../roles/guard"
 import { isTopLevel } from "../roles/tier"
-import { canonicalTargetPath } from "../shared/paths"
+import { canonicalTargetPath, realpathStrict } from "../shared/paths"
 import { trace } from "../shared/trace"
 
 type Session = Effect.Success<ReturnType<Context["session"]["get"]>>
 const readSchema = ProjectRequestSchema.pick({ action: true, id: true }).extend({ action: z.enum(["list", "status", "review", "integrate", "delivery"]) })
-const writeSchema = ProjectRequestSchema.omit({ sessionID: true }).extend({ action: z.enum(["new", "join", "leave", "focus", "unfocus", "adopt", "close", "reopen", "claim", "release", "verify"]) })
+const writeSchema = ProjectRequestSchema.omit({ sessionID: true, expectedHome: true }).extend({ action: z.enum(["new", "join", "leave", "focus", "unfocus", "adopt", "close", "reopen", "claim", "release", "verify"]) })
 const failure = (error: string): ProjectView => ({ items: [], error, writable: false })
 const safeError = (error: unknown) => error instanceof Error && !('code' in error) ? error.message.slice(0, 500) : "Project operation unavailable"
 
 export function projectHost(ctx: Context, projects: WorkspaceProjects, controller: DagController, sync: HomeRepoSync | undefined,
-  role: (id: string) => RoleRecord | undefined, notify: (home: string) => Effect.Effect<void>) {
+  role: (id: string) => RoleRecord | undefined, notify: (home: string) => Effect.Effect<void>,
+  homeReferences?: (home: string) => Pick<Context["reference"], "list"> | undefined) {
   const directory = canonicalTargetPath(ctx.location.directory)
   const store = projects.store
   // Remember only the revision actually seen by a turn, never its note or a
@@ -41,17 +44,34 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
   }
   const local = (session: Session) => session.location.workspaceID === ctx.location.workspaceID && canonicalTargetPath(session.location.directory) === directory
   const primary = (session: Session) => isTopLevel(session) && !session.fork && !session.time?.archived && session.metadata?.iolaus_dag_run === undefined && !controller.sessionAssignment(session.id, true)
-  const permissions = (session: Session) => Effect.gen(function* () {
+  const permissions = (session: Session, resolveHome = true) => Effect.gen(function* () {
     if (!session.agent || !local(session)) throw new Error("Project session location changed")
     const agent = (yield* ctx.agent.get({ agentID: session.agent })).data
     if (!agent) throw new Error("Project agent unavailable")
     const rules = [...agent.permissions, ...(session.permissions ?? [])]
     const allowed = (action: "read" | "edit") => (path: string) => allowsPath(action, directory, canonicalTargetPath(path), rules)
     const read = allowed("read"), edit = allowed("edit")
-    const inferred = projects.enabled && !session.fork ? projects.targets.infer(directory, read) : undefined
-    const home = inferred?.home ?? directory
+    const discover = projects.enabled && !session.fork && resolveHome
+    const inferred = discover ? projects.targets.infer(directory, read) : undefined
+    let home = inferred?.home ?? directory
+    if (discover && !inferred) {
+      const ref = projects.targets.workspaceReference(directory, read)
+      if (ref) {
+        // Some hosts ignore location overrides. Never accept another
+        // location's registry, even when it happens to expose the same alias.
+        const source = homeReferences?.(ref.homeRoot) ?? ctx.reference
+        const live = yield* source.list({ location: { directory: ref.homeRoot } }).pipe(Effect.orElseSucceed(() => undefined))
+        const matches = live?.data.filter(entry => entry.name === ref.alias)
+        const current = projects.targets.workspaceReference(directory, read)
+        if (!live || realpathStrict(live.location.directory) !== ref.homeRoot || matches?.length !== 1 ||
+            matches[0].source.type !== "local" || realpathStrict(matches[0].path) !== ref.referencePath ||
+            current?.homeRoot !== ref.homeRoot || current.alias !== ref.alias || current.commonDir !== ref.commonDir || current.referencePath !== ref.referencePath)
+          throw new ProjectScopeError("Cannot verify the Project Home. Open it and refresh Projects.")
+        home = ref.homeRoot
+      }
+    }
     const writable = primary(session) && !teamRoleRestricted(session.agent, role(session.id)) && evaluate("edit", "*", rules) === "allow" && edit(home)
-    return { home, read, edit, writable, inferred: inferred?.id,
+    return { home, read, edit, writable, inferred: inferred?.id, ...(home !== directory ? { remoteHome: home } : {}),
       ...(ctx.location.project?.id ? {location: { directory, projectID: String(ctx.location.project.id) }} : {}) } satisfies Access
   })
   // /start-work creates its run during admission, before the first model call.
@@ -80,6 +100,7 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
       if (other.id !== input.sourceSession || !primary(other) || !local(other)) return failure("Choose a top-level session in this workspace")
     }
     const access = yield* permissions(session)
+    if (input.expectedHome && realpathStrict(input.expectedHome) !== access.home) throw new ProjectScopeError("Project Home changed. Refresh Projects before trying again.")
     if (!reads.has(action) && !access.writable && action !== "release" && action !== "leave") return failure("Project changes require a permitted top-level session")
     if (access.home !== directory && !reads.has(action) && !["join", "leave", "release"].includes(action)) return failure("Manage this project from its owning Home")
     if ((action === "adopt" && input.reference) || action === "claim") {
@@ -106,7 +127,12 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
     }
     if (!reads.has(action)) yield* notify(access.home)
     return view
-  }).pipe(Effect.catchCause(cause => Effect.succeed(failure(safeError(Cause.squash(cause))))))
+  }).pipe(Effect.catchCause(cause => {
+    const error = Cause.squash(cause)
+    const view = failure(safeError(error))
+    if (error instanceof ProjectScopeError) view.scopeUnavailable = true
+    return Effect.succeed(view)
+  }))
 
   const tool = (write: boolean): Tool.Info => {
     const schema = write ? writeSchema : readSchema
@@ -145,7 +171,7 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
       const selected = input.id ?? view.joined ?? view.inferred
       return append(event, projectCommandPolicy, { action: input.action, ...view, items: input.action === "list" || !selected ? view.items : view.items.filter(i => i.id === selected) })
     }
-    const access = yield* permissions(session)
+    const access = yield* permissions(session, !child.scheduledChild)
     let { home } = access
     let id: string | undefined, pinned: string | undefined
     if (child.scheduledChild) {
@@ -163,9 +189,8 @@ export function projectHost(ctx: Context, projects: WorkspaceProjects, controlle
       if (sel.left) return
       id = sel.joined ?? access.inferred
       if (!id) {
-        const candidates = projectNotes(home, access.read).filter(n => (sel.focus === n.id ||
-          n.id.length >= 3 && text.includes(n.id) || n.title.length >= 3 && text.includes(n.title)) && !store.closed(home, n.id))
-        if (candidates.length) append(event, projectCandidatePolicy, { focus: candidates.find(n => n.id === sel.focus)?.id, candidates: candidates.slice(0, 4).map(({ id, title }) => ({ id, title })) })
+        const candidates = projectCandidates(projectNotes(home, access.read).filter(n => !store.closed(home, n.id)), text, sel.focus)
+        if (candidates.length) append(event, projectCandidatePolicy, { focus: candidates.find(n => n.id === sel.focus)?.id, candidates })
         return
       }
     }

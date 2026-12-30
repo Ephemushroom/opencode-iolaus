@@ -371,7 +371,7 @@ const waitForScreen = async (name, pattern, timeout = 9000) => {
   return screen
 }
 const isolation = { standalone: true, home, config, data: env.XDG_DATA_HOME, project, databasePaths: [], databasePathsAtEnd: [] }
-let failure, version, panePID
+let failure, version, panePID, projectSlash
 let trackedPIDs = [], survivors = []
 let colors = [], nodeOrder = [], presence
 let questionReply = false
@@ -414,6 +414,61 @@ try {
   assert.ok(isolation.databasePaths.every((path) => path.startsWith(`${sandbox}/`)), "standalone process opened a DB outside sandbox")
   await sleep(1500)
   screens.idle = capture("01-idle")
+  if (process.env.QA_PROJECT_SLASH === "1") {
+    keys("IOLAUS_TUI_HISTORY_WORK", "Enter")
+    await waitForScreen("seed", /IOLAUS_TUI_HISTORY_DONE/)
+    await sleep(1500) // Let the host finish titling the seed session.
+    const baseline = requests.length
+    assert.ok(baseline > 0)
+    const send = async (args, pattern) => {
+      keys(args ? `/project ${args}` : "/project")
+      await sleep(400)
+      const suggestions = strip(capture(`slash-${args || "bare"}-input`))
+      // An argument-taking slash command first completes with a space on Enter.
+      if (!args) assert.match(suggestions, /\/project +Iolaus Projects · list, join or switch +┃/)
+      if (!args) { keys("Enter"); await sleep(300) }
+      keys("Enter")
+      await sleep(850)
+      const screen = strip(capture(`slash-${args || "bare"}`))
+      assert.equal(requests.length, baseline, `unexpected provider request for /project ${args}`)
+      assert.match(screen, pattern)
+    }
+    for (const args of ["", "list", "join"]) {
+      await send(args, /No projects in this view/)
+      keys("Escape"); await sleep(300)
+    }
+    const filters = readFileSync(tracePath, "utf8").trim().split("\n").map(line => JSON.parse(line))
+      .filter(event => event.event === "iolaus.tui.projects.open").map(event => event.filter)
+    assert.deepEqual(filters, ["all", "all", "open"])
+    await send("new studio Studio Demo", /new studio completed/)
+    await send("leave", /Left project/)
+    await send("join studio", /Joined studio/)
+    await send("join studio extra", /\/project \[list/)
+    await send("status studio", /Studio Demo/)
+    keys("Escape"); await sleep(350)
+    await send("new billing Billing Demo", /new billing completed/)
+    await send("leave", /Left project/)
+    await send("join", /Studio Demo +Join/)
+    const clickProject = async (title, action, feedback) => {
+      const lines = (await waitForScreen(`before-${action}`, new RegExp(`${title} +${action}`))).split("\n")
+      const y = lines.findIndex(line => line.includes(title) && line.includes(` ${action} `))
+      assert.ok(y >= 0 && !lines[y].includes(`▌ ${title}`), `${title} should be a nonselected row`)
+      click(lines[y].indexOf(` ${action} `) + 2, y)
+      await waitForScreen(`after-${action}`, feedback)
+      assert.equal(requests.length, baseline, `${action} must stay local`)
+    }
+    await clickProject("Studio Demo", "Join", /Joined Studio Demo/)
+    await clickProject("Billing Demo", "Switch", /Switched to Billing Demo/)
+    keys("Escape"); await sleep(350)
+    await waitForScreen("sidebar-joined", /Joined +Billing Demo/)
+    keys("C-p"); await waitForScreen("palette", /Search commands/)
+    keys("Projects"); await sleep(400)
+    assert.doesNotMatch(strip(capture("palette-projects")), /Iolaus Projects · list, join or switch/)
+    keys("Enter"); await waitForScreen("palette-dialog", /Studio Demo/)
+    await sleep(1200)
+    projectSlash = { filters, baseline, mouse: ["Join", "Switch"], additionalRequests: requests.length - baseline }
+    assert.equal(requests.length, baseline)
+  } else {
   keys("F8")
   for (let attempt = 0; attempt < 50 && !existsSync(iconResult); attempt++) await sleep(200)
   assert.equal(JSON.parse(readFileSync(iconResult, "utf8")).verdict, "PASS", "real host pixel icon probe")
@@ -1290,6 +1345,7 @@ keys("Escape"); await sleep(300); keys("C-x"); await sleep(150); keys("d")
 await waitForScreen("11-flow-team-shortcut", /◈ Team dashboard/)
 keys("g"); await waitForScreen("11-team-by-key", /placement rules/)
 keys("Escape", "C-c"); await sleep(500)
+  }
 } catch (error) {
   failure = error
   if (tmux("has-session", "-t", session).status === 0) capture("99-failure")
@@ -1337,6 +1393,7 @@ writeFileSync(join(evidence, "receipt.json"), JSON.stringify({
   sidebarEntry,
   sidebarV2,
   requestCount: requests.length,
+  projectSlash,
   realBefore,
   realAfter,
   hostUnchanged,

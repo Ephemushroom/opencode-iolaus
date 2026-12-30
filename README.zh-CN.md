@@ -8,7 +8,7 @@ Iolaus 是一个独立维护的 OpenCode 2 插件，提供具备角色约束的�
 
 **一个需求从提出到交付：** 查阅 Wiki → 澄清需求 → 编写规格 → 拆分工单 → 实施与审查 → 把验证结果写回 Wiki。
 
-**跨会话接续：** 在 Home 中用 `/project new studio Studio 模型接入` 建立并加入项目，`/project focus studio` 设为候选焦点。新会话用 `/project join studio` 共享项目说明，不复制对话和授权。详见[项目、交付分支与验证](docs/projects.md)。
+**跨会话接续：** 在 Home 中用 `/project new studio Studio 模型接入` 建立并加入项目，`/project focus studio` 设为候选焦点。新会话点侧栏 Projects → Join，或输入 `/project join` 选项目，不调用模型。移入同一 Home 可验证的同仓临时工作树后，已加入会话保留项目，不改交付分支。详见[项目、交付分支与验证](docs/projects.md)。
 
 <p align="center">
   <picture>

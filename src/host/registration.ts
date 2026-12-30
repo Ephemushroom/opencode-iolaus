@@ -134,7 +134,7 @@ export function registerModes(ctx: {
   return ctx.command.transform((editor) => {
     editor.add({
       name: "project",
-      description: "Workspace projects: new <id> [title], list, join, leave, focus, unfocus, adopt, status, delivery, close, reopen.",
+      description: "Workspace projects via chat (uses model). For local controls choose Iolaus Projects.",
       execute: ({ sessionID, prompt, delivery }) => ctx.session.prompt({
         ...prompt, sessionID, delivery, text: `/project ${prompt.text ?? ""}`,
       }).pipe(Effect.asVoid),
