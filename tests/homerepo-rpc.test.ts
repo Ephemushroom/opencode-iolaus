@@ -1,5 +1,5 @@
-import { afterEach, expect, test } from "bun:test"
-import { execFileSync } from "node:child_process"
+import { afterEach, expect, spyOn, test } from "bun:test"
+import * as childProcess from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -16,7 +16,7 @@ import { HomeRepoStore, type WorktreeBinding } from "../src/state/home-repo-stor
 
 const cleanup: (() => void)[] = []
 afterEach(() => { while (cleanup.length) cleanup.pop()!() })
-const git = (directory: string, ...args: string[]) => execFileSync("git", args, { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
+const git = (directory: string, ...args: string[]) => childProcess.execFileSync("git", args, { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
 const runner = runnerFromPromise({
   async start() { throw new Error("No runnable nodes in this fixture") },
   async wait() { throw new Error("No running nodes in this fixture") },
@@ -186,10 +186,12 @@ test("cold preview lists real rows asynchronously without refreshing or guessing
   let refreshes = 0
   const sync = { listStatus: "unavailable" as const, refresh: () => Effect.sync(() => { refreshes++; return [] }) }
   const input = IOLAUS_DAG_RPC.methods.homeRepo.input.parse({ sessionID: "owner", preview: true })
-  let yielded = false
-  setTimeout(() => { yielded = true }, 0)
+  // Observe the real asynchronous Git read: a fast child can finish before a zero-delay timer.
+  const asyncGit = spyOn(childProcess, "execFile")
+  cleanup.push(() => asyncGit.mockRestore())
   const view = await Effect.runPromise(buildHomeRepoView({ ...f.options, sync, preview: input.preview }))
-  expect(yielded).toBe(true)
+  expect(asyncGit).toHaveBeenCalledWith("git", expect.arrayContaining(["worktree", "list"]),
+    expect.objectContaining({ cwd: f.mainRoot }), expect.any(Function))
   expect(refreshes).toBe(0)
   expect(HomeRepoViewSchema.parse(view)).toMatchObject({ syncStatus: "unavailable", repositories: [{ staleBindings: [] }] })
   const trees = view.repositories[0].worktrees
