@@ -207,6 +207,20 @@ function context(agent: "build" | AgentName = "sisyphus", model = "openai/gpt-5.
   }
 }
 
+test("only a shell-capable Librarian gets the optional ctx7 hint, not planning or explicit MCP turns", async () => {
+  for (const scenario of ["default", "child", "owner", "no-shell", "denied", "planning", "mcp"]) {
+    const event = context(scenario === "owner" ? "sisyphus" : "librarian")
+    if (scenario !== "no-shell") event.tools.shell = { description: "shell", input: { type: "object" } }
+    const snapshot = { metadata: {}, parentID: scenario === "child" ? "ses_parent" : undefined,
+      permissions: scenario === "denied" ? [{ action: "shell", resource: "*", effect: "deny" }] : [] }
+    const host = { ...catalogs, snapshot: snapshot as never, role: scenario === "planning" ? { role: "planning" as const } : undefined }
+    await Effect.runPromise(composeContext(event, host, parseOptions(scenario === "mcp" ? { mcps: ["context7"] } : {})))
+    const body = event.system.map(part => part.text).join("\n")
+    expect({ scenario, suggested: body.includes("ctx7 search") }).toEqual({ scenario, suggested: ["default", "child"].includes(scenario) })
+    expect(body).not.toMatch(/ctx7 setup|npx ctx7|tools\.context7/)
+  }
+})
+
 test("planning prompts, native grants and templates follow the active checkout without rewriting input", async () => {
   const directory = mkdtempSync(join(tmpdir(), "iolaus-plan-prompts-"))
   try {

@@ -117,7 +117,7 @@ export function parseOptions(input: Record<string, unknown>): Options {
     modes: selection(input.modes, MODE_NAMES, "modes"),
     astGrep: input.astGrep !== false,
     gh: input.gh !== false,
-    mcps: selection(input.mcps, MCP_NAMES, "mcps"),
+    mcps: input.mcps === undefined ? ["grep_app"] : selection(input.mcps, MCP_NAMES, "mcps"),
     referenceMcp,
     verify: input.verify === undefined ? true : (input.verify as boolean | Record<string, unknown>),
     defaultConcurrency: ((background as { defaultConcurrency?: number } | undefined)?.defaultConcurrency) ?? 5,

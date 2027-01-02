@@ -167,6 +167,7 @@ export function composeContext(event: SessionContext, ctx: RenderHost, options: 
       : blocked ?? (empty ? modeDagInstruction(mode, input.text, root) : mode === "team" && !tools.has("team_lead") ? "This session lacks the team coordinator tool. Report the restriction; do not launch a substitute workflow." : undefined)
     const runs = !stop && capabilities.inspect && ctx.openRuns ? runGuidance(yield* ctx.openRuns()) : {}
     const plan: PromptPlan = { lane, model, capabilities, runs, mode, stop, home: homeText, followUp: input.notice, nativeConsult: native === "consult",
+      preferDocsCli: !options.mcps.includes("context7"),
       planRoot: root ?? "<unavailable plan directory>", atlasNode: owner?.node ?? nodeID,
       roleContract: lane === "prometheus" && root && capabilities.access === "planner" ? plannerContract(root, profile !== "planner", ["patch", "edit", "write"].some(tool => tools.has(tool)))
         : profile === "goal-owner" && !mode ? goalContract(tools) : profile === "atlas-orchestrator" ? ROLE_CONTRACTS.atlas : undefined,

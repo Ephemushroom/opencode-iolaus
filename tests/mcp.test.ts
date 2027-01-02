@@ -32,17 +32,25 @@ test("context7 config carries a bearer header only for a real key", () => {
   expect(builtinMcpConfig("grep_app") as Record<string, unknown>).toEqual({ type: "remote", url: "https://mcp.grep.app", oauth: false })
 })
 
-test("built-in servers register by default and never overwrite a user-defined name", async () => {
+test("only grep_app registers by default, even when a Context7 key is present", async () => {
+  const fixture = mcpRegistry()
+  const result = await Effect.runPromise(Effect.scoped(registerMcps(fixture.ctx, parseOptions({}).mcps, { CONTEXT7_API_KEY: "fixture" })))
+  expect(result).toEqual({ registered: ["grep_app"], deferred: [] })
+  expect([...fixture.servers.keys()]).toEqual(["grep_app"])
+})
+
+test("explicit MCP selection never overwrites a user-defined server", async () => {
   const user = { type: "remote", url: "https://example.test/mcp", oauth: false } as Config
   const fixture = mcpRegistry({ context7: user })
-  const result = await Effect.runPromise(Effect.scoped(registerMcps(fixture.ctx, parseOptions({}).mcps, {})))
+  const result = await Effect.runPromise(Effect.scoped(registerMcps(fixture.ctx, parseOptions({ mcps: MCP_NAMES }).mcps, {})))
   expect(result).toEqual({ registered: ["grep_app"], deferred: ["context7"] })
   expect(fixture.servers.get("context7")).toBe(user)
   expect((fixture.servers.get("grep_app") as Record<string, unknown>).url).toBe("https://mcp.grep.app")
 })
 
 test("mcps option selects servers and rejects unknown names", async () => {
-  expect(parseOptions({}).mcps).toEqual([...MCP_NAMES])
+  expect(parseOptions({}).mcps).toEqual(["grep_app"])
+  expect(() => parseOptions({ mcps: null })).toThrow(/mcps must contain only/)
   expect(parseOptions({ mcps: ["context7"] }).mcps).toEqual(["context7"])
   expect(() => parseOptions({ mcps: ["github"] })).toThrow(/mcps must contain only/)
   const fixture = mcpRegistry()

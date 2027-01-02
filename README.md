@@ -568,7 +568,8 @@ iolaus-workspace plugins 'My Vault' --profile recommended --theme minimal
 | --- | --- | --- |
 | **`ast_grep`** (`search`, `rewrite`, `scan`) | Code Mode `tools.ast_grep.*` | Uses local `ast-grep` binary (`IOLAUS_AST_GREP_BIN`, `PATH`, or standard prefixes). `rewrite` defaults to dry-run (`apply: true` re-checks `edit` permission per file). Disable with `"astGrep": false`. |
 | **`gh`** (12 read-only tools) | Code Mode `tools.gh.*` (all profiles except the media reader) | Uses authenticated `gh` CLI (`searchCode`, `searchRepos`, `repo`, `issues`, `issue`, `prs`, `pr`, `prDiff`, shallow `clone`, `log`, `blame`, `show`). Fixed argv, no shell, no `gh api`. Disable with `"gh": false`. |
-| **Remote MCPs** (`context7`, `grep_app`) | Code Mode `tools.context7.*`, `tools.grep_app.searchGitHub` | Registers `mcp.context7.com` (optional `CONTEXT7_API_KEY`) and `mcp.grep.app` unless user already defines those names. Queries leave your machine. Select with `"mcps": [...]` or `[]`. |
+| **Context7 CLI** (optional) | Native shell, no tool wrapper | When public documentation is needed, Librarian can use an installed `CTX7_TELEMETRY_DISABLED=1 ctx7 search "question" --library Name --json`. No automatic installation, `ctx7 setup` or extra skill. Queries leave your machine; omit private data. |
+| **Remote MCPs** | Code Mode `tools.grep_app.searchGitHub`, optional `tools.context7.*` | Only `grep_app` is registered by default. To restore both servers and their upstream instructions, set `"mcps": ["context7", "grep_app"]`. Existing user-defined servers are not replaced. |
 | **Post-edit `verify`** | Hook on `edit`, `write`, `patch`, `apply_patch` | Auto-detects `tsc` (`tsconfig.json`), `biome`, `eslint`, `ruff`, `cargo check`, and `go vet` from nearest marker directories, plus detects request-narrating comments ("as requested by..."). Supports custom shell-free `argv` / JSON checkers or `"verify": false`. |
 
 ## 8. Configuration Reference
@@ -597,7 +598,7 @@ Legacy per-project config/state files and `~/.iolaus/state.db` are ignored; `<ho
 | `modes` | `ModeName[]` | `["ultrawork", "hyperplan", "team", "mass-ulw"]` | Explicit workflow modes to register. |
 | `astGrep` | `boolean` | `true` | Register `ast_grep` Code Mode tools when `ast-grep` binary is found. |
 | `gh` | `boolean` | `true` | Register read-only GitHub tools when `gh` is authenticated. `multimodal-looker` has no access. |
-| `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | Built-in remote MCP servers to register (`[]` disables both). |
+| `mcps` | `("context7" \| "grep_app")[]` | `["grep_app"]` | Built-in remote MCP servers (`[]` disables both). Selecting `context7` suppresses the Librarian CLI hint. |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | Auto-load MCP servers from attached local reference repos (`"all"` permits local commands). |
 | `homeRepo` | `false \| { enabled?, inheritSkills?, worktrunk?, baseline?, homes? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | Global Home Repo ceilings (`inheritSkills`, `worktrunk`, `baseline`) and optional scoped root-only baseline grants `homes: [{ root, baseline? }]` (no repo paths needed for plain policies). Prefer `<home>/iolaus.json` for alias-keyed repository policies; legacy `homes[].repositories` applies only when no local file exists. See Section 5. |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | Post-edit verification (`timeoutMs` default `120000`; `commentPattern: null` disables comment check). |

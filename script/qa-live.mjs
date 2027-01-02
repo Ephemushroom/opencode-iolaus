@@ -257,7 +257,10 @@ try {
        astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { applied: r.applied === true, code: r.error?.code, message: r.error?.message }' },
      { name: "planner-adr", enabled: true, agent: "prometheus", agentPermissions: true,
        astGrep: 'const rewrite = tools.ast_grep.rewrite, args = {pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src/docs/adr/example.ts"]}; const preview = await rewrite({...args, reference: "outside"}); const external = await rewrite({...args, reference: "outside", apply: true}); const local = await rewrite({...args, apply: true}); return {matches: preview.matches?.length, blocked: external.error?.code, applied: local.applied}' },
-     // Live network: both built-in remote MCP servers answer real read-only queries.
+     // Omit mcps entirely: [] would mask the default registration policy.
+     { name: "mcps-default", enabled: true, agent: "librarian", agentPermissions: true, defaultMcps: true,
+       code: 'return Object.keys(tools)' },
+     // Explicit opt-in: both built-in remote MCP servers answer real read-only queries.
      { name: "mcps-librarian", enabled: true, agent: "librarian", agentPermissions: true, mcps: ["context7", "grep_app"],
        code: 'const found = search({ query: "context7 grep_app", limit: 20 }).items.map((i) => i.path).filter((p) => p.includes("context7") || p.includes("grep_app")).sort(); const lib = await tools.context7["resolve-library-id"]({ libraryName: "react", query: "useEffect cleanup" }); const code = await tools.grep_app.searchGitHub({ query: "useEffect(() => {", language: ["TypeScript", "TSX"] }); const text = JSON.stringify(code); return { found, lib: JSON.stringify(lib).slice(0, 300), grepHit: text.includes("useEffect(() => {"), code: text.slice(0, 300) }' },
      { name: "mcps-off", enabled: true, agent: "librarian", agentPermissions: true, code: 'return Object.keys(tools)' },
@@ -297,7 +300,7 @@ try {
     const iolausHome = join(home, ".iolaus")
     mkdirSync(iolausHome, { recursive: true })
     env.IOLAUS_HOME = iolausHome
-    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: scenario.enabled, mcps: scenario.mcps ?? [], ...(scenario.ghOption === undefined ? {} : { gh: scenario.ghOption }), ...(scenario.verifyOption === undefined ? {} : { verify: scenario.verifyOption }), models: scenario.models ?? DEFAULT_MODELS, ...(scenario.concurrency ? { background_task: { defaultConcurrency: scenario.concurrency } } : {}) }))
+    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: scenario.enabled, mcps: scenario.defaultMcps ? undefined : scenario.mcps ?? [], ...(scenario.ghOption === undefined ? {} : { gh: scenario.ghOption }), ...(scenario.verifyOption === undefined ? {} : { verify: scenario.verifyOption }), models: scenario.models ?? DEFAULT_MODELS, ...(scenario.concurrency ? { background_task: { defaultConcurrency: scenario.concurrency } } : {}) }))
     const settings = { plugins: [{ package: join(root,"dist") }],
       ...(scenario.cross ? { experimental: { subagent_depth: 2 } } : {}),
       model: "openai/gpt-5.5", default_agent: "build", ...(scenario.agentPermissions ? {} : { permissions: [{ action: "*", resource: "*", effect: "allow" }] }),
@@ -485,7 +488,17 @@ try {
          assert.ok(outputs.length, "execute returned no output to the model")
          const out = pretty(outputs.at(-1))
          const registered = traces.find((t) => t.event === "iolaus.mcp.registered")
+         if (scenario.defaultMcps) {
+           assert.deepEqual(registered?.registered, ["grep_app"])
+           assert.ok(!JSON.parse(out).includes("context7"), "unexpected Context7 Code Mode namespace")
+           for (const { tools, instructions } of withTools) {
+             assert.ok(tools.includes("shell"), "Librarian lacks the native shell")
+             assert.match(instructions, /ctx7 search/)
+             assert.doesNotMatch(instructions, /<server name="context7">|context7:context7-mcp|tools\.context7|ctx7 setup/)
+           }
+         }
          if (scenario.name === "mcps-librarian") {
+           for (const { instructions } of withTools) assert.doesNotMatch(instructions, /CTX7_TELEMETRY_DISABLED=1 ctx7 search/)
            assert.deepEqual(registered?.registered, ["context7", "grep_app"], "built-in MCP servers were not registered")
            // The system-prompt catalog is rendered once per session, before remote servers finish connecting,
            // so the runtime catalog (Code Mode `search`) is the authority for MCP namespaces.

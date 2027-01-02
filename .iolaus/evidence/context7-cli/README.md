@@ -1,0 +1,12 @@
+# Context7 CLI preference · 2027-01-02
+
+OpenCode 2.7.0, macOS arm64, Bun 1.5.0. Base `9849cc7` (`origin/dev`); tested `dist/index.js` SHA-256 `2443fe430b4dc61dce79cea2e2adf3845c21c228cfbabec1dc4092881f9535ab`.
+
+Use fresh evidence directories here for the real OpenCode drivers. They use isolated HOME/XDG and a loopback scripted model. Raw inputs and host paths are excluded. These checks measure delivery, not how often an unscripted model chooses a lookup.
+
+- `IOLAUS_QA_ONLY=native,agent,mcps-default,mcps-librarian,mcps-off node script/qa-live.mjs <dir>`: 10/10, including host isolation and cleanup. With `mcps` omitted the only built-in registration was `grep_app`; both Librarian requests had the optional `ctx7 search` hint and native shell but no Context7 server, skill or Code Mode namespace. Explicit opt-in exposed the remote tools without the CLI hint; the real remote lookups succeeded. `[]` disabled built-in servers. No auto-install or setup.
+- `node script/qa-prompt-lanes.mjs <dir> --compact` (417 checks), `node script/qa-roles.mjs <dir>` (52), `node script/qa-global-config.mjs <dir>` (7), `node script/qa-opencode-270.mjs <dir>` and `node script/qa-join-270.mjs <dir>` passed, including isolation and cleanup.
+- `node script/qa-<driver>.mjs <dir>`: `flow-communication` (20), `flow-steering` (37), `dag-recover` (5), `owner-rescue` (6), `tui`, `tui-responsive` (17) and `subagent-batches` (10) passed with sandbox cleanup. Both TUI drivers reported no surviving processes.
+- `node script/qa-session-memory-policy.mjs <bridge-checkout> <official-cache>/18.2.0 <variant>` with the separate memory bridge worktree (`fix/on-demand-guidance`) passed `normal`, `reverse` and `deny-advanced_search`: automatic child posts stayed at zero, owners and forks retained capture, and the last case exercised search, timeline and batch reads. These use isolated fixture data and do not install that bridge.
+- Separately verified user-local `ctx7` 0.13.10, Node 24.20.0 and `CTX7_TELEMETRY_DISABLED=1 ctx7 search 'How does React useEffect handle cleanup?' --library React --json` with a public query. JSON contained `codeSnippets` and `infoSnippets`. No user data or API key was passed to this smoke test.
+- `bun run typecheck`, `bun run check:package`, `bun pm pack --dry-run`, `git diff --check` and the 124 focused tests passed. Final `bun test`: 1,854 passed, 0 failed across 137 files. The tracked diff applies cleanly in a read-only `git apply --check` against local dev `98f02a9`; the tests used the base above, not a merge build.
