@@ -23,6 +23,7 @@ export interface PromptPlan extends PromptContext {
   stop?: string
   childContract?: string
   nativeConsult?: boolean
+  preferDocsCli?: boolean
   home?: string
 }
 
@@ -51,6 +52,9 @@ function assignment(plan: PromptPlan): string {
   if (mode || !lane) return ""
   if (profile === "owner") return "Own the integrated result. Compare each contribution with its assignment; resolve conflicts using actual files and behavior. Return decisions to the user only when the evidence cannot settle them."
   if (profile === "planning-consult") return "Planning only: no shell, writing or implementation by proxy. Return evidence and open decisions."
+  if (lane === "librarian" && plan.preferDocsCli && access === "read-only" && plan.capabilities.tools.has("shell")) {
+    return 'For unresolved public API or version questions, prefer `CTX7_TELEMETRY_DISABLED=1 ctx7 search "question" --library Name --json` if installed and permitted. Never send private data. Otherwise use official sources.'
+  }
   if (access !== "standard") return ""
   const category = categoryName(lane)
   return [category && categorySection(category, profile === "flow-worker"),

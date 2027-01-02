@@ -569,7 +569,8 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | --- | --- | --- |
 | **`ast_grep`**（`search`、`rewrite`、`scan`） | Code Mode `tools.ast_grep.*` | 使用本地 `ast-grep` 二进制文件（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。`rewrite` 默认为 dry-run（设置 `apply: true` 时会逐文件复核 `edit` 权限）。可通过 `"astGrep": false` 禁用。 |
 | **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（除媒体读取角色外均可使用） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
-| **远程 MCP**（`context7`、`grep_app`） | Code Mode `tools.context7.*`、`tools.grep_app.searchGitHub` | 自动注册 `mcp.context7.com`（可选 `CONTEXT7_API_KEY`）与 `mcp.grep.app`，若用户已定义同名服务则跳过。查询请求会离开本机。可通过 `"mcps": [...]` 选择或设为 `[]` 禁用。 |
+| **Context7 CLI**（可选） | 原生 Shell，不封装工具 | 需要查证公开文档时，Librarian 可直接使用已安装的 `CTX7_TELEMETRY_DISABLED=1 ctx7 search "问题" --library 库名 --json`。不自动安装、不执行 `ctx7 setup`、不添加技能。查询会发往远端，不要包含私有数据。 |
+| **远程 MCP** | Code Mode `tools.grep_app.searchGitHub`、可选 `tools.context7.*` | 默认只注册 `grep_app`。设为 `"mcps": ["context7", "grep_app"]` 可恢复两个服务及其上游指令。不会覆盖用户自行定义的同名服务。 |
 | **编辑后 `verify`** | 挂载于 `edit`、`write`、`patch`、`apply_patch` 的钩子 | 从最近的标记文件目录自动探测 `tsc`（`tsconfig.json`）、`biome`、`eslint`、`ruff`、`cargo check` 与 `go vet`，并检测“复述请求式”冗余注释（如 "as requested by..."）。支持自定义无 Shell 的 `argv` / JSON 检查器，或通过 `"verify": false` 禁用。 |
 
 ## 8. 配置参考
@@ -598,7 +599,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 | `modes` | `ModeName[]` | `["ultrawork", "hyperplan", "team", "mass-ulw"]` | 指定要注册的显式工作流模式。 |
 | `astGrep` | `boolean` | `true` | 当检测到 `ast-grep` 二进制文件时，注册 `ast_grep` Code Mode 工具。 |
 | `gh` | `boolean` | `true` | 当 `gh` 已认证登录时注册只读 GitHub 工具。`multimodal-looker` 无权使用。 |
-| `mcps` | `("context7" \| "grep_app")[]` | `["context7", "grep_app"]` | 指定要注册的内置远程 MCP 服务（设为 `[]` 可全部禁用）。 |
+| `mcps` | `("context7" \| "grep_app")[]` | `["grep_app"]` | 指定内置远程 MCP 服务（`[]` 全部禁用）。选中 `context7` 后不再给 Librarian 附加 CLI 提示。 |
 | `referenceMcp` | `"remote-only" \| "all" \| false` | `"remote-only"` | 从已附加的本地引用仓库自动加载 MCP 服务（`"all"` 允许本地命令）。 |
 | `homeRepo` | `false \| { enabled?, inheritSkills?, worktrunk?, baseline?, homes? }` | `{ enabled: true, inheritSkills: true, homes: [], worktrunk: { mode: "copy-ignored", requireInclude: true, timeoutMs: 60000 } }` | 全局 Home Repo 上限（`inheritSkills`、`worktrunk`、`baseline`）及可选的根级 `baseline` 授权 `homes: [{ root, baseline? }]`（普通本地策略无需配置仓库路径）。推荐使用 `<home>/iolaus.json` 按别名管理仓库策略；旧版 `homes[].repositories` 仅在无本地文件时生效。详见第 5 节。 |
 | `verify` | `boolean \| { checkers?, timeoutMs?, commentPattern? }` | `true` | 编辑后校验（`timeoutMs` 默认为 `120000`；`commentPattern: null` 可关闭注释检测）。 |
