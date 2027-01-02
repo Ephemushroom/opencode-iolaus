@@ -12,7 +12,7 @@ import { relativeInside } from "../shared/paths"
 
 export const AST_GREP_NAMESPACE = "ast_grep"
 export const AST_GREP_NAMESPACE_DESCRIPTION =
-  "Structural code search and codemods with ast-grep. Prefer ast_grep.search over grep whenever the question is about code shape (calls, declarations, imports, JSX, class members) rather than text; use ast_grep.rewrite for codemods (dry-run by default) and ast_grep.scan for YAML rules. Paths are relative to the session directory or the registered reference root."
+  "Syntax-aware search, structural rewrites and YAML rule scans. Changes default to preview."
 
 export interface AstGrepPermissions {
   readonly rules: readonly PermissionRule[]
@@ -100,7 +100,7 @@ function inside(directory: string, target: string): boolean {
 function scopeError(directory: string, targets: readonly string[], rules: readonly PermissionRule[]): string | undefined {
   const outside = targets.map((target) => resolve(directory, target)).filter((target) => !inside(directory, target))
   const blocked = blockedResources("external_directory", outside, rules)
-  return blocked.length ? `Outside the session directory and not allowed by external_directory permission: ${blocked.join(", ")}. Use native read or grep, which can ask for approval.` : undefined
+  return blocked.length ? `Outside the session directory and not allowed by external_directory permission: ${blocked.join(", ")}. Narrow the scope or request access.` : undefined
 }
 
 function editVeto(sessionDirectory: string, directory: string, { rules, allowEdit }: AstGrepPermissions, host: AstGrepHost, sessionID: string) {
@@ -112,7 +112,7 @@ function editVeto(sessionDirectory: string, directory: string, { rules, allowEdi
     }
     const files = targets.map((path) => inside(sessionDirectory, path) ? relative(sessionDirectory, path) : path)
     const blocked = files.filter((file, i) => evaluate("edit", file, rules, file === targets[i] ? undefined : targets[i]) !== "allow")
-    if (blocked.length) return `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified; apply these changes with the native edit tool, which can ask for approval.`
+    if (blocked.length) return `edit permission does not allow writing: ${blocked.join(", ")}. Nothing was modified. Request access before editing.`
     if (host.projectConflict?.(targets, sessionID)) return "Project writer conflict: another session claims a matched file. Nothing was modified."
     return undefined
   }
@@ -164,7 +164,7 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       description: `${SEARCH_TOOL_DESCRIPTION} Paths are relative to the session directory or the registered reference root.`,
       input: { type: "object", properties: { reference, pattern, language, paths, globs, selector, strictness, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "language", "paths"], additionalProperties: false },
       output,
-      options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "grep" },
+      options: { namespace: AST_GREP_NAMESPACE, permission: "grep" },
       execute: run("search", async (raw, directory, _rules, context) => {
         let parsed
         try { parsed = searchInputSchema.parse(raw) } catch (error) { return invalid("search", error instanceof Error ? error.message : String(error)) }
@@ -176,7 +176,7 @@ export function createAstGrepTools(sgPath: string, host: AstGrepHost): Info[] {
       description: `${REWRITE_TOOL_DESCRIPTION} Applying also requires edit permission on every file in the preview. Paths are relative to the session directory or reference root; git references are read-only.`,
       input: { type: "object", properties: { reference, pattern, rewrite: { type: "string", description: `Replacement code; empty deletes the match. ${REWRITE_BYTES_NOTE}` }, language, paths, globs, selector, strictness, apply: { type: "boolean", description: "Write the rewrite to disk. Default false (dry run)." }, maxMatches, timeoutMs, includeHidden, followSymlinks, force }, required: ["pattern", "rewrite", "language", "paths"], additionalProperties: false },
       output,
-      options: { namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" },
+      options: { namespace: AST_GREP_NAMESPACE, permission: "edit" },
       execute: run("rewrite", (raw, directory, permissions, context, sessionDirectory) =>
         executeRewrite({ ...raw, workdir: directory } as never, sgPath, context.signal, { onPreviewComplete: editVeto(sessionDirectory, directory, permissions, host, String(context.sessionID)) })),
     },

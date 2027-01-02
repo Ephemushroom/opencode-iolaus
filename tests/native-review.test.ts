@@ -95,6 +95,15 @@ test("current caller evidence only, symbol signals, no copied payloads and no re
   expect(captures()).toBe(1)
 })
 
+test("a truncated mutation ending inside a bracketed filename is not full review coverage", async () => {
+  const { receipts, render, reviewText } = fixture()
+  receipts.record({ sessionID: "parent", messageID: "new", category: "patch", kind: "mutation", callID: "cut", ok: true,
+    summary: JSON.stringify(["x".repeat(197) + "]file.ts"]) })
+  const system = await render(reviewText)
+  expect(system).toContain('"receipt":"unavailable"')
+  expect(system).not.toContain("Concurrency:")
+})
+
 test("a repeated prompt with an unsettled dispatch cannot borrow the earlier build", async () => {
   const { receipts, render, reviewText, parentLog, childLog, user } = fixture()
   receipts.record({ sessionID: "parent", messageID: "new", category: "build", kind: "command", callID: "old-build", ok: true, summary: "build" })

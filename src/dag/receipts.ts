@@ -122,6 +122,15 @@ export function detectPassedClaims(text: string): readonly CheckCategory[] {
   return CHECKS.filter((category) => clauses.some((clause) => CLAIMS[category].test(clause)))
 }
 
+/** Path lists are capped at 200 characters. A closing bracket can be part of a cut filename. */
+export function completePathSummary(summary: string): boolean {
+  if (!summary.endsWith("]")) return false
+  try {
+    const paths: unknown = JSON.parse(summary)
+    return Array.isArray(paths) && paths.length > 0 && paths.every(path => typeof path === "string" && path.length > 0)
+  } catch { return false }
+}
+
 function receiptPaths(summary: string): string[] {
   if (!summary.startsWith("[")) return []
   const paths: string[] = []
@@ -142,17 +151,28 @@ export function evaluateReceipts(records: readonly ReceiptRecord[], replyText: s
   const mutations = ordered.filter((record) => record.kind === "mutation")
   const lastMutationID = mutations.at(-1)?.id ?? 0
   const mutatedFiles = [...new Set(mutations.flatMap((record) => receiptPaths(record.summary)))]
-  const checksPassed = CHECKS.filter((category) => ordered.some((record) => record.id > lastMutationID && record.ok && record.issueCount === 0 && (
-    record.kind === "command" ? record.category === category : record.kind === "verify" && verifyCategory(record.category) === category
-  )))
+  const complete = mutations.every(record => completePathSummary(record.summary))
+  // A single edit may touch multiple checker roots or paths with no applicable checker.
+  const checksPassed = CHECKS.filter(category => {
+    const covered = new Set<string>()
+    for (const record of ordered) {
+      if (record.id <= lastMutationID || !record.ok || record.issueCount !== 0) continue
+      if (record.kind === "command" && record.category === category) return true
+      if (record.kind === "verify" && verifyCategory(record.category) === category && completePathSummary(record.summary)) {
+        for (const path of receiptPaths(record.summary)) covered.add(path)
+      }
+    }
+    return complete && covered.size > 0 && mutatedFiles.every(path => covered.has(path))
+  })
   const base = { mutatedFiles, checksPassed, ...(nudges ? { nudges } : {}) }
   if (!mutations.length) return { status: "clean", ...base }
 
   const latest = new Map<string, Map<string, ReceiptRecord>>()
   for (const record of ordered) {
     if (record.kind !== "verify" || record.id <= mutations[0]!.id) continue
-    const targets = receiptPaths(record.summary).filter((path) => mutatedFiles.includes(path))
-    if (!record.summary.endsWith("]")) targets.push(`incomplete:${record.summary}`)
+    const targets = receiptPaths(record.summary).filter((path) => !complete || mutatedFiles.includes(path))
+    // An identical prefix cannot establish that a later checker covered the same files.
+    if (!completePathSummary(record.summary)) targets.push(`incomplete:${record.id}`)
     for (const path of targets) {
       const byChecker = latest.get(path) ?? new Map<string, ReceiptRecord>()
       byChecker.set(record.category, record)

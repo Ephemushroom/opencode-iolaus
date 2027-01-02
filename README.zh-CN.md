@@ -567,7 +567,7 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 
 | 工具 / 功能 | 暴露方式 | 行为与控制项 |
 | --- | --- | --- |
-| **`ast_grep`**（`search`、`rewrite`、`scan`） | Code Mode `tools.ast_grep.*` | 使用本地 `ast-grep` 二进制文件（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。`rewrite` 默认为 dry-run（设置 `apply: true` 时会逐文件复核 `edit` 权限）。可通过 `"astGrep": false` 禁用。 |
+| **`ast_grep`**（`search`、`rewrite`、`scan`） | 按需发现：`search({ namespace: "ast_grep" })` | 日常检索与修改优先用原生 read/grep 和可用的 `patch` 或 `edit`/`write`。需要匹配语法结构时，可按权限使用本地 `ast-grep`（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。重写和规则修复默认只预览，`apply: true` 仍逐文件复核 `edit` 权限。可通过 `"astGrep": false` 禁用。 |
 | **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（除媒体读取角色外均可使用） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
 | **Context7 CLI**（可选） | 原生 Shell，不封装工具 | 需要查证公开文档时，Librarian 可直接使用已安装的 `CTX7_TELEMETRY_DISABLED=1 ctx7 search "问题" --library 库名 --json`。不自动安装、不执行 `ctx7 setup`、不添加技能。查询会发往远端，不要包含私有数据。 |
 | **远程 MCP** | Code Mode `tools.grep_app.searchGitHub`、可选 `tools.context7.*` | 默认只注册 `grep_app`。设为 `"mcps": ["context7", "grep_app"]` 可恢复两个服务及其上游指令。不会覆盖用户自行定义的同名服务。 |

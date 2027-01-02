@@ -396,7 +396,8 @@ Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input 
 4. **保守宣称检测与核对**：
    - 使用保守正则检测最终回复文本是否**明确宣称**了 `test`/`typecheck`/`build`/`lint` 通过（已自动过滤 `"not run"`、`"failed"`、`"skipped"`、`"未运行"`、`"无法"`、问句等否定/免责语境）；
    - 同时检查是否存在最新一次 `verify` 仍带 `issue_count > 0`（且之后没有同类成功的 `command` 收据覆盖）的 `unresolvedVerifyIssues`；
-   - 所有宣称均有**最后一次 `mutation` 之后**的对应 `ok = 1` 收据支撑，且无未消解的 `verify` 问题 → `status: "verified"`；否则判定 `status: "unverified"`。
+   - 文件级 `verify` 只有在**最后一次 `mutation` 之后**，同类成功检查的路径合起来覆盖本窗口全部变更路径，才支撑该类通过声明。删除、移动源、未识别的外部根或截断的路径列表可能留下缺口；需要时实际运行相应项目检查，取得同类 `command` 收据。截断摘要即使前缀相同也不能相互抵消失败。
+   - 所有宣称均有**最后一次 `mutation` 之后**的对应成功收据支撑，且无未消解的 `verify` 问题 → `status: "verified"`；否则判定 `status: "unverified"`。这不是对未声明检查的保证。
 
 ### 6.3 如何查看收据与复用记录
 

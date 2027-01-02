@@ -23,7 +23,7 @@ import { applyDefaultModels } from "../src/dag/controller"
 import { evaluateCondition } from "../src/dag/condition"
 import { classifyReview } from "../src/dag/loop"
 import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition, strictReviewText } from "../src/dag/verdict"
-import { registerAgents } from "../src/host/registration"
+import { agentMarker, registerAgents } from "../src/host/registration"
 import { FLOW_START_TOOL, FLOW_TEMPLATE_TOOL, FLOW_INSPECT_TOOL } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
@@ -194,6 +194,50 @@ test("Home Repo mutations are blocked by planning and Atlas policies, including 
     for (const input of [{ nodes: [{ worktree: true }] }, { stages: [[{ worktree: true }]] }]) expect(denial(policy, tool, input, "/p")).toContain("worktree: true")
     expect(denial(policy, tool, { nodes: [{ worktree: false }] }, "/p")).toBeUndefined()
   }
+})
+
+test("only an independently configured Prometheus can use its native edit grant outside plans", async () => {
+  const root = project({ "01-edit.md": ticket("01", "None") })
+  const state = new SessionStateStore(join(root, ".iolaus/iolaus.db"))
+  const location = { directory: root }
+  const owner = { id: "s", agent: "prometheus", location }
+  let before!: (event: unknown) => Effect.Effect<unknown, unknown>
+  let session: typeof owner & { parentID?: string; fork?: object; metadata?: Record<string, unknown> } | undefined = owner
+  let info: { id: string; system?: string } | undefined = { id: "prometheus", system: "user-defined" }
+  let conflict = false
+  const ctx = {
+    location,
+    session: { get: () => session ? Effect.succeed(session) : Effect.fail("unavailable"), hook: () => Effect.void },
+    agent: { get: () => info ? Effect.succeed({ data: info, location }) : Effect.fail("unavailable") },
+    tool: { hook: (_: string, hook: typeof before) => Effect.sync(() => { before = hook }) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerRoles(ctx, parseOptions({ agents: ["prometheus"] }), {
+        state, trace: () => {}, directory: () => Effect.succeed(root), controller: {} as never,
+        projectConflict: () => conflict, source: () => Effect.die("not used"),
+      })
+      const call = (tool = "edit", path = "src/a.ts") => Effect.exit(before({ sessionID: owner.id, agent: owner.agent, tool, input: { path } })).pipe(Effect.map(exit => exit._tag))
+      for (const tool of ["edit", "write", "patch", "apply_patch"]) expect(yield* call(tool)).toBe("Success")
+      expect(yield* call("patch", "")).toBe("Failure")
+      expect(yield* call("shell")).toBe("Failure")
+      conflict = true
+      expect(yield* call()).toBe("Failure")
+      conflict = false
+      for (session of [undefined, { ...owner, id: "other" }, { ...owner, agent: "other" }, { ...owner, parentID: "parent" }, { ...owner, fork: {} },
+        { ...owner, metadata: { iolaus_dag_run: "run" } }, { ...owner, location: { directory: "/other" } }]) {
+        expect(yield* call()).toBe("Failure")
+      }
+      session = owner
+      for (info of [undefined, { id: "other", system: "custom" }, { id: "prometheus" }, { id: "prometheus", system: agentMarker("prometheus") }]) {
+        expect(yield* call()).toBe("Failure")
+      }
+      expect(yield* call("write", "docs/adr/decision.md")).toBe("Success")
+      info = { id: "prometheus", system: "user-defined" }
+      saveRole(state, owner.id, { role: "planning" })
+      expect(yield* call()).toBe("Failure")
+    })))
+  } finally { state.close() }
 })
 
 test("Home Repo execute.before denies Flow descendants and unknown ancestry even for native agents", async () => {

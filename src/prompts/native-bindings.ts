@@ -50,16 +50,14 @@ export function capabilityContract(c: PromptCapabilities, runs: RunGuidance = {}
   if (access === "media") return wrap(lines)
   if (tools.has("execute")) {
     lines.push("For permitted public web reads, use fetch(url) inside execute when available. Respect URL permissions; never use internal opencode:// routes.")
-    lines.push("Discover Code Mode tools through execute before use. Batch independent reads and return only relevant evidence and failures. Use tools.ast_grep.search for code structure when listed; confirm actual callers. Use MCP and repository tools only when listed, not from memory.")
-    if (tools.has("grep")) lines.push("Use native grep for text, not command-line substitutes.")
-    if (access === "standard" && ["patch", "edit", "write"].some(tool => tools.has(tool))) lines.push("Preview structural rewrites before applying authorized edits; verify renames by compilation.")
+    lines.push("Discover Code Mode tools through execute before use. Batch independent reads and return only relevant evidence and failures. Use MCP and repository tools only when listed, not from memory.")
   }
   if (tools.has("skill")) lines.push("Load matching installed guidance with skill({id}); listing a skill does not load it.")
   if (tools.has("shell") && (access === "standard" || access === "read-only"))
     lines.push(access === "standard" ? "Use shell for project checks; read exit status and diagnostics." : "Limit shell to read-only inspection and permitted verification.")
   if (!mode && (access === "standard" || access === "planner")) {
     const edits = ["patch", "edit", "write"].filter(tool => tools.has(tool))
-    if (edits.length) lines.push(`Use ${edits.map(t => `\`${t}\``).join(" or ")} for file edits within authorized scope. Preserve others' work.`)
+    if (edits.length) lines.push(`Use ${edits.map(t => `\`${t}\``).join(" or ")} directly for routine authorized edits. Preserve others' work. Check callers and scope before structural changes; verify renames by compilation.`)
     else lines.push("No direct file editor is available. Report missing access instead of bypassing restrictions.")
   }
   if (c.delegate && !mode) lines.push(DELEGATE)

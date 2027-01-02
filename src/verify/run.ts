@@ -17,8 +17,15 @@ export function mutatedPaths(input: unknown, directory: string): string[] {
   for (const key of ["patchText", "patch", "input", "text"]) {
     const text = record[key]
     if (typeof text !== "string" || !text.includes("*** ")) continue
+    let updating = false
     for (const line of text.split(/\r?\n/)) {
-      for (const prefix of ["*** Add File: ", "*** Update File: ", "*** Move to: ", "*** Delete File: "]) if (line.startsWith(prefix)) add(line.slice(prefix.length))
+      // OpenCode trims top-level headers, but leading spaces in an update are context.
+      const header = updating ? line : line.trimStart()
+      const file = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(header)
+      if (file) {
+        updating = file[1] === "Update"
+        add(file[2])
+      } else if (line.startsWith("*** Move to: ")) add(line.slice("*** Move to: ".length))
     }
   }
   return [...found]

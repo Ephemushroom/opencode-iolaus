@@ -198,13 +198,33 @@ test("failed checker execution without diagnostics still remains unresolved and 
   expect(nudge).toContain("1 verify issue(s)")
 })
 
+test("file checkers cannot establish a pass for an unchecked external path", () => {
+  const changes = record(1, "mutation", "patch", { summary: '["/p/a.ts","/other/b.ts"]' })
+  const local = record(2, "verify", "tsc")
+  const external = record(3, "verify", "tsc", { summary: '["/other/b.ts"]' })
+  expect(evaluateReceipts([changes, local], "typecheck passed")).toMatchObject({ status: "unverified", checksPassed: [] })
+  expect(evaluateReceipts([changes, local, external], "typecheck passed")).toMatchObject({ status: "verified", checksPassed: ["typecheck"] })
+  expect(evaluateReceipts([changes, local, record(3, "command", "typecheck")], "typecheck passed").status).toBe("verified")
+})
+
 test("truncated path summaries retain known paths and never discard an unresolved checker failure", () => {
-  const summary = JSON.stringify(["/p/a.ts", `/p/${"long".repeat(80)}.ts`]).slice(0, 200)
+  const prefix = `/p/${"long/".repeat(42)}`
+  const summary = JSON.stringify(["/p/a.ts", `${prefix}failed.ts`]).slice(0, 200)
+  const other = JSON.stringify(["/p/a.ts", `${prefix}passed.ts`]).slice(0, 200)
+  expect(other).toBe(summary)
   const edited = record(1, "mutation", "patch", { summary })
   const failed = record(2, "verify", "tsc", { summary, ok: false, issueCount: 2 })
   const partial = evaluateReceipts([edited, failed, record(3, "verify", "tsc")], "")
   expect(partial).toMatchObject({ status: "unverified", mutatedFiles: ["/p/a.ts"], unresolvedVerifyIssues: 2 })
-  expect(evaluateReceipts([edited, failed, record(3, "verify", "tsc", { summary })], "").status).toBe("verified")
+  const collision = evaluateReceipts([edited, failed, record(3, "verify", "tsc", { summary: other })], "typecheck passed")
+  expect(collision).toMatchObject({ status: "unverified", unresolvedVerifyIssues: 2, checksPassed: [], unverifiedClaims: ["typecheck"] })
+  // A truncated name can itself end in a closing bracket. Only a complete path list proves scope.
+  const cut = JSON.stringify(["/p/a.ts", "x".repeat(187) + "]file.ts"]).slice(0, 200)
+  expect(cut).toEndWith("]")
+  expect(evaluateReceipts([record(1, "mutation", "patch"), record(2, "verify", "tsc", { summary: cut })], "typecheck passed").status).toBe("unverified")
+  expect(evaluateReceipts([edited, record(2, "verify", "tsc")], "typecheck passed").status).toBe("unverified")
+  const hiddenFailure = record(2, "verify", "eslint", { summary: '["/p/not-in-visible-prefix.ts"]', ok: false })
+  expect(evaluateReceipts([edited, hiddenFailure], "").unresolvedVerifyIssues).toBe(1)
   expect(evaluateReceipts([edited, failed, record(3, "command", "typecheck")], "").status).toBe("verified")
 })
 
@@ -246,6 +266,51 @@ test("verify hook emits mutation and every checker receipt, including failed che
   for (const tool of ["edit", "write", "patch", "apply_patch"]) await host.run({ ...event, tool })
   expect(entries.slice(3).map((entry) => entry.kind)).toEqual(["mutation", "mutation", "mutation", "mutation"])
   expect(mutatedPaths({ patchText: "*** Delete File: a.ts" }, directory)).toEqual([join(directory, "a.ts")])
+})
+
+test("patch and apply_patch record one move mutation but check only the surviving target", async () => {
+  const directory = project(), host = hookHost(), entries: ReceiptEntry[] = []
+  writeFileSync(join(directory, "new.ts"), "export const n = 2")
+  await Effect.runPromise(Effect.scoped(registerVerifyHook(host.ctx, {
+    directory: async () => directory, onReceipt: (entry) => entries.push(entry),
+    config: { commentPattern: null, checkers: [{ name: "tsc", argv: ["node", "-e", ""] }] },
+  })))
+  const patchText = `*** Begin Patch
+*** Update File: old.ts
+*** Move to: new.ts
+@@
+-export const n = 1
++export const n = 2
+*** End Patch`
+  for (const tool of ["patch", "apply_patch"]) {
+    entries.length = 0
+    await host.run({ tool, status: "completed", sessionID: "s", id: tool, agent: "quick", input: { patchText }, result: {} })
+    expect(entries).toMatchObject([
+      { kind: "mutation", category: tool, ok: true, callID: tool },
+      { kind: "verify", category: "tsc", ok: true },
+    ])
+    const paths = [join(directory, "old.ts"), join(directory, "new.ts")]
+    expect(entries[0]!.summary).toBe(JSON.stringify(paths).slice(0, 200))
+    expect(entries[1]!.summary).toBe(JSON.stringify([paths[1]]))
+  }
+})
+
+test("delete-only and unregistered external patches record mutations without checker receipts", async () => {
+  const directory = project(), external = join(project(), "other.ts")
+  const host = hookHost(), entries: ReceiptEntry[] = []
+  writeFileSync(external, "export {}")
+  await Effect.runPromise(Effect.scoped(registerVerifyHook(host.ctx, {
+    directory: async () => directory, roots: async () => [], onReceipt: (entry) => entries.push(entry),
+    config: { commentPattern: null, checkers: [{ name: "tsc", argv: ["node", "-e", ""] }] },
+  })))
+  for (const [id, body] of [["delete", "*** Delete File: gone.ts"], ["external", `*** Add File: ${external}\n+export {}`]]) {
+    const patchText = `*** Begin Patch\n${body}\n*** End Patch`
+    await host.run({ tool: "patch", status: "completed", sessionID: "s", id, agent: "quick", input: { patchText }, result: {} })
+  }
+  expect(entries).toMatchObject([
+    { kind: "mutation", callID: "delete", ok: true, summary: JSON.stringify([join(directory, "gone.ts")]) },
+    { kind: "mutation", callID: "external", ok: true, summary: JSON.stringify([external]) },
+  ])
 })
 
 test("receipt callback failures never skip verification diagnostics or fail completed tools", async () => {

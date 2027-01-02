@@ -327,7 +327,7 @@ try {
     const models = scenario.agent === "build" ? { agents: { sisyphus: scenario.model } }
       : scenario.category ? { categories: { [scenario.category]: scenario.model } }
       : { agents: { [scenario.agent]: scenario.model }, categories: { quick: scenario.model } }
-    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], gh: false, models }))
+    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: true, mcps: [], astGrep: false, gh: false, models }))
     writeFileSync(join(config, "opencode/opencode.json"), JSON.stringify({
       plugins: [{ package: join(root, "dist") }],
       model: scenario.model,

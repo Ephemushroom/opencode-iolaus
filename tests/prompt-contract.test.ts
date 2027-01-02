@@ -376,6 +376,19 @@ test("Opus calibrations are independent of workflow instructions", () => {
 })
 
 
+test("native file guidance follows the offered editor without assuming an AST tool", () => {
+  for (const editors of [["patch"], ["edit", "write"], []]) {
+    for (const execution of [["execute"], []]) {
+      const body = capabilityContract({ tools: new Set(["grep", "read", ...execution, ...editors]),
+        access: "standard", profile: "owner", author: false, delegate: false, inspect: false, operate: false, homeRepo: false })
+      expect(body).not.toMatch(/ast[_-]grep|\bapply_patch\b/)
+      for (const name of ["patch", "edit", "write"]) expect(body.includes(`\`${name}\``)).toBe(editors.includes(name))
+      expect(body.includes("No direct file editor")).toBe(!editors.length)
+      expect(body.includes("verify renames by compilation")).toBe(!!editors.length)
+    }
+  }
+})
+
 test("planner and librarian prose respect their enforced tool boundaries", () => {
   const planner = renderAgent("prometheus", { model: "openai/gpt-5.5" })
   for (const artifact of ["GLOSSARY.md", "GLOSSARY-MAP.md"]) expect(planner).toContain(artifact)

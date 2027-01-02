@@ -3,6 +3,7 @@ import type { HomeRepoStore } from "../state/home-repo-store"
 import { Cause, Effect, Exit, Stream, type Scope } from "effect"
 import { Agent, Skill, Tool } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
+import type { Session } from "@opencode/schema/session"
 import type { Options } from "../config/options"
 import type { DagController, DagControllerOptions } from "../dag/controller"
 import { DAG_CHILD_MARKER } from "../prompts/modes/mode-dag"
@@ -17,6 +18,7 @@ import { atlasTicketValid } from "./authorization"
 import type { DagReference } from "../dag/directory"
 import { isTopLevel, nativeSessionTree, subagentTargets, tierDenial, type TierSource } from "./tier"
 import { INDEPENDENT_SESSION_TOOLS, SESSION_PROMPT_TOOL } from "../host/session-tools"
+import { agentMarker } from "../host/registration"
 import { asRecord } from "../shared/record"
 import { DagValidationError } from "../dag/errors"
 import { HOMEREPO_MUTATION_TOOLS } from "../homerepo/schema"
@@ -50,6 +52,18 @@ export function readRole(state: SessionStateStore, sessionID: string): RoleRecor
 
 export function saveRole(state: SessionStateStore, sessionID: string, role: RoleRecord): void {
   state.save("role", sessionID, role)
+}
+
+// Registration leaves a user's same-named agent alone. Only an independent session
+// at this location may rely on the host's own edit rules instead of our planner globs.
+function customPrometheus(ctx: Context, sessionID: Session.ID) {
+  return Effect.gen(function* () {
+    const session = yield* ctx.session.get({ sessionID })
+    if (session.id !== sessionID || session.agent !== "prometheus" || !isTopLevel(session) || session.fork || session.metadata?.iolaus_dag_run !== undefined ||
+      session.location?.directory !== ctx.location.directory || session.location.workspaceID !== ctx.location.workspaceID) return false
+    const { data } = yield* ctx.agent.get({ agentID: session.agent, location: session.location })
+    return data?.id === session.agent && typeof data.system === "string" && !!data.system.trim() && data.system !== agentMarker("prometheus")
+  }).pipe(Effect.orElseSucceed(() => false))
 }
 
 type SessionInfo = { readonly agent?: unknown; readonly parentID?: unknown; readonly metadata?: Record<string, unknown> }
@@ -212,6 +226,7 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       const role = readRole(state, sessionID)
       if (host.projectConflict && MUTATION_TOOLS.has(event.tool)) {
         const paths = mutatedPaths(event.input, yield* host.directory(sessionID))
+        if (!paths.length) return yield* Effect.fail(new Tool.Error({ message: "[iolaus project] Cannot check writer claims without identifiable edit paths. Specify the target files." }))
         if (host.projectConflict(paths, sessionID)) return yield* Effect.fail(new Tool.Error({ message: "[iolaus project] Another session has claimed this worktree. Coordinate with its writer or use an isolated checkout." }))
       }
       const independent = INDEPENDENT_SESSION_TOOLS.has(event.tool)
@@ -246,6 +261,8 @@ export function registerRoles(ctx: Context, options: Options, host: RoleHost): E
       const policy = resolvePolicy(agent, role, atlasTicketValid(role, source, host.homeRepoStore))
       const reason = denial(policy, event.tool, event.input, directory)
       if (reason) {
+        if (policy === "planner" && !role && MUTATION_TOOLS.has(event.tool) &&
+          (yield* customPrometheus(ctx, event.sessionID)) && !readRole(state, sessionID)) return
         trace("iolaus.role.blocked", { sessionID, agent, policy, tool: event.tool })
         return yield* Effect.fail(new Tool.Error({ message: `[iolaus ${policy}] ${reason}` }))
       }

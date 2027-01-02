@@ -537,9 +537,11 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
 - `src/ast-grep/` registers `ast_grep.search`, `ast_grep.rewrite` and
   `ast_grep.scan` as Code Mode tools when an `ast-grep` binary answers
   `--version` (`IOLAUS_AST_GREP_BIN`, then PATH, then common prefixes); the
-  `astGrep: false` option disables them. `search` and `scan` carry `grep`
+  `astGrep: false` option disables them. Use native inspection and the offered `patch`
+  or `edit`/`write` for routine changes. For syntax-aware work, discover the permitted
+  tools with `search({ namespace: "ast_grep" })`; none is pinned. `search` and `scan` carry `grep`
   permission and `rewrite` carries `edit`, so the host hides them per agent.
-  Plugin tools cannot raise permission prompts, so writes re-check `edit` on
+  `rewrite` and rule fixes in `scan` preview by default. Explicit `apply: true` writes re-check `edit` on
   every previewed file. All tools accept a registered `reference` alias as their canonical
   workdir; Git references permit only reads/dry runs. Paths outside the chosen root re-check
   `external_directory`; only an explicit `allow` passes. Edit resources stay session-relative
@@ -553,8 +555,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   specialists may call them. Upstream's
   `websearch` (host has native websearch) and `lsp` are not registered; the
   live prompts use the project's typechecker, linter and tests for diagnostics,
-  and `tools.ast_grep.search` / `tools.ast_grep.rewrite` for structural work,
-  with caller inspection and compile checks for renames. Remote servers connect after startup, so the
+  with caller inspection before structural changes and compile checks for renames.
+  Remote servers connect after startup, so the
   system-prompt catalog rendered for the first turn may lag; the runtime
   `search()` catalog is the authority.
 - `src/host/permissions.ts` owns six capability profiles and their native delegation contracts:
@@ -755,6 +757,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   descends from an authorized `/start-work` Atlas node (`atlasPlan`) whose plan still
   validates, which makes it a `worker`; the `<iolaus-plan-ticket>` marker is
   informational only. Other Iolaus lanes are `worker`; the independent-session guard still applies.
+  A user-defined `prometheus` may use host-authorized native edits outside planner globs only
+  when the local top-level, non-fork session and its distinct agent prompt are confirmed.
+  Planning inheritance and writer claims still apply. A native edit without identifiable
+  file paths is refused before checking writer claims.
   Refusals are `Tool.Error`s prefixed `[iolaus <policy>]`. Session roles persist in
   `IOLAUS_HOME/iolaus.db`. `session.hook("prompt")` acts on commands only in
   top-level sessions (no `parentID`, no DAG node metadata); in a child, command text is

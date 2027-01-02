@@ -68,14 +68,15 @@ test("planner checks see literal POSIX filenames even when a match resembles a W
   expect(normalizeMatch({ file, range }, "C:\\docs").path).toBe("adr/example.ts")
 })
 
-test("tools register in the ast_grep namespace; search is pinned and read-scoped, rewrite needs edit", () => {
+test("AST tools are discoverable on demand without changing read and edit permissions", () => {
   const { list } = tools("/tmp", ALLOW_ALL)
   const options = Object.fromEntries(list.map((tool) => [tool.name, tool.options]))
   expect(Object.keys(options).sort()).toEqual(["rewrite", "scan", "search"])
-  for (const option of Object.values(options)) expect(option?.namespace).toBe(AST_GREP_NAMESPACE)
-  expect(options.search).toEqual({ namespace: AST_GREP_NAMESPACE, pinned: true, permission: "grep" })
-  expect(options.rewrite).toEqual({ namespace: AST_GREP_NAMESPACE, pinned: true, permission: "edit" })
-  expect(options.scan?.permission).toBe("grep")
+  for (const [name, option] of Object.entries(options)) {
+    expect(option?.namespace).toBe(AST_GREP_NAMESPACE)
+    expect(option?.pinned).not.toBe(true)
+    expect(option?.permission).toBe(name === "rewrite" ? "edit" : "grep")
+  }
   for (const tool of list) expect((tool.output as { required?: string[] }).required).toEqual(["ok"])
 })
 

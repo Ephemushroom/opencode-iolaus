@@ -117,7 +117,7 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
     if (blocked.length) return `Planning is read-only outside the active plan directory, CONTEXT.md, CONTEXT-MAP.md, GLOSSARY.md, GLOSSARY-MAP.md and docs/adr/. Blocked: ${blocked.join(", ")}. Record the change as a ticket in the plan; implementation starts when the user runs /start-work <plan>. Delegating it is still implementing.`
     return undefined
   }
-  if (tool === "shell") return "Planning sessions run no shell commands. Use read, grep, glob and ast_grep search to inspect the workspace."
+  if (tool === "shell") return "Planning sessions run no shell commands. Use available read-only inspection tools."
   if (policy === "planning" && appliesCodemod(tool, input)) return "Planning sessions may not apply codemods; preview with apply: false."
   if (tool === FLOW_TEMPLATE_TOOL) {
     const template = asRecord(input)?.template

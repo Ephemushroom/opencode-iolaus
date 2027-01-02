@@ -7,7 +7,7 @@ import { assistantText } from "../dag/runner"
 import { reviewEvidence } from "../dag/inputs"
 import { subagentOutcome } from "../dag/observe"
 import type { ReviewSnapshotReader } from "../dag/review-snapshot"
-import { evaluateReceipts, type ReceiptStore } from "../dag/receipts"
+import { completePathSummary, evaluateReceipts, type ReceiptStore } from "../dag/receipts"
 import { decision, delegatedText, deltaRequest, nativeContract, taskSignals, type ReviewIntent } from "../review/contract"
 import { selectReviewLenses } from "../prompts/review-lenses"
 import { capturePlanSnapshot, captureSnapshot, compareSnapshots, type ReviewSnapshot } from "../review/snapshot"
@@ -125,7 +125,7 @@ export function nativeReviews(ctx: Host, store: ReviewStore, receipts: ReceiptSt
       const rows = receipts?.listAfter(parent.id, 0).filter(r => turns.has(r.messageID) && !external.has(r.callID)) ?? []
       const receipt = rows.length ? evaluateReceipts(rows, text) : undefined
       const paths = (receipt?.mutatedFiles ?? []).filter(path => inside(directory, resolve(directory, path)) && canSnapshot(directory, resolve(directory, path), rules))
-      const outside = paths.length !== (receipt?.mutatedFiles.length ?? 0) || rows.some(r => r.kind === "mutation" && !r.summary.endsWith("]"))
+      const outside = paths.length !== (receipt?.mutatedFiles.length ?? 0) || rows.some(r => r.kind === "mutation" && !completePathSummary(r.summary))
       const signals = outside ? [] : selectReviewLenses("", { symbols, files: paths })
       const before = yield* capture(parent.id, child.id, directory, paths)
       const historyBefore = messages.slice(0, messages.indexOf(user))
