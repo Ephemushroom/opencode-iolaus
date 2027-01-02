@@ -127,7 +127,7 @@ Iolaus 根据每次请求的实际模型、活动任务、角色、计划归属�
 
 - **Sisyphus**：通用协调者，负责 `/ultrawork` 与 `/mass-ulw`。在 `/mass-ulw` 中，Sisyphus 通过 `tools.flow.start` 编排显式的多阶段依赖图，在前一阶段收敛后再依次启动下一阶段。
 - **Hephaestus**：适用于任意模型的自主目标循环代理。每次顶层请求都会在 `iolaus.db` 中创建或更新当前激活的目标；当会话即将进入空闲时自动续跑（最多 `50` 次续跑，连续 `3` 轮未调用工具则自动暂停）。其自身发起的活跃子代理、图像、Code Mode 及视频任务会在循环决策前先完成执行。内置 `get_goal`、`create_goal` 和 `update_goal`（`complete` / `paused` / `active`）。
-- **Prometheus**：负责 `/hyperplan` 的规划代理。仅允许写入当前项目选定的计划目录、根目录的 `CONTEXT-MAP.md`，以及根目录或子目录下的 `CONTEXT.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。应用 codemod 时也要检查上述范围。禁止 Shell 命令和非规划类 Flow 模板，规划子会话还禁止应用 codemod。计划遵循 `<计划目录>/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
+- **Prometheus**：负责 `/hyperplan` 的规划代理。仅允许写入当前项目选定的计划目录、根目录的 `CONTEXT-MAP.md`，以及根目录或子目录下的 `CONTEXT.md`、`GLOSSARY.md`、`GLOSSARY-MAP.md` 和 `docs/adr/`。禁止 Shell 命令和非规划类 Flow 模板。计划遵循 `<计划目录>/<slug>/spec.md` 与 `tickets/NN-<name>.md` 格式，并通过 `**Blocked by:** None` 或工单 ID 声明依赖。
 - **Atlas**：计划执行代理，负责 `/start-work <plan>`。在未授权的 `/start-work` 运行外保持只读。运行时会校验计划合法性，按 `Blocked by` 顺序为每个工单创建独立的全新 Atlas 会话，并行执行 Momus 的 Standards 与 Spec 审查；若审查失败则运行单次 `fix` 修复（单工单计划会复用原工单会话），最终停在 `accept` 人工关卡。支持的参数：
   - `--worktree [path]` — 在分支 `iolaus/<plan>` 上创建隔离 Git worktree，除非工单已选择现有 worktree。显式路径仅适用于单仓库计划，且与工单的 `**Worktree:**` 选择器冲突。
   - `--base-ref <ref>` — 从本地解析并锁定的基线提交创建 worktree（隐含 `--worktree`，仅限单仓库计划）；多仓库计划使用各工单的 `**Base ref:** <ref>`。
@@ -367,7 +367,7 @@ await tools.flow.start({
   - `--worktree` 为每个涉及的仓库在 `iolaus/<plan>` 分支上创建一个 `<repo>-wt/iolaus-<plan>` worktree，除非借用已选择的检出目录。未指定基线时从有效检出目录的 `HEAD` 创建；显式基线要求分支和路径尚未占用，且不会自动 fetch。
   - 创建前先预检所有目标，在 `iolaus.db` 中认领，并在执行期间依据持久化目标清单重新校验。工单选择器强制约束路由；`spec.md` 保留人类上下文，不覆盖检出目标。
   - `--make-pr` / `--ship` 在 `accept` 关卡通过后，分别为各仓库创建并管理 PR。交付保留借用的 worktree，仅移除创建的交付 worktree；多仓库清理等待所有交付步骤完成。
-- **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 工具同样支持 `reference: "<alias>"`（针对 Git 引用仅限只读搜索与 dry-run）。
+- **引用仓库 MCP 与结构化搜索**：附加已注册的本地引用仓库时，会根据 `referenceMcp` 配置（默认 `"remote-only"`，`"all"` 允许本地命令，`false` 禁用）自动加载其 `opencode.json` / `opencode.jsonc` 中的 `mcp.servers`。`ast_grep` 支持 `reference: "<alias>"`，对本地和 Git 引用都只提供检索与预览。
 - **按需启用 `@homerepo` 技能**：在提示词中手动附加 `@homerepo` 并附带意图提示——`@homerepo init`、`@homerepo audit` 或 `@homerepo upgrade`（已有 Home Repo 默认走只读 `audit`）——即可初始化、审计或升级 Home Repo 治理、worktree 策略、共享技能以及可选的前端/设计与 PostgreSQL/DBA 基线。由于 `autoinvoke` 为 `false`，未使用时不会产生任何上下文开销。
 - **共享项目技能**：将技能放在 `<home>/.agents/skills/<id>/SKILL.md`。Flow 或 `/start-work` 派发到本地引用仓库及其关联 worktree 的子会话（含嵌套子代理）无需切换目录，直接调用 `skill({ id: "<id>" })`。Home 内的 `.opencode/skills` 和 `.claude/skills` 也支持继承。目标环境已有的同名技能（含全局技能）优先；仅限手动调用的技能不会出现在模型的技能清单中。调用遵循目标会话的 `skill` 权限，配套文件按原技能目录解析，读取仍需相应文件权限。
 
@@ -567,11 +567,17 @@ iolaus-workspace plugins '我的库' --profile recommended --theme minimal
 
 | 工具 / 功能 | 暴露方式 | 行为与控制项 |
 | --- | --- | --- |
-| **`ast_grep`**（`search`、`rewrite`、`scan`） | 按需发现：`search({ namespace: "ast_grep" })` | 日常检索与修改优先用原生 read/grep 和可用的 `patch` 或 `edit`/`write`。需要匹配语法结构时，可按权限使用本地 `ast-grep`（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）。重写和规则修复默认只预览，`apply: true` 仍逐文件复核 `edit` 权限。可通过 `"astGrep": false` 禁用。 |
+| **`ast_grep`**（`search`、`rewrite`、`scan`） | 按需发现：`search({ namespace: "ast_grep" })` | 使用本地 `ast-grep`（按 `IOLAUS_AST_GREP_BIN`、`PATH` 及常见前缀查找）进行只读结构检索和替换预览。`search`、`scan` 仍需 `grep` 权限，`rewrite` 仍需 `edit` 权限。可通过 `"astGrep": false` 禁用。 |
 | **`gh`**（12 个只读工具） | Code Mode `tools.gh.*`（除媒体读取角色外均可使用） | 调用已登录认证的 `gh` CLI（`searchCode`、`searchRepos`、`repo`、`issues`、`issue`、`prs`、`pr`、`prDiff`、浅克隆 `clone`、`log`、`blame`、`show`）。固定 `argv` 参数、无 Shell、禁止 `gh api`。可通过 `"gh": false` 禁用。 |
 | **Context7 CLI**（可选） | 原生 Shell，不封装工具 | 需要查证公开文档时，Librarian 可直接使用已安装的 `CTX7_TELEMETRY_DISABLED=1 ctx7 search "问题" --library 库名 --json`。不自动安装、不执行 `ctx7 setup`、不添加技能。查询会发往远端，不要包含私有数据。 |
 | **远程 MCP** | Code Mode `tools.grep_app.searchGitHub`、可选 `tools.context7.*` | 默认只注册 `grep_app`。设为 `"mcps": ["context7", "grep_app"]` 可恢复两个服务及其上游指令。不会覆盖用户自行定义的同名服务。 |
 | **编辑后 `verify`** | 挂载于 `edit`、`write`、`patch`、`apply_patch` 的钩子 | 从最近的标记文件目录自动探测 `tsc`（`tsconfig.json`）、`biome`、`eslint`、`ruff`、`cargo check` 与 `go vet`，并检测“复述请求式”冗余注释（如 "as requested by..."）。支持自定义无 Shell 的 `argv` / JSON 检查器，或通过 `"verify": false` 禁用。 |
+
+### AST 写入迁移
+
+日常检索与修改优先用原生 read/grep 和可用的 `patch` 或 `edit`/`write`。`rewrite` 和 `scan` 现在只返回候选变更，包括带 `fix` 的 YAML 规则。旧脚本请省略 `apply` 或传 `false`。传 `true` 会收到 `PREVIEW_ONLY`，宿主或角色也可能更早拒绝。预览和拒绝都不会写文件、代调编辑器或记录变更凭据。
+
+预览截断时先缩小范围。核实目标工作树并重读最新文件后，再单独调用获准的原生编辑器。没有可用编辑器时报告限制，不改用 Shell 写入。成功的原生编辑按配置进入变更记录与校验流程。回退旧版可能重新开放 AST 写入，回退前应先核查旧脚本。
 
 ## 8. 配置参考
 

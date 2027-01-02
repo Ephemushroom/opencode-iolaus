@@ -382,7 +382,7 @@ Token 预算读取最后一条带 `tokens` 的 assistant 消息，计算 `input 
 ### 6.2 工作原理
 
 1. **三类零成本采集钩子**：
-   - `mutation`：由 `src/verify/hook.ts`（覆盖 `edit`、`write`、`patch`、`apply_patch`）与 `src/ast-grep/tools.ts`（`ast_grep.rewrite` 且 `apply: true` 实际生效）在工具完成后自动落库，记录变更文件路径；
+   - `mutation`：由 `src/verify/hook.ts` 在原生 `edit`、`write`、`patch` 或兼容 `apply_patch` 成功后记录变更路径。AST 预览和拒写不产生变更或校验收据。旧脚本应去掉 `apply: true`；若预览截断，缩小范围后重新查询。核实目标工作树并重读最新文件，再单独使用获准的原生编辑器；没有可用编辑器时报告限制。降级到旧版本会重新开放 AST 写入。
    - `verify`：紧随修改工具后由 `src/verify/` 的自动检查器（如 `tsc`、`biome`、`eslint`、`ruff`、`cargo check`、`go vet` 等）写入，记录 `ok` 与 `issue_count`；
    - `command`：由轻量 `tool.hook("execute.after")` 监听 `shell` / `bash` 工具写入。仅当命令为**单条检查命令**（跳过包含 `;`、`&`、`|`、换行、反引号、`$(` 的串接命令，以及 `--help`/`--version`/`--dry-run`/`--listTests` 等参数）且命中以下 4 类之一时才落库，几乎零 IO 开销：
      - `test`：`bun test`、`npm test`、`pnpm test`、`yarn test`、`vitest`、`jest`、`pytest`、`python -m pytest`、`cargo test`、`go test`、`node --test`

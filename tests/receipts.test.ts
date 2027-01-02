@@ -1,15 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { Effect } from "effect"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { openDatabase } from "../src/state/database"
 import { parseOptions } from "../src/config/options"
 import { registerVerifyHook } from "../src/verify/hook"
 import { mutatedPaths } from "../src/verify/run"
-import { createAstGrepTools } from "../src/ast-grep/tools"
-import { resolveAstGrepBinary } from "../src/ast-grep/binary"
 import {
   ReceiptStore, buildClaimReceiptNudge, classifyShellCommand, detectPassedClaims, evaluateReceipts,
   registerCommandReceiptHook, shellCommandSucceeded, type ReceiptEntry, type ReceiptRecord,
@@ -339,21 +337,16 @@ test("command hook records matched checks only and survives SQLite or trace fail
   await host.run(event)
 })
 
-const sg = resolveAstGrepBinary()
-test.skipIf(!sg)("ast-grep emits mutations only for applied rewrites and isolates receipt failures", async () => {
-  const directory = project(), events: unknown[] = []
-  const file = join(directory, "a.ts")
-  writeFileSync(file, "console.log(1)\nconsole.log(2)\n")
-  let fail = false
-  const tools = createAstGrepTools(sg!, { directory: async () => directory, permissions: async () => ({ rules: [{ action: "*", resource: "*", effect: "allow" }] }),
-    onMutation: (event) => { events.push(event); if (fail) throw new Error("closed") } })
-  const rewrite = tools.find((tool) => tool.name === "rewrite")!
-  const input = { pattern: "console.log($ARG)", rewrite: "console.info($ARG)", language: "typescript", paths: ["a.ts"] }
-  const context = { sessionID: "s", messageID: "m", id: "c", agent: "quick", signal: new AbortController().signal, progress: async () => {} }
-  await rewrite.execute(input as never, context as never)
-  expect(events).toEqual([])
-  fail = true
-  await rewrite.execute({ ...input, apply: true } as never, context as never)
-  expect(events).toEqual([{ sessionID: "s", messageID: "m", callID: "c", tool: "ast_grep.rewrite", paths: [file] }])
-  expect(readFileSync(file, "utf8")).toBe("console.info(1)\nconsole.info(2)\n")
+test("AST previews and legacy refusals cannot count as native edits", async () => {
+  const host = hookHost(), entries: ReceiptEntry[] = []
+  await Effect.runPromise(Effect.scoped(registerVerifyHook(host.ctx, {
+    directory: async () => project(), onReceipt: entry => entries.push(entry),
+  })))
+  for (const tool of ["ast_grep_rewrite", "ast_grep_scan"]) {
+    for (const apply of [false, true]) {
+      const output = apply ? { ok: false, error: { code: "PREVIEW_ONLY" } } : { ok: true, applied: false }
+      await host.run({ tool, status: "completed", sessionID: "s", id: tool, agent: "quick", input: { paths: ["a.ts"], apply }, result: { output } })
+    }
+  }
+  expect(entries).toEqual([])
 })

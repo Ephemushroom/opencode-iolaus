@@ -15,10 +15,9 @@ import { PLANNING_MARKER, PLANNING_NOTICE } from "./plan"
 /**
  * Role policy for one tool call, decided in code before the tool runs.
  * - `planner`: Prometheus. Writes only plan and domain files, no shell, and starts
- *   only planning runs. Applied codemods also check plannerWritable on previewed files.
+ *   only planning runs.
  * - `planning`: any session a planner started (subagents and DAG nodes carry the
- *   planning notice). The planner rules, plus no applied codemods, since its agent's
- *   own permissions do not know it is planning.
+ *   planning notice). Keep the early guard on legacy codemod write requests.
  * - `atlas-unbound`: Atlas outside a /start-work plan. Read only.
  * - `atlas-orchestrator`: the Atlas session that ran /start-work. Operates the run,
  *   changes nothing itself; its tickets run in their own sessions.
@@ -118,7 +117,7 @@ export function denial(policy: Policy, tool: string, input: unknown, directory: 
     return undefined
   }
   if (tool === "shell") return "Planning sessions run no shell commands. Use available read-only inspection tools."
-  if (policy === "planning" && appliesCodemod(tool, input)) return "Planning sessions may not apply codemods; preview with apply: false."
+  if (policy === "planning" && appliesCodemod(tool, input)) return "Planning sessions may not apply codemods. AST tools only preview changes; omit apply or set it to false."
   if (tool === FLOW_TEMPLATE_TOOL) {
     const template = asRecord(input)?.template
     if (typeof template === "string" && !PLANNER_TEMPLATES.has(template)) {

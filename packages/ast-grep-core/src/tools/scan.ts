@@ -1,4 +1,5 @@
 import { normalizeRecords, type NormalizedMatch } from "../normalize";
+import { PreviewInputError, previewInputError } from "../preview";
 import {
   DEFAULT_MATCHES,
   DEFAULT_TIMEOUT_MS,
@@ -17,7 +18,7 @@ const MAX_INLINE_RULE_BYTES = 64 * 1_024;
 
 export const SCAN_TOOL_NAME = "scan" as const;
 export const SCAN_TOOL_DESCRIPTION =
-  "Scan files with exactly one explicit ast-grep YAML rule source. Provide either ruleFile or inlineRules; ambient sgconfig.yml discovery is never used. Dry-run is the default. Apply uses a bounded JSON preview followed by a separate plain --update-all pass, and truncated previews are never applied.";
+  "Scan files and preview fixes without writing. Provide exactly one explicit YAML source: ruleFile or inlineRules. No ambient sgconfig.yml discovery. Narrow the scope if truncated.";
 
 export interface ScanInput {
   readonly ruleFile?: string;
@@ -30,7 +31,7 @@ export interface ScanInput {
   readonly includeHidden?: boolean;
   readonly followSymlinks?: boolean;
   readonly includeMetadata: boolean;
-  readonly apply: boolean;
+  readonly apply: false;
 }
 
 /** JSON Schema maxLength counts Unicode code points, not UTF-16 code units. */
@@ -57,6 +58,8 @@ function parseScanInput(input: unknown): ScanInput {
     throw new Error("Input must be an object");
   }
   const obj = input as Record<string, unknown>;
+  const issue = previewInputError(obj.apply);
+  if (issue) throw issue;
   for (const key of Object.keys(obj)) {
     if (!KNOWN_KEYS.has(key)) throw new Error(`Unknown property: ${key}`);
   }
@@ -129,7 +132,7 @@ function parseScanInput(input: unknown): ScanInput {
     timeoutMs = obj.timeoutMs;
   }
 
-  for (const flag of ["includeHidden", "followSymlinks", "includeMetadata", "apply"] as const) {
+  for (const flag of ["includeHidden", "followSymlinks", "includeMetadata"] as const) {
     if (obj[flag] !== undefined && typeof obj[flag] !== "boolean") throw new Error(`${flag} must be a boolean`);
   }
 
@@ -144,7 +147,7 @@ function parseScanInput(input: unknown): ScanInput {
     includeHidden: obj.includeHidden as boolean | undefined,
     followSymlinks: obj.followSymlinks as boolean | undefined,
     includeMetadata: (obj.includeMetadata as boolean | undefined) ?? false,
-    apply: (obj.apply as boolean | undefined) ?? false,
+    apply: false,
   };
 }
 
@@ -168,7 +171,6 @@ function scopeArgs(input: ScanInput): string[] {
   return args;
 }
 
-/** Pass 1 is always a non-mutating JSON preview from one explicit rule source. */
 export function buildScanArgs(input: ScanInput): string[] {
   return [
     "scan",
@@ -176,13 +178,9 @@ export function buildScanArgs(input: ScanInput): string[] {
     ...(input.includeMetadata ? ["--include-metadata"] : []),
     "--json=stream",
     ...scopeArgs(input),
+    "--",
     ...input.paths,
   ];
-}
-
-/** Pass 2 intentionally has --update-all and no JSON flag: JSON+update only previews. */
-export function buildScanApplyArgs(input: ScanInput): string[] {
-  return ["scan", ...sourceArgs(input), "--update-all", ...scopeArgs(input), ...input.paths];
 }
 
 export interface ScanRuleBlock {
@@ -206,20 +204,19 @@ export type ScanErrorCode =
   | "INVALID_ARGUMENT"
   | "OUTPUT_PARSE_FAILED"
   | "OUTPUT_TOO_LARGE"
-  | "PREVIEW_TRUNCATED"
+  | "PREVIEW_ONLY"
   | "RULE_PARSE_FAILED"
   | "SG_FAILED"
-  | "TIMEOUT"
-  | "PERMISSION_DENIED";
+  | "TIMEOUT";
 
-export type ScanPhase = "preflight" | "preview" | "apply";
+export type ScanPhase = "preflight" | "preview";
 
 export interface ScanSuccessPayload {
   readonly schemaVersion: 1;
   readonly ok: true;
   readonly kind: "scan";
   readonly workdir: string;
-  readonly applied: boolean;
+  readonly applied: false;
   readonly matches: readonly ScanMatch[];
   readonly counts: { readonly plannedMatches: number; readonly plannedFiles: number };
   readonly truncation: {
@@ -230,10 +227,10 @@ export interface ScanSuccessPayload {
     readonly salvagedRecords: number;
   };
   readonly application: {
-    readonly requested: boolean;
-    readonly performed: boolean;
+    readonly requested: false;
+    readonly performed: false;
     readonly countsArePreviewBased: true;
-    readonly secondPassExitCode: number | null;
+    readonly secondPassExitCode: null;
   };
   readonly warnings: readonly string[];
   readonly durationMs: number;
@@ -258,8 +255,6 @@ export type ScanPayload = ScanSuccessPayload | ScanErrorPayload;
 const RETRYABLE = new Set<ScanErrorCode>(["ABORTED", "OUTPUT_PARSE_FAILED", "TIMEOUT"]);
 const RULE_PARSE_RE = /Cannot parse rule|not a valid ast-grep rule|Fail to parse yaml as RuleConfig/i;
 const DEPRECATION_WARNING_RE = /^warning:.*\bsg\b.*deprecated/im;
-const APPLY_PREVIEW_WARNING =
-  "Mutation counts are based on the preview pass; sg scan --update-all does not return equivalent JSON.";
 
 function failure(
   code: ScanErrorCode,
@@ -316,16 +311,10 @@ function toScanMatches(records: readonly Record<string, unknown>[], workdir: str
   });
 }
 
-/** Iolaus: same veto seam as RewriteHooks; a returned string blocks the mutation pass. */
-export interface ScanHooks {
-  readonly onPreviewComplete?: (matches: readonly ScanMatch[]) => void | string | Promise<void | string>;
-}
-
 export async function executeScan(
   rawInput: unknown,
   sgPath: string,
   signal?: AbortSignal,
-  hooks?: ScanHooks,
 ): Promise<ScanPayload> {
   const startedAt = performance.now();
   const elapsed = () => Math.max(0, Math.round(performance.now() - startedAt));
@@ -335,7 +324,7 @@ export async function executeScan(
     input = parseScanInput(rawInput);
   } catch (error) {
     return failure(
-      "INVALID_ARGUMENT",
+      error instanceof PreviewInputError ? error.code : "INVALID_ARGUMENT",
       error instanceof Error ? error.message : String(error),
       "preflight",
       elapsed(),
@@ -372,7 +361,7 @@ export async function executeScan(
   } as const;
   const warnings = DEPRECATION_WARNING_RE.test(preview.stderr) ? [preview.stderr.trim()] : [];
 
-  const dryRun = (extraWarnings: readonly string[] = []): ScanSuccessPayload => ({
+  return {
     schemaVersion: 1,
     ok: true,
     kind: "scan",
@@ -382,71 +371,12 @@ export async function executeScan(
     counts,
     truncation,
     application: {
-      requested: input.apply,
+      requested: false,
       performed: false,
       countsArePreviewBased: true,
       secondPassExitCode: null,
     },
-    warnings: [...warnings, ...extraWarnings],
-    durationMs: elapsed(),
-  });
-
-  if (!input.apply) return dryRun();
-  if (preview.truncated) {
-    return failure(
-      "PREVIEW_TRUNCATED",
-      `Preview exceeded maxMatches=${input.maxMatches} or was only partially salvaged; a truncated preview is never applied. Narrow paths or globs, then retry.`,
-      "preview",
-      elapsed(),
-      { stderr: preview.stderr },
-    );
-  }
-  if (matches.length === 0) return dryRun(["Nothing to apply: the preview found no matches."]);
-  const vetoed = await hooks?.onPreviewComplete?.(matches);
-  if (typeof vetoed === "string") return failure("PERMISSION_DENIED", vetoed, "apply", elapsed(), { stderr: preview.stderr });
-
-  const remainingBudgetMs = input.timeoutMs - elapsed();
-  if (remainingBudgetMs <= 0) {
-    return failure(
-      "TIMEOUT",
-      "The tool deadline expired during the preview pass; the mutation pass was not started.",
-      "preview",
-      elapsed(),
-      { stderr: preview.stderr },
-    );
-  }
-
-  let applied: Awaited<ReturnType<typeof spawnSgRunner>>;
-  try {
-    applied = await spawnSgRunner({
-      sgPath,
-      args: buildScanApplyArgs(input),
-      workdir,
-      maxMatches: input.maxMatches,
-      timeoutMs: remainingBudgetMs,
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof SgRunnerError) return runnerFailure(error, "apply");
-    return failure("SG_FAILED", error instanceof Error ? error.message : String(error), "apply", elapsed());
-  }
-
-  return {
-    schemaVersion: 1,
-    ok: true,
-    kind: "scan",
-    workdir,
-    applied: true,
-    matches,
-    counts,
-    truncation,
-    application: {
-      requested: true,
-      performed: true,
-      countsArePreviewBased: true,
-      secondPassExitCode: applied.exitCode,
-    },
-    warnings: [...warnings, APPLY_PREVIEW_WARNING],
+    warnings,
     durationMs: elapsed(),
   };
 }

@@ -541,11 +541,13 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   or `edit`/`write` for routine changes. For syntax-aware work, discover the permitted
   tools with `search({ namespace: "ast_grep" })`; none is pinned. `search` and `scan` carry `grep`
   permission and `rewrite` carries `edit`, so the host hides them per agent.
-  `rewrite` and rule fixes in `scan` preview by default. Explicit `apply: true` writes re-check `edit` on
-  every previewed file. All tools accept a registered `reference` alias as their canonical
-  workdir; Git references permit only reads/dry runs. Paths outside the chosen root re-check
-  `external_directory`; only an explicit `allow` passes. Edit resources stay session-relative
-  or absolute outside the session, so reference routing cannot borrow local planner allowances.
+  All three are read-only. Omit `apply` or pass `false` for previews. Legacy `true` is rejected
+  (`PREVIEW_ONLY` unless the host or role blocks it first); do not retry it or use shell to write.
+  Narrow truncated results. Re-read current files in the intended checkout and edit only with
+  an authorized native editor; report the limitation if none is available. There is no automatic
+  handoff. A registered `reference` names its canonical root, not necessarily the task worktree.
+  Paths outside the chosen root require explicit `external_directory` allow. Downgrading to a
+  writable build re-enables the legacy path; recheck callers before rolling back.
 - `src/host/mcp.ts` registers the remote MCP servers `context7`
   (`mcp.context7.com`, `CONTEXT7_API_KEY` optional) and `grep_app`
   (`mcp.grep.app`, anonymous) through `ctx.mcp.transform`, skipping any name
@@ -605,10 +607,10 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   `src/dag/receipts.ts`, `src/config/options.ts` `claimReceipt` default `{ mode: "nudge", maxNudges: 1 }`,
   shorthands `false` / `"off"` / `"shadow"` / `"nudge"`, `maxNudges: 1 | 2`):
   prunes rows older than 30 days on open. When not `"off"`, `verify/hook.ts`
-  (`edit`/`write`/`patch`/`apply_patch`), `ast-grep/tools.ts` (`rewrite` with `apply: true`
-  and `applied: true`), and `registerCommandReceiptHook` (`shell`/`bash` single commands
+  (`edit`/`write`/`patch`/`apply_patch`) and `registerCommandReceiptHook` (`shell`/`bash` single commands
   classified into `test` | `typecheck` | `build` | `lint`) record `mutation`, `verify`,
-  and `command` receipts. Scheduled `agent` nodes record `receiptWatermark` at start
+  and `command` receipts. AST previews and refusals produce no mutation or verify receipts.
+  Scheduled `agent` nodes record `receiptWatermark` at start
   (preserved across `continueFrom`) and evaluate receipts at `finish()`: clean if no
   mutations, else checks `unresolvedVerifyIssues` and conservative `detectPassedClaims`
   against `ok = 1` records after `lastMutationID`. `"nudge"` issues `<iolaus-claim-receipt>`
@@ -750,8 +752,8 @@ runner, the `homerepo`, `ast_grep` and `gh` Code Mode namespaces, and the built-
   resolves a policy per call (`guard.ts`): Prometheus is `planner` (writes only
   paths in `guard.ts`'s `plannerWriteGlobs`, shared with native edit rules: active plans, root context/map,
   nested CONTEXT.md, root/nested glossary/map and docs/adr; no shell; only the
-  `hyperplan` template), a session a planner started is `planning` (same, plus no
-  applied codemods; recorded from the `<iolaus-planning>` notice the guard appends
+  `hyperplan` template), a session a planner started is `planning` (same, plus an early
+  veto on legacy codemod write requests; recorded from the `<iolaus-planning>` notice the guard appends
   to its subagent and DAG node prompts), Atlas is `atlas-unbound` (read only) until
   `/start-work` makes it `atlas-orchestrator` (operates the run, changes nothing) or it
   descends from an authorized `/start-work` Atlas node (`atlasPlan`) whose plan still

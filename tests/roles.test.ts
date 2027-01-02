@@ -148,8 +148,16 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
   expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "ultrawork", task: "x" }, dir)).toMatch(/only planning runs/)
   expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "hyperplan", task: "x" }, dir)).toBeUndefined()
   expect(denial("planner", FLOW_INSPECT_TOOL, { wait: true, run_id: "r" }, dir)).toBeUndefined()
-  expect(denial("planner", "ast_grep_rewrite", { apply: true }, dir)).toBeUndefined()
-  expect(denial("planning", "ast_grep_rewrite", { apply: true }, dir)).toMatch(/codemods/)
+  for (const tool of ["ast_grep_rewrite", "ast_grep_scan"]) {
+    // Ordinary and planner calls reach the preview-only executor. Restricted roles may refuse earlier.
+    expect(denial("planner", tool, { apply: true }, dir)).toBeUndefined()
+    expect(denial("worker", tool, { apply: true }, dir)).toBeUndefined()
+    expect(denial("planning", tool, { apply: true }, dir)).toMatch(/codemods/)
+    for (const role of ["planning", "atlas-unbound", "atlas-orchestrator"] as const) {
+      expect(denial(role, tool, { apply: true }, dir)).toBeDefined()
+      expect(denial(role, tool, { apply: false }, dir)).toBeUndefined()
+    }
+  }
   for (const [tool, input] of [["edit", edit("src/a.ts")], ["shell", {}], ["subagent", { prompt: "x" }], [FLOW_START_TOOL, {}]] as const) {
     expect(denial("atlas-unbound", tool, input, dir)).toMatch(/\/start-work/)
     expect(denial("atlas-orchestrator", tool, input, dir)).toMatch(/orchestrates/)
