@@ -1,11 +1,6 @@
-// rewrite.ts — AST-aware rewrite tool for the ast_grep MCP server.
-// Implements the plan todo 6 contract (ub §4 schema/flow, §5 payload shape, §6 taxonomy):
-// dry-run by default, mandatory metavariable preflight that `force` can never bypass,
-// and a two-pass apply (JSON preview, then a separate `--update-all` process) because
-// `sg` cannot combine JSON output with mutation.
-
 import { normalizeRecords, type NormalizedMatch } from "../normalize";
 import { validateRewriteHints } from "../pattern-hints";
+import { PreviewInputError, previewInputError } from "../preview";
 import {
   DEFAULT_MATCHES,
   DEFAULT_TIMEOUT_MS,
@@ -27,12 +22,8 @@ const MIN_TIMEOUT_MS = 1_000;
 
 export const REWRITE_TOOL_NAME = "rewrite" as const;
 
-// Verbatim model-facing description from the work plan (todo 6 / ub §4).
 export const REWRITE_TOOL_DESCRIPTION =
-  "Preview or apply an AST-aware rewrite. The pattern follows the same metavariable rules as `search`; the replacement may only reference metavariables captured by the pattern, and an empty replacement deletes the match. Dry-run is the default. Apply uses a JSON preview followed by a separate `--update-all` process because `sg` cannot safely combine JSON output and mutation. Truncated previews are never applied, and rewrite idempotency is not guaranteed.";
-
-const APPLY_PREVIEW_WARNING =
-  "Mutation counts are based on the preview pass; sg update-all does not return equivalent JSON.";
+  "Preview structural replacements without writing. Use search pattern syntax and only captured metavariables in the replacement. An empty replacement previews a deletion. Narrow the scope if truncated.";
 
 const LANGUAGES = [
   "bash", "c", "cpp", "csharp", "css", "elixir", "go", "haskell", "html",
@@ -51,7 +42,7 @@ export interface RewriteInput {
   readonly globs?: readonly string[];
   readonly selector?: string;
   readonly strictness: (typeof STRICTNESS)[number];
-  readonly apply: boolean;
+  readonly apply: false;
   readonly maxMatches: number;
   readonly timeoutMs: number;
   readonly includeHidden?: boolean;
@@ -84,6 +75,8 @@ function parseRewriteInput(input: unknown): RewriteInput {
     throw new Error("Input must be an object");
   }
   const obj = input as Record<string, unknown>;
+  const issue = previewInputError(obj.apply);
+  if (issue) throw issue;
 
   for (const key of Object.keys(obj)) {
     if (!KNOWN_KEYS.has(key)) throw new Error(`Unknown property: ${key}`);
@@ -146,8 +139,6 @@ function parseRewriteInput(input: unknown): RewriteInput {
     strictness = obj.strictness as (typeof STRICTNESS)[number];
   }
 
-  if (obj.apply !== undefined && typeof obj.apply !== "boolean") throw new Error("apply must be a boolean");
-
   let maxMatches = DEFAULT_MATCHES;
   if (obj.maxMatches !== undefined) {
     if (
@@ -187,7 +178,7 @@ function parseRewriteInput(input: unknown): RewriteInput {
     globs: obj.globs as readonly string[] | undefined,
     selector: obj.selector as string | undefined,
     strictness,
-    apply: (obj.apply as boolean | undefined) ?? false,
+    apply: false,
     maxMatches,
     timeoutMs,
     includeHidden: obj.includeHidden as boolean | undefined,
@@ -211,18 +202,9 @@ function scopeArgs(input: RewriteInput): string[] {
   return args;
 }
 
-function baseArgs(input: RewriteInput): string[] {
-  return ["run", "-p", input.pattern, "-r", input.rewrite, "--lang", input.language];
-}
-
-/** Pass 1: JSON preview. Never mutates — `sg` only writes with `--update-all`. */
 export function buildRewriteArgs(input: RewriteInput): string[] {
-  return [...baseArgs(input), "--json=stream", ...scopeArgs(input), ...input.paths];
-}
-
-/** Pass 2: mutation. `--update-all` with NO `--json` (the combo previews without writing). */
-export function buildRewriteApplyArgs(input: RewriteInput): string[] {
-  return [...baseArgs(input), "--update-all", ...scopeArgs(input), ...input.paths];
+  return ["run", "-p", input.pattern, "-r", input.rewrite, "--lang", input.language,
+    "--json=stream", ...scopeArgs(input), "--", ...input.paths];
 }
 
 export type RewriteErrorCode =
@@ -233,16 +215,14 @@ export type RewriteErrorCode =
   | "OUTPUT_TOO_LARGE"
   | "PATTERN_HINT_REJECTED"
   | "PATTERN_PARSE_FAILED"
-  | "PREVIEW_TRUNCATED"
+  | "PREVIEW_ONLY"
   | "REWRITE_METAVARIABLE_KIND_MISMATCH"
-  | "REWRITE_STALE_PREVIEW"
   | "REWRITE_UNBOUND_METAVARIABLE"
   | "SG_FAILED"
   | "TIMEOUT"
-  | "UNSUPPORTED_LANGUAGE"
-  | "PERMISSION_DENIED";
+  | "UNSUPPORTED_LANGUAGE";
 
-export type RewritePhase = "preflight" | "preview" | "apply";
+export type RewritePhase = "preflight" | "preview";
 
 export interface RewriteMatch extends NormalizedMatch {
   readonly replacement: string;
@@ -253,7 +233,7 @@ export interface RewriteSuccessPayload {
   readonly ok: true;
   readonly kind: "rewrite";
   readonly workdir: string;
-  readonly applied: boolean;
+  readonly applied: false;
   readonly matches: readonly RewriteMatch[];
   readonly counts: { readonly plannedMatches: number; readonly plannedFiles: number };
   readonly truncation: {
@@ -264,11 +244,11 @@ export interface RewriteSuccessPayload {
     readonly salvagedRecords: number;
   };
   readonly application: {
-    readonly requested: boolean;
-    readonly performed: boolean;
+    readonly requested: false;
+    readonly performed: false;
     readonly countsArePreviewBased: true;
     readonly idempotencyChecked: false;
-    readonly secondPassExitCode: number | null;
+    readonly secondPassExitCode: null;
   };
   readonly warnings: readonly string[];
   readonly durationMs: number;
@@ -291,19 +271,9 @@ export interface RewriteErrorPayload {
 
 export type RewritePayload = RewriteSuccessPayload | RewriteErrorPayload;
 
-/**
- * Test seam: lets a test stage a filesystem change between the preview and apply passes.
- * Iolaus: the hook also receives the planned matches and may return a reason string to
- * veto the mutation pass (used for host permission checks on the files to be written).
- */
-export interface RewriteHooks {
-  readonly onPreviewComplete?: (matches: readonly RewriteMatch[]) => void | string | Promise<void | string>;
-}
-
 const RETRYABLE: ReadonlySet<RewriteErrorCode> = new Set<RewriteErrorCode>([
   "ABORTED",
   "OUTPUT_PARSE_FAILED",
-  "REWRITE_STALE_PREVIEW",
   "TIMEOUT",
 ]);
 
@@ -351,10 +321,9 @@ function preflightCode(code: string | null): RewriteErrorCode {
 }
 
 export async function executeRewrite(
-  rawInput: RewriteInput,
+  rawInput: unknown,
   sgPath: string,
   signal?: AbortSignal,
-  hooks?: RewriteHooks,
 ): Promise<RewritePayload> {
   const startedAt = performance.now();
   const elapsed = () => Math.max(0, Math.round(performance.now() - startedAt));
@@ -364,7 +333,7 @@ export async function executeRewrite(
     input = parseRewriteInput(rawInput);
   } catch (error) {
     return failure(
-      "INVALID_ARGUMENT",
+      error instanceof PreviewInputError ? error.code : "INVALID_ARGUMENT",
       error instanceof Error ? error.message : String(error),
       "preflight",
       typeof (rawInput as { language?: unknown })?.language === "string"
@@ -398,7 +367,6 @@ export async function executeRewrite(
   }
   const warnings = validation.hints.map((hint) => hint.message);
 
-  // Pass 1 — JSON preview.
   let preview: Awaited<ReturnType<typeof spawnSgRunner>>;
   try {
     preview = await spawnSgRunner({
@@ -448,7 +416,7 @@ export async function executeRewrite(
     plannedFiles: new Set(matches.map((match) => match.path)).size,
   } as const;
 
-  const dryRun = (secondPassExitCode: number | null, extraWarnings: readonly string[] = []): RewriteSuccessPayload => ({
+  return {
     schemaVersion: 1,
     ok: true,
     kind: "rewrite",
@@ -458,112 +426,13 @@ export async function executeRewrite(
     counts,
     truncation,
     application: {
-      requested: input.apply,
+      requested: false,
       performed: false,
       countsArePreviewBased: true,
       idempotencyChecked: false,
-      secondPassExitCode,
+      secondPassExitCode: null,
     },
-    warnings: [...warnings, ...extraWarnings],
-    durationMs: elapsed(),
-  });
-
-  if (!input.apply) return dryRun(null);
-
-  // Apply gating — every condition must hold before a mutating process is spawned.
-  if (truncation.truncated) {
-    return failure(
-      "PREVIEW_TRUNCATED",
-      `Preview exceeded maxMatches=${input.maxMatches} or was only partially salvaged; a truncated preview is never applied. Narrow paths or globs, then retry.`,
-      "preview",
-      input.language,
-      elapsed(),
-      { stderr: preview.stderr },
-    );
-  }
-  if (matches.length === 0) {
-    return dryRun(null, ["Nothing to apply: the preview found no matches."]);
-  }
-  const vetoed = await hooks?.onPreviewComplete?.(matches);
-  if (typeof vetoed === "string") {
-    return failure("PERMISSION_DENIED", vetoed, "apply", input.language, elapsed(), { stderr: preview.stderr });
-  }
-
-  // Budget is recomputed HERE — after every preceding await — so that time spent
-  // in the preview, in normalization, and in the staging window all count against
-  // the whole-call deadline. Computing it earlier would let a slow staging window
-  // push the mutation past the deadline the caller asked us to honor.
-  const remainingBudgetMs = input.timeoutMs - elapsed();
-  if (remainingBudgetMs <= 0) {
-    return failure(
-      "TIMEOUT",
-      "The tool deadline expired before the mutation pass could start; nothing was modified.",
-      "apply",
-      input.language,
-      elapsed(),
-      { stderr: preview.stderr },
-    );
-  }
-
-  // Pass 2 — mutation. No --json: `--update-all --json` previews without writing.
-  let applyExitCode: number | null;
-  let applyStderr = "";
-  try {
-    const applied = await spawnSgRunner({
-      sgPath,
-      args: buildRewriteApplyArgs(input),
-      workdir,
-      maxMatches: input.maxMatches,
-      timeoutMs: remainingBudgetMs,
-      signal,
-    });
-    applyExitCode = applied.exitCode;
-    applyStderr = applied.stderr;
-  } catch (error) {
-    if (error instanceof SgRunnerError) {
-      return failure(error.code as RewriteErrorCode, error.message, "apply", input.language, elapsed(), {
-        stderr: error.stderr,
-      });
-    }
-    return failure(
-      "SG_FAILED",
-      error instanceof Error ? error.message : String(error),
-      "apply",
-      input.language,
-      elapsed(),
-    );
-  }
-
-  // Exit 1 from the mutation pass after a non-empty preview means `sg` no longer
-  // sees those matches: the tree changed between passes. Never claim success.
-  if (applyExitCode === 1) {
-    return failure(
-      "REWRITE_STALE_PREVIEW",
-      "The preview found matches but the mutation pass found none; the files or search scope changed between passes. Re-run the preview before applying.",
-      "apply",
-      input.language,
-      elapsed(),
-      { stderr: applyStderr },
-    );
-  }
-
-  return {
-    schemaVersion: 1,
-    ok: true,
-    kind: "rewrite",
-    workdir,
-    applied: true,
-    matches,
-    counts,
-    truncation,
-    application: {
-      requested: true,
-      performed: true,
-      countsArePreviewBased: true,
-      idempotencyChecked: false,
-      secondPassExitCode: applyExitCode,
-    },
-    warnings: [...warnings, APPLY_PREVIEW_WARNING],
+    warnings,
     durationMs: elapsed(),
   };
 }

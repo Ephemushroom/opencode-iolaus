@@ -18,6 +18,7 @@ assert.ok(!existsSync(evidence), "Use a new evidence directory; previous receipt
 mkdirSync(evidence, { recursive: true })
 const sandbox = realpathSync(mkdtempSync(join(evidence, "sandbox-")))
 const project = join(sandbox, "project"), repoA = join(sandbox, "repo-a"), repoB = join(sandbox, "repo-b"), outside = join(sandbox, "outside")
+const linked = join(sandbox, "linked-a")
 const home = join(sandbox, "home"), config = join(sandbox, "config"), iolaus = join(home, ".iolaus")
 const binary = process.env.QA_OPENCODE_BIN ?? "/opt/homebrew/bin/opencode"
 const trace = join(evidence, "trace.ndjson"), localReceipt = join(sandbox, "local-cwd.txt")
@@ -71,7 +72,10 @@ function reply(body) {
   if (!tools.length) return { text: "VERDICT: PASS" }
   const first = JSON.stringify((body.input ?? []).find((item) => item.type === "message" && item.role === "user") ?? "")
   const outputs = outputOf(body)
-  if (first.includes("QA_AST")) return outputs.length ? { text: "AST_DONE" } : { call: { name: "execute", args: { code: 'return await tools.ast_grep.search({ reference: "repo-a", pattern: "export const $NAME: $TYPE = $VALUE", language: "typescript", paths: ["a.ts"] })' } } }
+  if (first.includes("QA_AST")) return outputs.length ? { text: "AST_DONE" } : { call: { name: "execute", args: { code: `
+    const item = search({ namespace: "ast_grep" }).items.find(i => i.path === "tools.ast_grep.search")
+    if (!item?.signature.includes("reference")) throw new Error("missing reference search")
+    return await tools.ast_grep.search({ reference: "repo-a", pattern: "export const $NAME: $TYPE = $VALUE", language: "typescript", paths: ["a.ts"] })` } } }
   if (first.includes("QA_TEMPLATE")) return outputs.length ? { text: `TEMPLATE_DONE ${outputs.join(" ")}` } : { call: { name: "shell", args: { command: "pwd" } } }
   if (first.includes("QA_NESTED")) return outputs.length ? { text: "NESTED_DONE" } : { call: { name: "patch", args: { patchText: '*** Begin Patch\n*** Update File: packages/sub/a.ts\n@@\n-export const nested: number = 1\n+export const nested: number = "bad"\n*** End Patch' } } }
   const qaCase = first.match(/QA_CASE:(\w+)/)?.[1]
@@ -86,7 +90,10 @@ function reply(body) {
     if (!outputs.length) parallel.add(child)
     return outputs.length ? { text: `${child.toUpperCase()}_DONE ${outputs.join(" ")}` } : { parallel: true, call: { name: "shell", args: { command: "pwd" } } }
   }
-  if (first.includes("QA_EDIT")) return outputs.length ? { text: "EDIT_DONE" } : { call: { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: ${join(repoA, "a.ts")}\n@@\n-export const value: number = 1\n+export const value: number = "bad"\n*** End Patch` } } }
+  if (first.includes("QA_EDIT")) {
+    const checkout = first.includes("QA_EDIT_LINKED") ? linked : repoA
+    return outputs.length ? { text: "EDIT_DONE" } : { call: { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: ${join(checkout, "a.ts")}\n@@\n-export const value: number = 1\n+export const value: number = "bad"\n*** End Patch` } } }
+  }
   if (first.includes("QA_GLOSSARY")) return outputs.length ? { text: "GLOSSARY_DONE" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: GLOSSARY.md\n+# QA Glossary\n*** End Patch" } } }
   if (first.includes("QA_SOURCE")) return outputs.length ? { text: "SOURCE_DENIED" } : { call: { name: "patch", args: { patchText: "*** Begin Patch\n*** Add File: src/blocked.ts\n+export const blocked = true\n*** End Patch" } } }
   return { text: "ATTACH_DONE" }
@@ -273,6 +280,18 @@ try {
   assert.match(readFileSync(join(repoA, "a.ts"), "utf8"), /"bad"/)
   assert.ok(requests.some((item) => item.marker === "QA_EDIT" && item.outputs.some((output) => output.includes("TS2322") && output.includes(repoA))))
   results.push({ name: "external edit returns reference repository checker diagnostics", verdict: "PASS" })
+  git(repoA, "worktree", "add", "--detach", linked, "HEAD")
+  mkdirSync(join(linked, "node_modules/.bin"), { recursive: true })
+  symlinkSync(join(root, "node_modules/.bin/tsc"), join(linked, "node_modules/.bin/tsc"))
+  const mainFile = join(repoA, "a.ts"), mainBefore = readFileSync(mainFile)
+  const linkedEditor = await create("build", [{ action: "external_directory", resource: `${linked}/*`, effect: "allow" }])
+  await prompt(linkedEditor, "QA_EDIT_LINKED")
+  await wait(linkedEditor)
+  assert.deepEqual(readFileSync(mainFile), mainBefore)
+  assert.equal(readFileSync(join(linked, "a.ts"), "utf8"), 'export const value: number = "bad"\n')
+  assert.ok(requests.some(item => item.outputs.some(output => output.includes("TS2322") && output.includes(join(linked, "a.ts")))))
+  assert.ok(traces().some(t => t.event === "iolaus.verify.ran" && t.directory === linked && t.checkers.some(c => c.name === "tsc" && c.diagnostics === 1)))
+  results.push({ name: "native patch checks the linked checkout, preserving the dirty reference root", verdict: "PASS" })
   const planner = await create("prometheus")
   await prompt(planner, "QA_GLOSSARY")
   await wait(planner)
@@ -373,17 +392,18 @@ try {
   keys("C-x")
   await delay(150)
   keys("b")
-   const composerLine = (screen) => screen.split("\n").find((line) => /◈ Flow +Shared worktree header +⏸ 4\/5/.test(line))
-   await until(() => composerLine(pane())?.includes(branch), "wide C2 shared worktree capsule")
-  const composerWide = pane(), composerWideAnsi = ansiPane()
+  const composerLine = (screen) => screen.split("\n").find(line => /◈ Flow .*Shared worktree header.*waiting \d.*⏸ 4\/5/.test(line))
+  await until(() => composerLine(pane())?.includes(branch), "wide C2 shared worktree capsule")
+  // The waiting clock can tick between two tmux captures; inspect the same frame.
+  const composerWideAnsi = ansiPane(), composerWide = composerWideAnsi.replace(/\x1b\[[0-9;:]*m/g, "")
    assertC2(composerWide, composerWideAnsi, "Shared worktree header")
   assert.ok(composerLine(composerWide).includes(`@${flowReferences.a}`))
   writeFileSync(join(evidence, "tui-composer-shared-wide.txt"), composerWide)
   writeFileSync(join(evidence, "tui-composer-shared-wide.ansi"), composerWideAnsi)
   tmux("resize-window", "-t", "home-repo:1", "-x", "80", "-y", "30")
    await until(() => { const line = composerLine(pane()); return line && !line.includes("⎇") && /waiting \d/.test(line) }, "narrow C2 preserves count and clock without worktree capsules")
-  const composerNarrow = pane()
-   assertC2(composerNarrow, ansiPane(), "Shared worktree header")
+  const composerNarrowAnsi = ansiPane(), composerNarrow = composerNarrowAnsi.replace(/\x1b\[[0-9;:]*m/g, "")
+  assertC2(composerNarrow, composerNarrowAnsi, "Shared worktree header")
   assert.doesNotMatch(composerLine(composerNarrow), /@|⎇/)
   writeFileSync(join(evidence, "tui-composer-shared-narrow.txt"), composerNarrow)
   tmux("resize-window", "-t", "home-repo:1", "-x", "180", "-y", "45")
@@ -402,9 +422,9 @@ try {
   keys("C-x")
   await delay(150)
   keys("d")
-  await until(() => /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*⏸ [\uE0B6 ]*◈ Flow[\uE0B4 ]+Shared worktree header/.test(pane()) && pane().includes("⎇"), "hoisted shared worktree header")
+  await until(() => /‹ All flows +✕[^\n]*\n[^\n]*─{20,}[^\n]*\n[^\n]*◈ Flow .*Shared worktree header/.test(pane()) && pane().includes("⎇"), "hoisted shared worktree header")
   const assertSharedHeader = (screen, visible, columns) => {
-    assertH2(screen, "Shared worktree header", { singleRow: columns === 180, review: "Review passed", alert: /Awaiting approval: accept/ })
+    const { metadataRow } = assertH2(screen, "Shared worktree header", { singleRow: columns === 180, review: "Review pass", alert: /Awaiting approval: accept/ })
     const rightEdge = screen.split("\n").find((line) => line.includes("‹ All flows")).indexOf("✕") + 2
     const lines = screen.split("\n").map((line) => line.slice(0, rightEdge))
     const status = lines.find((line) => line.includes("waiting approval"))
@@ -413,7 +433,8 @@ try {
     assert.equal(status.includes("@"), visible, "reference hides with the worktree capsule")
     assert.ok(screen.includes("✕"), "resize completed without clipping dialog controls")
     assert.equal((screen.match(/⎇/g) ?? []).length, visible ? 1 : 0, "shared cards have no duplicate branch capsules")
-    const cardLines = lines.filter((line) => /[│┃]/.test(line))
+    // The header itself uses a │ separator between location and clock.
+    const cardLines = lines.slice(metadataRow + 1).filter((line) => /[│┃]/.test(line))
     assert.ok(cardLines.every((line) => !line.includes("⎇") && !line.includes(cardReferences.a)), "shared cards omit both location capsules")
     assert.ok(screen.split("\n").every((line) => line.trimEnd().length <= columns), "no horizontal spills")
   }
@@ -422,10 +443,10 @@ try {
   assertSharedHeader(pane(), true, 180)
   assert.ok(pane().split("\n").find((line) => line.includes("waiting approval")).includes(branch))
   tmux("resize-window", "-t", "home-repo:1", "-x", "80", "-y", "30")
-  await until(() => pane().includes("4/5") && pane().includes("✕") && pane().includes("⎇") && !pane().includes(branch), "narrow shared header fits")
-  assertSharedHeader(pane(), true, 80)
-  assert.match(pane().split("\n").find((line) => line.includes("waiting approval")), /⎇\s*\S/, "truncated header retains branch text")
+  await until(() => pane().split("\n").some(line => line.includes("‹ All flows") && line.indexOf("✕") === 76) && pane().includes("4/5") && pane().includes("⎇"), "narrow shared header fits")
   writeFileSync(join(evidence, "tui-shared-narrow.txt"), pane())
+  assertSharedHeader(pane(), true, 80)
+  assert.match(pane().split("\n").find((line) => line.includes("waiting approval")), /⎇\s*\S/, "narrow header retains branch text")
   writeFileSync(join(evidence, "tui-shared-narrow.ansi"), ansiPane())
   tmux("resize-window", "-t", "home-repo:1", "-x", "72", "-y", "30")
   await until(() => !pane().includes("⎇") && !pane().includes("@") && pane().includes("✕") && pane().includes("4/5"), "tight shared header hides capsules")

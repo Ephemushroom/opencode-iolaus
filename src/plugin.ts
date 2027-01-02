@@ -2,7 +2,7 @@ import { Deferred, Effect, Stream } from "effect"
 import { Agent, Plugin } from "@opencode/plugin/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { parseOptions, type Options } from "./config/options"
-import { agentMarker, readOnlyMomus, registerAgents, registerModes } from "./host/registration"
+import { readOnlyMomus, registerAgents, registerModes } from "./host/registration"
 import { registerSkills } from "./skills"
 import { registerMcps } from "./host/mcp"
 import { localReferenceRoots, registerReferenceMcps } from "./host/reference-mcp"
@@ -73,7 +73,7 @@ import type { DagEvent } from "./dag/types"
 import { ReceiptStore, registerCommandReceiptHook } from "./dag/receipts"
 import { isTopLevel } from "./roles/tier"
 import { PLANNING_MARKER } from "./roles/plan"
-import { applyPlanningNotice, denial, plannerWritable, resolvePolicy, teamRoleRestricted } from "./roles/guard"
+import { applyPlanningNotice, denial, resolvePolicy, teamRoleRestricted } from "./roles/guard"
 
 /** Session directory for a call, falling back to the plugin's own location. */
 function sessionDirectory(ctx: Context, sessionID: string): Effect.Effect<string> {
@@ -90,7 +90,6 @@ function astGrepPermissions(ctx: Context, sessionID: string, agent: string): Eff
     ctx.session.get({ sessionID: sessionID as never }).pipe(Effect.map((session) => (session as { permissions?: readonly PermissionRule[] }).permissions ?? []), Effect.catch(() => Effect.succeed([] as readonly PermissionRule[]))),
   ], { concurrency: 2 }).pipe(Effect.map(([info, sessionRules]) => ({
     rules: info ? [...info.permissions, ...sessionRules] : [],
-    allowEdit: agent === "prometheus" && info?.system === agentMarker("prometheus") ? plannerWritable : undefined,
   })))
 }
 
@@ -370,7 +369,7 @@ export default Plugin.define({
     // After the role guard, so a refused subagent call is not recorded.
     yield* registerSubagentObserver(ctx, controller, trace, work)
     const homeRepoChanged = () => Deferred.await(rpcReady).pipe(Effect.flatMap((rpc) => rpc.events.emit("homeRepoChanged", { homeRoot })), Effect.ignore)
-    yield* registerCapabilities(ctx, options, receipts, homeRepoStore, homeRepoSync, state, projects, wt.binary, homeRepoChanged)
+    yield* registerCapabilities(ctx, options, homeRepoStore, homeRepoSync, state, wt.binary, homeRepoChanged)
     yield* Effect.forkScoped(Stream.runForEach(ctx.event.subscribe({ types: ["session.deleted", "session.archived"] }), event => Effect.sync(() => {
       projects.delivery.releaseSession(event.data.sessionID)
       projectStore.detach(event.data.sessionID)
@@ -415,7 +414,7 @@ function registerFlowHold(ctx: Context, hold: FlowHold) {
   })
 }
 
-function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptStore, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, projects: WorkspaceProjects, wt?: WorktrunkBinary, homeRepoChanged?: () => Effect.Effect<void>) {
+function registerCapabilities(ctx: Context, options: Options, homeRepoStore: HomeRepoStore, homeRepoSync: HomeRepoSync | undefined, state: SessionStateStore, wt?: WorktrunkBinary, homeRepoChanged?: () => Effect.Effect<void>) {
   return Effect.gen(function* () {
     if (options.homeRepo.enabled && ctx.reference && homeRepoSync) {
       const tools = createHomeRepoTools(homeRepoStore, {
@@ -439,11 +438,9 @@ function registerCapabilities(ctx: Context, options: Options, receipts: ReceiptS
     trace(sgPath ? "iolaus.ast_grep.registered" : "iolaus.ast_grep.unavailable", { enabled: options.astGrep, binary: sgPath ?? null })
     if (sgPath) {
       const tools = createAstGrepTools(sgPath, {
-        projectConflict: (paths, sessionID) => projects.delivery.conflicts(paths, sessionID),
         directory: (sessionID) => Effect.runPromise(sessionDirectory(ctx, sessionID)),
         permissions: (sessionID, agent) => Effect.runPromise(astGrepPermissions(ctx, sessionID, agent)),
         references: () => ctx.reference ? Effect.runPromise(ctx.reference.list().pipe(Effect.map((result) => result.data))) : Promise.resolve([]),
-        onMutation: (event) => { if (options.claimReceipt.mode !== "off") receipts.record({ sessionID: event.sessionID, messageID: event.messageID ?? "", callID: event.callID ?? crypto.randomUUID(), kind: "mutation", category: event.tool, summary: JSON.stringify(event.paths), ok: true }) },
         trace,
       })
       yield* ctx.tool.transform((editor) => {

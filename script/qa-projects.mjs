@@ -31,6 +31,16 @@ let moveSent = false
 let backgroundStep = 0, backgroundVerified = false, stopSeen = false, backgroundResult = ""
 function backgroundCall(body) {
   if (!body.tools?.length || !JSON.stringify(body.input).includes("QA_PROJECT_BACKGROUND")) return
+  if (patchProbe) {
+    if (!body.tools.some(t => t.name === "patch")) return
+    const turn = body.input.findLastIndex(item => item.role === "user" && JSON.stringify(item).includes(patchProbe.token))
+    if (turn < 0) return
+    // Both denials have identical text: only inspect the current turn's tool result.
+    const result = body.input.slice(turn + 1).find(item => item.type?.endsWith("_call_output"))
+    if (!result) return { name: "patch", args: { patchText: patchProbe.patchText } }
+    patchProbe.output = JSON.stringify(result.output)
+    return
+  }
   const outputs = body.input.filter(part => ["custom_tool_call_output", "function_call_output"].includes(part.type))
   if (backgroundStep === 2) {
     backgroundResult = JSON.stringify(outputs.at(-1) ?? {}).slice(-500)
@@ -85,7 +95,7 @@ function backgroundCall(body) {
 const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCODE_TEST_HOME: home, TMPDIR: sandbox,
   XDG_CONFIG_HOME: join(sandbox, "config"), XDG_CACHE_HOME: join(sandbox, "cache"), XDG_DATA_HOME: join(sandbox, "data"),
   XDG_STATE_HOME: join(sandbox, "state"), IOLAUS_HOME: join(home, ".iolaus"), OPENCODE_DISABLE_AUTOUPDATE: "1", OPENCODE_DISABLE_MODELS_FETCH: "1" }
-let server, stopped, startupError, sequence = 0, probe, flowSent = false, childContext = false, flowMarker, toolsSeen = false
+let server, stopped, startupError, sequence = 0, probe, patchProbe, flowSent = false, childContext = false, flowMarker, toolsSeen = false
 const mock = createServer(async (req, res) => {
   if (req.method !== "POST" || req.url !== "/v1/responses") return res.writeHead(404).end()
   try {
@@ -301,6 +311,31 @@ try {
   writeFileSync(join(gateway, "uncommitted"), "changes")
   assert.ok((await delivery()).blockers.some(b => b.includes("model-gateway")))
   receipt.checks.push("new HEAD invalidates evidence and dirty target blocks delivery")
+  const source = join(sandbox, "studio-wt", "move.txt"), destination = join(checkout, "moved.txt")
+  const untouched = [join(references.studio.path, "move.txt"), join(references.cf.path, "moved.txt"), join(checkout, "draft.txt")]
+  untouched.forEach((file, i) => writeFileSync(file, `preserve ${i}\r\n`))
+  writeFileSync(source, "before\n")
+  const baseline = untouched.map(digest), original = digest(source)
+  const patchText = `*** Begin Patch\n*** Update File: ${source}\n*** Move to: ${destination}\n@@\n-before\n+after\n*** End Patch`
+  for (const [side, reference] of [["source", "studio"], ["destination", "cf"], ["released", null]]) {
+    if (reference) await rpc(a, "claim", { id, reference })
+    patchProbe = { token: `QA_PROJECT_BACKGROUND_PATCH_${randomUUID()}`, patchText }
+    await prompt(b, patchProbe.token)
+    assert.ok(patchProbe.output, `${side}: no native patch result`)
+    assert.deepEqual(untouched.map(digest), baseline, `${side}: main checkouts or unrelated draft changed`)
+    if (reference) {
+      assert.equal(digest(source), original)
+      assert.ok(!existsSync(destination))
+      assert.match(patchProbe.output ?? "", /\[iolaus project\] Another session has claimed this worktree/)
+      receipt.checks.push(`native patch move: ${side} claim refused by [iolaus project]; files unchanged`)
+      await rpc(a, "release", { id, reference })
+    } else {
+      assert.ok(!existsSync(source), JSON.stringify(patchProbe.output))
+      assert.deepEqual(readFileSync(destination), Buffer.from("after\n"))
+      receipt.checks.push("identical native patch move succeeded after release; main checkouts and draft unchanged")
+    }
+    patchProbe = undefined
+  }
   await prompt(b, "/project leave")
   const left = await rpc(b)
   assert.equal(left.joined, undefined)

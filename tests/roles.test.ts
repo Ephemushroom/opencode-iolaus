@@ -23,7 +23,7 @@ import { applyDefaultModels } from "../src/dag/controller"
 import { evaluateCondition } from "../src/dag/condition"
 import { classifyReview } from "../src/dag/loop"
 import { REVIEW_VERDICT_FAIL, REVIEW_VERDICT_PASS, reviewVerdictCondition, strictReviewText } from "../src/dag/verdict"
-import { registerAgents } from "../src/host/registration"
+import { agentMarker, registerAgents } from "../src/host/registration"
 import { FLOW_START_TOOL, FLOW_TEMPLATE_TOOL, FLOW_INSPECT_TOOL } from "../src/dag/tool"
 import { SESSION_INTERRUPT_TOOL } from "../src/host/session-tools"
 import { parseOptions } from "../src/config/options"
@@ -148,8 +148,16 @@ test("role policy: planner writes only plan and domain docs, Atlas needs a plan,
   expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "ultrawork", task: "x" }, dir)).toMatch(/only planning runs/)
   expect(denial("planner", FLOW_TEMPLATE_TOOL, { template: "hyperplan", task: "x" }, dir)).toBeUndefined()
   expect(denial("planner", FLOW_INSPECT_TOOL, { wait: true, run_id: "r" }, dir)).toBeUndefined()
-  expect(denial("planner", "ast_grep_rewrite", { apply: true }, dir)).toBeUndefined()
-  expect(denial("planning", "ast_grep_rewrite", { apply: true }, dir)).toMatch(/codemods/)
+  for (const tool of ["ast_grep_rewrite", "ast_grep_scan"]) {
+    // Ordinary and planner calls reach the preview-only executor. Restricted roles may refuse earlier.
+    expect(denial("planner", tool, { apply: true }, dir)).toBeUndefined()
+    expect(denial("worker", tool, { apply: true }, dir)).toBeUndefined()
+    expect(denial("planning", tool, { apply: true }, dir)).toMatch(/codemods/)
+    for (const role of ["planning", "atlas-unbound", "atlas-orchestrator"] as const) {
+      expect(denial(role, tool, { apply: true }, dir)).toBeDefined()
+      expect(denial(role, tool, { apply: false }, dir)).toBeUndefined()
+    }
+  }
   for (const [tool, input] of [["edit", edit("src/a.ts")], ["shell", {}], ["subagent", { prompt: "x" }], [FLOW_START_TOOL, {}]] as const) {
     expect(denial("atlas-unbound", tool, input, dir)).toMatch(/\/start-work/)
     expect(denial("atlas-orchestrator", tool, input, dir)).toMatch(/orchestrates/)
@@ -194,6 +202,50 @@ test("Home Repo mutations are blocked by planning and Atlas policies, including 
     for (const input of [{ nodes: [{ worktree: true }] }, { stages: [[{ worktree: true }]] }]) expect(denial(policy, tool, input, "/p")).toContain("worktree: true")
     expect(denial(policy, tool, { nodes: [{ worktree: false }] }, "/p")).toBeUndefined()
   }
+})
+
+test("only an independently configured Prometheus can use its native edit grant outside plans", async () => {
+  const root = project({ "01-edit.md": ticket("01", "None") })
+  const state = new SessionStateStore(join(root, ".iolaus/iolaus.db"))
+  const location = { directory: root }
+  const owner = { id: "s", agent: "prometheus", location }
+  let before!: (event: unknown) => Effect.Effect<unknown, unknown>
+  let session: typeof owner & { parentID?: string; fork?: object; metadata?: Record<string, unknown> } | undefined = owner
+  let info: { id: string; system?: string } | undefined = { id: "prometheus", system: "user-defined" }
+  let conflict = false
+  const ctx = {
+    location,
+    session: { get: () => session ? Effect.succeed(session) : Effect.fail("unavailable"), hook: () => Effect.void },
+    agent: { get: () => info ? Effect.succeed({ data: info, location }) : Effect.fail("unavailable") },
+    tool: { hook: (_: string, hook: typeof before) => Effect.sync(() => { before = hook }) },
+  } as unknown as Context
+  try {
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      yield* registerRoles(ctx, parseOptions({ agents: ["prometheus"] }), {
+        state, trace: () => {}, directory: () => Effect.succeed(root), controller: {} as never,
+        projectConflict: () => conflict, source: () => Effect.die("not used"),
+      })
+      const call = (tool = "edit", path = "src/a.ts") => Effect.exit(before({ sessionID: owner.id, agent: owner.agent, tool, input: { path } })).pipe(Effect.map(exit => exit._tag))
+      for (const tool of ["edit", "write", "patch", "apply_patch"]) expect(yield* call(tool)).toBe("Success")
+      expect(yield* call("patch", "")).toBe("Failure")
+      expect(yield* call("shell")).toBe("Failure")
+      conflict = true
+      expect(yield* call()).toBe("Failure")
+      conflict = false
+      for (session of [undefined, { ...owner, id: "other" }, { ...owner, agent: "other" }, { ...owner, parentID: "parent" }, { ...owner, fork: {} },
+        { ...owner, metadata: { iolaus_dag_run: "run" } }, { ...owner, location: { directory: "/other" } }]) {
+        expect(yield* call()).toBe("Failure")
+      }
+      session = owner
+      for (info of [undefined, { id: "other", system: "custom" }, { id: "prometheus" }, { id: "prometheus", system: agentMarker("prometheus") }]) {
+        expect(yield* call()).toBe("Failure")
+      }
+      expect(yield* call("write", "docs/adr/decision.md")).toBe("Success")
+      info = { id: "prometheus", system: "user-defined" }
+      saveRole(state, owner.id, { role: "planning" })
+      expect(yield* call()).toBe("Failure")
+    })))
+  } finally { state.close() }
 })
 
 test("Home Repo execute.before denies Flow descendants and unknown ancestry even for native agents", async () => {

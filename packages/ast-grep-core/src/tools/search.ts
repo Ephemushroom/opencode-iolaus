@@ -213,8 +213,8 @@ export function buildSearchArgs(input: SearchInput): string[] {
   // followSymlinks → --follow
   if (input.followSymlinks) args.push("--follow");
 
-  // paths (required, appended last)
-  args.push(...input.paths);
+  // Paths are operands, even when a filename begins with a dash.
+  args.push("--", ...input.paths);
 
   return args;
 }
@@ -234,8 +234,6 @@ export type SearchErrorCode =
   | "ABORTED"
   | "OUTPUT_TOO_LARGE"
   | "OUTPUT_PARSE_FAILED"
-  | "PREVIEW_TRUNCATED"
-  | "REWRITE_STALE_PREVIEW"
   | "SG_FAILED"
   | "ENCODING_ERROR";
 
@@ -243,7 +241,6 @@ const RETRYABLE_CODES: ReadonlySet<SearchErrorCode> = new Set<SearchErrorCode>([
   "TIMEOUT",
   "ABORTED",
   "OUTPUT_PARSE_FAILED",
-  "REWRITE_STALE_PREVIEW",
 ]);
 
 export interface SearchSuccessPayload {

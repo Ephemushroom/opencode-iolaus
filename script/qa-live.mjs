@@ -182,14 +182,33 @@ const server = http.createServer(async (req, res) => {
        // Remote MCP servers connect asynchronously after startup; retry until their tools are in the catalog.
        const pending = active.mcps && outputs.length && outputs.length < 8 && String(outputs.at(-1).output).includes("Unknown tool")
        if (pending) await new Promise((done) => setTimeout(done, 2000))
-       call = outputs.length && !pending ? undefined : { name: "execute", args: { code: active.astGrep ?? active.code } }
+       if (active.astGrep) {
+         const method = active.astMethod ?? "rewrite"
+         const discover = `const items = search({ namespace: "ast_grep" }).items
+           return { paths: items.map(i => i.path).sort(), signature: items.find(i => i.path === "tools.ast_grep.${method}")?.signature }`
+         if (outputs.length < 2) call = { name: "execute", args: { code: outputs.length ? active.astGrep : discover } }
+         else if (active.handoff && outputs.length === 2) {
+           const preview = JSON.parse(outputs[1].output)
+           if (preview.ok && preview.applied === false && preview.matches?.length === 2 && !preview.truncation?.truncated) {
+             assert.equal(readFileSync(active.target, "utf8"), nestedSource)
+             if (active.drift) writeFileSync(active.target, updatedSource)
+             call = { name: "read", args: { path: "src/a.ts" } }
+           }
+         } else if (active.handoff && outputs.length === 3) {
+           const lines = JSON.stringify(outputs[2].output).match(/console\.log\(add\(\d+, \d+\)\)/g)
+           if (lines?.length === 2) call = patch(`*** Update File: src/a.ts\n@@\n${lines.map(line => `-${line}`).join("\n")}\n${lines.map(line => `+${line.replace("console.log", "logger.info")}`).join("\n")}`)
+         }
+       } else if (!outputs.length || pending) call = { name: "execute", args: { code: active.code } }
+     } else if (active.nativeEdits && tools.length) {
+       const turn = body.input.filter(item => /^(function|custom_tool)_call_output$/.test(item.type)).length
+       call = active.nativeEdits[turn]
      } else if (active.verify && (tools.includes("patch") || tools.includes("edit"))) {
        // GPT model IDs get apply_patch (`patch`) instead of edit/write; drive whichever the host offers.
        const done = (body.input ?? []).some((item) => /^(function|custom_tool)_call_output$/.test(item?.type))
        const replacement = ['const x: number = "one"', "changed as requested by the user"].join(" // ")
        call = done ? undefined : tools.includes("patch")
          ? { name: "patch", args: { patchText: `*** Begin Patch\n*** Update File: src/a.ts\n@@\n-const x = 1\n+${replacement}\n*** End Patch` } }
-         : { name: "edit", args: { filePath: "src/a.ts", oldString: "const x = 1", newString: replacement } }
+          : { name: "edit", args: { path: "src/a.ts", oldString: "const x = 1", newString: replacement } }
      } else if (active.shell && tools.includes("shell")) {
        const done = (body.input ?? []).some((item) => /^(function|custom_tool)_call_output$/.test(item?.type))
        call = done ? undefined : { name: "shell", args: { command: "ls && git --version", description: "QA read-only shell" } }
@@ -215,6 +234,24 @@ const sessionProbe = (native) => `
 const IOLAUS_AGENT_IDS = new Set(["sisyphus", "hephaestus", "prometheus", "atlas", "sisyphus-junior", "oracle", "librarian", "explore", "metis", "momus", "multimodal-looker"])
 let GH_TOKEN
 const AST_GREP_FIXTURE = "console.log(add(1, 2))\nconsole.log(\"hello\")\nconst x = 1\n"
+const nestedSource = `console.log(add(1, 2))
+console.log(add(3, 4))
+declare function add(a: number, b: number): number
+declare const logger: { info(value: string): void }
+`
+const updatedSource = nestedSource.replace("3, 4", "3, 40")
+const rewriteArgs = '{ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"] }'
+const legacyRewrite = `return await tools.ast_grep.rewrite({ ...${rewriteArgs}, apply: true })`
+const fixYaml = "id: qa-log\nlanguage: TypeScript\nrule:\n  pattern: console.log($A)\nfix: logger.info($A)\n"
+const patch = changes => ({ name: "patch", args: { patchText: `*** Begin Patch\n${changes}\n*** End Patch` } })
+const replace = path => patch(`*** Update File: ${path}\n@@\n-const x = 1\n+const x = 2`)
+const nativeScenario = (name, nativeEdits, options = {}) => ({ name, nativeEdits, enabled: true, agent: "sisyphus", ...options })
+const planner = { agent: "prometheus", agentPermissions: true }
+const adr = "docs/adr/change.md"
+function receipts(home) {
+  return JSON.parse(execFileSync("sqlite3", ["-readonly", "-json", join(home, "iolaus.db"),
+    "SELECT kind,category,ok,summary,issue_count FROM session_receipts ORDER BY id"], { encoding: "utf8" }) || "[]")
+}
 let after
 try {
   server.listen(0, "127.0.0.1"); await once(server, "listening")
@@ -247,16 +284,18 @@ try {
      // A momus DAG node reviewing a diff with no plan path anywhere in the prompt: Momus must review it directly
      // (general review mode) instead of rejecting for missing input, and must carry the Iolaus `.iolaus/plans` layout.
      { name: "momus", enabled: true, agent: "build", dag: true, momus: true },
-     { name: "astgrep-explore", enabled: true, agent: "explore", agentPermissions: true,
+     { name: "astgrep-explore", enabled: true, agent: "explore", agentPermissions: true, astMethod: "search",
        astGrep: 'const r = await tools.ast_grep.search({ pattern: "console.log($A)", language: "typescript", paths: ["src"] }); return { tools: Object.keys(tools.ast_grep).sort(), ok: r.ok, count: r.matches.length, lines: r.matches.map((m) => m.path + ":" + m.range.start.line), first: r.matches[0].metavariables.single.A }' },
-     { name: "astgrep-rewrite", enabled: true, agent: "build",
-       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { ok: r.ok, applied: r.applied, planned: r.counts ? r.counts.plannedMatches : null, code: r.error ? r.error.code : null }' },
-     { name: "astgrep-deny", enabled: true, agent: "prometheus", agentPermissions: true,
-       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { tools: Object.keys(tools.ast_grep).sort(), ok: r.ok, applied: r.applied === true, code: r.error ? r.error.code : null }' },
-     { name: "user-prometheus", enabled: true, agent: "prometheus", userOwned: true, agentPermissions: true,
-       astGrep: 'const r = await tools.ast_grep.rewrite({ pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src"], apply: true }); return { applied: r.applied === true, code: r.error?.code, message: r.error?.message }' },
+     { name: "astgrep-rewrite", enabled: true, agent: "build", astGrep: legacyRewrite },
+     { name: "astgrep-deny", enabled: true, ...planner, astGrep: legacyRewrite },
+     { name: "user-prometheus", enabled: true, ...planner, userOwned: true, astGrep: legacyRewrite },
+     ...[false, true].map(drift => ({ name: drift ? "astgrep-native-drift" : "astgrep-native", enabled: true, agent: "sisyphus", handoff: true, drift,
+       astGrep: `return await tools.ast_grep.rewrite(${rewriteArgs})` })),
+     ...[false, true].map(ruleFile => ({ name: ruleFile ? "astgrep-scan-file" : "astgrep-scan", enabled: true, agent: "build", astMethod: "scan", ruleFile,
+       astGrep: `const args = ${JSON.stringify({ paths: ["src"], ...(ruleFile ? { ruleFile: "fix.yml" } : { inlineRules: fixYaml }) })};
+         const preview = await tools.ast_grep.scan({...args, apply: false}); return { preview, denied: await tools.ast_grep.scan({...args, apply: true}) }` })),
      { name: "planner-adr", enabled: true, agent: "prometheus", agentPermissions: true,
-       astGrep: 'const rewrite = tools.ast_grep.rewrite, args = {pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src/docs/adr/example.ts"]}; const preview = await rewrite({...args, reference: "outside"}); const external = await rewrite({...args, reference: "outside", apply: true}); const local = await rewrite({...args, apply: true}); return {matches: preview.matches?.length, blocked: external.error?.code, applied: local.applied}' },
+       astGrep: 'const rewrite = tools.ast_grep.rewrite, args = {pattern: "console.log($A)", rewrite: "logger.info($A)", language: "typescript", paths: ["src/docs/adr/example.ts"]}; const preview = await rewrite({...args, reference: "outside"}); const external = await rewrite({...args, reference: "outside", apply: true}); const local = await rewrite({...args, apply: true}); return {preview, external, local}' },
      // Omit mcps entirely: [] would mask the default registration policy.
      { name: "mcps-default", enabled: true, agent: "librarian", agentPermissions: true, defaultMcps: true,
        code: 'return Object.keys(tools)' },
@@ -275,6 +314,25 @@ try {
      // Post-edit verification: the edit introduces a type error and a request-explaining comment; tsc runs on the fixture project.
      { name: "verify-edit", enabled: true, agent: "sisyphus", verify: "tsc" },
      { name: "verify-off", enabled: true, agent: "sisyphus", verify: "off", verifyOption: false },
+     { name: "verify-non-gpt", enabled: true, agent: "sisyphus", verify: "tsc", model: "claude-opus-4-8" },
+     { name: "verify-without-receipts", enabled: true, agent: "sisyphus", verify: "tsc", claimReceipt: false },
+     nativeScenario("native-user-prometheus", [replace("src/a.ts")], { ...planner, userOwned: true }),
+     nativeScenario("native-user-denied", [replace("src/a.ts")], { ...planner, userOwned: true }),
+     nativeScenario("native-indented", [patch("  *** Update File: src/a.ts\n@@\n-const x = 1\n+const x = 2")]),
+     nativeScenario("native-context", [patch("*** Update File: src/a.ts\n@@\n-const x = 1\n+const x = 2\n  *** Add File: example.ts\n  *** Move to: example.ts")]),
+     { name: "native-no-editor", enabled: true, agent: "sisyphus", nativeRead: true },
+     nativeScenario("native-planner", [replace("src/a.ts"), replace(adr)], planner),
+     nativeScenario("native-edit-write", [
+       { name: "edit", args: { path: "src/a.ts", oldString: "const x = 1", newString: "const x = 2" } },
+       { name: "write", args: { path: "src/new.ts", content: "export const y = 2\n" } },
+     ], { model: "claude-opus-4-8" }),
+     nativeScenario("native-multi", [patch("*** Update File: src/a.ts\n*** Move to: src/moved.ts\n@@\n-const x = 1\n+const x = 2\n*** Add File: src/new.ts\n+export const y = 2\n*** Delete File: old.txt")]),
+     nativeScenario("native-delete", [patch("*** Delete File: src/a.ts")]),
+     nativeScenario("native-edit-error", [patch("*** Update File: src/a.ts\n@@\n-nonexistent\n+bad")]),
+     nativeScenario("native-move-denied", [patch("*** Update File: src/a.ts\n*** Move to: ../outside.ts\n@@\n-const x = 1\n+const x = 2")]),
+     ...["disabled", "missing", "no-execute"].map(astControl => ({
+       name: `astgrep-${astControl}`, enabled: true, agent: "sisyphus", astControl, verify: "tsc",
+     })),
   ]) {
     if (only && !only.has(scenario.name) && !(scenario.cross && only.has("cross-session"))) continue
     active = scenario
@@ -300,14 +358,19 @@ try {
     const iolausHome = join(home, ".iolaus")
     mkdirSync(iolausHome, { recursive: true })
     env.IOLAUS_HOME = iolausHome
-    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: scenario.enabled, mcps: scenario.defaultMcps ? undefined : scenario.mcps ?? [], ...(scenario.ghOption === undefined ? {} : { gh: scenario.ghOption }), ...(scenario.verifyOption === undefined ? {} : { verify: scenario.verifyOption }), models: scenario.models ?? DEFAULT_MODELS, ...(scenario.concurrency ? { background_task: { defaultConcurrency: scenario.concurrency } } : {}) }))
+    if (scenario.astControl === "missing") env.IOLAUS_AST_GREP_BIN = join(home, "absent-ast-grep")
+    writeFileSync(join(iolausHome, "iolaus.json"), JSON.stringify({ enabled: scenario.enabled, claimReceipt: scenario.claimReceipt, astGrep: scenario.astControl !== "disabled", mcps: scenario.defaultMcps ? undefined : scenario.mcps ?? [], ...(scenario.ghOption === undefined ? {} : { gh: scenario.ghOption }), ...(scenario.verifyOption === undefined ? {} : { verify: scenario.verifyOption }), models: scenario.models ?? DEFAULT_MODELS, ...(scenario.concurrency ? { background_task: { defaultConcurrency: scenario.concurrency } } : {}) }))
+    const model = scenario.model ?? "gpt-5.5"
     const settings = { plugins: [{ package: join(root,"dist") }],
       ...(scenario.cross ? { experimental: { subagent_depth: 2 } } : {}),
-      model: "openai/gpt-5.5", default_agent: "build", ...(scenario.agentPermissions ? {} : { permissions: [{ action: "*", resource: "*", effect: "allow" }] }),
-      provider: { openai: { options: { apiKey: "fake-key", baseURL: mockURL }, models: { "gpt-5.5": { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }
+      model: `openai/${model}`, default_agent: "build", ...(scenario.agentPermissions ? {} : { permissions: [{ action: "*", resource: "*", effect: "allow" }] }),
+      provider: { openai: { options: { apiKey: "fake-key", baseURL: mockURL }, models: { [model]: { tool_call: true, limit: { context: 200000, output: 8192 } } } } } }
+    if (scenario.name === "native-move-denied") settings.permissions.push({ action: "external_directory", resource: "*", effect: "deny" })
+    if (scenario.astControl === "no-execute") settings.permissions.push({ action: "execute", resource: "*", effect: "deny" })
+    if (scenario.name === "native-no-editor") settings.permissions.push({ action: "edit", resource: "*", effect: "deny" })
     if (scenario.userOwned) settings.agents = { prometheus: {
       system: "QA_USER_OWNED_PROMETHEUS", mode: "primary",
-      permissions: [{ action: "edit", resource: "src/a.ts", effect: "allow" }],
+      permissions: [{ action: "edit", resource: "src/a.ts", effect: scenario.name === "native-user-denied" ? "deny" : "allow" }],
     } }
     if (scenario.name === "planner-adr") {
       const outside = join(home, "external-project")
@@ -320,11 +383,20 @@ try {
     writeFileSync(join(config,"opencode/opencode.json"), JSON.stringify(settings))
     writeFileSync(join(project,"fixture.txt"), "IOLAUS_QA_NATIVE_READ_RESULT\n")
     if (scenario.astGrep) { mkdirSync(join(project, "src"), { recursive: true }); writeFileSync(join(project, "src", "a.ts"), AST_GREP_FIXTURE) }
-    if (scenario.verify) {
-      mkdirSync(join(project, "src")); writeFileSync(join(project, "src", "a.ts"), "const x = 1\nexport default x\n")
+    if (scenario.ruleFile) writeFileSync(join(project, "fix.yml"), fixYaml)
+    if (scenario.verify || scenario.nativeEdits || scenario.handoff) {
+      mkdirSync(join(project, "src"), { recursive: true })
+      scenario.target = join(project, "src/a.ts")
+      writeFileSync(scenario.target, scenario.handoff ? nestedSource : "const x = 1\nexport default x\n")
       writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, include: ["src"] }))
       mkdirSync(join(project, "node_modules", ".bin"), { recursive: true })
       symlinkSync(TSC_BIN, join(project, "node_modules", ".bin", "tsc"))
+      if (scenario.nativeEdits) {
+        if (scenario.name === "native-context") writeFileSync(join(project, "src/a.ts"), "/*\nconst x = 1\n *** Add File: example.ts\n *** Move to: example.ts\n*/\n")
+        mkdirSync(dirname(join(project, adr)), { recursive: true })
+        writeFileSync(join(project, adr), "const x = 1\n")
+        writeFileSync(join(project, "old.txt"), "original\n")
+      }
     }
     const fixture = { project, env }
     writeFileSync(join(evidence, `${scenario.name}-isolation.json`), JSON.stringify({ project, env: Object.fromEntries(Object.entries(env).filter(([k]) => k !== "PATH" && k !== "OPENAI_API_KEY" && k !== "GH_TOKEN")), ghTokenPassed: Boolean(env.GH_TOKEN) },null,2))
@@ -341,7 +413,7 @@ try {
       await check("run help", async () => { const r = await run("help", ["run","--help"], fixture); assert.equal(r.code,0) })
     }
     await check(`${scenario.name}: live session`, async () => {
-      const args = ["run", "--standalone", "--auto", "--print-logs", "--agent", scenario.agent, "--model", "openai/gpt-5.5"]
+      const args = ["run", "--standalone", "--auto", "--print-logs", "--agent", scenario.agent, "--model", settings.model]
        args.push(scenario.template === "ultrawork" ? `/ultrawork IOLAUS_ULTRAWORK_TASK`
          : scenario.mode ? `/${scenario.mode} Read fixture.txt and report the result.`
          : scenario.dag ? "Run an Iolaus DAG and report the completed node result."
@@ -439,20 +511,42 @@ try {
         const rootsReady = traces.filter((t) => t.event === "iolaus.dag.node.ready" && ["a", "b"].includes(t.nodeID) && t.sequence < firstCompleted).length
         assert.equal(rootsReady, scenario.concurrency ?? 2, "Independent roots ignored the concurrency limit")
        }
+       if (scenario.astGrep || scenario.verify) {
+         for (const request of captured.filter(r => r.tools.length)) {
+           assert.doesNotMatch(request.instructions, /^  - tools\.ast_grep\.(search|rewrite|scan)\(|Use tools\.ast_grep\.search|Prefer ast_grep\.search/m, "AST schema or preference present")
+           if (scenario.astControl) {
+             assert.equal(request.tools.includes("execute"), scenario.astControl !== "no-execute")
+             assert.ok(["read", "grep", "patch"].every(tool => request.tools.includes(tool)))
+             assert.doesNotMatch(request.instructions, /\bast_grep\b/)
+           }
+         }
+         if (scenario.astControl && scenario.astControl !== "no-execute") {
+           assert.ok(traces.some(t => t.event === "iolaus.ast_grep.unavailable" && t.enabled === (scenario.astControl === "missing")))
+         }
+         if (scenario.verify) assert.ok(!traces.some(t => t.event === "iolaus.ast_grep.call"))
+       }
        if (scenario.astGrep) {
          assert.ok(traces.some((t) => t.event === "iolaus.ast_grep.registered" && t.binary), "ast_grep tools were not registered")
          const withTools = captured.filter((r) => r.tools.includes("execute"))
          assert.ok(withTools.length, "execute was not offered to the agent")
          const catalog = withTools[0].instructions.slice(withTools[0].instructions.indexOf("# Code Mode"))
-         assert.ok(catalog.includes("tools.ast_grep.search("), "ast_grep.search missing from the Code Mode catalog")
-         const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output)))
-         assert.ok(outputs.length, "execute returned no output to the model")
-         const out = pretty(outputs.at(-1))
+         assert.match(catalog, /^- ast_grep\b/m)
+         const outputs = JSON.parse(withTools.at(-1).input).filter(item => /^(function|custom_tool)_call_output$/.test(item?.type)).map(item => item.output)
+         assert.equal(outputs.length, scenario.handoff ? 4 : 2, JSON.stringify(outputs).slice(-600))
+         const discovery = JSON.parse(outputs[0])
+         const names = scenario.agent === "explore" ? ["scan", "search"] : ["rewrite", "scan", "search"]
+         assert.deepEqual(discovery.paths, names.map(name => `tools.ast_grep.${name}`))
+         const method = scenario.astMethod ?? "rewrite"
+         assert.ok(discovery.signature?.startsWith(`tools.ast_grep.${method}(`))
+         if (method !== "search") {
+           assert.match(discovery.signature, /Preview only.*true is rejected/)
+           assert.doesNotMatch(discovery.signature, /--update-all|write .* to disk/i)
+         }
+         const out = pretty(outputs[1])
          const calls = traces.filter((t) => t.event === "iolaus.ast_grep.call")
          const source = readFileSync(join(fixture.project, "src", "a.ts"), "utf8")
          if (scenario.name === "astgrep-explore") {
            assert.deepEqual(JSON.parse(out).tools, ["scan", "search"])
-           assert.ok(!catalog.includes("tools.ast_grep.rewrite("), "read-only explore must not see ast_grep.rewrite")
            assert.match(out, /"count": 2/, `structured search result missing: ${out}`)
            assert.ok(out.includes("src/a.ts:1") && out.includes("src/a.ts:2"), `match locations missing: ${out}`)
            assert.match(out, /"first": "add\(1, 2\)"/, `metavariable capture missing: ${out}`)
@@ -460,24 +554,52 @@ try {
            assert.equal(source, AST_GREP_FIXTURE)
          }
          if (scenario.userOwned) assert.ok(withTools[0].instructions.includes("QA_USER_OWNED_PROMETHEUS"))
-         if (scenario.name === "astgrep-rewrite" || scenario.userOwned) {
-           assert.match(out, /"applied": true/, `rewrite was not applied: ${out}`)
-           assert.equal(source, "logger.info(add(1, 2))\nlogger.info(\"hello\")\nconst x = 1\n")
-           assert.ok(calls.some((t) => t.tool === "rewrite" && t.ok && t.applied), "rewrite call trace missing")
+         const payload = JSON.parse(out)
+         const rows = receipts(iolausHome)
+         const ran = traces.filter(t => t.event === "iolaus.verify.ran")
+         assert.ok(calls.every(t => t.tool === method && !t.applied), JSON.stringify(calls))
+         if (!scenario.handoff) {
+           assert.equal(source, AST_GREP_FIXTURE)
+           assert.deepEqual(rows, [])
+           assert.deepEqual(ran, [])
          }
-         if (scenario.name === "planner-adr") {
-           assert.match(out, /"matches": 1/, out)
-           assert.match(out, /"blocked": "PERMISSION_DENIED"/, out)
-           assert.match(out, /"applied": true/, out)
-           assert.equal(readFileSync(join(home, "external-project/src/docs/adr/example.ts"), "utf8"), "console.log(1)\n")
-           assert.equal(readFileSync(join(project, "src/docs/adr/example.ts"), "utf8"), "logger.info(1)\n")
+         if (scenario.handoff || method === "scan" || scenario.name === "planner-adr") {
+           const preview = scenario.handoff ? payload : payload.preview
+           const expected = scenario.name === "planner-adr" ? ["console.log(1)"] : (scenario.handoff ? nestedSource : AST_GREP_FIXTURE).split("\n").slice(0, 2)
+           assert.equal(preview.ok, true, out)
+           assert.equal(preview.applied, false)
+           assert.equal(preview.truncation.truncated, false)
+           assert.equal(preview.counts.plannedMatches, expected.length)
+           assert.deepEqual(preview.matches.map(m => [m.range.start.line, m.text, m.replacement]), expected.map((line, i) => [i + 1, line, line.replace("console.log", "logger.info")]))
+           assert.ok(calls[0].ok && calls[0].matches === expected.length)
          }
-         if (scenario.name === "astgrep-deny") {
-           assert.deepEqual(JSON.parse(out).tools, ["rewrite", "scan", "search"])
-           assert.ok(catalog.includes("tools.ast_grep.rewrite("), "pinned rewrite signature missing for a writer")
-           assert.match(out, /"code": "PERMISSION_DENIED"/, `planner write outside plans was not denied: ${out}`)
-           assert.equal(source, AST_GREP_FIXTURE, "denied rewrite modified the file")
-           assert.ok(calls.some((t) => t.tool === "rewrite" && !t.ok && t.code === "PERMISSION_DENIED"), "deny call trace missing")
+         if (scenario.handoff) {
+           assert.equal(calls.length, 1)
+           const current = scenario.drift ? updatedSource : nestedSource
+           const readback = JSON.stringify(outputs[2])
+           for (const line of current.trim().split("\n")) assert.ok(readback.includes(line), readback)
+           assert.equal(source, current.replaceAll("console.log", "logger.info"))
+           const diagnostics = JSON.stringify(outputs[3])
+           assert.ok(diagnostics.includes("[iolaus verify] 2 issues"), diagnostics)
+           for (const line of [1, 2]) assert.match(diagnostics, new RegExp(`tsc: src/a.ts:${line}.*TS2345`))
+           assert.equal(ran.length, 1)
+           assert.deepEqual(rows.filter(r => r.kind === "mutation").map(r => [r.category, r.ok, r.summary]), [["patch", 1, JSON.stringify([scenario.target])]])
+           assert.deepEqual(rows.filter(r => r.kind === "verify").map(r => [r.category, r.ok, r.issue_count]), [["tsc", 0, 2]])
+         } else if (method !== "search") {
+           const adrCase = scenario.name === "planner-adr"
+           if (adrCase) for (const base of [project, join(home, "external-project")]) {
+             assert.equal(readFileSync(join(base, "src/docs/adr/example.ts"), "utf8"), "console.log(1)\n")
+           }
+           const denied = adrCase ? [payload.external, payload.local] : [method === "scan" ? payload.denied : payload]
+           assert.deepEqual(calls.filter(t => !t.ok).map(t => t.code), denied.map(r => r.error?.code))
+           for (const r of denied) {
+             assert.equal(r.ok, false, out)
+             assert.notEqual(r.applied, true)
+              assert.equal(r.error.code, "PREVIEW_ONLY", out)
+              assert.equal(r.error.phase, "preflight")
+              assert.equal(r.error.retryable, false)
+             assert.match(r.error.message, /native editor/i)
+           }
          }
        }
        if (scenario.code) {
@@ -675,6 +797,60 @@ try {
         assert.ok(!traces.some((t) => t.event === "iolaus.gh.call"), "media reader executed gh")
       }
       if (scenario.nativeRead) assert.ok(captured.some((r) => r.input.includes("IOLAUS_QA_NATIVE_READ_RESULT")), "Native read result missing")
+      if (scenario.name === "native-no-editor") {
+        const request = captured.find(r => r.tools.includes("read"))
+        assert.ok(!request.tools.some(t => ["edit", "write", "patch"].includes(t)))
+        assert.match(request.instructions, /No direct file editor/)
+        assert.deepEqual(receipts(iolausHome), [])
+      }
+      if (scenario.nativeEdits || scenario.verify) {
+        const turns = captured.filter(r => r.tools.length)
+        const first = turns[0]
+        assert.equal(first.model, model)
+        const editors = first.tools.filter(t => ["patch", "edit", "write"].includes(t)).sort()
+        assert.deepEqual(editors, scenario.model ? ["edit", "write"] : ["patch"])
+        const rows = receipts(iolausHome)
+        const changes = rows.filter(r => r.kind === "mutation")
+        const checks = rows.filter(r => r.kind === "verify")
+        const output = JSON.parse(turns.at(-1).input).filter(item => /^(function|custom_tool)_call_output$/.test(item.type)).map(item => item.output)
+        const file = name => readFileSync(join(project, name), "utf8")
+        const denied = ["native-edit-error", "native-move-denied", "native-user-denied"].includes(scenario.name)
+        const expected = denied || scenario.claimReceipt === false ? [] : editors.includes("patch") ? ["patch"] : scenario.nativeEdits ? ["edit", "write"] : ["edit"]
+        assert.deepEqual(changes.map(r => r.category), expected, JSON.stringify(output).slice(-700))
+        assert.ok(changes.every(r => r.ok === 1))
+        if (scenario.verify) {
+          assert.deepEqual(checks.map(r => [r.category,r.ok,r.issue_count]), scenario.verify === "off" || scenario.claimReceipt === false ? [] : [["tsc",0,1]])
+        } else if (denied) {
+          if (scenario.name === "native-move-denied") assert.match(output[0], /Permission denied: external_directory/)
+          else if (scenario.name === "native-user-denied") assert.match(output[0], /Permission denied: edit/)
+          else assert.match(output[0], /failed to find expected lines/i)
+          assert.equal(file("src/a.ts"), "const x = 1\nexport default x\n")
+          assert.ok(!existsSync(join(home, "outside.ts")))
+          assert.deepEqual(checks, [])
+        } else if (scenario.name === "native-planner") {
+          assert.match(output[0], /\[iolaus planner\].*Blocked: src\/a\.ts/)
+          assert.equal(file("src/a.ts"), "const x = 1\nexport default x\n")
+          assert.equal(file(adr), "const x = 2\n")
+          assert.deepEqual(JSON.parse(changes[0].summary), [join(project, adr)])
+        } else if (scenario.name === "native-delete") {
+          assert.ok(!existsSync(join(project, "src/a.ts")))
+          assert.deepEqual(checks, [])
+        } else {
+          const moved = scenario.name === "native-multi"
+          if (moved) assert.ok(!existsSync(join(project, "src/a.ts")) && !existsSync(join(project,"old.txt")))
+          if (scenario.name === "native-context") {
+            assert.equal(file("src/a.ts"), "/*\nconst x = 2\n *** Add File: example.ts\n *** Move to: example.ts\n*/\n")
+            assert.ok(!existsSync(join(project, "example.ts")))
+          } else assert.equal(file(moved ? "src/moved.ts" : "src/a.ts"), "const x = 2\nexport default x\n")
+          if (moved || editors.includes("write")) assert.equal(file("src/new.ts"), "export const y = 2\n")
+          const summaries = paths => JSON.stringify(paths.map(path => join(project, path))).slice(0, 200)
+          const edited = moved ? [["src/a.ts", "src/moved.ts", "src/new.ts", "old.txt"]]
+            : editors.includes("write") ? [["src/a.ts"], ["src/new.ts"]] : [["src/a.ts"]]
+          const verified = moved ? [["src/moved.ts", "src/new.ts"]] : edited
+          assert.deepEqual(changes.map(r => r.summary), edited.map(summaries))
+          assert.deepEqual(checks.map(r => [r.category, r.ok, r.summary]), verified.map(paths => ["tsc", 1, summaries(paths)]))
+        }
+      }
       if (scenario.verify) {
         const outputs = captured.flatMap((r) => JSON.parse(r.input).filter((item) => /^(function|custom_tool)_call_output$/.test(item?.type)).map((item) => typeof item.output === "string" ? item.output : JSON.stringify(item.output)))
         assert.ok(outputs.length, `mutation returned no output to the model (tools: ${captured.at(-1)?.tools})`)

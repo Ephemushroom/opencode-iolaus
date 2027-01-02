@@ -26,6 +26,30 @@ test("mutated paths come from edit/write inputs and apply_patch headers", () => 
   expect(mutatedPaths("nope", "/p")).toEqual([])
 })
 
+test("top-level patch headers accept indentation without treating context or new content as targets", () => {
+  const patchText = ["*** Begin Patch", "  *** Add File: added.ts", "+*** Delete File: noise.ts", "  *** Update File: actual.ts",
+    "*** Move to: renamed.ts", "@@", " *** Update File: example.ts", "-old", "+new", "*** End Patch"].join("\r\n")
+  expect(mutatedPaths({ patchText }, "/p")).toEqual(["/p/added.ts", "/p/actual.ts", "/p/renamed.ts"])
+})
+
+test("native patchText includes both move endpoints, additions and deletions for preflight", () => {
+  const patchText = `*** Begin Patch
+*** Add File: src/a.ts
++export const a = 1
+*** Add File: src/b.ts
++export const b = 2
+*** Update File: src/old name.ts
+*** Move to: src/new name.ts
+@@
+-export const value = 1
++export const value = 2
+*** Delete File: src/obsolete.ts
+*** End Patch`
+  expect(mutatedPaths({ patchText }, "/p").sort()).toEqual([
+    "/p/src/a.ts", "/p/src/b.ts", "/p/src/new name.ts", "/p/src/obsolete.ts", "/p/src/old name.ts",
+  ])
+})
+
 test("reference verification accepts in-root dot-prefixed names", () => {
   const directory = project({ "tsconfig.json": "{}", "..notes/file.ts": "" })
   try {
